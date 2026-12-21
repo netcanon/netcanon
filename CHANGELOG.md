@@ -1259,6 +1259,10 @@ timestamp if your timezone matters for an audit.
   tree, but one you stored yourself with an account of `disabled: true`
   is read there without that field, and the account is then an open one.
   Translate the config again rather than reuse such a tree.
+  `tests/fixtures/real/CROSS_MESH_RESULTS.md` prints every field of an
+  account, so its account rows change with this and no result in it does:
+  a cell that is cut at its length (421 of them) loses as much text at
+  the cut as the new field takes.
 - **API: from where a FortiOS administrator or a RouterOS user may log
   in is read, and a target that is not given the limit says so.**  `set
   trusthost1` to `10` and `set ip6-trusthost1` to `10` let an

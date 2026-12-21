@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-21T02:46:48+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261221T024644Z.json",
-  "mesh_run_started_utc": "2026-12-21T02:46:15+00:00",
+  "started_utc": "2026-12-21T05:54:33+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261221T055341Z.json",
+  "mesh_run_started_utc": "2026-12-21T05:53:24+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -1408,7 +1408,8 @@
                 "hashed_password": "<hidden 016397fa>",
                 "role": "network-admin",
                 "remote_login": null,
-                "allowed_from": []
+                "allowed_from": [],
+                "disabled": false
               }
             ],
             "target": [],
@@ -2431,7 +2432,8 @@
                 "hashed_password": "<hidden bcd53d86>",
                 "role": "network-admin",
                 "remote_login": null,
-                "allowed_from": []
+                "allowed_from": [],
+                "disabled": false
               }
             ],
             "target": [],
