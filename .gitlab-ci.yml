@@ -770,6 +770,82 @@ site-check:
       fi
       exit "$fail"
 
+# The landing page prints commands to paste, and says above each hero pane that
+# the pane is the unedited output of one.  The unit tests hold the panes to
+# what the source tree prints; a visitor runs the image.  So the image this
+# tag has just published is asked, by its digest, with the page of the same
+# tag's tree: each pane's command and its whole printout
+# (tools/landing_panes.py), the server's command, and the sanitiser's.
+# tests/unit/test_printed_commands_job.py holds these to the page's own text.
+# It runs after the image is out and signed, so it reports rather than gates
+# (`allow_failure`): red here means the page prints a command that does not
+# do what the page says, and the page or the next release has to be mended.
+# What it does not see: a page published from another tag than this one, and
+# a pull without a login (it logs in for the pull, as the scan does).
+# UNVERIFIED: this job on a real pipeline, and that a port the server's
+# container publishes answers here under the name `docker`.
+printed-commands:
+  extends: [.docker, .product]
+  stage: release
+  needs:
+    - job: product-image
+      artifacts: true
+  allow_failure: true
+  before_script:
+    # The login is for the pull alone, and is gone before anything of the
+    # image runs.  A container is given no variable of the job but the one
+    # the page prints, no mount and no socket, and of the page only the
+    # names of its pairs reach a command line, each a word of a fixed form.
+    - |
+      set -eu
+      echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+      docker pull -q "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
+      docker logout "$CI_REGISTRY"
+      apk add --no-cache python3
+  script:
+    - |
+      set -eu
+      image="${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
+      mkdir -p printed
+      python3 -I tools/landing_panes.py pairs > printed/pairs
+      while read -r pair; do
+        echo "asking for ${pair}"
+        docker run --rm --entrypoint netcanon "$image" demo --pair "$pair" < /dev/null > "printed/${pair}.txt"
+      done < printed/pairs
+      python3 -I tools/landing_panes.py check printed
+    - |
+      set -eu
+      image="${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
+      # Not `--rm`, which the page prints: a server that stops at once would
+      # take its log with it.
+      server="$(docker run -d -p 8000:8000 -e NETCANON_ALLOW_INSECURE_BIND=1 "$image")"
+      tries=0
+      until wget -q -T 5 -O /dev/null http://docker:8000/; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 30 ]; then
+          echo "ERROR: the server did not answer"
+          docker logs "$server" 2>&1 | tail -n 20
+          exit 1
+        fi
+        sleep 2
+      done
+      docker rm -f "$server" > /dev/null
+      echo "the server answers"
+    - |
+      set -eu
+      image="${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
+      # The page says every substitution is shown, so the made-up community
+      # has to be among them.  The file goes in by the shell of the container:
+      # a mount would name a path of the docker service, not of this job.
+      mkdir -p printed
+      printf 'hostname edge-1\nsnmp-server community made-up-word RO\n' \
+        | docker run --rm -i -w /tmp --entrypoint sh "$image" -c \
+          'cat > my-config.txt && netcanon sanitize -i my-config.txt --source-vendor cisco_iosxe_cli --dry-run' \
+        > printed/sanitize.txt
+      grep -q made-up-word printed/sanitize.txt \
+        || { echo "ERROR: the sanitiser did not show what it changed"; exit 1; }
+      echo "the sanitiser shows what it changed"
+
 scan-image:
   extends: [.docker, .product]
   stage: scan

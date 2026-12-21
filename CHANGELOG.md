@@ -28,6 +28,18 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **A release asks its own image what the landing page says it prints.**
+  netcanon.net prints commands to paste, and says above each of its two
+  hero panes that the pane is a command's unedited output.  The unit
+  tests hold the panes to the source tree; a visitor runs the image.
+  The release pipeline's `printed-commands` job now runs the page's
+  commands against the image the tag has just published: each pane's
+  whole printout, the server's command, which has to answer, and the
+  sanitiser's, which has to show what it changed.  It reports and stops
+  nothing: the image is out by then.  The check that asked this ran on
+  GitHub, where no release has been made since 0.7.7, and looked for a
+  few lines rather than the whole pane.  The reading of the page moved
+  from the tests to `tools/landing_panes.py`, which both now use.
 - **What a walkthrough shows of its demo is what the demo prints.**
   `TestTheWalkthroughExcerpts` in `tests/unit/tools/test_demo.py`
   runs the scenario each walkthrough under `docs/walkthroughs/` names

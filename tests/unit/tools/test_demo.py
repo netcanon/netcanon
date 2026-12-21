@@ -10,7 +10,6 @@ the package entry point.
 
 from __future__ import annotations
 
-import html
 import importlib.util
 import re
 from pathlib import Path
@@ -176,9 +175,9 @@ class TestRootShim:
 # the source tree: its input, its output, its advisories and its Tier-3
 # list, each a section of the printout, whole.  A pane leaves out the
 # scenario's description, the interface-name translations and the closing
-# lines, and leaves out nothing of a section it shows.  What this does not
-# see: whether the released image prints the same (the page's command
-# runs the image).
+# lines, and leaves out nothing of a section it shows.  Whether the released
+# image prints the same is the release leg's to ask, once the image is out
+# (the ``printed-commands`` job; tests/unit/test_printed_commands_job.py).
 # ---------------------------------------------------------------------------
 
 #: The two hero pairs, typed by hand: the contributor rules' row on the
@@ -186,96 +185,19 @@ class TestRootShim:
 _HERO_PAIRS = ("cisco__junos", "aruba__arista")
 
 _SITE = REPO_ROOT / "site" / "index.html"
-_RULE = "=" * 72
-_CLAIM = "This pane is the unedited output of:"
-_TIER3 = "Tier-3 sections detected but NOT translated"
-_ADVISORIES = "Advisories"
+# The reading of the page and of the printout is tools/landing_panes.py's:
+# the release leg asks the same question of the published image with it.
+_spec = importlib.util.spec_from_file_location("landing_panes", REPO_ROOT / "tools" / "landing_panes.py")
+landing = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(landing)
 
-
-def _sections(printout: str) -> dict[str, str]:
-    """The demo's printout cut at its rules: each title, and the lines
-    under it up to the next rule, without the blank lines it ends with."""
-    lines = printout.splitlines()
-    sections: dict[str, str] = {}
-    at = 0
-    while at + 2 < len(lines):
-        if lines[at] == _RULE and lines[at + 2] == _RULE:
-            end = at + 3
-            while end < len(lines) and lines[end] != _RULE:
-                end += 1
-            sections[lines[at + 1]] = "\n".join(lines[at + 3 : end]).rstrip()
-            at = end
-        else:
-            at += 1
-    return sections
-
-
-def _text(fragment: str) -> str:
-    """What a reader sees of a piece of the page: no tags, no entities."""
-    return html.unescape(re.sub(r"<[^>]+>", "", fragment)).replace("\xa0", " ")
-
-
-def _panes(page: str) -> dict[str, dict[str, object]]:
-    """Each hero pane of *page*, by the pair its printed command names."""
-    panes: dict[str, dict[str, object]] = {}
-    for chunk in page.split('<div class="pane pane-')[1:]:
-        shown, _, rest = chunk.partition('<div class="repro">')
-        repro = rest.partition("</div>")[0]
-        commands = [_text(c) for c in re.findall(r"<code>(.*?)</code>", repro, re.S)]
-        pairs = {m.group(1) for c in commands for m in [re.search(r"demo --pair (\S+)$", c.strip())] if m}
-        banner = re.search(r'<div class="banner"><strong>(.*?)</strong>(.*?)</div>', shown, re.S)
-        advisory = re.search(r'<p class="advisory"><strong>(.*?)</strong>(.*?)</p>', shown, re.S)
-        panes[",".join(sorted(pairs))] = {
-            "labels": [_text(label) for label in re.findall(r'<p class="pane-label">(.*?)</p>', shown, re.S)],
-            "blocks": [_text(b) for b in re.findall(r"<pre[^>]*><code>(.*?)</code></pre>", shown, re.S)],
-            "banner": None if banner is None else _text(banner.group(1)),
-            "items": _listed(None if banner is None else banner.group(2)),
-            "advisory": None if advisory is None else _text(advisory.group(1)),
-            "advisories": _listed(None if advisory is None else advisory.group(2)),
-            "claim": _CLAIM in _text(repro),
-            "commands": commands,
-        }
-    return panes
-
-
-def _listed(fragment: str | None) -> list[str]:
-    """The entries of a list the page writes one to a line, each after
-    ``- `` and a ``<br>``."""
-    if fragment is None:
-        return []
-    entries = (_text(entry).strip() for entry in fragment.split("<br>"))
-    return [entry.removeprefix("- ") for entry in entries if entry]
-
-
-def _printed(sections: dict[str, str], title: str) -> list[str]:
-    """The entries of a section the demo prints one to a line."""
-    return [line.strip().removeprefix("- ") for line in sections.get(title, "").splitlines()]
+_RULE, _CLAIM, _ADVISORIES = landing.RULE, landing.CLAIM, landing.ADVISORIES
+_sections, _panes, _disagreements = landing.sections, landing.panes, landing.disagreements
 
 
 def _printout(pair: str, capsys: pytest.CaptureFixture[str]) -> str:
     assert demo_main(["--pair", pair]) == 0
     return capsys.readouterr().out
-
-
-def _disagreements(pane: dict[str, object], printout: str) -> list[str]:
-    """Where *pane* is not the demo's *printout*: each a sentence."""
-    sections = _sections(printout)
-    shown = [title for title in sections if title.startswith(("INPUT (", "OUTPUT ("))]
-    problems = []
-    if pane["labels"] != shown:
-        problems.append(f"labels {pane['labels']} are not the printout's {shown}")
-    for label, block in zip(pane["labels"], pane["blocks"], strict=False):
-        if label in sections and block != sections[label]:
-            problems.append(f"the block under {label!r} is not that section of the printout")
-    if len(pane["blocks"]) != len(pane["labels"]):
-        problems.append(f"{len(pane['blocks'])} blocks under {len(pane['labels'])} labels")
-    for title, heading, entries in ((_TIER3, "banner", "items"), (_ADVISORIES, "advisory", "advisories")):
-        printed = _printed(sections, title)
-        if pane[heading] != (title if printed else None) or pane[entries] != printed:
-            problems.append(f"the {heading} {pane[heading]!r} {pane[entries]} is not the printout's {printed}")
-    if not pane["claim"]:
-        problems.append("the pane does not say it is the unedited output")
-    return problems
 
 
 class TestTheLandingPagePanes:
