@@ -855,14 +855,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # an explicit ``irb.<vid>`` CanonicalInterface when one is
     # already in the tree (preserves identity for round-trip on
     # fixtures that carry the irb stanzas as interfaces, e.g.
-    # the Batfish ``junos2541`` EVPN-Type-5 capture).
-    existing_irb_vids: set[int] = set()
+    # the Batfish ``junos2541`` EVPN-Type-5 capture).  A unit of the
+    # older grammar's ``vlan`` device is one too, under its own name.
+    routed_units: dict[int, str] = {}
     for _i in tree.interfaces:
-        if _i.name.startswith("irb."):
+        device, _, unit_number = _i.name.partition(".")
+        if device in ("irb", "vlan"):
             try:
-                existing_irb_vids.add(int(_i.name[4:]))
+                vid = int(unit_number)
             except ValueError:
-                pass
+                continue
+            if device == "irb" or vid not in routed_units:
+                routed_units[vid] = _i.name
     for vlan in tree.vlans:
         vlan_key = _vlan_key(vlan)
         if vlan.name and vlan_key != vlan.name:
@@ -897,7 +901,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # an explicit irb.<vid> iface IS present, the iface loop
         # already emitted its ``family inet address`` lines — only
         # emit the l3-interface binding here.
-        if vlan.ipv4_addresses and vlan.id not in existing_irb_vids:
+        if vlan.ipv4_addresses and vlan.id not in routed_units:
             unit = f"set interfaces irb unit {vlan.id}"
             out.extend(
                 _address_line(unit, "inet", addr) for addr in vlan.ipv4_addresses
@@ -917,12 +921,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"set vlans {_quote_if_needed(vlan_key)} l3-interface "
                 f"irb.{vlan.id}"
             )
-        elif vlan.id in existing_irb_vids:
+        elif vlan.id in routed_units:
             # Explicit irb.<vid> iface present — just emit the
             # l3-interface binding so reparse can re-attach it.
             out.append(
                 f"set vlans {_quote_if_needed(vlan_key)} l3-interface "
-                f"irb.{vlan.id}"
+                f"{routed_units[vlan.id]}"
             )
 
     # GAP-EVPN-2: emit ``set switch-options vtep-source-interface ...``

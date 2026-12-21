@@ -169,7 +169,7 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
     CanonicalVxlan,
 )
-from ...canonical.port_names import HARDWARE_PORT_KINDS
+from ...canonical.port_names import HARDWARE_PORT_KINDS, rewrite_port_names
 from ...limits import LimitExceeded, charge, tick, ticked
 from .._helpers import (
     RESTRICTED,
@@ -1407,6 +1407,13 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # view that downstream renderers (Aruba, OPNsense) consume.
     # See ``project_switchport_to_vlan`` for the symmetric fix on
     # the per-port vlan-members surface.
+    #
+    # The number of a unit is any number, and its VLAN is the one that
+    # names it: each unit goes by its VLAN's number before the fold,
+    # which reads the VLAN from the unit's name.
+    unit_rows = _units_by_their_vlans_number(intent, irb_state, dhcp_group_iface, found)
+    if unit_rows:
+        iface_by_name = {i.name: i for i in ticked(intent.interfaces)}
     bound_vids: set[int] = set()
     # O(1) id lookup for the fold; stubs appended below are added to the index
     # so a later irb entry sharing a vid still matches (2026-07-06 MEDIUM #32).
@@ -1433,6 +1440,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             # Load-bearing — leave the iface alone, don't fold to vlan.
             continue
         vlan = fold_vlan_by_id.get(vid)
+        if vlan is None and vid not in _VLAN_NUMBERS:
+            # A VLAN with no number that names unit 0, or a unit
+            # numbered above every VLAN: the unit is no VLAN's number.
+            continue
         if vlan is None:
             stub_name = irb_entry.get("vlan_name", f"VLAN-{vid}")
             vlan = CanonicalVlan(id=vid, name=stub_name)
@@ -1745,6 +1756,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_tunnel_rows(found),
         *_client_option_rows(found),
         *_vrrp6_rows(found),
+        *unit_rows,
         *macs_not_read,
         *_vlans_of_no_number_row(intent, found),
         *_in_several_vlans_row(in_several),
@@ -2887,7 +2899,10 @@ class _Found:
         # those one of them gives a number
         # (:func:`_vlans_of_no_number_row`).
         self.vlans_named: dict[str, None] = {}
-        self.vlans_numbered: set[str] = set()
+        self.vlans_numbered: dict[str, int] = {}
+        # By a VLAN's name, the logical interface its ``l3-interface``
+        # names (:func:`_units_by_their_vlans_number`).
+        self.l3_interfaces: dict[str, str] = {}
         # The static routes the tree has no form for, by kind, each
         # once by VRF, destination and (for a next hop left out by
         # its preference) its address
@@ -4077,7 +4092,9 @@ def _apply_vlans(
     """``set vlans <NAME> vlan-id <N>``
     ``set vlans <NAME> description <TEXT>``
     ``set vlans <NAME> vxlan vni <VNI>``  (GAP 6)
-    ``set vlans <NAME> l3-interface irb.<vid>``  (Phase 4 rank-4)
+    ``set vlans <NAME> l3-interface irb.<unit>``  (Phase 4 rank-4;
+    the unit's number need not be the VLAN's:
+    :func:`_units_by_their_vlans_number`)
 
     Any other statement of a VLAN is a row (:data:`_READ`), and so is
     a VLAN whose ``vlan-id`` is no number (``none``, ``all``) or is
@@ -4115,7 +4132,7 @@ def _apply_vlans(
         except ValueError:
             return
         if found is not None:
-            found.vlans_numbered.add(vlan_name)
+            found.vlans_numbered[vlan_name] = vid
         existing = vlan_by_id.get(vid)
         if existing is None:
             new_vlan = CanonicalVlan(id=vid, name=vlan_name)
@@ -4134,6 +4151,8 @@ def _apply_vlans(
     # CanonicalVlan.
     if tokens[1] == "l3-interface" and irb_state is not None:
         irb_target = tokens[2]
+        if found is not None:
+            found.l3_interfaces[vlan_name] = irb_target
         if irb_target.startswith("irb."):
             try:
                 vid = int(irb_target[4:])
@@ -4842,7 +4861,7 @@ def _gateways_by_their_mac(
             or (unit_record is not None and unit_record.vrrp_groups)
             or any(address.virtual_gateway_address for address in held)
         ):
-            others.append(f"irb unit {unit}")
+            others.append(f"irb unit {entry.get('unit', unit)}")
             continue
         gateways.append((held, entry["own_mac"]))
     if gateways and not any(
@@ -4945,6 +4964,152 @@ def _describe_vlans(intent: CanonicalIntent, descriptions: dict[str, str]) -> No
     for vlan in intent.vlans:
         if vlan.name in descriptions:
             vlan.description = descriptions[vlan.name]
+
+
+#: The numbers a VLAN can have.
+_VLAN_NUMBERS = range(1, 4095)
+
+#: A routed unit's name: ``irb.<unit>``, or ``vlan.<unit>`` in the
+#: older grammar.
+_ROUTED_UNIT_RE = re.compile(r"(irb|vlan)\.([0-9]{1,10})")
+
+
+def _units_by_their_vlans_number(
+    intent: CanonicalIntent,
+    irb_state: dict[int, dict[str, Any]],
+    dhcp_group_iface: dict[str, str],
+    found: _Found,
+) -> list[str]:
+    """Give each routed unit the number of the VLAN that names it in
+    ``l3-interface``, everywhere the tree has the unit's name.
+
+    A unit's number is any number the operator picks: Juniper calls it
+    arbitrary, and matching it to the VLAN's a convention.  The tree
+    knows a VLAN's interface by its number (``irb.101`` is ``Vlan101``
+    on the other platforms), and the fold onto the VLAN reads it from
+    there.  Up to 0.8.1 the unit's own number was taken for the
+    VLAN's: with ``vlan-id 101`` and ``l3-interface irb.5`` the address
+    was VLAN 5's on every target.
+
+    A unit whose number another VLAN's unit takes so -- one no VLAN
+    names, one of a VLAN with no number of its own, the second of two
+    units of one VLAN -- has no number of its own to go by.  It is left
+    out, with what refers to it, and said.
+
+    Args:
+        intent: The tree with every interface made, none folded yet.
+            Changed in place.
+        irb_state: By unit, what the lines of ``irb`` and the VLANs'
+            ``l3-interface`` lines state.  Keyed again by the number
+            each unit now goes by; ``unit`` in an entry is its own.
+        dhcp_group_iface: By DHCP group, the interface it serves;
+            changed likewise.
+        found: What the lines stated, the VLANs' numbers and their
+            ``l3-interface`` among it.
+
+    Returns:
+        The rows of ``dropped_tier3_sections``: the units that go by
+        another number, and those left out.  None where every unit has
+        its VLAN's number.
+    """
+    from ...canonical.transforms import _natural_port_sort_key
+
+    numbers = found.vlans_numbered
+    if all(
+        numbers.get(vlan) == _unit_number(unit) for vlan, unit in ticked(found.l3_interfaces.items())
+    ):
+        return []
+    numbered = set(numbers.values())
+    moves: dict[str, str] = {}
+    left_out: dict[str, None] = {}
+    taken: set[str] = set()
+    for vlan, unit in ticked(found.l3_interfaces.items()):
+        number = _unit_number(unit)
+        if number is None:
+            continue
+        vid = numbers.get(vlan)
+        if vid is None and number not in numbered:
+            # A VLAN with no number, whose unit's is no other VLAN's:
+            # the VLAN takes it (the fold's stub).
+            continue
+        name = f"{unit.partition('.')[0]}.{vid}"
+        if vid is None or name in taken:
+            left_out.setdefault(unit)
+            continue
+        taken.add(name)
+        if name != unit:
+            moves[unit] = name
+    named = set(found.l3_interfaces.values())
+    held = [iface.name for iface in ticked(intent.interfaces)]
+    held.extend(f"irb.{unit}" for unit in ticked(irb_state))
+    for unit in ticked(held):
+        if unit in taken and unit not in named:
+            left_out.setdefault(unit)
+    if not moves and not left_out:
+        return []
+    # A group's body is written back word for word, the unit's old
+    # number in it; what it states is in the tree.
+    intent.group_content = {}
+    intent.apply_groups = []
+    # Unit 0 is held as the device's own record.
+    of_unit_0 = {unit[:-2]: name for unit, name in moves.items() if unit.endswith(".0")}
+    out = {*left_out, *(unit[:-2] for unit in left_out if unit.endswith(".0"))}
+    if out:
+        _without_units(intent, out)
+        for group in [g for g, unit in ticked(dhcp_group_iface.items()) if unit in out]:
+            del dhcp_group_iface[group]
+    names = {**of_unit_0, **moves}
+    rewrite_port_names(intent, lambda name: names.get(name, name), units=False)
+    intent.interfaces.sort(key=lambda i: _natural_port_sort_key(i.name))
+    for group, unit in dhcp_group_iface.items():
+        dhcp_group_iface[group] = names.get(unit, unit)
+    entries = list(irb_state.items())
+    irb_state.clear()
+    for number, entry in ticked(entries):
+        unit = f"irb.{number}"
+        if unit not in left_out:
+            entry["unit"] = number
+            irb_state[_unit_number(moves.get(unit, unit)) or number] = entry
+    rows: list[str] = []
+    if moves:
+        rows.append(
+            f"interfaces {a_few_named([f'{unit} -> {name}' for unit, name in moves.items()])}: "
+            "a routed unit goes by the number of the VLAN that names it in "
+            "`l3-interface`; a statement added to the output by hand names "
+            "the unit by that number"
+        )
+    if left_out:
+        rows.append(
+            f"interfaces {a_few_named(list(left_out))}: the unit has the "
+            "number of a VLAN whose `l3-interface` is another unit, and is "
+            "that of no VLAN with a number of its own, so it is not "
+            "translated, nor is a route, a DHCP group or a tracked "
+            "interface that names it"
+        )
+    return rows
+
+
+def _unit_number(unit: str) -> int | None:
+    """The number of the routed unit *unit* (``irb.5``, ``vlan.5``);
+    ``None`` where the name is no such unit's."""
+    m = _ROUTED_UNIT_RE.fullmatch(unit)
+    return int(m.group(2)) if m else None
+
+
+def _without_units(intent: CanonicalIntent, units: Container[str]) -> None:
+    """Take the interfaces named in *units* out of *intent*, with the
+    static routes through one and each VRRP group's track of one."""
+    intent.interfaces = [i for i in ticked(intent.interfaces) if i.name not in units]
+    intent.static_routes = [
+        r for r in ticked(intent.static_routes)
+        if r.interface not in units and r.gateway not in units
+    ]
+    for iface in ticked(intent.interfaces):
+        for group in iface.vrrp_groups:
+            group.track_interfaces = [t for t in group.track_interfaces if t not in units]
+            group.track_decrements = {
+                t: cost for t, cost in group.track_decrements.items() if t not in units
+            }
 
 
 def _vlans_of_no_number_row(intent: CanonicalIntent, found: _Found) -> list[str]:

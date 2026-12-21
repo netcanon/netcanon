@@ -1317,6 +1317,23 @@ timestamp if your timezone matters for an audit.
   `member vni <n>`, with no EVPN instance.  The IOS-XE parser had left
   that VLAN's VNI out, on every target, and any VNI of a VLAN that the
   VTEP has no line for; it reads both now.
+- **A Junos VLAN's interface is the VLAN's, whatever its unit number.**
+  Junos lets an operator number an IRB unit freely, and `l3-interface`
+  says which VLAN it is the interface of.  The parser took the unit's
+  number for the VLAN's: with `vlan-id 101` and `l3-interface irb.5` it
+  made a second VLAN, number 5, of the same name, and the address was
+  on `interface Vlan5` of every target, in jobs that could say
+  `completed`.  The unit now goes by its VLAN's number everywhere the
+  tree names it, routes, routing instances, tracked interfaces and DHCP
+  groups with it; one row lists the units that changed number, for what
+  is added by hand and names one.  The older `l3-interface vlan.<unit>`
+  was read by nothing, and is read the same way and written back to
+  Junos.  Where another unit already has the number and no numbered
+  VLAN names it, that unit is left out and said.  And a VLAN with no
+  number that names unit 0, or a unit above 4094, no longer fails the
+  whole config.  No committed input numbers a unit otherwise than its
+  VLAN, so none moves.  ⚠️ Translate again a Junos config whose IRB
+  units are not numbered as their VLANs.
 - **What a Junos VLAN or routing instance states and nothing reads is
   said.**  Of a VLAN the parser reads the number, the description, the
   routed interface and the VNI; of a routing instance its type,

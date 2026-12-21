@@ -1088,6 +1088,20 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   ⚠️ Until then an IRB unit's MTU was lost where it was folded; up
   to 0.8.1 so were its VRRP groups and a DHCP client (`family inet
   dhcp`), Junos to Junos included; translate such a config again.
+- **An IRB unit goes by its VLAN's number.**  Junos lets you number a
+  unit as you like, and the VLAN is the one that names it: with `set
+  vlans tenant vlan-id 101` and `set vlans tenant l3-interface irb.5`,
+  unit 5 is VLAN 101's interface.  It is `Vlan101` on the other
+  platforms and `irb.101` in a Junos output and in the port list, and
+  so is every route, routing instance, tracked interface and DHCP
+  group that names it.  The Tier-3 banner lists the units that go by
+  another number: what you add by hand, an OSPF interface say, has to
+  name the new one.  The older device, `l3-interface vlan.5`, is read
+  the same way and stays `vlan`.  A unit whose number a VLAN's own
+  unit takes this way, and which no VLAN with a number names, is left
+  out and said.  ⚠️ Up to 0.8.1 the unit's number was taken for the
+  VLAN's: the address above was VLAN 5's on every target.  Translate
+  such a config again.
 - **A VTEP's source.**  `set switch-options vtep-source-interface`
   names the interface the VTEP sends from, and its address is that
   interface's first.  A VTEP the source states by its address

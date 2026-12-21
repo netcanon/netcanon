@@ -159,14 +159,18 @@ def test_beside_a_virtual_gateway_no_mac_is_the_switchs() -> None:
 
 
 def test_a_unit_need_not_have_its_vlans_number() -> None:
+    """The unit goes by its VLAN's (``test_a_units_number_is_its_own.py``),
+    and a row about its MAC names it as the config does."""
     text = (
         "set vlans tenant vlan-id 101\n"
         "set vlans tenant l3-interface irb.5\n"
         "set vlans tenant vxlan vni 10101\n"
     ) + _unit(5, f"mac {MAC}", 'description "tenant"')
     tree = JUNOS.parse(text)
-    assert _held(tree, 5) == [("10.1.5.1", "10.1.5.1", "")]
+    assert _held(tree, 101) == [("10.1.5.1", "10.1.5.1", "")]
     assert _rows(tree) == []
+    (row,) = _rows(JUNOS.parse(text.replace("set vlans tenant vxlan vni 10101\n", "")))
+    assert row.startswith("interfaces irb unit 5: ")
 
 
 @pytest.mark.parametrize(

@@ -2208,6 +2208,8 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
         "the names of the ten trusted hosts of each family, made once",
     ("juniper_junos/group_wildcards.py", "__init__", "range(len(statements))"):
         "walks a list that exists",
+    ("juniper_junos/parse.py", "<module>", "range(1, 4095)"):
+        "the numbers a VLAN can have, asked for membership and never walked",
     ("juniper_junos/parse.py", "_resolve_vlan_member_to_vids", "vlan_id_run(lo, hi)"): "charged",
     ("juniper_junos/parse.py", "read_intent", "vlan_id_run(1, 4094)"): "charged",
     ("juniper_junos/render.py", "<module>", "range(1, 4095)"): "a set of every VLAN id, made once",
