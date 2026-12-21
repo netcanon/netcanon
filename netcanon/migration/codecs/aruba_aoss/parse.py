@@ -973,6 +973,27 @@ def _privilege_of_group(group: str) -> int:
     return int(level.group(1)) if level else 1
 
 
+def _groups_with_a_rule(lines: list[str]) -> frozenset[str]:
+    """The groups that have an ``aaa authorization group "<name>" <seq>
+    match-command <command> permit|deny`` line.
+
+    A user in ``Level-15`` has the manager's rights by the group the
+    switch ships.  That a rule takes any of them is a reading and not a
+    documented fact: no page of HPE's was found that says what a rule
+    does to that group.  So a config that states one is not taken for one
+    that does not, and the group's users are read at level 1.
+    """
+    ruled: set[str] = set()
+    for line in ticked(lines):
+        words = line.split()
+        if (
+            len(words) > 4
+            and [word.lower() for word in words[:3]] == ["aaa", "authorization", "group"]
+        ):
+            ruled.add(_word(words[3]))
+    return frozenset(ruled)
+
+
 #: AOS-Switch (ProVision) release from the ``Created on release #`` banner
 #: comment, e.g. ``; JL258A Configuration Editor; Created on release
 #: #WC.16.10.0005`` → ``WC.16.10.0005``.  Rendered templates omit the
@@ -3049,6 +3070,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # first, after the last line.
     by_role: dict[str, CanonicalLocalUser] = {}
     by_name: dict[str, CanonicalLocalUser] = {}
+    ruled_groups = _groups_with_a_rule(lines)
     # The lines in column 0 the walk reads nothing of, which are rows
     # once the config has been read (`_rows_for_what_no_reader_takes`).
     unread: list[int] = []
@@ -3404,7 +3426,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # The group is not a role: no other platform has it.
             by_name[name] = CanonicalLocalUser(
                 name=name,
-                privilege_level=_privilege_of_group(group),
+                privilege_level=(
+                    1 if group in ruled_groups else _privilege_of_group(group)
+                ),
                 hashed_password=hashed,
             )
             continue

@@ -96,6 +96,11 @@ def _opnsense(user: str, system: str = "") -> str:
 
 
 _IOSXE = f"hostname r1\n!\nusername {_NAME} privilege 15 password 0 {_TYPED}\n"
+_AOSS = (
+    'hostname "s1"\n'
+    'aaa authorization group "Level-15" 10 match-command "command:^configure.*" deny\n'
+    f'aaa authentication local-user "{_NAME}" group "Level-15" password plaintext "{_TYPED}"\n'
+)
 _GROUP = (
     "<group><name>zqg</name><gid>2000</gid>{members}"
     "<priv>page-all</priv><priv>user-config-readonly</priv></group>"
@@ -296,6 +301,9 @@ LIMITS: dict[str, Limit] = {
         "    next\nend\n",
         "guest-auth enable", "guest-auth disable",
     ),
+    "aoss-a-rule-on-the-group": Limit(
+        "aruba_aoss", _AOSS, _AOSS.splitlines(keepends=True)[1],
+    ),
 }
 
 #: The limits the tree has no form for, whose account is left out where
@@ -411,6 +419,8 @@ def test_what_the_parser_reads(name) -> None:
 
 def test_the_tables_name_limits() -> None:
     assert set(LEFT_OUT_BY_THE_PARSER) | set(A_ROLE_BESIDE_THE_LEVEL) <= set(LIMITS)
+    # Every platform whose config states accounts has a limit.
+    assert {limit.codec for limit in LIMITS.values()} == set(_USER_RENDERING_TARGETS)
 
 
 @pytest.mark.parametrize("name", A_ROLE_BESIDE_THE_LEVEL)
@@ -465,6 +475,7 @@ class TestTheRolesWithEveryRight:
         [
             ("arista_eos", "username zqa privilege 15 role {role} secret 0 Typed-pw1\n", "arista_eos"),
             ("aruba_aoscx", "user zqa group {role} password plaintext Typed-pw1\n", "aruba_aoscx"),
+            ("aruba_aoss", 'password {role} user-name "zqa" plaintext "Typed-pw1"\n', "aruba_aoss"),
             ("cisco_iosxr", "username zqa\n group {role}\n secret 0 Typed-pw1\n!\n", "cisco_iosxr"),
             ("cisco_nxos", "username zqa password 0 Typed-pw1 role {role}\n", "cisco_nxos"),
             ("dell_os10", "username zqa password Typed-pw1 role {role}\n", "dell_os10"),
@@ -573,6 +584,8 @@ class TestWhatIsNoLimit:
             ("cisco_iosxe_cli", _IOSXE + "username zqb autocommand show clock\n"),
             ("cisco_iosxe_cli", "username zqa privilege 15 password 0 autocommand\n"),
             ("cisco_iosxe_cli", _IOSXE + "username zqa privilege 15\n"),
+            # A rule of another group.
+            ("aruba_aoss", _AOSS.replace('group "Level-15" 10', 'group "zqg" 10')),
             # Servers alone are asked, and of the shell alone.
             ("arista_eos",
              "aaa authorization exec default local\n"

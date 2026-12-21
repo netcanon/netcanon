@@ -5205,6 +5205,9 @@ timestamp if your timezone matters for an audit.
     `one-time` or `aaa attribute list` on another `username` line of the
     account, and a later line with a lower `privilege`.
   - FortiOS: `set guest-auth enable`.
+  - AOS-S: a user of `Level-15` where the config has an `aaa
+    authorization group` rule for that group.  What such a rule does
+    there is in no page of HPE's that was found; it is read as a limit.
 
   Two accounts renamed to one name keep the higher privilege level with
   the role beside it, where the first role stated was kept.
