@@ -77,7 +77,10 @@ translatable with caveats:
 - Local users — `system login user` (name + `encrypted-password`
   hash; VyOS states no role).  A user with no `authentication` is a
   `review:` line on every target, VyOS included: no target writes an
-  account with no password
+  account with no password.  A user held `disable`, which VyOS locks,
+  is left out and said (`disabled: system login user`, a row that names
+  no account).  ⚠️ Up to 0.8.1 `disable` was read by nothing, and the
+  account came out live, with its password, on every target
 - LAGs — `interfaces bonding bondN` (members + `lag-member-of`
   back-link).  Members are read as VyOS prints them — one bare
   `interface ethN` line each under `member`, or `member interface

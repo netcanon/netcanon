@@ -1307,7 +1307,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             ``shutdown``, or an AOS-CX VRRP family whose block does
             not say ``no shutdown``) or
             ``"disabled-user"`` (an OPNsense ``<system><user>`` whose
-            ``<disabled>`` is set; the path names no account) or
+            ``<disabled>`` is set, a RouterOS ``/user`` of
+            ``disabled=yes``, or a VyOS ``system login user`` held
+            ``disable``; the path names no account) or
             ``"disabled-gateway"`` (an OPNsense ``<gateway_item>``
             whose ``<disabled>`` is ``1``) or
             ``"distance-255"``

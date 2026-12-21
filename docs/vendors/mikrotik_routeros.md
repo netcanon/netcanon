@@ -253,7 +253,11 @@ export's hostname and users were in no output.
   to every target that takes a typed password; Junos and OPNsense
   take only a hash, and leave the account out under a `review:` line.
   ⚠️ Up to 0.7.7 it was read as no password, so such a user was a
-  `review:` line on every target, RouterOS included
+  `review:` line on every target, RouterOS included.  A user of
+  `disabled=yes`, which can log nobody in, is left out and said
+  (`disabled: user`, a row that names no account).  ⚠️ Up to 0.8.1
+  `disabled=` was read by nothing on a `/user` line, and the account
+  came out live on every target that took its password
 - DHCP server pools — `/ip dhcp-server` + `/ip pool` + `/ip
   dhcp-server network`.  A pool of the tree is an enabled server that
   serves clients of its own (no `relay=`, or `relay=0.0.0.0`): its

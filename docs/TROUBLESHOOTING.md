@@ -119,7 +119,9 @@ gateway left out, and which of the two the device used is not
 established, so check the source device.  From
 OPNsense, `disabled: system user` is an account whose `<disabled>`
 is set, which OPNsense locks (the row names no account: look for
-the account in the source); `disabled: dhcpd <zone>` a DHCP zone with
+the account in the source; `disabled: user` from RouterOS and
+`disabled: system login user` from VyOS mean the same); `disabled:
+dhcpd <zone>` a DHCP zone with
 no `<enable>`, which OPNsense does not serve; `disabled: staticroutes
 route` a static route whose `<disabled>` is set; and `disabled:
 gateways gateway_item` a gateway whose `<disabled>` is `1`.  From

@@ -900,7 +900,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         kind: {} for kind in _ROUTES_NOT_HELD
     }
     # ── Phase 2 scratch ──
-    users: dict[str, dict] = {}       # name -> {"hash": str, "level": str}
+    # name -> {"hash": str, "level": str, "disabled": bool}
+    users: dict[str, dict] = {}
     user_order: list[str] = []
     ntp_servers: list[str] = []
     # Each NTP server with the root of its service (``system`` on 1.3,
@@ -959,7 +960,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     def _touch_user(name: str) -> dict:
         u = users.get(name)
         if u is None:
-            u = {"hash": "", "level": ""}
+            u = {"hash": "", "level": "", "disabled": False}
             users[name] = u
             user_order.append(name)
         return u
@@ -1600,6 +1601,19 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             _touch_user(stack[2][1])["hash"] = value
             continue
 
+        # ``system login user X disable`` locks the account: "Disable
+        # (lock) account.  User will not be able to log in" (VyOS,
+        # Login/User Management:
+        # https://docs.vyos.io/en/latest/configuration/system/login.html).
+        if (
+            key == "disable" and not value
+            and len(stack) == 3
+            and stack[0][0] == "system" and stack[1][0] == "login"
+            and stack[2][0] == "user"
+        ):
+            _touch_user(stack[2][1])["disabled"] = True
+            continue
+
         # ── Phase 2: NTP servers (system/service / ntp / server <host>) ──
         if (
             key == "server" and value
@@ -1863,7 +1877,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # VyOS states no role (netcanon/migration/_roles.py).
             hashed_password=users[name]["hash"],
         )
-        for name in user_order
+        for name in user_order if not users[name]["disabled"]
     ]
     # A server of an NTP service bound to a VRF is reached in it, and
     # the tree has no VRF for a server: it is left out and counted.
@@ -2033,6 +2047,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *vyos_section_rows(sections),
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),
+        *left_out_rows(
+            [
+                ("disabled-user", ("system", "login", "user"))
+                for user in users.values() if user["disabled"]
+            ],
+            rest="disabled-user",
+        ),
         *next_hop_elsewhere_rows(
             "protocols static", routes_elsewhere,
             "next-hop <address> vrf <name>, or interface <name> vrf <name>",

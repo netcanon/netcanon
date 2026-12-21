@@ -1399,7 +1399,10 @@ and sends nothing, is listed as `disabled: snmp-server community`,
 `disabled: snmpv3 user` or `disabled: snmp-server host`, a row that
 names none of them.  An OPNsense
 account whose `<disabled>` is set, which OPNsense locks, is listed as
-`disabled: system user`, a row that names no account; a `<dhcpd>`
+`disabled: system user`, a row that names no account, and so are a
+RouterOS `/user` of `disabled=yes` (`disabled: user`) and a VyOS
+`system login user` held `disable` (`disabled: system login user`);
+a `<dhcpd>`
 zone with no `<enable>`, which OPNsense does not serve (it is the
 element being there that counts, so `<enable>0</enable>` is served),
 as `disabled: dhcpd <zone>`; a static route whose `<disabled>` is

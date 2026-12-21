@@ -1206,6 +1206,15 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An account a RouterOS router or a VyOS router holds disabled is not
+  translated, and the job says so.**  `/user add ... disabled=yes` and
+  `system login user <name> disable` lock an account: nobody logs in
+  with it.  The parsers read neither, so the account came out live on
+  every target that took its password, in a job that said `completed`:
+  from VyOS with the source's own hash.  It is left out now, as an
+  OPNsense account whose `<disabled>` is set is, with one row for each
+  source (`disabled: user`, `disabled: system login user`) that says how
+  many there are and names none.
 - **API: from where a FortiOS administrator or a RouterOS user may log
   in is read, and a target that is not given the limit says so.**  `set
   trusthost1` to `10` and `set ip6-trusthost1` to `10` let an
