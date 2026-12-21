@@ -1,5 +1,8 @@
 # VyOS → Cisco IOS-XE (NETCONF/OpenConfig): measured canonical surface
 
+<!-- vyos-ipv6-client -->
+> **Update 2026-12-21 — a VyOS DHCPv6 client is read as one, and `ipv6 address autoconf` is read.**  This page was written when the VyOS parser recorded `address dhcpv6` under a word no other codec knows (`dhcpv6`, where the tree has `dhcp6`) and did not read `ipv6 address autoconf`, an address made from a router's advertisements.  It now reads the first as the DHCPv6 client it is and the second as a client by advertisement; of an interface that has both, the DHCPv6 client, with a row that says so.  The record this page counts for `dhcp_client_v6` (`eth0` of the capture with a delegated prefix) is `dhcp6` where the page says `dhcpv6`; the OpenConfig renderer still writes no DHCPv6 client, which its capability matrix declares.
+
 <!-- a-vyos-route-keeps-its-vrf -->
 > **Update 2026-11-12 — a VyOS route of a VRF is read.**  The VyOS parser read no route under `vrf name <X> protocols static`, and its matrix declared `/routing/static-route/vrf` unsupported.  It now reads such a route into its VRF and declares the path supported.  No committed VyOS input has a route in a VRF, so no measurement of this pair moved.  Lists below that name `/routing/static-route/vrf` among the paths `vyos` declares unsupported describe the codec before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/vyos__cisco_iosxe.yaml`.
 

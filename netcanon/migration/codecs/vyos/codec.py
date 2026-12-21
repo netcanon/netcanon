@@ -26,7 +26,8 @@ introduces no new canonical xpaths, so no override is needed (#64).
 This codec lands in phases (Tier-1 first, mirroring the ``aruba_aoscx``
 cadence).  **Phase 1**: ``system host-name``; interfaces (``ethernet``
 / ``loopback`` / ``dummy`` with ``address`` IPv4+IPv6 CIDR / ``dhcp`` /
-``description`` / ``disable`` / ``mtu``); ``vif`` VLAN sub-interfaces;
+``dhcpv6``, ``ipv6 address autoconf`` / ``description`` / ``disable`` /
+``mtu``); ``vif`` VLAN sub-interfaces;
 and ``protocols static`` routes.  **Phase 2**: ``system login user``
 local users (name + ``authentication encrypted-password``); ``system``
 / ``service`` ``ntp`` servers; and ``bonding bondN`` LAGs (``mode

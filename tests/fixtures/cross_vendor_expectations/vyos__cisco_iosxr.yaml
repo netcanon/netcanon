@@ -148,7 +148,7 @@ per_field_expectation:
   #
   # Two further interface sub-fields DO drift and are deliberately not claimed
   # here, because the audited key set has no key for them: `dhcp_client`
-  # (True -> False on 3 records) and `dhcp_client_v6` (`dhcpv6` -> empty on 1).
+  # (True -> False on 3 records) and `dhcp_client_v6` (`dhcp6` -> empty on 1).
   # The IOS-XR render emits no address line for a DHCP-addressed port, so those
   # interfaces arrive with a name and no addressing method.  Measured, recorded
   # in the reference doc, and NOT turned into an unevidenceable YAML key.

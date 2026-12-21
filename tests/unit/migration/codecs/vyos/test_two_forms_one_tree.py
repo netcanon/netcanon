@@ -85,7 +85,13 @@ def _set_form(brace: str, *, printed: bool) -> str:
             in_comment = "*/" not in s
             continue
         above = [w for p in path for w in p]
-        if s.endswith("{"):
+        if s.endswith("}") and s[:-1].rstrip().endswith("{"):
+            # A node with nothing under it, printed on one line.
+            if held:
+                held[-1] += 1
+            w = _words(s[:-1].rstrip()[:-1])
+            out.append("set " + " ".join(above + w[:1] + [q(v) for v in w[1:]]))
+        elif s.endswith("{"):
             if held:
                 held[-1] += 1
             path.append(_words(s[:-1]))

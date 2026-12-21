@@ -1,5 +1,8 @@
 # VyOS → Arista EOS: measured canonical surface
 
+<!-- vyos-ipv6-client -->
+> **Update 2026-12-21 — a VyOS DHCPv6 client is read as one, and `ipv6 address autoconf` is read.**  This page was written when the VyOS parser recorded `address dhcpv6` under a word no other codec knows (`dhcpv6`, where the tree has `dhcp6`) and did not read `ipv6 address autoconf`, an address made from a router's advertisements.  It now reads the first as the DHCPv6 client it is and the second as a client by advertisement; of an interface that has both, the DHCPv6 client, with a row that says so.  So the one record this page counts for `dhcp_client_v6` (`eth0` of the capture with a delegated prefix) is `dhcp6`, the EOS renderer writes it as `ipv6 address dhcp`, and it reads back as it was.  What the page says below of that field describes the codec before that change.
+
 <!-- eos-writes-a-dhcp-client -->
 > **Update 2026-12-06 — EOS writes an IPv4 DHCP client.**  Finding 2
 > below was measured when the EOS render wrote no `ip address dhcp`

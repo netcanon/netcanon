@@ -152,10 +152,10 @@ per_field_expectation:
   # 7 -> 8) GAINS `lagg0`, the LAG netdev rendered as its own interface.
   #
   # One sub-field drifts that this key list has no slot for:
-  # `interfaces[].dhcp_client_v6` moves on 7 of 8 cells (five `dhcp6` ->
-  # `dhcpv6`, two `track6` -> `dhcpv6`).  The `track6` pair is a real
-  # semantic change — OPNsense prefix-delegation tracking arrives as a
-  # plain stateful DHCPv6 client.  It is recorded in the reference doc
+  # `interfaces[].dhcp_client_v6` is `track6` on two cells, one record
+  # each: OPNsense takes that interface's prefix from another one, and
+  # the VyOS render writes a review line and no client.  A DHCPv6 client
+  # (`dhcp6`, five cells) is kept.  It is recorded in the reference doc
   # because no audited key can carry it.
 
   "interfaces[].name":
@@ -232,9 +232,9 @@ per_field_expectation:
       `fe80::1/64` on `vlan0.30` and the global `2001:db8:10::1/64` on
       `em1`.  Both matrices declare `/interfaces/interface/ipv6/address/ip`
       and `.../prefix-length` supported.
-      Separately, and NOT a claim about this key: the DHCPv6 client MODE on
-      those interfaces does drift — see the reference doc's note on
-      `dhcp_client_v6`, which this key list cannot address.
+      Separately, and NOT a claim about this key: a prefix taken from
+      another interface (`track6`) is a review line — see the reference
+      doc's note on `dhcp_client_v6`, which this key list cannot address.
     references: [opnsense-vyos-surface]
 
   "interfaces[].ipv4_addresses":

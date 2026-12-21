@@ -348,8 +348,9 @@ class CanonicalInterface(BaseModel):
             autoconfig``; Junos populates ``"dhcp6"`` from ``family
             inet6 dhcpv6-client``; FortiGate populates ``"dhcp6"``
             from ``set ip6-mode dhcp`` and ``"slaac"`` from ``set
-            autoconf enable``; MikroTik RouterOS populates from ``/ipv6
-            dhcp-client``.  String literal (not enum) to keep the
+            autoconf enable``; VyOS populates ``"dhcp6"`` from
+            ``address dhcpv6`` and ``"slaac"`` from ``ipv6 address
+            autoconf``.  String literal (not enum) to keep the
             schema simple and round-trip-safe; valid values are
             documented here.
         tunnel_type: Tunnel encapsulation discriminator for vendor-

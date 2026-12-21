@@ -1250,6 +1250,19 @@ timestamp if your timezone matters for an audit.
   `/vlans/vlan/ipv4/address/secondary-ip` are `supported` on FortiOS;
   the first was `lossy` and the others `unsupported`.  A config that an
   earlier release wrote, with the settings in the edit, is still read.
+- **A VyOS interface that takes its IPv6 address from the network keeps
+  doing so on the other platforms, and theirs on VyOS.**  The parser
+  read `address dhcpv6` under a word no other codec knows, so a VyOS
+  DHCPv6 client was a review line or nothing at all on every other
+  target, and on OPNsense a mode it does not have.  It is read as the
+  DHCPv6 client it is.  `ipv6 address autoconf`, an address made from a
+  router's advertisements, was not read; it is now, and an interface
+  that states both is the DHCPv6 client, with a row that says so.  The
+  renderer wrote `address dhcpv6` for every way another platform takes
+  an IPv6 address: it writes `ipv6 address autoconf` for a client by
+  advertisement, and a review line for a delegated prefix, 6rd and
+  6to4.  A DHCPv6 client beside a static IPv6 address is a review line,
+  as the IPv4 one is.
 - **A DHCP client beside a static address is said on every target
   that is written one of the two.**  An interface of the source can
   have both, and FortiOS, Junos and OPNsense wrote the static address

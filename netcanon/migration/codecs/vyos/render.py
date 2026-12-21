@@ -67,6 +67,7 @@ from ...canonical.intent import CanonicalIntent, CanonicalInterface, is_discard_
 from ...limits import ticked
 from .._helpers import (
     V3_EVERY_OBJECT_VIEW,
+    _is_link_local_v6,
     client_beside_an_address,
     inform_host_why,
     no_trap_community_said,
@@ -247,29 +248,53 @@ def _one_leaf_value(value: str) -> str:
 def _an_address_or_a_client(
     tree: CanonicalIntent,
 ) -> tuple[list[CanonicalInterface], list[str]]:
-    """The interfaces to write, and a review line for each DHCP client
-    left out beside a static IPv4 address.
+    """The interfaces to write, and a review line for each client left
+    out: one beside a static address of its family, and an IPv6 one of a
+    kind this codec writes no VyOS form for.
 
     VyOS's own tracker (T2281) says one commit cannot set ``address
-    dhcp`` beside a static address, and a config is loaded in one
-    commit; whether a later release takes it is not established.  So
-    the static address is written and the client is said, but for a
-    tree a VyOS config was parsed into, which a device held as it is.
-    Up to 0.8.1 both were written, in a job that said nothing.
+    dhcp`` beside a static address, its forum the same of ``address
+    dhcpv6``, and a config is loaded in one commit; whether a later
+    release takes it is not established.  So the static address is
+    written and the client is said, but for a tree a VyOS config was
+    parsed into, which a device held as it is.  Up to 0.8.1 both were
+    written, in a job that said nothing.
+
+    A link-local address alone is no address to reach the interface by
+    from another network, so there the DHCPv6 client is the one written:
+    VyOS makes a link-local address of its own.
     """
-    if same_platform(tree.source_vendor, "vyos"):
-        return tree.interfaces, []
-    said = [
-        review_line(f"interface {iface.name}", client_beside_an_address("address dhcp"))
-        for iface in tree.interfaces if iface.dhcp_client and iface.ipv4_addresses
-    ]
-    if not said:
-        return tree.interfaces, []
-    return [
-        iface.model_copy(update={"dhcp_client": False})
-        if iface.dhcp_client and iface.ipv4_addresses else iface
-        for iface in tree.interfaces
-    ], said
+    own = same_platform(tree.source_vendor, "vyos")
+    said: list[str] = []
+    interfaces: list[CanonicalInterface] = []
+    for iface in tree.interfaces:
+        where = f"interface {iface.name}"
+        instead: dict[str, object] = {}
+        if iface.dhcp_client and iface.ipv4_addresses and not own:
+            instead["dhcp_client"] = False
+            said.append(review_line(where, client_beside_an_address("address dhcp")))
+        client = iface.dhcp_client_v6
+        if client == "dhcp6" and iface.ipv6_addresses and not own:
+            if all(_is_link_local_v6(a.ip) for a in iface.ipv6_addresses):
+                instead["ipv6_addresses"] = []
+                said.append(review_line(where, (
+                    "the source states a link-local address here and takes "
+                    "another by DHCPv6; `address dhcpv6` is written, and "
+                    "VyOS makes a link-local address of its own"
+                )))
+            else:
+                instead["dhcp_client_v6"] = ""
+                said.append(
+                    review_line(where, client_beside_an_address("address dhcpv6"))
+                )
+        elif client not in ("", "dhcp6", "slaac"):
+            instead["dhcp_client_v6"] = ""
+            said.append(review_line(where, (
+                f"dhcp_client_v6={client} is a way to an IPv6 address this "
+                "codec writes no VyOS form for"
+            )))
+        interfaces.append(iface.model_copy(update=instead) if instead else iface)
+    return interfaces, said
 
 
 def _review(text: str) -> str:
@@ -510,7 +535,7 @@ def _iface_body(
 ) -> list[str]:
     """Render the leaves of one interface (or vif) block, in VyOS
     alphabetical commit order: address(es), description, disable,
-    encapsulation, mtu, remote, source-address, vrf.
+    encapsulation, ipv6, mtu, remote, source-address, vrf.
 
     Args:
         iface: The interface of the tree.
@@ -525,7 +550,7 @@ def _iface_body(
     out: list[str] = []
     if iface.dhcp_client:
         out.append(f"{indent}address dhcp")
-    if iface.dhcp_client_v6:
+    if iface.dhcp_client_v6 == "dhcp6":
         out.append(f"{indent}address dhcpv6")
     for a in iface.ipv4_addresses:
         out.append(f"{indent}address {_q(f'{a.ip}/{a.prefix_length}')}")
@@ -537,6 +562,14 @@ def _iface_body(
         out.append(f"{indent}disable")
     if tunnel is not None and tunnel[0]:
         out.append(f"{indent}encapsulation {tunnel[0]}")
+    if iface.dhcp_client_v6 == "slaac":
+        out += [
+            f"{indent}ipv6 {{",
+            f"{indent}    address {{",
+            f"{indent}        autoconf",
+            f"{indent}    }}",
+            f"{indent}}}",
+        ]
     # One MTU here: the IP MTU where the tree states no payload.
     mtu = one_mtu_written(iface)
     if mtu is not None:

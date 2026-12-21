@@ -1,5 +1,8 @@
 # FortiGate CLI → VyOS: measured canonical surface
 
+<!-- vyos-ipv6-client -->
+> **Update 2026-12-21 — a VyOS interface takes its IPv6 address the way the source's does, or a review line says it.**  This page was written when the VyOS renderer wrote `address dhcpv6` for every way another platform takes an IPv6 address, and its parser read that line back under a word no other codec knows.  A FortiGate DHCPv6 client is written `address dhcpv6` and reads back as the `dhcp6` it was, so the drift this page counts for `dhcp_client_v6` is gone.  A client by router advertisement (`set autoconf enable`) is written `ipv6 address autoconf`.
+
 <!-- a-vyos-route-out-an-interface -->
 > **Update 2026-11-12 — a route's interface is written beside its gateway, and read back.**  The VyOS render wrote no interface beside a gateway (`next-hop <address> { interface <name> }`, "Gateway interface name", vyos-1x) and declared no path for it, so the `interface` below went to `""` on both routes that carried one.  It is now written and read back, the matrix says `/routing/static-route/interface` is supported, and the expectation is `good`.  The body below is the measurement as it was made.
 

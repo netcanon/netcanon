@@ -1,5 +1,8 @@
 # VyOS → Cisco IOS-XR: measured canonical surface
 
+<!-- vyos-ipv6-client -->
+> **Update 2026-12-21 — a VyOS DHCPv6 client is read as one, and `ipv6 address autoconf` is read.**  This page was written when the VyOS parser recorded `address dhcpv6` under a word no other codec knows (`dhcpv6`, where the tree has `dhcp6`) and did not read `ipv6 address autoconf`, an address made from a router's advertisements.  It now reads the first as the DHCPv6 client it is and the second as a client by advertisement; of an interface that has both, the DHCPv6 client, with a row that says so.  The record this page counts for `dhcp_client_v6` (`eth0` of the capture with a delegated prefix) is `dhcp6` where the page says `dhcpv6`; IOS XR still writes no DHCPv6 client, which its capability matrix declares.
+
 <!-- iosxr-snmp -->
 > **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when cisco_iosxr declared SNMP out of its v1 scope: its parser read no `snmp-server` line and its renderer wrote none, so the whole `snmp` object was dropped on this pair.  It now writes each community `RO` or `RW`, the location, the contact and each v1/v2c trap host as `snmp-server host <address> traps version 2c <community> udp-port 162`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are comment lines, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive (no committed VyOS input states a trap host); the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
 

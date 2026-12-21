@@ -45,8 +45,21 @@ path, and the lines in no node are counted in one row.
   VyOS's tracker (T2281) says one commit cannot set `address dhcp`
   beside a static address: from another platform the static address is
   written and the client is a review line at the top of the output,
-  which holds the job `partial` (⚠️ up to 0.8.1 both were written).
-  VyOS to VyOS keeps what was read.
+  which holds the job `partial` (⚠️ up to 0.8.1 both were written);
+  its forum says the same of `address dhcpv6` and a static IPv6
+  address.  VyOS to VyOS keeps what was read.
+  `ipv6 address autoconf`, an address made from a router's
+  advertisements, is read and written, of an interface and of a `vif`;
+  VyOS stops forwarding IPv6 on an interface that has it (VyOS,
+  "Ethernet"), so a router's upstream port needs a look.  An interface
+  that has both it and `address dhcpv6` is read as the DHCPv6 client,
+  and a row says so.  A prefix another interface was given (OPNsense
+  `track6`), 6rd and 6to4 are a review line.  ⚠️ Up to 0.8.1
+  `address dhcpv6` was read under a word no other codec knows, so the
+  client was a review line or nothing on every other target and no
+  mode OPNsense has on OPNsense, `ipv6 address autoconf` was not read,
+  and each way another platform takes an IPv6 address was written
+  `address dhcpv6`.
   802.1Q VLANs are `vif <vid>` sub-interfaces, modelled as
   `ethN.<vid>` interfaces (there is **no** top-level VLAN database).
 - Static routes — of the global table and of a VRF (`vrf name <X> {

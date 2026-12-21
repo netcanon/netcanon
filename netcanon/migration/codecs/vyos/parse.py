@@ -38,8 +38,10 @@ Phase 1 (Tier-1) surface:
 * ``system host-name <name>`` → :attr:`CanonicalIntent.hostname`.
 * ``interfaces ethernet <ethN>`` / ``loopback <lo>`` / ``dummy <dumN>``
   blocks → :class:`CanonicalInterface` carrying ``address`` (IPv4 / IPv6
-  CIDR, or ``dhcp`` / ``dhcpv6``), ``description``, ``disable`` (→
-  admin-down; VyOS interfaces are UP by default), and ``mtu``.
+  CIDR, or ``dhcp`` / ``dhcpv6``), ``ipv6 address autoconf`` (an
+  address made from a router's advertisements), ``description``,
+  ``disable`` (→ admin-down; VyOS interfaces are UP by default), and
+  ``mtu``.
 * ``ethernet <ethN> { vif <vid> { ... } }`` → a sub-interface
   :class:`CanonicalInterface` named ``<ethN>.<vid>`` (router-on-a-stick
   VLAN tagging).
@@ -695,6 +697,9 @@ _SETFORM_LEAVES = frozenset({
     # ``system login user <name> level operator``: read as a container,
     # the level was a block named by the value.
     "level",
+    # ``ipv6 { address { autoconf } }`` of an interface, which newer
+    # releases print ``autoconf { }``.
+    "autoconf",
 })
 
 
@@ -1064,6 +1069,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 "ipv6": [],
                 "dhcp_client": False,
                 "dhcp_client_v6": "",
+                "autoconf": False,
                 "lag_member_of": None,
                 "vrf": "",
             }
@@ -1573,6 +1579,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         ):
             bonds_hashed[stack[1][1]] = None
             continue
+
+        # An interface that makes its IPv6 address from a router's
+        # advertisements.  A tunnel's ``ipv6`` node is in its row.
+        above = _above_autoconf(stack, key, value)
+        if above and above[1][0] != "tunnel":
+            sc = _current_iface(above)
+            if sc is not None:
+                sc["autoconf"] = True
+                continue
 
         # ── Phase 2: bond mode (interfaces / bonding bondN / mode <m>) ──
         # `802.3ad` is LACP -> "active"; a bond whose peer needs no
@@ -2099,6 +2114,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             [hash_not_read_row("interfaces bonding hash-policy", bonds_hashed)]
             if bonds_hashed else []
         ),
+        *_autoconf_beside_dhcpv6_rows([
+            name for name in iface_order
+            if name not in tunnels_left_out
+            and iface_scratch[name]["autoconf"]
+            and iface_scratch[name]["dhcp_client_v6"]
+        ]),
         *(
             row for root in ("system", "service")
             for row in server_elsewhere_rows(
@@ -2446,13 +2467,47 @@ def _open_route(
     return route
 
 
+def _above_autoconf(
+    stack: list[tuple[str, str]], key: str, value: str,
+) -> list[tuple[str, str]]:
+    """The nodes above the ``ipv6 address autoconf`` this leaf is, or an
+    empty list for any other leaf.
+
+    A config prints it as ``ipv6 { address { autoconf } }``.  ``address``
+    is a leaf of an interface, so the set form's ``ipv6 address autoconf``
+    is read as the leaf ``address autoconf`` inside ``ipv6``.
+    """
+    if key == "autoconf" and stack[-2:] == [("ipv6", ""), ("address", "")]:
+        above = stack[:-2]
+    elif key == "address" and value == "autoconf" and stack[-1:] == [("ipv6", "")]:
+        above = stack[:-1]
+    else:
+        return []
+    return above if len(above) > 1 else []
+
+
+def _autoconf_beside_dhcpv6_rows(names: list[str]) -> list[str]:
+    """The row for the interfaces *names*, each both a DHCPv6 client and
+    one that makes an address from a router's advertisements: VyOS runs
+    the two side by side, and the tree holds one."""
+    if not names:
+        return []
+    return [
+        f"interfaces ipv6 address autoconf: {len(names)} interface(s) "
+        f"({a_few_named(names)}) make an address from a router's "
+        "advertisements beside the one they take by DHCPv6 (address "
+        "dhcpv6): the tree holds one of the two, and the DHCPv6 client is "
+        "the one translated"
+    ]
+
+
 def _apply_iface_leaf(sc: dict, key: str, value: str) -> None:
     """Apply one interface-block leaf to the scratch dict."""
     if key == "address" and value:
         if value.lower() == "dhcp":
             sc["dhcp_client"] = True
         elif value.lower() == "dhcpv6":
-            sc["dhcp_client_v6"] = "dhcpv6"
+            sc["dhcp_client_v6"] = "dhcp6"
         elif "/" in value:
             addr, _, plen = value.partition("/")
             try:
@@ -2504,7 +2559,9 @@ def _build_iface(sc: dict) -> CanonicalInterface:
             for a in sc.get("ipv6", [])
         ],
         dhcp_client=sc.get("dhcp_client", False),
-        dhcp_client_v6=sc.get("dhcp_client_v6", ""),
+        dhcp_client_v6=(
+            sc.get("dhcp_client_v6") or ("slaac" if sc.get("autoconf") else "")
+        ),
         lag_member_of=sc.get("lag_member_of"),
         vrf=sc.get("vrf", ""),
         dot1q_vlan=sc.get("dot1q_vlan"),
