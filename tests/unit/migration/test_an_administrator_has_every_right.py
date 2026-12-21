@@ -259,6 +259,47 @@ LIMITS: dict[str, Limit] = {
         _opnsense("<priv>page-all</priv>", _GROUP.format(members="<member>2000,2001</member>")),
         _DENY,
     ),
+    # What another ``username`` line holds the account to.
+    "iosxe-autocommand": Limit(
+        "cisco_iosxe_cli", _IOSXE + f"username {_NAME} autocommand show running-config\n",
+        f"username {_NAME} autocommand show running-config\n",
+    ),
+    "iosxe-autocommand-before": Limit(
+        "cisco_iosxe_cli",
+        _IOSXE.replace("!\n", f"!\nusername {_NAME} noescape autocommand show clock\n"),
+        f"username {_NAME} noescape autocommand show clock\n",
+    ),
+    "iosxe-access-class": Limit(
+        "cisco_iosxe_cli", _IOSXE + f"username {_NAME} access-class 10\n",
+        f"username {_NAME} access-class 10\n",
+    ),
+    "iosxe-view": Limit(
+        "cisco_iosxe_cli", _IOSXE + f"username {_NAME} view ZQV\n",
+        f"username {_NAME} view ZQV\n",
+    ),
+    "iosxe-one-time": Limit(
+        "cisco_iosxe_cli", _IOSXE + f"username {_NAME} one-time\n",
+        f"username {_NAME} one-time\n",
+    ),
+    "iosxe-attribute-list": Limit(
+        "cisco_iosxe_cli", _IOSXE + f"username {_NAME} aaa attribute list ZQL\n",
+        f"username {_NAME} aaa attribute list ZQL\n",
+    ),
+    "iosxe-a-lower-level": Limit(
+        "cisco_iosxe_cli", _IOSXE + f"username {_NAME} privilege 3\n",
+        f"username {_NAME} privilege 3\n",
+    ),
+}
+
+#: The limits the tree has no form for, whose account is left out where
+#: it is read: each with a word of the row that says so.
+LEFT_OUT_BY_THE_PARSER = {
+    "iosxe-autocommand": "autocommand",
+    "iosxe-autocommand-before": "autocommand",
+    "iosxe-access-class": "access-class",
+    "iosxe-view": "view",
+    "iosxe-one-time": "one-time",
+    "iosxe-attribute-list": "aaa",
 }
 
 #: The limits that are a role beside level 15: the tree keeps both, and
@@ -337,12 +378,22 @@ def test_a_limited_account_is_an_administrator_of_no_other_platform(name, target
 
 @pytest.mark.parametrize("name", LIMITS)
 def test_what_the_parser_reads(name) -> None:
-    """The tree of each limit: the role beside the level, or a level
-    below an administrator's."""
+    """The tree of each limit: no account, with a row; the role beside
+    the level; or a level below an administrator's."""
     codec = get_codec(LIMITS[name].codec)
     full = codec.parse(unlimited(name))
     assert [(u.name, u.privilege_level) for u in full.local_users] == [(_NAME, 15)]
     tree = codec.parse(limited(name))
+    if name in LEFT_OUT_BY_THE_PARSER:
+        assert tree.local_users == []
+        word = LEFT_OUT_BY_THE_PARSER[name]
+        rows = [
+            row for row in tree.dropped_tier3_sections
+            if word in row and "not translated" in row
+        ]
+        assert len(rows) == 1, tree.dropped_tier3_sections
+        assert " 1 a" in rows[0] and _NAME not in rows[0], rows
+        return
     (user,) = tree.local_users
     if name in A_ROLE_BESIDE_THE_LEVEL:
         assert (user.privilege_level, user.role) == (15, A_ROLE_BESIDE_THE_LEVEL[name])
@@ -351,7 +402,7 @@ def test_what_the_parser_reads(name) -> None:
 
 
 def test_the_tables_name_limits() -> None:
-    assert set(A_ROLE_BESIDE_THE_LEVEL) <= set(LIMITS)
+    assert set(LEFT_OUT_BY_THE_PARSER) | set(A_ROLE_BESIDE_THE_LEVEL) <= set(LIMITS)
 
 
 @pytest.mark.parametrize("name", A_ROLE_BESIDE_THE_LEVEL)
@@ -510,6 +561,10 @@ class TestWhatIsNoLimit:
              "set write policy=read,write,!policy,!ftp\nset read policy=read,!write,!policy\n"
              "add name=zqg policy=read,!write,!policy\n"
              "/user\nadd group=full name=zqa password=Typed-pw1\n"),
+            # Another account's line, and a password that is such a word.
+            ("cisco_iosxe_cli", _IOSXE + "username zqb autocommand show clock\n"),
+            ("cisco_iosxe_cli", "username zqa privilege 15 password 0 autocommand\n"),
+            ("cisco_iosxe_cli", _IOSXE + "username zqa privilege 15\n"),
             # Servers alone are asked, and of the shell alone.
             ("arista_eos",
              "aaa authorization exec default local\n"

@@ -1252,7 +1252,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(community_rows)
 
     # Local users (Tier 2).
-    intent.local_users = _parse_local_users(raw)
+    intent.local_users, account_rows = _accounts_with_their_limits(
+        raw, _parse_local_users(raw),
+    )
+    intent.dropped_tier3_sections.extend(account_rows)
 
     # DHCP server pools (Tier 2): what each hands out, and on which
     # interface, from the interfaces read above.
@@ -3597,6 +3600,75 @@ def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:
             # theirs (netcanon/migration/_roles.py).
         ))
     return users
+
+
+#: Any ``username`` line: the name is group 1, the words after it group 2.
+_USERNAME_WORDS_RE = re.compile(r"^username\s+(\S+)\s+(\S.*)$", re.IGNORECASE)
+
+#: A privilege level, 0 to 15.
+_A_LEVEL_RE = re.compile(r"1[0-5]|[0-9]")
+
+#: The words of a ``username`` line that hold the account to less than
+#: its privilege level says, and what the tree has no form for: it runs
+#: one command and is logged out, is in a CLI view, may log in from an
+#: access list's hosts only, may log in once, or has the attributes of
+#: an ``aaa attribute list``, a privilege level of its own among those
+#: such a list can hold (Cisco, ``username``, in the IOS XE 17.14
+#: command reference of the Catalyst 9200:
+#: https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst9200/software/release/17-14/command_reference/b_1714_9200_cr/security_commands.html).
+_HOLDS_AN_ACCOUNT_TO_LESS = (
+    "autocommand", "view", "access-class", "one-time", "aaa",
+)
+
+
+def _accounts_with_their_limits(
+    raw: str, users: list[CanonicalLocalUser],
+) -> tuple[list[CanonicalLocalUser], list[str]]:
+    """*users* without those another ``username`` line holds to less, and
+    the row that counts them.
+
+    IOS-XE prints an account's options on lines of their own.  Cisco's
+    own example of an account for somebody who may see the configuration
+    and nothing else is ``privilege 15`` with ``autocommand show
+    running-config`` (User Security Configuration Guide, "Configuring
+    Security with Passwords, Privileges, and Logins":
+    https://cisco.com/c/en/us/td/docs/ios-xml/ios/sec_usr_cfg/configuration/xe-17/sec-usr-cfg-xe-17-book/sec-cfg-sec-4cli.html).
+    Up to 0.8.1 the first line was read and the second was a row, so that
+    the account was a full administrator of every target.
+
+    A later line that states a lower privilege level gives the account
+    that level, as the router does.
+    """
+    if not users:
+        return users, []
+    held: dict[str, str] = {}
+    level: dict[str, int] = {}
+    for line in ticked(raw.splitlines()):
+        m = _USERNAME_WORDS_RE.match(line)
+        if m is None:
+            continue
+        words = m.group(2).lower().split()
+        for at, word in enumerate(words):
+            if word in ("secret", "password"):
+                break  # the rest is the password
+            if word in _HOLDS_AN_ACCOUNT_TO_LESS:
+                held.setdefault(m.group(1), word)
+                break
+            if word == "privilege" and _A_LEVEL_RE.fullmatch(" ".join(words[at + 1 : at + 2])):
+                level[m.group(1)] = int(words[at + 1])
+    kept = [user for user in users if user.name not in held]
+    for user in kept:
+        user.privilege_level = min(
+            user.privilege_level, level.get(user.name, user.privilege_level),
+        )
+    if len(kept) == len(users):
+        return kept, []
+    by = dict.fromkeys(held[user.name] for user in users if user.name in held)
+    return kept, [
+        f"username ... {', '.join(by)}: {len(users) - len(kept)} accounts held "
+        f"to less than their privilege level says are not translated, since "
+        f"without that limit each would have every right of the level"
+    ]
 
 
 def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
