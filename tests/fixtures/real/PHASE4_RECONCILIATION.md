@@ -10,17 +10,17 @@ Intra-vendor self-pairs skipped (no Phase 3 YAML — by design, Phase 3 is cross
 
 | Variance class | Count | Severity |
 |---|---:|---|
-| ALIGNED | 8935 | ok |
-| CODEC_BUG | 4 | **high** |
-| EXPECTED_LOSSY | 4217 | ok |
-| EXPECTED_UNSUPPORTED | 2229 | ok |
-| METHODOLOGY_ISSUE_under | 1751 | low/medium |
-| METHODOLOGY_ISSUE_over | 18 | low |
-| STRUCTURAL_ONLY | 5896 | low |
-| TRIVIAL_EMPTY | 35617 | ok |
+| ALIGNED | 8963 | ok |
+| CODEC_BUG | 2 | **high** |
+| EXPECTED_LOSSY | 4229 | ok |
+| EXPECTED_UNSUPPORTED | 2216 | ok |
+| METHODOLOGY_ISSUE_under | 1736 | low/medium |
+| METHODOLOGY_ISSUE_over | 13 | low |
+| STRUCTURAL_ONLY | 5882 | low |
+| TRIVIAL_EMPTY | 35626 | ok |
 | **Total field-cells classified** | **58667** | |
 
-Severity roll-up: 4 high, 49 medium, 7616 low, 50998 ok.
+Severity roll-up: 2 high, 50 medium, 7581 low, 51034 ok.
 
 ## Per-cell matrix — CODEC_BUG counts
 
@@ -28,7 +28,7 @@ Each cell shows the number of CODEC_BUG (drifted-where-docs-say-good) findings s
 
 | src ↓ / tgt → | arista_eos | aruba_aoscx | aruba_aoss | cisco_iosxe | cisco_iosxe_cli | cisco_iosxr | cisco_nxos | dell_os10 | fortigate_cli | juniper_junos | mikrotik_routeros | opnsense | vyos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| arista_eos |  |  |  |  | 2 |  |  |  |  |  |  |  |  |
+| arista_eos |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | aruba_aoscx |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | aruba_aoss |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | cisco_iosxe |  |  |  |  | 1 |  |  |  |  |  |  |  |  |
@@ -48,9 +48,8 @@ Ordered by total CODEC_BUG findings across every fixture in the (source → targ
 
 | Rank | Source codec | Target codec | Σ CODEC_BUG |
 |---:|---|---|---:|
-| 1 | arista_eos | cisco_iosxe_cli | 2 |
-| 2 | cisco_iosxe | cisco_iosxe_cli | 1 |
-| 3 | juniper_junos | cisco_iosxe_cli | 1 |
+| 1 | cisco_iosxe | cisco_iosxe_cli | 1 |
+| 2 | juniper_junos | cisco_iosxe_cli | 1 |
 
 (Top 20 shown.  Full list in the per-run JSON's ``pair_codec_bug_counts`` array.)
 
