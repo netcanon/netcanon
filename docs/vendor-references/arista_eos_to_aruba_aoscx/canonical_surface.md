@@ -1,5 +1,12 @@
 # Arista EOS → AOS-CX: measured canonical surface
 
+> **Update 2026-12-21 — an EOS `ip address virtual` has an address of
+> its own.**  Arista's manual makes that address the interface's
+> primary one as well as its virtual one, and the EOS parser holds it
+> so.  The AOS-CX output has `ip address <address>` and `active-gateway
+> ip <address>`.  Sentences below that say the `ip address` line comes
+> out empty describe the parser before that change.
+
 <!-- aoscx-trap-hosts -->
 > **Update 2026-12-05 — AOS-CX reads and writes its trap hosts.**  This page was measured when aruba_aoscx declared `/snmp/trap-host` unsupported: its parser gave every `snmp-server host` line a row, and its renderer wrote no host line.  It now writes a host sent v1 / v2c traps `snmp-server host <address> trap version v2c community <community>`, with the community its source sends it, and a host sent SNMPv3 notifications `snmp-server host <address> trap version v3 user <user>` beside a user whose keys are at the host's level (HPE, AOS-CX SNMP/MIB Guide; the line states no level).  A host it cannot write (no community, not an IP address, another level, past the thirtieth) is a `!` comment line that says why, and the job is `partial`.  Every trap host this page says is dropped now arrives, but for a host line whose community is not known; the expectation file of this pair has the measured disposition.  What the page says below of trap hosts describes the codec before that change.
 

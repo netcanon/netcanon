@@ -53,8 +53,8 @@ meta:
     review comment in its place).  What does not survive is everything below the routed layer:
     the VLAN database, VXLAN VNIs, the anycast gateway MAC, switchport
     membership, SNMPv3 users, DHCP pools and RADIUS are dropped outright, and
-    interface type, LAG naming, VARP anycast SVI addressing and implicit user
-    roles degrade.
+    interface type, LAG naming, the anycast gateway of an SVI and implicit
+    user roles degrade.
   certainty: medium
   references:
     - id: arista-iosxr-surface
@@ -169,31 +169,25 @@ per_field_expectation:
     note: >
       Preserved on both cells that carry IPv6, including link-local and /128
       loopback forms, and including IPv6 on a VLAN SVI.  Contrast
-      `interfaces[].ipv4_addresses` below: IPv6 survives on an SVI precisely
-      because the corpus's IPv6 SVI addressing is ordinary addressing, not the
-      VARP anycast form that IOS-XR cannot express.
+      `interfaces[].ipv4_addresses` below: IPv6 survives whole on an SVI
+      because the corpus's IPv6 SVI addressing is ordinary addressing, with no
+      anycast gateway for IOS-XR to lose.
     references: [arista-iosxr-surface]
 
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Conditional, and the condition is the addressing FORM rather than the
-      interface.  Ordinary `ip address` survives everywhere — routed ports,
-      loopbacks, management and SVIs with a real address are byte-identical on
-      all 6 cells.  What vanishes is Arista VARP anycast-gateway addressing:
-      on the two EVPN leaf cells the tenant SVIs carry an address whose
-      canonical `ip` is empty and whose only content is
-      `virtual_gateway_address`, and cisco_iosxr declares
+      Every address, its prefix length and its secondary flag survive on
+      every cell.  What is lost is the anycast gateway: on the two EVPN leaf
+      cells 14 SVIs carry `ip address virtual <X>/<n>`, the interface's own
+      address and its gateway in one line, and cisco_iosxr declares
       `/interfaces/interface/ipv4/address/virtual-gateway-address`
-      unsupported ("IOS-XR has no VARP / anycast-gateway grammar").  With
-      nothing else in the entry, the whole address list on those SVIs
-      re-parses EMPTY — e.g. Vlan110 goes from two virtual-gateway addresses
-      to none while the interface record itself survives.
-      Recorded `lossy` rather than `unsupported` because the field stays
-      compatible for the dominant form; but this is the highest-risk item on
-      the pair, because a tenant gateway that silently arrives with no IPv4 at
-      all breaks first-hop reachability.  Inventory every VARP SVI before
-      cutover and re-author its addressing on the target explicitly.
+      unsupported ("IOS-XR has no VARP / anycast-gateway grammar").  The
+      address is written as an ordinary one, so 15 entries come back without
+      `virtual_gateway_address`.
+      Recorded `lossy` rather than `unsupported` because every address
+      arrives; but read it before cutover: an address every leaf shared is
+      now the plain address of each router that is given it.
     references: [arista-iosxr-surface]
 
   "interfaces[].interface_type":

@@ -1,5 +1,13 @@
 # NX-OS -> Arista EOS: measured canonical surface
 
+> **Update 2026-12-21 — an anycast gateway keeps the interface's own
+> address.**  NX-OS `ip address <address>` with `fabric forwarding mode
+> anycast-gateway` is written `ip address virtual <address>`, which
+> Arista's manual makes the interface's primary address as well as its
+> virtual one, and the EOS parser holds it so.  Sentences below that
+> say the primary address of such an SVI is lost describe the parser
+> before that change.
+
 <!-- snmpv3-key-gate-465 -->
 > **Update 2026-09-16 (#465) — the SNMPv3 USM behaviour described in this document has changed.**  `snmp-server user ... auth <proto> <value>` takes the operator's PASSPHRASE and EOS derives the localised key from it at commit, so a value that is ALREADY a key cannot be re-derived.  This source supplies an NX-OS `localizedkey` digest, localised against the source agent's engine ID.  Such a key is now refused: no v3 user line, and a `review:` comment names the user.  Measured after the change: **0 of 12** USM users arrive across the 11 cells that carry one, 12 refused (12 localised).  Any statement below that the key is carried verbatim, round-trips, or merely needs re-keying on the target describes the render before this change.
 

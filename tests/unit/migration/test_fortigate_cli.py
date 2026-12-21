@@ -548,8 +548,9 @@ class TestSecondaryIp:
         assert "set ip  " not in rendered
 
     def test_varp_only_primary_not_emitted_as_invalid_set_ip(self):
-        """HEAD-review L1-6: a VARP anycast row at index 0 (ip='' +
-        virtual_gateway_address) must NOT render the invalid ``set ip <mask>``
+        """HEAD-review L1-6: a row at index 0 with a gateway and no
+        address (ip='' + virtual_gateway_address, which the EOS parser
+        made up to 0.8.1) must NOT render the invalid ``set ip <mask>``
         PRIMARY line — the secondary predicate now guards the primary too, so a
         real IP is promoted and a VARP-only SVI emits no ``set ip`` at all."""
         # VARP-only SVI (no real IP): no ``set ip`` line, not the invalid one.

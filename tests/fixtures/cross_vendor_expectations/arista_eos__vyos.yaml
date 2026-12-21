@@ -199,28 +199,22 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Drifts on 14 of the 57 interface records that carry IPv4, across 2
-      cells.  The measurement matters more than the headline, because the
-      loss is narrow in one sense and severe in another.
-      What does NOT happen: zero real `ip address` values are lost.  Every
-      conventional address and prefix length on all 57 records survives.
-      What DOES happen: 15 address entries lose the VARP anycast
-      `virtual_gateway_address`, and 1 entry additionally loses its
-      `is_secondary` flag (true -> false).  arista_eos declares
+      Drifts on 14 interface records, across 2 cells.  No address and no
+      prefix length is lost on any cell.  What is lost: 15 address entries
+      lose their anycast gateway, and 1 of them its `is_secondary` flag (true
+      -> false).  arista_eos declares
       `/interfaces/interface/ipv4/address/virtual-gateway-address`
       SUPPORTED; vyos declares it UNSUPPORTED — "VyOS has no
       anycast-gateway / VARP grammar; render emits only the
       `address <ip>/<plen>` line".
-      The severity lands on the SVIs whose ONLY address was the virtual
-      gateway: an EOS `ip address virtual 10.1.10.1/24` parses with an empty
-      `ip` and the address in `virtual_gateway_address`, so after the
-      round-trip that entry comes back carrying a prefix length and NO
-      address at all.  The distributed gateway is gone and the SVI is
-      unusable until re-addressed.
-      Recorded `lossy`, not `unsupported`: the address list keeps its entry
-      count and its prefix lengths, the primary addressing surface is 100%
-      clean, and blocking the whole IPv4 surface would misdescribe a field
-      that is correct on 43 of 57 records.  This and `anycast_gateway_mac`
+      All 15 are `ip address virtual <X>/<n>` lines, which state the SVI's
+      own address and its gateway in one: the address is written as an
+      ordinary one, so the host that takes the place of ONE leaf still
+      answers for it, and two hosts that each carry it are two hosts with
+      one address.  Decide which of them holds it.
+      Recorded `lossy`, not `unsupported`: every address survives, and
+      blocking the whole IPv4 surface would misdescribe a field that is
+      correct on the other records.  This and `anycast_gateway_mac`
       are ONE absent grammar, not two independent findings — neither
       corroborates the other; each is recorded where it is measured.
     references: [arista-vyos-surface]

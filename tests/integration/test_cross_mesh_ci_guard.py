@@ -188,9 +188,10 @@ def test_methodology_issue_buckets_within_baseline(mesh_and_recon, baseline):
 # cannot move.  Together they close the self-referential loop: regenerating
 # the baseline can never lift CODEC_BUG past this line without a human
 # editing it here.  Lower it (never raise) as the residual tail is triaged
-# down; it stood at 5 as of HEAD-review Fid-F2, and at 4 once a trap
-# host's own community was read.
-_ABSOLUTE_CODEC_BUG_CEILING = 4
+# down; it stood at 5 as of HEAD-review Fid-F2, at 4 once a trap
+# host's own community was read, and at 2 once an EOS ``ip address
+# virtual`` was the interface's own address, on its VLAN's record too.
+_ABSOLUTE_CODEC_BUG_CEILING = 2
 
 
 def test_codec_bug_count_within_absolute_ceiling(mesh_and_recon):

@@ -265,6 +265,12 @@ have had. Finding 2 is what makes finding 3 dangerous.
 
 ### 4. The VARP triad: anycast gateways do not cross
 
+> **Update 2026-12-21.**  An EOS `ip address virtual 10.1.10.1/24` has
+> an address of its own now (Arista's manual makes it the interface's
+> primary one as well as its virtual one), so the address survives on
+> this pair and only the gateway flag is lost.  What follows describes
+> the parser before that change.
+
 Three separate keys measure one absent VyOS grammar — distributed anycast
 gateway (VARP). They are recorded separately because each is measured on a
 different field, and none is offered as evidence for another:

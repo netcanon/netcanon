@@ -1447,9 +1447,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         _TUNNEL_REVIEW, f"interface {iface.name}",
                     ))
             # Only rows with a real IP can render as FortiOS ``set ip`` — a
-            # VARP virtual-gateway anycast row carries ip='' +
-            # virtual_gateway_address, and emitting ``set ip  <mask>`` is
-            # invalid CLI.  The primary ``set ip`` line was previously taken
+            # row with a gateway and no address of its own (the EOS parser
+            # made one of ``ip address virtual`` up to 0.8.1) would be
+            # ``set ip  <mask>``, invalid CLI.  The primary ``set ip`` line was previously taken
             # from ``ipv4_addresses[0]`` UNGUARDED, so an SVI whose first (or
             # only) address was VARP-only rendered the broken empty-IP line
             # (HEAD-review L1-6); apply the same predicate as the secondary

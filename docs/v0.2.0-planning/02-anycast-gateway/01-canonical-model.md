@@ -1,5 +1,11 @@
 # 01 — Canonical model design
 
+> **Update 2026-12-21.**  EOS `ip address virtual X/Y` is held as
+> NX-OS's gateway is (option 3 of "NX-OS shape note"): `ip` and
+> `virtual_gateway_address` are both `X`.  Arista's manual makes `X`
+> the interface's primary address as well as its virtual one.  Where
+> this page says `ip=""` for EOS, it describes the codec up to 0.8.1.
+
 Schema design for the anycast-gateway surface. Lays out the
 merge-vs-independent decision with concrete trade-offs and a
 recommended Python schema sketch.

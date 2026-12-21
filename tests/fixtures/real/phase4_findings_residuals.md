@@ -19,8 +19,8 @@ an anycast-**unsupported** target as `EXPECTED_UNSUPPORTED` rather than
 > refreshed the *count* and explicitly asserted the cell list still matched,
 > which was already untrue.
 
-All 5 were triaged and are **benign methodology / modelling artifacts — not
-codec defects.**  Documented here (per the Phase 4b convention) so the count
+All 5 were triaged as **benign methodology / modelling artifacts — not
+codec defects**; two of them were not (#1 and #2, closed below).  Documented here (per the Phase 4b convention) so the count
 in `PHASE4_RECONCILIATION.md` reads as *explained* rather than as open
 alarms.
 
@@ -33,8 +33,8 @@ alarms.
 
 | # | Source → Target | Fixture | Field | Root cause | Verdict |
 |---|---|---|---|---|---|
-| 1 | arista_eos → cisco_iosxe_cli | `batfish_eos_evpn_vlan_based_leaf.txt` | `vlans` | Arista synthesises a content-free SVI placeholder address record (`ip=""`, no anycast) on the VLAN for VARP SVIs whose only real address lives on the sibling `interface VlanN`. cisco_iosxe_cli doesn't reproduce the empty marker. No data lost. | benign — empty-SVI-marker modelling |
-| 2 | arista_eos → cisco_iosxe_cli | `batfish_labval_dc1_leaf2a_eos4230.txt` | `vlans` | Same as #1. | benign |
+| 1 | arista_eos → cisco_iosxe_cli | `batfish_eos_evpn_vlan_based_leaf.txt` | `vlans` | **Closed.** The EOS parser read `ip address virtual <X>` as a gateway with no address of the interface's own, and put on the VLAN a record of the address alone, which here was an empty one. The line is the interface's own address and its gateway in one; the record holds both, and the VLAN's is a copy of it. | closed — it was a fault of the EOS codec |
+| 2 | arista_eos → cisco_iosxe_cli | `batfish_labval_dc1_leaf2a_eos4230.txt` | `vlans` | **Closed.** Same as #1. | closed |
 | 3 | juniper_junos → aruba_aoss | `ksator_labmgmt_qfx10k2_junos173.set` | `vlans[].ipv4_addresses` | Junos carries the SVI address on the `irb` **interface**; Aruba's SVI-on-VLAN model (`absorbs_svi_into_vlan`) relocates it onto the **VLAN** record. The address survives — it's on a different canonical field (`source=[]`, `target=[10.231.0.7]`). | benign — SVI projection asymmetry |
 | 4 | juniper_junos → cisco_iosxe_cli | `jnprautomate_mnha_vsrx_a_junos.set` | `interfaces[].ipv4_addresses` | Junos `lo0.10` carries three /32 addresses, all primary (`is_secondary=false`). IOS-XE permits one primary address per interface, so the CLI render correctly demotes the 2nd and 3rd to `secondary`. All three addresses survive with identical prefix lengths — only the `is_secondary` flag differs. | benign — correct multi-primary → primary+secondary normalisation (same class as #5) |
 | 5 | cisco_iosxe → cisco_iosxe_cli | `kitchen_sink.xml` (synthetic) | `interfaces[].ipv4_addresses` | The synthetic fixture lists 3 *primary* addresses on one interface; the CLI render correctly demotes the 2nd/3rd to `secondary` (IOS permits one primary per interface). Correct normalisation, not loss. | benign — correct NETCONF→CLI normalisation (synthetic-fixture shape) |
@@ -47,12 +47,10 @@ these 5 are **cross-field / structural** differences the field-by-field
 reconciler can't distinguish from real loss without cross-field-aware
 comparison:
 
-* **#1 / #2** — drift is on the `vlans` whole field; cisco_iosxe_cli *does*
-  support VLAN SVIs, it just doesn't emit a content-free placeholder.  The
-  cleanest durable fix is an arista **parse** tweak (don't synthesise an
-  empty `ipv4_addresses` record on a VLAN whose SVI address is
-  VARP-on-interface) — a codec change with round-trip implications,
-  deferred as a low-priority nit.
+* **#1 / #2** — closed: this triage called them a marker with no data
+  behind it.  They were the sign of a real loss: an SVI whose only line
+  was `ip address virtual` was written with no address of its own on every
+  target that asks for one.
 * **#3** — needs interface↔VLAN cross-field awareness (the address moved,
   it wasn't lost).
 * **#4 / #5** — correct multi-primary → primary+secondary normalisation.  The

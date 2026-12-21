@@ -102,12 +102,14 @@ class CanonicalIPv4Address(BaseModel):
             updated still treat all addresses as primary.
         virtual_gateway_address: Anycast-gateway virtual IP companion
             to this address.  Junos ``family inet address X/M
-            virtual-gateway-address Y`` and Arista VARP
-            (``ip address virtual Y/M``) populate this with ``Y``;
-            an NX-OS SVI under ``fabric forwarding mode
-            anycast-gateway`` and an IOS-XE one with the fabric's
-            ``mac-address`` mirror the address
+            virtual-gateway-address Y`` and Arista ``ip
+            virtual-router address Y`` populate this with ``Y``;
+            Arista ``ip address virtual X/M``, an NX-OS SVI under
+            ``fabric forwarding mode anycast-gateway`` and an IOS-XE
+            one with the fabric's ``mac-address`` mirror the address
             into this field (``X == virtual_gateway_address``).
+            A record with a gateway has an address: a blank ``ip``
+            here is a line with no address in it on every target.
             Empty string means no anycast companion.  Wired in v0.2.0
             (Wave B/C): Arista VARP, Cisco IOS-XE CLI, and Junos declare
             this xpath ``supported`` and populate it; codecs without an

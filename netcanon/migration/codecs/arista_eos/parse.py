@@ -2293,13 +2293,15 @@ def _apply_iface_subcommand(  # noqa: C901
                 prefix_int = int(prefix_str)
             except ValueError:
                 return
-            # EOS VARP has no per-leaf primary — only the virtual IP.
-            # Express that with ``ip=""`` on the canonical record;
-            # ``virtual_gateway_address`` carries the wire-form address.
-            # See ``docs/v0.2.0-planning/02-anycast-gateway/01-canonical-
-            # model.md`` § "EOS shape".
+            # One address is both: Arista's manual ("VXLAN
+            # Configuration", ``ip address virtual``) gives it to the
+            # VLAN interface as its primary IPv4 address and as its
+            # virtual one.  So it is held as an NX-OS anycast gateway
+            # is, ``ip == virtual_gateway_address``.  Up to 0.8.1 the
+            # record had no address of its own, and a target with no
+            # form for the gateway wrote ``ip address /24``.
             iface.ipv4_addresses.append(CanonicalIPv4Address(
-                ip="",
+                ip=ip_str,
                 prefix_length=prefix_int,
                 is_secondary=is_secondary,
                 virtual_gateway_address=ip_str,
@@ -2336,8 +2338,8 @@ def _apply_iface_subcommand(  # noqa: C901
                 pass
         return
     if line.startswith("ipv6 address virtual "):
-        # IPv6 VARP (EOS 4.30+).  Mirror of the v4 path; ``ip=""``
-        # marks the record as VARP-only.
+        # IPv6 VARP (EOS 4.30+).  Mirror of the v4 path: the address
+        # is the interface's own and the gateway.
         rest = line.split(None, 3)[3].strip()
         tokens = rest.split()
         if not tokens:
@@ -2351,7 +2353,7 @@ def _apply_iface_subcommand(  # noqa: C901
             except ValueError:
                 return
             iface.ipv6_addresses.append(CanonicalIPv6Address(
-                ip="",
+                ip=ip_str,
                 prefix_length=prefix_int,
                 scope="global",
                 is_secondary=is_secondary,

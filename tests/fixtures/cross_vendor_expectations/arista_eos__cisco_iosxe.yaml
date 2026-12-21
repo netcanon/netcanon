@@ -270,14 +270,19 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":
-    disposition: good
-    note: >
+    disposition: lossy
+    reason: >
       Arista parses `ip address X/N` (CIDR form on bare interfaces
       and SVIs) into CanonicalInterface.ipv4_addresses.  cisco_iosxe
       render emits as `<subinterface index=0>/<ipv4>/<addresses>/
-      <address>` with prefix-length.  Round-trip lossless for the
-      (ip, prefix) tuple.  Multiple addresses per interface (Arista
-      secondary addresses) emit as multiple `<address>` records.
+      <address>` with prefix-length.  Every address and its prefix
+      length survive, Arista's secondary addresses as further
+      `<address>` records.  What is lost: an SVI's `ip address virtual`
+      is its address and its anycast gateway, and the OpenConfig model
+      has no leaf for the gateway (cisco_iosxe declares
+      `/interfaces/interface/ipv4/address/virtual-gateway-address`
+      unsupported); and the render does not mark which address is a
+      secondary one.
     references: [oc-if-ip]
 
   "interfaces[].ipv6_addresses":

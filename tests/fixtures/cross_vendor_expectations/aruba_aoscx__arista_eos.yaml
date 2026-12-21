@@ -238,23 +238,11 @@ per_field_expectation:
     references: [aoscx-arista-surface]
 
   "vlans[].ipv4_addresses":
-    disposition: unsupported
-    reason: >
-      Dropped in full on all 5 cells that populate it, on the path this audit
-      measures (no port name translated): the render writes the AOS-CX SVI
-      under its own name, `interface vlan 101`, and the EOS parser reads no
-      interface of that spelling -- the same loss as every `lag N` and
-      `loopback N` of the pair (`interfaces[].name`) -- so the VLAN comes
-      back with no address.  (A synthesized `interface Vlan101` beside it
-      carried the address back until `synthesize_svis_from_vlan_l3` knew the
-      AOS-CX spelling for a VLAN interface; it was one SVI written twice.)
-      With port names translated, as the API and the demo do, the SVI is
-      written `interface Vlan101` with `ip address` and `ip virtual-router
-      address` lines, and both arrive on the interface; read back, the VLAN
-      keeps the address and not the gateway (the EOS parser puts no gateway
-      on a VLAN record).  This is the field most likely to break
-      first-hop reachability on cutover — check the SVI addresses and
-      re-author the EOS-side virtual-router addressing explicitly.
+    disposition: good
+    note: >
+      Preserved on all 5 cells that populate it: the address and the
+      `virtual_gateway_address` beside it arrive, as `ip address` and `ip
+      virtual-router address` lines.
     references: [aoscx-arista-surface]
 
   "vlans[].untagged_ports":
@@ -470,11 +458,8 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: good
     note: >
-      Preserved on all 5 cells that populate it.  Notable given that the
-      per-SVI `virtual_gateway_address` does NOT survive
-      (`vlans[].ipv4_addresses`) — the fabric-wide MAC round-trips while the
-      per-VLAN gateway address does not, so do not read this `good` as
-      meaning anycast gateway works end-to-end after migration.
+      Preserved on all 5 cells that populate it, and so are the gateways that
+      answer with it (`interfaces[].ipv4_addresses`).
     references: [aoscx-arista-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

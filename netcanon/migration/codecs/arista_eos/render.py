@@ -1000,15 +1000,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out.append(line + (" secondary" if addr.is_secondary else ""))
                 gateways.append(f"   ip virtual-router address {addr.virtual_gateway_address}")
                 continue
-            # Wave C VARP: addresses with a populated
-            # ``virtual_gateway_address`` emit as ``ip address virtual
-            # <vip>/<prefix>``.  EOS VARP has no per-leaf primary so
-            # ``addr.ip`` is empty on canonical records sourced from
-            # ``ip address virtual`` lines.  A gateway that IS the
-            # interface's own address (an NX-OS or IOS-XE anycast SVI)
-            # keeps that address beside it: both lines are written.
-            # A gateway beside a DIFFERENT own address is the classic
-            # form above.
+            # Wave C VARP: a gateway that IS the interface's own
+            # address (``ip address virtual`` itself, an NX-OS or
+            # IOS-XE anycast SVI) is ``ip address virtual
+            # <vip>/<prefix>``, and nothing beside it: Arista's manual
+            # makes it the interface's primary address too, and asks
+            # that the interface's other IPv4 addresses be removed
+            # first.  Up to 0.8.1 ``ip address <own>`` followed it.  A
+            # gateway beside a DIFFERENT own address is the classic form
+            # above.
             #
             # The ``secondary`` trailer survives the round-trip — the
             # parse path sets ``is_secondary`` on second-and-later
@@ -1022,15 +1022,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 if addr.is_secondary:
                     line += " secondary"
                 out.append(line)
-                # The interface's own address, where the tree has one
-                # (here the gateway's own value), is written too.
-                if addr.ip:
-                    primary_line = (
-                        f"   ip address {addr.ip}/{addr.prefix_length}"
-                    )
-                    if addr.is_secondary:
-                        primary_line += " secondary"
-                    out.append(primary_line)
             else:
                 plain_line = (
                     f"   ip address {addr.ip}/{addr.prefix_length}"
@@ -1063,7 +1054,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 if v6.is_secondary:
                     line += " secondary"
                 out.append(line)
-                if v6.ip:
+                # A link-local address of its own beside another gateway.
+                if v6.ip and v6.ip != v6.virtual_gateway_address:
                     primary_line = (
                         f"   ipv6 address {v6.ip}/{v6.prefix_length}"
                     )

@@ -842,6 +842,9 @@ def project_svi_to_vlan(intent: CanonicalIntent) -> None:
         * SVI with an existing VLAN record - merge the SVI's IPs
           onto :attr:`CanonicalVlan.ipv4_addresses`, de-duped on
           ``(ip, prefix_length)``.  The existing ``name`` wins.
+        * The VLAN's address is a copy of the SVI's, with its gateway
+          and whether it is a secondary one: a record of the address
+          alone said on the VLAN what the interface does not.
         * SVI with no IPs - touched the same way; the bare VLAN
           still gets created so "this VLAN exists" round-trips.
 
@@ -874,11 +877,7 @@ def project_svi_to_vlan(intent: CanonicalIntent) -> None:
                 if pair in seen_synth:
                     continue
                 seen_synth.add(pair)
-                synth_addrs.append(
-                    CanonicalIPv4Address(
-                        ip=a.ip, prefix_length=a.prefix_length,
-                    )
-                )
+                synth_addrs.append(a.model_copy())
             synthesised = CanonicalVlan(
                 id=vid,
                 name=iface.description,
@@ -893,11 +892,7 @@ def project_svi_to_vlan(intent: CanonicalIntent) -> None:
         for addr in iface.ipv4_addresses:
             pair = (addr.ip, addr.prefix_length)
             if pair not in existing_pairs:
-                existing.ipv4_addresses.append(
-                    CanonicalIPv4Address(
-                        ip=addr.ip, prefix_length=addr.prefix_length,
-                    )
-                )
+                existing.ipv4_addresses.append(addr.model_copy())
                 existing_pairs.add(pair)
 
 

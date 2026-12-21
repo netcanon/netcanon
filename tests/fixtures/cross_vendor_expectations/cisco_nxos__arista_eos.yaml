@@ -130,16 +130,12 @@ per_field_expectation:
     references: [nxos-arista-surface]
 
   "interfaces[].ipv4_addresses":
-    disposition: lossy
-    reason: >
-      Drifts on 7 of 13 cells, and the loss is the interface's OWN address
-      rather than a cosmetic attribute: on an SVI that also carries a
-      distributed anycast gateway the source holds `ip=192.168.10.1` alongside
-      `virtual_gateway_address=192.168.10.1`, and the target returns `ip=""`
-      with the virtual-gateway companion intact.  The Arista render emits the
-      VARP anycast address but not the SVI's primary IP, so a fabric leaf
-      loses per-SVI addressing while appearing to keep its gateway.
-      Re-declare the primary addresses on the target.
+    disposition: good
+    note: >
+      Preserved on every cell that populates it.  An SVI with `ip address
+      <X>/<n>` and `fabric forwarding mode anycast-gateway` is written `ip
+      address virtual <X>/<n>`, the EOS line that is the interface's own
+      address and its anycast gateway in one, and reads back as that.
     references: [nxos-arista-surface]
 
   "interfaces[].interface_type":
@@ -183,14 +179,10 @@ per_field_expectation:
     references: [nxos-arista-surface]
 
   "vlans[].ipv4_addresses":
-    disposition: lossy
-    reason: >
-      Drifts on 7 of 13 cells.  An L3 address carried on the VLAN record
-      itself -- the SVI-on-VLAN shape, including the anycast
-      `virtual_gateway_address` companion -- drops, because the Arista codec
-      renders SVI addressing from a sibling `interface Vlan<N>` stanza rather
-      than synthesising it from the VLAN record.  Same root cause as
-      `interfaces[].ipv4_addresses`, seen from the VLAN side.
+    disposition: good
+    note: >
+      Preserved on every cell that populates it: the address of the VLAN's
+      SVI, with its anycast gateway (see `interfaces[].ipv4_addresses`).
     references: [nxos-arista-surface]
 
   static_routes:

@@ -1522,8 +1522,13 @@ BEFORE: dict[str, str] = {
     # test_a_v3_users_group_is_declared.py): was "83e3fd3f9e68".
     "synthetic/dell_os10/kitchen_sink.cfg": "fcac4226f0cf",
     "real/arista_eos/batfish_duplicateprivate_eos4211.txt": "9212a11c378b",
-    "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "eae1bfcebc23",
-    "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "2d6a763da423",
+    # Moved on purpose, by the addresses of its `ip address virtual` lines
+    # and nothing else: each is the interface's own address and its
+    # gateway, on the interface and on its VLAN
+    # (codecs/arista_eos/test_one_address_is_both.py): was "eae1bfcebc23".
+    "real/arista_eos/batfish_eos_evpn_vlan_based_leaf.txt": "5dfb9b134aa2",
+    # Moved on purpose, by the same (the same): was "2d6a763da423".
+    "real/arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt": "974010b37962",
     "real/arista_eos/karneliuk_a_eos1_eos4260.txt": "edd6d4065879",
     "real/arista_eos/ksator_dcs_7150s64_eos4224.txt": "f529e8644519",
     # Moved on purpose: its pools are written in EOS's `dhcp server`

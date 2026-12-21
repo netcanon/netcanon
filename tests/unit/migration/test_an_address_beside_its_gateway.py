@@ -2,20 +2,24 @@
 beside it.
 
 Junos ``address X/M virtual-gateway-address Y``, AOS-CX ``active-gateway
-ip Y`` and an NX-OS anycast SVI hold ONE address record with the
-interface's own address (``ip``) and the gateway beside it
-(``virtual_gateway_address``).  FortiOS has no form for the gateway, and
-its renderer, asked to leave out a row of EOS VARP (which has a gateway
-and no address of its own), left out every row that had a gateway: each
-such interface came out with no address at all, in a job that was
-``partial`` for the gateway and said nothing of the address.
+ip Y``, an NX-OS anycast SVI and EOS ``ip address virtual X/M`` hold ONE
+address record with the interface's own address (``ip``) and the gateway
+beside it (``virtual_gateway_address``).  The EOS parser made a record
+with no address of its own, and seven targets wrote an address line with
+no address in it (``ip address /24``).  FortiOS has no form for the
+gateway, and its renderer, asked to leave out such a row, left out every
+row that had a gateway: each such interface came out with no address at
+all, in a job that was ``partial`` for the gateway and said nothing of
+the address.
 
 Every committed capture whose parse holds such a row is sent onto every
 public codec, and the address is looked for in the output read back with
 the target's parser and in its text.  The targets that write no
 interface for a VLAN interface say so ("no native representation for
-svi") and are pinned here with the count, their jobs ``partial``.  The
-check is handed an output with the address taken out and has to fail.
+svi"), and OPNsense holds one IPv4 address an interface (a second is an
+unsupported path): each is pinned here with its count, its jobs
+``partial``.  The check is handed an output with the address taken out
+and has to fail.
 """
 
 from __future__ import annotations
@@ -35,8 +39,16 @@ FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 PUBLIC = list_public_codecs()
 
 #: The targets that write no interface for a VLAN interface, and how many
-#: of the rows below each leaves out so (every row is on one).
-_WRITES_NO_SVI = {"cisco_iosxr": 54, "vyos": 54}
+#: of the rows below each leaves out so (every row is on one, or on its
+#: VLAN's record).
+_WRITES_NO_SVI = {"cisco_iosxr": 84, "vyos": 84}
+
+#: The targets that write an interface's first IPv4 address only, and how
+#: many of the rows are a second one (one address, on its interface and
+#: on its VLAN's record).
+_ONE_IPV4 = {"opnsense": 2}
+
+_NOT_WRITTEN = {**_WRITES_NO_SVI, **_ONE_IPV4}
 
 _NOT_A_CAPTURE = {".md", ".json", ".yaml", ".yml", ".py"}
 
@@ -106,10 +118,31 @@ def lost_addresses(target: str, rows: list[tuple[str, str, str]], text: str) -> 
 
 
 def test_the_captures_hold_such_rows() -> None:
-    """The check reads something: Junos, AOS-CX and NX-OS captures hold
-    an address beside a gateway."""
-    assert sum(len(rows) for *_, rows in WITH_ROWS) >= 54
-    assert {codec for codec, *_ in WITH_ROWS} >= {"juniper_junos", "aruba_aoscx", "cisco_nxos"}
+    """The check reads something: Junos, AOS-CX, NX-OS and EOS captures
+    hold an address beside a gateway."""
+    assert set(_WRITES_NO_SVI.values()) == {sum(len(rows) for *_, rows in WITH_ROWS)}
+    assert {codec for codec, *_ in WITH_ROWS} >= {
+        "juniper_junos", "aruba_aoscx", "cisco_nxos", "arista_eos",
+    }
+
+
+def test_no_capture_has_a_gateway_with_no_address() -> None:
+    """A record that states a gateway states the interface's address:
+    a parser that leaves it blank gives every renderer a line to write
+    with no address in it, and takes the row out of the check below."""
+    blank: list[str] = []
+    for codec, label, path in _captures():
+        try:
+            tree = get_codec(codec).parse(path.read_text(encoding="utf-8"))
+        except Exception:  # a capture its parser refuses has no rows
+            continue
+        for record in (*tree.interfaces, *tree.vlans):
+            held = [*record.ipv4_addresses, *getattr(record, "ipv6_addresses", [])]
+            blank += [
+                f"{label}: {record.name} {a.virtual_gateway_address}"
+                for a in held if a.virtual_gateway_address and not a.ip
+            ]
+    assert blank == []
 
 
 @pytest.mark.parametrize("target", PUBLIC)
@@ -120,14 +153,14 @@ def test_the_address_is_written(target: str) -> None:
             get_codec(codec), get_codec(target), raw, port_rename_map={},
         )
         missing = lost_addresses(target, rows, job.rendered or "")
-        if missing and target in _WRITES_NO_SVI:
+        if missing and target in _NOT_WRITTEN:
             assert job.status == MigrationJobStatus.partial, label
         lost += [f"{label}: {m}" for m in missing]
-    assert len(lost) == _WRITES_NO_SVI.get(target, 0), lost[:10]
+    assert len(lost) == _NOT_WRITTEN.get(target, 0), lost[:10]
 
 
 def test_the_pins_name_public_codecs() -> None:
-    assert set(_WRITES_NO_SVI) <= set(PUBLIC)
+    assert set(_NOT_WRITTEN) <= set(PUBLIC)
 
 
 def test_the_check_sees_an_address_left_out() -> None:

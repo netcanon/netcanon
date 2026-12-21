@@ -194,18 +194,16 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Drifts on 3 of 7 cells, 16 record-cells in the aggregate, in two
-      populations.  The first is EOS SVIs that carry `ip address
-      virtual` with NO primary interface address.  Round-tripping the EVPN
-      leaf fixtures shows the render emitting `active-gateway ip <vip>` and
-      `active-gateway ip mac <mac>` correctly but writing the primary line
-      as `ip address /24` with an empty address, and the re-parse returns an
-      empty address list for that SVI.  Interfaces carrying real addresses
-      preserve them intact (the kitchen-sink `Vlan100` keeps 10.100.0.1/24),
-      which is why this is `lossy` and not a total drop.  Assign primary SVI
-      addresses on the AOS-CX side before cutover; the anycast VIP alone
-      will not give you a working gateway.  The second (2 record-cells, one
-      cell) is a routed port that has sub-interfaces: HPE gives such
+      Drifts on 2 cells, 3 records, in two populations.  The first (1 record)
+      is an SVI with two `ip address virtual` lines, the second of them
+      `secondary`.  Each is the interface's own address and its anycast
+      gateway in one, and the AOS-CX render writes both: `ip address <X>/<n>`
+      and `active-gateway ip <X>`, twice.  The AOS-CX parser keeps one IPv4
+      active gateway an interface, the last, on its first address, so both
+      entries read back with another `virtual_gateway_address` than they had.
+      Neither address is lost, and an SVI with one gateway reads back whole.
+      The second (2 records, one cell) is a routed port that has
+      sub-interfaces: HPE gives such
       an interface no address of its own, so the AOS-CX render writes the
       address in a `! review:` line of its stanza instead, and the job is
       `partial` (`/interfaces/interface/address-beside-sub-interfaces`,
@@ -298,9 +296,7 @@ per_field_expectation:
       arrives intact on the round-tripped `Vlan100` INTERFACE record.  With
       port names translated, as the API and the demo do, the interface is
       `vlan 100` and the address folds back onto the VLAN.  The canonical
-      mount point moves; reachability does not break.  Where the source SVI
-      carried only a virtual address the loss IS real — that case is
-      recorded under `interfaces[].ipv4_addresses`.
+      mount point moves; reachability does not break.
     references: [arista-aoscx-surface]
 
   "vlans[].untagged_ports":
@@ -548,10 +544,7 @@ per_field_expectation:
     note: >
       Preserved on both cells that populate it; the render emits
       `active-gateway ip mac <mac>` on the SVI and the re-parse reads it
-      back.  Do NOT read this as "anycast gateway migrates cleanly" — on the
-      same two cells the SVI's primary address line is emitted empty
-      (`ip address /24`) and re-parses to nothing, so the fabric-wide MAC
-      arrives while the addressing it is meant to serve does not.  See
+      back.  The gateways that answer with it are under
       `interfaces[].ipv4_addresses`.
     references: [arista-aoscx-surface]
 

@@ -309,13 +309,14 @@ per_field_expectation:
     references: [opnsense-interfaces, arista-iface-cg]
 
   interfaces[].ipv4_addresses:
-    disposition: good
-    note: >
+    disposition: lossy
+    reason: >
       Arista ``ip address X/N`` (CIDR) converts mechanically to
-      OPNsense ``<ipaddr>`` + ``<subnet>`` (CIDR length).
-      Multiple Arista IPv4 addresses per interface (primary +
-      secondary) collapse to the primary only — canonical takes
-      one address.
+      OPNsense ``<ipaddr>`` + ``<subnet>`` (CIDR length).  A zone
+      holds one address: an interface's secondary addresses are not
+      written.  An SVI's ``ip address virtual`` is its address and
+      its anycast gateway; the address is written, the gateway is not
+      (opnsense declares both paths unsupported).
     references: [opnsense-interfaces, arista-iface-cg]
 
   interfaces[].ipv6_addresses:

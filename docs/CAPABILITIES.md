@@ -655,7 +655,7 @@ gotchas").
 | `/dhcp-servers/pool` | Supported | EOS's own grammar: `dhcp server [vrf <name>]`, a `subnet` a pool, `dhcp server ipv4` under each interface that serves.  A subnet is taken to be served on the interface with that line, in the server's VRF, that holds an address of it (an inference: Arista does not say which); one no such interface holds an address of is served to relayed clients only.  A `disabled` server and a subnet EOS disables are left out and said.  Written back the same way: what EOS cannot be given as the tree has it (a domain not every subnet of a server has, DNS servers past two, a lease that does not end, a range outside the network) is a `! review:` line and a warning of the job.  `ip dhcp pool` is not read as a pool; a row says so.  ⚠️ Up to 0.7.7 only `ip dhcp pool <name>` was read and written, its name where the pool's interface goes, and the interface was declared lossy.  See [`vendors/arista_eos.md`](vendors/arista_eos.md). |
 | `/dhcp-servers/pool/more-ranges` | Supported | Every run a subnet's `range` lines hand out is read and written (ranges that meet end to end are one run): the largest is the pool's range, and each is a `range` of the subnet.  A run that states one end, is outside the network or shares an address with a range written before it is not written (EOS disables such a subnet); a `! review:` line says so.  ⚠️ Up to 0.8.1 a subnet of several runs was read as its largest, and a row said the others. |
 | `/routing-instances/instance/{rt-imports,rt-exports}` | Supported | A VRF's targets are `route-target import evpn <rt>` and `route-target export evpn <rt>` in its block of `router bgp`, a VLAN's `route-target both <rt>` where the two are the same (Arista, "EVPN and VCS Commands").  `evpn`, `vpn-ipv4` and `vpn-ipv6` are read alike and written `evpn`: the tree keeps no address family, and a review line says so where no VLAN or VRF of the config has a VNI.  ⚠️ Up to 0.8.1 a VRF whose import and export targets were the same was written `route-target both <rt>`, which its block does not take. |
-| `/interfaces/interface/ipv4/address/virtual-gateway-address` | Supported (Wave C) | VARP: `ip address virtual X/M` populates the address record's `virtual_gateway_address`; secondary trailer preserved via `is_secondary` flag. |
+| `/interfaces/interface/ipv4/address/virtual-gateway-address` | Supported (Wave C) | VARP: `ip address virtual X/M` is the interface's own address and its gateway, one record (`ip` and `virtual_gateway_address` both `X`); secondary trailer preserved via `is_secondary` flag.  A gateway that is the interface's own address is written that way, on one line.  ⚠️ Up to 0.8.1 the record had no address of its own, and seven targets wrote an address line with no address in it. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported (Wave C) | IPv6 VARP: `ipv6 address virtual` parses to the IPv6 address record. |
 | `/anycast-gateway-mac` | Supported (Wave C) | Chassis-wide `ip virtual-router mac-address <MAC>` round-trips to `CanonicalIntent.anycast_gateway_mac`. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-mac` | Lossy (Wave C) | EOS only supports one chassis-wide virtual-router MAC; per-IP MAC overrides (Junos `virtual-gateway-v4-mac`) drop on render — cross-vendor sources carrying per-IP MACs surface a review banner so the operator can either consolidate to a single system-wide MAC or pick a vendor target that preserves per-IP overrides. |
@@ -4709,17 +4709,15 @@ The cross-vendor story is asymmetric.  Some examples operators run
 into routinely:
 
 * **Junos → Arista anycast.**  Translates cleanly: Junos
-  `virtual-gateway-address` populates the canonical record, Arista
-  renders `ip address virtual`.  Junos per-unit
+  `virtual-gateway-address` populates the canonical record, and
+  Arista renders `ip address <own>` and `ip virtual-router address
+  <gateway>` (so it does an AOS-CX `active-gateway`).  Junos per-unit
   `virtual-gateway-v4-mac` collapses to Arista's chassis-wide
   `ip virtual-router mac-address` (review banner if multiple
-  distinct per-unit MACs appear in the source).  A unit that has
-  an address of its own beside the gateway is written as two
-  lines, `ip address virtual <gateway>` and then
-  `ip address <own>`; nothing here establishes that an EOS
-  interface holds the two together, so check on the device after
-  loading that it has both (the same two lines are written from an
-  AOS-CX `active-gateway` and an NX-OS anycast SVI).
+  distinct per-unit MACs appear in the source).
+* **NX-OS or IOS-XE → Arista anycast.**  There the gateway is the
+  VLAN interface's own address, and Arista has one line for it,
+  `ip address virtual <address>`.
 * **Junos → FortiGate anycast.**  DROPS the data with a review
   banner.  FortiGate has no anycast grammar; the canonical
   `virtual_gateway_address` field is declared `unsupported` on

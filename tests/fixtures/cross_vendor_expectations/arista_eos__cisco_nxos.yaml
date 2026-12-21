@@ -32,10 +32,9 @@ meta:
     interface identity and addressing, VLANs, LAG membership, VRFs with L3
     VNIs, VXLAN VNI bindings, SNMP, static routes and the distributed
     anycast-gateway MAC are all shared surface, so most fields are `good`.
-    The losses cluster in three places an operator must plan for: the tenant
-    SVI gateway when the Arista side expresses it as VARP, the local-user
-    table (a password-less account is not rendered at all), and vendor
-    naming (NX-OS spells port-channels lowercase).
+    The losses cluster in two places an operator must plan for: the
+    local-user table (a password-less account is not rendered at all), and
+    vendor naming (NX-OS spells port-channels lowercase).
   certainty: medium
   references:
     - id: eos-nxos-surface
@@ -139,23 +138,17 @@ per_field_expectation:
     references: [eos-nxos-surface]
 
   "interfaces[].ipv4_addresses":
-    disposition: lossy
-    reason: >
-      The most consequential loss on this pair.  On the EVPN leaf fixture,
-      three SVIs (`Vlan110`, `Vlan111`, `Vlan210`) render to NX-OS with an
-      EMPTY address list -- the whole gateway, not just an attribute.  Cause:
-      Arista expresses the tenant gateway as VARP (`interface Vlan110` with
-      `ip address virtual 10.1.10.1/24` and NO primary `ip address`), which is
-      canonically an address record with `ip=""` plus
-      `virtual_gateway_address`.  NX-OS Distributed Anycast Gateway
-      round-trips only when the virtual gateway address IS the interface's
-      primary IP (per-SVI `fabric forwarding mode anycast-gateway`), so a
-      separate VARP virtual address with no primary IP has no NX-OS form and
-      drops -- the NX-OS matrix declares
-      `/interfaces/interface/ipv4/address/virtual-gateway-address` lossy for
-      exactly this shape.  Plan to re-address every VARP SVI on the target:
-      give each one a real primary IP and enable anycast-gateway, or the
-      tenant default gateway does not exist after the migration.
+    disposition: good
+    note: >
+      Preserved on every cell that populates it, secondary addresses and the
+      anycast gateways of the 2 EVPN leaves included.  An SVI's `ip address
+      virtual <X>/<n>` is the interface's own address and its anycast gateway
+      in one line; NX-OS writes `ip address <X>/<n>` with `fabric forwarding
+      mode anycast-gateway`, which says the same.  A gateway that is NOT the
+      interface's own address (`ip address <X>` with `ip virtual-router
+      address <Y>` beside it) has no such NX-OS form, and the NX-OS matrix
+      declares `/interfaces/interface/ipv4/address/virtual-gateway-address`
+      lossy for it; no cell of this pair holds one.
     references: [eos-nxos-surface]
 
   "interfaces[].ipv6_addresses":
@@ -164,8 +157,7 @@ per_field_expectation:
       Preserved wherever populated.  Note the untested edge: NX-OS declares
       `/interfaces/interface/ipv6/address/virtual-gateway-address`
       UNSUPPORTED (IPv4 anycast gateway is modelled, IPv6 is not), so an IPv6
-      anycast SVI would drop the way the IPv4 VARP SVIs do -- no fixture on
-      this pair carries one.
+      anycast gateway would drop -- no fixture on this pair carries one.
     references: [eos-nxos-surface]
 
   "interfaces[].switchport_mode":
@@ -282,17 +274,10 @@ per_field_expectation:
     references: [eos-nxos-surface]
 
   "vlans[].ipv4_addresses":
-    disposition: lossy
-    reason: >
-      Drifts on 2 cells, 14 VLAN records, and each of the 14 is a VARP
-      gateway: the Arista SVI carries `ip address virtual <X>` and no address
-      of its own, which the Arista parser folds onto the VLAN record as an
-      address with no IP and `virtual_gateway_address` set.  NX-OS has no
-      form for a virtual address with no primary beside it (see
-      `interfaces[].ipv4_addresses`), so the record re-parses with an empty
-      list.  Every VLAN whose SVI has an address of its own keeps it, on the
-      bare path and with port names translated.  Give those SVIs their
-      gateway on the target by hand.
+    disposition: good
+    note: >
+      Preserved on every cell that populates it: the address of the VLAN's
+      SVI, with its anycast gateway (see `interfaces[].ipv4_addresses`).
     references: [eos-nxos-surface]
 
   # -- Static routes.  Record-level key kept (the whole record round-trips);
@@ -576,6 +561,6 @@ per_field_expectation:
       The chassis-wide distributed-anycast-gateway MAC round-trips: Arista
       `ip virtual-router mac-address <mac>` maps onto NX-OS `fabric forwarding
       anycast-gateway-mac <mac>`, preserved on both cells that populate it.
-      Note this is the MAC only -- the per-SVI virtual gateway ADDRESS is the
-      loss documented under `interfaces[].ipv4_addresses`.
+      The gateways that answer with it are under
+      `interfaces[].ipv4_addresses`.
     references: [eos-nxos-surface]

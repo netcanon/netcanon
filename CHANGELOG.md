@@ -1283,6 +1283,20 @@ timestamp if your timezone matters for an audit.
   one row, which names a few of them and no MAC.  The switch's MAC has
   no line of its own on IOS-XE, so `/anycast-gateway-mac` is `lossy`
   there.  The old lines are still read.
+- **An EOS `ip address virtual` is an address on every target.**
+  Arista's manual makes it the VLAN interface's primary address as well
+  as its virtual one ("VXLAN Configuration").  The parser held a gateway
+  with no address of its own, and a target wrote an address line with
+  no address in it: `ip address /24` on AOS-CX, IOS-XE, NX-OS and OS10,
+  `family inet address /24` on Junos, and the like on AOS-S and
+  RouterOS.  FortiOS left the address out.  Those jobs were `partial`
+  and said nothing of it.  The address is the interface's own now, and
+  its gateway too, for `ipv6 address virtual` the same.  And a gateway
+  that is the interface's own address (an NX-OS anycast SVI) is one line
+  onto EOS, `ip address virtual <address>`; it was that line and `ip
+  address <address>`, which read back as two addresses.  The VLAN's
+  record holds what its interface states, the gateway and the
+  `secondary` flag with the address.
 - **A VRF's route targets onto EOS are written in the VRF's form.**
   Under `router bgp`, EOS takes `route-target both <rt>` in a VLAN's
   block, and in a VRF's an import and an export line that each name the

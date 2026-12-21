@@ -9,7 +9,7 @@ of its own, the gateway its hosts use::
 
 Arista's AVD writes that form (one ``ip virtual-router address`` line
 a value, after the interface's own addresses), beside the newer
-``ip address virtual`` form, which has no own address.  Up to 0.8.1
+``ip address virtual`` form, whose one address is both.  Up to 0.8.1
 the parser read no ``ip virtual-router address`` line and said
 nothing: the gateway was in no output, EOS included, in jobs that
 said ``completed``.  And the renderer wrote a gateway beside a

@@ -1999,17 +1999,15 @@ class TestVARPAnycast:
     """Arista VARP (Virtual ARP) grammar.
 
     Two surfaces: per-SVI ``ip address virtual X/Y [secondary]`` and
-    the system-wide ``ip virtual-router mac-address <MAC>``.  VARP
-    has NO per-leaf primary — the wire IP IS the virtual one — so
-    canonical records carry ``ip=""`` with
-    ``virtual_gateway_address="<X>"``.  See
-    ``docs/v0.2.0-planning/02-anycast-gateway/02-per-vendor-grammar.md``
-    § "Arista EOS (VARP)" for the design rationale.
+    the system-wide ``ip virtual-router mac-address <MAC>``.  The one
+    address is the interface's own AND the virtual one (Arista's
+    manual, "VXLAN Configuration"), so canonical records carry it as
+    ``ip`` and as ``virtual_gateway_address``.
     """
 
     def test_varp_basic_ipv4(self):
-        """``ip address virtual X/Y`` populates ``virtual_gateway_address``
-        with ``ip=""`` (no per-leaf primary on EOS VARP)."""
+        """``ip address virtual X/Y`` is the interface's own address and
+        its gateway."""
         raw = (
             "hostname sw1\n"
             "interface Vlan110\n"
@@ -2020,7 +2018,7 @@ class TestVARPAnycast:
         iface = next(i for i in intent.interfaces if i.name == "Vlan110")
         assert len(iface.ipv4_addresses) == 1
         a = iface.ipv4_addresses[0]
-        assert a.ip == ""
+        assert a.ip == "10.1.10.1"
         assert a.virtual_gateway_address == "10.1.10.1"
         assert a.prefix_length == 24
         assert a.is_secondary is False
@@ -2114,11 +2112,11 @@ class TestVARPAnycast:
                     name="Vlan110",
                     ipv4_addresses=[
                         CanonicalIPv4Address(
-                            ip="", prefix_length=24,
+                            ip="10.1.10.1", prefix_length=24,
                             virtual_gateway_address="10.1.10.1",
                         ),
                         CanonicalIPv4Address(
-                            ip="", prefix_length=24,
+                            ip="10.1.100.1", prefix_length=24,
                             virtual_gateway_address="10.1.100.1",
                             is_secondary=True,
                         ),
@@ -2160,6 +2158,7 @@ class TestVARPAnycast:
             i2 = next(i for i in tree2.interfaces if i.name == name)
             assert len(i1.ipv4_addresses) == len(i2.ipv4_addresses)
             for a, b in zip(i1.ipv4_addresses, i2.ipv4_addresses):
+                assert a.ip == b.ip == a.virtual_gateway_address
                 assert a.virtual_gateway_address == b.virtual_gateway_address
                 assert a.is_secondary == b.is_secondary
                 assert a.prefix_length == b.prefix_length
@@ -2177,7 +2176,7 @@ class TestVARPAnycast:
         iface = next(i for i in intent.interfaces if i.name == "Vlan110")
         assert len(iface.ipv6_addresses) == 1
         a = iface.ipv6_addresses[0]
-        assert a.ip == ""
+        assert a.ip == "fd20:1::1"
         assert a.virtual_gateway_address == "fd20:1::1"
         assert a.prefix_length == 64
         assert a.scope == "global"

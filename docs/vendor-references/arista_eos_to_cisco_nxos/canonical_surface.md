@@ -1,5 +1,13 @@
 # Arista EOS -> Cisco NX-OS: measured canonical surface
 
+> **Update 2026-12-21 — an EOS `ip address virtual` has an address of
+> its own.**  Arista's manual makes that address the interface's
+> primary one as well as its virtual one, and the EOS parser holds it
+> so.  NX-OS has a form for exactly that shape: the output has `ip
+> address <address>` and `fabric forwarding mode anycast-gateway`.
+> Sentences below that say the VARP gateways are lost on this pair
+> describe the parser before that change.
+
 > **Update 2026-12-06 — an EOS DHCP client is read, and NX-OS writes
 > none.**  The EOS parser reads `ip address dhcp` now; this page was
 > measured when it did not, so no record held a DHCP client.  The NX-OS

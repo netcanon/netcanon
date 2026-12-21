@@ -298,12 +298,23 @@ ip virtual-router mac-address 00:1c:73:00:dc:01
 
 Canonical mapping:
 
-- `ip address virtual X/Y [secondary]` lands on
-  `CanonicalIPv4Address` with `ip=""` (no per-leaf primary) and
-  `virtual_gateway_address="X"`; the `secondary` trailer round-trips
-  via `is_secondary=True`.
+- `ip address virtual X/Y [secondary]` is one address that is both:
+  Arista's manual gives it to the VLAN interface as its primary
+  IPv4 address and as its virtual one ("VXLAN Configuration").  It
+  lands on `CanonicalIPv4Address` with `ip="X"` and
+  `virtual_gateway_address="X"`, as an NX-OS anycast SVI does; the
+  `secondary` trailer round-trips via `is_secondary=True`.  ⚠️ Up to
+  0.8.1 the record had no address of its own, and AOS-CX, AOS-S,
+  IOS-XE, NX-OS, OS10, Junos and RouterOS outputs had a line with no
+  address in it (`ip address /24`).
 - `ipv6 address virtual X/Y` (EOS 4.30+) mirrors the IPv4 path onto
-  `CanonicalIPv6Address.virtual_gateway_address`.
+  `CanonicalIPv6Address` (an inference: no page of Arista's was found
+  that says it of IPv6).
+- A gateway that IS the interface's own address, from any source, is
+  written `ip address virtual X/Y` and nothing beside it.  Arista
+  asks that the interface's other IPv4 addresses be removed before
+  that line.  ⚠️ Up to 0.8.1 it was two lines, `ip address virtual
+  X/Y` and `ip address X/Y`, which read back as two addresses.
 - The classic form, an own address and `ip virtual-router address
   X[/Y]` beside it (`ipv6 virtual-router address` the same), puts
   `X` on the interface's own address whose subnet holds it, as
@@ -342,18 +353,11 @@ Canonical mapping:
   IS the anycast intent.
 - VARP source-NAT (`ip address virtual source-nat ...`) is Tier-3 and
   not modelled (the row `ip address`).
-- **A gateway that IS the interface's own address is two lines.**
-  From a source whose anycast gateway is the SVI's own address (an
-  NX-OS or IOS-XE anycast SVI) the output has `ip address virtual
-  <gateway>` and then `ip address <gateway>`.  This codec reads
-  those two lines back as two address records, and nothing here
-  establishes that an EOS interface holds the two together: check
-  on the device after loading that it has both.  A gateway beside
-  a DIFFERENT own address (a Junos `virtual-gateway-address`, an
-  AOS-CX `active-gateway`) is written in the classic form, `ip
-  address <own>` and `ip virtual-router address <gateway>`, and
-  read back as one record.  ⚠️ Up to 0.8.1 it was written as the
-  two lines above.
+- **A gateway beside a DIFFERENT own address is the classic form.**
+  A Junos `virtual-gateway-address` or an AOS-CX `active-gateway`
+  is written `ip address <own>` and `ip virtual-router address
+  <gateway>`, and read back as one record.  ⚠️ Up to 0.8.1 it was
+  written `ip address virtual <gateway>` and `ip address <own>`.
 
 ### Cross-references
 
@@ -362,7 +366,8 @@ Canonical mapping:
   `mode="vrrp"` discriminator).
 - [`../v0.2.0-planning/02-anycast-gateway/`](../v0.2.0-planning/02-anycast-gateway/)
   — anycast-gateway design (per-IP companion fields + system-wide
-  MAC; § "Arista EOS (VARP)" covers the no-primary edge case).
+  MAC; it holds an `ip address virtual` with no address of its own,
+  which the codec no longer does).
 
 ## Lossy paths
 

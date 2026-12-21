@@ -1,5 +1,12 @@
 # Arista EOS → Cisco IOS-XR: measured canonical surface
 
+> **Update 2026-12-21 — an EOS `ip address virtual` has an address of
+> its own.**  Arista's manual makes that address the interface's
+> primary one as well as its virtual one, and the EOS parser holds it
+> so.  IOS XR has no form for the gateway; the address is written as an
+> ordinary one.  Sentences below that say such an SVI arrives with no
+> IPv4 address describe the parser before that change.
+
 <!-- iosxr-snmp -->
 > **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when cisco_iosxr declared SNMP out of its v1 scope: its parser read no `snmp-server` line and its renderer wrote none, so the whole `snmp` object was dropped on this pair.  It now writes each community `RO` or `RW`, the location, the contact and each v1/v2c trap host as `snmp-server host <address> traps version 2c <community> udp-port 162`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are comment lines, and no SNMPv3 user is written.  On this pair's committed cells the communities, location, contact and trap hosts now arrive; the SNMPv3 users do not.  What the page says below of SNMP describes the codec before that change.
 
