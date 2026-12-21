@@ -696,7 +696,9 @@ def run_plan_with_overrides(  # noqa: C901
             ``port_rename_map``.  Entries with ``None`` values drop
             the VLAN entirely + detach every referring interface.
             Collisions (two source IDs → same target ID) trigger
-            merge-by-union of port memberships.
+            merge-by-union of port memberships.  A VLAN's routed
+            interface moves, is merged or is dropped with it, under the
+            name the target has for it (``translate_vlan_ids``).
         local_user_rename_map: Optional source_name → target_name
             override map for :class:`CanonicalLocalUser.name`.
             Same None-vs-{} sentinel semantics.  ``None`` values
@@ -765,6 +767,7 @@ def run_plan_with_overrides(  # noqa: C901
         build_local_user_rename_transform,
     )
     from ..migration.canonical.port_names import (
+        _own_name,
         build_port_rename_transform,
         collect_hardware_port_names,
         collect_port_names,
@@ -777,6 +780,7 @@ def run_plan_with_overrides(  # noqa: C901
         build_snmpv3_user_rename_transform,
     )
     from ..migration.canonical.vlan_names import build_vlan_rename_transform
+    from ..migration.port_mapping import what_went_lines
 
     # Summarise which categories the caller opted into BEFORE any
     # transforms run so a subsequent failure has a breadcrumb for
@@ -912,7 +916,8 @@ def run_plan_with_overrides(  # noqa: C901
     # worry about VLAN-ID references still changing underneath them.
     if vlan_rename_map is not None:
         vlan_transform, vlan_result = build_vlan_rename_transform(
-            rename_map=vlan_rename_map
+            rename_map=vlan_rename_map,
+            interface_name=lambda vlan_id: _own_name(target, vlan_id),
         )
         override_transforms.append(vlan_transform)
 
@@ -1005,6 +1010,14 @@ def run_plan_with_overrides(  # noqa: C901
             job.warnings.extend(vlan_result.warnings)
         if vlan_result.dropped:
             job.vlan_drops = list(vlan_result.dropped)
+        # What the dropped VLANs' interfaces took with them, which the
+        # output cannot show.
+        job.warnings.extend(what_went_lines(
+            "vlan_rename", dropped="VLAN's interface", **vlan_result.taken.model_dump(),
+        ))
+        # And where the map took each VLAN interface: ``port_renames``
+        # says where the port translator did, before it.
+        job._vlan_interfaces = dict(vlan_result.interfaces)
 
     if local_user_result is not None:
         if local_user_result.applied:
@@ -1804,13 +1817,12 @@ def _fused_in_the_output(
         )
         return {}
     gone = set(job.port_drops)
-    renames = job.port_renames
     # Each source name that reached the output, with the name it
     # ended on, as the target compares names.
     ended = [
-        (name, name_key(renames.get(name, name), fold_target))
+        (name, name_key(on, fold_target))
         for name in dict.fromkeys([*job.source_ports, *job.source_other_names])
-        if name not in gone
+        if name not in gone and (on := _ended_on(job, name)) is not None
     ]
     reached = {key for _, key in ended}
     shown = {name_key(name, fold_target): name for name in addresses}
@@ -1827,6 +1839,15 @@ def _fused_in_the_output(
         names += [shown[key] for key in sorted(keys) if key not in reached]
         found.setdefault(iface.name, {}).update(dict.fromkeys(names))
     return {name: list(sources) for name, sources in found.items()}
+
+
+def _ended_on(job: MigrationJob, name: str) -> str | None:
+    """The name *name* of the source config has in the output: the one
+    the port translator gave it (``MigrationJob.port_renames``), and
+    where that is the interface of a VLAN the map renumbered, the one it
+    got with its VLAN; ``None`` where it went with a dropped VLAN."""
+    given = job.port_renames.get(name, name)
+    return job._vlan_interfaces.get(given, given)
 
 
 def _lenient(name: str) -> str:
@@ -1960,21 +1981,30 @@ def _entries_not_shown(
         for name in collect_port_names(read.model_copy(update={"interfaces": []}))
     }
     gone = set(job.port_drops)
-    renames = job.port_renames
     # Each name of the output a source name ended on, to the source
     # names that ended there.
     ended: dict[str, set[str]] = {}
     for name in dict.fromkeys([*job.source_ports, *job.source_other_names, *held]):
-        if name not in gone:
-            ended.setdefault(_lenient(renames.get(name, name)), set()).add(name)
+        if name not in gone and (on_there := _ended_on(job, name)) is not None:
+            ended.setdefault(_lenient(on_there), set()).add(name)
     # The VLANs the output has, by the id each ended on.
     vlans = {
         job.vlan_renames.get(vlan_id, vlan_id)
         for vlan_id in job.source_vlans if vlan_id not in job.vlan_drops
     }
+
+    def now(vlan_id: int) -> int:
+        return job.vlan_renames.get(vlan_id, vlan_id)
+
     found: dict[str, str] = {}
     for name, value in entries.items():
         on = sorted(carriers.get(name_key(name, fold_source), ()))
+        if value is not None:
+            # An entry is applied before the VLAN map, which can give the
+            # interface another name with its VLAN, or take it away.
+            if value in job._vlan_interfaces and job._vlan_interfaces[value] is None:
+                continue
+            value = job._vlan_interfaces.get(value) or value
         if value is None:
             if on:
                 found[name] = (
@@ -2008,16 +2038,16 @@ def _entries_not_shown(
                 f"renamed {value}, and its address is on {on[0]} in the output"
             )
         elif name in job._of_no_vlan and (
-            own := _own_name(target, job._of_no_vlan[name])
+            own := _own_name(target, now(job._of_no_vlan[name]))
         ):
             found[name] = (
                 f"renamed {value}, which is no VLAN's interface on {target.name}; "
-                f"the interface of VLAN {job._of_no_vlan[name]} is {own} there"
+                f"the interface of VLAN {now(job._of_no_vlan[name])} is {own} there"
             )
-        elif job._of_another_vlan.get(name) not in (None, *vlans):
+        elif name in job._of_another_vlan and now(job._of_another_vlan[name]) not in vlans:
             found[name] = (
                 f"renamed {value}, the interface of VLAN "
-                f"{job._of_another_vlan[name]}, which this config does not have; "
+                f"{now(job._of_another_vlan[name])}, which this config does not have; "
                 f"to give the VLAN another id, renumber it (vlan_rename_map)"
             )
         elif still_named:

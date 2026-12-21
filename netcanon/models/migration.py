@@ -1164,6 +1164,13 @@ class MigrationJob(BaseModel):
     #: the old name in the output is then the VLAN's own declaration.
     _off_their_vlan: list[str] = PrivateAttr(default_factory=list)
 
+    #: VLAN interfaces the VLAN map gave another name with their VLAN
+    #: (``VlanRenameResult.interfaces``), by the name the port
+    #: translator left each under; ``None`` for one that went with a
+    #: dropped VLAN.  Handed over the same way: what a name of the
+    #: source config ended on is read through this.
+    _vlan_interfaces: dict[str, str | None] = PrivateAttr(default_factory=dict)
+
     #: What went with the names the port translator dropped
     #: (``PortRenameResult.taken``), handed over the same way and said
     #: as warning lines where no devices are declared

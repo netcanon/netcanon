@@ -2721,7 +2721,31 @@ has the name you give it, once, with its addresses:
   pane);
 * `null` takes its addresses off the VLAN, and the VLAN stays.
 
-Up to 0.8.2 most targets wrote the address a second time, under the
+**What a VLAN map does to the VLAN's interface.**  An entry of
+`vlan_rename_map` moves the VLAN and its interface together, and what
+names the interface (a static route, a DHCP pool, a VTEP's source)
+goes along:
+
+* `{10: 30}` gives the interface the name the target has for VLAN 30's
+  (`Vlan30`, `irb.30`, `vlan0.30`).  One with a name of its own keeps
+  it, with the new id as its tag; so does one whose new name another
+  interface has, with a warning;
+* all entries are one change: two VLANs that swap ids swap their
+  interfaces, and a chain (`{10: 20, 20: 30}`) moves each once;
+* two VLANs made one (`{10: 20}`) have one interface.  VLAN 20's
+  addresses, settings and name stand, VLAN 10's addresses are
+  secondary ones, and a warning names what is not carried over.
+  OPNsense takes one address an interface: the second is a loss the
+  job lists;
+* `null` drops the VLAN with its interface, and the job says which
+  routes and pools went with it.
+
+Up to 0.8.2 that was so on EOS, IOS-XE, NX-OS and AOS-S alone, for one
+VLAN at a time and without the route.  The other targets had the
+address on both the old interface and a new one.
+
+Up to 0.8.2, too, an entry for a VLAN interface was not taken whole:
+most targets wrote the address a second time, under the
 VLAN's own interface, or on an interface of no VLAN; RouterOS took
 the VLAN id from the new name, or wrote the address on a name no line
 defined; and a dropped interface came back.  Some of those jobs said
@@ -3115,9 +3139,9 @@ row of that section did what it said: a LAG, a tunnel, a loopback
 is written with a review line where its source line was, and the
 job says it lost its source), a VLAN interface.  What an entry for a
 VLAN interface does is in § D1, with what it did up to 0.8.2.  To give
-a VLAN another id, renumber it (the VLANs pane, `vlan_rename_map`) — on
-EOS, IOS-XE, NX-OS and AOS-S that moves the interface with it — and make
-any other change the output does not show in the output by hand.
+a VLAN another id, renumber it (the VLANs pane, `vlan_rename_map`),
+which moves the interface with it, and make any other change the output
+does not show in the output by hand.
 
 ### G. Model-to-model port mapping
 
