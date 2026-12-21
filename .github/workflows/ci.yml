@@ -523,8 +523,18 @@ jobs:
       # CRITICAL, so a vulnerable image can never reach a release tag.
       # ignore-unfixed drops CVEs with no upstream patch (un-actionable
       # noise).
+      # TRIVY_DB_REPOSITORY is where Trivy gets its vulnerability database,
+      # a list with commas, tried in order.  It follows the repository
+      # variable NETCANON_TRIVY_DB_REPOSITORY; unset, as on GitHub, it is
+      # the list Trivy v0.70.0 has itself, written out so that Trivy is
+      # never given an empty one.  A forge with a copy of its own adds it,
+      # after the first public one: a job failed because the public
+      # registries were asked too often.  Guarded by
+      # tests/unit/test_ci_trivy_setup.py.
       - name: Scan image for CRITICAL CVEs (gating)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ${{ vars.NETCANON_TRIVY_DB_REPOSITORY || 'mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2' }}
         with:
           skip-setup-trivy: true
           image-ref: ${{ env.SMOKE_IMAGE }}

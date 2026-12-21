@@ -19,6 +19,15 @@ service need not have, and a step that cannot be fetched fails the job.  So
 GitHub, and such a forge sets it to ``false``.  The check fails for a
 ``cache`` written in place, which would hold one of the two servers to the
 other's answer.
+
+The scan itself fetches Trivy's vulnerability database, and a public registry
+that is asked too often refuses, which failed the job.  Trivy tries the places
+in ``TRIVY_DB_REPOSITORY`` in order, so the scan step fills it from
+``vars.NETCANON_TRIVY_DB_REPOSITORY``, and a forge adds a copy of its own there.
+Unset, the variable is an empty string, and whether Trivy reads an empty list
+as its own is not something this gate should rest on: the step names Trivy's
+own list instead.  The list holds public registries alone; an address of
+somebody's own network has no place in this file.
 """
 
 from __future__ import annotations
@@ -33,6 +42,9 @@ _SETUP = "aquasecurity/setup-trivy"
 _SCAN = "aquasecurity/trivy-action"
 _SERVER = "${{ github.server_url }}"
 _CACHE = "${{ vars.NETCANON_TRIVY_CACHE || 'true' }}"
+#: Trivy v0.70.0's own list.  Read it again when the version is bumped.
+_OWN_DATABASES = "mirror.gcr.io/aquasec/trivy-db:2,ghcr.io/aquasecurity/trivy-db:2"
+_DATABASES = f"${{{{ vars.NETCANON_TRIVY_DB_REPOSITORY || '{_OWN_DATABASES}' }}}}"
 _PINNED = re.compile(r"@[0-9a-f]{40}$")
 _VERSION = re.compile(r"^v\d+\.\d+\.\d+$")
 
@@ -54,6 +66,9 @@ def setup_problems(job: dict) -> list[str]:
     for i in scans:
         if str((steps[i].get("with") or {}).get("skip-setup-trivy")).lower() != "true":
             problems.append(f"step {i}: trivy-action installs Trivy itself")
+        databases = (steps[i].get("env") or {}).get("TRIVY_DB_REPOSITORY")
+        if databases != _DATABASES:
+            problems.append(f"step {i}: TRIVY_DB_REPOSITORY is {databases!r}")
         if not any(j < i for j in setups):
             problems.append(f"step {i}: no setup-trivy step before it")
     for j in setups:
@@ -90,7 +105,8 @@ def test_the_check_fails_on_each_defect() -> None:
         "uses": f"{_SETUP}@{'a' * 40}",
         "with": {"version": "v0.70.0", "cache": _CACHE, "github-server-url": _SERVER},
     }
-    scan = {"uses": f"{_SCAN}@{'b' * 40}", "with": {"skip-setup-trivy": True, "image-ref": "x"}}
+    scan = {"uses": f"{_SCAN}@{'b' * 40}", "env": {"TRIVY_DB_REPOSITORY": _DATABASES},
+            "with": {"skip-setup-trivy": True, "image-ref": "x"}}
     assert setup_problems({"steps": [setup, scan]}) == []
 
     def with_setup(**given: object) -> dict:
@@ -111,3 +127,9 @@ def test_the_check_fails_on_each_defect() -> None:
     no_version = {"steps": [{**setup, "with": {"github-server-url": _SERVER, "cache": _CACHE}}, scan]}
     assert setup_problems(no_version) == ["step 0: version is None"]
     assert setup_problems({"steps": [setup]}) == ["no trivy-action step"]
+    # The variable alone hands Trivy an empty string where it is unset.
+    alone = "${{ vars.NETCANON_TRIVY_DB_REPOSITORY }}"
+    for env, said in ((None, None), ({}, None), ({"TRIVY_DB_REPOSITORY": alone}, alone),
+                      ({"TRIVY_DB_REPOSITORY": _OWN_DATABASES}, _OWN_DATABASES)):
+        assert setup_problems({"steps": [setup, {**scan, "env": env}]}) == [
+            f"step 1: TRIVY_DB_REPOSITORY is {said!r}"]

@@ -684,6 +684,14 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The gating image scan can be given a third place for Trivy's
+  database.**  The Docker build smoke test in `ci.yml` failed once
+  because the public registries were asked for the vulnerability
+  database too often.  The scan step now takes the list from
+  `vars.NETCANON_TRIVY_DB_REPOSITORY`, so a forge that keeps a copy of
+  its own can add it.  Unset, as on GitHub, the list is the one Trivy
+  has itself, so nothing changes there.  Guarded by
+  `tests/unit/test_ci_trivy_setup.py`.
 - **The comment line written in place of an account says the
   account is left out.**  When a local user's password is a hash
   the target cannot re-use, each target that writes local users,

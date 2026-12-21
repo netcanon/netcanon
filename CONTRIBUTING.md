@@ -119,14 +119,14 @@ name the number of workers (`-n 2`, see `tests/README.md`).
 All four tiers run in CI on every PR.  Local pre-commit
 hooks should catch most issues before push.
 
-The workflows ask for their runners, and for two tool settings,
-through repository variables (`NETCANON_RUNS_ON`,
+The workflows ask for their runners, and for the settings of two
+tools, through repository variables (`NETCANON_RUNS_ON`,
 `NETCANON_LIGHT_RUNS_ON`, `NETCANON_DOCKER_RUNS_ON`,
-`NETCANON_TRIVY_CACHE`, `NETCANON_ZIZMOR_ONLINE`,
-`NETCANON_ZIZMOR_ADVANCED_SECURITY`).  Unset, every job runs on
-`ubuntu-latest` with the defaults; a copy of the repository whose
-runners differ sets them.  The comment at the top of
-`.github/workflows/ci.yml` says what each is for.
+`NETCANON_TRIVY_CACHE`, `NETCANON_TRIVY_DB_REPOSITORY`,
+`NETCANON_ZIZMOR_ONLINE`, `NETCANON_ZIZMOR_ADVANCED_SECURITY`).
+Unset, every job runs on `ubuntu-latest` with the defaults; a copy of
+the repository whose runners differ sets them.  The comments in
+`.github/workflows/ci.yml` and `zizmor.yml` say what each is for.
 
 ## Doc-sync discipline
 
