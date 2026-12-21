@@ -131,9 +131,9 @@ Junos -> OPNsense:
   members in a comma-separated string under a `lagg<N>` parent.  Both
   codecs round-trip the back-pointer but the LAG name itself differs
   (`ae0` ↔ `lagg0`); port-rename mesh canonicalises.
-- `dhcp_client`: **lossy** — Junos `family inet dhcp` ↔ OPNsense
-  `<ipaddr>dhcp</ipaddr>`.  Neither codec currently wires
-  `dhcp_client` through canonical; cross-pair drops pending wire-up.
+- `dhcp_client`: **good** — Junos `family inet dhcp` ↔ OPNsense
+  `<ipaddr>dhcp</ipaddr>`.  Both codecs read and write it (lossy when
+  this page was written).
 - `vrf`: **unsupported** — Junos populates `CanonicalInterface.vrf`
   from `set routing-instances <name> interface <iface>` (GAP 6),
   but OPNsense has no VRF model — see `vrf_unsupported.md`.

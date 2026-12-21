@@ -267,10 +267,16 @@ per_field_expectation:
     references: [routeros-nxos-surface]
 
   "interfaces[].dhcp_client":
-    disposition: good
-    note: >
-      RouterOS `/ip dhcp-client` on an interface round-trips to the NX-OS
-      `ip address dhcp` form; preserved on every cell that carries it.
+    disposition: lossy
+    reason: >
+      Drifts on the one cell with a DHCP client, whose client is on a
+      bridge (`upstream`).  The NX-OS codec writes `ip address dhcp` on a
+      physical Ethernet port, mgmt0 or a VLAN interface, and its matrix
+      declares `/interfaces/interface/dhcp-client` lossy for the rest: the
+      interface is written with a review line in place of the client, which
+      holds the job, and has to be given an address on the Nexus.  Up to
+      0.8.1 the RouterOS parser did not read `/ip dhcp-client`: the field
+      was empty on every cell, and the loss could not be seen.
     references: [routeros-nxos-surface]
 
   "interfaces[].dhcp_client_v6":

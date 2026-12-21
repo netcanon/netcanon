@@ -338,8 +338,7 @@ per_field_expectation:
     note: >
       The cisco_iosxe parser does not extract the OpenConfig DHCP-
       client augment.  intent.interfaces[].dhcp_client is always False
-      on this direction.  RouterOS render emits no /ip dhcp-client
-      lines.
+      on this direction, so the RouterOS render has no client to write.
     references: [oc-interfaces]
 
   "interfaces[].vrf":

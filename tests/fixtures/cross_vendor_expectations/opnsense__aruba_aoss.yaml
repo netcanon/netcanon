@@ -346,9 +346,9 @@ per_field_expectation:
     disposition: lossy
     reason: >
       OPNsense ``<ipaddr>dhcp</ipaddr>`` (common on the WAN zone)
-      ↔ Aruba ``ip address dhcp``.  Neither codec currently wires
-      this into ``CanonicalInterface.dhcp_client``; cross-pair
-      drops pending wire-up.
+      -> Aruba ``ip address dhcp-bootp``, which AOS-S takes in a VLAN
+      or in ``oobm`` alone: a client on any other interface is a
+      review line in its place, and the job is ``partial``.
     references: [opnsense-interfaces, aruba-interfaces]
 
   interfaces[].vrf:

@@ -110,9 +110,9 @@ OPNsense -> Junos:
   interfaces to `lagg<N>` parent; Junos uses `gigether-options
   802.3ad ae<N>` form.  LAG name itself differs (`lagg0` ↔ `ae0`);
   port-rename mesh handles the substitution.
-- `dhcp_client`: **lossy** — OPNsense `<ipaddr>dhcp</ipaddr>` ↔
-  Junos `family inet dhcp`.  Neither codec currently wires
-  `dhcp_client` through canonical; cross-pair drops pending wire-up.
+- `dhcp_client`: **good** — OPNsense `<ipaddr>dhcp</ipaddr>` ↔
+  Junos `family inet dhcp`.  Both codecs read and write it (lossy
+  when this page was written).
 - `vrf`: **not_applicable** — OPNsense has no VRF, so the field
   is always empty on parse from this source; Junos target supports
   it (GAP 6) but receives nothing to render.

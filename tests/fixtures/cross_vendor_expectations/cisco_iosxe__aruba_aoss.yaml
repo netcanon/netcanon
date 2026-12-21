@@ -345,8 +345,8 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       cisco_iosxe parser doesn't walk the OpenConfig DHCP-client
-      augment.  AOS-S target also doesn't model dhcp_client today.
-      Bidirectionally not_applicable.
+      augment, so no source record has one.  (AOS-S writes ``ip
+      address dhcp-bootp`` in a VLAN and in ``oobm``.)
     references: [oc-interfaces]
 
   "interfaces[].vrf":

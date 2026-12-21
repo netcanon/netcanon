@@ -494,12 +494,12 @@ per_field_expectation:
     references: [junos-lag-overview, opnsense-laggs]
 
   interfaces[].dhcp_client:
-    disposition: lossy
-    reason: >
-      Junos ``set interfaces X unit 0 family inet dhcp`` ↔ OPNsense
-      ``<ipaddr>dhcp</ipaddr>``.  Neither codec currently wires
-      this into ``CanonicalInterface.dhcp_client``; cross-pair
-      drops pending wire-up.
+    disposition: good
+    note: >
+      Junos ``set interfaces X unit 0 family inet dhcp`` -> OPNsense
+      ``<ipaddr>dhcp</ipaddr>``.  Both codecs read and write it.  A
+      zone has one ``<ipaddr>``: an interface that states a static
+      address as well keeps that, with a review comment beside it.
     references: [opnsense-interfaces]
 
   interfaces[].vrf:

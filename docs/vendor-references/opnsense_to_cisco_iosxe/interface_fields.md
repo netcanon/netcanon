@@ -35,7 +35,7 @@ its own.  Per the codec's `parse.py`:
 | `trunk_native_vlan` | NO | same |
 | `voice_vlan` | NO | same |
 | `lag_member_of` | yes | derived from `<laggs>/<lagg>/<members>` back-link |
-| `dhcp_client` | NO | parser doesn't currently wire `<ipaddr>dhcp</ipaddr>` |
+| `dhcp_client` | yes | `<ipaddr>dhcp</ipaddr>` |
 | `vrf` | NO | OPNsense has no VRF concept |
 
 ## What the cisco_iosxe target renderer emits
@@ -107,5 +107,5 @@ Render limits:
 | `interfaces[].trunk_native_vlan` | not_applicable | same |
 | `interfaces[].voice_vlan` | not_applicable | same |
 | `interfaces[].lag_member_of` | unsupported | OPNsense source DOES populate via `<laggs>` back-link; cisco_iosxe render doesn't emit `openconfig-if-aggregate:aggregate-id` |
-| `interfaces[].dhcp_client` | not_applicable | OPNsense source doesn't populate (codec wire-up gap) |
+| `interfaces[].dhcp_client` | unsupported | OPNsense source DOES populate it; the cisco_iosxe render doesn't walk the OpenConfig DHCP-client augment |
 | `interfaces[].vrf` | not_applicable | OPNsense source doesn't populate |

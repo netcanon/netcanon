@@ -107,6 +107,12 @@ them and what makes a `good` disposition on one of these a manufactured
 * **`interfaces[].default_name`.** RouterOS's factory port binding
   (`default-name=ether2`, distinct from an operator-renamed `name=`) has no
   NX-OS grammar and is dropped.
+* **`interfaces[].dhcp_client`** (update 2026-12-21; not in the table above,
+  which was measured before the RouterOS parser read `/ip dhcp-client`). One
+  record: `upstream`, a bridge that takes its address from a DHCP server.
+  NX-OS takes a client on a physical Ethernet port, mgmt0 or a VLAN interface,
+  so the bridge is written with a review line in place of the client, and the
+  honest disposition is `lossy`.
 * **`lags[].name` / `interfaces[].lag_member_of`.** The bundle itself survives:
   members and LACP mode are preserved, and only the operator-facing token is
   re-spelled `bond1` -> `port-channel1` (NX-OS renders and re-parses the

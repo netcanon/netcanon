@@ -106,8 +106,9 @@ OPNsense -> Aruba:
   pointer but the LAG name itself differs (`lagg<N>` ↔ `Trk<N>`; see
   `lags.md`).
 - `interfaces[].dhcp_client`: **lossy** — OPNsense
-  `<ipaddr>dhcp</ipaddr>` is common on the WAN zone; Aruba accepts
-  `ip address dhcp` on a routed port but neither codec wires
-  `dhcp_client` through the canonical surface.
+  `<ipaddr>dhcp</ipaddr>` is common on the WAN zone.  Both codecs
+  read and write `dhcp_client` now, but the AOS-S codec writes
+  `ip address dhcp-bootp` in a VLAN or in `oobm` alone: a client on
+  any other interface is a review line in its place.
 - `interfaces[].vrf`: **not_applicable** — neither vendor models
   VRFs.

@@ -149,10 +149,9 @@ CanonicalInterface:
   member lists by NIC name under `<laggif>laggN</laggif>`.  Both
   round-trip the back-pointer but the LAG name itself differs;
   port-rename mesh canonicalises.
-- `dhcp_client`: **lossy** when this page was written — Arista `ip
-  address dhcp` ↔ OPNsense `<ipaddr>dhcp</ipaddr>`.  Both codecs
-  read and write `dhcp_client` now; the EOS side since
-  2026-12-06.
+- `dhcp_client`: **good** — Arista `ip address dhcp` ↔ OPNsense
+  `<ipaddr>dhcp</ipaddr>`.  Both codecs read and write `dhcp_client`
+  (lossy when this page was written; the EOS side since 2026-12-06).
 - `vrf`: **unsupported** — OPNsense `config.xml` has no VRF model;
   see `vxlan_evpn_unsupported.md` and `vrf_unsupported.md` for
   rationale.

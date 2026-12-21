@@ -393,12 +393,11 @@ per_field_expectation:
     references: [fgt-lags, opn-laggs]
 
   interfaces[].dhcp_client:
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       FortiGate ``set mode dhcp`` (rare on routed ports; common on
-      the WAN edit) ↔ OPNsense ``<ipaddr>dhcp</ipaddr>``.  Neither
-      codec currently wires this into ``CanonicalInterface.
-      dhcp_client``; cross-pair drops pending wire-up.
+      the WAN edit) -> OPNsense ``<ipaddr>dhcp</ipaddr>``.  Both
+      codecs read and write it.
     references: [fgt-interfaces, opn-interfaces]
 
   interfaces[].vrf:

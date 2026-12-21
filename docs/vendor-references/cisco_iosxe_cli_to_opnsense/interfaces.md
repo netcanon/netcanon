@@ -143,9 +143,9 @@ Disposition by sub-field:
   blocks, but the Cisco codec emits Port-channel members on the
   member interface side via ``channel-group N mode active``.  Both
   parse but the cross-pair render of LAGs is incomplete.
-- ``dhcp_client``: **lossy** — Cisco ``ip address dhcp`` ↔ OPNsense
-  ``<ipaddr>dhcp</ipaddr>`` — neither codec wires this through to
-  canonical today.
+- ``dhcp_client``: **good** — Cisco ``ip address dhcp`` ↔ OPNsense
+  ``<ipaddr>dhcp</ipaddr>``.  Both codecs read and write it (lossy
+  when this page was written).
 - ``vrf``: **unsupported** — Cisco IOS-XE codec parse-and-ignores VRF
   declarations (per its capability matrix); OPNsense has no
   canonical-portable VRF model in v1.

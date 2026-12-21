@@ -179,10 +179,10 @@ FortiGate -> OPNsense:
   translator cannot read an operator's name, so `agg1` is left as it
   is and the job is `partial` and lists it; an entry in the port map
   places it.
-- `dhcp_client`: **lossy** — FortiGate `set mode dhcp` (rare on
+- `dhcp_client`: **good** — FortiGate `set mode dhcp` (rare on
   routed ports; common on the WAN edit when the ISP gives DHCP) ↔
-  OPNsense `<ipaddr>dhcp</ipaddr>`.  Neither codec currently wires
-  `dhcp_client` through canonical; cross-pair drops pending wire-up.
+  OPNsense `<ipaddr>dhcp</ipaddr>`.  Both codecs read and write it
+  (lossy when this page was written).
 - `vrf`: **unsupported** — FortiGate `set vrf <id>` (FortiOS 7.x
   per-interface integer VRF) is not parsed by the codec into
   CanonicalInterface.vrf in v1; OPNsense has no VRF schema.
