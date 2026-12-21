@@ -25,6 +25,7 @@ import re
 
 import pytest
 
+from netcanon.migration.canonical import port_names
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -36,7 +37,7 @@ from netcanon.migration.codecs.aruba_aoss import render as aoss_render
 from netcanon.migration.codecs.aruba_aoss import vlan_interfaces
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
-from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from netcanon.services.migration_pipeline import run_plan, run_plan_with_checked_names
 from tests.unit.migration.test_vlan_members_reach_the_output import _captures
 
 pytestmark = pytest.mark.unit
@@ -109,6 +110,15 @@ def _job(source: str, text: str, port_rename_map: dict[str, str]) -> MigrationJo
     job = run_plan_with_checked_names(
         get_codec(source), get_codec(AOSS), text, port_rename_map=port_rename_map,
     )
+    assert job.rendered, job.error
+    return job
+
+
+def _no_translator(source: str, text: str) -> MigrationJob:
+    """The job with the port translator left out, which is what notes
+    the VLAN of each VLAN interface: the renderer has the record and the
+    label alone to find it by."""
+    job = run_plan(get_codec(source), get_codec(AOSS), text)
     assert job.rendered, job.error
     return job
 
@@ -610,13 +620,24 @@ _OPN_LABELLED = (
 _UNKNOWN = "which VLAN it carries is not known here: no VLAN is named after it, nor has its label"
 
 
+def _an_entry_not_shown(job: MigrationJob) -> None:
+    """``vlan10``, of VLAN 20, renamed ``lan`` onto AOS-S."""
+    assert _on(job.rendered, "10.20.0.1") == ["Vlan20"]
+    assert not [h for h in _stanzas(job.rendered) if h.startswith("interface ")]
+    assert job.status is MigrationJobStatus.partial
+    assert "its address is on Vlan20" in job.unshown_entries["vlan10"]
+
+
 class TestAVlanInterfaceByItsLabel:
     """A VLAN that has a label is called by it on AOS-S, and its record is
-    then named after no interface: where the platform has one label for
-    a VLAN and its interface, the record is found by the label the
-    interface carries; where none is found, the interface is left out
-    and said, never read by the digits of its name.  Read so, each
-    address below went to the other VLAN."""
+    then named after no interface.  The port translator reads the VLAN
+    before that, from the record's own name, and each interface is
+    written as that VLAN whatever either is called.  Where it did not
+    run, and the platform has one label for a VLAN and its interface,
+    the record is found by the label the interface carries; where none
+    is found, the interface is left out and said, never read by the
+    digits of its name.  Read so, each address below went to the other
+    VLAN."""
 
     @pytest.mark.parametrize(
         ("source", "text"),
@@ -645,16 +666,24 @@ class TestAVlanInterfaceByItsLabel:
              'add comment="Users" interface=bridge1 name=vlan20 vlan-id=10'],
             ["add address=10.20.0.1/24 interface=vlan10", "add address=10.10.0.1/24 interface=vlan20"],
         )
-        job = _job("mikrotik_routeros", text, {})
+        job = _no_translator("mikrotik_routeros", text)
         why = "has the label of VLANs 10, 20, and which of them it carries is not known here"
         assert _refused_problems(job, "vlan10", why, "10.20.0.1") == []
         assert _refused_problems(job, "vlan20", why, "10.10.0.1") == []
+        # The translator read each VLAN before its label was its name.
+        out = _job("mikrotik_routeros", text, {}).rendered
+        assert (_on(out, "10.20.0.1"), _on(out, "10.10.0.1")) == (["Vlan20"], ["Vlan10"])
 
-    def test_an_opnsense_device_with_a_label_is_left_out(self) -> None:
+    def test_an_opnsense_device_with_a_label(self) -> None:
         """OPNsense labels a VLAN device and the zone on it apart, so
-        nothing links ``vlan0.100`` to its VLAN once that VLAN is called
-        by its label.  The VLANs are written, by their labels."""
-        job = _job("opnsense", _OPN_LABELLED, {})
+        nothing but what the translator noted links ``vlan0.100`` to its
+        VLAN once that VLAN is called by its label.  The VLANs are
+        written, by their labels, either way."""
+        out = _job("opnsense", _OPN_LABELLED, {}).rendered
+        assert (_on(out, "198.51.100.1"), _on(out, "203.0.113.1")) == (["Vlan200"], ["Vlan100"])
+        assert 'name "USERS"' in _stanzas(out)["vlan 200"]
+        assert not [line for line in out.splitlines() if line.startswith("; review: interface vlan")]
+        job = _no_translator("opnsense", _OPN_LABELLED)
         why = f"rides on bridge0, and {_UNKNOWN}"
         assert _refused_problems(job, "vlan0.100", why, "198.51.100.1") == []
         assert _refused_problems(job, "vlan0.200", why, "203.0.113.1") == []
@@ -671,16 +700,21 @@ class TestAVlanInterfaceByItsLabel:
         assert _on(out, "10.20.0.1") == ["Vlan20"]
         assert "ip address 10.20.0.1/24" in _stanzas(out)["vlan 20"]
 
-    def test_an_entry_that_names_no_vlan_is_left_out(self) -> None:
-        """Up to 0.7.7 this was ``interface lan`` with the address, a
-        stanza AOS-S has no form for."""
+    def test_an_entry_that_names_no_vlan_is_not_shown(self) -> None:
+        """AOS-S has no VLAN interface to name.  Up to 0.7.7 this was
+        ``interface lan`` with the address, a stanza AOS-S has no form
+        for; up to 0.8.2 the address was left out.  It is the VLAN's,
+        and the job says the entry is not shown."""
         text = _ros(["add interface=bridge1 name=vlan10 vlan-id=20"], ["add address=10.20.0.1/24 interface=vlan10"])
-        job = _job("mikrotik_routeros", text, {"vlan10": "lan"})
-        assert _refused_problems(job, "lan", f"rides on bridge1, and {_UNKNOWN}", "10.20.0.1") == []
+        _an_entry_not_shown(_job("mikrotik_routeros", text, {"vlan10": "lan"}))
+
+    def test_the_link_by_its_label_is_the_same(self) -> None:
+        out = _no_translator("mikrotik_routeros", _ROS_LABELLED).rendered
+        assert (_on(out, "10.20.0.1"), _on(out, "10.10.0.1")) == (["Vlan20"], ["Vlan10"])
 
     def test_the_check_sees_the_link_by_its_label_taken_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(vlan_interfaces, "_ONE_LABEL", frozenset())
-        out = _job("mikrotik_routeros", _ROS_LABELLED, {}).rendered
+        out = _no_translator("mikrotik_routeros", _ROS_LABELLED).rendered
         assert (_on(out, "10.20.0.1"), _on(out, "10.10.0.1")) != (["Vlan20"], ["Vlan10"])
 
     def test_the_check_sees_a_reading_by_its_digits(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -689,7 +723,7 @@ class TestAVlanInterfaceByItsLabel:
         monkeypatch.setattr(
             vlan_interfaces, "_AOSS_VLAN_NAME_RE", re.compile(r"[A-Za-z]+\d*\.?([1-9]\d{0,3})"),
         )
-        job = _job("opnsense", _OPN_LABELLED, {})
+        job = _no_translator("opnsense", _OPN_LABELLED)
         assert _refused_problems(job, "vlan0.100", f"rides on bridge0, and {_UNKNOWN}", "198.51.100.1") != []
 
 
@@ -746,12 +780,19 @@ class TestOnAParentTheJobDrops:
         assert "vlan 10" not in _stanzas(out)
         assert not [h for h in _stanzas(out) if h.startswith("interface ")]
 
-    def test_one_that_nothing_links_is_left_out(self) -> None:
+    def test_one_an_entry_names_is_its_vlans_too(self) -> None:
+        _an_entry_not_shown(_job("mikrotik_routeros", _on_a_dropped_bridge(), {"vlan10": "lan"}))
+
+    def test_one_that_nothing_links_is_left_out(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """What the renderer does with one the translator noted no VLAN
+        for."""
+        monkeypatch.setattr(port_names, "_keep_their_vlans", lambda *a: ([], {}, {}, []))
         job = _job("mikrotik_routeros", _on_a_dropped_bridge(), {"vlan10": "lan"})
         why = f"rides on no port of the output, and {_UNKNOWN}"
         assert _refused_problems(job, "lan", why, "10.20.0.1") == []
 
     def test_the_check_sees_it_read_by_its_name(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(port_names, "_keep_their_vlans", lambda *a: ([], {}, {}, []))
         monkeypatch.setattr(vlan_interfaces, "NAMES_A_VLAN_AFTER_ITS_INTERFACE", frozenset())
         out = _job("mikrotik_routeros", _on_a_dropped_bridge(), {}).rendered
         assert _on(out, "10.20.0.1") != ["Vlan20"]

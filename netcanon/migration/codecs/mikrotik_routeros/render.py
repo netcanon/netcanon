@@ -81,7 +81,12 @@ from ..._usm_keys import (
 )
 from ..._vlan_labels import vlan_labels
 from ..._vrrp_keys import typed_key, why_not_written
-from ...canonical.intent import CanonicalIntent, CanonicalLocalUser, CanonicalVRRPGroup
+from ...canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalLocalUser,
+    CanonicalVRRPGroup,
+)
 from ...canonical.transforms import is_every_vlan, with_vlan_interfaces
 from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
@@ -635,12 +640,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     vlan_ifaces = [
         i for i in tree.interfaces
         if i.interface_type == "ianaift:l3ipvlan"
+        or i._of_vlan is not None
         or _is_vlan_name(i.name)
         or i.dot1q_vlan is not None
     ]
     has_vlan_to_render = bool(tree.vlans) or bool(vlan_ifaces)
     on_a_stated_parent = {
-        _vlan_id_for(i.name, vlan_ids)
+        _vlan_id_for(i, vlan_ids)
         for i in vlan_ifaces if i.vlan_parent and i.dot1q_vlan is None
     }
     has_vlan_without_a_parent = has_vlan_to_render and not (
@@ -914,10 +920,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         )
                     parent, vid = outer, iface.dot1q_inner_vlan
             else:
-                vid = _vlan_id_for(iface.name, vlan_ids)
+                vid = _vlan_id_for(iface, vlan_ids)
                 parent = iface.vlan_parent or vlan_parent_name
             if vid is None:
-                # Can't render a VLAN interface without an id.
+                # No VLAN interface without an id.  Up to 0.8.2 nothing
+                # said so, and an address was written on a name no line
+                # defines.
+                if iface.ipv4_addresses or iface.ipv6_addresses:
+                    lines.append("# " + review_line(
+                        f"interface {iface.name}",
+                        "its VLAN is not known here, and RouterOS takes no "
+                        "VLAN interface without a vlan-id; add it by hand",
+                    ))
                 continue
             # The interface's own description, and otherwise the
             # VLAN's label: RouterOS has one for the two.  A
@@ -1885,10 +1899,15 @@ def _port_of_unit(name: str) -> str | None:
     return None
 
 
-def _vlan_id_for(name: str, ids_by_name: dict[str, int]) -> int | None:
-    """Find the 802.1Q tag for a VLAN interface name.
+def _vlan_id_for(
+    iface: CanonicalInterface, ids_by_name: dict[str, int],
+) -> int | None:
+    """Find the 802.1Q tag of a VLAN interface.
 
-    Prefer the canonical VLAN record whose ``name`` matches the interface —
+    The VLAN the port translator read for it comes first: an entry of
+    the port map can call the interface of VLAN 10 ``users``, or
+    ``vlan20``, and its tag is 10.  Then the canonical VLAN record whose
+    ``name`` matches the interface —
     its ``id`` is the authoritative tag.  Fall back to the ``vlanN``
     name-digit convention only when no record matches (i.e. the tag equals
     the name suffix).  Consulting the record FIRST is required because an
@@ -1901,9 +1920,11 @@ def _vlan_id_for(name: str, ids_by_name: dict[str, int]) -> int | None:
     once (:func:`.._helpers.vlan_ids_by_name`): looked through for
     each VLAN interface, it cost the interfaces times the VLANs.
     """
-    if name in ids_by_name:
-        return ids_by_name[name]
-    m = re.match(r"^vlan(\d+)$", name, re.IGNORECASE)
+    if iface._of_vlan is not None:
+        return iface._of_vlan
+    if iface.name in ids_by_name:
+        return ids_by_name[iface.name]
+    m = re.match(r"^vlan(\d+)$", iface.name, re.IGNORECASE)
     if m:
         return int(m.group(1))
     return None

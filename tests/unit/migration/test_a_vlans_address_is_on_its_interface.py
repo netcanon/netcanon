@@ -319,7 +319,7 @@ def test_no_address_is_written_twice(target: str) -> None:
 
 
 def test_that_check_sees_a_second_zone(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(transforms, "_VLAN_INTERFACE_TYPES", frozenset())
+    monkeypatch.setattr(transforms, "vlans_with_an_interface", lambda intent: frozenset())
     assert any("kitchen_sink.xml -> opnsense" in m for m in _more_than_once("opnsense"))
 
 

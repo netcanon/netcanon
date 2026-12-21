@@ -1065,16 +1065,15 @@ translate it again from `show running-config` as the device prints it.
   101` that reaches the renderer untranslated no longer gets an
   `interface Vlan101` beside it (the API and the demo translate the
   name, and were not affected).
-- **Renaming `Vlan<N>` in the rename modal is not
-  always shown by the output** (CLI codec).  A translation from
-  IOS-XE to IOS-XE lists each VLAN interface under *Other names in
-  the config*.  For some the output writes `interface Vlan<id>`
-  from the VLAN itself: renamed, the interface is then written under
-  the new name and the old one again.  The job lists the entry in
-  `unshown_entries` and is `partial`; renumbering the VLAN on the
-  VLANs pane takes its interface with it.  Dropped, the interface is
-  gone from the output and its VLAN stays; ⚠️ up to 0.8.2 it came
-  back, and the job listed the entry.  See
+- **`Vlan<N>` is the only name IOS-XE has for the interface of a
+  VLAN.**  Given another in the rename modal (`users`), it is written
+  under that name once, with its addresses; the job lists the entry in
+  `unshown_entries` and is `partial`, since that is the interface of
+  no VLAN.  On a port or a loopback the addresses are there and a
+  warning says the VLAN has no interface.  Dropped, the interface is
+  gone and its VLAN stays.  Renumbering the VLAN on the VLANs pane
+  takes its interface with it.  ⚠️ Up to 0.8.2 the CLI codec wrote
+  some of these again under the old name, renamed or dropped.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 - **A trunk's allowed list means what it says.**  A trunk with no
   `switchport trunk allowed vlan` line is read as a trunk of EVERY

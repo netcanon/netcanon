@@ -977,8 +977,11 @@ def _vlan_devices(intent: CanonicalIntent) -> list[_VlanDevice]:
     A VLAN interface (``ianaift:l3ipvlan``) is linked to the VLAN
     NAMED after it -- how this codec's parser, and the RouterOS and
     FortiOS parsers, say which tag a VLAN interface has -- and
-    otherwise to the first VLAN whose id its name says
-    (:func:`_tag_in_name`; an SVI from a switch).  A routed
+    otherwise to the first VLAN of the id the port translator read for
+    it, or of the id its name says (:func:`_tag_in_name`; an SVI from a
+    switch).  The translator's id wins over a name that says another: an
+    entry of the port map can call the interface of VLAN 10 what it
+    likes.  A routed
     sub-interface (``dot1q_vlan``) states its own tag, whatever its
     name or its unit number says, and is linked to a VLAN of that
     id that no VLAN interface has taken (the IOS XR parser makes a
@@ -1006,6 +1009,7 @@ def _vlan_devices(intent: CanonicalIntent) -> list[_VlanDevice]:
     records = [
         iface for iface in intent.interfaces
         if iface.interface_type == "ianaift:l3ipvlan"
+        or iface._of_vlan is not None
         or iface.dot1q_vlan is not None
     ]
     devices: list[_VlanDevice] = []
@@ -1023,11 +1027,14 @@ def _vlan_devices(intent: CanonicalIntent) -> list[_VlanDevice]:
             tagged.append(device)
             continue
         vlan = first_free(by_name.get(record.name, []))
-        if vlan is not None:
+        if vlan is not None and record._of_vlan in (None, vlan.id):
             taken.add(id(vlan))
             devices.append(_VlanDevice(record, vlan.id, vlan))
         else:
-            device = _VlanDevice(record, _tag_in_name(record.name), None)
+            tag = record._of_vlan
+            device = _VlanDevice(
+                record, tag if tag is not None else _tag_in_name(record.name), None,
+            )
             devices.append(device)
             unnamed.append(device)
     for device in unnamed:
@@ -1112,6 +1119,7 @@ def _unassigned_vlan_devices(intent: CanonicalIntent) -> set[int]:
         id(iface) for iface in intent.interfaces
         if (
             iface.interface_type == "ianaift:l3ipvlan"
+            or iface._of_vlan is not None
             or iface.dot1q_vlan is not None
         )
         and iface.name not in pooled

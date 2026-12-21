@@ -473,8 +473,10 @@ def _tag_of(
     A routed sub-interface states its own (``dot1q_vlan``: IOS-XE
     ``encapsulation dot1Q 200`` under ``GigabitEthernet0/0/1.100``,
     Junos ``unit 100 vlan-id 200``), and its name says only which
-    unit it is: read from the name, the tag was 100.  Any other
-    interface's tag is what :func:`vlan_heuristics.vlan_id_for` reads
+    unit it is: read from the name, the tag was 100.  Then the VLAN
+    the port translator read for the interface: an entry of the port map
+    can call the interface of VLAN 10 ``users``, or ``vlan20``.  Any
+    other interface's tag is what :func:`vlan_heuristics.vlan_id_for` reads
     from its name and the VLAN list -- here the list as a renderer
     reads it once (*ids_by_name*, from
     :func:`.._helpers.vlan_ids_by_name`): looked through for each
@@ -482,6 +484,8 @@ def _tag_of(
     """
     if iface.dot1q_vlan is not None:
         return iface.dot1q_vlan
+    if iface._of_vlan is not None:
+        return iface._of_vlan
     return _vlan_id_by_name(iface.name, ids_by_name)
 
 
@@ -1312,6 +1316,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             type_line = _type_line(iface) if lag is None else None
             is_vlan = lag is None and type_line is None and (
                 iface.interface_type == "ianaift:l3ipvlan"
+                or iface._of_vlan is not None
                 or is_sub
                 or _looks_like_vlan_iface(iface.name)
             )

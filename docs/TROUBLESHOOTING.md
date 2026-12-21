@@ -1539,12 +1539,15 @@ has instead.  The job read its output back with the target's own
 parser and found an interface you dropped still carrying its
 address, or one you renamed under its old name as well, or under
 another: the target writes it from something the entry does not
-change, most often a VLAN interface renamed and still written for
-its VLAN.  Another
-entry does not settle it.  Remove the entry, or make the change
-where the target takes the interface from: renumber the
-VLAN (`vlan_rename_map`, the VLANs pane), which takes its
-interface with it.  A VLAN interface an entry DROPS is gone from
+change (AOS-S writes a VLAN's address in the `vlan` stanza).
+Remove the entry, or make the change where the target takes the
+interface from.  Or it is a VLAN interface, and the name leaves its
+VLAN with none: `users` is no VLAN's interface on EOS, and `Vlan30`
+is the interface of a VLAN 30 the job does not have.  Give it the
+name in the job's words (`the interface of VLAN 10 is Vlan10
+there`), or that of a port or a loopback; or, to give the VLAN
+another id, renumber it (`vlan_rename_map`, the VLANs pane).  A VLAN
+interface an entry DROPS is gone from
 the output; up to 0.8.2 it came back, and the entry was listed.
 
 The message can also say **"N port(s) are not looked up by their

@@ -1191,6 +1191,27 @@ naming the line), and `CodecBase.render` a tree whose value holds one
 into the tree too.  A codec needs to do nothing: under either, every
 run of digits it reads is one Python converts.
 
+**The VLAN an interface is of** (`CanonicalInterface._of_vlan`,
+`netcanon/migration/canonical/port_names.py`).  A VLAN interface's name
+is what says which VLAN it is of, on every platform but the three that
+state the tag on a line of its own (RouterOS, FortiOS, OPNsense), and an
+entry of the port map can give it any name.  So the port translator
+notes the VLAN before it rewrites a name (`_keep_their_vlans`), from the
+source platform's classifier and, on the three, from the VLAN's own
+record, and then reads what the new name is on the TARGET: a name and
+no more where names are free; a port, a loopback or a LAG, which is no
+VLAN's interface; another VLAN's; or nothing the platform has.  A
+renderer that has a VLAN's address to write asks the tree for the
+interface (`vlan_interfaces_by_another_name`,
+`canonical/transforms.py`), never the name alone: each found it in its
+own way before, and wrote the address twice, or on an interface of no
+VLAN.  The attribute is private: it is not serialised, and a tree that
+did not come through the translator has none, where the name says the
+VLAN as before.
+[`tests/unit/migration/test_a_renamed_vlan_interface.py`](tests/unit/migration/test_a_renamed_vlan_interface.py)
+reads the output of every target back by address, for a config typed by
+hand and for each committed one.
+
 **A VLAN interface's parent** (`netcanon/migration/_vlan_parents.py`).
 RouterOS, FortiOS and OPNsense state the interface a VLAN interface
 rides on (`CanonicalInterface.vlan_parent`) and say that their

@@ -105,7 +105,13 @@ from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:
     from ..codecs.base import CodecBase
-    from .intent import CanonicalDHCPPool, CanonicalIntent, CanonicalStaticRoute
+    from .intent import (
+        CanonicalDHCPPool,
+        CanonicalIntent,
+        CanonicalIPv4Address,
+        CanonicalStaticRoute,
+        CanonicalVlan,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -399,6 +405,29 @@ class PortRenameResult(BaseModel):
     over the committed fixtures none of them is here.  (The route
     that discards is not one: its ``Null0`` names no interface, and
     the sweep does not visit it.)"""
+
+    of_no_vlan: dict[str, int] = Field(default_factory=dict)
+    """VLAN interfaces an entry of the map gave a name the target reads
+    as no interface of its own: source name to VLAN id.  ``{"Vlan10":
+    "users"}`` onto EOS is ``interface users``, which holds VLAN 10's
+    address and is no VLAN's interface; onto AOS-S, which has no name
+    for a VLAN's interface, the address stays in the ``vlan 10``
+    stanza.  Never on a target whose operators name a VLAN interface
+    freely (RouterOS, FortiOS, OPNsense), where the renderer finds the
+    VLAN by the tree."""
+
+    of_another_vlan: dict[str, int] = Field(default_factory=dict)
+    """VLAN interfaces an entry of the map gave the name the target has
+    for the interface of ANOTHER VLAN: source name to that VLAN's id
+    (``{"Vlan10": "Vlan30"}``).  The addresses go there; whether the
+    output has such a VLAN is for whoever reads the finished run, since
+    a VLAN map can make it."""
+
+    off_their_vlan: list[str] = Field(default_factory=list)
+    """VLAN interfaces an entry of the map gave the name of another
+    interface: a port, a loopback, another VLAN's.  Where the target
+    declares a VLAN by its interface (``interface vlan10`` on OS10), the
+    output still has one of the old name, for the VLAN alone."""
 
     untagged: dict[str, str] = Field(default_factory=dict)
     """Sub-interfaces sent after their port across vendors although
@@ -1170,6 +1199,220 @@ def key_by_the_configs_spelling(
         for name in spellings:
             entries[name] = value
     return set_aside
+
+
+#: The type an interface has once an entry has put it on a port, a LAG
+#: or a loopback of the target: a renderer that asks an interface's type
+#: before its name (FortiOS ``set type vlan``) wrote the port as a VLAN
+#: interface.  A kind that is not here is of no type a codec asks for.
+_TYPE_OF_A_KIND: dict[str, str] = {
+    "physical": "ianaift:ethernetCsmacd",
+    "lag": "ianaift:ieee8023adLag",
+    "loopback": "ianaift:softwareLoopback",
+    "tunnel": "ianaift:tunnel",
+}
+
+
+def _vlans_of_the_interfaces(
+    intent: CanonicalIntent, source_codec: CodecBase,
+) -> dict[str, int]:
+    """The VLAN each VLAN interface of *intent* is the routed interface
+    of, by the name the source config gives the interface.
+
+    Read before any name is rewritten, since a name is what says it:
+    the VLAN record named after the interface, on a platform whose
+    parser names a VLAN so (OPNsense, RouterOS, FortiOS), or where the
+    interface states what it rides on; then what the source codec's
+    classifier reads (``Vlan10``, ``irb.10``).  A routed sub-interface
+    is not here: its tag is its port's own."""
+    from .._vlan_labels import NAMES_A_VLAN_AFTER_ITS_INTERFACE
+    from .transforms import is_a_vlan_interface, vlan_of_interface
+
+    named_after_one = intent.source_vendor in NAMES_A_VLAN_AFTER_ITS_INTERFACE
+    recorded: dict[str, CanonicalVlan] = {}
+    for vlan in intent.vlans:
+        recorded.setdefault(vlan.name, vlan)
+    found: dict[str, int] = {}
+    for iface in intent.interfaces:
+        if iface.dot1q_vlan is not None or not is_a_vlan_interface(iface):
+            continue
+        record = recorded.get(iface.name) if (
+            named_after_one or iface.vlan_parent
+        ) else None
+        vlan_id = record.id if record is not None else None
+        if vlan_id is None:
+            ident = _read_by(source_codec, iface.name)
+            vlan_id = ident.index if ident is not None and ident.kind == "svi" else None
+        if vlan_id is None:
+            vlan_id = vlan_of_interface(iface.name)
+        if vlan_id is not None:
+            found[iface.name] = vlan_id
+    return found
+
+
+def _read_by(codec: CodecBase, name: str) -> PortIdentity | None:
+    """What *codec*'s classifier reads of *name*; ``None`` where it
+    reads nothing or fails on an arbitrary string."""
+    try:
+        return codec.classify_port_name(name)
+    except Exception:
+        return None
+
+
+def _keep_their_vlans(
+    intent: CanonicalIntent,
+    vlan_of: dict[str, int],
+    entries: dict[str, str],
+    target_codec: CodecBase,
+    resolve: Callable[[str], str],
+) -> tuple[list[str], dict[str, int], dict[str, int], list[str]]:
+    """Note on each VLAN interface of *intent* the VLAN it is of (in
+    place), before its name is rewritten: a name is what said it, and an
+    entry of the port map can give the interface any name.
+
+    What an entry's name means is the target's to say.  On RouterOS,
+    FortiOS and OPNsense a VLAN interface is called what the operator
+    calls it and its tag is a line of its own, so ``users`` and
+    ``vlan20`` are both names for the interface of VLAN 10.  Elsewhere:
+
+    * another VLAN's interface (``Vlan30`` on EOS, ``irb.30`` on Junos)
+      is that VLAN's: the address goes there and off the VLAN it was of,
+      which a renderer would give an interface for it;
+    * a sub-interface (``eth0.10`` on VyOS, ``Ethernet5.10`` on EOS) is
+      the VLAN's on that port, and is given the VLAN's 802.1Q tag;
+    * a port, a LAG or a loopback of the target takes the address, and
+      the VLAN has no interface;
+    * a name the target reads nothing of (``users`` on EOS) is written
+      as it is, and is the interface of no VLAN there.
+
+    Before this, an interface under a name of its own was the interface
+    of no VLAN on every target: RouterOS wrote its address on an
+    interface nothing defined, FortiOS wrote it with no ``set vlanid``,
+    and Junos and OS10 wrote the address a second time under the VLAN's
+    own interface.
+
+    An interface with no entry can be given a port's name by the
+    translator itself: the FortiOS codec reads a VLAN interface called
+    ``MGMT`` as the management port.  It is on that port then, as the
+    job says it is, and is of no VLAN here.
+
+    Args:
+        intent: The tree, every name still in source form.
+        vlan_of: The VLAN of each VLAN interface, by its source name
+            (:func:`_vlans_of_the_interfaces`).
+        entries: The operator's renames, by source name.
+        target_codec: The codec that reads and writes the new names.
+        resolve: The name each interface is given, by its source name.
+
+    Returns:
+        The warning lines; the interfaces whose entry names nothing the
+        target has (:attr:`PortRenameResult.of_no_vlan`); those whose entry names
+        another VLAN's (:attr:`PortRenameResult.of_another_vlan`); and
+        each that is of its VLAN no longer
+        (:attr:`PortRenameResult.off_their_vlan`).
+    """
+    from .._vlan_labels import NAMES_A_VLAN_AFTER_ITS_INTERFACE
+    from .transforms import vlan_of_interface
+
+    platform = getattr(getattr(target_codec, "capabilities", None), "vendor_id", "")
+    names_are_free = platform in NAMES_A_VLAN_AFTER_ITS_INTERFACE
+    management = target_codec.format_port_identity(PortIdentity(kind="mgmt", index=0))
+    lines: list[str] = []
+    nameless: dict[str, int] = {}
+    another: dict[str, int] = {}
+    leaving: dict[str, int] = {}
+    arriving: dict[int, list[CanonicalIPv4Address]] = {}
+    for iface in intent.interfaces:
+        vlan_id = vlan_of.get(iface.name)
+        if vlan_id is None:
+            continue
+        iface._of_vlan = vlan_id
+        name = resolve(iface.name)
+        if name == iface.name:
+            continue
+        kind, index, of_a_port = _what_it_names(target_codec, name)
+        if kind == "unknown" and not names_are_free and name == management:
+            # AOS-S ``oobm``, which its classifier reads nothing of: the
+            # port is a context there and not an ``interface``.
+            kind = "mgmt"
+        if iface.name not in entries:
+            if kind not in ("unknown", "svi"):
+                iface._of_vlan = None
+            continue
+        if names_are_free and kind in ("unknown", "svi"):
+            says = index if index is not None else vlan_of_interface(name)
+            if says not in (None, vlan_id):
+                lines.append(
+                    f"port_rename: the entry for {iface.name!r}, the interface "
+                    f"of VLAN {vlan_id}, names it {name!r}, which on "
+                    f"{target_codec.name} is a name and no more; it is still "
+                    f"the interface of VLAN {vlan_id}{_RENUMBER_IT}"
+                )
+            continue
+        if kind == "unknown":
+            nameless[iface.name] = vlan_id
+            continue
+        if kind == "svi" and index in (None, vlan_id):
+            continue
+        # The interface is no longer this VLAN's.
+        leaving[iface.name] = vlan_id
+        if kind == "svi":
+            iface._of_vlan = another[iface.name] = index
+            arriving.setdefault(index, []).extend(iface.ipv4_addresses)
+            what = f"the interface of VLAN {index}"
+            how = f"; its addresses are written there{_RENUMBER_IT}"
+        else:
+            iface._of_vlan = None
+            iface.interface_type = _TYPE_OF_A_KIND.get(kind, "")
+            if of_a_port:
+                iface.dot1q_vlan = vlan_id
+                what = "a sub-interface"
+                how = f"; it is given the 802.1Q tag {vlan_id}"
+            else:
+                what = "no VLAN's interface"
+                how = (
+                    f"; its addresses are written there, and VLAN {vlan_id} has "
+                    f"no interface in the output"
+                )
+        lines.append(
+            f"port_rename: the entry for {iface.name!r}, the interface of VLAN "
+            f"{vlan_id}, names it {name!r}, which on {target_codec.name} is "
+            f"{what}{how}"
+        )
+    _take_off_their_vlans(intent, leaving)
+    for vlan in intent.vlans if arriving else ():
+        have = {(a.ip, a.prefix_length) for a in vlan.ipv4_addresses}
+        for address in arriving.get(vlan.id, ()):
+            if (address.ip, address.prefix_length) not in have:
+                have.add((address.ip, address.prefix_length))
+                vlan.ipv4_addresses.append(address.model_copy())
+    return lines, nameless, another, list(leaving)
+
+
+#: The end of a warning about an entry that names another VLAN's
+#: interface.
+_RENUMBER_IT = " — to give the VLAN another id, renumber it instead"
+
+
+def _what_it_names(codec: CodecBase, name: str) -> tuple[str, int | None, bool]:
+    """The kind of interface *name* is on *codec*'s platform, a VLAN
+    interface's VLAN, and whether it is a sub-interface
+    (``Ethernet5.10``), which is of its port's kind.  Unit 0 is the port
+    itself (Junos ``ge-0/0/5.0``)."""
+    ident = _read_by(codec, name)
+    if ident is not None and ident.kind == "svi":
+        return ident.kind, ident.index, False
+    split = split_unit(name)
+    port = _read_by(codec, split[0]) if split is not None else None
+    if port is not None and port.kind in UNIT_PARENT_KINDS:
+        return port.kind, None, bool(split[1].strip("0"))
+    return (ident.kind if ident is not None else "unknown"), None, False
+
+
+def _own_name(codec: CodecBase, vlan_id: int) -> str:
+    """What *codec*'s platform calls the interface of VLAN *vlan_id*;
+    ``""`` where it has no such name."""
+    return codec.format_port_identity(PortIdentity(kind="svi", index=vlan_id)) or ""
 
 
 def _of_its_vlan(ident: PortIdentity, vlan_id: int | None) -> PortIdentity:
@@ -2000,9 +2243,12 @@ def translate_port_names(  # noqa: C901
     # (#6) Strip operator-requested drops BEFORE the rename sweep so a rename
     # TARGET that reuses a dropped SOURCE name isn't itself deleted afterwards.
     taken = TakenWithDrops()
+    vlan_of = _vlans_of_the_interfaces(intent, source_codec)
     if user_dropped:
         warnings.extend(_parents_gone(intent, user_dropped, stated_ports))
-        _leave_their_vlans(intent, user_dropped)
+        _take_off_their_vlans(
+            intent, {name: vlan_of[name] for name in user_dropped if name in vlan_of},
+        )
         _strip_dropped_ports(intent, user_dropped, taken)
 
     # Resolve every name BEFORE anything is rewritten, in the order the
@@ -2026,6 +2272,10 @@ def translate_port_names(  # noqa: C901
     # same thing on both sides only between two configs of one codec.
     if not same_codec:
         warnings.extend(_unit_hops_left(intent))
+    lines, of_no_vlan, of_another_vlan, off_their_vlan = _keep_their_vlans(
+        intent, vlan_of, str_map, target_codec, resolve,
+    )
+    warnings.extend(lines)
     rewrite_port_names(intent, resolve, units=same_codec, across_codecs=not same_codec)
 
     # (#17) Detect rename TARGET collisions: two+ source ports resolving to the
@@ -2251,6 +2501,9 @@ def translate_port_names(  # noqa: C901
         untranslated_references=[
             name for name in untranslated if name in referred_only
         ],
+        of_no_vlan=of_no_vlan,
+        of_another_vlan=of_another_vlan,
+        off_their_vlan=off_their_vlan,
         # A unit the config configures something under, and that is
         # not also left under its source name with its port: that is
         # said of it in ``untranslated``.
@@ -2381,32 +2634,29 @@ def _strip_dropped_ports(
                 vx.source_address = ""
 
 
-def _leave_their_vlans(intent: CanonicalIntent, dropped: set[str]) -> None:
-    """Take the addresses of each VLAN interface an operator dropped off
-    the VLAN's own record (in place).
+def _take_off_their_vlans(intent: CanonicalIntent, leaving: dict[str, int]) -> None:
+    """Take the addresses of each VLAN interface of *leaving* off the
+    record of the VLAN it was of (in place): the interfaces an operator
+    dropped, or gave a name that is another interface's.
 
     A VLAN holds the addresses of its interface as well
     (:func:`~netcanon.migration.canonical.transforms.project_svi_to_vlan`),
     and a target writes a VLAN's address from there where the tree has
     no interface for it: the interface an entry dropped came back with
     its address, and the job was held for an entry the output did not
-    show.  Read before :func:`_strip_dropped_ports` takes the
-    interfaces out.
+    show.  *leaving* is by source name, and is read before
+    :func:`_strip_dropped_ports` takes the interfaces out.
 
     Not for a name the TARGET has no form for: nobody decided that
     one, and a target that states a VLAN's address in the VLAN (AOS-S)
     still writes it.
     """
-    from .transforms import vlan_of_interface
-
     off: dict[int, set[tuple[str, int]]] = {}
     for iface in intent.interfaces:
-        if iface.name in dropped:
-            vlan_id = vlan_of_interface(iface.name)
-            if vlan_id is not None:
-                off.setdefault(vlan_id, set()).update(
-                    (a.ip, a.prefix_length) for a in iface.ipv4_addresses
-                )
+        if iface.name in leaving:
+            off.setdefault(leaving[iface.name], set()).update(
+                (a.ip, a.prefix_length) for a in iface.ipv4_addresses
+            )
     if not off:
         return
     for vlan in intent.vlans:
@@ -2596,6 +2846,13 @@ def build_port_rename_transform(
                     seen.add(name)
         for name, where in outcome.untagged.items():
             result.untagged.setdefault(name, where)
+        for name, vlan_id in outcome.of_no_vlan.items():
+            result.of_no_vlan.setdefault(name, vlan_id)
+        for name, vlan_id in outcome.of_another_vlan.items():
+            result.of_another_vlan.setdefault(name, vlan_id)
+        result.off_their_vlan = list(dict.fromkeys(
+            [*result.off_their_vlan, *outcome.off_their_vlan],
+        ))
         result.taken.add(outcome.taken)
         return intent
 

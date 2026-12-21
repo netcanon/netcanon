@@ -714,18 +714,20 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   in `unresolved_ports`; an entry that names the target's interface
   for the LAN keeps it.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
-- **Renaming or dropping a VLAN interface in the rename modal is
-  not all the output shows.**  A translation from RouterOS to
-  RouterOS lists each under *Other names in the config*.  RouterOS
-  output writes a VLAN interface from the VLAN itself.  Renamed, the
-  interface is written under the new name — with the number in that
-  name as its `vlan-id` — and the old one again; the job lists the
-  entry in `unshown_entries` and is `partial`.  Dropped, its address
-  is gone, and the `/interface vlan` line stays, since it is the
-  VLAN.  One with a name of its own (`clustervlan100`) comes
-  back as `vlan<id>`, and renamed, its address line names an
-  interface the output does not define, which no line says.
-  Edit the output.  See
+- **A VLAN interface has any name you give it.**  Renamed in the
+  rename modal, from RouterOS or from another vendor, it is one
+  `/interface vlan` line under the new name, with the `vlan-id` of its
+  VLAN: a number in the new name says nothing (`vlan30` for the
+  interface of VLAN 10 is `name=vlan30 vlan-id=10`, and a warning says
+  so).  Dropped, its address is gone, and the `/interface vlan` line
+  stays, since it is the VLAN.  On a port or a loopback the address is
+  there, and the line of the VLAN stays too.  ⚠️ Up to 0.8.2 the VLAN
+  id was read from the new name; the old line came back beside it; and
+  a name with no number (`clustervlan100` renamed `users`) left the
+  address on an interface no line defined.  An interface that is a
+  VLAN's by its type and whose VLAN nothing states is a comment line
+  beside its address, since RouterOS takes no VLAN interface without a
+  `vlan-id`.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 - **A VLAN's address with no interface of its own gets one.**  Junos
   folds the address of an `irb` unit a VLAN binds with `l3-interface`

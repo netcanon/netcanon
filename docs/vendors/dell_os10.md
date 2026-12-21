@@ -696,14 +696,15 @@ not written** (the renderer writes no tag for a sub-interface, and
 the capability matrix says so): the job is `partial` and the
 validation details list the tag.  Set the tag on the target by hand.
 
-⚠️ **Renaming or dropping `vlan<N>` in the rename modal is not shown
-by the output.**  A translation from OS10 to OS10 lists each VLAN
-interface under *Other names in the config*.  OS10 output writes
-`interface vlan<id>` from the VLAN itself: renamed, the interface is
-written under the new name and the old one again; dropped, it is
-written all the same.  The job records the entry and says nothing.
-Edit the output.  See
-[`../CAPABILITIES.md`](../CAPABILITIES.md) § F.
+**`interface vlan<N>` is the VLAN.**  OS10 declares a VLAN by it, so
+the output has one for each VLAN whatever an entry of the rename modal
+says of the interface.  Its addresses go where the entry sends them,
+once: to a port or a loopback, with a warning that the VLAN has no
+interface; nowhere, where the entry drops it.  A name OS10 has for no
+interface (`users`) is written as it is, and the job lists the entry in
+`unshown_entries` and is `partial`.  ⚠️ Up to 0.8.2 the addresses were
+written under `interface vlan<N>` as well, renamed or dropped.  See
+[`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 
 ⚠️ **A user whose password hash we can't model is dropped, loudly.**
 The renderer refuses to re-emit a credential it cannot prove is safe to

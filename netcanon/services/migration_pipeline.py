@@ -989,6 +989,11 @@ def run_plan_with_overrides(  # noqa: C901
         ]
         # Nor are the units it sent after their port with no tag.
         job._untagged = dict(rename_result.untagged)
+        # Nor is a VLAN interface under a name of no VLAN: an entry the
+        # output does not show (:func:`_entries_not_shown`).
+        job._of_no_vlan = dict(rename_result.of_no_vlan)
+        job._of_another_vlan = dict(rename_result.of_another_vlan)
+        job._off_their_vlan = list(rename_result.off_their_vlan)
         # Nor is what went with the names dropped: the plan says it
         # where devices are declared, the job's warnings where not.
         job._taken_with_drops = rename_result.taken
@@ -1848,10 +1853,11 @@ def _entries_not_shown(
     or ``port_drops``.  The output does not always show it.  A target
     that writes an interface from something the entry does not change
     writes it all the same: EOS, OS10 and RouterOS write a VLAN
-    interface from the VLAN, so a renamed one is written under both
+    interface from the VLAN, so a renamed one was written under both
     names and a dropped one came back (an entry that drops one takes
-    its addresses off the VLAN now, ``port_names._leave_their_vlans``);
-    AOS-S writes a VLAN's address
+    its addresses off the VLAN now, ``port_names._take_off_their_vlans``,
+    and one that renames it leaves it the interface of its VLAN,
+    ``port_names._keep_their_vlans``); AOS-S writes a VLAN's address
     in its ``vlan`` stanza, by its id, and the output did not change
     by a byte; EOS and NX-OS wrote a VXLAN source line that still
     named a dropped loopback.  Each such job said ``completed``.
@@ -1863,12 +1869,24 @@ def _entries_not_shown(
       address that name held alone in the source.  Its name alone
       is no sign: on RouterOS a VLAN interface IS the VLAN, and is
       written for the VLAN with the dropped address gone;
+    * it gives a VLAN interface a name the target reads as no
+      interface it has, where the target has its own name for the
+      interface of a VLAN (``MigrationJob._of_no_vlan``): ``interface
+      users`` of an EOS output holds the address of VLAN 10 and is
+      the interface of no VLAN;
+    * it gives a VLAN interface the name of another VLAN's, and no VLAN
+      of the job ends on that id (``MigrationJob._of_another_vlan``):
+      ``interface Vlan30`` with no VLAN 30 is down, and VLAN 10 has no
+      interface;
     * it renames a name, and the addresses that name held alone are
       on more than one interface of the output, or on one whose name
       is not the entry's, or the output still names it under its old
       name -- an interface or a reference, what
       :func:`~netcanon.migration.canonical.port_names.collect_port_names`
-      finds -- and no other source name ended there.  A sub-interface
+      finds -- and no other source name ended there.  A VLAN interface
+      put on a port is not held for the interface alone: OS10 and
+      RouterOS declare VLAN 10 by one of that name
+      (``MigrationJob._off_their_vlan``).  A sub-interface
       on one interface of another name is not held: a target may
       write a unit in its own form (AOS-S: VLAN <tag>, tagged on its
       port, which the job says).  Names are
@@ -1881,8 +1899,7 @@ def _entries_not_shown(
     the rename (``MigrationJob._source_addresses``); an address two
     names hold says which interface it came from no more than it does
     in :func:`_fused_in_the_output`.  What an address does not show is
-    not seen here: an interface with no address of its own, or the
-    VLAN id RouterOS takes from a VLAN interface's new name.  A parser
+    not seen here: an interface with no address of its own.  A parser
     that reads a name otherwise than it was written, beyond white
     space, case and unit 0, holds a job that need not be held: the
     safe side.
@@ -1904,7 +1921,11 @@ def _entries_not_shown(
         ``_NOT_READ`` where it was not, ``None`` where it could not
         be, which is said in the job's warnings.
     """
-    from ..migration.canonical.port_names import collect_port_names, names_a_target
+    from ..migration.canonical.port_names import (
+        _own_name,
+        collect_port_names,
+        names_a_target,
+    )
     from ..migration.port_mapping import name_key
 
     held = job._source_addresses
@@ -1934,6 +1955,10 @@ def _entries_not_shown(
             if ip in owner:
                 carriers.setdefault(owner[ip], set()).add(iface.name)
     named = {_lenient(name) for name in collect_port_names(read)}
+    referred = named if not job._off_their_vlan else {
+        _lenient(name)
+        for name in collect_port_names(read.model_copy(update={"interfaces": []}))
+    }
     gone = set(job.port_drops)
     renames = job.port_renames
     # Each name of the output a source name ended on, to the source
@@ -1942,6 +1967,11 @@ def _entries_not_shown(
     for name in dict.fromkeys([*job.source_ports, *job.source_other_names, *held]):
         if name not in gone:
             ended.setdefault(_lenient(renames.get(name, name)), set()).add(name)
+    # The VLANs the output has, by the id each ended on.
+    vlans = {
+        job.vlan_renames.get(vlan_id, vlan_id)
+        for vlan_id in job.source_vlans if vlan_id not in job.vlan_drops
+    }
     found: dict[str, str] = {}
     for name, value in entries.items():
         on = sorted(carriers.get(name_key(name, fold_source), ()))
@@ -1954,7 +1984,7 @@ def _entries_not_shown(
         old = _lenient(name)
         still_named = (
             old != _lenient(value)
-            and old in named
+            and old in (referred if name in job._off_their_vlan else named)
             and not (ended.get(old, set()) - {name})
         )
         if len(on) > 1:
@@ -1966,11 +1996,29 @@ def _entries_not_shown(
             on and _lenient(on[0]) != _lenient(value)
             # A unit goes where its port goes, and a target may write
             # it in its own form: AOS-S makes VLAN <tag> of a routed
-            # sub-interface, tagged on its port, and says so.
-            and _port_of_unit(name, job._stated_units) is None
+            # sub-interface, tagged on its port, and says so.  Junos
+            # ``irb.100`` is written as a unit and is VLAN 100's
+            # interface.
+            and (
+                name in job._of_no_vlan
+                or _port_of_unit(name, job._stated_units) is None
+            )
         ):
             found[name] = (
                 f"renamed {value}, and its address is on {on[0]} in the output"
+            )
+        elif name in job._of_no_vlan and (
+            own := _own_name(target, job._of_no_vlan[name])
+        ):
+            found[name] = (
+                f"renamed {value}, which is no VLAN's interface on {target.name}; "
+                f"the interface of VLAN {job._of_no_vlan[name]} is {own} there"
+            )
+        elif job._of_another_vlan.get(name) not in (None, *vlans):
+            found[name] = (
+                f"renamed {value}, the interface of VLAN "
+                f"{job._of_another_vlan[name]}, which this config does not have; "
+                f"to give the VLAN another id, renumber it (vlan_rename_map)"
             )
         elif still_named:
             found[name] = f"renamed {value}, and the output still has it under its old name"
@@ -2379,10 +2427,11 @@ def _names_message(
             f"{len(unshown)} entry(ies) of port_rename_map are not what "
             f"the output shows: read back with the target codec, it still "
             f"has an interface an entry dropped, or has one an entry "
-            f"renamed under another name or under two.  The target writes "
-            f"that interface from something the entry does not change, "
-            f"such as its VLAN.  Remove such an entry, or make the change "
-            f"where the target takes the interface from: a VLAN interface "
+            f"renamed under another name or under two, or an entry gave a "
+            f"VLAN interface the name of no interface of a VLAN the output "
+            f"has.  Remove such an entry, give the interface a name the "
+            f"target has for one, or make the change where the target "
+            f"takes the interface from: a VLAN interface "
             f"moves with its VLAN (vlan_rename_map)."
         )
     # What a pair of declared devices would decide, and what it would not.

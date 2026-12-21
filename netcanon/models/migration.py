@@ -1122,7 +1122,10 @@ class MigrationJob(BaseModel):
             "still there (by an address it held alone, or by its name), "
             "or one an entry renamed is under another name or under "
             "two.  A target writes such an interface from something the "
-            "entry does not change, such as its VLAN.  The job is "
+            "entry does not change, such as its VLAN.  Or an entry gave "
+            "a VLAN interface a name that is no VLAN's interface on the "
+            "target, which has a name of its own for it, or that is the "
+            "interface of a VLAN the output does not have.  The job is "
             "partial while it is not empty.  To settle one, remove the "
             "entry, or make the change where the target takes the "
             "interface from (a VLAN interface moves with its VLAN: "
@@ -1142,6 +1145,24 @@ class MigrationJob(BaseModel):
     #: no 802.1Q tag (``PortRenameResult.untagged``), handed over the
     #: same way.  :attr:`untagged_units` is what a client reads.
     _untagged: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    #: VLAN interfaces an entry gave a name that is no VLAN's
+    #: interface on the target, with their VLAN
+    #: (``PortRenameResult.of_no_vlan``), handed over the same way:
+    #: each is an entry the output does not show
+    #: (:attr:`unshown_entries`).
+    _of_no_vlan: dict[str, int] = PrivateAttr(default_factory=dict)
+
+    #: VLAN interfaces an entry gave the name of another VLAN's, with
+    #: that VLAN (``PortRenameResult.of_another_vlan``), handed over the
+    #: same way: where the output has no such VLAN, the entry is one of
+    #: :attr:`unshown_entries` too.
+    _of_another_vlan: dict[str, int] = PrivateAttr(default_factory=dict)
+
+    #: VLAN interfaces an entry gave the name of another interface
+    #: (``PortRenameResult.off_their_vlan``), handed over the same way:
+    #: the old name in the output is then the VLAN's own declaration.
+    _off_their_vlan: list[str] = PrivateAttr(default_factory=list)
 
     #: What went with the names the port translator dropped
     #: (``PortRenameResult.taken``), handed over the same way and said

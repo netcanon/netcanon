@@ -1746,11 +1746,10 @@ _ET = "et-0/0/48"
 
 
 class TestRenameModalAnEntryTheOutputDoesNotShow:
-    """EOS writes a VLAN interface for its VLAN.  An entry that renames
-    ``Vlan10`` changed the tree and the output kept the interface with
-    its address, in a job that said ``completed``.  The job reads its
-    output back now: the strip and the row say the entry is not shown,
-    and an entry the output shows settles it."""
+    """``Vlan20`` is the interface of VLAN 20, which the config does not
+    have: named so, ``Vlan10``'s address is on an interface of no VLAN.
+    The strip and the row say the output does not show what the entry
+    asked for, and an entry the output shows settles it."""
 
     def test_the_row_says_so_and_dropping_it_settles_it(
         self, page: Page, live_server_url: str,
@@ -1780,9 +1779,10 @@ class TestRenameModalAnEntryTheOutputDoesNotShow:
         marker = page.locator(_tid("migrate-rename-unshown-Vlan10"))
         assert marker.inner_text() == "⛔"
         assert marker.get_attribute("title") == (
-            "The output does not show this entry: renamed Vlan20, and its "
-            "address is on Vlan10, Vlan20 in the output — remove it, or make "
-            "the change where the target takes the interface from"
+            "The output does not show this entry: renamed Vlan20, the "
+            "interface of VLAN 20, which this config does not have; to give "
+            "the VLAN another id, renumber it (vlan_rename_map) — remove it, "
+            "or make the change where the target takes the interface from"
         )
 
         # Dropped, its address goes with it, and the output shows that.

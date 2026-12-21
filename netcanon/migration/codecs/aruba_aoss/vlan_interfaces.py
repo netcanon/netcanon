@@ -26,7 +26,10 @@ of interface in the tree were written wrongly so:
   by its name, its address went to VLAN 10, or nowhere.  A VLAN that
   has a label is called by it on AOS-S, and the label is its name in
   the tree the renderer is given (``_vlan_labels``), so the record is
-  no longer named after the interface: where the platform has one label
+  no longer named after the interface: its VLAN is the one the port
+  translator read before that (``CanonicalInterface._of_vlan``), as it
+  is for one an entry of the port map gave a name.  Where the translator
+  did not run (``run_plan``) and the platform has one label
   for a VLAN and its interface (:data:`_ONE_LABEL`), the record is
   found by the label the interface carries; and one that no record
   names, nor its label, is refused.  Read by its name, an address of a
@@ -122,6 +125,7 @@ from dataclasses import dataclass, field
 from ..._vlan_labels import NAMES_A_VLAN_AFTER_ITS_INTERFACE
 from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalVlan
 from ...canonical.port_names import rewrite_port_names, split_unit
+from ...canonical.transforms import vlan_of_interface
 from ...limits import ticked
 from .port_names import classify_port_name
 
@@ -234,6 +238,10 @@ def _svi_id(iface: CanonicalInterface) -> int | None:
         return None
     if iface.interface_type not in _SVI_TYPES:
         return None
+    if iface._of_vlan is not None:
+        # What the port translator read, whatever an entry of the port
+        # map calls the interface now.
+        return iface._of_vlan
     m = _SVI_NAME_RE.fullmatch(iface.name)
     if m is None:
         return None
@@ -403,6 +411,13 @@ def _decide(
         linkable = iface.interface_type == "ianaift:l3ipvlan" and (
             bool(iface.vlan_parent) or linked_by_its_parser
         )
+        if (
+            linkable and not named and iface._of_vlan in records
+            and vlan_of_interface(iface.name) != iface._of_vlan
+        ):
+            # An entry of the port map gave the interface a name of its
+            # own, and no record is named after that.
+            named = [records[iface._of_vlan]]
         if linkable and named:
             vid, why = _why_not_a_vlan_interface(iface, named)
             decided.append((index, vid, why, False))

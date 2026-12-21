@@ -2299,18 +2299,25 @@ class TestTheReadBackItself:
         parser calls it, and the oracle reads that from the text.
         Where the text opens the interface another way, or the target
         is not one the oracle has a line for, the name is a foreign
-        one."""
+        one.  The oracle does not ask the job's status: on Junos, which
+        reads ``Vlan20`` as no VLAN interface, the job says so itself
+        in a comment line, which holds it, and the oracle says what it
+        says of the same output."""
         source = get_codec("aruba_aoss")
         complaint = [
             "'Vlan20' was left as the source config has it, and no entry "
             "of the port map decided it"
         ]
-        for target_name, said in [
-            ("arista_eos", []), ("cisco_nxos", []),
-            ("dell_os10", complaint), ("juniper_junos", complaint),
+        for target_name, status, said in [
+            ("arista_eos", COMPLETED, []), ("cisco_nxos", COMPLETED, []),
+            ("dell_os10", COMPLETED, complaint),
+            ("juniper_junos", PARTIAL, complaint),
         ]:
             job = _unchecked("aruba_aoss", target_name, _AOSS_VLAN_ADDRESS)
-            assert job.status == COMPLETED and "Vlan20" in job.rendered
+            assert job.status == status and "Vlan20" in job.rendered, target_name
+            assert (status == PARTIAL) == (
+                "named Vlan20 here, which Junos reads as no VLAN interface" in job.rendered
+            ), target_name
             assert read_back(
                 source, get_codec(target_name), _AOSS_VLAN_ADDRESS, job, {},
             ) == said, target_name

@@ -2017,9 +2017,9 @@
    *
    *  And the operator's own entries the output does not show
    *  (``unshown_entries``, each with what the output has instead,
-   *  in ``unshownTo``): a VLAN interface a target writes from its
-   *  VLAN is still there when dropped, or under two names when
-   *  renamed.  With devices declared or none. */
+   *  in ``unshownTo``): an interface a target writes from something
+   *  the entry does not change, or a VLAN interface given a name that
+   *  leaves its VLAN with none.  With devices declared or none. */
   function jobNamesNotSettled() {
     var job = _lastJob || {};
     var fused = (job.fused_ports && typeof job.fused_ports === 'object')
@@ -2372,7 +2372,8 @@
         ? 'Give each port not found by its hardware the name the target '
           + 'device gives it, or drop it. ' : '')
       + (open.unshown
-        ? 'Remove each entry the output does not show, or make the '
+        ? 'Remove each entry the output does not show, give the '
+          + 'interface a name the target has for one, or make the '
           + 'change where the target takes the interface from: a VLAN '
           + 'interface moves with its VLAN (VLANs). ' : '')
       + then;

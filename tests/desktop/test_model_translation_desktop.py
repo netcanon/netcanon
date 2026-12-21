@@ -573,9 +573,9 @@ class TestModelTranslationServedByEmbeddedServer:
             assert needed in migrate_page, needed
 
     def test_an_entry_the_output_does_not_show(self, tmp_path: Path) -> None:
-        """Through the embedded server, an entry that renames a VLAN
-        interface EOS writes for its VLAN holds the job, and the page
-        has what draws it."""
+        """Through the embedded server, an entry that gives a VLAN
+        interface the name of one of a VLAN there is not holds the job,
+        and the page has what draws it."""
         app = create_app(_settings(tmp_path))
         port = _free_port()
         body = {

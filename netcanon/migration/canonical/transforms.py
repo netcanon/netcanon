@@ -77,7 +77,7 @@ Internal helper:
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from collections.abc import Set as AbstractSet
 
 from ..limits import charge, ticked
@@ -916,6 +916,74 @@ def vlan_of_interface(name: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
+def is_a_vlan_interface(iface: CanonicalInterface) -> bool:
+    """Whether *iface* is a VLAN's routed interface: by its type, or by a
+    name that says a VLAN."""
+    return (
+        iface.interface_type in _VLAN_INTERFACE_TYPES
+        or vlan_of_interface(iface.name) is not None
+    )
+
+
+def its_vlan(iface: CanonicalInterface) -> int | None:
+    """The VLAN *iface* is the routed interface of: the one the port
+    translator read from the source config, and otherwise the one its
+    name says (:func:`vlan_of_interface`).  ``None`` for an interface
+    of no VLAN, and for one whose VLAN nothing states."""
+    if iface._of_vlan is not None:
+        return iface._of_vlan
+    return vlan_of_interface(iface.name)
+
+
+def vlans_with_an_interface(intent: CanonicalIntent) -> frozenset[int]:
+    """The id of each VLAN of *intent* that has a routed interface in
+    the tree: one :func:`its_vlan` says is its own, or one that is a
+    VLAN interface, whose name says no VLAN, and that has an address of
+    the VLAN (OPNsense's ``vlan0.10``)."""
+    stated: set[int] = set()
+    # The addresses of the VLAN interfaces whose VLAN nothing states.
+    held: set[tuple[str, int]] = set()
+    for iface in intent.interfaces:
+        vlan_id = its_vlan(iface)
+        if vlan_id is not None:
+            stated.add(vlan_id)
+        elif iface.interface_type in _VLAN_INTERFACE_TYPES:
+            held.update((a.ip, a.prefix_length) for a in iface.ipv4_addresses)
+    if held:
+        stated.update(
+            vlan.id for vlan in intent.vlans
+            if any((a.ip, a.prefix_length) in held for a in vlan.ipv4_addresses)
+        )
+    return frozenset(stated)
+
+
+def vlan_interfaces_by_another_name(
+    intent: CanonicalIntent, by_its_own: Collection[int],
+) -> dict[int, str]:
+    """``{VLAN id: name}`` for each VLAN of *intent* that has an address
+    and whose interface, the one the port translator read for it, has a
+    name the target does not read as that VLAN's: one an entry of the
+    port map gave it (``users``, or on Junos the ``Vlan10`` it had).  The
+    first interface of each VLAN.
+
+    For a target that writes a VLAN's address from the VLAN and names
+    its interface by the id (Junos ``irb.10``, OS10 ``vlan10``): the
+    address is on this interface already, and written from the VLAN as
+    well it was on two.
+
+    Args:
+        intent: The tree to render.
+        by_its_own: The ids of the VLANs that have an interface by the
+            target's own name for it, as the renderer reads the names."""
+    addressed = {vlan.id for vlan in intent.vlans if vlan.ipv4_addresses}
+    called: dict[int, str] = {}
+    for iface in intent.interfaces:
+        vlan_id = iface._of_vlan
+        if vlan_id in addressed and vlan_id not in by_its_own:
+            called.setdefault(vlan_id, iface.name)
+    return called
+
+
 def synthesize_svis_from_vlan_l3(
     intent: CanonicalIntent,
     name: Callable[[int], str] | None = None,
@@ -966,9 +1034,9 @@ def synthesize_svis_from_vlan_l3(
     :func:`run_plan`, the cross-mesh runner) every name of the
     source is written as it stands, this one included, and a
     ``Vlan10`` written beside it was one address on two interfaces.
-    A VLAN interface under a name that says no VLAN (OPNsense's
-    ``vlan0.10``, or one an entry of the port map gave) is recognised
-    by an address of the VLAN that it has.
+    A VLAN interface under a name that says no VLAN is recognised by
+    the VLAN the port translator read for it, or by an address of the
+    VLAN that it has (:func:`vlans_with_an_interface`).
 
     Args:
         intent: The tree to read; it is not changed.
@@ -983,21 +1051,11 @@ def synthesize_svis_from_vlan_l3(
     """
     from .intent import CanonicalInterface, CanonicalIPv4Address
 
-    existing_svi_ids: set[int] = set()
-    # The addresses of the VLAN interfaces whose name says no VLAN.
-    held: set[tuple[str, int]] = set()
-    for iface in intent.interfaces:
-        vlan_id = vlan_of_interface(iface.name)
-        if vlan_id is not None:
-            existing_svi_ids.add(vlan_id)
-        elif iface.interface_type in _VLAN_INTERFACE_TYPES:
-            held.update((a.ip, a.prefix_length) for a in iface.ipv4_addresses)
+    have_one = vlans_with_an_interface(intent)
 
     synth: list[CanonicalInterface] = []
     for vlan in intent.vlans:
-        if vlan.id in existing_svi_ids or not vlan.ipv4_addresses:
-            continue
-        if any((a.ip, a.prefix_length) in held for a in vlan.ipv4_addresses):
+        if vlan.id in have_one or not vlan.ipv4_addresses:
             continue
         seen: set[tuple[str, int]] = set()
         addrs: list[CanonicalIPv4Address] = []

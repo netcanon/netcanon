@@ -862,20 +862,22 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   comment, say) is written onto EOS with each run of white space as
   `_` and each double quote as `'`, beside a `review:` line, and the
   job is `partial`.
-- **Renaming or dropping `Vlan<N>` in the rename modal is not shown
-  by the output.**  A translation from EOS to EOS lists each VLAN
-  interface under *Other names in the config*.  EOS output writes
-  `interface Vlan<id>` from the VLAN itself: renamed, the interface
-  is written under the new name and the old one again; dropped, it
-  comes back.  The job records each entry and says nothing.  A
+- **`Vlan<N>` is the only name EOS has for the interface of a
+  VLAN.**  Given another in the rename modal (`users`), it is written
+  under that name once, with its addresses; the job lists the entry in
+  `unshown_entries` and is `partial`, since that is the interface of
+  no VLAN.  On a port or a loopback the addresses are there and a
+  warning says the VLAN has no interface.  Dropped, the interface is
+  gone and its VLAN stays.  ⚠️ Up to 0.8.2 EOS output wrote
+  `interface Vlan<id>` again in each case.  A
   loopback that is the VXLAN source can be renamed or dropped there:
   dropped, the VTEP is written with a review line where its `vxlan
   source-interface` line was, and the job says the VTEP lost its
   source.  ⚠️ Up to 0.7.7 that line named `Loopback0`, whatever the
   source had named.
-  Renumber or drop the VLAN on the VLANs pane, which takes its
-  interface with it.  See
-  [`../CAPABILITIES.md`](../CAPABILITIES.md) § F.
+  To give a VLAN another id, renumber it on the VLANs pane, which
+  takes its interface with it.  See
+  [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 - **Declaring an Arista switch as the source or target device** --
   the 7050X, 7050X3, 7060X (which holds the 7260X models) and 7280R3
   are model families with

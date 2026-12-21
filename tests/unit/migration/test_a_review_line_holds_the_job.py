@@ -1205,6 +1205,27 @@ def _a_link_local_address_of_another_length() -> CanonicalIntent:
     )
 
 
+def _vlan_interfaces_under_other_names() -> CanonicalIntent:
+    """The interface of VLAN 10 called ``users``, which Junos and OS10
+    have no VLAN interface of that name for, and one that is a VLAN's by
+    its type alone, which RouterOS writes no ``/interface vlan`` for: an
+    entry of the port map makes either, and no committed config has
+    one."""
+    users = CanonicalInterface(
+        name="users", interface_type="ianaift:l3ipvlan",
+        ipv4_addresses=[_address("192.0.2.1", 24)],
+    )
+    users._of_vlan = 10
+    return CanonicalIntent(
+        hostname="s1",
+        vlans=[CanonicalVlan(id=10, name="staff", ipv4_addresses=[_address("192.0.2.1", 24)])],
+        interfaces=[users, CanonicalInterface(
+            name="guests", interface_type="ianaift:l3ipvlan",
+            ipv4_addresses=[_address("198.51.100.1", 24)],
+        )],
+    )
+
+
 def _an_account_in_a_role_its_config_defines(codec: str) -> Callable[[], CanonicalIntent]:
     """The tree of a config of *codec* that defines the role of its
     account: onto its own platform the account names a role no output
@@ -1213,6 +1234,7 @@ def _an_account_in_a_role_its_config_defines(codec: str) -> Callable[[], Canonic
 
 
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
+    "VLAN interfaces under other names": _vlan_interfaces_under_other_names,
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
     "a trap host alone": _a_trap_host_alone,

@@ -2973,6 +2973,18 @@ def a_mode_read(codec: str, mode: str) -> str | None:
     return whole if whole in switchport_modes(codec) else None
 
 
+def a_vlan_interface_elsewhere(vlan_id: int, name: str, own: str, platform: str) -> str:
+    """The words of the review line of a VLAN whose interface the output
+    has under *name*, which *platform* reads as no VLAN interface; *own*
+    is the platform's name for it.  The VLAN's addresses are written on
+    *name*, once."""
+    return (
+        f"the interface of VLAN {vlan_id} is named {name} here, which {platform} "
+        f"reads as no VLAN interface; it is {own} there, and the addresses "
+        f"of the VLAN are under {name}"
+    )
+
+
 def a_mode_not_written(codec: str, mode: str | None) -> bool:
     """Whether a port in *mode* is in a mode the tree holds and
     *codec*'s renderer has no line for (:func:`mode_not_written_review`)."""

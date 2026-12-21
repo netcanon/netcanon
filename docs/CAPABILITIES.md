@@ -2693,16 +2693,41 @@ are on the job as data:
   show, with what it has instead.  Read back with the target's own
   parser, an interface an entry dropped still carries an address
   only it held in the source, or one an entry renamed is under its
-  old name as well, or under another.  A target writes such an
-  interface from something the entry does not change: EOS, OS10,
-  IOS-XE and NX-OS write a VLAN interface for its VLAN, AOS-S
-  writes a VLAN's address in the `vlan` stanza by its id, and
-  RouterOS takes a VLAN interface's VLAN id from its name.  An
-  entry that DROPS a VLAN interface takes its addresses off the
-  VLAN with it, and is what the output shows; up to 0.8.2 the
-  interface came back.  Found
-  by the addresses, so an interface with no address of its own is
-  not followed.  With devices declared or none.
+  old name as well, or under another.  AOS-S is such a target: it
+  writes a VLAN's address in the `vlan` stanza, by the VLAN's id,
+  so `{"Vlan10": "users"}` changes nothing there.  Found by the
+  addresses, so an interface with no address of its own is not
+  followed.  A VLAN interface is listed for two more reasons, each
+  for a name that leaves its VLAN with no interface: the name is
+  none the target has for an interface (`users` on EOS, where the
+  interface of VLAN 10 is `Vlan10`), or it is the interface of
+  another VLAN and the job has no such VLAN (`Vlan30`).  With
+  devices declared or none.
+
+**What an entry for a VLAN interface does.**  The interface of a VLAN
+has the name you give it, once, with its addresses:
+
+* onto RouterOS, FortiOS and OPNsense, where such a name is yours to
+  choose, it is still the interface of its VLAN, whatever the name
+  (`{"Vlan10": "users"}` is `add interface=bridge1 name=users
+  vlan-id=10`; `vlan30` is a name too, and not VLAN 30);
+* onto a port, a loopback or a LAG, the addresses are there, and a
+  warning says the VLAN has no interface in the output.  A
+  sub-interface (`Ethernet5.10`) gets the VLAN's id as its 802.1Q
+  tag, and a warning says so;
+* onto the interface of another VLAN, the addresses are on that
+  VLAN's.  Two entries can swap two interfaces.  To give the VLAN
+  another id, renumber it instead (`vlan_rename_map`, the VLANs
+  pane);
+* `null` takes its addresses off the VLAN, and the VLAN stays.
+
+Up to 0.8.2 most targets wrote the address a second time, under the
+VLAN's own interface, or on an interface of no VLAN; RouterOS took
+the VLAN id from the new name, or wrote the address on a name no line
+defined; and a dropped interface came back.  Some of those jobs said
+`completed`.  An `irb` unit whose config says nothing of it but an
+address is on the VLAN when a Junos config is read, and an entry for
+it is ignored; the job's warnings say so.
 
 Nothing else about the job moves: the output is the one it always
 rendered, and the warning lines (`port_rename: multiple source ports
@@ -2729,10 +2754,11 @@ classify port name ...`) are the ones it always carried.
   port, still with no tag, and is listed under its new name;
 * a port not found by its hardware — the name the target device
   gives that port (`{"et-0/0/48": "qsfpplus1-1"}`), or `null`;
-* an entry the output does not show — not another entry: remove
-  it, or make the change where the target takes the interface
-  from.  A VLAN interface moves with its VLAN (`vlan_rename_map`,
-  the VLANs pane).
+* an entry the output does not show — for a VLAN interface, a name
+  the target has for an interface (its own for that VLAN, a port, a
+  loopback); otherwise not another entry: remove it, or make the
+  change where the target takes the interface from.  To move a VLAN
+  to another id, renumber it (`vlan_rename_map`, the VLANs pane).
 
 A value is a name or `null`.  A blank one — `""`, only white
 space, or only characters that draw nothing (control and format
@@ -3071,22 +3097,14 @@ interface.)
 
 **A rename or a drop entered on a row of *Other names in the
 config* is recorded, and the output does not always show it.**  The
-job lists the entry in `port_renames` or `port_drops` and warns
-about nothing.  Whether the output shows it depends on whether the
-target writes that interface by that name, and for these it does
-not:
+job lists the entry in `port_renames` or `port_drops`.  Whether the
+output shows it depends on whether the target writes that interface
+by that name, and for these it does not:
 
-* a **VLAN interface on AOS-S** (`Vlan10`).  AOS-S writes a VLAN's
-  address in the `vlan` stanza, by the VLAN's id: renamed or
-  dropped, the output is the same to the byte;
-* a **VLAN interface on OS10, EOS and RouterOS** (`vlan100`,
-  `Vlan100`), and some on IOS-XE (CLI).  The target writes one for a
-  VLAN from the VLAN itself: renamed, the output has an interface of
-  the new name and the old one again; dropped, the old one is still
-  written.  On RouterOS the renamed one also takes its VLAN id from
-  its new name (`vlan100` renamed `vlan97` is written
-  `vlan-id=97`), and one with a name of its own (`clustervlan100`)
-  can come back as `vlan<id>`;
+* a **VLAN interface renamed on AOS-S** (`{"Vlan10": "users"}`).
+  AOS-S writes a VLAN's address in the `vlan` stanza, by the VLAN's
+  id, and the output is the same to the byte.  The job lists the
+  entry in `unshown_entries` and is `partial`;
 * **Junos `irb`**, the bare name a config lists beside its
   `irb.<unit>` interfaces: neither is shown, and the units stay
   under `irb`.
@@ -3095,15 +3113,11 @@ Over the committed inputs, each onto its own vendor, every other
 row of that section did what it said: a LAG, a tunnel, a loopback
 (one that is a VXLAN source on EOS or NX-OS too: dropped, the VTEP
 is written with a review line where its source line was, and the
-job says it lost its source), a VLAN interface on AOS-CX, NX-OS, Junos
-(`irb.<unit>`) and OPNsense.  The API has always answered the same
-request the same way; what is new is that the page offers it.  After such
-an entry, read the output: where the old name is still in it, take
-the entry back.  A VLAN interface is written from its VLAN, so
-renumber or drop the VLAN instead (the VLANs pane,
-`vlan_rename_map`) — on EOS, IOS-XE and AOS-S that moves the
-interface with it — and make any other such change in the output by
-hand.
+job says it lost its source), a VLAN interface.  What an entry for a
+VLAN interface does is in § D1, with what it did up to 0.8.2.  To give
+a VLAN another id, renumber it (the VLANs pane, `vlan_rename_map`) — on
+EOS, IOS-XE, NX-OS and AOS-S that moves the interface with it — and make
+any other change the output does not show in the output by hand.
 
 ### G. Model-to-model port mapping
 

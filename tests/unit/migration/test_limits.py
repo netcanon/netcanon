@@ -2256,6 +2256,7 @@ def _runs_of_entries() -> dict[tuple[str, str, str], bool]:
 #: into "could not be parsed".  (file, function) -> why it is safe.
 BROAD_HANDLERS = {
     ("netcanon/migration/canonical/port_names.py", "kind_of"): "wraps one classifier call on one name",
+    ("netcanon/migration/canonical/port_names.py", "_read_by"): "wraps one classifier call on one name",
     ("netcanon/migration/__init__.py", "*"): "the package's own imports, at start",
     ("netcanon/migration/vendors/__init__.py", "*"): "loads the vendor declarations at start",
     ("netcanon/migration/device_models.py", "*"): "loads the model families at start",

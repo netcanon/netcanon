@@ -121,10 +121,12 @@ from ..._usm_keys import (
     user_usm_kind,
 )
 from ...canonical.intent import CanonicalIntent, CanonicalInterface
+from ...canonical.transforms import vlan_interfaces_by_another_name
 from .._helpers import (
     EVERY_OBJECT_IN_NUMBERS,
     TRUNK_ALL,
     a_mode_not_written,
+    a_vlan_interface_elsewhere,
     client_beside_an_address,
     mode_not_written_review,
     mtu_written,
@@ -307,6 +309,11 @@ def render_intent(tree: CanonicalIntent) -> str:
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     untagged_stated = _untagged_stated(tree.interfaces)
     _, name_not_written = _vlan_names_on_svis(tree)
+    svis = _svis_by_vlan(tree.interfaces)
+    for vlan_id, name in vlan_interfaces_by_another_name(tree, svis).items():
+        lines.append("! review: " + review(a_vlan_interface_elsewhere(
+            vlan_id, name, f"vlan{vlan_id}", "Dell OS10",
+        )))
     for iface in _sort_interfaces(_interfaces_to_render(tree)):
         lines.extend(_render_interface(
             iface, lag_mode_by_name, untagged_stated,
@@ -645,14 +652,19 @@ def _interfaces_to_render(tree: CanonicalIntent) -> list[CanonicalInterface]:
     neither, because those are reconstructed from switchport
     membership on re-parse and synthesising one would add an
     interface the source tree never had.
+
+    A VLAN whose interface the tree has under another name
+    (:func:`~netcanon.migration.canonical.transforms.vlan_interfaces_by_another_name`)
+    is given one without its addresses, which are on that interface.
     """
     existing_svi_ids = set(_svis_by_vlan(tree.interfaces))
+    elsewhere = vlan_interfaces_by_another_name(tree, existing_svi_ids)
     synthesised = [
         CanonicalInterface(
             name=f"vlan{vlan.id}",
             description=vlan.name,
             interface_type="ianaift:l3ipvlan",
-            ipv4_addresses=list(vlan.ipv4_addresses),
+            ipv4_addresses=[] if vlan.id in elsewhere else list(vlan.ipv4_addresses),
         )
         for vlan in tree.vlans
         if vlan.id not in existing_svi_ids

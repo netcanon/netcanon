@@ -560,16 +560,15 @@ interface's name:
 - **A VLAN interface its parser links to its VLAN** (on RouterOS and
   OPNsense, among others) is written as the VLAN of that record.  On
   RouterOS a name is free text, and `vlan10` may carry VLAN 20; up to
-  0.7.7 its address was written into VLAN 10, or nowhere.  AOS-S calls
-  a VLAN that has a label by the label, so its record is then named
-  after no interface: on RouterOS and FortiOS, where one label
-  (`comment=`, `set alias`) is the VLAN's and its interface's, the
-  interface is found by it.  An OPNsense VLAN device and the zone on
-  it are labelled apart, and nothing links the device to a VLAN that
-  has a `<descr>`: it is left out, below.  An entry of the port map
-  that names one `Vlan<id>` says its VLAN.  One whose parent the job
-  drops -- a bridge AOS-S has no name for, such as RouterOS's default
-  `bridge` -- is found the same way, never by its name.
+  0.7.7 its address was written into VLAN 10, or nowhere.  It is the
+  VLAN's whatever either is called on AOS-S: a VLAN that has a label
+  (`comment=`, `set alias`, `<descr>`) is called by it, an entry of the
+  port map can name the interface, and the job can drop the parent it
+  rides on -- a bridge AOS-S has no name for, such as RouterOS's
+  default `bridge`.  (⚠️ Up to 0.8.2 the address of an OPNsense device
+  whose VLAN has a `<descr>`, of an interface whose label two VLANs
+  have, and of one an entry named for no VLAN was left out under a
+  review line.)
 
 Either is renamed `Vlan<id>` in the whole tree before it is written,
 so the VLAN's stanza takes the DHCP pools on it (`dhcp-server`) and
@@ -589,11 +588,8 @@ address) or as another sub-interface, one on no port AOS-S can tag
 (a VLAN, a loopback, another unit, or a name with a space, a comma
 or a quote in it: a port list is written without quotes, and a
 FortiOS or RouterOS name is free text);
-a VLAN interface that is disabled, that more than one VLAN names or
-whose label more than one has, or that nothing links to a VLAN (an
-OPNsense device whose VLAN has a label, one an entry of the port map
-named for no VLAN); and either where another interface already stands
-for its VLAN.  A
+a VLAN interface that is disabled, or that more than one VLAN names;
+and either where another interface already stands for its VLAN.  A
 route out of one that is left out is not written either, and its own
 review line says so.  From IOS XR, which has no VLAN stanza and whose
 parser makes a VLAN of each tag, the VLAN of a sub-interface that is
@@ -1200,14 +1196,16 @@ no row; a banner's lines are text, and have no row.
   WB.16.08 capture does).  Up to 0.7.7 the parser read the contact as
   `IT" location "1OG` and no location, and wrote that onto every
   target; translate such a config again.
-- **Renaming or dropping `Vlan<N>` in the rename modal changes
-  nothing.**  A translation from AOS-S to AOS-S lists each VLAN's
-  routed interface under *Other names in the config*.  AOS-S writes
-  a VLAN's address in the `vlan` stanza, by the VLAN's id, so an
-  entry on that row is recorded by the job (`port_renames`,
-  `port_drops`) and the output is the same to the byte.  Renumber or
-  drop the VLAN itself, on the VLANs pane.  See
-  [`../CAPABILITIES.md`](../CAPABILITIES.md) § F.
+- **The routed interface of a VLAN has no name of its own on
+  AOS-S.**  Its address is a line of the `vlan` stanza, by the VLAN's
+  id.  So a new name for `Vlan<N>` in the rename modal (`users`)
+  changes nothing: the job lists the entry in `unshown_entries` and is
+  `partial`.  On a port or a loopback of the switch the address is
+  there, and a warning says the VLAN has no interface; dropped, it is
+  gone from the `vlan` stanza, and the VLAN stays (⚠️ up to 0.8.2 the
+  output kept it there in both cases).  To give the VLAN another id,
+  renumber it on the VLANs pane.  See
+  [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 - **AOS-S has no allowed list.**  A port carries the VLANs that name
   it (`tagged`, `untagged`), so there is no trunk that states none.
   As a target: a trunk of every VLAN from another vendor — a Cisco or

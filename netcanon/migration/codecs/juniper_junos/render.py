@@ -116,12 +116,14 @@ from ...canonical.port_names import UNIT_MAX_DIGITS, split_unit
 from ...canonical.transforms import (
     TRUNK_ALLOWED_SPECIFICITY_BOUND,
     is_every_vlan,
+    vlan_interfaces_by_another_name,
 )
 from ...limits import charge
 from .._helpers import (
     V3_NO_ACCESS,
     a_few_named,
     a_mode_not_written,
+    a_vlan_interface_elsewhere,
     client_beside_an_address,
     inform_host_not_written,
     ipv6_client_beside_an_address,
@@ -882,6 +884,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 continue
             if device == "irb" or vid not in routed_units:
                 routed_units[vid] = _i.name
+    # A VLAN whose interface has a name Junos does not read as one: its
+    # addresses are written there, once.
+    elsewhere = vlan_interfaces_by_another_name(tree, routed_units)
     for vlan in tree.vlans:
         vlan_key = _vlan_key(vlan)
         if vlan.name and vlan_key != vlan.name:
@@ -916,7 +921,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # an explicit irb.<vid> iface IS present, the iface loop
         # already emitted its ``family inet address`` lines — only
         # emit the l3-interface binding here.
-        if vlan.ipv4_addresses and vlan.id not in routed_units:
+        if vlan.id in elsewhere:
+            out.append("# review: " + review(a_vlan_interface_elsewhere(
+                vlan.id, elsewhere[vlan.id], f"irb.{vlan.id}", "Junos",
+            )))
+        elif vlan.ipv4_addresses and vlan.id not in routed_units:
             unit = f"set interfaces irb unit {vlan.id}"
             out.extend(
                 _address_line(unit, "inet", addr) for addr in vlan.ipv4_addresses

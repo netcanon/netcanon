@@ -1257,6 +1257,29 @@ timestamp if your timezone matters for an audit.
   each such address is in a `! review:` line, and the job is `partial`.
   ⚠️ Translate again a Junos config onto one of the four whose VLANs
   have addresses.
+- **A VLAN interface you rename is where you say, once.**  An entry of
+  the port map that renames a VLAN's interface (`{"Vlan10": "users"}`)
+  changed the interface's name, and each target then found the VLAN in
+  its own way.  Up to 0.8.2 Junos, OS10, EOS and IOS-XE wrote the address
+  a second time, under the VLAN's own interface; RouterOS wrote it on a
+  name no line defined, or took the VLAN id from the new name; AOS-CX,
+  FortiOS and OPNsense wrote an interface of no VLAN; some of these jobs
+  said `completed`.  The interface is now of its VLAN whatever its name.
+  RouterOS, FortiOS and OPNsense, where the name is yours to choose, keep
+  it so.  On a port, a loopback or a LAG the addresses are there alone,
+  and a warning says the VLAN has no interface; a sub-interface gets the
+  VLAN's id as its tag.  A name that leaves the VLAN with no interface
+  (`users` on EOS, `Vlan30` with no VLAN 30) holds the job
+  (`unshown_entries`).  With no entry, three things of the same kind
+  changed.  On AOS-S a Junos `irb` unit with IPv6 or a description is
+  written in the `vlan` stanza, not under an `interface irb.<unit>`
+  AOS-S does not have.  On AOS-S, too, the address of an OPNsense VLAN
+  that has a description, and of two RouterOS VLANs that have the same
+  one, is written, where a comment line said it was left out.  And an
+  OPNsense VLAN device has the name its interface uses.
+  ⚠️ Translate again a config whose VLAN interfaces you renamed with an
+  entry, and look at each such interface you have configured from an
+  earlier output.
 - **A VLAN interface you drop stays dropped.**  An entry of the port map
   that drops a VLAN's interface (`{"Vlan10": null}`) took the interface
   out, and the VLAN kept its address: up to 0.8.2 the switch targets
@@ -14923,16 +14946,22 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   output does not show is found by the interface's addresses, and by
   nothing else.**  The job reads its output back and lists such an
   entry (`unshown_entries`, `partial`) where the interface held an
-  address of its own in the source: a VLAN interface written for its
-  VLAN under both names, or kept after a drop, and on RouterOS one
-  that took its VLAN id from its new name.  An interface with no
+  address of its own in the source.  An interface with no
   address of its own is not followed, so an entry for one is still
   recorded and not always shown; and a parser that reads a name
   otherwise than it was written holds a job that need not be held.
-  Read the output after such an entry.  To move or remove a VLAN
-  interface, renumber or drop its VLAN (the VLANs pane,
-  `vlan_rename_map`), which takes the interface with it on EOS,
-  IOS-XE and AOS-S; make any other such change in the output by hand.
+  Read the output after such an entry.  A Junos `irb` unit whose config
+  says nothing of it but an address is on the VLAN when the config is
+  read, and an entry for it is ignored, with a warning.
+- **Renumbering a VLAN takes its interface with it on EOS, IOS-XE,
+  NX-OS and AOS-S alone.**  With an entry of the VLAN map (the VLANs
+  pane, `vlan_rename_map`), the other targets have the interface of the
+  old id and a second one for the new id, both with the address.  On
+  the four, a map that swaps two VLANs or moves one onto the old id of
+  the next can join two interfaces.  And on every target a static route
+  out of the interface keeps its old name.  Some of these jobs say
+  `completed`.  Read the VLAN interfaces and the routes of the output
+  after such a map.
 - **A Junos next hop that names a unit with no interface of its own
   is not followed across vendors.**  `next-hop ge-0/0/1.7`, beside a
   `ge-0/0/1` the config gives no unit 7, keeps that name on every

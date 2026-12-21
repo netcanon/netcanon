@@ -9,8 +9,14 @@ under both names and a dropped one kept its address; AOS-S writes a
 VLAN's address in the VLAN's stanza, by id; RouterOS took the VLAN id of
 a VLAN interface from its new name, and moved the address onto that
 VLAN.  Each such job said ``completed``.  A dropped VLAN interface now
-takes its addresses off its VLAN's record, so a drop is what the output
-shows on every target; a renamed one is still listed.
+takes its addresses off its VLAN's record, and a renamed one keeps its
+VLAN or leaves it with them
+(``test_a_renamed_vlan_interface.py``): the address is once in the
+output, on the interface the entry names.
+
+A renamed VLAN interface is still listed where the name makes it no
+interface of a VLAN: ``interface users`` of an EOS output, and
+``interface Vlan20`` with no VLAN 20.
 
 The check reads the OUTPUT back with the target's own parser and finds
 each entry's interface by the addresses it held alone in the source
@@ -79,6 +85,7 @@ _AOSS = (
 )
 
 _SAID = "entry(ies) of port_rename_map are not what the output shows"
+_NO_VLAN_20 = "the interface of VLAN 20, which this config does not have"
 
 
 def _job(source: str, target: str, text: str, entries: dict[str, str | None]):
@@ -94,15 +101,18 @@ def _read(job):
 #: (source, target, text, entries, the source name held, words of what
 #: the output has instead).
 _HELD = [
-    ("arista_eos", "arista_eos", _EOS, {"Vlan10": "Vlan20"}, "Vlan10", "on Vlan10, Vlan20"),
-    ("cisco_iosxe_cli", "cisco_iosxe_cli", _IOS, {"Vlan10": "Vlan20"}, "Vlan10", "on Vlan10, Vlan20"),
-    ("cisco_iosxe_cli", "aruba_aoss", _IOS, {"Vlan10": "Vlan20"}, "Vlan10", "renamed Vlan20"),
-    ("cisco_iosxe_cli", "dell_os10", _IOS, {"Vlan10": "vlan20"}, "Vlan10", "on vlan10, vlan20"),
-    # RouterOS took VLAN 20 from the new name and put the address on it.
-    ("cisco_iosxe_cli", "mikrotik_routeros", _IOS, {"Vlan10": "vlan20"}, "Vlan10", "on vlan10, vlan20"),
-    ("cisco_iosxe_cli", "mikrotik_routeros", _IOS, {"Vlan10": "mgmt"}, "Vlan10", "under its old name"),
-    # AOS-S writes the address in the VLAN's stanza, by its id.
-    ("aruba_aoss", "aruba_aoss", _AOSS, {"Vlan10": "Vlan20"}, "Vlan10", "renamed Vlan20"),
+    # The interface of a VLAN the config does not have: it is down, and
+    # VLAN 10 has none.
+    ("arista_eos", "arista_eos", _EOS, {"Vlan10": "Vlan20"}, "Vlan10", _NO_VLAN_20),
+    ("cisco_iosxe_cli", "cisco_iosxe_cli", _IOS, {"Vlan10": "Vlan20"}, "Vlan10", _NO_VLAN_20),
+    ("cisco_iosxe_cli", "aruba_aoss", _IOS, {"Vlan10": "Vlan20"}, "Vlan10", _NO_VLAN_20),
+    ("cisco_iosxe_cli", "dell_os10", _IOS, {"Vlan10": "vlan20"}, "Vlan10", _NO_VLAN_20),
+    ("aruba_aoss", "aruba_aoss", _AOSS, {"Vlan10": "Vlan20"}, "Vlan10", _NO_VLAN_20),
+    # A name of no interface on a target that names a VLAN's by its id.
+    ("arista_eos", "arista_eos", _EOS, {"Vlan10": "users"}, "Vlan10", "of VLAN 10 is Vlan10 there"),
+    ("cisco_iosxe_cli", "cisco_nxos", _IOS, {"Vlan10": "users"}, "Vlan10", "of VLAN 10 is Vlan10 there"),
+    ("cisco_iosxe_cli", "dell_os10", _IOS, {"Vlan10": "users"}, "Vlan10", "of VLAN 10 is vlan10 there"),
+    ("cisco_iosxe_cli", "juniper_junos", _IOS, {"Vlan10": "users"}, "Vlan10", "of VLAN 10 is irb.10 there"),
 ]
 
 
@@ -217,7 +227,7 @@ def test_a_drop_leaves_another_vlan_its_address() -> None:
 def test_without_the_step_a_dropped_vlan_interface_comes_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(port_names, "_leave_their_vlans", lambda intent, dropped: None)
+    monkeypatch.setattr(port_names, "_take_off_their_vlans", lambda intent, leaving: None)
     job = _job("arista_eos", "arista_eos", _EOS, {"Vlan10": None})
     assert job.status is MigrationJobStatus.partial
     assert job.unshown_entries == {

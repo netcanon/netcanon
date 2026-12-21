@@ -463,6 +463,14 @@ class CanonicalInterface(BaseModel):
     kind: str = ""
     hardware_switch_member: bool = False
     vrrp_groups: list[CanonicalVRRPGroup] = Field(default_factory=list)
+    #: The VLAN this interface is the routed interface of, where the
+    #: port translator has read it from the source config.  Its name
+    #: says it on most platforms (``Vlan10``) and no longer does once
+    #: an entry of the port map has given it another; a renderer asks
+    #: :func:`~netcanon.migration.canonical.transforms.its_vlan`, which
+    #: asks here first.  A note for the renderers, in no answer of the
+    #: API.
+    _of_vlan: int | None = PrivateAttr(default=None)
 
     def model_post_init(self, context: Any, /) -> None:
         charge("interfaces", 1, self.__dict__.get("name", ""))
