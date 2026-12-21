@@ -6,8 +6,8 @@ IOS-XE (the object a ``track <object> interface <name> line-protocol``
 line; 10 where that VRRPv2 line states none, Cisco's default), ``track
 <object> decrement <n>`` in a VRRPv3 block, ``track interface <name>
 priority-cost <n>`` under a Junos ``vrrp-group`` or ``vrrp-inet6-group``,
-and ``vrrp <id> track <name> decrement <n>`` or ``vrrp <id> tracked-object
-<object> decrement <n>`` on EOS.  The amount can decide which router is
+and ``vrrp <id> tracked-object <object> decrement <n>`` on EOS, the object
+an interface's line protocol.  The amount can decide which router is
 master.  Up to 0.8.1 the tree held which interface a group tracks and not
 by how much: every target wrote the tracking with its own default, and a
 row said so.  Now the tree holds it (``track_decrements``), the IOS-XE
@@ -128,7 +128,7 @@ WRITERS = ("cisco_iosxe_cli", "juniper_junos", "arista_eos")
 LINE = {
     "cisco_iosxe_cli": r"^ vrrp {gid} track \d+ decrement {cost}$",
     "juniper_junos": r"vrrp-(?:inet6-)?group {gid} track interface \S+ priority-cost {cost}$",
-    "arista_eos": r"^   vrrp {gid} track \S+ decrement {cost}$",
+    "arista_eos": r"^   vrrp {gid} tracked-object TRACK\d+ decrement {cost}$",
 }
 
 
@@ -202,12 +202,19 @@ class TestTheWriters:
         # IOS-XE is written VRRPv2 lines, whose default the device (and
         # the parser) gives a tracked interface written with none.
         expected = _costs(source, text, 10 if target == "cisco_iosxe_cli" else None)
-        if target != "cisco_iosxe_cli":
-            # Junos and EOS take at most 254: a review line says so.
+        if target == "juniper_junos":
+            # Junos takes at most 254, and writes a larger one with no
+            # cost: a review line says so.
             expected = {
                 gid: [c for c in costs if c <= 254] for gid, costs in expected.items()
             }
             expected = {gid: costs for gid, costs in expected.items() if costs}
+        if target == "arista_eos":
+            # EOS takes at most 254 and tracks by no interface without
+            # one, so 254 is what a larger one is written as.
+            expected = {
+                gid: [min(c, 254) for c in costs] for gid, costs in expected.items()
+            }
         assert _costs(target, job.rendered) == expected
         for gid, costs in _costs(source, text).items():
             for cost in (c for c in costs if target == "cisco_iosxe_cli" or c <= 254):
@@ -217,20 +224,24 @@ class TestTheWriters:
         assert PATH not in [p.path for p in job.validation.lossy_paths]
         assert PATH not in [p.path for p in job.validation.unsupported_paths]
 
-    @pytest.mark.parametrize(("target", "review"), [
-        ("juniper_junos", "# review: vrrp group 11 tracks "),
-        ("arista_eos", "   ! review: vrrp 11 tracks "),
+    @pytest.mark.parametrize(("target", "review", "written"), [
+        ("juniper_junos", "# review: vrrp group 11 tracks ", " priority-cost"),
+        ("arista_eos", "   ! review: vrrp 11 tracks ", "vrrp 11 tracked-object TRACK2 decrement 254"),
     ])
-    def test_a_decrement_past_254_is_said(self, target: str, review: str) -> None:
+    def test_a_decrement_past_254_is_said(
+        self, target: str, review: str, written: str,
+    ) -> None:
         job = run_plan_with_checked_names(
             get_codec("cisco_iosxe_cli"), get_codec(target), IOS, port_rename_map={},
         )
         (line,) = [x for x in job.rendered.splitlines() if x.startswith(review)]
         assert "by a decrement of 255" in line
-        assert "255" not in "".join(
+        tracking = "\n".join(
             x for x in job.rendered.splitlines()
             if "track" in x and "review" not in x
         )
+        assert "255" not in tracking
+        assert written in tracking
 
 
 class TestTheOthers:

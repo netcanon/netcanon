@@ -1895,7 +1895,7 @@ class TestVRRPGroups:
         )
         out = AristaEOSCodec().render(intent)
         assert "   vrrp 10 ipv4 192.168.1.254" in out
-        assert "   vrrp 10 priority 110" in out
+        assert "   vrrp 10 priority-level 110" in out
         assert "   no vrrp 10 preempt" in out
 
     def test_vrrp_default_priority_not_emitted(self):

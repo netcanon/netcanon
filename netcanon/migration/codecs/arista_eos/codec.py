@@ -83,6 +83,20 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "and the redundancy has to be made again on the target.",
         ("/interfaces/interface/vrrp-groups/group",),
     ),
+    (
+        "EOS tracks an object by a decrement or a shutdown (`vrrp <id> "
+        "tracked-object <object> decrement <n>`): an interface the source "
+        "tracks by a decrement is written, with the `track` object it "
+        "needs, and one it tracks by none is not; a `! review:` line says "
+        "so.",
+        ("/interfaces/interface/vrrp-groups/group/track-interfaces",),
+    ),
+    (
+        "No EOS statement gives a VRRP group a MAC of its own: the group "
+        "is written, and answers with the MAC VRRP gives it; a `! review:` "
+        "line says so.",
+        ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
+    ),
 )
 
 

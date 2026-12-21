@@ -437,10 +437,13 @@ _VRF_RD_RE = re.compile(r"^\s+rd\s+(\S+)\s*$")
 # ``\S`` are disjoint classes so there is exactly one split; the ``.strip()``
 # on the captured group still trims any trailing whitespace ``.*`` absorbed.
 _VRF_DESC_RE = re.compile(r"^\s+description\s+(\S.*)$")
-#: ``vrrp <gid> description <text>`` (operator-supplied).  Module-level so the
+#: ``vrrp <gid> session description <text>`` (operator-supplied), and
+#: ``vrrp <gid> description <text>``, the older form.  Module-level so the
 #: ReDoS-hardening guard can pin it; ``(\S.*)`` not ``(.+?)\s*$`` for the same
 #: reason as ``_VRF_DESC_RE`` above (the consumer ``.strip()``s the capture).
-_VRRP_DESCRIPTION_RE = re.compile(r"^vrrp\s+(\d+)\s+description\s+(\S.*)$")
+_VRRP_DESCRIPTION_RE = re.compile(
+    r"^vrrp\s+(\d+)\s+(?:session\s+)?description\s+(\S.*)$"
+)
 _VRF_RT_RE = re.compile(
     r"^\s+route-target\s+(import|export|both)\s+(?:evpn\s+)?(\S+)\s*$"
 )
@@ -896,6 +899,27 @@ def _taken(line: str) -> bool:
     return is_an_iosxe_cli_section_line(line)
 
 
+def _object_lines_a_group_tracks(raw: str) -> frozenset[str]:
+    """The ``track`` lines in column 0 that are translated whole: each
+    defines an object by an interface's line protocol
+    (:data:`_TRACK_LINE_PROTOCOL_RE`), a VRRP group names the object in
+    a ``tracked-object`` line whose tracking the tree holds
+    (:data:`_TRACKED_OBJECT_LINE_RE`), and no line stands under it (a
+    delay, which no reader takes).
+
+    The tree holds the interface in the group that tracks it, so such
+    a line is no statement left out; any other ``track`` line is.
+    """
+    used = {m.group("object") for m in ticked(_TRACKED_OBJECT_LINE_RE.finditer(raw))}
+    if not used:
+        return frozenset()
+    return frozenset(
+        m.group(0).rstrip()
+        for m in ticked(_TRACK_LINE_PROTOCOL_RE.finditer(raw))
+        if m.group("object") in used and not _INDENTED_LINE_RE.match(raw, m.end())
+    )
+
+
 def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
     """The rows of ``dropped_tier3_sections`` for the lines in column
     0 that nothing translates.
@@ -923,6 +947,10 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
     reached: a line of a stanza (indented) that the stanza's reader
     does not take.
 
+    A ``track`` line whose object a VRRP group tracks is taken
+    (:func:`_object_lines_a_group_tracks`); up to 0.8.1 it had a row
+    in every case.
+
     Args:
         raw: The text the readers are given, its bodies emptied
             (:func:`without_bodies`) and before any stanza is taken out
@@ -933,9 +961,10 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
         The rows, in the order their lines come; the row that counts
         lines with no known command word last.
     """
+    tracked = _object_lines_a_group_tracks(raw)
     return unread_top_level_rows(
         raw,
-        taken=_taken,
+        taken=lambda line: line.rstrip() in tracked or _taken(line),
         command_words=_COMMAND_WORDS,
         families=_FAMILIES,
         session_words=_SESSION_WORDS,
@@ -2002,10 +2031,38 @@ class _VrrpSaid:
         #: Each ``tracked-object`` line: its group, the group's name,
         #: the object and the decrement the line states, if any.
         self.objects: list[tuple[CanonicalVRRPGroup, str, str, int | None]] = []
+        #: The groups whose primary address has been read, and the
+        #: secondary ones of each (:meth:`address`).
+        self._primaries: set[str] = set()
+        self._secondaries: dict[str, set[str]] = {}
 
     def say(self, kind: str, where: str) -> None:
         """Name the group *where* in the row of *kind*."""
         self.rows.setdefault(kind, {})[where] = None
+
+    def address(
+        self, group: CanonicalVRRPGroup, where: str, ip: str, *, secondary: bool,
+    ) -> None:
+        """Hold *ip* for *group*, named *where*: the primary address
+        first, whatever the order of the lines, then each secondary
+        one, once.
+
+        A group has one primary address, and a later ``vrrp <id>
+        ipv4`` line replaces it (Arista, "vrrp ipv4": "subsequent vrrp
+        ipv4 commands reassign the virtual router's primary IP
+        address").  Up to 0.8.1 both were held, and a ``secondary``
+        line was read by nothing.
+        """
+        if secondary:
+            held = self._secondaries.setdefault(where, set())
+            if ip not in held:
+                held.add(ip)
+                group.virtual_ips.append(ip)
+        elif where in self._primaries:
+            group.virtual_ips[0] = ip
+        else:
+            self._primaries.add(where)
+            group.virtual_ips.insert(0, ip)
 
 
 #: ``track <object> interface <name> line-protocol`` in column 0, the
@@ -2020,8 +2077,19 @@ _TRACK_LINE_PROTOCOL_RE = re.compile(
     re.MULTILINE,
 )
 
-#: A group id a ``tracked-object`` line is read for: the digits of
-#: one :class:`CanonicalVRRPGroup` can hold (0-4095).  Another is a
+#: A ``tracked-object`` line whose tracking the tree holds: one with a
+#: ``decrement``, or with no action (:func:`_object_lines_a_group_tracks`).
+_TRACKED_OBJECT_LINE_RE = re.compile(
+    r"^[^\S\n]+vrrp[^\S\n]+[0-9]+[^\S\n]+tracked-object[^\S\n]+(?P<object>\S+)"
+    r"(?:[^\S\n]+decrement[^\S\n]+[0-9]+)?[^\S\n]*$",
+    re.MULTILINE,
+)
+
+#: A line under the one before it, at the end of that one.
+_INDENTED_LINE_RE = re.compile(r"\r?\n[^\S\r\n]+[^\s!]")
+
+#: A group id a ``vrrp`` line is read for: the digits of one
+#: :class:`CanonicalVRRPGroup` can hold (0-4095).  Another is a
 #: statement of another kind, said in a row.
 _GROUP_ID_RE = re.compile(r"[0-9]{1,3}|[0-3][0-9]{3}|40[0-8][0-9]|409[0-5]")
 
@@ -2049,6 +2117,12 @@ _VRRP_WHY: dict[str, tuple[str, str]] = {
         "name an object that tracks no interface's line protocol, or one "
         "the config does not define: the tracking is not translated",
     ),
+    "key": (
+        "authentication",
+        "state a key in a form this parser does not read (one the switch "
+        "has coded is no key on another device): the group is translated "
+        "without it",
+    ),
     "other": (
         "of another kind",
         "state a vrrp statement this parser does not read: it is not "
@@ -2070,8 +2144,9 @@ def _tracked_objects_resolved(
     platforms tracks.  Any other object, or a name the config defines
     no object for, is no interface: the group is left without it, and
     a row names the group.  Where the config defines an object twice,
-    the later line is the object.  The ``track`` line itself stays in
-    the row of the lines no reader takes: the object is not written as
+    the later line is the object.  The ``track`` line of an object a
+    group tracks is no statement left out
+    (:func:`_object_lines_a_group_tracks`): the object is not written as
     an object.  A decrement of 1 through 255 is held for the interface
     (``track_decrements``); another is said in a row.  Up to 0.8.1 no
     ``tracked-object`` line was read, nor a decrement, and nothing said
@@ -2103,14 +2178,14 @@ def _hold_a_decrement(
     group: CanonicalVRRPGroup,
     tracked: str,
     decrement: int,
-    said: _VrrpSaid | None,
+    said: _VrrpSaid,
     where: str,
 ) -> None:
     """Hold *decrement* for the interface *tracked* of *group*, or,
     outside 1 through 255, say the group *where* in a row."""
     if 1 <= decrement <= 255:
         group.track_decrements[tracked] = decrement
-    elif said is not None:
+    else:
         said.say("decrement", where)
 
 
@@ -2587,13 +2662,26 @@ def _apply_iface_subcommand(  # noqa: C901
     # touchpoints.md`` § "2. arista_eos" for the field-by-field
     # mapping.
     if line.startswith(("vrrp ", "no vrrp ")):
-        # ``vrrp <gid> ipv4 <ip>`` (modern) or ``vrrp <gid> ip <ip>`` (legacy).
+        if vrrp_said is None:
+            vrrp_said = _VrrpSaid()
+        # A line with no group a record can hold (the digits of one,
+        # 0-4095) is a statement of another kind.
+        gid = words[2] if words[0] == "no" and len(words) > 2 else words[1]
+        if not _GROUP_ID_RE.fullmatch(gid):
+            vrrp_said.say("other", f"{iface.name} vrrp")
+            return
+        # The group's number, not the word: ``010`` and ``10`` are one.
+        where = f"{iface.name} vrrp {int(gid)}"
+        # ``vrrp <gid> ipv4 <ip> [secondary]`` (modern) or ``vrrp <gid>
+        # ip <ip>`` (legacy).
         m = re.match(
-            r"^vrrp\s+(\d+)\s+(?:ipv4|ip)\s+(\S+)\s*$", line,
+            r"^vrrp\s+(\d+)\s+(?:ipv4|ip)\s+(\S+)(\s+secondary)?\s*$", line,
         )
         if m:
             g = _vrrp_group_for(iface, int(m.group(1)), mode="vrrp")
-            g.virtual_ips.append(m.group(2))
+            vrrp_said.address(
+                g, where, m.group(2), secondary=m.group(3) is not None,
+            )
             return
         # ``vrrp <gid> ipv6 <ip>``
         m = re.match(r"^vrrp\s+(\d+)\s+ipv6\s+(\S+)\s*$", line)
@@ -2624,7 +2712,8 @@ def _apply_iface_subcommand(  # noqa: C901
             g = _vrrp_group_for(iface, int(m.group(2)), mode="vrrp")
             g.preempt = not bool(m.group(1))
             return
-        # ``vrrp <gid> description <text>`` (operator-supplied); pattern is
+        # ``vrrp <gid> session description <text>`` (operator-supplied),
+        # or the older ``vrrp <gid> description <text>``; pattern is
         # ``_VRRP_DESCRIPTION_RE`` (module-level, ReDoS-hardened + guard-pinned).
         m = _VRRP_DESCRIPTION_RE.match(line)
         if m:
@@ -2653,9 +2742,7 @@ def _apply_iface_subcommand(  # noqa: C901
             if dec is not None:
                 # Too long to be a priority, or not ASCII: said.
                 value = int(dec) if dec.isascii() and len(dec) <= 3 else 0
-                _hold_a_decrement(
-                    g, tracked, value, vrrp_said, f"{iface.name} vrrp {m.group(1)}",
-                )
+                _hold_a_decrement(g, tracked, value, vrrp_said, where)
             return
         # ``vrrp <gid> tracked-object <object> [decrement <N> |
         # shutdown]``, the form Arista's AVD writes: the object is
@@ -2666,11 +2753,8 @@ def _apply_iface_subcommand(  # noqa: C901
         if (
             len(words) >= 4
             and words[0] == "vrrp"
-            and _GROUP_ID_RE.fullmatch(words[1])
             and words[2] == "tracked-object"
-            and vrrp_said is not None
         ):
-            where = f"{iface.name} vrrp {words[1]}"
             g = _vrrp_group_for(iface, int(words[1]), mode="vrrp")
             action = words[4:]
             if action == ["shutdown"]:
@@ -2686,9 +2770,12 @@ def _apply_iface_subcommand(  # noqa: C901
             else:
                 vrrp_said.say("other", where)
             return
-        # ``vrrp <gid> timers advertise <N>`` (VRRPv2 seconds form).
+        # ``vrrp <gid> advertisement interval <N>``, in seconds, or the
+        # older ``vrrp <gid> timers advertise <N>``.
         m = re.match(
-            r"^vrrp\s+(\d+)\s+timers\s+advertise\s+(\d+)\s*$", line,
+            r"^vrrp\s+(\d+)\s+(?:advertisement\s+interval|timers\s+advertise)"
+            r"\s+(\d+)\s*$",
+            line,
         )
         if m:
             g = _vrrp_group_for(iface, int(m.group(1)), mode="vrrp")
@@ -2705,18 +2792,22 @@ def _apply_iface_subcommand(  # noqa: C901
             g = _vrrp_group_for(iface, int(m.group(1)), mode="vrrp")
             g.virtual_mac = m.group(2).strip().lower()
             return
-        # ``vrrp <gid> authentication text <key>`` /
-        # ``vrrp <gid> authentication md5 key-string <key>``
+        # ``vrrp <gid> peer authentication text <key>`` /
+        # ``vrrp <gid> peer authentication ietf-md5 key-string [0]
+        # <key>``, and the older ``vrrp <gid> authentication text|md5``.
+        # A key after a ``7`` is coded: it matches neither pattern, and
+        # its row is the one of a key that is not read.
         m = re.match(
-            r"^vrrp\s+(\d+)\s+authentication\s+text\s+(\S+)\s*$", line,
+            r"^vrrp\s+(\d+)\s+(?:peer\s+)?authentication\s+text\s+(\S+)\s*$",
+            line,
         )
         if m:
             g = _vrrp_group_for(iface, int(m.group(1)), mode="vrrp")
             g.authentication = f"plain:{m.group(2)}"
             return
         m = re.match(
-            r"^vrrp\s+(\d+)\s+authentication\s+md5\s+key-string\s+"
-            r"(\S+)\s*$",
+            r"^vrrp\s+(\d+)\s+(?:peer\s+)?authentication\s+(?:ietf-)?md5"
+            r"\s+key-string\s+(?:0\s+)?(\S+)\s*$",
             line,
         )
         if m:
@@ -2724,17 +2815,12 @@ def _apply_iface_subcommand(  # noqa: C901
             g.authentication = f"md5:{m.group(2)}"
             return
         # Any other ``vrrp <gid> ...`` sub-command (``shutdown``, a
-        # secondary address, a version, a delay) is not translated, and
-        # a row names its group.  Up to 0.8.1 such a line was eaten
-        # here, and nothing said so: a group that was shut down came
-        # out as a group that runs.
-        if vrrp_said is not None:
-            gid = words[2] if words[0] == "no" and len(words) > 2 else words[1]
-            where = (
-                f"{iface.name} vrrp {gid}" if _GROUP_ID_RE.fullmatch(gid)
-                else f"{iface.name} vrrp"
-            )
-            vrrp_said.say("other", where)
+        # version, a delay, a key the switch has coded) is not
+        # translated, and a row names its group.  Up to 0.8.1 such a
+        # line was eaten here, and nothing said so: a group that was
+        # shut down came out as a group that runs.
+        states_a_key = words[0] == "vrrp" and "authentication" in words[2:4]
+        vrrp_said.say("key" if states_a_key else "other", where)
         return
     # GAP 6: Vxlan interface sub-commands — VLAN↔VNI mappings and
     # VRF↔L3-VNI mappings live here.  ``iface.name`` starts with

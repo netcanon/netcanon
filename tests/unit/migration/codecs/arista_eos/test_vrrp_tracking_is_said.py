@@ -8,9 +8,11 @@ decrement of 1 through 255), and has no form for a group that gives up
 when the object goes down.  Up to 0.8.1 the parser read ``vrrp <id>
 track <interface>`` only: the decrement was dropped, a
 ``tracked-object`` line was not read, every other ``vrrp`` statement
-(a ``shutdown``, a secondary address) was eaten, and nothing said so.
+(a ``shutdown``, a version) was eaten, and nothing said so.
 Now the object is resolved to its interface, the decrement is held,
-and each of the others is named in a row of the job.  The rows are
+and each of the others is named in a row of the job.  The ``track``
+line of an object that is translated so is no row; one that defines an
+object no group tracks, or that has a line under it, is.  The rows are
 typed by hand.
 """
 
@@ -124,7 +126,8 @@ class TestTheParser:
             ["Ethernet1"], {}, [_DECREMENT],
         ),
         (["vrrp 10 shutdown"], (), [], {}, [_OTHER]),
-        (["vrrp 10 ipv4 10.0.30.253 secondary"], (), [], {}, [_OTHER]),
+        (["vrrp 10 ipv4 version 3"], (), [], {}, [_OTHER]),
+        (["vrrp 10 ipv4 10.0.30.253 secondary"], (), [], {}, []),
         (
             [
                 "vrrp 10 priority 110", "no vrrp 10 preempt",
@@ -143,9 +146,24 @@ class TestTheParser:
     ) -> None:
         assert _read(_config(*lines, objects=objects)) == (tracked, costs, rows)
 
-    def test_the_object_itself_stays_a_row(self) -> None:
-        tree = get_codec(EOS).parse(_config("vrrp 10 tracked-object T1 decrement 20"))
-        assert "track" in tree.dropped_tier3_sections
+    @pytest.mark.parametrize(("lines", "objects", "is_a_row"), [
+        (["vrrp 10 tracked-object T1 decrement 20"], (_T1,), False),
+        (["vrrp 10 tracked-object T1"], (_T1 + "  ",), False),
+        # The group gives up when the object goes down: not translated.
+        (["vrrp 10 tracked-object T1 shutdown"], (_T1,), True),
+        # No group names the object, or none it could be.
+        ([], (_T1,), True),
+        (["vrrp 10 tracked-object T2 decrement 20"], (_T1,), True),
+        # A line under it, which nothing reads.
+        (["vrrp 10 tracked-object T1 decrement 20"], (_T1, "   delay up 5"), True),
+        # An object of another kind.
+        (["vrrp 10 tracked-object T1 decrement 20"], ("track T1 ip route 10.9.0.0/16",), True),
+    ])
+    def test_the_line_that_makes_the_object(
+        self, lines: list[str], objects: tuple[str, ...], is_a_row: bool,
+    ) -> None:
+        tree = get_codec(EOS).parse(_config(*lines, objects=objects))
+        assert ("track" in tree.dropped_tier3_sections) is is_a_row
 
     def test_a_row_names_a_few_groups_and_counts_them(self) -> None:
         lines = []
@@ -163,7 +181,7 @@ class TestThroughThePipeline:
     @pytest.mark.parametrize(("target", "pattern"), [
         ("cisco_iosxe_cli", r"^ vrrp 10 track \d+ decrement 20$"),
         ("juniper_junos", r"vrrp-group 10 track interface \S+ priority-cost 20$"),
-        (EOS, r"^   vrrp 10 track Ethernet1 decrement 20$"),
+        (EOS, r"^   vrrp 10 tracked-object TRACK1 decrement 20$"),
     ])
     def test_the_interface_is_written_with_its_decrement(
         self, target: str, pattern: str,

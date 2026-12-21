@@ -1057,7 +1057,7 @@ class CanonicalVRRPGroup(BaseModel):
     * Cisco IOS-XE ``interface X / vrrp 10 ip 192.168.1.254 /
       vrrp 10 priority 110 / vrrp 10 preempt``.
     * Arista EOS ``interface VlanN / vrrp 10 ipv4 192.168.1.254 /
-      vrrp 10 priority 110`` (modern multi-line).
+      vrrp 10 priority-level 110``.
     * Juniper Junos ``set interfaces irb unit N family inet
       address X vrrp-group 10 virtual-address Y / priority 110 /
       preempt``.
@@ -1089,9 +1089,10 @@ class CanonicalVRRPGroup(BaseModel):
             Protocol, OPNsense / pfSense).  Anycast is NOT a mode
             here — see :attr:`CanonicalIPv4Address.
             virtual_gateway_address` for that surface.
-        virtual_ips: IPv4 virtual addresses (>= 1 required).  Most
-            vendors permit one; IOS-XE permits repeated ``vrrp N
-            ip X`` for secondaries.  Junos accepts ``virtual-address
+        virtual_ips: IPv4 virtual addresses (>= 1 required), the
+            primary first.  Most vendors permit one; IOS-XE and EOS
+            state each further one as a ``secondary`` (``vrrp N ipv4
+            X secondary``).  Junos accepts ``virtual-address
             [ X Y Z ]``.  AOS-S takes one IP (codec must surface
             ``Lossy`` if length > 1).
         virtual_ipv6s: IPv6 virtual addresses for VRRPv3 / anycast-v6

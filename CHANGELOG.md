@@ -1231,6 +1231,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An EOS VRRP group is written in the statements EOS has.**  A group
+  has one primary address on EOS, and "subsequent vrrp ipv4 commands
+  reassign the virtual router's primary IP address" (Arista's user
+  manual, "VRRP and VARP").  The codec wrote each address of a group as
+  such a line, so the switch kept the last one alone and the others
+  answered nobody, in a job that did not say so.  Each address after
+  the first is `secondary` now, and is read back so.  A tracked
+  interface was written `vrrp <id> track <interface>` and a group's MAC
+  `vrrp <id> mac-address`, and the manual has neither: EOS tracks an
+  object, by a decrement or a shutdown, so an interface tracked by a
+  decrement gets a `track TRACK1 interface <name> line-protocol` line
+  and the group names that object; an interface the source tracks by no
+  decrement, and a MAC, are a `! review:` line.  Priority, description,
+  interval and key are written `priority-level`, `session description`,
+  `advertisement interval` and `peer authentication`, and those forms,
+  which Arista's own tools write, are read, as the older ones still
+  are.  Of them only `priority-level` was; a priority of 255 (the
+  router that owns the address) is written 254, the most EOS takes, and
+  said.  A key the switch has coded (`key-string 7 ...`) is no key
+  elsewhere: the group is translated without it and a row names it.
+  The checks had read the output with the codec's own parser, which
+  took every form it wrote; the new ones read the text by the manual's.
+  ⚠️ Translate again a config onto EOS whose VRRP groups have more than
+  one address or track an interface.
 - **A Junos port whose DHCP client has an option keeps its client.**
   `display set` prints a block by its leaves: a client with an option
   has no `family inet dhcp` line of its own, and each option's line

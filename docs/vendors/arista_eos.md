@@ -234,49 +234,77 @@ captures of one are welcome (see
 
 ### Classic VRRP
 
-Multi-line per-group grammar inside an SVI / routed-port stanza.  The
-codec accepts both the modern `ipv4` keyword (EOS 4.21+) and the
-legacy `ip` form on parse; render always emits the modern `ipv4` form.
+A line a statement, inside an SVI / routed-port stanza.  What is
+written is the form of Arista's manual (EOS user manual, "VRRP and
+VARP"), and an interface a group tracks by a decrement gets the object
+EOS tracks it through:
 
 ```text
+track TRACK1 interface Ethernet1 line-protocol
+!
 interface Vlan30
    ip address 10.0.30.1/24
    vrrp 10 ipv4 10.0.30.254
-   vrrp 10 priority 110
+   vrrp 10 ipv4 10.0.30.253 secondary
+   vrrp 10 priority-level 110
    no vrrp 10 preempt
-   vrrp 10 track Ethernet1
-   vrrp 10 description primary HA pair
-   vrrp 10 timers advertise 3
+   vrrp 10 session description primary HA pair
+   vrrp 10 tracked-object TRACK1 decrement 20
+   vrrp 10 advertisement interval 3
 !
 ```
 
-Sub-commands handled: `ipv4` / `ip` (legacy) / `ipv6` (VRRPv3),
-`priority`, `preempt` (+ `no` form), `description`, `track <iface>`
-and `tracked-object <object>` (the form Arista's AVD writes: the
-object is read through its `track <object> interface <name>
-line-protocol` line, and the group tracks that interface), `timers
-advertise <S>`, `mac-address`
-(per-group override), `authentication text` / `authentication md5
-key-string`.  Multiple `vrrp <gid> ...` lines on the same interface
-converge onto one `CanonicalVRRPGroup` keyed by VRID; multiple VRIDs
-on the same SVI surface as multiple records.
+| Statement | Written as | Also read |
+|---|---|---|
+| address | `ipv4 <ip>`, then `ipv4 <ip> secondary` for each further one | `ip <ip>` |
+| IPv6 address | `ipv6 <ip>` | |
+| priority | `priority-level <1-254>` | `priority` |
+| preemption | `no vrrp <id> preempt` where the source turns it off | `preempt` |
+| description | `session description <text>`, at most 80 characters | `description` |
+| interval | `advertisement interval <1-255>` | `timers advertise` |
+| tracking | `tracked-object <object> decrement <1-254>` and the object's `track` line | `track <interface> [decrement <n>]` |
+| key | `peer authentication text <key>` or `peer authentication ietf-md5 key-string 0 <key>` | the same without `peer` or `ietf-`, or without the `0` |
 
-The tree records which interface a group tracks and by how much: a
-`decrement` is held (a line that states none is held with none, since
-no default is established) and written back as `vrrp <id> track
-<iface> decrement <n>`.  EOS takes 1 through 254 (Arista's AVD:
-"Decrement VRRP priority by 1-254."), so a decrement of 255 is left
-out under a `! review:` line, and one outside 1 through 255 is named
+A group has one primary address: Arista says "subsequent vrrp ipv4
+commands reassign the virtual router's primary IP address".  So of two
+lines without `secondary` the later one is read, and the primary is
+first in the tree wherever its line stands.  A key after a `7` is one
+the switch has coded, which is no key on another device: it is not
+read, and a row names the group.  Multiple `vrrp <gid> ...` lines on
+the same interface converge onto one `CanonicalVRRPGroup` keyed by
+VRID; multiple VRIDs on the same SVI surface as multiple records.
+
+⚠️ Up to 0.8.1 every address of a group was written without
+`secondary`, so the switch keeps the last one alone; a tracked
+interface was written `vrrp <id> track <interface>` and a group's MAC
+`vrrp <id> mac-address <mac>`, which the manual does not have; and a
+`session description`, an `advertisement interval`, a `peer
+authentication` and a `secondary` address were not read.  Translate
+again a config whose groups have more than one address or track an
+interface.
+
+The tree records which interface a group tracks and by how much.  An
+object is read through its `track <object> interface <name>
+line-protocol` line; the tree holds the interface and not the object's
+name, so the objects of an output are `TRACK1`, `TRACK2` and so on.
+EOS tracks by a decrement of 1 through 254 or by a `shutdown`
+(Arista's AVD: "Decrement VRRP priority by 1-254."), so 254 is written
+for a decrement of 255, and an interface the source tracks by no
+decrement it states is not written; a `! review:` line says each, and
+holds the job `partial`.  One outside 1 through 255 is named
 in a row of the job.  A row also names each group whose `tracked-object`
 line has a `shutdown` action, or names an object that tracks anything
 other than an interface's line protocol (or no object the config
 defines), and each group with a `vrrp` statement of another kind (a
-`shutdown`, a secondary address, a version): none of those is
-translated.  ⚠️ Up to 0.8.1 the decrement was dropped, a
-`tracked-object` line was not read, the other statements were eaten,
-and nothing said so.  The renderer writes a tracked interface as
-`vrrp <id> track <iface>`, a form Arista's AVD does not write; whether
-EOS takes it is not established.
+`shutdown`, a version, a delay): none of those is translated, nor is
+the `track` line of an object no group tracks.  ⚠️ Up to 0.8.1 the
+decrement was dropped, a `tracked-object` line was not read, the other
+statements were eaten, and nothing said so.
+
+What EOS has no statement for is a `! review:` line in the group's
+interface: a MAC a source gives one group, a group number over 255 and
+a tracked name of more than one word; so is a description or an
+interval past what EOS takes.
 
 ### VARP (Virtual ARP) anycast-gateway
 

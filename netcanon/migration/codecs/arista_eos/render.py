@@ -14,8 +14,9 @@ interface's ``dhcp server ipv4``: :mod:`.dhcp_pools`),
 ``interface Vxlan1`` (with ``vxlan source-interface`` + ``vxlan
 udp-port`` + per-VNI mappings + L3-VNI mappings for VRF Type-5),
 ``router bgp <asn>`` blocks (for L3 VRF RD/RT and EVPN MAC-VRF per-
-VLAN bindings), static routes, **classic VRRP groups** (multi-line
-form), and **VARP anycast-gateway** (per-SVI ``ip address virtual
+VLAN bindings), static routes, **classic VRRP groups** (a line a
+statement, with a ``track`` object for each interface a group tracks:
+:func:`_vrrp_group_lines`), and **VARP anycast-gateway** (per-SVI ``ip address virtual
 X/Y [secondary]`` + ``ipv6 address virtual`` + system-wide
 ``ip virtual-router mac-address``).  Cross-vendor ``mode="carp"``
 (OPNsense BSD CARP) or ``mode="hsrp"`` (NX-OS) groups surface as
@@ -64,6 +65,7 @@ from ..._usm_keys import (
     user_usm_kind,
 )
 from ...canonical.intent import CanonicalIntent
+from ...limits import ticked
 from .._helpers import (
     a_mode_not_written,
     charge_id_lines,
@@ -340,6 +342,197 @@ def _route_target_lines(ri: Any, states_vxlan: bool) -> list[str]:
             f"{place}: {_ROUTE_TARGETS_OF_NO_VNI}", place,
         ))
     return lines
+
+
+#: The ids Arista gives a virtual router ("vrrp ipv4": "Settings range
+#: from 1 to 255").
+_VRRP_GROUP_MAX = 255
+
+#: The priorities a group takes ("vrrp priority-level": 1 to 254).
+_PRIORITY_MAX = 254
+
+#: The most a tracked object lowers a priority by ("vrrp tracked-object",
+#: and AVD's "Decrement VRRP priority by 1-254.").
+_DECREMENT_MAX = 254
+
+#: The longest advertisement interval, in seconds ("vrrp advertisement
+#: interval": 1 to 255).
+_INTERVAL_MAX = 255
+
+#: The longest description of a group ("vrrp session description": at
+#: most 80 characters).
+_DESCRIPTION_MAX = 80
+
+
+def _track_objects(tree: CanonicalIntent) -> dict[str, str]:
+    """The track object each interface a VRRP group tracks by a
+    decrement is given: ``TRACK1``, ``TRACK2``, in the order the groups
+    name them.
+
+    EOS tracks an object, never an interface (``vrrp <id> tracked-object
+    <object> decrement <n>``), and the object an interface's line
+    protocol (``track <object> interface <name> line-protocol``).  A
+    name that is not one word, which such a line cannot take, is given
+    none, nor one a group tracks by no decrement
+    (:func:`_tracking_lines` says why).
+
+    Returns:
+        Interface name to object name.
+    """
+    names: dict[str, str] = {}
+    for iface in ticked(tree.interfaces):
+        for group in iface.vrrp_groups:
+            if group.mode != "vrrp" or not 1 <= group.group_id <= _VRRP_GROUP_MAX:
+                continue
+            for tracked in group.track_interfaces:
+                if (
+                    tracked in group.track_decrements
+                    and tracked not in names
+                    and len(tracked.split()) == 1
+                ):
+                    names[tracked] = f"TRACK{len(names) + 1}"
+    return names
+
+
+def _tracking_lines(
+    group: Any, where: str, track_objects: dict[str, str],
+) -> list[str]:
+    """What *group* tracks, a line for each interface.
+
+    ``vrrp <id> tracked-object`` needs an action, ``decrement <n>`` or
+    ``shutdown``: an interface the source tracks by no decrement it
+    states is a ``! review:`` line, and no amount is made up for it.
+    Up to 0.8.1 the lines were ``vrrp <id> track <interface>``, a form
+    Arista's manual does not have.
+    """
+    gid = group.group_id
+    lines = []
+    for tracked in group.track_interfaces:
+        cost = group.track_decrements.get(tracked)
+        name = track_objects.get(tracked)
+        if cost is None:
+            lines.append("   ! review: " + review(
+                f"vrrp {gid} tracks {tracked}, and the source states no "
+                "decrement: EOS tracks by a decrement or a shutdown, so "
+                "the tracking is not written",
+                where,
+            ))
+            continue
+        if name is None:
+            lines.append("   ! review: " + review(
+                f"vrrp {gid} tracks {tracked}, a name of more than one "
+                "word, which no track line takes: the tracking is not "
+                "written",
+                where,
+            ))
+            continue
+        if cost > _DECREMENT_MAX:
+            lines.append("   ! review: " + review(
+                f"vrrp {gid} tracks {tracked} by a decrement of {cost}: "
+                f"{_DECREMENT_MAX}, the most EOS takes, is written",
+                where,
+            ))
+            cost = _DECREMENT_MAX
+        lines.append(f"   vrrp {gid} tracked-object {name} decrement {cost}")
+    return lines
+
+
+def _vrrp_key_line(group: Any, where: str) -> list[str]:
+    """The line of *group*'s key, or a comment that says why there is
+    none and never what the key is."""
+    gid = group.group_id
+    scheme, _, key = group.authentication.partition(":")
+    if not group.authentication:
+        return []
+    if scheme not in ("md5", "plain"):
+        return [
+            f"   ! vrrp {gid} authentication -- review: " + review(
+                "the source's authentication value names no scheme, so it "
+                "could not be cleanly emitted",
+                f"{where}, vrrp {gid} authentication",
+            )
+        ]
+    if not key:
+        return ["   ! review: " + review(
+            f"vrrp {gid} states an authentication type and no key: none is "
+            "written",
+            where,
+        )]
+    if splits(key):
+        # The key is one word; the group is kept without it.
+        return ["   ! " + left_out(f"vrrp {gid} authentication", "Arista EOS")]
+    if scheme == "md5":
+        return [f"   vrrp {gid} peer authentication ietf-md5 key-string 0 {key}"]
+    return [f"   vrrp {gid} peer authentication text {key}"]
+
+
+def _vrrp_group_lines(
+    group: Any, name: str, track_objects: dict[str, str],
+) -> list[str]:
+    """The lines of an IETF VRRP *group* of the interface *name*, in the
+    form of Arista's manual ("VRRP and VARP").
+
+    A group has ONE primary address, and a later ``vrrp <id> ipv4`` line
+    replaces it ("subsequent vrrp ipv4 commands reassign the virtual
+    router's primary IP address"), so each address after the first is a
+    ``secondary``.  Up to 0.8.1 each was a line of its own with no
+    ``secondary``, and the switch kept the last alone.
+    """
+    gid = group.group_id
+    where = f"interface {name}"
+    if not 1 <= gid <= _VRRP_GROUP_MAX:
+        return ["   ! review: " + review(
+            f"vrrp group {gid} is not written: an EOS group is 1 through 255",
+            where,
+        )]
+    lines = [
+        f"   vrrp {gid} ipv4 {vip}" + (" secondary" if at else "")
+        for at, vip in enumerate(group.virtual_ips)
+    ]
+    lines += [f"   vrrp {gid} ipv6 {vip6}" for vip6 in group.virtual_ipv6s]
+    priority = group.priority
+    if not 1 <= priority <= _PRIORITY_MAX:
+        # 255 is the priority of a router that owns the address.
+        priority = _PRIORITY_MAX if priority else 1
+        lines.append("   ! review: " + review(
+            f"vrrp {gid} has priority {group.priority}: {priority}, the "
+            "nearest EOS takes, is written",
+            where,
+        ))
+    if priority != 100:
+        lines.append(f"   vrrp {gid} priority-level {priority}")
+    # Arista's default is ``preempt`` enabled; emit explicit
+    # ``no vrrp <gid> preempt`` only when disabled.
+    if not group.preempt:
+        lines.append(f"   no vrrp {gid} preempt")
+    if len(group.description) > _DESCRIPTION_MAX:
+        lines.append("   ! review: " + review(
+            f"the description of vrrp {gid} is longer than the "
+            f"{_DESCRIPTION_MAX} characters EOS takes: it is not written",
+            where,
+        ))
+    elif group.description:
+        lines.append(f"   vrrp {gid} session description {group.description}")
+    lines += _tracking_lines(group, where, track_objects)
+    if group.advertisement_interval > _INTERVAL_MAX:
+        lines.append("   ! review: " + review(
+            f"vrrp {gid} advertises every {group.advertisement_interval} "
+            f"seconds, past the {_INTERVAL_MAX} EOS takes: the interval is "
+            "not written",
+            where,
+        ))
+    elif group.advertisement_interval not in (0, 1):
+        lines.append(
+            f"   vrrp {gid} advertisement interval "
+            f"{group.advertisement_interval}"
+        )
+    if group.virtual_mac:
+        lines.append("   ! review: " + review(
+            f"the source gives vrrp {gid} a MAC of its own, which no EOS "
+            "statement sets: the group answers with the MAC VRRP gives it",
+            where,
+        ))
+    return lines + _vrrp_key_line(group, where)
 
 
 def render_intent(tree: Any) -> str:  # noqa: C901
@@ -838,6 +1031,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # Interfaces with a native VLAN in some record: no other record of
     # theirs is written the form for "no VLAN untagged".
     stated = native_vlan_stated(tree.interfaces)
+    # A VRRP group tracks an OBJECT, and the object an interface's line
+    # protocol: each interface a group tracks by a decrement is given
+    # one, before the interfaces whose groups name it.
+    track_objects = _track_objects(tree)
+    for tracked, name in track_objects.items():
+        out.append(f"track {name} interface {tracked} line-protocol")
+    if track_objects:
+        out.append("!")
     for iface in [*tree.interfaces, *synth_svis]:
         has_renderable_attr = (
             bool(iface.description)
@@ -1087,85 +1288,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"interface {iface.name}",
                 ))
                 continue
-            for vip in group.virtual_ips:
-                out.append(
-                    f"   vrrp {group.group_id} ipv4 {vip}"
-                )
-            for vip6 in group.virtual_ipv6s:
-                out.append(
-                    f"   vrrp {group.group_id} ipv6 {vip6}"
-                )
-            if group.priority != 100:
-                out.append(
-                    f"   vrrp {group.group_id} priority "
-                    f"{group.priority}"
-                )
-            # Arista's default is ``preempt`` enabled; emit explicit
-            # ``no vrrp <gid> preempt`` only when disabled.
-            if not group.preempt:
-                out.append(
-                    f"   no vrrp {group.group_id} preempt"
-                )
-            if group.description:
-                out.append(
-                    f"   vrrp {group.group_id} description "
-                    f"{group.description}"
-                )
-            for tracked in group.track_interfaces:
-                cost = group.track_decrements.get(tracked)
-                # Arista's AVD takes a decrement of 1 through 254.
-                if cost is not None and cost > 254:
-                    out.append("   ! review: " + review(
-                        f"vrrp {group.group_id} tracks {tracked} by a "
-                        f"decrement of {cost}, past the 254 Arista "
-                        "documents: written without it",
-                        f"interface {iface.name}",
-                    ))
-                    cost = None
-                out.append(
-                    f"   vrrp {group.group_id} track {tracked}"
-                    + ("" if cost is None else f" decrement {cost}")
-                )
-            if group.advertisement_interval not in (0, 1):
-                out.append(
-                    f"   vrrp {group.group_id} timers advertise "
-                    f"{group.advertisement_interval}"
-                )
-            if group.virtual_mac:
-                out.append(
-                    f"   vrrp {group.group_id} mac-address "
-                    f"{group.virtual_mac}"
-                )
-            if group.authentication.startswith(("md5:", "plain:")) and splits(
-                group.authentication.split(":", 1)[1]
-            ):
-                # The key is one word; the group is kept without it.
-                out.append(
-                    "   ! " + left_out(
-                        f"vrrp {group.group_id} authentication", "Arista EOS",
-                    )
-                )
-            elif group.authentication.startswith("md5:"):
-                out.append(
-                    f"   vrrp {group.group_id} authentication md5 "
-                    f"key-string {group.authentication[4:]}"
-                )
-            elif group.authentication.startswith("plain:"):
-                out.append(
-                    f"   vrrp {group.group_id} authentication text "
-                    f"{group.authentication[6:]}"
-                )
-            elif group.authentication:
-                # The blob is a secret: the line says where, never what.
-                out.append(
-                    f"   ! vrrp {group.group_id} authentication -- review: "
-                    + review(
-                        "the source's authentication value names no scheme, "
-                        "so it could not be cleanly emitted",
-                        f"interface {iface.name}, vrrp {group.group_id} "
-                        f"authentication",
-                    )
-                )
+            out.extend(_vrrp_group_lines(group, iface.name, track_objects))
         # IPv6 dynamic-address mode.  Arista EOS mirrors IOS-XE:
         # ``ipv6 address dhcp`` (stateful client) and ``ipv6
         # address autoconfig`` (SLAAC).  Other dhcp_client_v6 values

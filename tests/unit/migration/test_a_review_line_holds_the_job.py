@@ -991,6 +991,35 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     )
 
 
+def _vrrp_groups_eos_cannot_write_whole() -> CanonicalIntent:
+    """VRRP groups with what no EOS statement takes: a number past 255;
+    a priority of 255, a description past 80 characters, an interval
+    past 255 seconds, a MAC and a key type with no key; and a tracked
+    interface with no decrement, one whose name is two words and one
+    whose decrement is past 254."""
+    return CanonicalIntent(
+        source_vendor="cisco_iosxe_cli", source_format="cli-iosxe-xe",
+        hostname="r1",
+        interfaces=[CanonicalInterface(
+            name="Ethernet1", interface_type="ianaift:ethernetCsmacd",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[
+                CanonicalVRRPGroup(
+                    group_id=1, mode="vrrp", virtual_ips=["192.0.2.1"],
+                    priority=255, description="d" * 81,
+                    advertisement_interval=300,
+                    virtual_mac="00:00:5e:00:01:01", authentication="md5:",
+                    track_interfaces=["Ethernet2", "a port", "Ethernet3"],
+                    track_decrements={"a port": 10, "Ethernet3": 255},
+                ),
+                CanonicalVRRPGroup(
+                    group_id=300, mode="vrrp", virtual_ips=["192.0.2.3"],
+                ),
+            ],
+        )],
+    )
+
+
 def _ipv6_vrrp_groups_a_target_writes_part_of() -> CanonicalIntent:
     """An IPv6 VRRP group with two virtual addresses, and one with a
     link-local address alone.  FortiOS has one ``vrip6`` for a group and
@@ -1112,6 +1141,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "IPv6 VRRP groups Junos cannot write whole": (
         _ipv6_vrrp_groups_junos_cannot_write_whole
     ),
+    "VRRP groups EOS cannot write whole": _vrrp_groups_eos_cannot_write_whole,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
     "anycast gateways a switch cannot place": _anycast_gateways_a_switch_cannot_place,

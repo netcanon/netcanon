@@ -596,7 +596,11 @@ def test_a_cli_job_onto_netconf_writes_vrrp_and_says_hsrp() -> None:
 #: writes for :data:`DOC`'s group 10, typed by hand.
 DECREMENT_WRITTEN = {
     "cisco_iosxe_cli": re.compile(r"^ vrrp 10 track \d+ decrement 20$", re.MULTILINE),
-    "arista_eos": re.compile(r"^   vrrp 10 track GigabitEthernet2 decrement 20$", re.MULTILINE),
+    "arista_eos": re.compile(
+        r"^track TRACK1 interface GigabitEthernet2 line-protocol$(?:.*\n)+?"
+        r"   vrrp 10 tracked-object TRACK1 decrement 20$",
+        re.MULTILINE,
+    ),
     "juniper_junos": re.compile(
         r"^set interfaces GigabitEthernet1 unit 0 family inet address 10\.0\.0\.2/24 "
         r"vrrp-group 10 track interface GigabitEthernet2 priority-cost 20$",
