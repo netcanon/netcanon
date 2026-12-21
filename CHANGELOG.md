@@ -1231,6 +1231,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OS10 VRRP group is read to its end, and its interval is
+  carried.**  The first line of a `vrrp-group` the parser did not know
+  ended the group, and what stood after it was read by nobody: a group
+  whose `track 10 priority-cost 60` came before its `priority 150` had
+  priority 100 on every target, so the standby router could be the
+  master, in a job that said nothing.  Every statement of the group is
+  the group's now, wherever it stands.  `advertise-interval` is read,
+  in whole seconds, and written for OS10, where it was in no line: Dell
+  asks for one interval on all routers of a group.  A `track` line, a
+  key, an interval that is no whole second and a `vrrp-ipv6-group` are
+  still not read, and each is named in a row that shows no value.  ⚠️
+  Translate again a config from OS10 whose groups have such lines, and
+  one onto OS10 whose groups advertise less often than every second.
 - **A VRRP or HSRP key is carried as it is typed, or left out and
   said.**  The routers of a group ignore each other where their keys
   differ, so a wrong key makes two masters.  Junos prints a key encoded

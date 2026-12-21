@@ -1005,9 +1005,10 @@ def _render_interface(
     # virtual IP survives but the wire protocol changes, which is why
     # `/interfaces/interface/vrrp-groups/group/mode` is declared lossy.
     #
-    # Only NON-DEFAULT values are emitted: OS10 preempts by default and
-    # defaults priority to 100, so emitting them unconditionally would add
-    # lines a real device never prints while round-tripping identically.
+    # Only NON-DEFAULT values are emitted: OS10 preempts by default,
+    # advertises every second and defaults priority to 100, so emitting
+    # them unconditionally would add lines a real device never prints
+    # while round-tripping identically.
     for group in iface.vrrp_groups:
         block.append(" !")
         block.append(f" vrrp-group {group.group_id}")
@@ -1017,6 +1018,15 @@ def _render_interface(
             block.append(f"  priority {group.priority}")
         if not group.preempt:
             block.append("  no preempt")
+        if group.advertisement_interval > 255:
+            block.append("  ! review: " + review(
+                f"the group advertises every {group.advertisement_interval} "
+                "seconds, which is not written: OS10 takes an "
+                "advertise-interval of 1 through 255",
+                f"interface {iface.name}, vrrp-group {group.group_id}",
+            ))
+        elif group.advertisement_interval not in (0, 1):
+            block.append(f"  advertise-interval {group.advertisement_interval}")
         if group.virtual_ipv6s:
             # OS10 states an IPv6 virtual address in a group of its
             # own (``vrrp-ipv6-group``), which is not written.

@@ -70,6 +70,9 @@ _INTERFACE_STATEMENTS = frozenset({
 
 #: What each kind of statement that is not read leaves out, for its row.
 _LEFT_OUT: dict[str, str] = {
+    "advertise-interval": (
+        "the interval is not translated: the group advertises every second"
+    ),
     "authentication md5 key-chain": (
         "the key chain is not translated, and the group is written with "
         "no authentication"
@@ -352,7 +355,7 @@ class Unread:
     kind.
 
     *keyword* is the word the platform writes them with (``standby``,
-    ``hsrp``; ``vrrp`` for the keys of IOS-XE's VRRP groups).  A row is a
+    ``hsrp``; ``vrrp`` for the VRRP groups of IOS-XE and OS10).  A row is a
     kind of statement, a few of the places it is in and how many more,
     and what is not translated: bounded by the number of kinds, however
     many interfaces state it.

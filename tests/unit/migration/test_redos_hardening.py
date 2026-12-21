@@ -52,9 +52,6 @@ from netcanon.migration.codecs.dell_os10.parse import (
 from netcanon.migration.codecs.dell_os10.parse import (
     _SWITCHPORT_TRUNK_ALLOWED_RE as _OS10_TRUNK_ALLOWED_RE,
 )
-from netcanon.migration.codecs.dell_os10.parse import (
-    _VRRP_VADDR_RE as _OS10_VRRP_VADDR_RE,
-)
 from netcanon.migration.codecs.fortigate_cli.parse import (
     _CONFIG_HEADER_RE,
     _EDIT_HEADER_RE,
@@ -148,9 +145,6 @@ def test_dell_os10_value_patterns_still_capture():
     assert _OS10_TRUNK_ALLOWED_RE.match(
         " switchport trunk allowed vlan 32,34,47,461",
     ).group(1).strip() == "32,34,47,461"
-    assert _OS10_VRRP_VADDR_RE.match(
-        "  virtual-address 192.168.46.1",
-    ).group(1).strip() == "192.168.46.1"
     m = _OS10_IPV6_CIDR_RE.match(" ipv6 address 2001:db8:a::1/64")
     assert (m.group(1), m.group(2)) == ("2001:db8:a::1", "64")
 
@@ -180,7 +174,6 @@ def test_dell_os10_value_patterns_still_capture():
         # are hardened by construction; the entries pin that they stay so.
         (_OS10_DESC_RE, " description a" + " " * _REPS + "!"),
         (_OS10_TRUNK_ALLOWED_RE, " switchport trunk allowed vlan a" + " " * _REPS + "!"),
-        (_OS10_VRRP_VADDR_RE, " virtual-address a" + " " * _REPS + "!"),
         # The lazy ``(\\S+?)`` before ``/`` is the one OS10 pattern whose
         # value class can overlap its own delimiter.
         (_OS10_IPV6_CIDR_RE, " ipv6 address " + "a" * _REPS + "!"),
@@ -188,7 +181,7 @@ def test_dell_os10_value_patterns_still_capture():
     ids=["vlan-trunk", "nxos-desc", "iosxe-desc", "static-route",
          "arista-desc", "fg-config-header", "fg-edit-header", "arista-vrrp-desc",
          "iosxe-vrrp-desc",
-         "os10-desc", "os10-trunk-allowed", "os10-vrrp-vaddr", "os10-ipv6-cidr"],
+         "os10-desc", "os10-trunk-allowed", "os10-ipv6-cidr"],
 )
 def test_attack_string_is_linear_time(rx, attack):
     _m, elapsed = _timed_match(rx, attack)

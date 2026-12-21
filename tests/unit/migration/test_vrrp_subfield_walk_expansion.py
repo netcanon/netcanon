@@ -56,7 +56,6 @@ _EXPECTED: dict[str, dict[str, str]] = {
     _BASE + "preempt": dict.fromkeys(_NO_FHRP, "unsupported") | {"opnsense": "lossy"},
     _BASE + "advertisement-interval": dict.fromkeys(_NO_FHRP, "unsupported") | {
         "aruba_aoss": "lossy", "cisco_iosxe": "lossy", "cisco_nxos": "lossy",
-        "dell_os10": "lossy",
     },
     # OPNsense writes a CARP group with no `<password>`.  FortiOS has no
     # setting for a VRRP key; OS10 takes one in version 2 of VRRP alone.

@@ -187,6 +187,7 @@ from .._helpers import (
     without_stanzas_of_no_one_interface,
     without_unread_tags,
 )
+from .._hsrp import Unread, group_number
 from .._input_shape import detect_input_shape
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
@@ -318,21 +319,17 @@ _CHANNEL_GROUP_RE = re.compile(
 #: ``vrrp-group <1-255>`` opens a group.  Sub-command indent is NOT stable
 #: (``virtual-address`` appears at both one and two spaces across the
 #: corpus), so the block is tracked by state in the scratch rather than by
-#: measuring indent depth.
-_VRRP_GROUP_RE = re.compile(r"^\s+vrrp-group\s+(\d+)\s*$", re.IGNORECASE)
-#: ``virtual-address <ip1> [... <ip10>]`` — up to TEN addresses on one line
-#: (10.5.2 User Guide L58972), so the tail is split rather than captured as
-#: a single address.
-_VRRP_VADDR_RE = re.compile(
-    r"^\s+virtual-address\s+(\S.*)$", re.IGNORECASE,
-)
-#: ⚠️ Anchored to end-of-line on purpose: a bare ``priority`` prefix also
-#: matches ``priority-flow-control mode on``, which appears 24 times in the
-#: corpus on ordinary data ports.
-_VRRP_PRIORITY_RE = re.compile(r"^\s+priority\s+(\d+)\s*$", re.IGNORECASE)
-#: OS10 VRRP preempts by DEFAULT (real VRRP), so only the negation appears
-#: in real configs — ``no preempt`` x16, bare ``preempt`` never.
-_VRRP_PREEMPT_RE = re.compile(r"^\s+(no\s+)?preempt\s*$", re.IGNORECASE)
+#: measuring indent depth: a line that begins with one of these words is
+#: the open group's, and any other word closes it
+#: (:func:`_on_vrrp_line`).  The words are those of Dell's OS10 user
+#: guide for the INTERFACE-VRRP mode, and are compared whole:
+#: ``priority-flow-control mode on`` is on 24 ordinary data ports of the
+#: corpus.  A guide's example types ``authentication simple-text``, its
+#: command page ``authentication-type simple-text``.
+_VRRP_STATEMENTS = frozenset({
+    "advertise-interval", "authentication", "authentication-type",
+    "preempt", "priority", "track", "virtual-address",
+})
 
 #: OS10 ``channel-group ... mode`` vocabulary → canonical LAG modes.
 #: ``on`` (static aggregation) is accepted for completeness though the
@@ -1321,7 +1318,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     ))
     intent.source_version = _extract_version(raw)
     intent.routing_instances = _parse_routing_instances(raw)
-    intent.interfaces = _parse_interfaces(raw)
+    intent.interfaces, vrrp_rows = _parse_interfaces(raw)
     intent.static_routes, route_rows = _parse_static_routes(raw)
     intent.dropped_tier3_sections.extend(route_rows)
     intent.lags = _parse_lags(raw)
@@ -1331,6 +1328,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     _parse_management_plane(raw, intent)
     intent.timezone, zone_rows = _parse_time_zone(raw)
     intent.dropped_tier3_sections += zone_rows
+    intent.dropped_tier3_sections += vrrp_rows
     intent.dropped_tier3_sections += unread
 
     # OS10 has no top-level ``vlan <id>`` stanza, so every VLAN record is
@@ -1534,18 +1532,110 @@ def _new_iface_scratch(name: str) -> dict:
         "lag_member_of": None,
         # The 802.1Q tag of a sub-interface (``encapsulation dot1q``).
         "dot1q_vlan": None,
-        # VRRP (Phase 3b): {gid: {virtual_ips, priority, preempt}}.
+        # VRRP (Phase 3b): {gid: {virtual_ips, priority, preempt,
+        # interval}}.
         "vrrp_groups": {},
         "_vrrp_gid": None,   # active group while inside a vrrp-group block
     }
 
 
-def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
+def _vrrp_interval(words: list[str]) -> int | None:
+    """The seconds of ``advertise-interval <seconds>`` (1 to 255) or
+    ``advertise-interval centisecs <n>``, from the *words* after the
+    command; ``None`` where they are no whole number of seconds, which is
+    what the tree holds."""
+    if len(words) == 1:
+        seconds = group_number(words[0])
+    elif len(words) == 2 and words[0].lower() == "centisecs":
+        hundredths = group_number(words[1])
+        seconds = None if hundredths is None or hundredths % 100 else hundredths // 100
+    else:
+        return None
+    return seconds if seconds and seconds <= 255 else None
+
+
+def _on_vrrp_line(current: dict, line: str, unread: Unread) -> bool:
+    """Read *line* of the stanza *current* if it is of a VRRP group, and
+    say whether it was one.
+
+    Tracked by scratch state rather than indent depth: the sub-command
+    indent is not stable across the corpus.  A statement of the group that
+    is not read leaves the group open and has a row.  Up to 0.8.1 it
+    closed the group with nothing said, and what the group states after
+    it was read by nobody: the priority after a ``track`` line, for one,
+    so that the group had priority 100.
+
+    Args:
+        current: The scratch of the interface.
+        line: A line of its stanza.
+        unread: The statements that are not read, for the rows of the
+            whole config.  A row shows no value: a key is one.
+    """
+    words = line.split()
+    word = words[0].lower() if words else "!"
+    if word == "vrrp-group" and len(words) == 2:
+        current["_vrrp_gid"] = gid = group_number(words[1])
+        if gid is None:
+            unread.add(current["name"], [("a group number above 4095", None)])
+        else:
+            # OS10 preempts by default, so only ``no preempt`` is printed.
+            current["vrrp_groups"].setdefault(
+                gid, {"virtual_ips": [], "priority": 100, "preempt": True, "interval": 1},
+            )
+        return True
+    if word == "vrrp-ipv6-group":
+        # A group of its own, with statements of the same names.
+        current["_vrrp_gid"] = None
+        unread.add(current["name"], [("ipv6 group", group_number(words[-1]))])
+        return True
+    gid = current["_vrrp_gid"]
+    if gid is None:
+        return False
+    if word.startswith("!"):
+        return True
+    stated = word != "no" or len(words) == 1
+    if not stated:
+        word = words[1].lower()
+    if word not in _VRRP_STATEMENTS:
+        current["_vrrp_gid"] = None
+        return False
+    group, rest = current["vrrp_groups"][gid], words[1:]
+    if word == "preempt" and len(words) == (1 if stated else 2):
+        group["preempt"] = stated
+        return True
+    if stated and word == "virtual-address":
+        # Up to TEN addresses on one line (10.5.2 User Guide).
+        group["virtual_ips"].extend(rest)
+        return True
+    if stated and word == "priority" and len(rest) == 1:
+        priority = group_number(rest[0])
+        if priority is not None:
+            group["priority"] = priority
+            return True
+    interval = _vrrp_interval(rest) if stated and word == "advertise-interval" else None
+    if interval is not None:
+        group["interval"] = interval
+        return True
+    known = stated and word != "preempt"
+    unread.add(
+        current["name"],
+        [(word.removesuffix("-type") if known else "another statement", gid)],
+    )
+    return True
+
+
+def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
     """Extract ``interface <name>`` stanzas from OS10 config text.
 
     Per interface: description, admin state, mtu, IPv4 / IPv6 (CIDR), VRF
-    bind, L2 switchport state and ``channel-group`` LAG membership.
+    bind, L2 switchport state, ``channel-group`` LAG membership and VRRP
+    groups.
+
+    Returns:
+        The interfaces, and the rows of ``dropped_tier3_sections`` for the
+        statements of their VRRP groups that are not read.
     """
+    vrrp_unread = Unread("vrrp")
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
     # interface's.
@@ -1559,37 +1649,8 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
         return scratch
 
     def _on_line(line: str, current: dict) -> None:
-        # ── VRRP nested block (Phase 3b) ──
-        # Tracked by scratch state rather than indent depth: the
-        # sub-command indent is not stable across the corpus.
-        vg = _VRRP_GROUP_RE.match(line)
-        if vg:
-            current["vrrp_groups"].setdefault(int(vg.group(1)), {
-                "virtual_ips": [],
-                "priority": 100,
-                "preempt": True,   # OS10 VRRP default: preempt ENABLED
-            })
-            current["_vrrp_gid"] = int(vg.group(1))
+        if _on_vrrp_line(current, line, vrrp_unread):
             return
-        _gid = current["_vrrp_gid"]
-        if _gid is not None:
-            g = current["vrrp_groups"][_gid]
-            vam = _VRRP_VADDR_RE.match(line)
-            if vam:
-                g["virtual_ips"].extend(vam.group(1).split())
-                return
-            prm = _VRRP_PRIORITY_RE.match(line)
-            if prm:
-                g["priority"] = int(prm.group(1))
-                return
-            pem = _VRRP_PREEMPT_RE.match(line)
-            if pem:
-                g["preempt"] = not bool(pem.group(1))
-                return
-            # Anything else closes the group and falls through to the
-            # interface-level cascade below.
-            current["_vrrp_gid"] = None
-
         if _on_tag_line(current, line):
             return
 
@@ -1703,7 +1764,7 @@ def _parse_interfaces(raw: str) -> list[CanonicalInterface]:
             iface.trunk_allowed_vlans = trunk_list_read(
                 _VENDOR, iface.trunk_allowed_vlans, iface.trunk_native_vlan,
             )
-    return interfaces
+    return interfaces, vrrp_unread.rows()
 
 
 def _build_canonical_interface(raw: dict) -> CanonicalInterface:
@@ -1750,6 +1811,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
             virtual_ips=list(g.get("virtual_ips", [])),
             priority=g.get("priority", 100),
             preempt=g.get("preempt", True),
+            advertisement_interval=g.get("interval", 1),
         )
         for gid, g in sorted(raw.get("vrrp_groups", {}).items())
     ]

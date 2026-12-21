@@ -231,6 +231,7 @@ class DellOS10Codec(CodecBase):
             "/interfaces/interface/vrrp-groups/group/priority",
             "/interfaces/interface/vrrp-groups/group/preempt",
             "/interfaces/interface/vrrp-groups/group/virtual-ips",
+            "/interfaces/interface/vrrp-groups/group/advertisement-interval",
         ],
         # ⚠️ Every leaf below renders its ANCHOR but drops or downgrades the
         # field itself.  `classify()` defaults an UNDECLARED xpath to
@@ -551,18 +552,6 @@ class DellOS10Codec(CodecBase):
                     "No HSRP is written, so neither is the version of an "
                     "HSRP group (`standby version 2` on IOS-XE, `hsrp "
                     "version 2` on NX-OS)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path=(
-                    "/interfaces/interface/vrrp-groups/group/"
-                    "advertisement-interval"
-                ),
-                reason=(
-                    "The v1 VRRP model carries no advertisement / hello "
-                    "timer; the group renders but the interval is dropped "
-                    "and the target uses its default."
                 ),
                 severity="warn",
             ),

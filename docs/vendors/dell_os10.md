@@ -172,7 +172,8 @@ translatable with caveats:
   internet subtree (`1.3.6.1`), which leaves out the IEEE MIBs, and
   the user and the host sent as it are left out.
 - Local users — name, role, `priv-lvl`, hashed password
-- **VRRP** — group ID, priority, preempt, virtual addresses
+- **VRRP** — group ID, priority, preempt, advertise interval, virtual
+  addresses
 
 ## L3 redundancy: real VRRP
 
@@ -201,8 +202,15 @@ This matters in both directions:
   virtual addresses are not written, and a `! review:` line in the
   group says so, which holds the job `partial`.  ⚠️ Up to 0.8.1
   nothing said so.
-- **OS10 as source.** `priority`, `preempt` and the virtual addresses
-  round-trip to any target that models VRRP.
+- **OS10 as source.** `priority`, `preempt`, `advertise-interval` and
+  the virtual addresses are read, and reach any target that models
+  VRRP.  An interval in hundredths of a second (`centisecs`) is read
+  where it is whole seconds.  A group's `track` line, its key and a
+  `vrrp-ipv6-group` are not read, and the job names each in a row.
+  ⚠️ Up to 0.8.1 the first line the codec did not read ended the group:
+  what stood after it was not read either, with nothing said, so a group
+  whose `track` line came before its `priority` line was written with
+  priority 100.  Check the priorities of the groups in jobs run then.
 
 ⚠️ **One parsing subtlety worth knowing if you read the configs
 yourself:** OS10 device dumps separate an SVI's L3 block from its
@@ -415,16 +423,19 @@ netadmin priv-lvl 1`.
 - **`…/vrrp-groups/group/mode`** — a cross-family source (HSRP, CARP)
   is re-expressed as real VRRP.  The virtual-IP intent survives; the
   wire protocol changes.
-- **`…/advertisement-interval`**, **`…/virtual-mac`**,
-  **`…/description`** — not modelled in v1; the group renders without
-  them and the target applies its defaults.
+- **`…/advertisement-interval`** — written as `advertise-interval
+  <seconds>` from 1 through 255, as Dell's guide gives it; a longer one
+  is not written, under a `! review:` line.  ⚠️ Up to 0.8.1 none was
+  written, and the routers of a group are to have the same.
+- **`…/virtual-mac`**, **`…/description`** — not modelled in v1; the
+  group renders without them and the target applies its defaults.
 - **`…/authentication`** — OS10 takes a key (`authentication
   simple-text <key>`) only while the switch runs VRRP version 2, a
   setting of the whole switch
   ([Dell KB 000135285](https://www.dell.com/support/kbdoc/en-us/000135285/vrrp-version-2-and-version-3-in-dell-emc-networking-os10-switches)).
   The group is written without it, under a `! review:` line that holds
-  the job `partial`; none is read either.  ⚠️ Up to 0.8.1 nothing in
-  the output said so.
+  the job `partial`; from an OS10 config none is read, and a row of the
+  job says so.  ⚠️ Up to 0.8.1 nothing in the output said so.
 - **`…/virtual-ipv6s`** — OS10 expresses IPv6 VRRP through a separate
   `vrrp-ipv6-group` stanza that v1 does not render, so IPv6 virtual
   addresses are not written, under a `! review:` line in the group
