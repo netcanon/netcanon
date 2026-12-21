@@ -269,7 +269,7 @@ only in someone's dashboard.
 | # | URL | Check | Interval | Catches |
 |---|---|---|---|---|
 | 1 | `https://demo.netcanon.net/` | HTTP 200 | 5 min | the box is down, TLS broken, Caddy dead |
-| 2 | `https://demo.netcanon.net/healthz` | **alert if keyword `"pool":0` IS PRESENT** | 5 min | warm pool exhausted — answers 200 but cannot serve a visitor promptly |
+| 2 | `https://demo.netcanon.net/healthz` | **alert if keyword `"pool":0` IS PRESENT in two checks a minute or two apart** (the service's confirmation or retry setting) | 5 min | warm pool exhausted — answers 200 but cannot serve a visitor promptly |
 | 3 | `demo.netcanon.net` | SSL/TLS expiry (usually free, ~14 days' notice) | daily | ACME renewal silently failing |
 
 Monitor 2 is the interesting one: it carries the warm-pool assertion of the
@@ -279,6 +279,17 @@ against `pool=0/1/4`, and it does **not** collide with the sibling
 `pool_recycled` / `pool_refill_failures` keys, because the match requires the
 closing quote immediately after `pool`. If `POOL_SIZE` ever changes this keyword
 still holds; only renaming the field breaks it.
+
+⚠️ **One `"pool":0` is not an outage.** The warden recycles a warm instance once
+it is `POOL_RECYCLE_AGE` old (290 s, `demo/warden/constants.py`). On a quiet demo
+the warm instances were all started together, so they are all recycled together:
+about every five minutes the pool reads 0 for as long as it takes to remove them
+and start the first new one. A check every five minutes keeps nearly the same
+time, so one that meets that moment meets it again and again, and pages someone
+for a demo that is working. A second look a minute or two later tells the two
+apart: a pool that cannot refill still reads 0. So does a full demo, where every
+slot is a visitor's and none is left to keep warm: read `active` beside it before
+calling it a fault.
 
 ⛔ **Do not point a checker at `POST /session/new`.** It would mint a real
 session on every poll — ~288/day — which both burns instance slots and destroys
