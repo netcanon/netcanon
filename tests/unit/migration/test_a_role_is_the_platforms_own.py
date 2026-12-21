@@ -97,12 +97,8 @@ BUILT_IN = {
     "cisco_nxos": _by_level("network-admin", "network-operator"),
     "dell_os10": _by_level("sysadmin", "netoperator"),
     "fortigate_cli": _by_level("super_admin", LEFT_OUT),
-    "juniper_junos": lambda level: (
-        "super-user" if level >= 15 else "operator" if level >= 5 else "read-only"
-    ),
-    "mikrotik_routeros": lambda level: (
-        "full" if level >= 15 else "write" if level >= 10 else "read"
-    ),
+    "juniper_junos": _by_level("super-user", "read-only"),
+    "mikrotik_routeros": _by_level("full", "read"),
     "opnsense": _by_level("admins", "users"),
     "vyos": _by_level("", LEFT_OUT),
 }
@@ -115,6 +111,11 @@ KEEPS_ITS_OWN = frozenset({
     "arista_eos", "aruba_aoscx", "cisco_iosxr", "cisco_nxos", "dell_os10",
     "fortigate_cli", "juniper_junos",
 })
+
+#: What the two targets that have one write for a RouterOS user of the
+#: shipped group ``write``, which its parser reads at level 10: the only
+#: level between that is a role (``netcanon.migration._roles``).
+OF_THE_GROUP_WRITE = {"juniper_junos": "operator", "mikrotik_routeros": "write"}
 
 #: What the review line and the warning say of an account left out.
 BELOW = "below an administrator"
@@ -138,6 +139,11 @@ def expected(
         and user.role and user.role not in FULL_RIGHTS[source_vendor]
     ):
         level = 1
+    of_routeros = source_vendor == "mikrotik_routeros" or (
+        same and target == "mikrotik_routeros"
+    )
+    if of_routeros and 1 < level < 15 and target in OF_THE_GROUP_WRITE:
+        return OF_THE_GROUP_WRITE[target]
     return BUILT_IN[target](level)
 
 

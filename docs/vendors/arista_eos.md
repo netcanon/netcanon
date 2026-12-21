@@ -352,6 +352,8 @@ Canonical mapping:
   config of EOS.  From another platform the account is given `role
   network-admin` at privilege 15 and `role network-operator` below it,
   chosen from the privilege level; the source's role is not carried.
+  A level from 2 to 14 is written as the source has it, beside `role
+  network-operator`: on EOS the role decides what an account may do.
   Onto another platform only an account in `role network-admin`, or in
   none, is an administrator: `privilege 15 role network-operator`, or
   15 in a role of the config's own, is written at privilege 1, and a

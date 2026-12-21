@@ -115,6 +115,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
+from ..._roles import LEVEL_BETWEEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...limits import ticked
 from .._helpers import Uniques, address_key, mtu_read, mtu_written
@@ -204,6 +205,7 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/local-users/user/name",
             "/local-users/user/role",
             "/local-users/user/privilege-level",
+            LEVEL_BETWEEN,
             "/local-users/user/hashed-password",
         ),
     ),

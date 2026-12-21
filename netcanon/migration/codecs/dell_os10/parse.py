@@ -416,9 +416,12 @@ _USERNAME_RE = re.compile(
     r"(?:\s+priv-lvl\s+(\d+))?\s*$",
     re.IGNORECASE,
 )
-#: OS10 roles that carry full administrative privilege when the line
-#: states no explicit ``priv-lvl``.
-_OS10_ADMIN_ROLES = frozenset({"sysadmin", "secadmin"})
+#: The roles OS10 gives privilege level 15 where the line states none
+#: (Dell's User Guide, ``username password role``: level 1 for
+#: ``netoperator``, 15 for the other three it ships).  What each may do is
+#: the role's; only ``sysadmin`` is an administrator of another platform
+#: (:data:`netcanon.migration._roles.FULL_RIGHTS_ROLES`).
+_OS10_ADMIN_ROLES = frozenset({"sysadmin", "secadmin", "netadmin"})
 
 # ``snmp-server community <name> {ro | rw} [acl <acl>]``: the string and
 # the rest of its line.
@@ -1996,8 +1999,9 @@ def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:
     OS10 carries a REAL numeric privilege (``priv-lvl 0-15``) alongside the
     named role, unlike NX-OS which has only the role — so the canonical
     privilege level is read directly when stated.  When it is omitted (2 of
-    the 8 real lines), it is derived from the role: ``sysadmin`` /
-    ``secadmin`` are administrative, everything else is not.
+    the 8 real lines), it is the one the switch gives the role
+    (:data:`_OS10_ADMIN_ROLES`).  Up to 0.8.1 a ``netadmin`` with none was
+    read at 1, and written back to OS10 as ``role netadmin priv-lvl 1``.
 
     ``system-user linuxadmin`` is deliberately NOT modelled here.  It is the
     switch's underlying Linux shell account, not a NOS login, and there is

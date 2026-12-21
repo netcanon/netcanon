@@ -56,6 +56,7 @@ from ....models.migration import (
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
+from ..._roles import level_between_not_kept
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
@@ -244,6 +245,11 @@ class DellOS10Codec(CodecBase):
                 path="/lags/lag/balancing",
                 reason=BALANCING_NOT_WRITTEN,
                 severity="warn",
+            ),
+            level_between_not_kept(
+                "`role netoperator priv-lvl 1`, the highest level OS10 "
+                "takes for that role (one of an OS10 config is written as "
+                "it stands)"
             ),
             LossyPath(
                 path="/local-users/user/role",

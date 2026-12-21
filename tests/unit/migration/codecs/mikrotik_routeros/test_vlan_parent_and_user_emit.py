@@ -62,7 +62,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalVlan,
 )
 from netcanon.migration.codecs.mikrotik_routeros.render import (
-    _routeros_group_for_privilege,
+    _routeros_group,
     render_intent,
 )
 
@@ -300,8 +300,10 @@ def test_user_with_privilege_15_maps_to_full_group():
     assert "add group=full name=root" in out, out
 
 
-def test_user_with_privilege_10_maps_to_write_group():
+def test_a_routeros_user_of_the_write_group_stays_in_it():
+    """The parser reads ``group=write`` at privilege 10."""
     intent = CanonicalIntent(
+        source_vendor="mikrotik_routeros",
         local_users=[
             CanonicalLocalUser(
                 name="ops", privilege_level=10, hashed_password="Typed-pw1",
@@ -325,18 +327,18 @@ def test_user_with_low_privilege_maps_to_read_group():
     assert "add group=read name=guest" in out, out
 
 
-def test_intermediate_privilege_uses_threshold_cutoffs():
-    """Privilege levels between thresholds resolve to the lower
-    cutoff.  12 falls between write(10) and full(15) → ``write``.
-    20 is above full(15) → ``full``.  3 is below write(10) →
-    ``read``.
-    """
-    assert _routeros_group_for_privilege(20) == "full"
-    assert _routeros_group_for_privilege(15) == "full"
-    assert _routeros_group_for_privilege(12) == "write"
-    assert _routeros_group_for_privilege(10) == "write"
-    assert _routeros_group_for_privilege(3) == "read"
-    assert _routeros_group_for_privilege(0) == "read"
+def test_a_level_between_is_not_a_right_to_change():
+    """A level from 2 to 14 of another platform, or of none, gives no
+    right to change the configuration, and the group ``write`` does."""
+    def group(level: int, source_vendor: str) -> str:
+        user = CanonicalLocalUser(name="ops", privilege_level=level)
+        return _routeros_group(user, source_vendor)
+
+    for source_vendor in ("cisco_iosxe", "arista_eos", "dell_os10", ""):
+        assert [group(level, source_vendor) for level in (0, 1, 2, 10, 14)] == ["read"] * 5
+        assert [group(level, source_vendor) for level in (15, 20)] == ["full"] * 2
+    assert group(10, "mikrotik_routeros") == "write"
+    assert group(1, "mikrotik_routeros") == "read"
 
 
 # ---------------------------------------------------------------------------

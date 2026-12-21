@@ -484,6 +484,13 @@ def users(at):
                                                      hashed_password=digest)])
 
 
+@_probe("/local-users/user/privilege-level/from-2-to-14")
+def users_at_a_level_between(at):
+    digest = next((h for h in _HASHES if is_migratable(h, at.target)), _HASHES[0])
+    return _tree(at, local_users=[CanonicalLocalUser(name="zzbetween", privilege_level=5,
+                                                     hashed_password=digest)])
+
+
 @_probe("/local-users/user/remote-login")
 def users_remote_login(at):
     # An account a remote server checks, with a backup password the

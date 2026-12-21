@@ -84,7 +84,7 @@ from ..._derived_values import (
 )
 from ..._logins import format_remote_login_comment
 from ..._one_value import ADDRESSES, one_value_tree
-from ..._roles import own_role, role_defined_line, same_platform
+from ..._roles import may_operate, own_role, role_defined_line, same_platform
 from ..._said import review, review_line
 from ..._time_zones import junos_written
 from ..._user_secrets import (
@@ -268,7 +268,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             role = own
         elif user.privilege_level >= 15:
             role = "super-user"
-        elif user.privilege_level >= 5:
+        elif may_operate(user, tree.source_vendor):
+            # ``operator`` may clear, restart and trace: not what
+            # another platform's level 5 gives an account.
             role = "operator"
         else:
             role = "read-only"

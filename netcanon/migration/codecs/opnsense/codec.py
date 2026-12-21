@@ -54,6 +54,7 @@ from ....models.migration import (
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._disabled_accounts import its_own_disabled_account
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
+from ..._roles import level_between_not_kept
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
@@ -357,6 +358,9 @@ class OPNsenseCodec(CodecBase):
                     "read-only, with a `review:` comment that says so."
                 ),
                 severity="warn",
+            ),
+            level_between_not_kept(
+                "in the group `users`"
             ),
             LossyPath(
                 path="/local-users/user/role",

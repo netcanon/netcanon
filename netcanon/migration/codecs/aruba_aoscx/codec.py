@@ -67,6 +67,7 @@ from ....models.migration import (
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
+from ..._roles import level_between_not_kept
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._helpers import a_member_line_is_written_for
@@ -330,6 +331,9 @@ class ArubaAOSCXCodec(CodecBase):
                 path="/lags/lag/balancing",
                 reason=BALANCING_NOT_WRITTEN,
                 severity="warn",
+            ),
+            level_between_not_kept(
+                "with `group operators`"
             ),
             LossyPath(
                 path="/local-users/user/role",

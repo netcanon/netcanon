@@ -63,6 +63,7 @@ from ....models.migration import (
 )
 from ..._disabled_accounts import its_own_disabled_account
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
+from ..._roles import LEVEL_BETWEEN_LEFT_OUT
 from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
@@ -606,6 +607,7 @@ class VyOSCodec(CodecBase):
         unsupported=[
             *REMOTE_LOGIN_NOT_WRITTEN,
             *ALLOWED_FROM_NOT_WRITTEN,
+            LEVEL_BETWEEN_LEFT_OUT,
             UnsupportedPath(
                 path=CLIENTS_NONE,
                 reason=(

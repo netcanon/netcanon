@@ -297,6 +297,8 @@ came out shut.
   config of AOS-CX.  From another platform the account is given `group
   administrators` at privilege 15 and `group operators` below it,
   chosen from the privilege level; the source's role is not carried.
+  An account at a level from 2 to 14 is in `operators` too, declared at
+  `/local-users/user/privilege-level/from-2-to-14`.
   An account in a user group the source config defines is written
   under a `review:` line onto AOS-CX, since what the group grants is
   not translated, and the job is `partial`.

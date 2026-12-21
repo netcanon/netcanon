@@ -243,7 +243,9 @@ XML element mapping:
   platform that defines it.  OPNsense writes
   `<groupname>admins</groupname>` at privilege 15 and `users` below
   it, chosen from the privilege level from any source, an OPNsense one
-  included: a custom group is not carried.  An account with the
+  included: a custom group is not carried.  An account at a level from
+  2 to 14 is in `users` too, declared at
+  `/local-users/user/privilege-level/from-2-to-14`.  An account with the
   privilege "System: Deny config write" (`user-config-readonly`), its
   own or of a group it is in, is read at privilege 1 whatever else it
   is granted: the privilege takes every change back.

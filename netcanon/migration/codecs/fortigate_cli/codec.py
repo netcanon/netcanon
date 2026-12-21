@@ -38,6 +38,7 @@ from ....models.migration import (
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._logins import ALLOWED_FROM, ALLOWED_FROM_SEVERAL, REMOTE_LOGIN_NOT_WRITTEN
+from ..._roles import LEVEL_BETWEEN_LEFT_OUT
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES
@@ -616,6 +617,7 @@ class FortiGateCLICodec(CodecBase):
         ],
         unsupported=[
             *REMOTE_LOGIN_NOT_WRITTEN,
+            LEVEL_BETWEEN_LEFT_OUT,
             UnsupportedPath(
                 path="/interfaces/interface/vrrp-groups/group/track-decrements",
                 reason=(

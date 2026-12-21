@@ -338,7 +338,9 @@ translatable with caveats:
   platform that defines it.  VyOS states no role: every login user on
   VyOS 1.3 to 1.5 has full configuration access and sudo.  An account
   at privilege 15 is written without its role, and one below it is a
-  review comment rather than an administrator.
+  review comment rather than an administrator.  For a level from 2 to
+  14, `/local-users/user/privilege-level/from-2-to-14` is
+  `unsupported`.
 - **SNMPv3 `auth-passphrase` / `engine-id`** — a VyOS v3 key is an
   `encrypted-password` blob VyOS derived with its own engine ID, which
   round-trips same-vendor.  A passphrase from any source is written as

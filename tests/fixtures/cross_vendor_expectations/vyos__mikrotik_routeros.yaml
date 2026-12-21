@@ -555,11 +555,10 @@ per_field_expectation:
   "local_users[].role":
     disposition: lossy
     reason: >
-      VyOS states no role for a local account (every VyOS login user is read
-      at privilege 15), so the source has none to carry, and the output reads
-      back with the target's own.  RouterOS is given `group=full` at privilege
-      15, `group=write` from 10 to 14 and `group=read` below 10, chosen from
-      the privilege level.
+      VyOS states no role for a local account (every VyOS login user is read at
+      privilege 15), so the source has none to carry, and the output reads back
+      with the target's own.  RouterOS is given `group=full` at privilege 15
+      and `group=read` below it, chosen from the privilege level.
     references: [vyos-mikrotik-surface]
 
   "local_users[].hashed_password":

@@ -65,6 +65,7 @@ from ....models.migration import (
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
+from ..._roles import level_between_not_kept
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES
@@ -296,15 +297,20 @@ class JunosCodec(CodecBase):
                 reason=BALANCING_NOT_WRITTEN,
                 severity="warn",
             ),
+            level_between_not_kept(
+                "with `class read-only` (with `class operator` for a user "
+                "of the RouterOS group `write`)"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(
                     "A local user's role is a name of the platform that defines"
                     " it.  A login class is written as it stands only from a "
                     "config of Junos.  From another platform the account is "
-                    "given `super-user` at privilege 15, `operator` from 5 to "
-                    "14 and `read-only` below 5, chosen from the privilege "
-                    "level; the source's role is not carried."
+                    "given `super-user` at privilege 15 and `read-only` below "
+                    "it (`operator` for a user of the RouterOS group `write`), "
+                    "chosen from the privilege level; the source's role is not "
+                    "carried."
                     "  An account in a login class the source config defines is"
                     " written under a `review:` line onto Junos, since what the"
                     " class grants is not translated, and the job is `partial`."

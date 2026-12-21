@@ -844,9 +844,12 @@ role is written only between two configs of one platform (EOS to EOS,
 IOS-XE CLI to IOS-XE NETCONF).  Onto any other platform the target
 chooses one of its own built-in roles from the account's privilege
 level, 15 being an administrator -- NX-OS `network-admin` or
-`network-operator`, Junos `super-user`, `operator` or `read-only`, and
-so on ([CAPABILITIES.md](CAPABILITIES.md), item 8 of the
-hash-portability policy).  A role the source defines for itself (a
+`network-operator`, Junos `super-user` or `read-only`, and so on
+([CAPABILITIES.md](CAPABILITIES.md), item 8 of the hash-portability
+policy).  An account at a level from 2 to 14 is given the role below an
+administrator, whatever the number: the commands a config moves to such
+a level (IOS-XE `privilege exec level 5 ...`) are not translated, so
+give the account what it needs on the target.  A role the source defines for itself (a
 Junos login class, an NX-OS or EOS custom role, a RouterOS group) is
 not translated on any target, its own platform included: its
 definition is one of the sections the job lists as not translated (on

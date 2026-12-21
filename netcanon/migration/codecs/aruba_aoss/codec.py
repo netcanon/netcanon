@@ -42,6 +42,7 @@ from ..._logins import (
     REMOTE_LOGIN_NOT_WRITTEN,
     login_hosts_warnings,
 )
+from ..._roles import level_between_not_kept
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES
@@ -338,6 +339,9 @@ class ArubaAOSSCodec(CodecBase):
                 path="/lags/lag/balancing",
                 reason=BALANCING_NOT_WRITTEN,
                 severity="warn",
+            ),
+            level_between_not_kept(
+                "as the operator account"
             ),
             LossyPath(
                 path="/local-users/user/role",

@@ -398,6 +398,17 @@ behind.  Never silent — each one is reported in the migration diff.
   An account in a role the source config defines is written under a
   `review:` line onto OS10, since what the role grants is not
   translated, and the job is `partial`.
+- **`/local-users/user/privilege-level/from-2-to-14`** — an account of
+  another platform at a level between is written `role netoperator
+  priv-lvl 1`.  Dell's User Guide has the switch take no level above 1
+  for `netoperator`; up to 0.8.1 the source's number was written beside
+  it.  A level a config of OS10 states is written back as it stands.
+
+An account whose line states no `priv-lvl` is read at the level OS10
+gives its role: 15 for `sysadmin`, `secadmin` and `netadmin`, 1 for
+`netoperator` and for a role the config defines.  ⚠️ Up to 0.8.1
+`netadmin` was read at 1, so an OS10 config came back with `role
+netadmin priv-lvl 1`.
 
 **VRRP sub-fields** — the group itself round-trips; these do not:
 

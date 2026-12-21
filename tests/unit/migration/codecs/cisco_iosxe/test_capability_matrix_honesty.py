@@ -427,6 +427,7 @@ class TestEveryWalkablePath:
             "/local-users/user/hashed-password",
             "/local-users/user/name",
             "/local-users/user/privilege-level",
+            "/local-users/user/privilege-level/from-2-to-14",
             "/local-users/user/remote-login",
             "/local-users/user/role",
         ]

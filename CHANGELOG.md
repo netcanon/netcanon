@@ -1231,6 +1231,36 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An account at a privilege level from 2 to 14 is given the role of
+  one at level 1.**  Onto RouterOS an account from level
+  10 to 14 was put in `group=write`, which changes the configuration;
+  onto Junos one from 5 to 14 was given `class operator`, which clears,
+  restarts and traces.  On the source the number gives no such right:
+  Cisco's guides have two levels by default, 1 and 15, and another holds
+  what a `privilege exec level ...` line moves to it, which is not
+  translated; Dell's say 2 to 14 of OS10 are not configured; and on EOS
+  the role decides.  Such an account is written with the role below an
+  administrator: `group=read`, `class read-only`.  RouterOS's `read`
+  changes no configuration, but MikroTik gives it more than looking: its
+  user can restart the router and see the passwords and keys of the
+  config (see its vendor page).  A user of the
+  RouterOS group `write` holds the group's rights, stays in it on
+  RouterOS and is given `class operator` on Junos, as before.  Onto OS10
+  such an account was `role netoperator priv-lvl <n>`, a level Dell's
+  User Guide does not have the switch take for that role; it is written
+  at `priv-lvl 1`, and a level a config of OS10 states as it stands.
+  ⚠️ Look at the accounts of a config translated onto RouterOS or Junos
+  before.  A new path, `/local-users/user/privilege-level/from-2-to-14`,
+  is in a job's validation result when the config has such an account:
+  `supported` on EOS and IOS-XE, which are written the number,
+  `unsupported` on FortiOS, VyOS and IOS-XE NETCONF, which leave the
+  account out, and `lossy` on the others.  IOS XR, Junos, RouterOS and
+  OPNsense wrote it at 1 and called the level `supported`.
+- **An OS10 `role netadmin` with no `priv-lvl` is read at 15**, the level
+  Dell's User Guide gives it, as `sysadmin` and `secadmin` were.  It was
+  read at 1, so an OS10 config came back with `role netadmin priv-lvl 1`.
+  Onto another platform it is an account below an administrator, with
+  the row that says so, as `secadmin` is.
 - **An interface's IPv6 is written where FortiOS keeps it, every address
   of it.**  FortiOS states an interface's IPv6 in the `config ipv6`
   table of its edit (Fortinet, "IPv6 quick start"), and the renderer
@@ -13670,7 +13700,9 @@ Each codec is searched in a process held to `--memory` megabytes, and
   own configs too: a custom RouterOS group is read as privilege 1 and
   written `read`, and RouterOS's `read` still holds the reboot policy.
   OS10 takes `netoperator` at `priv-lvl` 0 or 1 only, and an account
-  from 2 to 14 is written `role netoperator priv-lvl <n>`.  IOS XR's
+  from 2 to 14 is written `role netoperator priv-lvl <n>`.  (Mended
+  after 0.8.1: such an account of another platform is written at 1; see
+  `[Unreleased]`, Fixed.)  IOS XR's
   `operator` group may not exist on the newest Cisco 8000 releases.
   IOS-XE NETCONF writes no local users, and a job onto it with local
   users is `partial` and lists them (see "Fixed").

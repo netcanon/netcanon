@@ -463,9 +463,10 @@ can appear BEFORE `/interface vrrp` in the source.
   a static aggregate: translate a config with a LAG again.
 - **`/local-users/user/role`** — a local user's role is a name of the
   platform that defines it.  RouterOS writes `group=full` at privilege
-  15, `group=write` from 10 to 14 and `group=read` below 10, chosen
-  from the privilege level from any source, a RouterOS one included: a
-  custom group is read as privilege 1 and written `read`.  The
+  15 and `group=read` below it, chosen from the privilege level.  Only
+  a user a RouterOS config has in `group=write` is written there.  A
+  custom group is read as privilege 1 and written `read`, from a
+  RouterOS config too.  The
   `/user group` menu that defines such a group is not read,
   RouterOS to RouterOS included: it is a row of the banner, and the
   group has to be made again on the target.  One thing in it is read: a
@@ -474,6 +475,20 @@ can appear BEFORE `/interface vrrp` in the source.
   users privilege 1, since no output holds the narrower group.  A
   policy that only says how a user may log in (`!telnet`, `!web`) takes
   no right.
+  ⚠️ `read` changes no configuration, but it is more than looking.
+  RouterOS ships it with the policies `reboot`, `sensitive` and `sniff`
+  ([User](https://help.mikrotik.com/docs/spaces/ROS/pages/8978504/User)),
+  so its user can restart the router, see the passwords and keys of the
+  config, and capture traffic.  For an account that may only look, make
+  a group without them on the router (`/user group add`) and move the
+  user to it.
+- **`/local-users/user/privilege-level/from-2-to-14`** — an account of
+  another platform at a level between is written `group=read`.  Its
+  level gives it no right to change anything there, and MikroTik's
+  `write` changes the configuration.  ⚠️ Up to 0.8.1 such an account
+  was written `group=write` from level 10 (an IOS-XE or EOS `privilege
+  10` to `14`, an OS10 `priv-lvl` of the same): look at the users of a
+  config translated onto RouterOS before.
 - **Tunnels** — `/interface gre`, `/interface eoip`,
   `/interface ipip`.  A tunnel's two ends are read and written,
   `local-address=` and `remote-address=`, an IPv4 address each:

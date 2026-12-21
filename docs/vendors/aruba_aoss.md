@@ -513,6 +513,10 @@ Known limitations, still open:
   group.  That a rule takes rights from a group the switch ships is a
   reading: no page of HPE's was found that says what it does there.
   Re-check the rights of such a user on the target.
+- A local user in a group from `Level-2` to `Level-14` is read at that
+  level, and written on another platform with the rights below an
+  administrator, whatever the number.  What a config allows such a
+  group is not translated.
 
 ## A sub-interface is the VLAN of its tag
 
@@ -706,6 +710,8 @@ surface.
   platform that defines it.  AOS-S has two accounts, `manager` and
   `operator`, and chooses between them by the privilege level (15 is
   `manager`) from any source; a role the source names is not carried.
+  An account at a level from 2 to 14 is an `operator`, declared at
+  `/local-users/user/privilege-level/from-2-to-14`.
 - **An address on a port or a LAG** — AOS-S configures an address
   in a VLAN's context, on a loopback or on the OOBM port.  An
   address of a routed port or a routed LAG of another vendor is

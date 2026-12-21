@@ -63,6 +63,7 @@ from ..._radius_secrets import (
     radius_secret_is_migratable,
     unwrap_native_secret,
 )
+from ..._roles import ADMIN, may_operate
 from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
@@ -137,36 +138,23 @@ _CANONICAL_MODE_TO_ROUTEROS_BONDING = {
 }
 
 
-#: Canonical-privilege → RouterOS user-group threshold mapping.
-#: RouterOS ships three built-in groups (``read``, ``write``,
-#: ``full``).  Most source vendors use Cisco's 0-15 numeric scale —
-#: 15 = admin, 0-1 = read-only, with intermediate values mapping to
-#: operator roles (Junos super-user → 15, operator → 10, read-only
-#: → 1).  Mapping is threshold-based (``>=`` cutoffs) rather than
-#: an exact lookup so real captures with intermediate values resolve
-#: to a sane RouterOS group instead of the safe-default ``read``.
-#: Use :func:`_routeros_group_for_privilege` to resolve.
-_PRIVILEGE_FULL_THRESHOLD = 15
-_PRIVILEGE_WRITE_THRESHOLD = 10
+def _routeros_group(user: CanonicalLocalUser, source_vendor: str) -> str:
+    """The group RouterOS ships that *user* is written in.
 
+    ``full`` for an administrator and ``read`` for any other account.
+    ``write`` may change the configuration (MikroTik: every policy but
+    ``ftp`` and ``policy``), so it is only for a user a RouterOS config
+    has in it: another platform's level 10 gives no such right
+    (:mod:`netcanon.migration._roles`, "A level between").  Up to 0.8.1
+    an account of any platform from level 10 to 14 was put in ``write``.
 
-def _routeros_group_for_privilege(level: int) -> str:
-    """Map a canonical privilege level to a RouterOS user group.
-
-    Threshold rules (most-permissive cutoff wins):
-
-    * ``>= 15`` → ``full`` (admin / superuser).
-    * ``>= 10`` → ``write`` (operator / can-modify).
-    * ``< 10``  → ``read`` (read-only / safe default).
-
-    The ``read`` floor also covers the canonical default of ``1``
-    declared on :class:`CanonicalLocalUser`, which source codecs
-    leave untouched when they can't determine privilege from the
-    source config.
+    Args:
+        user: A local user of the tree.
+        source_vendor: The tree's ``source_vendor``.
     """
-    if level >= _PRIVILEGE_FULL_THRESHOLD:
+    if user.privilege_level >= ADMIN:
         return "full"
-    if level >= _PRIVILEGE_WRITE_THRESHOLD:
+    if may_operate(user, source_vendor):
         return "write"
     return "read"
 
@@ -1404,9 +1392,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     target_label="RouterOS",
                 ))
                 continue
-            # Map canonical privilege onto a RouterOS built-in
-            # group via threshold rules; safe default is ``read``.
-            group = _routeros_group_for_privilege(user.privilege_level)
+            group = _routeros_group(user, tree.source_vendor)
             # Password emit gating: RouterOS only accepts plaintext
             # (``mikrotik_routeros`` -> {plaintext} in the central
             # ``_user_secrets._TARGET_ACCEPTS`` policy).  Foreign

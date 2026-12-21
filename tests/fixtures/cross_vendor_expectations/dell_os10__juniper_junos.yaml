@@ -252,9 +252,8 @@ per_field_expectation:
     reason: >
       A local user's role is a name of the platform that defines it, and OS10
       and Junos are different platforms, so the role an OS10 `username` line
-      names is not carried.  Junos is given `class super-user` at privilege
-      15, `class operator` from 5 to 14 and `class read-only` below 5, chosen
-      from the privilege level.
+      names is not carried.  Junos is given `class super-user` at privilege 15
+      and `class read-only` below it, chosen from the privilege level.
     references: [os10-junos-surface]
 
   ntp_servers:

@@ -78,6 +78,7 @@ from ..._logins import (
     ALLOWED_FROM_SEVERAL,
     REMOTE_LOGIN_NOT_WRITTEN,
 )
+from ..._roles import level_between_not_kept
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import SEVERAL as CLIENTS_SEVERAL
@@ -368,16 +369,20 @@ class MikroTikRouterOSCodec(CodecBase):
                 ),
                 severity="warn",
             ),
+            level_between_not_kept(
+                "with `group=read` (a user of the RouterOS group `write` is "
+                "read at level 10, and keeps the group)"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(
                     "A local user's role is a name of the platform that defines"
-                    " it.  RouterOS writes `group=full` at privilege 15, "
-                    "`group=write` from 10 to 14 and `group=read` below 10, "
-                    "chosen from the privilege level from any source, a "
-                    "RouterOS one included: a custom group, or a shipped one "
-                    "the config takes a right from, is read as privilege 1 "
-                    "and written `read`."
+                    " it.  RouterOS writes `group=full` at privilege 15 and "
+                    "`group=read` below it, chosen from the privilege level.  "
+                    "Only a user a RouterOS config has in `group=write` is "
+                    "written there.  A custom group, or a shipped one the "
+                    "config takes a right from, is read as privilege 1 and "
+                    "written `read`, from a RouterOS config too."
                 ),
                 severity="warn",
             ),
