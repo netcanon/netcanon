@@ -373,7 +373,7 @@ def _check_group_banner_outputs() -> None:
 
 
 def test_no_target_writes_an_easy_vpn_groups_banner() -> None:
-    """Up to 0.8.1 an Easy VPN group's banner was read as lines of the
+    """Up to 0.8.2 an Easy VPN group's banner was read as lines of the
     config: its account, VLAN, interface, route and ACL were in the
     output of every target.  The OUTPUT of every public codec is read as
     text for each of its words, and with the target's own parser."""

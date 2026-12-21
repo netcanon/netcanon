@@ -8,7 +8,7 @@ page, not read from the codec.  A canonical protocol the switch has is
 written as its keyword and read back as the same protocol; one it has
 not (any SHA-2, AES-192, AES-256, 3DES) is a review line in place of the
 user, said in the job's warnings, and the job is ``partial``.  Up to
-0.8.1 every SHA-2 was written ``sha``, AES-192 and AES-256 ``aes``, and
+0.8.2 every SHA-2 was written ``sha``, AES-192 and AES-256 ``aes``, and
 3DES ``des``: a user keyed with another hash, which authenticates no
 manager, or encrypted with another cipher, in a job that said
 ``completed``.

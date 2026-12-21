@@ -6,7 +6,7 @@ it is sent as (``user``), an authentication key and a privacy key of its
 own -- each of which the commit requires, in exactly one of
 ``plaintext-password`` and ``encrypted-password`` -- and ``type``, whose
 default is ``inform``, ``port`` (162) and ``protocol`` (UDP).  Up to
-0.8.1 the parser read no ``v3 trap-target`` and gave no row for one:
+0.8.2 the parser read no ``v3 trap-target`` and gave no row for one:
 such a target was left out of every output with nothing said.
 
 The tree holds a host as an address, a user and a level, and the keys on

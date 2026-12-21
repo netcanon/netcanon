@@ -2,7 +2,7 @@
 
 ``set interfaces ge-0/0/1 apply-groups G`` gives ``ge-0/0/1`` what the
 group ``G`` holds under ``interfaces ge-0/0/1`` -- written out, or under
-a pattern that matches the word (``interfaces <*>``).  Up to 0.8.1 the
+a pattern that matches the word (``interfaces <*>``).  Up to 0.8.2 the
 statement was a row and the group gave nothing.
 
 Juniper, on applying groups: "Groups listed in nested apply-groups

@@ -948,7 +948,7 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
     does not take.
 
     A ``track`` line whose object a VRRP group tracks is taken
-    (:func:`_object_lines_a_group_tracks`); up to 0.8.1 it had a row
+    (:func:`_object_lines_a_group_tracks`); up to 0.8.2 it had a row
     in every case.
 
     Args:
@@ -1912,7 +1912,7 @@ def _bind_virtual_router_addresses(
     (``virtual_gateway_address``) of the interface's own address
     whose subnet holds it -- the shape a Junos ``virtual-gateway-
     address`` is read into.  A value with a length must match the
-    address's.  Up to 0.8.1 no such line was read and nothing said
+    address's.  Up to 0.8.2 no such line was read and nothing said
     so: the gateway was in no output, EOS included.
 
     Args:
@@ -1963,7 +1963,7 @@ def _read_tunnel_end(
     same end replaces an earlier one, as on the switch.  Any other form
     (a host name, a word that is not an address) is not read, and is
     said in a row (:func:`_unread_end_rows`), never left out in
-    silence.  Up to 0.8.1 neither line was read, and a tunnel came out
+    silence.  Up to 0.8.2 neither line was read, and a tunnel came out
     with no ends in a job that said ``completed``.
 
     Args:
@@ -2050,7 +2050,7 @@ class _VrrpSaid:
         A group has one primary address, and a later ``vrrp <id>
         ipv4`` line replaces it (Arista, "vrrp ipv4": "subsequent vrrp
         ipv4 commands reassign the virtual router's primary IP
-        address").  Up to 0.8.1 both were held, and a ``secondary``
+        address").  Up to 0.8.2 both were held, and a ``secondary``
         line was read by nothing.
         """
         if secondary:
@@ -2148,7 +2148,7 @@ def _tracked_objects_resolved(
     group tracks is no statement left out
     (:func:`_object_lines_a_group_tracks`): the object is not written as
     an object.  A decrement of 1 through 255 is held for the interface
-    (``track_decrements``); another is said in a row.  Up to 0.8.1 no
+    (``track_decrements``); another is said in a row.  Up to 0.8.2 no
     ``tracked-object`` line was read, nor a decrement, and nothing said
     so.
 
@@ -2372,7 +2372,7 @@ def _apply_iface_subcommand(  # noqa: C901
             # Configuration", ``ip address virtual``) gives it to the
             # VLAN interface as its primary IPv4 address and as its
             # virtual one.  So it is held as an NX-OS anycast gateway
-            # is, ``ip == virtual_gateway_address``.  Up to 0.8.1 the
+            # is, ``ip == virtual_gateway_address``.  Up to 0.8.2 the
             # record had no address of its own, and a target with no
             # form for the gateway wrote ``ip address /24``.
             iface.ipv4_addresses.append(CanonicalIPv4Address(
@@ -2391,7 +2391,7 @@ def _apply_iface_subcommand(  # noqa: C901
         if addr.lower() == "dhcp":
             # ``ip address dhcp``: the interface takes its address
             # from a DHCP server (Arista's AVD writes it as the
-            # interface's ``ip address`` line).  Up to 0.8.1 it was
+            # interface's ``ip address`` line).  Up to 0.8.2 it was
             # not read, and the interface came out with no address in
             # a job that said nothing.
             iface.dhcp_client = True
@@ -2448,7 +2448,7 @@ def _apply_iface_subcommand(  # noqa: C901
         # address dhcp`` and ``ipv6 address auto-config`` populate
         # ``dhcp_client_v6`` rather than ``ipv6_addresses``.
         # ``autoconfig`` is IOS-XE's spelling, which this codec wrote up
-        # to 0.8.1.
+        # to 0.8.2.
         head = tokens[0].lower()
         if head == "dhcp":
             iface.dhcp_client_v6 = "dhcp6"
@@ -2494,7 +2494,7 @@ def _apply_iface_subcommand(  # noqa: C901
     # words (:data:`_TUNNEL_MODES`): the one-word forms read before.
     # Any other -- more words (``gre multipoint``), or ``ipv6ip``
     # (IPv6 over IPv4, which is not ``ipip`` and was read as it up to
-    # 0.8.1) -- leaves the tunnel with no kind and is said in a row.
+    # 0.8.2) -- leaves the tunnel with no kind and is said in a row.
     # What EOS takes for a tunnel that states no mode line is not
     # established (no Arista page was read that says), so such a
     # tunnel keeps no kind.
@@ -2556,7 +2556,7 @@ def _apply_iface_subcommand(  # noqa: C901
         # what the port carries WHEN it is a trunk, not that it is one:
         # EOS keeps it on an access port without acting on it, and
         # prints it ahead of ``switchport mode trunk``.  Read as a
-        # trunk (up to 0.8.1), an access port in VLAN 10 that kept a
+        # trunk (up to 0.8.2), an access port in VLAN 10 that kept a
         # trunk line was a trunk on every target, and its VLAN was
         # gone.  The mode is the mode line's, and the access VLAN stays.
         tail = line.split(None, 4)[-1]
@@ -2600,7 +2600,7 @@ def _apply_iface_subcommand(  # noqa: C901
         # An access VLAN an earlier ``switchport access vlan`` line set
         # stays: EOS keeps the line and does not act on it while the
         # port is a trunk, and prints it ahead of the mode line.  The
-        # renderer writes it back (``kept_access_line``).  Up to 0.8.1
+        # renderer writes it back (``kept_access_line``).  Up to 0.8.2
         # it was cleared here, and lost.
         return
     if line == "switchport mode access":
@@ -2625,7 +2625,7 @@ def _apply_iface_subcommand(  # noqa: C901
                 trunks.mode_line(iface.name, held)
             return
         # A mode the tree does not hold (``tap``, ``tool``): not read,
-        # as up to 0.8.1, and now said in a row.
+        # as up to 0.8.2, and now said in a row.
         if modes is not None:
             modes.not_held(iface.name, stated)
         return
@@ -2818,7 +2818,7 @@ def _apply_iface_subcommand(  # noqa: C901
             return
         # Any other ``vrrp <gid> ...`` sub-command (``shutdown``, a
         # version, a delay, a key the switch has coded) is not
-        # translated, and a row names its group.  Up to 0.8.1 such a
+        # translated, and a row names its group.  Up to 0.8.2 such a
         # line was eaten here, and nothing said so: a group that was
         # shut down came out as a group that runs.
         states_a_key = words[0] == "vrrp" and "authentication" in words[2:4]

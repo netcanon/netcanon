@@ -242,7 +242,7 @@ class TestAristaEosDhcpV6:
     @pytest.mark.parametrize("word", ["auto-config", "autoconfig"])
     def test_parse_autoconfig(self, word):
         """Arista's spelling, and IOS-XE's, which this codec wrote up
-        to 0.8.1."""
+        to 0.8.2."""
         raw = (
             "interface Ethernet1\n"
             f"   ipv6 address {word}\n"

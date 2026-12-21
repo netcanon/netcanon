@@ -1049,7 +1049,7 @@ def _parse_snmp(
     whether the SNMP daemon will run", Netgate, pfSense documentation,
     SNMP; a flag of its presence, as a ``<dhcpd>`` zone's is).  The
     example configs of OPNsense's own CARP guide hold the community
-    ``public`` and no ``<enable>``: read as in force, up to 0.8.1, they
+    ``public`` and no ``<enable>``: read as in force, up to 0.8.2, they
     opened every target to anyone who sends that word.
 
     Args:
@@ -1481,7 +1481,7 @@ def _parse_interface_zone_canonical(el: ET.Element) -> CanonicalInterface | None
     round-trip survives ``_zone_tag_for``'s lossy sanitisation).  Fall
     back to the element tag for legacy XML that lacks ``<if>``.  The
     element tag is the zone's key (``zone_key``), which the renderer
-    writes the zone under again: up to 0.8.1 it was kept nowhere, and
+    writes the zone under again: up to 0.8.2 it was kept nowhere, and
     an OPNsense config written as OPNsense had ``<wan>`` as ``<igb0>``.
 
     Empty-zone-stub rule was previously: if ``<if>`` was missing AND

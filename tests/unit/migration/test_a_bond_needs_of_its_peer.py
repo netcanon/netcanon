@@ -527,7 +527,7 @@ _SWITCHES = sorted(t for t in _TARGETS if t not in HOSTS and t not in WRITES_NO_
 #: of its own, and that ends in no digit, sent with no entry: the job
 #: is ``partial`` and lists the name.  Its members are written into an
 #: aggregate on some targets and into none on others (EOS and OS10).
-#: ``red1`` was such a name up to 0.8.1; a LAG of the tree whose name
+#: ``red1`` was such a name up to 0.8.2; a LAG of the tree whose name
 #: ends in digits is now the LAG of that number on every target
 #: (``a_lag_by_its_number``), which is :data:`_NUMBERED_NAME`.
 _UNREAD_NAME = _fortigate("redundant").replace('"bond1"', '"red"')

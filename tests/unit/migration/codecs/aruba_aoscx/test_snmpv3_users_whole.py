@@ -11,7 +11,7 @@ change that setting, so:
 
 * a user with no authentication is a review line in place of the user;
 * so is a user that has a protocol and not its key, or a privacy key and
-  no privacy protocol -- up to 0.8.1 the first was written with an empty
+  no privacy protocol -- up to 0.8.2 the first was written with an empty
   slot after ``auth-pass plaintext`` or ``priv-pass plaintext``, and the
   second with no privacy at all;
 * a user with no privacy is written as the source holds it, under a
@@ -20,7 +20,7 @@ change that setting, so:
   line (there is nothing to carry), and stays one.
 
 Each is said in the job's warnings and the job is ``partial``.  Up to
-0.8.1 a user with no authentication was left out with no line, in a job
+0.8.2 a user with no authentication was left out with no line, in a job
 that said ``completed``.  What each shape comes to is typed below by
 hand, and each job is read from the output's text and from the output
 parsed again, never from the renderer's own helpers.

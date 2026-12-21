@@ -481,7 +481,7 @@ per_field_expectation:
       comment naming the address, one for each community left out.  VyOS
       refuses a trap target with no community at commit, so a host with
       none would be such a comment too; no community is invented.  Both matrices declare `/snmp/trap-host`
-      supported.  Up to 0.8.1 no trap target was written onto VyOS at all.
+      supported.  Up to 0.8.2 no trap target was written onto VyOS at all.
       Re-enter each commented host on the target with the community it
       should be sent.
       A host the source sends v1/v2c informs is a review line on VyOS,

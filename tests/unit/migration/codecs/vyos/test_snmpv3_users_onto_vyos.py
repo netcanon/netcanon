@@ -6,7 +6,7 @@ VyOS sets a v3 user's keys with ``auth plaintext-password`` and
 its own engine ID and writes it back as ``encrypted-password`` (VyOS
 documentation, ``service snmp``; vyos-1x ``service_snmp.py``).  So a
 passphrase from any source has a portable form there, and a key another
-device localised or encrypted has none.  Up to 0.8.1 every user from
+device localised or encrypted has none.  Up to 0.8.2 every user from
 another vendor was refused, a passphrase included.
 
 VyOS's validator refuses a user with no group, no authentication password
@@ -15,7 +15,7 @@ the current one), the documentation asks for a plaintext password of at
 least 8 characters, and ``auth type`` is md5 or sha and ``privacy type``
 des or aes (AES-128).  Each such user is a review line in place of the
 user -- written, it would fail the whole commit -- said in the job's
-warnings, and the job is ``partial``.  Up to 0.8.1 a user with no
+warnings, and the job is ``partial``.  Up to 0.8.2 a user with no
 authentication was left out with no line, one with no privacy written
 without it, every SHA-2 written ``sha``, AES-192/256 ``aes`` and 3DES
 ``des``, in jobs that said ``completed``.

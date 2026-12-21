@@ -256,7 +256,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif lines:
             # No handler reads this menu: a row says so
             # (:func:`.._tier3_detection.unread_menu_rows`).  Up to
-            # 0.8.1 it was in no output and no row.
+            # 0.8.2 it was in no output and no row.
             unread.append(section)
             if section == "/user group":
                 group_lines.extend(lines)
@@ -502,7 +502,7 @@ def _group_by_section(raw: str) -> _Menus:
     changing the current level" ("Command Line Interface"), and
     ``export terse`` prints every line so ("full commands on separate
     lines, each including the corresponding menu path",
-    "Configuration Management").  Up to 0.8.1 such a line was read as
+    "Configuration Management").  Up to 0.8.2 such a line was read as
     a line of the menu above it, or not at all before the first menu,
     so an export's hostname and users written that way were in no
     output.  Each command is given to its menu without the path, as
@@ -1281,7 +1281,7 @@ def _parse_interface_bonding(
     and each is read with how it spreads its traffic (``balancing``):
     balance-rr (and no ``mode``) round-robin, broadcast broadcast,
     balance-tlb and balance-alb transmit- and adaptive-load-balance,
-    the rest hash.  Up to 0.8.1 the second half was not read, and
+    the rest hash.  Up to 0.8.2 the second half was not read, and
     balance-rr came back balance-xor.
 
     Which headers a bond hashes on (``transmit-hash-policy``) the
@@ -1374,7 +1374,7 @@ def _parse_interface_tunnel(
     EoIP and IPIP pages type both as an IP address).  The unspecified
     address (GRE's default ``local-address=0.0.0.0``, and the
     placeholder this codec writes for a tunnel with no destination)
-    states no end.  Up to 0.8.1 neither end was read.
+    states no end.  Up to 0.8.2 neither end was read.
 
     Any other key of the line (EoIP's ``tunnel-id``, ``ipsec-secret``,
     ``keepalive`` and the rest), and an end that is not an address, is
@@ -1472,12 +1472,12 @@ def _parse_interface_vrrp(
       and a row says so (:func:`_vrrp_held_disabled`).  It stays in
       the scratch, marked, so that the address pass still routes its
       addresses here rather than onto an interface of its name.  Up
-      to 0.8.1 the flag was not read, and a disabled instance came
+      to 0.8.2 the flag was not read, and a disabled instance came
       out running on every target.
     * ``on-master`` / ``on-backup`` / ``on-fail`` — scripts the router
       runs as the instance changes state.  The tree has no form for
       them; their keys are kept so that a row names them
-      (:func:`_vrrp_script_rows`), never their text.  Up to 0.8.1
+      (:func:`_vrrp_script_rows`), never their text.  Up to 0.8.2
       they were dropped and nothing said so.
     """
     for line in ticked(lines):
@@ -1736,7 +1736,7 @@ def _parse_ip_address(
         held_disabled: Where an address of ``disabled=yes`` is put,
             as :func:`left_out_rows` takes it (``ip address <X/Y>``),
             and nowhere else: the router holds it and no interface
-            answers on it.  Up to 0.8.1 the flag was not read, and
+            answers on it.  Up to 0.8.2 the flag was not read, and
             such an address came out live on every target.
     """
     for line in ticked(lines):
@@ -1894,7 +1894,7 @@ class _TrapHosts:
     user at its level; otherwise -- a record of ``security=none``, or
     none of that name -- the hosts are not read, and a row counts them
     (never naming the record).  ``trap-community`` is ``public`` where
-    no line states it, the router's default.  Up to 0.8.1 every host
+    no line states it, the router's default.  Up to 0.8.2 every host
     under ``trap-version=3`` was the row; read as v2c hosts before
     that, they were sent the tree's first community on every target, a
     string the receiver was never given.
@@ -2850,7 +2850,7 @@ def _parse_snmp_community(
     is read, and a row counts them.
 
     An SNMPv3 user that is ``disabled`` is not in force either: it is
-    not read, and the caller's row counts it.  Up to 0.8.1 it was read
+    not read, and the caller's row counts it.  Up to 0.8.2 it was read
     as a user in force.
 
     Returns:
@@ -2993,7 +2993,7 @@ _SILENT = "blackhole"
 #: other such word is a flag the parser does not read, and the route is
 #: left out and said (:class:`_RoutesLeftOut`).  RouterOS 7 has no
 #: ``type=``; a bare ``unreachable`` or ``prohibit`` is not a form
-#: MikroTik's manual gives for it, and up to 0.8.1 such a line was a
+#: MikroTik's manual gives for it, and up to 0.8.2 such a line was a
 #: route with no next hop and no row.
 _ROUTE_WORDS = frozenset({"add", _SILENT})
 

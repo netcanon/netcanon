@@ -198,7 +198,7 @@ symmetric gap in the pair:
 
 `/system/timezone` · `/system/syslog-server` ·
 `/interfaces/interface/vrrp-groups/group` (and all seven sub-paths; the source's
-half up to 0.8.1, as the NETCONF codec reads VRRP now) ·
+half up to 0.8.2, as the NETCONF codec reads VRRP now) ·
 `/vlans/vlan/id` · `/dhcp-servers/pool` ·
 `/radius-servers/server/{host,key}` · `/anycast-gateway-mac`
 

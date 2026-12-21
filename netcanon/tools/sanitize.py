@@ -1038,7 +1038,7 @@ def sanitize_intent(  # noqa: C901
     # A VLAN's EVPN instance keeps the name its VLAN has now, or the one
     # made of the VLAN's id alone: a renderer finds the VLAN by it, and
     # given a VRF's placeholder the ``vlan <id>`` block of an EOS
-    # ``router bgp`` was not in the output (up to 0.8.1).
+    # ``router bgp`` was not in the output (up to 0.8.2).
     of_a_vlan = {
         id(ri): table.redact_vlan_name(ri.name) if ri.name in vlan_names else ri.name
         for _, ri in evpn_instances
@@ -1105,7 +1105,7 @@ def sanitize_intent(  # noqa: C901
         # The VTEP's own address (AOS-CX ``source ip``, VyOS
         # ``source-address``), from the table the interface addresses
         # use, so that it stays the address of the loopback that holds
-        # it.  Up to 0.8.1 it sat in ``source_interface``, which no
+        # it.  Up to 0.8.2 it sat in ``source_interface``, which no
         # pass redacts, and a public one was written out as it was.
         if vni.source_address:
             new_src = table.redact_ip_string(vni.source_address)

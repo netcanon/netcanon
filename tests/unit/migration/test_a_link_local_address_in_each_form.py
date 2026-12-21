@@ -4,7 +4,7 @@ A global IPv6 address is ``ipv6 address <address>/<length>`` on every
 CLI here.  A link-local one is not: NX-OS has a line of its own for it
 (``ipv6 link-local``), IOS XR and AOS-S take no prefix length and want
 the word ``link-local`` after the address, AOS-CX wants the word ahead
-of it, and OS10 has the length and the word.  Up to 0.8.1 the first
+of it, and OS10 has the length and the word.  Up to 0.8.2 the first
 four were written ``ipv6 address fe80::1/64`` (AOS-S with the word
 after the length), which none of their references has, and none of
 those parsers read its own platform's line.  Nothing said so: each

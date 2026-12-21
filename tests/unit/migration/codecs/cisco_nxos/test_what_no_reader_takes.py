@@ -769,7 +769,7 @@ def test_the_check_fails_for_a_reader_of_hostname_alone(
 
 def test_a_v3_user_of_a_hyphenated_sha_2_is_read() -> None:
     """A user line of each hyphenated SHA-2 is read, by the parser and
-    by the model typed here, and so is no row.  Up to 0.8.1 the parser
+    by the model typed here, and so is no row.  Up to 0.8.2 the parser
     matched no such line, and the user was lost."""
     text = "".join(
         f"snmp-server user fakeUser{size} fakeGroup auth sha-{size} "

@@ -684,6 +684,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **A fault said to last "up to 0.8.1" now says "up to 0.8.2"**, in
+  the documents, the notes of the pairs, the code comments and the
+  entries above.  0.8.2 carries one change, the account fix, so it
+  has every other fault those sentences describe; read as they were,
+  they told someone on 0.8.2 that it was mended.  The sentences about
+  accounts, which 0.8.2 did mend, still say 0.8.1, and so does a
+  measurement taken at 0.8.1.  The entries under 0.8.2 and earlier
+  are as they were released; a note added to one of them since, that
+  a fault was "mended after 0.8.1", now says 0.8.2, but for the note
+  on an account at a level from 2 to 14, which 0.8.2 did mend.
+
 - **The demo bundle pins product v0.8.2**, the release that writes an
   account the source limits with the rights it has (see `SECURITY.md`,
   "Accounts translated by 0.8.1 or earlier").  It pinned v0.8.1.
@@ -1015,7 +1026,7 @@ timestamp if your timezone matters for an audit.
   The `cross_mesh` marker's 30-second bound, which nothing timed, is
   gone from its description.
 
-- **OPNsense writes static routes.**  Up to 0.8.1 the OPNsense
+- **OPNsense writes static routes.**  Up to 0.8.2 the OPNsense
   renderer wrote no route, and every route of a migration into
   OPNsense was declared unsupported: the firewall came up with its
   addresses and no default route.  A route is now written as OPNsense
@@ -1034,7 +1045,7 @@ timestamp if your timezone matters for an audit.
   Each such route is a comment line of the output, so under the
   `small` limits (the public demo's) a request whose OPNsense output
   says tens of thousands of them can pass the limit on rendered text,
-  and it is refused in words where up to 0.8.1 it translated with every
+  and it is refused in words where up to 0.8.2 it translated with every
   route listed as lost: 50,000 RouterOS routes out of interfaces answer
   `refused: writing the config for opnsense makes 8,329,058 characters
   of rendered config; the limit is 8,000,000.`  A server under
@@ -1044,7 +1055,7 @@ timestamp if your timezone matters for an audit.
   peak of the largest request `small` admits.  The text is the same,
   held to what the DOM wrote on every committed input.
 
-- **IOS XR reads and writes SNMP.**  Up to 0.8.1 the codec neither
+- **IOS XR reads and writes SNMP.**  Up to 0.8.2 the codec neither
   read nor wrote it: an IOS XR config's communities, location, contact
   and trap hosts were in no output, and an IOS XR output had none of
   the source's, as the matrix said.  Now a community (`RO`, the
@@ -1068,7 +1079,7 @@ timestamp if your timezone matters for an audit.
   text by a reader of its own, and is handed the parser with each rule
   taken out.
 
-- **IOS-XE over NETCONF reads and writes SNMP.**  Up to 0.8.1 the
+- **IOS-XE over NETCONF reads and writes SNMP.**  Up to 0.8.2 the
   NETCONF codec (`cisco_iosxe`) neither read nor wrote it: a
   document's communities, location, contact and trap hosts were in no
   output, and onto `cisco_iosxe` a source's were dropped, as the matrix
@@ -1091,7 +1102,7 @@ timestamp if your timezone matters for an audit.
   `community-config` or `host-config`).  The output is now the
   `<config>` element an `<edit-config>` carries, holding the OpenConfig
   `<interfaces>` and, where there is SNMP, the native `<native>`; up to
-  0.8.1 it was a bare `<interfaces>`.  Guarded by
+  0.8.2 it was a bare `<interfaces>`.  Guarded by
   `tests/unit/migration/codecs/cisco_iosxe/test_snmp.py`, which types
   each form by hand with what it states, sends a document of every form
   onto every public codec and looks for what is left out, and for the
@@ -1314,7 +1325,7 @@ timestamp if your timezone matters for an audit.
   fe80::1`), IOS XR and AOS-S with the word `link-local` and no prefix
   length, AOS-CX with the word ahead of the address (`ipv6 address
   link-local fe80::1/64`), OS10 with the length and then the word.  Up
-  to 0.8.1 NX-OS, IOS XR, AOS-CX and OS10 were written `ipv6 address
+  to 0.8.2 NX-OS, IOS XR, AOS-CX and OS10 were written `ipv6 address
   fe80::1/64`, the form of a global address, and AOS-S the word after a
   length, in jobs that said nothing of it; and the NX-OS, IOS XR,
   AOS-CX and AOS-S parsers did not read their own platform's line, so
@@ -1334,7 +1345,7 @@ timestamp if your timezone matters for an audit.
 - **Arista is written an IPv6 address the network gives in Arista's
   words.**  Arista's manual has `ipv6 address auto-config` for an
   address made from router advertisements, and no DHCPv6 client.  Up to
-  0.8.1 the two were written as IOS-XE has them, `ipv6 address
+  0.8.2 the two were written as IOS-XE has them, `ipv6 address
   autoconfig` and `ipv6 address dhcp`, in a job that said nothing of
   it, and an EOS config's own `auto-config` was not read.  The first is
   now written and read as Arista spells it.  An interface that asks a
@@ -1346,7 +1357,7 @@ timestamp if your timezone matters for an audit.
   IPv6 address by DHCPv6 or router advertisement.
 - **Junos is written no description for a VRRP group.**  Juniper's
   syntax of a `vrrp-group` has none: not on the statement's own page
-  and not on the pages for configuring one.  Up to 0.8.1 the
+  and not on the pages for configuring one.  Up to 0.8.2 the
   description of an Arista or IOS-XE group was written there as
   `vrrp-group 10 description "..."`, in a job that said nothing of it.
   The group is now written without it, and the matrix declares
@@ -1605,7 +1616,7 @@ timestamp if your timezone matters for an audit.
   way.  Each block is a record of its own now, found by its VLAN's id;
   it is called after its VLAN where nothing else has that name, and
   `VLAN<id>` where a VRF or another VLAN does.  In a config with such a
-  pair, look for its VRFs in an output of 0.8.1 or earlier, or
+  pair, look for its VRFs in an output of 0.8.2 or earlier, or
   translate it again.  The instance also goes with its VLAN now where a
   VLAN map gives the VLAN another id (it was written for the old one)
   or drops it, which the job says; the sanitiser, which left such
@@ -1687,7 +1698,7 @@ timestamp if your timezone matters for an audit.
   of a VLAN with a VNI is a gateway on every target, where it was a
   plain address and nothing said so; any other is one row, which names
   a few units and no MAC.  The VNI is found in any order of the lines:
-  up to 0.8.1 a `vxlan vni` stated ahead of its VLAN's `vlan-id` was in
+  up to 0.8.2 a `vxlan vni` stated ahead of its VLAN's `vlan-id` was in
   no output, and nothing said so.
 - **A Junos anycast gateway reaches the VLAN interface of EOS, AOS-CX,
   NX-OS and IOS-XE.**  The Junos parser puts the address of an `irb`
@@ -2435,7 +2446,7 @@ timestamp if your timezone matters for an audit.
   0xffffffff RFC 2131 reserves for a lease that does not end.  The
   number is still written, the closest form there is, and a
   `review:` comment in the zone and a warning of the job now say
-  what dhcpd makes of it.  Up to 0.8.1 the output said nothing.
+  what dhcpd makes of it.  Up to 0.8.2 the output said nothing.
 
 - **A new demo host clones the repository from GitLab.com.**  The
   demo host's first boot (`deploy/cloud-init.yaml`) clones the
@@ -2860,7 +2871,7 @@ timestamp if your timezone matters for an audit.
 - **A Q-in-Q port and a port that negotiates keep their mode.**  The
   tree now holds `switchport mode dot1q-tunnel` from IOS-XE, NX-OS
   and EOS, and `dynamic auto` and `dynamic desirable` from IOS-XE,
-  whole.  Up to 0.8.1 a Q-in-Q port lost its outer VLAN on most
+  whole.  Up to 0.8.2 a Q-in-Q port lost its outer VLAN on most
   targets, NX-OS itself among them, and an IOS-XE port that
   negotiates came back from IOS-XE in no mode, in jobs that said
   `completed`.  A target that has the mode writes it: a Q-in-Q port
@@ -2918,7 +2929,7 @@ timestamp if your timezone matters for an audit.
   enables SNMP on no VRF until `snmp-server vrf <name>` names one (HPE,
   AOS-CX SNMP/MIB Guide of 10.13, "Configuring SNMP", and the AOS-CX
   10.01 command reference, `snmp-server vrf`, as their text is
-  indexed).  Up to 0.8.1 the parser passed those lines over and the
+  indexed).  Up to 0.8.2 the parser passed those lines over and the
   renderer wrote none: a switch that answered no one came out on every
   target as one that answers, in a job that said `completed`, and every
   AOS-CX output answered no one.  Now the communities, SNMPv3 users and
@@ -3052,7 +3063,7 @@ timestamp if your timezone matters for an audit.
   no space between the word and the id (every VLAN interface of the
   running-configs in HPE's validated reference design for AOS-CX
   VRRP, ERPS and DCI), where later releases print `interface vlan
-  101`.  Up to 0.8.1 the parser read only the second as a VLAN
+  101`.  Up to 0.8.2 the parser read only the second as a VLAN
   interface: the first was no kind of interface, so it was down by
   the parser's default and was written `shutdown` onto every target,
   under the name `vlan101`; the job was `partial` for the name and
@@ -3066,7 +3077,7 @@ timestamp if your timezone matters for an audit.
 - **An IOS-XE VRRPv3 group's block is read, every line of it.**
   Under `fhrp version vrrp v3` a group is a block: `vrrp <id>
   address-family ipv4|ipv6`, the group's statements indented under
-  it, to `exit-vrrp`.  Up to 0.8.1 the parser read the header and not
+  it, to `exit-vrrp`.  Up to 0.8.2 the parser read the header and not
   the block: each group came out with no address, and the block's
   `description` and `shutdown` were read as the interface's, so the
   interface's description was replaced and the interface was down
@@ -3103,7 +3114,7 @@ timestamp if your timezone matters for an audit.
 
 - **A Junos or VyOS set-form line whose quoted value does not close
   on it is refused in words.**  Both parsers read the set form a
-  statement a line.  Up to 0.8.1 a line that opened a quote and did
+  statement a line.  Up to 0.8.2 a line that opened a quote and did
   not close it was read as far as it went, and the lines after it
   were read as statements of their own: text of the value shaped
   like a statement (an account with super-user rights, say) was
@@ -3120,7 +3131,7 @@ timestamp if your timezone matters for an audit.
 - **An AOS-S VRRP group says what it states and the tree does not
   hold, and a disabled one is left out.**  The AOS-S parser reads a
   `vrrp vrid` group's virtual address, priority, `owner` / `backup`,
-  preemption and plaintext authentication.  Up to 0.8.1 every other
+  preemption and plaintext authentication.  Up to 0.8.2 every other
   line of the group (an advertisement interval, a preempt delay, a
   tracked port, another kind of authentication) was skipped with
   nothing said, and a group whose body ended `disable` was translated
@@ -3139,7 +3150,7 @@ timestamp if your timezone matters for an audit.
   priority-cost <n>` under a Junos `vrrp-group` or
   `vrrp-inet6-group`; `vrrp <id> track <name> decrement <n>` or `vrrp
   <id> tracked-object <object> decrement <n>` on EOS), and the amount
-  can decide which router is master.  Up to 0.8.1 the tree held which
+  can decide which router is master.  Up to 0.8.2 the tree held which
   interface a group tracks and not by how much: the IOS-XE CLI and
   Junos parsers dropped the amount with nothing said, and every target
   wrote the tracking with its own default.  The tree now holds each
@@ -3162,7 +3173,7 @@ timestamp if your timezone matters for an audit.
   target's matrix lists the decrement as not written.
 
 - **IOS-XE over NETCONF says what it does not read, and a
-  sub-interface is an interface of its own.**  Up to 0.8.1 the NETCONF
+  sub-interface is an interface of its own.**  Up to 0.8.2 the NETCONF
   parser (`cisco_iosxe`) said nothing of what a document stated and it
   did not read: a switchport (`<ethernet><switched-vlan>`), a LAG
   member's `aggregate-id`, a VLAN interface's `<routed-vlan>`
@@ -3190,7 +3201,7 @@ timestamp if your timezone matters for an audit.
   addresses.
 
 - **IOS-XE over NETCONF writes a sub-interface under its port, with
-  its tag, and carries an interface's MTU.**  Up to 0.8.1 the NETCONF
+  its tag, and carries an interface's MTU.**  Up to 0.8.2 the NETCONF
   renderer (`cisco_iosxe`) wrote a routed sub-interface from any source
   (`GigabitEthernet2.10`, a Junos `unit 10`) as a top-level
   `<interface>` of that name, which no IOS-XE device has, with no
@@ -3571,7 +3582,7 @@ timestamp if your timezone matters for an audit.
   `completed`.  Each form is read now, a line with no mode as a static
   member, and is written back with its mode stated.
 
-- **The IOS-XE NETCONF codec reads and writes VRRP.**  Up to 0.8.1 it
+- **The IOS-XE NETCONF codec reads and writes VRRP.**  Up to 0.8.2 it
   read no VRRP group and wrote none: a NETCONF document's groups were
   in no output, and onto `cisco_iosxe` every source's were dropped
   (`unsupported`, the job `partial`).  A group is now read from each
@@ -3719,7 +3730,7 @@ timestamp if your timezone matters for an audit.
   states -- from any source -- is written as a `vxlan` device of its
   own under a `review:` comment line that says the VLAN is not
   written: the codec writes for VyOS 1.3 as well, which has no form
-  for it, and up to 0.8.1 nothing in the output said so.
+  for it, and up to 0.8.2 nothing in the output said so.
 - **A VNI is written with a VLAN only where the source states one, and
   said otherwise.**  VyOS binds a VNI to a bridge and states no VLAN
   for it; its parser gives the VNI an id derived from the VNI (VNI
@@ -4099,7 +4110,7 @@ timestamp if your timezone matters for an audit.
   its inner tag on the device of its port and outer tag, which states
   `802.1q`; where the output has no device of that tag on the port, one
   is written, `<port>_vlan<outer>`, under a comment that says so.  Up
-  to 0.8.1 it wrote such a unit as a device of its outer tag alone (the
+  to 0.8.2 it wrote such a unit as a device of its outer tag alone (the
   entry above).  The OPNsense matrix declares
   `/interfaces/interface/dot1q-inner-vlan` supported.  Guarded by
   `tests/unit/migration/codecs/opnsense/test_a_vlan_on_a_vlan_is_two_tags.py`,
@@ -4134,7 +4145,7 @@ timestamp if your timezone matters for an audit.
   whose name gives no port, where the output has no port to put it on,
   is left out under a comment line that asks for a check, since as a
   VLAN interface of its inner tag alone it would read back as that
-  VLAN's interface.  Up to 0.8.1 the renderer wrote such a unit as a
+  VLAN's interface.  Up to 0.8.2 the renderer wrote such a unit as a
   VLAN interface of its outer tag alone (the entry before the last).
   The FortiOS matrix declares `/interfaces/interface/dot1q-inner-vlan`
   supported.  Guarded by
@@ -4165,7 +4176,7 @@ timestamp if your timezone matters for an audit.
   The tree holds a route that drops what it matches and answers
   nothing as a route to `Null0` with no gateway: what IOS-XE, NX-OS,
   EOS and IOS XR print, and what AOS-S and VyOS read their
-  `blackhole` into.  Up to 0.8.1 AOS-CX and OS10 wrote it `ip route
+  `blackhole` into.  Up to 0.8.2 AOS-CX and OS10 wrote it `ip route
   ... Null0`, FortiOS `set device "Null0"` and RouterOS
   `gateway=Null0` -- a route out of an interface none of them has --
   in jobs that said `completed`; Junos left it out; and the parsers of
@@ -4195,7 +4206,7 @@ timestamp if your timezone matters for an audit.
   text, by a reader of its own for each grammar, and with the
   target's parser, and hands each reader the defect it is for.  And
   `Null0` in such a route is no name for the port translator: up to
-  0.8.1 every job with one warned that it had left `Null0` as it
+  0.8.2 every job with one warned that it had left `Null0` as it
   was, listed it among the config's names (`source_other_names`, and
   a row of the rename dialog), and took an entry for it in the port
   map, which gave the route an interface so that it no longer
@@ -4211,7 +4222,7 @@ timestamp if your timezone matters for an audit.
   written so.**  Dell gives the next hop of `ip route` as an address,
   `interface` and the interface's type and number, or both, the
   address first, then the route's preference (OS10 User Guide,
-  "Configure static routing").  Up to 0.8.1 the parser kept the
+  "Configure static routing").  Up to 0.8.2 the parser kept the
   keyword in the route's interface and took the type's number for the
   distance: `ip route <prefix> interface vlan 12` was a route out of
   an interface called `interface vlan` at distance 12, and with an
@@ -4238,7 +4249,7 @@ timestamp if your timezone matters for an audit.
   and said.**  An `add` line of a route section is `key=value` pairs
   and, on RouterOS 7, the bare `blackhole`; RouterOS 7 has no `type=`,
   and a bare `unreachable` or `prohibit` is not a form MikroTik's
-  manual gives.  Up to 0.8.1 any other bare word was not looked at:
+  manual gives.  Up to 0.8.2 any other bare word was not looked at:
   `add dst-address=<prefix> unreachable` was a route with no next hop,
   and a route with a gateway and an unknown flag one that forwards,
   in jobs that could say `completed` with no row.  Such a word may
@@ -4275,7 +4286,7 @@ timestamp if your timezone matters for an audit.
   where the user goes.**  EOS, IOS-XE CLI, NX-OS and OS10 write such
   a host `snmp-server host <address> [traps] version 3 {noauth | auth
   | priv} <user>`: the user stands where a v2c host's community goes.
-  In 0.8.0 and 0.8.1 the four parsers read no such line (a row of
+  From 0.8.0 to 0.8.2 the four parsers read no such line (a row of
   `dropped_tier3_sections`), so the host was in no output; before
   0.8.0 they read it as a v2c host sent the tree's first community.
   The canonical trap host now holds the user and the level
@@ -4309,7 +4320,7 @@ timestamp if your timezone matters for an audit.
   entry of `type trap` whose tag is on that list, and a notify view
   in the `vacm access` entry of the user's group, without which the
   group sends nothing (Juniper, "SNMPv3 Traps" and "Access
-  Privileges for an SNMP Group").  Up to 0.8.1 the parser read none
+  Privileges for an SNMP Group").  Up to 0.8.2 the parser read none
   of these statements (each was a row of `dropped_tier3_sections`),
   and as a target such a host was a `#` comment line with `review:`
   (`/snmp/trap-host/v3-user` unsupported).  Now the renderer writes
@@ -4341,7 +4352,7 @@ timestamp if your timezone matters for an audit.
   key and a privacy key of the target's own (the commit requires
   both, each in exactly one of `plaintext-password` and
   `encrypted-password`), and `type`, whose default is `inform`
-  (VyOS documentation, "SNMP").  Up to 0.8.1 the parser read no `v3
+  (VyOS documentation, "SNMP").  Up to 0.8.2 the parser read no `v3
   trap-target` and gave no row for one, so such a target was in no
   output with nothing said; and as a target such a host was a `/*
   review */` comment (`/snmp/trap-host/v3-user` unsupported).  Now
@@ -4371,7 +4382,7 @@ timestamp if your timezone matters for an audit.
   at the user's `security-level`, to port `trap-rport` (162 by
   default), while `trap-status` and the user's `status` are `enable`
   (Fortinet, FortiOS CLI reference, `config system snmp user`).  Up to
-  0.8.1 the parser read no `notify-hosts` and gave no row for it, so
+  0.8.2 the parser read no `notify-hosts` and gave no row for it, so
   such a host was in no output with nothing said; and as a target
   such a host was a `#` comment line with `review:`
   (`/snmp/trap-host/v3-user` unsupported).  Now the parser reads each
@@ -4398,7 +4409,7 @@ timestamp if your timezone matters for an audit.
   the one `trap-version`, as the one record `trap-community` names,
   and under `trap-version=3` the trap uses "the authentication and
   encryption of the `trap-community`" (MikroTik, RouterOS manual,
-  `/snmp`).  Up to 0.8.1 the parser counted the targets under
+  `/snmp`).  Up to 0.8.2 the parser counted the targets under
   `trap-version=3` in a row and translated none, and as a target such
   a host was a `#` comment line with `review:`
   (`/snmp/trap-host/v3-user` unsupported).  Now the parser reads each
@@ -4432,7 +4443,7 @@ timestamp if your timezone matters for an audit.
   notification"): a `snmpv3 notify` entry whose tag selects the host,
   a `snmpv3 targetaddress` naming its address, its tag and its
   parameters, and `snmpv3 params`, naming the user and the level.  Up
-  to 0.8.1 the parser gave each of the three lines a row, so a host of
+  to 0.8.2 the parser gave each of the three lines a row, so a host of
   an AOS-S config was in no output, and as a target such a host was a
   `;` comment line with `review:` (`/snmp/trap-host/v3-user`
   unsupported).  Now the parser joins the three where a notify
@@ -4455,7 +4466,7 @@ timestamp if your timezone matters for an audit.
   one line (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`):
   `snmp-server host <address> {trap | inform} version {v1 | v2c}
   community <community>`, and `... version v3 user <user>`.  Up to
-  0.8.1 the parser gave every such line a row and the codec declared
+  0.8.2 the parser gave every such line a row and the codec declared
   every trap host unsupported, so a host of an AOS-CX config was in no
   output, and a host from any other platform was in no AOS-CX output
   and no comment line.  Now the parser reads a host line that ends
@@ -4489,7 +4500,7 @@ timestamp if your timezone matters for an audit.
   of its own (`snmp-server host <address> use-vrf <name>`, or
   `filter-vrf <name>`, which sends only the notifications that occur in
   it).  The tree holds neither, and every renderer writes a host in the
-  target's global table, to port 162.  Up to 0.8.1 the four parsers
+  target's global table, to port 162.  Up to 0.8.2 the four parsers
   read past both, so a host in a management VRF, or one listening on
   another port, was written onto every target where its traps reach
   nothing, in a job that said `completed`; an NX-OS `use-vrf` line was
@@ -4518,7 +4529,7 @@ timestamp if your timezone matters for an audit.
   a VyOS `trap-target` states a `port`, 162 by default (vyos-1x
   `service_snmp.xml.in`).  The tree holds neither a host's port nor its
   instance, and every renderer writes a host in the target's global
-  table, to port 162.  Up to 0.8.1 both parsers read past those
+  table, to port 162.  Up to 0.8.2 both parsers read past those
   statements, so such a host was written onto every target where its
   traps reach nothing, in a job that said `completed`.  Now its hosts
   are left out, and a row counts them (`snmp trap-group`, `service snmp
@@ -4541,7 +4552,7 @@ timestamp if your timezone matters for an audit.
   and 161 by default), FortiOS 7.2 a `mib-view`, and FortiOS 7.6 a
   host entry's `interface-select-method` and 7.6.1 its `vrf-select`
   (Fortinet, FortiOS 7.6.4 CLI reference, `config system snmp
-  community`).  Up to 0.8.1 the parser read none of them: a host of a
+  community`).  Up to 0.8.2 the parser read none of them: a host of a
   community whose traps are off, go to another port, or go through an
   interface or a VRF the host states was written onto every target as
   a trap host in the global table, to port 162, and a community
@@ -4570,7 +4581,7 @@ timestamp if your timezone matters for an audit.
   SNMPv3 user is answered, and every trap target sent, in that VRF
   only.  The tree holds no VRF for the SNMP service, and every
   renderer answers a community or a user, and sends a trap, in the
-  target's global table.  Up to 0.8.1 the parser passed over the binding with nothing
+  target's global table.  Up to 0.8.2 the parser passed over the binding with nothing
   said, so each was written onto every target where the source
   answers and sends nothing, in a job that said `completed`.  Now,
   under a binding to a VRF other than `default` (which vyos-1x's
@@ -4592,7 +4603,7 @@ timestamp if your timezone matters for an audit.
   SNMPv3 users (`managerpriv`, `managerauth`, `operatorauth`,
   `operatornoauth`), and no way to add or change one (AOS-S
   Management and Configuration Guide, "Group access levels").  Up to
-  0.8.1 the renderer wrote `snmpv3 group "<group>" user "<name>"
+  0.8.2 the renderer wrote `snmpv3 group "<group>" user "<name>"
   sec-model ver3` with the source's group by its name, so a user from
   IOS-XE, NX-OS, EOS, OS10, Junos or VyOS was bound to a group the
   switch does not have, in a job that said `completed`.  Now a group
@@ -4608,7 +4619,7 @@ timestamp if your timezone matters for an audit.
   SNMPv3 only after `snmpv3 enable`, which enables it to receive
   SNMPv3 messages (HP ProCurve Management and Configuration Guide,
   "Configuring SNMPv3"); `no snmpv3 enable` turns it off.  Up to
-  0.8.1 the parser gave the line a row and the renderer never wrote
+  0.8.2 the parser gave the line a row and the renderer never wrote
   it, so an AOS-S config translated to AOS-S, and a user from any
   other platform, came out on a switch that answers no SNMPv3, in a
   job that said `completed`; and a user of an AOS-S config with no
@@ -4627,7 +4638,7 @@ timestamp if your timezone matters for an audit.
   user a `group`, and the group a `mode`, a `seclevel` and the `view`
   its users read; a `view` is a list of OIDs (VyOS documentation,
   "SNMP").  The tree holds a user's group by its name and has no form
-  for the group or the view, and up to 0.8.1 the parser gave no row
+  for the group or the view, and up to 0.8.2 the parser gave no row
   for either: a job from VyOS left them out of every output with
   nothing said.  Onto VyOS itself the user is written with its group's
   name and the output declares no group and no view, which VyOS's
@@ -4696,7 +4707,7 @@ timestamp if your timezone matters for an audit.
   that asks for a check on the device, and the job is not held.
   FortiOS `aes256cisco` is read as a protocol of its own and written
   back as itself, and onto FortiOS a user from IOS-XE is written
-  `aes256cisco`; up to 0.8.1 it came back `aes256`.  A hash as long
+  `aes256cisco`; up to 0.8.2 it came back `aes256`.  A hash as long
   as the key (SHA-256 and longer, and SHA-224 for AES-192) needs no
   extension, and such a user is written as before.
 
@@ -5558,7 +5569,7 @@ timestamp if your timezone matters for an audit.
   read `lo0.0` and `lo0` alike, so a round trip hid it.  As a source,
   the parser now keeps a VTEP's `lo0.0` in the loopback's own record,
   `lo0`, as it does a routing instance's `interface lo0.0`: up to
-  0.8.1 the tree held `lo0.0`, a name no interface of it has, and a
+  0.8.2 the tree held `lo0.0`, a name no interface of it has, and a
   Junos output read back gave the unit where the source had named
   the device.  A test in
   `tests/unit/migration/test_a_word_is_not_a_name.py` sends a VTEP
@@ -5578,7 +5589,7 @@ timestamp if your timezone matters for an audit.
   <trigger>` with a brace on its line, is refused in words, naming
   the line and quoting nothing.  Its body is a shell function between
   braces, no printed form of it was found, and a function can hold
-  braces of its own, so where it ends cannot be told.  Up to 0.8.1 the
+  braces of its own, so where it ends cannot be told.  Up to 0.8.2 the
   lines of both were read as configuration: an account line in either
   was an account on the target, in a job that said `completed`.  The
   banner tests send a group banner that holds an account, a VLAN, an
@@ -5595,7 +5606,7 @@ timestamp if your timezone matters for an audit.
   `banner login ! <text>` in `show running-config` and `banner login
   <text>` in `show configuration commit changes`.  The parser takes
   the first character for the delimiter and runs to its next
-  occurrence, so up to 0.8.1 the lines of the configuration before the
+  occurrence, so up to 0.8.2 the lines of the configuration before the
   next `!` (or the next capital letter) were taken for the banner's
   text and not translated, in a job that said nothing else of it
   (0.8.0's known limitations).  Where the first character is `!`,
@@ -5619,7 +5630,7 @@ timestamp if your timezone matters for an audit.
   its next hop from a DHCP server (Cisco's command reference: the
   keyword "enables a Dynamic Host Configuration Protocol (DHCP)
   server to assign a static route to a default gateway (option 3)").
-  The tree has no form for that.  Up to 0.8.1 the parser kept the
+  The tree has no form for that.  Up to 0.8.2 the parser kept the
   keyword where the route's interface goes, so that the line was
   written back to IOS-XE as it was; onto EOS, AOS-CX, IOS XR, NX-OS,
   OS10, FortiOS, RouterOS and VyOS it was a route out an interface
@@ -5661,7 +5672,7 @@ timestamp if your timezone matters for an audit.
   trunk allowed vlan` and `switchport trunk native vlan` say what a
   port carries WHEN it is a trunk.  An NX-OS or EOS port is an access
   port until `switchport mode trunk`, and keeps such a line without
-  acting on it.  Up to 0.8.1 both parsers took a port with a trunk
+  acting on it.  Up to 0.8.2 both parsers took a port with a trunk
   line and no mode line for a trunk, and it was written as a trunk on
   every target (with `switchport trunk allowed vlan none` under it
   where only a native line was stated).  On EOS the line also dropped
@@ -5675,14 +5686,14 @@ timestamp if your timezone matters for an audit.
   limitations.  A trunk keeps an access line the same way: IOS-XE,
   NX-OS and EOS keep `switchport access vlan` on a trunk without
   acting on it, and it takes effect when the port is made an access
-  port again.  Up to 0.8.1 the EOS parser dropped it where it came
+  port again.  Up to 0.8.2 the EOS parser dropped it where it came
   ahead of `switchport mode trunk` (the order EOS prints), and the
   NX-OS and EOS renderers wrote none, so an IOS-XE trunk that kept
   one lost it onto both.  It is now written back under the trunk and
   read back.  With the inference gone, a stanza met twice is read as
   the device applies it: a stanza of trunk lines and no mode, of an
   interface whose mode stated last is trunk, is a record of that
-  trunk.  Up to 0.8.1 an `allowed vlan add 100` in a second IOS-XE
+  trunk.  Up to 0.8.2 an `allowed vlan add 100` in a second IOS-XE
   stanza that states no mode was carried on no target that writes a
   list for a trunk alone (NX-OS, OS10, AOS-CX, AOS-S), also a known
   limitation.  What is not settled: on a port that is NOT a trunk, an
@@ -5705,7 +5716,7 @@ timestamp if your timezone matters for an audit.
   A config can hold the stanza of one interface twice, and the device
   applies every line of the name to one interface: on IOS-XE, NX-OS
   and EOS a `switchport trunk allowed vlan` line that states a list
-  outright replaces the list.  Up to 0.8.1 the IOS-XE, NX-OS, OS10 and
+  outright replaces the list.  Up to 0.8.2 the IOS-XE, NX-OS, OS10 and
   AOS-CX parsers, which make a record of each stanza, gave each record
   of such a trunk the list as it stood when its stanza ended, so the
   first record carried the first list.  A target whose lines add up (Junos `vlan members`,
@@ -5730,7 +5741,7 @@ timestamp if your timezone matters for an audit.
   interface, a VRRP track entry, a VXLAN source -- that the translator
   could not read was left as the source has it, with the same `could
   not classify port name ...; left verbatim` warning as any other, and
-  held no job.  Up to 0.8.1 such a place could hold a word that names
+  held no job.  Up to 0.8.2 such a place could hold a word that names
   no interface (a route to `Null0`, the keyword `dhcp`, a track
   object's number, a VTEP's source address); each of those is read as
   what it is now, and the status looked away from the place for
@@ -5801,7 +5812,7 @@ timestamp if your timezone matters for an audit.
   text no diff shows.  The two images in the repository were read so,
   and hold nothing the guard lists.
 
-- **The sanitiser redacts a VTEP's source address.**  Up to 0.8.1 an
+- **The sanitiser redacts a VTEP's source address.**  Up to 0.8.2 an
   AOS-CX `source ip` or VyOS `source-address` was kept in the VTEP's
   source-interface field, which the sanitiser keeps as a port name,
   so a public address there was left as it was in a sanitised
@@ -12789,7 +12800,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   `set interfaces st0 unit 0 family inet` itself — for an empty
   `st0` it has a bare `set interfaces st0` where the config has a
   unit of it too or a routing instance names it, and no line where
-  it stands alone.  (Mended after 0.8.1: the IOS-XE route whose next
+  it stands alone.  (Mended after 0.8.2: the IOS-XE route whose next
   hop is learned from DHCP is left out and counted, and AOS-CX reads
   `loopback 77` as one name; see `[Unreleased]`, Fixed.)
 - **An AOS-S port with no `interface` stanza was in no line of the
@@ -12875,7 +12886,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   And the platform's list is given only where the interface SAYS it
   is a trunk: the NX-OS and EOS parsers take a port for a trunk from a
   trunk line alone, and a trunk taken that way gets nothing from the
-  default (Known limitations, below).  (Mended after 0.8.1: neither
+  default (Known limitations, below).  (Mended after 0.8.2: neither
   parser takes a trunk line for a trunk; see `[Unreleased]`, Fixed.)
   Each renderer writes its target's form: IOS-XE, NX-OS and EOS write
   `switchport trunk allowed vlan none` for no VLAN and no allowed line
@@ -12897,7 +12908,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   the source did not print: an NX-OS or EOS port with a trunk line
   and no `switchport mode trunk`, which was and is written back as a
   trunk, now has `switchport trunk allowed vlan none` under it (Known
-  limitations; mended after 0.8.1: such a port is no trunk, and its
+  limitations; mended after 0.8.2: such a port is no trunk, and its
   lines are written back as they were).  Of the 1,495 outputs every
   capture makes onto every codec, 57 change, none of them onto its
   own; no job changes status and, with no VLAN map given, no job's
@@ -14199,7 +14210,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
 - **A tunnel's ends are carried between IOS-XE CLI configs only.**
   No other parser reads a tunnel end, and no other renderer writes
   one: onto any other target the three paths are listed unsupported.
-  (Not so after 0.8.1: Junos, NX-OS, IOS XR, EOS, VyOS and RouterOS
+  (Not so after 0.8.2: Junos, NX-OS, IOS XR, EOS, VyOS and RouterOS
   read and write a tunnel's two ends as well, and AOS-CX says them.
   See `[Unreleased]`, Fixed.)
 - **A LAG's hashing is not carried, and an OPNsense `none` lagg is a
@@ -14212,7 +14223,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   `adaptive-load-balance` (VyOS) `active-backup`.  OPNsense `none`
   passes no traffic at all (lagg(4)), and the tree has no value for a
   LAG that carries nothing: it is read as a static aggregate.
-  (Mended after 0.8.1 for `none`: it is read as a static aggregate
+  (Mended after 0.8.2 for `none`: it is read as a static aggregate
   that is shut, which carries nothing on every target; and for
   `balance-rr`, `broadcast`, `balance-tlb`, `balance-alb` and their
   VyOS and OPNsense words, which are kept between those three and
@@ -14223,7 +14234,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   login class, an EOS or NX-OS custom role, an AOS-CX or OS10 user
   role) is not translated and not said, onto its own platform either,
   where the account names it and the definition is left behind.
-  (Mended after 0.8.1: the definition is listed among the sections
+  (Mended after 0.8.2: the definition is listed among the sections
   the job did not translate, and onto its own platform the account
   is written under a `review:` line and the job is `partial`, for
   those five, IOS XR and FortiOS; see `[Unreleased]`, Changed.  What
@@ -14250,20 +14261,20 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   reached it so before, and a FortiOS `lease-time 0` reaches it
   so now (see "Fixed"), where it was written as no lease and the
   target's default applied.  RouterOS writes its server with no
-  `lease-time=`, under a `review:` line.  (After 0.8.1 the OPNsense
+  `lease-time=`, under a `review:` line.  (After 0.8.2 the OPNsense
   zone's `<maxleasetime>` is written as the lease as well, without
   which OPNsense's own maximum cut it to a day: see `[Unreleased]`,
   Fixed.  OPNsense's DHCP page takes the number: it checks a
   lease only to be a number of at least 60 seconds, and writes it
   into `dhcpd.conf` as it stands (`services_dhcp.php` and
   `dhcpd.inc`, 24.7).  Whether ISC dhcpd hands it out as a lease
-  that does not end is still not established.)  (After 0.8.1 it is:
+  that does not end is still not established.)  (After 0.8.2 it is:
   ISC dhcpd ends such a lease on 2038-01-19, and the output says
   so; see `[Unreleased]`, Fixed.)
 - **What a RouterOS DHCP server has beyond its pool is not
   translated.**  Static leases, `/ip dhcp-server option` and option
   sets, and the keys of a server or a network entry the tree has no
-  place for are rows of what was not translated (up to 0.8.1 nothing
+  place for are rows of what was not translated (up to 0.8.2 nothing
   said so; see `[Unreleased]`, Fixed), and `/ip dhcp-server config`
   is not said at all.  A key at its default is read as stating
   nothing, by RouterOS 7's defaults: from an export of another
@@ -14284,7 +14295,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   `ip dhcp excluded-address vrf <name>`, a form Cisco's community
   answers give for IOS XE 17.6 and later and its configuration guide
   does not: a `review:` line above it says so.  The vendor page says
-  it.  (After 0.8.1 the tree holds every run of such a pool, and the
+  it.  (After 0.8.2 the tree holds every run of such a pool, and the
   IOS-XE parser and renderer read and write each: see
   `[Unreleased]`, Fixed.  A subnet on more than one interface is
   still kept on the first.)
@@ -14292,7 +14303,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   can hand out several runs (several ranges, or an exclusion in the
   middle of what it hands out); the tree holds one range, so the
   largest run is kept, and a row of the sections not translated says
-  so.  (After 0.8.1 the tree holds every run, and the Junos parser
+  so.  (After 0.8.2 the tree holds every run, and the Junos parser
   and renderer read and write each: see `[Unreleased]`, Fixed.)
 - **AOS-S credentials.**  As a target, an output does not write
   `include-credentials` or `password non-plaintext-sha256`, which a
@@ -14308,7 +14319,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   keeps its number from any source: what range each numbers is not established here, so a
   number the target does not take is written as it stands.  Read the
   target's own reference for its range before you load such a unit.
-  (Mended after 0.8.1 for NX-OS, 1 to 4,094, and IOS-XE, 1 to
+  (Mended after 0.8.2 for NX-OS, 1 to 4,094, and IOS-XE, 1 to
   4,294,967,293, each from Cisco's own pages; IOS XR, whose pages
   give two answers, and EOS keep the limitation.  See
   `[Unreleased]`, Fixed.)
@@ -14319,7 +14330,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   target that names a sub-interface by its tag writes its number for
   one: VyOS `vif <number>`.  Read the source for sub-interfaces with
   no `encapsulation dot1Q` before you load the output.  (After
-  0.8.1 such a unit holds the job when it goes to another vendor:
+  0.8.2 such a unit holds the job when it goes to another vendor:
   the job is `partial` and lists it in `untagged_units`.  See
   `[Unreleased]`, Fixed.)
 - **A shut VLAN interface arrives up on AOS-S.**  AOS-S states a
@@ -14351,7 +14362,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   a row.  A RouterOS VLAN interface on a BRIDGE that says
   `use-service-tag=yes` is read as the bridge's VLAN interface, as
   before: the bridge's own tag type (`ether-type`) is not read.
-  (Mended after 0.8.1 for AOS-CX, NX-OS, FortiOS, OPNsense and
+  (Mended after 0.8.2 for AOS-CX, NX-OS, FortiOS, OPNsense and
   VyOS: such a sub-interface is left out under a comment line, said
   in the job's warnings, where it had been written under its outer
   tag alone.  See `[Unreleased]`, Fixed.)
@@ -14364,7 +14375,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   MTU stated beside a different MTU, and OS10 writes no IP MTU; the
   job's report says so.  The IP MTU an IOS-XE or Junos config leaves
   unstated under a raised `mtu` is taken to be the payload, which no
-  vendor page read says.  (Mended after 0.8.1 for the IPv6 MTU: the
+  vendor page read says.  (Mended after 0.8.2 for the IPv6 MTU: the
   tree holds one, and IOS-XE, IOS XR and every Junos unit read and
   write it; see `[Unreleased]`, Fixed.  The rest stands.)
 
@@ -14437,7 +14448,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   `macro name`, which ends at `@`, is read as text.  Nor is an Easy VPN
   server group's indented `banner` (under `crypto isakmp client
   configuration group`) passed over: no Cisco page that shows its form
-  was found.  (Mended after 0.8.1: such a macro is refused in words,
+  was found.  (Mended after 0.8.2: such a macro is refused in words,
   and the group's banner is read as a global banner is; see
   `[Unreleased]`, Fixed.)
 - **An IOS XR banner set through NETCONF can be printed with no end of
@@ -14449,7 +14460,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   lines.  Nor is the value of `crypto key generate rsa ... pubkey`
   passed over: no source shows how it is printed.  (FortiOS reads a
   quoted value of several lines whole; Junos and VyOS are the next
-  bullet.)  (Mended after 0.8.1 where the text begins with
+  bullet.)  (Mended after 0.8.2 where the text begins with
   `!` or with a letter or a digit and more of its line: such a banner
   whose end comes after text is refused in words; see `[Unreleased]`,
   Fixed.  A text that begins with another character still runs on.)
@@ -14459,7 +14470,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   value of several lines so is not established.  (RouterOS prints a
   line break in a quoted value as `\n`, which its parser reads as a
   line break: see "A RouterOS string is read by MikroTik's table of
-  escapes", Fixed, above.)  (Mended after 0.8.1 for a `"` on Junos
+  escapes", Fixed, above.)  (Mended after 0.8.2 for a `"` on Junos
   and for either quote on VyOS: such a line is refused in words; see
   `[Unreleased]`, Fixed.  A Junos `'` is still read as a character.)
 - **A value of several lines loses its layout on every target**, the
@@ -14489,9 +14500,9 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   printed shape for class and policy maps only.  Paste `show
   running-config` without `formal`.  The form is recognised by a
   setting on the line of a stanza the parser reads, or by a stanza's
-  line written again with a setting after it.  (Up to 0.8.1 only by
+  line written again with a setting after it.  (Up to 0.8.2 only by
   its `interface` lines, so a formal excerpt was read as almost
-  nothing: mended after 0.8.1, see `[Unreleased]`, Fixed.)  A formal
+  nothing: mended after 0.8.2, see `[Unreleased]`, Fixed.)  A formal
   line of a stanza the parser does not translate (`router ospf 1 area
   0 ...`) is a row of what was not read, as the stanza printed would
   be.
@@ -14502,7 +14513,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
 - **An indented AOS-S stanza header is no header.**  The top of the
   config is read from column 0 only, so a paste that put white space
   in front of every line (` vlan 10`) is read as nothing.  (Mended
-  after 0.8.1 where every line holds the same white space in front:
+  after 0.8.2 where every line holds the same white space in front:
   see `[Unreleased]`, Fixed.)
 - **A line of the top inside an AOS-S stanza that lost its indentation
   ends the stanza.**  `ip route ...` between two lines of a flat VLAN
@@ -14520,7 +14531,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   which one the switch keeps is not read.  HPE's own one-line example, `interface 1,6,7-10
   tagged vlan 1,3,5`, does this on a config whose VLAN 1 lists those
   ports untagged.  Older than this release for the `vlan N` form.
-  (Mended after 0.8.1: neither membership is translated, and a row
+  (Mended after 0.8.2: neither membership is translated, and a row
   says so; see `[Unreleased]`, Fixed.)
 - **Dell OS10 cannot be told "every VLAN".**  It has no word for it,
   its VLAN ids end at 4093, and a VLAN must exist before a port is put
@@ -14701,7 +14712,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
     `review:` line (two synthetic captures have one, VLAN 1).
   - *OS10 `interface range`* is still not read: the ports of such a
     stanza have no VLANs in any output (20 ports of two committed
-    captures).  (Mended after 0.8.1: see `[Unreleased]`, Fixed.)
+    captures).  (Mended after 0.8.2: see `[Unreleased]`, Fixed.)
   - *The IOS-XE NETCONF and IOS XR codecs read no trunk at all.*
     Neither parser reads a port's switchport mode, its allowed
     list or its native VLAN, and neither renderer writes them
@@ -14731,7 +14742,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
     of a job with that warning, look at the stanza of the merged
     VLAN for a port that is on both its `untagged` and its `tagged`
     line, and take it off the one that is not meant.**  (Mended after
-    0.8.1: see `[Unreleased]`, Fixed.)
+    0.8.2: see `[Unreleased]`, Fixed.)
 - **A port with a trunk line and no `switchport mode trunk` line is
   read as a trunk** by the NX-OS and EOS parsers, though a port of
   either platform is an access port until it is told otherwise, and
@@ -14775,7 +14786,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   mode trunk`, and it is read as one, defaults and all.**  A port
   that says `switchport mode trunk` anywhere under its name is not
   affected.  No committed capture has such a port; pinned by
-  tests.  (Mended after 0.8.1: such a port is what its mode line
+  tests.  (Mended after 0.8.2: such a port is what its mode line
   says, and keeps its trunk lines; see `[Unreleased]`, Fixed.)
 - **`switchport trunk allowed vlan none` on a port that is not
   `switchport mode trunk` is dropped**, same vendor included.  On
@@ -14786,7 +14797,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   every VLAN.  A VLAN drop that empties the list kept on such a port
   writes no line and gives no warning either: the warning is for
   trunks.  Older than this release; pinned by a test.  (Mended after
-  0.8.1 for a port in `dynamic auto` or `dynamic desirable`, whose
+  0.8.2 for a port in `dynamic auto` or `dynamic desirable`, whose
   list now means what a trunk's means: see `[Unreleased]`, Fixed.
   An access port, or one that states no mode -- on a Catalyst such a
   port is in `dynamic auto` -- still loses it.)
@@ -14801,7 +14812,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   Junos as `vlan members all`, OS10 as `1-4094` under its review
   line, and AOS-S tagged in every VLAN the output declares, where
   release 0.7.7 wrote it with none.  No committed capture has either
-  shape.  (Mended after 0.8.1 for a LAG member whose port-channel
+  shape.  (Mended after 0.8.2 for a LAG member whose port-channel
   states its mode, and for a port that takes its list from a profile
   or a template the text defines; see `[Unreleased]`, Fixed.)
 - **A stanza met twice is one interface for its allowed list only.**
@@ -14814,7 +14825,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   `add` in it is not written on NX-OS, OS10, AOS-CX or AOS-S, which
   write a list for a trunk alone.  Both are older than this release.
   Where the parser makes two records of the name, the job warns of
-  duplicate stanzas.  (Mended after 0.8.1, both: a stanza of trunk
+  duplicate stanzas.  (Mended after 0.8.2, both: a stanza of trunk
   lines and no mode, of an interface whose mode stated last is trunk,
   is a record of that trunk, and every record of a trunk holds the
   list the interface is left with; see `[Unreleased]`, Fixed.)
@@ -14829,13 +14840,13 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   be chosen again.  Your own overrides are remembered, as before;
   decisions recorded by **Accept as shown** are not, since they are
   about a pairing of devices that is no longer declared.  (Not so after
-  0.8.1: the devices the operator chose are kept and put back; what
+  0.8.2: the devices the operator chose are kept and put back; what
   Accept as shown recorded is still not.  See `[Unreleased]`, Fixed.)
 - **A source device chosen or edited by hand is not checked against the
   config before Apply.**  Only a device read from the config is (the
   note says which is the case).  After Apply the strip counts the names
   that are not ports of the declared source device.  (Not so after
-  0.8.1: such a device is checked as one read from the config is.  See
+  0.8.2: such a device is checked as one read from the config is.  See
   `[Unreleased]`, Fixed.)
 - **Tinted notes and strips are below WCAG AA contrast, in the light
   theme and for red in the dark one.**  The amber, green and red
@@ -14849,7 +14860,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   and 3.5:1 in the dark, and the amber count on a section's header
   ("4 need a decision") is 4.2:1 in the light theme.  The chips on
   the strip are on the opaque surface and meet it.  (Not so after
-  0.8.1: such text is drawn in a darker or lighter mix of its colour
+  0.8.2: such text is drawn in a darker or lighter mix of its colour
   and meets AA in both themes.  See `[Unreleased]`, Fixed.)
 - **Model families do not cover every device.**  A device no shipped
   family describes is declared through its target profile, as one device
@@ -14883,7 +14894,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   decision (`untagged_units`); with no devices declared the job is
   not `partial` for it.  Between two OS10 configs the same tag is
   lost — as it is on every path, and as it was — and there nothing
-  in the job says so.  (Mended after 0.8.1: with no devices declared
+  in the job says so.  (Mended after 0.8.2: with no devices declared
   the job is `partial` for such a unit, the OS10 parser reads a
   sub-interface's tag, and OS10 onto OS10 is `partial` for one.  See
   `[Unreleased]`, Fixed.)  A target with no routed
@@ -14905,7 +14916,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   `gateway=Null0`; onto EOS it is right as it stands.  Over the
   committed captures 25 of the 385 jobs that are still `completed`
   have such a name.  Read a finished job's warnings for that line.
-  (Mended after 0.8.1: for the keyword `dhcp`, such a route is left
+  (Mended after 0.8.2: for the keyword `dhcp`, such a route is left
   out and a row says how many; for a route to `Null0`, the tree's
   route that discards, which each target writes in its own form --
   `blackhole` on RouterOS; and then for every such name, which is
@@ -14922,7 +14933,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   write it under the name `agg1`, which none of them gives a LAG.
   Each such job is `partial` and lists the name
   (`untranslated_ports`).  Give the aggregate a name in the port
-  map.  (Mended after 0.8.1 for a name that ends in digits: such an
+  map.  (Mended after 0.8.2 for a name that ends in digits: such an
   aggregate is the target's LAG of that number; see `[Unreleased]`,
   Fixed.  A name that ends in no digit is still listed.)
 - **AOS-CX writes no VLAN line for a port under a name it cannot
@@ -14930,7 +14941,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   name of the operator's own (`{"1": "uplink-x"}`), has its stanza
   on AOS-CX and no `vlan access` / `vlan trunk` line in it, with
   nothing said: that renderer writes a port's VLANs only where the
-  name classifies as a port or a LAG.  (Mended after 0.8.1: see
+  name classifies as a port or a LAG.  (Mended after 0.8.2: see
   `[Unreleased]`, Fixed.)
 - **Two spellings the target reads as one name are not seen as
   one.**  IOS-XE onto Junos with `{"GigabitEthernet1/0/2":
@@ -14939,7 +14950,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   job that is `completed` with `fused_ports` empty.  An EOS entry
   `"Ethernet 1"` beside `Ethernet1` likewise.  Names are compared by
   letter case and surrounding space only, on both paths.  (Mended
-  after 0.8.1 for two names whose interfaces hold an address: see
+  after 0.8.2 for two names whose interfaces hold an address: see
   `[Unreleased]`, Fixed.  An abbreviation the target expands is not.)
 - **One AOS-S port written in two letter cases can be sent apart.**
   `interface 1/A1` with `untagged 1/a1`, and an entry for `1/A1`
@@ -14947,7 +14958,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   where the name's shape says, one port's config on two, in a job
   that can be `completed`.  The warning says the two spellings "do
   not end together"; give each the same entry.  (Mended after
-  0.8.1: see `[Unreleased]`, Fixed.)
+  0.8.2: see `[Unreleased]`, Fixed.)
 - **A name left as the source has it is listed whether or not the
   output has a line for it.**  A Junos `irb` that has only a
   description is listed onto RouterOS, where no line is written for
@@ -15001,7 +15012,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   as another kind of interface.**  For `bond1` or `bridge1` no line
   is written for the port; for `vlan10` a VLAN interface on another
   port is.  The job lists such a port (`unbound_ports`; with devices
-  declared, the plan's) and is `partial` (up to 0.8.1, with no devices
+  declared, the plan's) and is `partial` (up to 0.8.2, with no devices
   declared nothing was reported).  IOS-XE onto RouterOS
   with `{"GigabitEthernet1/0/1": "bridge1"}`: no Ethernet line for
   the port, and its address on a `bridge1` nothing defines; with
@@ -15069,7 +15080,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
 - **Not modelled:** modular chassis, breakout lanes, ports a stack uses
   as its links, and the stack's own configuration.  A rendered AOS-S port
   list of stacked names is correct but not range-compressed
-  (`1/1,1/2,...` rather than `1/1-1/48`).  (Mended after 0.8.1: see
+  (`1/1,1/2,...` rather than `1/1-1/48`).  (Mended after 0.8.2: see
   `[Unreleased]`, Fixed.)
 - Thirty profiles are not yet graded, and say so.
 - The evidence grade covers port names and counts only.  Capacity figures
@@ -15086,7 +15097,7 @@ device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
   character, and no target is kept from one; it can make a line on a
   terminal or in an editor read otherwise than it is.  Read an output
   with an editor that shows such characters before you review it.
-  (Mended after 0.8.1 for a bidirectional control, which is written
+  (Mended after 0.8.2 for a bidirectional control, which is written
   as a space as a control character is, the job saying where: see
   `[Unreleased]`, Fixed.  A zero-width space or a joiner is part of
   text in several scripts and is still written as it stands.)

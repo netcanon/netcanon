@@ -8,7 +8,7 @@ port ``trap-rport`` (162 by default), while ``trap-status`` and the
 user's ``status`` are ``enable`` (the defaults) -- Fortinet, FortiOS CLI
 reference, ``config system snmp user``.  Fortinet's Ansible collection,
 generated from the FortiOS schema, types ``notify_hosts`` as a list.
-Up to 0.8.1 the parser read no ``notify-hosts`` and gave no row for it:
+Up to 0.8.2 the parser read no ``notify-hosts`` and gave no row for it:
 such a host was in no output with nothing said.
 
 The parser (``snmp_notify.read_notify_hosts``) reads each IPv4 address

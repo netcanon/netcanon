@@ -80,7 +80,7 @@ bonding, Bonding Driver Options; lagg(4)):
                            well: Linux ``balance-alb``.
 =========================  ============================================
 
-Up to 0.8.1 the tree had no such value: RouterOS ``balance-rr`` and
+Up to 0.8.2 the tree had no such value: RouterOS ``balance-rr`` and
 ``broadcast`` came back ``balance-xor``, and ``balance-tlb`` and
 ``balance-alb`` came back ``active-backup`` (VyOS and OPNsense the
 same).  The RouterOS, VyOS and OPNsense codecs read and write it from
@@ -124,7 +124,7 @@ BALANCING_NOT_WRITTEN = (
 #: ``transmit-hash-policy``, VyOS ``hash-policy``.  The tree has no
 #: field for it, so the parser says the line in a row
 #: (:func:`hash_not_read_row`), and the target hashes by its own
-#: default.  Up to 0.8.1 those five parsers left it out and said
+#: default.  Up to 0.8.2 those five parsers left it out and said
 #: nothing.  A setting of the whole switch (IOS-XE ``port-channel
 #: load-balance`` and the like) is in the rows a parser makes for a
 #: line it does not read.

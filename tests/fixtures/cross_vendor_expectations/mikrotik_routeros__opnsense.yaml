@@ -565,7 +565,7 @@ per_field_expectation:
       <syscontact>``.
       OPNsense is written the settings of its os-net-snmp plugin
       (``<OPNsense><netsnmp><general>``; the ``<snmpd>`` block written up
-      to 0.8.1 is read by no OPNsense since 19.1), and the plugin has no
+      to 0.8.2 is read by no OPNsense since 19.1), and the plugin has no
       setting for a trap host: each is a review comment that names it,
       and the job is partial.
       v3 USM is

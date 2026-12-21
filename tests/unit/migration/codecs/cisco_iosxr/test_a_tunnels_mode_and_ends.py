@@ -4,7 +4,7 @@ An IOS XR ``tunnel-ip`` interface states its mode and where its packets
 leave from and go to: ``tunnel mode gre ipv4``, ``tunnel source
 <interface>`` or ``tunnel source <IPv4 address>``, and ``tunnel
 destination <IPv4 address>`` -- the forms Batfish's IOS XR grammar reads.
-Up to 0.8.1 the parser read none of those lines and said nothing: a
+Up to 0.8.2 the parser read none of those lines and said nothing: a
 tunnel came out with no mode and no ends on every target, IOS XR
 included, in jobs that said ``completed``; and the renderer wrote none of
 them (the matrix listed the ends unsupported and the mode lossy).  The

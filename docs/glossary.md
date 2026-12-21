@@ -254,7 +254,7 @@ by concern and listed alphabetically within each section.
   source vendor's name in another vendor's config, listed in
   `untranslated_ports`.  A name the config only refers to (a route out
   of a name the config has no stanza for) is left the same way and
-  listed too (up to 0.8.1 it was not).  Not listed is a name
+  listed too (up to 0.8.2 it was not).  Not listed is a name
   that is no foreign name where it lands: any name between two
   codecs of one platform (IOS-XE over CLI and NETCONF), and a
   logical name the target itself writes exactly so for the same

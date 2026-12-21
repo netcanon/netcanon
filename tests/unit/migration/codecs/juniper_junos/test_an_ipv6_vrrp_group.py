@@ -1,7 +1,7 @@
 """A Junos IPv6 VRRP group is read, and written where Junos takes one.
 
 Juniper documents IPv6 VRRP as a ``vrrp-inet6-group`` under a ``family
-inet6 address``.  Up to 0.8.1 the parser read none of it -- the group
+inet6 address``.  Up to 0.8.2 the parser read none of it -- the group
 was in no tree, no row named it, and every job said ``completed``, Junos
 to Junos included -- and the renderer wrote a group's IPv6 virtual
 addresses as ``virtual-inet6-address`` in its IPv4 group, a line

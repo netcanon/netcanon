@@ -1936,7 +1936,7 @@ class TestTheOtherNamesAreCapturedToo:
         it names, so a name the config has no stanza for is a name it
         rewrites.  `Null0` in the route that discards is not: it is the
         tree's word for that route, which every renderer writes in its
-        own form (up to 0.8.1 it was listed here)."""
+        own form (up to 0.8.2 it was listed here)."""
         ios = get_codec("cisco_iosxe_cli")
         text = _IOS_ROUTES_TO_NOWHERE + "ip route 10.7.0.0 255.255.0.0 Dialer1\n"
         job = run_plan_with_overrides(ios, ios, text, port_rename_map={})
@@ -1945,7 +1945,7 @@ class TestTheOtherNamesAreCapturedToo:
         assert "Null0" not in [*job.source_other_names, *job.source_ports]
 
     def test_a_vtep_address_is_no_name(self) -> None:
-        """Up to 0.8.1 an AOS-CX VTEP's address was kept in the field for
+        """Up to 0.8.2 an AOS-CX VTEP's address was kept in the field for
         its source interface, and listed here as a name.  It has a field
         of its own: the loopback that holds it is the name."""
         aoscx = get_codec("aruba_aoscx")
@@ -2403,10 +2403,10 @@ ip route 10.0.0.0 255.0.0.0 Null0
 
 
 class TestTokensThatAreNotPorts:
-    """A route to ``Null0`` (up to 0.8.1; the route that discards is
-    no name now, and the sweep does not visit it) or (up to 0.8.1,
+    """A route to ``Null0`` (up to 0.8.2; the route that discards is
+    no name now, and the sweep does not visit it) or (up to 0.8.2,
     when such a route was not left out) to the keyword ``dhcp``, a
-    VTEP source address (up to 0.8.1), a DHCP pool keyed by a zone
+    VTEP source address (up to 0.8.2), a DHCP pool keyed by a zone
     name: the rename sweep visited those fields, and none of them
     holds a port.  A correctly declared
     device must not be told to check its source model on their
@@ -2427,7 +2427,7 @@ class TestTokensThatAreNotPorts:
         raw = (
             REPO_ROOT / "tests/fixtures/real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg"
         ).read_text(encoding="utf-8")
-        # Up to 0.8.1 the sweep visited the address as a name; it is a
+        # Up to 0.8.2 the sweep visited the address as a name; it is a
         # field of its own now, and the loopback that holds it is.
         names = collect_port_names(aoscx.parse(raw))
         assert "192.168.100.1" not in names and "loopback 1" in names

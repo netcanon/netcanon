@@ -163,7 +163,7 @@ per_field_expectation:
       HPE documents one tag for an AOS-CX sub-interface (`encapsulation
       dot1q <id>`), and written with its outer tag alone such a unit would
       take that VLAN's single-tagged frames, which the source never carried
-      -- as it did up to 0.8.1.  Each is left out on purpose under a `!
+      -- as it did up to 0.8.2.  Each is left out on purpose under a `!
       interface <name> (inner tag <n>) -- review:` line, said in the job's
       warnings, which hold the job `partial`.  Every other record survives,
       which is why the interface sub-fields below can honestly be `good`;
@@ -383,7 +383,7 @@ per_field_expectation:
       nothing for it at all.  The route-distinguisher, the route-targets and
       the L3 VNI of the EVPN leaf's VRF are written (`rd`, `route-target ...
       evpn`, `vni <N>` / `routing` / `vrf <name>`) and round-trip; up to
-      0.8.1 they drifted to empty with the description.
+      0.8.2 they drifted to empty with the description.
     references: [iosxecli-aoscx-surface]
 
   # -- Services -------------------------------------------------------------
@@ -428,7 +428,7 @@ per_field_expectation:
       back with it (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); the
       tree holds no host's port, VRF, version or kind, and the output
       writes v2c traps to the default port in the default VRF.  Up to
-      0.8.1 aruba_aoscx declared `/snmp/trap-host` unsupported and wrote
+      0.8.2 aruba_aoscx declared `/snmp/trap-host` unsupported and wrote
       no host line, so every host was dropped.
     references: [iosxecli-aoscx-surface]
 
@@ -543,7 +543,7 @@ per_field_expectation:
       job, so that VLAN's VLAN-to-VNI record is not in the re-parse: on the
       single cell that populates VXLAN
       (`ciscolive_brkops1104_evpn_leaf_iosxe1715.txt`).  Its L2 VNI, 100100,
-      is preserved.  Up to 0.8.1 the parser left the L3 VNI's VLAN out.
+      is preserved.  Up to 0.8.2 the parser left the L3 VNI's VLAN out.
     references: [iosxecli-aoscx-surface]
 
   "vxlan_vnis[].vlan_id":

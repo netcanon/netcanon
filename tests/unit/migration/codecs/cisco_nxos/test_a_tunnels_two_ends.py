@@ -5,7 +5,7 @@ to: ``tunnel source {ip-address | interface-name}`` and ``tunnel
 destination {ip-address | host-name}``, as Cisco's Nexus 9000 NX-OS
 Interfaces Configuration Guide gives them -- an interface written as
 its type and its number apart (``tunnel source ethernet 1/2``) in the
-guide's own example.  Up to 0.8.1 the parser read the tunnel's mode and
+guide's own example.  Up to 0.8.2 the parser read the tunnel's mode and
 neither end, and said nothing: a tunnel came out with no ends on every
 target, NX-OS included, in jobs that said ``completed``; and the
 renderer wrote neither (the matrix listed both unsupported).  The

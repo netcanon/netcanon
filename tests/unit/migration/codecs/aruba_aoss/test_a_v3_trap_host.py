@@ -6,7 +6,7 @@ notification"; Aruba 2530 Management and Configuration Guide,
 "Configuring SNMPv3 notifications (CLI)"): a ``snmpv3 notify`` entry
 whose tag selects the host, a ``snmpv3 targetaddress`` that names the
 host's address, the tags it is selected by and its parameters, and
-``snmpv3 params``, which names the user and the level.  Up to 0.8.1 the
+``snmpv3 params``, which names the user and the level.  Up to 0.8.2 the
 parser gave each line a row and the renderer wrote such a host as a
 comment, so a host of an AOS-S config was in no output, and a host from
 any other platform came out on AOS-S as a comment.

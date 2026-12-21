@@ -3,7 +3,7 @@
 AOS-S nests a VRRP group in a VLAN (``vlan <id>`` then ``vrrp vrid
 <n>``).  The parser reads the group's virtual addresses, priority,
 ``owner`` / ``backup``, preemption and advertisement interval.  Up to
-0.8.1 every other line of the group's body (a preempt delay, a tracked
+0.8.2 every other line of the group's body (a preempt delay, a tracked
 port, a line AOS-S does not have) was skipped with nothing said, and a
 group whose body ended ``disable`` was translated as running.
 

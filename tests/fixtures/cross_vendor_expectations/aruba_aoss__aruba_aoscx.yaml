@@ -414,7 +414,7 @@ per_field_expectation:
       community its source sends it, and reads it back with it (HPE,
       AOS-CX SNMP/MIB Guide, `snmp-server host`); the tree holds no
       host's port, VRF, version or kind, and the output writes v2c traps
-      to the default port in the default VRF.  Up to 0.8.1 aruba_aoscx
+      to the default port in the default VRF.  Up to 0.8.2 aruba_aoscx
       declared `/snmp/trap-host` unsupported and wrote no host line, so
       every host was dropped.
     references: [aoss-aoscx-surface]

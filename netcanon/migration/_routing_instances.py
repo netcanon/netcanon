@@ -26,7 +26,7 @@ So a name is one record's, whatever its type, and a VLAN's EVPN
 instance (type ``mac-vrf``: the ``vlan <id>`` block of an EOS ``router
 bgp``) needs one that no VRF has.  EOS gives it none of its own; it is
 called after its VLAN, and a VLAN is often called after its VRF.  Up to
-0.8.1 the two were then one record, of type ``mac-vrf``, with the VRF's
+0.8.2 the two were then one record, of type ``mac-vrf``, with the VRF's
 route distinguisher and the route targets of both: the VRF was in no
 output, and nothing said so.  :func:`name_vlan_instances` gives the
 names and :func:`vlan_of_an_instance` reads the VLAN back from one.

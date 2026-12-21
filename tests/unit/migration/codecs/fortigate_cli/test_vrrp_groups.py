@@ -4,7 +4,7 @@ Fortinet, "Adding IPv4 and IPv6 virtual routers to an interface": an IPv4
 group is an entry of ``config vrrp`` in the interface's edit; an IPv6
 group is an entry of ``config vrrp6`` in the edit's ``config ipv6``,
 beside ``set vrip6_link_local``, the virtual link-local address of them
-all.  Up to 0.8.1 the renderer wrote ``set vrip6`` in ``config vrrp``,
+all.  Up to 0.8.2 the renderer wrote ``set vrip6`` in ``config vrrp``,
 which has no such setting, and the parser read nothing of ``config
 vrrp6``; the read-back of one by the other agreed.
 

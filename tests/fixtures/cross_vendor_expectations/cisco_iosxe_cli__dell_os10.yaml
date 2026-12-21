@@ -340,7 +340,7 @@ per_field_expectation:
       tree holds neither.  A host with no community (where every
       community the source states is restricted, to an ACL or a view, and
       so left out) is a comment line, not a host, and no community is
-      invented; no committed input has one.  Up to 0.8.1 its hosts were
+      invented; no committed input has one.  Up to 0.8.2 its hosts were
       written with a restricted community, which the output left open to
       every host.
     references: [iosxe-os10-surface]

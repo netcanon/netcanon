@@ -2283,7 +2283,7 @@ class TestRoundTripFixes:
         """Defect 3: a port with ``switchport access vlan N`` that is
         made a trunk (Port-Channel100 in the AVD capture).  EOS keeps
         the access line without acting on it, and prints it ahead of
-        the mode line.  Up to 0.8.1 the parser cleared the access VLAN
+        the mode line.  Up to 0.8.2 the parser cleared the access VLAN
         for a stable round trip, since the renderer wrote none on a
         trunk; the line is now kept, and written back, in either
         order."""
@@ -2312,7 +2312,7 @@ class TestRoundTripFixes:
 
     def test_a_trunk_line_alone_makes_no_trunk(self):
         """The same stanza with no mode line: an access port in VLAN
-        200 that keeps a trunk line (up to 0.8.1 it was taken for a
+        200 that keeps a trunk line (up to 0.8.2 it was taken for a
         trunk, and its access VLAN dropped)."""
         raw = (
             "interface Port-Channel20\n"

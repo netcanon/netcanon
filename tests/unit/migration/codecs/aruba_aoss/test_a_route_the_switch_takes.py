@@ -257,7 +257,7 @@ _IN_16_11 = {
 @pytest.mark.parametrize("line", sorted(_IN_16_11))
 def test_the_discard_is_read_under_its_later_name(line: str) -> None:
     """HPE's 16.11 guide prints ``null-route`` where 16.10's prints
-    ``blackhole``; up to 0.8.1 the first was a route line not read."""
+    ``blackhole``; up to 0.8.2 the first was a route line not read."""
     tree = AOSS.parse(f"hostname t\n{line}\n")
     (route,) = tree.static_routes
     assert (route.destination, route.gateway, route.interface, route.metric) == (

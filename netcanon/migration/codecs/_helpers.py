@@ -914,7 +914,7 @@ def kept_trunk_lines(
 
     IOS-XE, NX-OS and EOS keep such a line on an access port without
     acting on it, and it takes effect when the mode is changed to trunk
-    (the IOS-XE renderer writes it back the same way).  Up to 0.8.1 the
+    (the IOS-XE renderer writes it back the same way).  Up to 0.8.2 the
     NX-OS and EOS parsers took a port with such a line for a trunk; now
     that it stays what its mode line says, its lines are written back
     so that the config comes back as it went.
@@ -962,7 +962,7 @@ def kept_access_line(access_vlan: int | None, *, indent: str) -> list[str]:
     The mirror of :func:`kept_trunk_lines`: IOS-XE, NX-OS and EOS keep
     an access line on a trunk without acting on it, and it takes
     effect when the mode is changed to access (the IOS-XE renderer
-    writes it back the same way).  Up to 0.8.1 the EOS parser dropped
+    writes it back the same way).  Up to 0.8.2 the EOS parser dropped
     such a line where it came before ``switchport mode trunk`` -- the
     order EOS prints -- and the NX-OS and EOS renderers wrote none.
 
@@ -1733,7 +1733,7 @@ class TrunksByName:
       come to, each applied in the order it is met, whichever stanza
       it is in, and every record of it that is a TRUNK has that list
       as the interface is left with it: the list the device carries.
-      Up to 0.8.1 a record had the list as it stood when the record
+      Up to 0.8.2 a record had the list as it stood when the record
       was made, so a trunk whose two stanzas each stated a list
       outright was two records of two lists, and a target whose lines
       add up (Junos ``vlan members``, AOS-S ``tagged``) carried both
@@ -1748,14 +1748,14 @@ class TrunksByName:
       and none where the LAG states another mode.  A member carries
       what its bundle carries.  A LAG that states no mode is left to
       the old reading: what a port-channel with no mode line carries
-      is not read.  Up to 0.8.1 a member that says ``switchport
+      is not read.  Up to 0.8.2 a member that says ``switchport
       mode trunk`` and leaves its list to its port-channel was a
       trunk of every VLAN, and every target that writes a member's
       VLANs carried on it the VLANs its LAG leaves out.  No parser
       of the table takes a port for a trunk from a trunk line alone
       (``switchport trunk
       native vlan N`` and no ``switchport mode trunk``): the NX-OS
-      and EOS parsers did up to 0.8.1, on platforms whose port is an
+      and EOS parsers did up to 0.8.2, on platforms whose port is an
       access port until it is told otherwise and keeps such a line
       without acting on it.  A trunk a parser inferred would be given
       nothing from the platform's list: the empty list where it
@@ -1766,7 +1766,7 @@ class TrunksByName:
       auto`` and ``dynamic desirable``) is given its list as a trunk
       is, the platform's where it states none: the list is what it
       carries once it is a trunk, and ``none`` there is no VLAN.  Up
-      to 0.8.1 such a port's ``none`` was no list at all, and a port
+      to 0.8.2 such a port's ``none`` was no list at all, and a port
       that negotiated a trunk carried every VLAN.
     * A port that is not a trunk has the list its own stanza states
       (IOS-XE, NX-OS and EOS keep one on such a port), and none
@@ -2076,7 +2076,7 @@ class TrunksByName:
                 if key not in self._said_trunk:
                     # A trunk no line of its interface says is one:
                     # nothing of the platform's list.  (No parser of
-                    # the table makes such a record after 0.8.1; one
+                    # the table makes such a record after 0.8.2; one
                     # that did would carry fewer VLANs, never more.)
                     allowed = [] if from_nothing is None else from_nothing
                 elif allowed is None:
@@ -2173,7 +2173,7 @@ def charge_id_lines(
     so before the first character (:func:`coalesced_ids_length`): a
     renderer calls this once, ahead of its output.  What is charged is
     the length of those lines and nothing else, so it is never more
-    than the output is.  (Up to 0.8.1 both wrote every list id by id:
+    than the output is.  (Up to 0.8.2 both wrote every list id by id:
     a trunk of ``1-99,101-4094`` was one line of some 19,000
     characters.)
 
@@ -3071,7 +3071,7 @@ class ModesNotHeld:
     ``dot1q-tunnel`` or ``dynamic auto|desirable`` where the parser's
     platform has them (:func:`a_mode_read`).  A port in another mode
     (``private-vlan host``, ``fex-fabric``, ``tap`` and the like) was
-    translated, up to 0.8.1, in no mode and on most targets in no VLAN
+    translated, up to 0.8.2, in no mode and on most targets in no VLAN
     (IOS-XE, NX-OS), or as an access port (EOS), in a job that said
     nothing of it.  The
     parser tells this record each mode line, and the row names the
@@ -3401,7 +3401,7 @@ def host_line_trap_host(
     reach nothing, in a job that said nothing.  A v1/v2c line that
     sends its host informs (:func:`host_line_sends_informs`) is a host
     sent informs (``notification``); the tree held no kind up to
-    0.8.1, and such a line was a trap host, then a row.  A ``version
+    0.8.2, and such a line was a trap host, then a row.  A ``version
     3`` line that sends informs is not read: an SNMPv3 inform is sent
     as a user of the receiver's engine, which the tree does not hold.
 
@@ -3595,7 +3595,7 @@ def trap_only_community(comment: str, line: str, why: str) -> str:
     A host line's community is a string the device SENDS, and is often
     not one it answers queries with (a Junos trap group's name, a VyOS
     ``trap-target``'s ``community``, an IOS-XE host whose community is
-    restricted by an ACL).  Up to 0.8.1 every host was sent the first
+    restricted by an ACL).  Up to 0.8.2 every host was sent the first
     community; with its own, a target that keeps a community per record
     (FortiOS, RouterOS), or that inserts a host line's unknown community
     as a community of its own (IOS), would let any host query the device
@@ -4478,7 +4478,7 @@ def no_vtep_source(indent: str, line: str, address: str = "", comment: str = "!"
     an interface nothing names, which the target may not have.  None
     is written now, and this line says so where the source line
     would be.  Junos wrote no ``vtep-source-interface`` line and said
-    nothing up to 0.8.1; it writes this line too.
+    nothing up to 0.8.2; it writes this line too.
 
     Args:
         indent: The white space of the stanza's own lines.
@@ -4570,7 +4570,7 @@ def vtep_source_by_its_address(intent: Any) -> None:
     writes a review line where the source line would be
     (:func:`no_vtep_source`).  The address stays in
     ``source_address`` either way, for a target that states an
-    address.  Up to 0.8.1 the address was put in ``source_interface``,
+    address.  Up to 0.8.2 the address was put in ``source_interface``,
     and those four targets wrote it where an interface name goes.
 
     Args:

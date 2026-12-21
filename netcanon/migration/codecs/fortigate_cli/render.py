@@ -368,7 +368,7 @@ def _ipv6_lines(iface: CanonicalInterface, interval_times: int = 1) -> list[str]
 
     FortiOS states an interface's IPv6 in that table (Fortinet, "IPv6
     quick start"; the CLI reference, ``config system interface``).  Up to
-    0.8.1 the address and the mode were written in the edit itself, which
+    0.8.2 the address and the mode were written in the edit itself, which
     holds no such setting.
 
     ``ip6-address`` is one address and each other is an entry of ``config
@@ -1245,7 +1245,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # ``8021q`` unless stated (FortiOS CLI reference, ``config system
     # interface``).  It is written after every interface of one tag,
     # which it can ride on, and where the output has no VLAN interface
-    # of its outer tag on the port, one is written for it.  Up to 0.8.1
+    # of its outer tag on the port, one is written for it.  Up to 0.8.2
     # such a unit was a VLAN interface of its outer tag alone, which
     # takes that VLAN's frames; since then it was left out.
     deduped_ifaces.sort(key=lambda iface: iface.dot1q_inner_vlan is not None)
@@ -1481,7 +1481,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     ))
             # Only rows with a real IP can render as FortiOS ``set ip`` — a
             # row with a gateway and no address of its own (the EOS parser
-            # made one of ``ip address virtual`` up to 0.8.1) would be
+            # made one of ``ip address virtual`` up to 0.8.2) would be
             # ``set ip  <mask>``, invalid CLI.  The primary ``set ip`` line was previously taken
             # from ``ipv4_addresses[0]`` UNGUARDED, so an SVI whose first (or
             # only) address was VARP-only rendered the broken empty-IP line
@@ -1965,7 +1965,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if route.discards:
             # The route that discards: ``set blackhole enable``, with
             # no device or gateway, as Fortinet's administration guide
-            # gives one.  Up to 0.8.1 it was ``set device "Null0"``,
+            # gives one.  Up to 0.8.2 it was ``set device "Null0"``,
             # an interface a FortiGate does not have.
             out.append("        set blackhole enable")
         else:

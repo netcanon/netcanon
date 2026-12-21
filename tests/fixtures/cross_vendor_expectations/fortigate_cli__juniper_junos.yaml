@@ -557,7 +557,7 @@ per_field_expectation:
       ``default restrict`` alone.  A community any host may query
       crosses as ``set snmp community X authorization read-only``:
       FortiOS SNMP is read-only, so a FortiOS community has no write
-      access to carry.  Up to 0.8.1 the FortiGate parser read the
+      access to carry.  Up to 0.8.2 the FortiGate parser read the
       first record only, and every community crossed open to every
       host; after that, up to the release that wrote ``clients``, a
       community with a list was left out on Junos.

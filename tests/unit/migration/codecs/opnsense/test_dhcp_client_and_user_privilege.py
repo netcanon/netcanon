@@ -176,7 +176,7 @@ def test_opnsense_parse_slaac_v6_populates_canonical_field() -> None:
     ("6rd", "from the network (6rd)"),
 ])
 def test_an_ipv6_client_beside_a_static_address_is_said(way: str, how: str) -> None:
-    """``<ipaddrv6>`` holds an address or the client's word.  Up to 0.8.1
+    """``<ipaddrv6>`` holds an address or the client's word.  Up to 0.8.2
     the client was left out with no word."""
     text = OPNsenseCodec().render(CanonicalIntent(interfaces=[CanonicalInterface(
         name="igb0", dhcp_client_v6=way,

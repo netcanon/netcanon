@@ -5,7 +5,7 @@ vrf <name> / rd <rd>``, so the renderer writes a ``router bgp`` block
 to carry it.  The tree holds no BGP AS number: the block's AS is the
 first RD administrator that is an AS number, and where every RD is
 IP-based (``10.254.1.1:65102``, as on the committed vpnv4 PEs) it is
-``65000``, a number the source never stated.  Up to 0.8.1 nothing said
+``65000``, a number the source never stated.  Up to 0.8.2 nothing said
 so, and the job was ``completed``, from IOS XR onto IOS XR as well.  A
 review line ahead of the block says it is a placeholder now, and the
 job is ``partial``.  Each check is also handed the defect it is for.

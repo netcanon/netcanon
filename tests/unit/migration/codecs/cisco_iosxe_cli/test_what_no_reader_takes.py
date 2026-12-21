@@ -868,7 +868,7 @@ def test_a_reader_reads_its_own_line() -> None:
 
 def test_a_v3_user_of_sha_2_is_read() -> None:
     """A user line of each ``sha-2`` size is read, by the parser and by
-    the model typed here, and so is no row.  Up to 0.8.1 the parser
+    the model typed here, and so is no row.  Up to 0.8.2 the parser
     matched no such line, and the user was lost."""
     text = "".join(
         f"snmp-server user fakeUser{size} fakeGroup v3 auth sha-2 {size} "

@@ -371,7 +371,7 @@ per_field_expectation:
     reason: >
       OPNsense's os-net-snmp plugin holds one community, a read
       community (`<netsnmp><general><community>`; `<snmpd>` up to
-      0.8.1).  The first VyOS community is written
+      0.8.2).  The first VyOS community is written
       there, read-only even where it may write (`authorization rw`), and each
       further one is counted in a comment, not written.  One committed input states a read-only and a read-write community.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -406,7 +406,7 @@ per_field_expectation:
       comment that names it, and the job is `partial`; watch the
       firewall by polling it.  No committed VyOS input configures a trap
       target, so no committed cell shows it.
-      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      Up to 0.8.2 a host was written as a `<traphost>` of the `<snmpd>`
       block, which no OPNsense reads since 19.1.
     references: [vyos-opnsense-surface]
 

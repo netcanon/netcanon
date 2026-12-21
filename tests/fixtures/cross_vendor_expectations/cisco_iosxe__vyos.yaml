@@ -432,7 +432,7 @@ per_field_expectation:
     note: >
       Preserved on the one committed IOS-XE NETCONF input (the synthetic
       kitchen sink), a read-only and a read-write community; none
-      drifts.  Up to 0.8.1 the cisco_iosxe (NETCONF) parser read only
+      drifts.  Up to 0.8.2 the cisco_iosxe (NETCONF) parser read only
       the interfaces subtree and set no SNMP, and this key recorded a
       source-side gap.  The parser reads a `community-config` entry
       (`permission` `ro` where none is stated) and the older `community`
@@ -445,7 +445,7 @@ per_field_expectation:
     note: >
       Preserved on the one committed IOS-XE NETCONF input (the synthetic
       kitchen sink), whose location is of several words; the element's
-      text is read whole and re-parses unchanged on VyOS.  Up to 0.8.1
+      text is read whole and re-parses unchanged on VyOS.  Up to 0.8.2
       the cisco_iosxe (NETCONF) parser read only the interfaces subtree
       and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-vyos-surface]
@@ -455,7 +455,7 @@ per_field_expectation:
     note: >
       Preserved on the one committed IOS-XE NETCONF input (the synthetic
       kitchen sink), whose contact is of several words; the element's
-      text is read whole and re-parses unchanged on VyOS.  Up to 0.8.1
+      text is read whole and re-parses unchanged on VyOS.  Up to 0.8.2
       the cisco_iosxe (NETCONF) parser read only the interfaces subtree
       and set no SNMP, and this key recorded a source-side gap.
     references: [iosxe-vyos-surface]
@@ -471,7 +471,7 @@ per_field_expectation:
       host of `host-config` (`ip-community`, and `ip-community-port` at
       port 162) and of the older `host` list; a host in a VRF, sent to
       another port, or sent SNMPv3 notifications is left out and counted
-      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
+      in a row that shows no value.  Up to 0.8.2 the cisco_iosxe
       (NETCONF) parser read only the interfaces subtree and set no SNMP,
       and this key recorded a source-side gap.
       A host the source sends v1/v2c informs would be a review line on

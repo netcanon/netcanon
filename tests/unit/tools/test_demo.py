@@ -61,7 +61,7 @@ class TestDemoModule:
         # An AOS-S VLAN's address is carried on an interface its
         # parser names ``VlanN``, which its classifier reads as the
         # VLAN's interface: EOS writes its own name for it, ``VlanN``,
-        # and nothing is left.  (Up to 0.8.1 the classifier did not
+        # and nothing is left.  (Up to 0.8.2 the classifier did not
         # read it, and the demo listed both names under its advisories.)
         "aruba__arista": ("completed", [], []),
         # Every NX-OS name the leaf has (``Ethernet1/49``, ``Vlan10``,

@@ -7,7 +7,7 @@ that stores a key prints it encoded: Junos ``$9$...``, IOS-XE and EOS
 takes it for the key itself.
 
 What each target writes is read here as TEXT, against the statements its
-vendor documents, typed by hand below: up to 0.8.1 each writer's line
+vendor documents, typed by hand below: up to 0.8.2 each writer's line
 was read back by the same codec's parser, which agreed with it.
 """
 
@@ -167,7 +167,7 @@ def test_a_target_with_no_statement_says_so_and_shows_no_key(target):
 @pytest.mark.parametrize("target", sorted(set(list_public_codecs()) - {"juniper_junos"}))
 @pytest.mark.parametrize("kind", ["simple", "md5"])
 def test_a_key_as_junos_stores_it_is_given_to_nothing_else(target, kind):
-    """Up to 0.8.1 EOS, IOS-XE, NX-OS and RouterOS were given ``$9$...``
+    """Up to 0.8.2 EOS, IOS-XE, NX-OS and RouterOS were given ``$9$...``
     as the key itself, in jobs that said ``completed``."""
     job = _job("juniper_junos", target, _junos(kind, _STORED))
     assert "zzFakeStored" not in job.rendered
@@ -212,7 +212,7 @@ def test_junos_statements_are_read_in_either_order():
 def test_each_form_of_the_ios_xe_statement_is_read_or_said(statement, held, row):
     """Cisco: ``vrrp group authentication {text-string | text text-string
     | md5 {key-chain name | key-string [0 | 7] key [timeout seconds]}}``.
-    Up to 0.8.1 only the second and the third form were read, and nothing
+    Up to 0.8.2 only the second and the third form were read, and nothing
     said that another was not."""
     tree = get_codec("cisco_iosxe_cli").parse(_iosxe(statement))
     assert [g.authentication for i in tree.interfaces for g in i.vrrp_groups] == [held]
@@ -268,7 +268,7 @@ def test_routeros_writes_no_version_for_a_group_with_no_key():
 
 
 def test_a_key_in_a_fortios_group_is_a_row():
-    """No FortiOS page has the setting; up to 0.8.1 the codec wrote it."""
+    """No FortiOS page has the setting; up to 0.8.2 the codec wrote it."""
     text = (
         "config system interface\n"
         '    edit "port1"\n'

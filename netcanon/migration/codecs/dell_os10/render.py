@@ -1002,7 +1002,7 @@ def _render_interface(
         block.append(line)
     # ``ip address dhcp``: the interface takes its IPv4 address from
     # a DHCP server (Dell's OS10 guide gives it in INTERFACE mode,
-    # from 10.3.0E; the parser reads it back).  Up to 0.8.1 it was
+    # from 10.3.0E; the parser reads it back).  Up to 0.8.2 it was
     # not written, and the interface came out with no address.
     if iface.dhcp_client:
         if iface.ipv4_addresses:
@@ -1012,7 +1012,7 @@ def _render_interface(
         else:
             block.append(" ip address dhcp")
     # A link-local address is said to be one on OS10 (Dell's User Guide,
-    # "ipv6 address link-local").  Up to 0.8.1 it was written as a global
+    # "ipv6 address link-local").  Up to 0.8.2 it was written as a global
     # one.
     for addr in iface.ipv6_addresses:
         kind = " link-local" if addr.scope == "link-local" else ""
@@ -1099,12 +1099,12 @@ def _render_static_route(route) -> str:
     static routing"): the address, then ``interface`` and the
     interface's type and number apart, as Dell types them
     (``10.1.1.2 interface vlan 12``; :func:`_route_interface_words`).
-    Up to 0.8.1 the interface was written with no keyword and before
+    Up to 0.8.2 the interface was written with no keyword and before
     the address (``vlan12 10.1.1.2``), a form Dell does not give.
 
     The route that discards (:attr:`CanonicalStaticRoute.discards`) is
     out of ``interface null 0``, Dell's null interface (SmartFabric
-    OS10 User Guide, ``ip route``); up to 0.8.1 it was out of
+    OS10 User Guide, ``ip route``); up to 0.8.2 it was out of
     ``Null0``, a name OS10 does not take.  No ``management route`` of
     one is documented, so one of the management VRF is written ``ip
     route vrf management``.
@@ -1115,7 +1115,7 @@ def _render_static_route(route) -> str:
         # distance.  A same-vendor tree can never have one here (OS10
         # emits none, so the parser reads none), and inventing syntax to
         # carry a cross-vendor metric would emit config the device
-        # rejects.  Its next hop is written as it was up to 0.8.1.
+        # rejects.  Its next hop is written as it was up to 0.8.2.
         nexthop = route.gateway or route.interface
         if route.interface and route.gateway:
             nexthop = f"{route.interface} {route.gateway}"

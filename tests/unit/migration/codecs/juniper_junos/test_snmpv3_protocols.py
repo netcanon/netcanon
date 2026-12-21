@@ -11,7 +11,7 @@ has an AES-192.  The tables below are typed by hand from those modules,
 not read from the codec.  A canonical protocol Junos has is written as
 its statement and read back as the same protocol; one it has not is a
 review line in place of the user -- its VACM binding included -- said in
-the job's warnings, and the job is ``partial``.  Up to 0.8.1 a user of
+the job's warnings, and the job is ``partial``.  Up to 0.8.2 a user of
 AES-192 was written ``privacy-aes192``, which Junos does not have.
 """
 from __future__ import annotations
@@ -52,7 +52,7 @@ BACK = {"aes": "aes128"}
 
 #: Each statement a line can hold, with the canonical protocol it is read
 #: as: the modules' statements, and ``privacy-aes192``, which releases up
-#: to 0.8.1 wrote.
+#: to 0.8.2 wrote.
 READS: dict[str, dict[str, str]] = {
     "authentication": {
         "authentication-md5": "md5", "authentication-sha": "sha",

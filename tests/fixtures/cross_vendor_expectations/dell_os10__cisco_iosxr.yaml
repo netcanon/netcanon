@@ -308,7 +308,7 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on the one committed cell that populates it.  Up to
-      0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the whole
+      0.8.2 cisco_iosxr wrote no SNMP, and this key recorded the whole
       `snmp` object dropped on the target.  Written `snmp-server
       community <c> RO` or `RW`, its access kept.  A community the
       source answers only from listed hosts or networks is not written
@@ -321,7 +321,7 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on all 3 committed cells that populate it; none drifts.
-      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      Up to 0.8.2 cisco_iosxr wrote no SNMP, and this key recorded the
       whole `snmp` object dropped on the target.  Written `snmp-server
       contact <text>`; a contact that holds white space is written as it
       stands under a comment line that asks for a check on the device,
@@ -333,7 +333,7 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on all 3 committed cells that populate it; none drifts.
-      Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key recorded the
+      Up to 0.8.2 cisco_iosxr wrote no SNMP, and this key recorded the
       whole `snmp` object dropped on the target.  Written `snmp-server
       location <text>` as it stands; Cisco's IOS XR configuration guide
       prints a location of several words unquoted.
@@ -350,7 +350,7 @@ per_field_expectation:
       No committed cell shows it: the OS10 inputs whose hosts were sent
       as a user send them as one whose group restricts it to a MIB view,
       which the parser leaves out with every host sent as it (dell_os10
-      vendor page).  Up to 0.8.1 cisco_iosxr wrote no SNMP, and this key
+      vendor page).  Up to 0.8.2 cisco_iosxr wrote no SNMP, and this key
       recorded the whole `snmp` object dropped on the target.  Written
       `snmp-server host <address> traps version 2c <community> udp-port
       162`, the port stated so that the line does not rest on IOS XR's

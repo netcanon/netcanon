@@ -10,7 +10,7 @@ nothing, silently.  See the docstring of
 
 Every run of a ``ranges=`` is held: the largest as the pool's range,
 the others beside it (``more_ranges``), each written back after it in
-``ranges``.  Up to 0.8.1 the others were a row of the sections not
+``ranges``.  Up to 0.8.2 the others were a row of the sections not
 translated, which does not hold a job.
 """
 

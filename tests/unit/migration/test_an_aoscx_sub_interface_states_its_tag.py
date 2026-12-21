@@ -284,7 +284,7 @@ def test_a_split_ports_sub_interface_is_said() -> None:
 def test_a_split_ports_sub_interface_keeps_its_tag_onto_aoscx() -> None:
     """Between two AOS-CX configs the name stands as it was and the
     port translator lists nothing, so a tag that is not read is lost
-    with nothing said: up to 0.8.1 the stanza came out with no
+    with nothing said: up to 0.8.2 the stanza came out with no
     ``encapsulation dot1q`` line, in a job that said ``completed``."""
     tree = get_codec("aruba_aoscx").parse(SPLIT)
     assert {i.name: i.dot1q_vlan for i in tree.interfaces}["1/1/1:1.201"] == 10

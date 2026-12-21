@@ -9,7 +9,7 @@ Junos and VyOS a grammar of its own does (``snmp v3 vacm access group
 <g> ... read-view <view>``, ``snmp view <view> oid <oid> include``;
 ``service snmp v3 group <g> view <view>``, ``service snmp v3 view
 <view> oid <oid>``), and each target was handed the user alone.  Up to
-0.8.1 an IOS-XE user whose group read one subtree was written onto
+0.8.2 an IOS-XE user whose group read one subtree was written onto
 FortiOS, RouterOS and AOS-CX able to read every object, and onto most
 of the others in a group the output does not declare, in jobs that
 said ``completed``.  A user whose own line names an ACL was the same
@@ -591,7 +591,7 @@ def test_no_target_is_given_the_host(codec: str) -> None:
 def test_the_check_fails_with_the_rule_taken_out(
     codec: str, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With every user kept, as up to 0.8.1, the user is written with
+    """With every user kept, as up to 0.8.2, the user is written with
     no restriction on FortiOS, RouterOS and AOS-CX."""
     monkeypatch.setattr(V3Groups, "keep", lambda self, snmp, head, restricted_by_line=(): [])
 

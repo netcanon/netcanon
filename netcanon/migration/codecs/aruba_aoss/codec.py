@@ -473,7 +473,7 @@ class ArubaAOSSCodec(CodecBase):
                     "(SHA-1) and no SHA-2: a user of a SHA-2 is a `;` "
                     "comment line with `review:` in place of the user and "
                     "of its group binding, never written with another hash, "
-                    "and the job is `partial`.  Up to 0.8.1 the protocol "
+                    "and the job is `partial`.  Up to 0.8.2 the protocol "
                     "was written as the source named it (`auth sha256` and "
                     "the like), a keyword the syntax does not name."
                 ),
@@ -487,7 +487,7 @@ class ArubaAOSSCodec(CodecBase):
                     "AES-192, and AES-256, listed from 16.10.0011, is given "
                     "no keyword: a user of any of the three is a `;` comment "
                     "line with `review:` in place of the user and of its "
-                    "group binding, and the job is `partial`.  Up to 0.8.1 "
+                    "group binding, and the job is `partial`.  Up to 0.8.2 "
                     "the protocol was written as the source named it "
                     "(`priv 3des`, `priv aes192`, `priv aes256`)."
                 ),
@@ -522,7 +522,7 @@ class ArubaAOSSCodec(CodecBase):
                     "whose group of any name is the operator's and reads "
                     "what that platform gives it, the user is written in no "
                     "group, with a `;` comment line with `review:` naming "
-                    "the four, and the job is `partial`.  Up to 0.8.1 the "
+                    "the four, and the job is `partial`.  Up to 0.8.2 the "
                     "source's group was written by its name, a group the "
                     "switch does not have."
                 ),

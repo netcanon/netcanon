@@ -91,7 +91,7 @@ per_field_expectation:
       Recorded `lossy` and not `unsupported`: both matrices declare
       `/system/hostname` supported, no record vanishes, and the fix is one
       line on the target.  Set the hostname explicitly before cutover.
-      Up to 0.8.1 a second cell arrived with an empty hostname despite
+      Up to 0.8.2 a second cell arrived with an empty hostname despite
       setting one: `mikrotik_routeros` parsed the two-line export form of
       `/system identity` but not the one-line script form.  It reads both
       now, and that cell is preserved.
@@ -485,7 +485,7 @@ per_field_expectation:
       and the vyos parser reads it back by its address.  Both matrices
       declare `/snmp/trap-host` supported.  A host VyOS cannot take (a name,
       or no community to send) is a `/* review */` comment, not a target.
-      Up to 0.8.1 the host vanished: no trap target was written onto VyOS at
+      Up to 0.8.2 the host vanished: no trap target was written onto VyOS at
       all.
     references: [mikrotik-vyos-surface]
 
@@ -597,7 +597,7 @@ per_field_expectation:
       typed, arrives on VyOS with it, preserved.  vyos declares
       `/local-users/user/hashed-password` SUPPORTED and round-trips an
       `encrypted-password` blob verbatim same-vendor, so the target is
-      capable.  Up to 0.8.1 the parser did not read that script's lines, and
+      capable.  Up to 0.8.2 the parser did not read that script's lines, and
       this key was recorded `not_applicable`, as empty on every source
       record.  No hash body is quoted in this file or its reference doc;
       only the shape is described.

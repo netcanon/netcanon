@@ -19,7 +19,7 @@ menu's path) and a path written with `/` between its words
 its path is read in that menu, and the lines after it stay in the
 menu above, as the router takes them ("execute commands from other
 menu levels without changing the current level", MikroTik, "Command
-Line Interface").  ⚠️ Up to 0.8.1 such a line was read as a line of
+Line Interface").  ⚠️ Up to 0.8.2 such a line was read as a line of
 the menu above it, or not at all before the first menu: a terse
 export's hostname and users were in no output.
 
@@ -35,7 +35,7 @@ export's hostname and users were in no output.
   IPv4 (`/ip address`), IPv6 (`/ipv6 address`).  An address of
   `disabled=yes` is held by the router and answers on nothing: it is
   left out, and a row says so (`disabled: ip address <prefix>`,
-  `ipv6 address` for IPv6).  ⚠️ Up to 0.8.1 the flag was not read,
+  `ipv6 address` for IPv6).  ⚠️ Up to 0.8.2 the flag was not read,
   and such an address came out live on every target.  RouterOS has one
   MTU: another vendor's IP MTU of its own is written as `mtu` where
   no other MTU is stated, and is lost where one is (the job's
@@ -63,7 +63,7 @@ export's hostname and users were in no output.
   VLAN interface onto another vendor, on no parent (only FortiOS and
   OPNsense write one): the bridge's ports and VLAN table are not
   read, so no port of the output carries its VLAN, and the job says
-  so for each bridge and is `partial`.  ⚠️ Up to 0.8.1 the job
+  so for each bridge and is `partial`.  ⚠️ Up to 0.8.2 the job
   named only the bridge, as a name it could not translate.  A VLAN
   interface on
   such a sub-interface is a second tag: a sub-interface of the port
@@ -104,7 +104,7 @@ export's hostname and users were in no output.
 - VLANs — as `/interface vlan` (above).  A bridge's ports and its
   VLAN table (`/interface bridge port`, `/interface bridge vlan`) are
   neither read nor written: each is a row of the Tier-3 banner
-  ([What we don't do](#what-we-dont-do)).  ⚠️ Up to 0.8.1 this page
+  ([What we don't do](#what-we-dont-do)).  ⚠️ Up to 0.8.2 this page
   said they were translated, and no row said they were not.
 - Static routes (`/ip route`, `/ipv6 route`) of the main table, in
   force (the others: [Lossy paths](#lossy-paths)).  ⚠️ Up to 0.7.7
@@ -133,8 +133,8 @@ export's hostname and users were in no output.
   answers no v1 or v2c request
   ([MikroTik, SNMP community](https://manual.mikrotik.com/docs/cli-reference/snmp/community/)).
   A v3 user with `disabled=yes` is not in force: it is not read, and
-  a row counts it (up to 0.8.1 it was read as a user in force).
-  Up to 0.8.1 a record that printed an `authentication-protocol` was
+  a row counts it (up to 0.8.2 it was read as a user in force).
+  Up to 0.8.2 a record that printed an `authentication-protocol` was
   read as a v3 user — and an export that prints every property
   prints the default record's protocols, so its community was a v3
   user with no key, in no target's output; as a target, a v3 user
@@ -143,7 +143,7 @@ export's hostname and users were in no output.
   one with no authentication has no v3-only form, and is written
   with no level (so `security=none`, the default) under a `review:`
   line that says so, which the job's warnings say too, and the job is
-  `partial` (up to 0.8.1 the line was in the output alone, in a job
+  `partial` (up to 0.8.2 the line was in the output alone, in a job
   that said `completed`).  A v3 user is a `/snmp community` entry with
   no group and no view.  MikroTik's SNMP page says
   "All SNMP data will be available to communities configured", and an
@@ -159,7 +159,7 @@ export's hostname and users were in no output.
   the job is `partial`: RouterOS would let it read every object.  Between
   two RouterOS configs no line is written, and an entry's own
   `write-access` is not kept there yet (the parser reads no grant).
-  Up to 0.8.1 every user was written with RouterOS's default access,
+  Up to 0.8.2 every user was written with RouterOS's default access,
   whatever its group granted.
   A v3 user whose key the source stored localised to its own SNMP
   engine (a Junos `authentication-key`, for one) is not written: it
@@ -171,7 +171,7 @@ export's hostname and users were in no output.
   (AES-128), `AES256` — and the `aes-…-cfb` names an earlier release
   may print are read as well.  RouterOS has no SHA-224, AES-192 or
   3DES, and a user of one is a `review:` line in place of the user,
-  and the job is `partial`.  Up to 0.8.1 `sha224` was written
+  and the job is `partial`.  Up to 0.8.2 `sha224` was written
   `SHA256`, `sha384` `SHA512` and `3des` `DES`: a user keyed with
   another hash, which authenticates no manager, or encrypted with a
   weaker cipher.  MD5 and SHA-1 give a key shorter than AES-256
@@ -196,7 +196,7 @@ export's hostname and users were in no output.
   parser reads back for an IPv6 network: as a target it leaves out a
   community the source answers from several networks, from an IPv6
   one or from no host, and says so.  Up
-  to 0.8.1 a community with any `addresses` narrower than every host
+  to 0.8.2 a community with any `addresses` narrower than every host
   was left out.  One with several networks or an IPv6 one in
   `addresses`, `read-access=no` or a `security` level the parser
   does not know is still left out, with a row, and so is one with
@@ -208,7 +208,7 @@ export's hostname and users were in no output.
   each is read as a host sent as that user at its level, where the
   record is a v3 user (`security=authorized` or `private`); where it
   is not, a row counts them.  `trap-community` is `public` where no
-  line states it.  (Up to 0.8.1 they were a row, and before that
+  line states it.  (Up to 0.8.2 they were a row, and before that
   they were read as v1/v2c hosts and sent the tree's first
   community on every target.)  As a target, RouterOS
   sends every trap host one community: the first host's, named by
@@ -226,8 +226,8 @@ export's hostname and users were in no output.
   RouterOS sends every target one version, as one record, at that
   record's security.  Any other such host is a `review:` line naming
   the host and the user, never a `trap-target` sent the v1 / v2c
-  community (up to 0.8.1 every such host was that line).  Up to
-  0.8.1 `trap-community` was not read or written.
+  community (up to 0.8.2 every such host was that line).  Up to
+  0.8.2 `trap-community` was not read or written.
 - RADIUS — `/radius`.  A shared secret the source stored encrypted
   under its own device key (FortiOS `ENC ...`) is not written: the
   server is kept without it, under a `# review:` line, a warning says
@@ -242,7 +242,7 @@ export's hostname and users were in no output.
   Add it on the device with a limit.  A user whose `address=` is no network is not
   translated, and a row says how many there are.  An `address=` with
   commas is read as each network it names, though no page documents
-  that form.  ⚠️ Up to 0.8.1 `address=` was read by nothing, and such a
+  that form.  ⚠️ Up to 0.8.2 `address=` was read by nothing, and such a
   user was open to any host on every target
 - Local users — `/user`.  An export prints no passwords, so as a
   source every user of an export is a `review:` line on every target,
@@ -257,7 +257,7 @@ export's hostname and users were in no output.
   `disabled=yes`, which can log nobody in, is written onto RouterOS
   with its password and `disabled=yes`; onto every other target, or
   with no password (as in every export), it is left out and said
-  (`disabled: user`, a row that names no account).  ⚠️ Up to 0.8.1
+  (`disabled: user`, a row that names no account).  ⚠️ Up to 0.8.2
   `disabled=` was read by nothing on a `/user` line, and the account
   came out live on every target that took its password
 - An interface that takes its IPv4 address from a DHCP server — `/ip
@@ -276,7 +276,7 @@ export's hostname and users were in no output.
   has those defaults: it takes its default route (distance 1), its DNS
   and its NTP servers from the server.  A client on a GRE or IPIP
   tunnel is a `# review:` line, since the client is for "any
-  Ethernet-like interface" (MikroTik, "DHCP Client").  ⚠️ Up to 0.8.1
+  Ethernet-like interface" (MikroTik, "DHCP Client").  ⚠️ Up to 0.8.2
   the menu was neither read nor written: a router's WAN port came out
   with no address, and a client of another vendor was lost, which the
   job's report said as a warning
@@ -316,7 +316,7 @@ export's hostname and users were in no output.
   own prefix length states nothing either.  `/ip dhcp-server config`
   (how the router stores its leases, and its RADIUS accounting) is not
   said: the manual gives no default for it, and a verbose export
-  prints it in every config.  ⚠️ Up to 0.8.1 none of these was said.
+  prints it in every config.  ⚠️ Up to 0.8.2 none of these was said.
   ⚠️ Up to 0.7.7 a pool was made of each
   network and each pool whether or not a server served it, with no
   interface and a lease of one day.  Onto RouterOS each pool is an
@@ -338,7 +338,7 @@ export's hostname and users were in no output.
   (`10.0.0.10-10.0.0.20,10.0.0.100-10.0.0.200`; ranges that meet end
   to end are one run) the largest is the pool's range (the lower of
   two as large), and the others are held beside it and written after
-  it in `ranges`, in address order.  ⚠️ Up to 0.8.1 the others were
+  it in `ranges`, in address order.  ⚠️ Up to 0.8.2 the others were
   a row of the sections not translated, and up to 0.7.7 the first
   run was kept and the others dropped, silently.  A run beside a
   pool's range that states one end, has an end that is not an
@@ -401,13 +401,13 @@ HMAC-MD5 and the only digest it has; whether another vendor's router
 that runs MD5 takes it is not established, so check the group.  A group
 with an IPv6 address, which version 2 does not have, and a key in the
 form another device stores it are written without a key, under a `#
-review:` line that holds the job `partial`.  ⚠️ Up to 0.8.1 no version
+review:` line that holds the job `partial`.  ⚠️ Up to 0.8.2 no version
 was written, and a key RouterOS could not be given was dropped with
 nothing said.
 
 An instance of `disabled=yes` is held by the router and not run: it
 is left out with the addresses on it, and a row says so
-(`disabled: interface vrrp <name>`).  ⚠️ Up to 0.8.1 the flag was
+(`disabled: interface vrrp <name>`).  ⚠️ Up to 0.8.2 the flag was
 not read, and a disabled instance came out backing up its address on
 every target, in a job that said `completed`.
 
@@ -428,7 +428,7 @@ can appear BEFORE `/interface vrrp` in the source.
 - **`on-master` / `on-backup` / `on-fail` scripts are not
   translated.**  One row of the banner counts the instances that
   have one and names the keys, never the script's text: re-create
-  them on the target.  ⚠️ Up to 0.8.1 they were dropped and nothing
+  them on the target.  ⚠️ Up to 0.8.2 they were dropped and nothing
   said so, though this page said a comment line would.
 - **No anycast-gateway grammar.**  All three anycast canonical
   paths (`virtual-gateway-address` v4/v6, `anycast-gateway-mac`)
@@ -465,7 +465,7 @@ can appear BEFORE `/interface vrrp` in the source.
   Onto another target that has no bond of the kind, a `balance-rr`,
   `broadcast`, `balance-tlb` or `balance-alb` bond is written as the
   target's plain bond of its mode, and the job says so.  ⚠️ Up to
-  0.8.1 `balance-rr` (and a bond with no `mode`) and `broadcast` came
+  0.8.2 `balance-rr` (and a bond with no `mode`) and `broadcast` came
   back `balance-xor`, and `balance-tlb` and `balance-alb`
   `active-backup`.
   Onto a switch such a bond is a static aggregate with a review line
@@ -517,19 +517,19 @@ can appear BEFORE `/interface vrrp` in the source.
   tunnel", says the EoIP page), `ipsec-secret`, `keepalive` and the
   rest: one row a menu names the keys, never their values, and the
   tunnels, leaving out a key at the default those pages give it.
-  ⚠️ Up to 0.8.1 no end was read or written, so RouterOS to RouterOS
+  ⚠️ Up to 0.8.2 no end was read or written, so RouterOS to RouterOS
   wrote a tunnel to `0.0.0.0` in a job that said `completed`, and no
   row named the keys not read.
   A tunnel the tree holds as neither GRE, EoIP nor IP-in-IP -- of no
   kind, IPsec or VXLAN -- is written under `/interface gre` with a
   `# review:` line that says so, and the job is `partial` (up to
-  0.8.1 nothing said it).
+  0.8.2 nothing said it).
   A tunnel that is shut on the source is written `disabled=yes`
   (MikroTik's GRE and EoIP pages list the property; for IPIP it is
   inferred from the `X - disabled` flag that page prints).
 - **`/queue tree`, `/queue simple`** — not read on any path,
   RouterOS to RouterOS included; a row of the Tier-3 banner names
-  the section.  Re-enter QoS on the target.  ⚠️ Up to 0.8.1 this page
+  the section.  Re-enter QoS on the target.  ⚠️ Up to 0.8.2 this page
   said a RouterOS-to-RouterOS job kept the queue tree.
 - **No VRF is written.**  `/routing-instances/instance` is
   `unsupported`, and so is each field of a VRF and each interface's
@@ -550,7 +550,7 @@ can appear BEFORE `/interface vrrp` in the source.
   left out too, and a third row counts those: RouterOS 7 has no
   `type=`, and a bare `unreachable` or `prohibit` is not a form
   MikroTik's manual gives for it (a MikroTik forum reply says
-  RouterOS 7 has blackhole routes only).  ⚠️ Up to 0.8.1 such a word
+  RouterOS 7 has blackhole routes only).  ⚠️ Up to 0.8.2 such a word
   was not looked at: with no gateway the route was one with no next
   hop, and with one a route that forwards, with no row.  A
   `blackhole` route that names no gateway (RouterOS 7's bare word,
@@ -561,7 +561,7 @@ can appear BEFORE `/interface vrrp` in the source.
   blackhole enable` on FortiOS, `interface null 0` on OS10, `discard`
   on Junos); as a target this codec writes one `add
   dst-address=<destination> blackhole`, and `type=blackhole` where a
-  RouterOS 6 config is written back.  From 0.8.0 to 0.8.1 a
+  RouterOS 6 config is written back.  From 0.8.0 to 0.8.2 a
   `blackhole` route was left out with a row, and a route to `Null0`
   from another vendor was written `gateway=Null0`, a gateway no
   RouterOS device has, in a job that said `completed`.  A route held
@@ -604,7 +604,7 @@ can appear BEFORE `/interface vrrp` in the source.
 - **QoS** — `/queue simple`, `/queue tree` (not translated on
   any path, RouterOS included)
 - **Wireless** — `/interface wireless` and its sub-menus: not read,
-  RouterOS to RouterOS included.  ⚠️ Up to 0.8.1 this page listed it
+  RouterOS to RouterOS included.  ⚠️ Up to 0.8.2 this page listed it
   as carried through.
 - **A bridge's ports and VLAN table** — `/interface bridge port`,
   `/interface bridge vlan` (see [What translates well](#what-translates-well))
@@ -616,7 +616,7 @@ can appear BEFORE `/interface vrrp` in the source.
 Which headers a LAG hashes on (`transmit-hash-policy=` on a bond's `add` line) the tree has no field for.
 It is named in a `/interface bonding transmit-hash-policy:` row of the job's Tier-3 list -- the LAGs,
 never the value -- and the target hashes by its own default.  Up
-to 0.8.1 the line was left out and nothing said it.
+to 0.8.2 the line was left out and nothing said it.
 
 Every menu the parser does not read is a row of the banner, by its
 path and never a value (`/ip service`, `/interface bridge port`,
@@ -628,7 +628,7 @@ path) -- is counted in one row that shows none of its text.  The
 words it knows are the ones the committed inputs begin a menu with,
 since MikroTik's manual does not list them: a menu at the top of the
 tree that no committed input writes is counted in that row rather
-than named.  ⚠️ Up to 0.8.1 only the firewall and NAT, the queues,
+than named.  ⚠️ Up to 0.8.2 only the firewall and NAT, the queues,
 IPsec and the BGP, OSPF and filter menus of `/routing` had a row,
 and only where written as the usual export writes them: every other
 menu -- WireGuard, MPLS and the certificates above among them -- was
@@ -759,7 +759,7 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   bridge, a LAG or a VLAN interface (no Ethernet line is written for
   it), and one the translator names `qsfpplusN` from another vendor
   (Junos `et-`, IOS-XE `FortyGigabitEthernet`, IOS XR `HundredGigE`):
-  MikroTik's QSFP+ ports are lanes.  ⚠️ Up to 0.8.1, with no devices
+  MikroTik's QSFP+ ports are lanes.  ⚠️ Up to 0.8.2, with no devices
   declared, such a job could say `completed`.  RouterOS names are free text in their own
   letter case, so `SFP-SFPPLUS1` is not read as a port: onto another
   vendor the job lists it as a name the translator could not read.
@@ -918,7 +918,7 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
 - **Bridge port + VLAN mapping** — not read: a bridge's port
   memberships (pvid, tagged, untagged) are not translated in either
   direction, RouterOS included, and each menu is a row of the
-  banner.  ⚠️ Up to 0.8.1 this line said they were translated.
+  banner.  ⚠️ Up to 0.8.2 this line said they were translated.
 - **Backup-side**: definition YAML lives at
   [`../../netcanon/definitions/library/mikrotik/`](../../netcanon/definitions/library/mikrotik/);
   uses `cisco_more_paging: false`.

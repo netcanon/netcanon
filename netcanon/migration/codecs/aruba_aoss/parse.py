@@ -203,7 +203,7 @@ _SNMP_SYSTEM_FIELD_RE = re.compile(
 # optional — noAuthNoPriv expressible.  The group binding is on a
 # separate line; parser collects both lines and merges.  The pattern
 # takes ``sha256``, ``aes128``, ``aes192`` and ``aes256`` as well, which
-# the syntax does not name (a user line this codec wrote up to 0.8.1
+# the syntax does not name (a user line this codec wrote up to 0.8.2
 # could hold ``sha256``, ``aes192`` or ``aes256``).
 _SNMPV3_USER_RE = re.compile(
     r'^snmpv3\s+user\s+"?([^"\s]+)"?'
@@ -587,7 +587,7 @@ _IP_ADDR_MASK_RE = re.compile(
 #: interface takes its address from a DHCP (or BOOTP) server -- a
 #: switch's factory configuration has it in VLAN 1.  The VLAN's
 #: ``Vlan<N>`` interface is made for it, a DHCP client
-#: (``CanonicalInterface.dhcp_client``).  Up to 0.8.1 the line was not
+#: (``CanonicalInterface.dhcp_client``).  Up to 0.8.2 the line was not
 #: read, and no interface was made, in a job that said nothing.
 _IP_ADDR_DHCP_RE = re.compile(r"^ip[ \t]+address[ \t]+dhcp-bootp$", re.IGNORECASE)
 # GAP-EVPN-3: AOS-S `ipv6 address <addr>/<prefix>`.
@@ -601,7 +601,7 @@ _IPV6_ADDR_RE = re.compile(
 )
 #: ``ipv6 address fe80::1 link-local``: AOS-S states a link-local address
 #: with no prefix length, which is always 64 (HPE's IPv6 guides, 16.04 to
-#: 16.11).  Up to 0.8.1 the line was not read.
+#: 16.11).  Up to 0.8.2 the line was not read.
 _IPV6_LINK_LOCAL_RE = re.compile(
     r"^ipv6[ \t]+address[ \t]+([0-9A-Fa-f]+:[0-9A-Fa-f:]*)[ \t]+link-local[ \t]*$",
     re.IGNORECASE,
@@ -630,7 +630,7 @@ _IFACE_NAME_RE = re.compile(r"^name\s+(\S.*)", re.IGNORECASE)
 # ``preempt-mode`` is on by default, so a group with no such line
 # preempts.  The guide has no VRRP authentication: ``show vrrp`` counts
 # as mismatched a packet whose "authentication type [is] not equal to 0
-# (zero, which is no authentication)".  Up to 0.8.1 the codec wrote and
+# (zero, which is no authentication)".  Up to 0.8.2 the codec wrote and
 # read ``preempt``, took its absence for off, and wrote and read an
 # ``authentication mode plaintext-password`` line.
 #
@@ -661,7 +661,7 @@ _VRRP_INTERVAL_RE = re.compile(
     r"^advertise-interval\s+(\d{1,2})\s*$", re.IGNORECASE,
 )
 #: ``[no] preempt-mode``, and ``[no] preempt``, which this codec wrote up
-#: to 0.8.1 and no switch prints.
+#: to 0.8.2 and no switch prints.
 _VRRP_PREEMPT_RE = re.compile(r"^(no\s+)?preempt(?:-mode)?\s*$", re.IGNORECASE)
 
 #: The switch's VRRP context, ``router vrrp``, or one of its statements
@@ -1652,7 +1652,7 @@ def _parse_vrrp_group_stanza(
     is put there under *where* (``vlan <id> vrrp vrid <n>``): each
     other line by its command word, a group whose last ``enable`` or
     ``disable`` is ``disable`` (left out by the caller), and a group
-    that states neither.  Up to 0.8.1 every such line was skipped
+    that states neither.  Up to 0.8.2 every such line was skipped
     with nothing said, and a disabled group was translated as running.
     """
     group = CanonicalVRRPGroup(group_id=gid, mode="vrrp", preempt=True)

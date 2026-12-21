@@ -19,7 +19,7 @@ Up to 0.7.7 the ``/ip route`` parser read ``dst-address``,
   others are still left out;
 * ``192.0.2.9@main`` -- a gateway resolved in the main table, where one
   that names no table is resolved -- was a next hop of that spelling;
-* up to 0.8.1 a word of the line that is no ``key=value`` and not
+* up to 0.8.2 a word of the line that is no ``key=value`` and not
   ``blackhole`` -- a bare ``unreachable`` or ``prohibit``, which
   RouterOS 7 has no ``type=`` to state, or any other flag -- was not
   looked at: with no gateway the route was one with no next hop, and
@@ -131,7 +131,7 @@ class TestTheOutput:
     def test_the_reading_fails_with_flags_not_looked_at(
         self, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Put back as it was up to 0.8.1, a flag the parser does not
+        """Put back as it was up to 0.8.2, a flag the parser does not
         read is not looked at, and the route it is on is in the
         output."""
         monkeypatch.setattr(ros_parse, "_has_unread_flag", lambda line: False)

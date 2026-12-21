@@ -387,7 +387,7 @@ per_field_expectation:
       community its source sends it, and reads it back with it (HPE,
       AOS-CX SNMP/MIB Guide, `snmp-server host`); the tree holds no
       host's port, VRF, version or kind, and the output writes v2c traps
-      to the default port in the default VRF.  Up to 0.8.1 aruba_aoscx
+      to the default port in the default VRF.  Up to 0.8.2 aruba_aoscx
       declared `/snmp/trap-host` unsupported and wrote no host line, so
       every host was dropped.
     references: [mikrotik-aoscx-surface]
@@ -506,7 +506,7 @@ per_field_expectation:
       accounts have none, and each must be created with a fresh password on
       the AOS-CX side.  The 1 account of a script written by hand whose
       `add` line carries its password, as typed, arrives with it, preserved.
-      Up to 0.8.1 the parser did not read that script's lines, and this key
+      Up to 0.8.2 the parser did not read that script's lines, and this key
       was recorded `unsupported`, as empty on every cell of the corpus.
       AOS-CX stores user secrets as device-key ciphertext blobs with a
       distinctive three-letter prefix; only the shape is described here and in

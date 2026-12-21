@@ -323,7 +323,7 @@ not carry them, the record vanishes:
 The last row is a declaration bug and is noted as a standing observation rather
 than fixed here: see finding 1 above.
 
-Up to 0.8.1 a sixth row stood above it: `snmp.trap_hosts`, 2 hosts on 1 cell →
+Up to 0.8.2 a sixth row stood above it: `snmp.trap_hosts`, 2 hosts on 1 cell →
 0, with nothing declared — the VyOS codec had no trap handling at all (no
 render path, no parse path). That is closed: each host is now a `trap-target
 <address> { community <c> }` node, sent the tree's one read community, and read

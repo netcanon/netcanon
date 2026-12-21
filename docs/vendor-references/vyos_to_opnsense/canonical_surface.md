@@ -244,7 +244,7 @@ writing down.
 zero drift measured, but trap-hosts are **empty on all four cells** (no
 committed VyOS input has a trap target). Both codecs declare `/snmp/trap-host`
 supported; vyos reads a `trap-target <address>` by its address, and up to
-0.8.1 declared no path for it. So
+0.8.2 declared no path for it. So
 that `good` reflects a preserved-and-empty SNMP block, not an exercised
 round-trip.
 

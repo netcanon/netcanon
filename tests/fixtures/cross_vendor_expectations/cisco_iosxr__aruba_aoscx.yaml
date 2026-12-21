@@ -354,7 +354,7 @@ per_field_expectation:
     note: >
       Preserved on the one committed IOS XR input that states
       communities the parser reads (1 of 12 cells; none drifts).  Up to
-      0.8.1 the cisco_iosxr parser read no `snmp-server` line, and this
+      0.8.2 the cisco_iosxr parser read no `snmp-server` line, and this
       key recorded a source-side gap.  The parser reads `snmp-server
       community <c> [RO | RW]` (`RO` where no access is stated); a
       community restricted to a view or an ACL, or printed `encrypted`,
@@ -368,7 +368,7 @@ per_field_expectation:
       rests on a hand-built config sent through the pair and scored by
       the reconciler's own comparison.  `snmp-server location` of
       several words is read to the end of the line and re-parses
-      unchanged on AOS-CX.  Up to 0.8.1 the cisco_iosxr parser read no
+      unchanged on AOS-CX.  Up to 0.8.2 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-aoscx-surface]
 
@@ -379,7 +379,7 @@ per_field_expectation:
       rests on a hand-built config sent through the pair and scored by
       the reconciler's own comparison.  `snmp-server contact` of several
       words is read to the end of the line and re-parses unchanged on
-      AOS-CX.  Up to 0.8.1 the cisco_iosxr parser read no `snmp-server`
+      AOS-CX.  Up to 0.8.2 the cisco_iosxr parser read no `snmp-server`
       line, and this key recorded a source-side gap.
     references: [iosxr-aoscx-surface]
 
@@ -394,7 +394,7 @@ per_field_expectation:
       host` line only where it states `udp-port 162`: Cisco's IOS XR
       reference gives 161 as the default port, and the tree holds no
       port, so a host line with no port, or another port, is left out
-      and counted in a row.  Up to 0.8.1 the cisco_iosxr parser read no
+      and counted in a row.  Up to 0.8.2 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-aoscx-surface]
 
@@ -547,7 +547,7 @@ per_field_expectation:
       VRF names preserved on all 8 cells that populate them — `CUSTOMER-A`,
       `MGMT`, `red`, `blue`, `management` all round-trip, landing as bare
       `vrf <name>` stanzas with their `rd` and `route-target ... evpn` lines,
-      and the RD and both route-target lists round-trip (up to 0.8.1 they
+      and the RD and both route-target lists round-trip (up to 0.8.2 they
       drifted to empty on 10-12 records).  The description does not (see
       `routing_instances[].description`).
     references: [iosxr-aoscx-surface]

@@ -389,7 +389,7 @@ per_field_expectation:
       community, a read community, so the first is written read-only (it was
       `RW`) and the
       other is not written, each under a comment line that says so.  Up
-      to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      to 0.8.2 the cisco_iosxr parser read no `snmp-server` line, and
       this key recorded a source-side gap.  The parser reads
       `snmp-server community <c> [RO | RW]` (`RO` where no access is
       stated); a community restricted to a view or an ACL, or printed
@@ -403,7 +403,7 @@ per_field_expectation:
       rests on a hand-built config sent through the pair and scored by
       the reconciler's own comparison.  `snmp-server location` of
       several words is read to the end of the line and re-parses
-      unchanged on OPNsense.  Up to 0.8.1 the cisco_iosxr parser read no
+      unchanged on OPNsense.  Up to 0.8.2 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-opnsense-surface]
 
@@ -414,7 +414,7 @@ per_field_expectation:
       rests on a hand-built config sent through the pair and scored by
       the reconciler's own comparison.  `snmp-server contact` of several
       words is read to the end of the line and re-parses unchanged on
-      OPNsense.  Up to 0.8.1 the cisco_iosxr parser read no
+      OPNsense.  Up to 0.8.2 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-opnsense-surface]
 
@@ -430,7 +430,7 @@ per_field_expectation:
       states `udp-port 162` (Cisco's IOS XR reference gives 161 as the
       default port, and the tree holds no port); a host line with no
       port, or another port, is left out and counted in a row.
-      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      Up to 0.8.2 a host was written as a `<traphost>` of the `<snmpd>`
       block, which no OPNsense reads since 19.1.
     references: [iosxr-opnsense-surface]
 

@@ -397,7 +397,7 @@ per_field_expectation:
       Preserved on the one cell that populates SNMP; the render emits
       `snmp-server community <name>` and it re-parses intact.  Two more
       cells hold a `<snmpd>` block that is not enabled: its community was
-      sent to the target up to 0.8.1, and is a row of the job now.
+      sent to the target up to 0.8.2, and is a row of the job now.
     references: [opnsense-aoscx-surface]
 
   "snmp.location":
@@ -420,7 +420,7 @@ per_field_expectation:
       and reads it back with it (HPE, AOS-CX SNMP/MIB Guide,
       `snmp-server host`); the tree holds no host's port, VRF, version
       or kind, and the output writes v2c traps to the default port in
-      the default VRF.  Up to 0.8.1 aruba_aoscx declared
+      the default VRF.  Up to 0.8.2 aruba_aoscx declared
       `/snmp/trap-host` unsupported and wrote no host line, so every
       host was dropped.
     references: [opnsense-aoscx-surface]

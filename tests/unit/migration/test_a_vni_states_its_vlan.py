@@ -2,7 +2,7 @@
 
 VyOS binds a VNI to a bridge and states no VLAN for it.  The VyOS parser
 gives each VNI the id ``((vni - 1) % 4094) + 1``, since the tree's field
-is required, and up to 0.8.1 the EOS, NX-OS, AOS-CX and IOS-XE CLI
+is required, and up to 0.8.2 the EOS, NX-OS, AOS-CX and IOS-XE CLI
 renderers wrote that id as the VNI's VLAN -- ``vxlan vlan 1822 vni
 10010``, a VLAN the operator never wrote -- in jobs that said
 ``completed`` with no warning; Junos wrote nothing for the VNI, in a job
@@ -122,7 +122,7 @@ def test_a_target_that_writes_the_id_says_so(target):
 
 @pytest.mark.parametrize("target", sorted(_WRITES_THE_ID))
 def test_the_check_fails_without_the_line(target):
-    """Handed the output as it was written up to 0.8.1, the check fails."""
+    """Handed the output as it was written up to 0.8.2, the check fails."""
     out = _run("vyos", target, _VYOS).rendered or ""
     old = "\n".join(
         line for line in out.splitlines() if "review: VNI 10010" not in line

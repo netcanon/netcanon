@@ -588,7 +588,7 @@ per_field_expectation:
       `instance-type virtual-router`, which needs none of them; any
       other is written `vrf`, for which Juniper requires a
       distinguisher and a target.  Read back, the first has a type
-      the source's did not.  Up to 0.8.1 every one was written `vrf`.
+      the source's did not.  Up to 0.8.2 every one was written `vrf`.
     references: [nxos-junos-surface]
 
   "routing_instances[].route_distinguisher":

@@ -218,7 +218,7 @@ _IPV6_CIDR_RE = re.compile(
 #: ``ipv6 address link-local fe80::1/64``: AOS-CX has the keyword ahead
 #: of the address (HPE's IP Services Guide, 10.07 to 10.16).  With no
 #: address the switch makes one, and there is none to read.  Up to
-#: 0.8.1 the line was not read.
+#: 0.8.2 the line was not read.
 _IPV6_LINK_LOCAL_RE = re.compile(
     r"^[^\S\n]+ipv6[^\S\n]+address[^\S\n]+link-local[^\S\n]+"
     r"([0-9A-Fa-f]+:[0-9A-Fa-f:.]*)/(\d{1,3})[^\S\n]*$",
@@ -513,7 +513,7 @@ _NAMED_IN_A_ROW = 3
 # :attr:`CanonicalVxlan.source_address`, and the interface whose first
 # address it is goes in ``source_interface``
 # (:func:`~netcanon.migration.codecs._helpers.vtep_source_by_its_address`).
-# Up to 0.8.1 the address itself was put in ``source_interface``, and
+# Up to 0.8.2 the address itself was put in ``source_interface``, and
 # EOS, IOS-XE, NX-OS and Junos wrote it where an interface name goes.
 # The per-VLAN L2VNI
 # RD / route-target (``evpn / vlan N / rd auto / route-target ...``) is
@@ -523,7 +523,7 @@ _NAMED_IN_A_ROW = 3
 # no ``vlan`` (HPE, AOS-CX 10.06 VXLAN EVPN Guide: ``routing``
 # "Enables a layer 3 VNI for EVPN VXLAN distributed L3 gateways with
 # symmetric IRB"; ``vrf`` changes its VRF, the default one until
-# then).  Up to 0.8.1 it was not read and nothing said so, and the
+# then).  Up to 0.8.2 it was not read and nothing said so, and the
 # VRF's ``rd`` and ``route-target ... evpn`` lines with it.
 _VXLAN_SOURCE_IP_RE = re.compile(
     r"^\s+source\s+ip\s+(\d+\.\d+\.\d+\.\d+)\s*$", re.IGNORECASE,
@@ -551,7 +551,7 @@ _VXLAN_VNI_VRF_RE = re.compile(
 #: VNI (HPE, AOS-CX 10.06 VXLAN EVPN Guide, ``vtep-peer``: "Adds a
 #: VTEP peer to a VNI", in context ``config-vni``, an IPv4 address;
 #: "The VNI must not have routing enabled").  The peers of a VNI
-#: are its head-end flood list.  Up to 0.8.1 the line was counted
+#: are its head-end flood list.  Up to 0.8.2 the line was counted
 #: among the lines not read, and AOS-CX wrote no flood list.
 _VXLAN_VTEP_PEER_RE = re.compile(
     r"^[^\S\n]+vtep-peer[^\S\n]+(\d+\.\d+\.\d+\.\d+)[^\S\n]*$",
@@ -661,7 +661,7 @@ _ROUTE_TAIL_WORDS = {
 #: route out an interface called ``nullroute`` (up to 0.7.7).
 #: ``nullroute`` is the tree's route that discards (a route out of
 #: :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`), and the
-#: renderer writes it back (up to 0.8.1 it was left out with a row);
+#: renderer writes it back (up to 0.8.2 it was left out with a row);
 #: ``reject`` answers, which that route does not, and is left out with
 #: a row.
 _SILENT_DISCARD = "nullroute"
@@ -674,7 +674,7 @@ _ROUTE_LINE_RE = re.compile(r"^(?:ip|ipv6)[ \t]+route[ \t]", re.IGNORECASE)
 #: (``interface loopback 0``, ``interface vlan 11``, ``interface lag
 #: 1.201``).  Where a route's next hop goes, the word and its number
 #: are one name, the one the interface's own stanza makes
-#: (:func:`_iface_name`); read a word at a time (up to 0.8.1),
+#: (:func:`_iface_name`); read a word at a time (up to 0.8.2),
 #: ``loopback 77`` was a route out an interface called ``loopback``, at
 #: distance 77.  No word of these is a next hop alone, so the number
 #: after one is never the distance.  A name written joined
@@ -1375,7 +1375,7 @@ def _parse_routing_instances(
     <value> evpn`` at the body's own depth (HPE, AOS-CX 10.06 VXLAN
     EVPN Guide, which prints ``vrf VRF1`` / ``rd 65001:1`` /
     ``route-target export 65001:1 evpn`` / ``route-target import
-    65001:1 evpn``).  ``both`` is an import and an export.  Up to 0.8.1
+    65001:1 evpn``).  ``both`` is an import and an export.  Up to 0.8.2
     the body was not read, and the RD and the route-targets were in no
     output and no row, in jobs that said ``completed``.  Any other line
     of a body (another setting, or one deeper than the body) is counted
@@ -2421,7 +2421,7 @@ def _parse_trap_hosts(raw: str) -> TrapHosts:
     the receiver's engine, which the tree does not hold, so a ``v3``
     inform line is a row.
 
-    Up to 0.8.1 every ``snmp-server host`` line was a row.
+    Up to 0.8.2 every ``snmp-server host`` line was a row.
     """
     levels: dict[str, str] = {}
     for m in ticked(_SNMPV3_USER_RE.finditer(raw)):
@@ -2499,7 +2499,7 @@ def _parse_snmp(
       nothing: each is a statement it holds and does not run, left
       out and said in a row of its own (kind ``snmp-off``).
 
-    The location and the contact are read in each case.  Up to 0.8.1
+    The location and the contact are read in each case.  Up to 0.8.2
     the lines were passed over, and an agent enabled on no VRF was
     written as one that answers.
 

@@ -257,7 +257,7 @@ def _an_address_or_a_client(
     dhcpv6``, and a config is loaded in one commit; whether a later
     release takes it is not established.  So the static address is
     written and the client is said, but for a tree a VyOS config was
-    parsed into, which a device held as it is.  Up to 0.8.1 both were
+    parsed into, which a device held as it is.  Up to 0.8.2 both were
     written, in a job that said nothing.
 
     A link-local address alone is no address to reach the interface by
@@ -589,7 +589,7 @@ def _left_out_for_two_tags(viface, where: str) -> str:
     <inner>``, EOS ``inner``, Junos ``vlan-tags outer <outer> inner
     <inner>``) has no form in this codec: a ``vif`` matches one tag, and
     VyOS's own ``vif-s`` is not written (the codec declares
-    ``/interfaces/interface/dot1q-inner-vlan`` unsupported).  Up to 0.8.1
+    ``/interfaces/interface/dot1q-inner-vlan`` unsupported).  Up to 0.8.2
     such a unit was written as ``vif <outer>``, which gave its address
     to the outer VLAN's single-tagged frames, and the units of one outer
     tag were one ``vif`` written once for each of them, which VyOS's
@@ -886,7 +886,7 @@ def _render_static(routes: list, depth: int = 1) -> list[str]:
     VyOS's loader refuses a config that writes a tag node twice under
     one node (vyos-1x, ``vyos1x-config``'s ``vyos1x_parser.mly``: after
     merging, a node with two children of one name fails the load).  Up
-    to 0.8.1 each route was a block of its own, and a config with two
+    to 0.8.2 each route was a block of its own, and a config with two
     routes to one destination was a config VyOS does not load.  A
     second route by the same next hop, at another distance or out
     another interface, has no form beside the first: the first is
@@ -1497,7 +1497,7 @@ def _render_vxlan(vxlans: list, interfaces: list = ()) -> list[str]:
     names an interface and it is not the one whose first address that
     is (which the parser of an address source names for a target that
     takes a name, and a VyOS ``source-interface`` is the device the
-    VXLAN rides on).  Up to 0.8.1 the tree held one of the two in
+    VXLAN rides on).  Up to 0.8.2 the tree held one of the two in
     ``source_interface``, and an address was told from a name by its
     shape.  ``port``
     is always emitted for round-trip symmetry (VyOS's native default 8472

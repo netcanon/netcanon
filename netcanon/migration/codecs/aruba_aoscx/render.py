@@ -352,7 +352,7 @@ def _address_lines(iface, anycast_mac: str) -> list[str]:
         if addr.virtual_gateway_address:
             lines.extend(_gateway_lines(iface, "ip", addr, anycast_mac, held))
     # A link-local address has the keyword ahead of it on AOS-CX (HPE's IP
-    # Services Guide).  Up to 0.8.1 it was written as a global one.
+    # Services Guide).  Up to 0.8.2 it was written as a global one.
     for addr in iface.ipv6_addresses:
         kind = "link-local " if addr.scope == "link-local" else ""
         lines.append(f"    ipv6 address {kind}{addr.ip}/{addr.prefix_length}")
@@ -375,7 +375,7 @@ def _gateway_lines(
     family is not written: the first is, and a review line says so.  A
     gateway with no MAC at all is written under a review line: HPE's
     examples set the MAC beside each address, and whether the switch
-    takes an address with none is not established.  Up to 0.8.1 a
+    takes an address with none is not established.  Up to 0.8.2 a
     per-address MAC was not written, and a gateway with no switch MAC
     was written with no MAC line and nothing said.
 
@@ -433,7 +433,7 @@ def _mgmt_address_lines(iface) -> list[str]:
     written ``ip dhcp``; otherwise the first IPv4 address is written
     ``ip static``.  No form for another address, or an IPv6 one, is
     established here, so any other address is a comment line with
-    ``review:``, which holds the job ``partial``.  Up to 0.8.1 every
+    ``review:``, which holds the job ``partial``.  Up to 0.8.2 every
     address was written ``ip address`` and a DHCP client was not
     written, in jobs that said ``completed``.
     """
@@ -611,7 +611,7 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     where the tree holds none (the source states none, names an
     interface the config gives no address, or sends from an IPv6
     address) a review line takes the place of ``source ip`` and says
-    which.  Up to 0.8.1 the line was left out with nothing said, unless
+    which.  Up to 0.8.2 the line was left out with nothing said, unless
     the source was AOS-CX or a VyOS ``source-address``.  Records are
     emitted sorted by ``vlan_id`` so a same-vendor round-trip is stable
     (the real-capture round-trip compares ``vxlan_vnis`` by list equality
@@ -621,7 +621,7 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     <name>``, as the same guide prints it, in the tree's order of VRFs;
     a VTEP that has only L3 VNIs is written for them (the source
     address is then one no record states, and the review line says
-    so).  Up to 0.8.1 no L3 VNI was written.  One that cannot be
+    so).  Up to 0.8.2 no L3 VNI was written.  One that cannot be
     (:func:`_l3_vni_not_written`) is a review line in its place.
 
     A VNI that is a VLAN's and also a VRF's L3 VNI is the L3 VNI: an
@@ -633,7 +633,7 @@ def _render_vxlan(tree: CanonicalIntent) -> list[str]:
     the L3 VNI is written; where it is not, the binding is.
 
     A VNI's flood list is a ``vtep-peer <address>`` line each, after
-    its ``vlan`` (:func:`_vtep_peer_lines`).  Up to 0.8.1 no flood
+    its ``vlan`` (:func:`_vtep_peer_lines`).  Up to 0.8.2 no flood
     list was written, and the validation said only that the path
     is lossy.
     """
@@ -786,7 +786,7 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # names one (HPE, AOS-CX SNMP/MIB Guide of 10.13, "Configuring
     # SNMP", as its text is indexed), and the tree's communities,
     # users and trap hosts are answered in the global table.  Up to
-    # 0.8.1 the line was not written, and the output answered no one.
+    # 0.8.2 the line was not written, and the output answered no one.
     if snmp.communities or snmp.v3_users or snmp.trap_hosts:
         lines.append("snmp-server vrf default")
     # A community is one word ("spaces are not allowed").  Its access is
@@ -874,7 +874,7 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         # A user with no privacy is written as the source holds it, and
         # said: at the switch's default level it is disabled.
         # What the source's group grants the user, as an access level
-        # (:func:`snmpv3_access_level`).  Up to 0.8.1 no level was
+        # (:func:`snmpv3_access_level`).  Up to 0.8.2 no level was
         # written, and a user that could write could not, in a job that
         # said nothing.
         access, said = snmpv3_access_level(user, source_vendor)
@@ -944,7 +944,7 @@ def _render_static_route(route) -> str:
 
     The route that discards (:attr:`CanonicalStaticRoute.discards`) is
     ``nullroute``, which HPE documents as discarding silently, with no
-    ICMP error sent; up to 0.8.1 it was written as a route out of an
+    ICMP error sent; up to 0.8.2 it was written as a route out of an
     interface called ``Null0``, which AOS-CX does not have.
     """
     if route.discards:

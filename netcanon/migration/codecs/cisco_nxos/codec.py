@@ -583,7 +583,7 @@ class CiscoNXOSCodec(CodecBase):
                     "of either is a review line in place of the user, the "
                     "job's warnings say so and the job is partial: written "
                     "with another cipher, the user would match no manager.  "
-                    "Up to 0.8.1 such a user was written `priv aes-192` or "
+                    "Up to 0.8.2 such a user was written `priv aes-192` or "
                     "`priv 3des`, keywords NX-OS does not take."
                     "  A user from another platform whose hash (MD5, SHA-1, SHA-224) gives"
                     " less key than AES-256 takes is written under a `!` comment "

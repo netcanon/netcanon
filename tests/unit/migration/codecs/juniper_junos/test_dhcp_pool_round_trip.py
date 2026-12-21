@@ -306,7 +306,7 @@ class TestTheGroupBindsAUnit:
     binding", docs/vendor-references/mikrotik_routeros_to_juniper_junos/
     dhcp.md).  The tree keeps unit 0 in the device's record, so the
     parser reads ``ge-0/0/1.0`` as ``ge-0/0/1`` and the renderer
-    writes ``ge-0/0/1`` as ``ge-0/0/1.0``.  Up to 0.8.1 the pool was
+    writes ``ge-0/0/1`` as ``ge-0/0/1.0``.  Up to 0.8.2 the pool was
     on ``ge-0/0/1.0``, a name no interface record has, and a pool of
     another vendor was bound to the bare device."""
 

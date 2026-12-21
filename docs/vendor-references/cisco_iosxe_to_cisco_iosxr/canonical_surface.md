@@ -239,7 +239,7 @@ the same path, so neither side of the pair can carry the concept:
 `/vxlan-vnis/{vni,source-interface,udp-port}` · `/evpn-type5-routes/route` ·
 `/anycast-gateway-mac` · the whole
 `/interfaces/interface/vrrp-groups/group/*` subtree (8 paths on each side up
-to 0.8.1; the NETCONF source reads VRRP now, and the IOS XR side still drops it)
+to 0.8.2; the NETCONF source reads VRRP now, and the IOS XR side still drops it)
 
 `vxlan_vnis[].vlan_id` and `vxlan_vnis[].mcast_group` have no declared path of
 their own on either side. They are recorded `unsupported` because their

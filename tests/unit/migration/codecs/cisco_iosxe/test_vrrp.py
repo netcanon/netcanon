@@ -1,7 +1,7 @@
 """VRRP on IOS-XE over NETCONF: what is read, what is written, and what
 is said.
 
-Up to 0.8.1 the NETCONF codec neither read nor wrote a VRRP group: a
+Up to 0.8.2 the NETCONF codec neither read nor wrote a VRRP group: a
 document's groups were in no output, and a NETCONF output had none of
 the source's.  OpenConfig models VRRP under the address it serves
 (``openconfig-if-ip``, ``address/vrrp/vrrp-group``, revision

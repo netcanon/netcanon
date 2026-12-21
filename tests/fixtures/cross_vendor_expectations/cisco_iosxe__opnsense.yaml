@@ -30,7 +30,7 @@
 # degraded — and the canonical tree is structurally empty here for
 # non-interface fields.
 #
-# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# Re-measured after 0.8.2: cisco_iosxe now reads and writes v1/v2c SNMP
 # (communities, the location, the contact and trap hosts) in Cisco's
 # native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
 # the text above counts SNMP among what the codec does not read or write,
@@ -398,7 +398,7 @@ per_field_expectation:
       kitchen sink).  What does not reach OPNsense: a second community,
       and the trap host, for which the OPNsense plugin has no setting
       (see the `snmp.*` keys).  The first community, the location and
-      the contact do.  Up to 0.8.1 the
+      the contact do.  Up to 0.8.2 the
       cisco_iosxe (NETCONF) parser read only the interfaces subtree and
       set no SNMP, and this key recorded a source-side gap.
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
@@ -410,7 +410,7 @@ per_field_expectation:
       kitchen sink): OPNsense's os-net-snmp plugin takes one community,
       a read community, so the first is written and the other (the
       read-write one) is not, under a comment line that says so.  Up to
-      0.8.1 the
+      0.8.2 the
       cisco_iosxe (NETCONF) parser read only the interfaces subtree and
       set no SNMP, and this key recorded a source-side gap.  The parser
       reads a `community-config` entry (`permission` `ro` where none is
@@ -425,7 +425,7 @@ per_field_expectation:
       Preserved on the one committed IOS-XE NETCONF input (the synthetic
       kitchen sink), whose location is of several words; the element's
       text is read whole and re-parses unchanged on OPNsense.  Up to
-      0.8.1 the cisco_iosxe (NETCONF) parser read only the interfaces
+      0.8.2 the cisco_iosxe (NETCONF) parser read only the interfaces
       subtree and set no SNMP, and this key recorded a source-side gap.
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
@@ -435,7 +435,7 @@ per_field_expectation:
       Preserved on the one committed IOS-XE NETCONF input (the synthetic
       kitchen sink), whose contact is of several words; the element's
       text is read whole and re-parses unchanged on OPNsense.  Up to
-      0.8.1 the cisco_iosxe (NETCONF) parser read only the interfaces
+      0.8.2 the cisco_iosxe (NETCONF) parser read only the interfaces
       subtree and set no SNMP, and this key recorded a source-side gap.
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
@@ -452,7 +452,7 @@ per_field_expectation:
       `ip-community-port` at port 162) and of the older `host` list; a
       host in a VRF, sent to another port, or sent SNMPv3 notifications
       is left out and counted in a row that shows no value.
-      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      Up to 0.8.2 a host was written as a `<traphost>` of the `<snmpd>`
       block, which no OPNsense reads since 19.1.
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 

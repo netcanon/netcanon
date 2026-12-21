@@ -637,7 +637,7 @@ per_field_expectation:
     reason: >
       OPNsense's os-net-snmp plugin holds one community, a read
       community (`<netsnmp><general><community>`; `<snmpd>` up to
-      0.8.1).  The first Junos community is written
+      0.8.2).  The first Junos community is written
       there, read-only even where it may write (`authorization read-write`), and each
       further one is counted in a comment, not written.  The synthetic kitchen sink shows it.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -661,7 +661,7 @@ per_field_expectation:
       firewall by polling it.  Measured on the one cell that sets trap
       targets (2 on `kitchen_sink.set`); trap-group names and
       categories drop with them.
-      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      Up to 0.8.2 a host was written as a `<traphost>` of the `<snmpd>`
       block, which no OPNsense reads since 19.1.
     references: [junos-snmp-overview, opnsense-snmp]
 

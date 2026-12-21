@@ -8,7 +8,7 @@ line; 10 where that VRRPv2 line states none, Cisco's default), ``track
 priority-cost <n>`` under a Junos ``vrrp-group`` or ``vrrp-inet6-group``,
 and ``vrrp <id> tracked-object <object> decrement <n>`` on EOS, the object
 an interface's line protocol.  The amount can decide which router is
-master.  Up to 0.8.1 the tree held which interface a group tracks and not
+master.  Up to 0.8.2 the tree held which interface a group tracks and not
 by how much: every target wrote the tracking with its own default, and a
 row said so.  Now the tree holds it (``track_decrements``), the IOS-XE
 CLI, Junos and EOS renderers write it, and every other target's matrix

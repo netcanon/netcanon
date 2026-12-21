@@ -10,7 +10,7 @@ another platform sends SNMPv3 notifications as a user is written where
 every trap host of the tree is one: the hosts of one user, whom the output
 writes as a record of that name, at the record's own level, each an IP
 address.  Any other host is a comment line with ``review:`` naming the host
-and the user, and the job is ``partial``.  Up to 0.8.1 every such host was
+and the user, and the job is ``partial``.  Up to 0.8.2 every such host was
 that comment.
 
 A record of no authentication is written ``security=none``, a community,

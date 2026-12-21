@@ -1,6 +1,6 @@
 """A VyOS trap target is written, and read back.
 
-Up to 0.8.1 the VyOS codec wrote no ``service snmp trap-target`` and its
+Up to 0.8.2 the VyOS codec wrote no ``service snmp trap-target`` and its
 parser read none: every trap host of another vendor was dropped onto
 VyOS (declared lossy), and a VyOS source's trap targets were in no
 output and no row.  VyOS takes ``trap-target <address> { community <c>

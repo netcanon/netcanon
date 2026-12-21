@@ -465,7 +465,7 @@ per_field_expectation:
       number and is ``partial``; neither cell has one.  A community
       any host may query crosses as ``community <name> {
       authorization ro }`` (credential-grade material: rotate it at
-      cutover rather than count it preserved).  Up to 0.8.1 every
+      cutover rather than count it preserved).  Up to 0.8.2 every
       community crossed, open to every host.
     references: [fgt-vyos-surface]
 
@@ -495,7 +495,7 @@ per_field_expectation:
       reads it back by its address.  Both matrices declare `/snmp/trap-host`
       supported.  A host VyOS cannot take (a name, no community to send, or
       a second community for an address it already holds) is a `/* review
-      */` comment, not a target.  Up to 0.8.1 no trap target was written
+      */` comment, not a target.  Up to 0.8.2 no trap target was written
       onto VyOS at all.
     references: [fgt-vyos-surface]
 

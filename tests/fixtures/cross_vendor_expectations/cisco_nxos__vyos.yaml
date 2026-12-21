@@ -487,7 +487,7 @@ per_field_expectation:
       line names, and the vyos parser reads it back by its address. Both
       matrices declare `/snmp/trap-host` supported.  A host VyOS cannot take
       (a name, no community to send, or a second community for an address it
-      already holds) is a `/* review */` comment, not a target.  Up to 0.8.1
+      already holds) is a `/* review */` comment, not a target.  Up to 0.8.2
       no trap target was written onto VyOS at all.
       A host the source sends v1/v2c informs would be a review line on
       VyOS, not a host (a VyOS v2c `trap-target` is sent traps, and VyOS

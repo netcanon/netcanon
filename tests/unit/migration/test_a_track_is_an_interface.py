@@ -3,7 +3,7 @@ address.
 
 An IOS-XE VRRP group tracks an OBJECT (``vrrp 1 track 100``), which a
 global ``track 100 interface <name> line-protocol`` line defines (Cisco,
-"VRRPv3 Object Tracking").  Up to 0.8.1 the parser read the object's
+"VRRPv3 Object Tracking").  Up to 0.8.2 the parser read the object's
 NUMBER as the name of a tracked interface, and every renderer wrote it
 as one: ``track interface 100`` on Junos, in a job that said
 ``completed``.  A FortiOS group's ``set vrdst`` names the destinations
@@ -180,7 +180,7 @@ class TestADestinationIsNoInterface:
 
 class TestTheChecksSeeTheDefect:
     def test_an_objects_number_in_a_track_line(self) -> None:
-        # What the Junos renderer wrote up to 0.8.1.
+        # What the Junos renderer wrote up to 0.8.2.
         junos = (
             "set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.2/24 "
             "vrrp-group 1 track interface 100\n"

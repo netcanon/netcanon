@@ -25,7 +25,7 @@ VyOS's grammars; the rows that say what is left out; the output VyOS
 is given, read as TEXT by a reader of this module's own; and every
 public codec's output, read as text, for the destinations left out.
 
-Up to 0.8.1 the renderer wrote each route as a block of its own, so an
+Up to 0.8.2 the renderer wrote each route as a block of its own, so an
 ECMP pair, or a route that discards beside one that forwards, was two
 ``route <subnet>`` blocks of one destination -- and VyOS's loader
 refuses a config that writes a tag node twice under one node (vyos-1x,
@@ -291,7 +291,7 @@ def _comments_before_a_close(output: str) -> list[str]:
 
 
 def _render_static_as_in_0_8_1(routes: list, depth: int = 1) -> list[str]:
-    """The renderer's static block up to 0.8.1: a block a route."""
+    """The renderer's static block up to 0.8.2: a block a route."""
     usable = [r for r in routes if r.destination and (r.gateway or r.interface)]
     if not usable:
         return []
@@ -459,7 +459,7 @@ class TestOneBlockADestination:
 
 class TestEveryCommittedInputOntoVyos:
     def test_no_node_is_written_twice(self) -> None:
-        """Up to 0.8.1 one committed IOS-XE input also wrote a ``vif``
+        """Up to 0.8.2 one committed IOS-XE input also wrote a ``vif``
         six times under one interface: six Q-in-Q units of one outer
         tag, each written as a vif of that tag
         (``test_a_unit_of_two_tags.py``)."""
@@ -522,7 +522,7 @@ class TestTheChecksCanFail:
         assert old != _HELD
 
     def test_the_reader_sees_a_route_written_twice(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Put back as it was up to 0.8.1, the renderer writes a block a
+        """Put back as it was up to 0.8.2, the renderer writes a block a
         route, and the loader's rule finds each destination twice."""
         monkeypatch.setattr(vyos_render, "_render_static", _render_static_as_in_0_8_1)
         out = TestTheRenderer._out(TestTheRenderer(), _ONE_DESTINATION)

@@ -14,7 +14,7 @@ reference, ``config system snmp community``.
 
 The tree holds a trap host as an address and a community, and a
 community's ``clients``.  Every renderer writes a host in the global
-table, to port 162, and answers a community on port 161.  Up to 0.8.1
+table, to port 162, and answers a community on port 161.  Up to 0.8.2
 the parser read none of those statements: a host of a community whose
 traps are off, go to another port, or go through an interface or a VRF
 the host states, was written onto every target as a trap host, and a

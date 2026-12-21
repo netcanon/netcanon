@@ -74,7 +74,7 @@ translatable with caveats:
   the default.  A host sent v1/v2c informs (`informs`, which the
   host acknowledges and the router sends again until it does) is
   read as one, and written `snmp-server host <address> informs
-  version 2c <community> udp-port 162`; up to 0.8.1 an informs line
+  version 2c <community> udp-port 162`; up to 0.8.2 an informs line
   was read as a trap host.  Whether IOS XR, as Cisco documents of IOS, makes a
   host line's community that is no `snmp-server community` a
   community of its own is not established, and a host whose
@@ -83,7 +83,7 @@ translatable with caveats:
   adds a receiver or replaces the first: a second host of one
   address sent another community is written as the source holds
   it, under a line that asks for a check on the device.  Up to
-  0.8.1 the codec neither read nor wrote SNMP
+  0.8.2 the codec neither read nor wrote SNMP
 - Time zone — `clock timezone <zone> <region>`, the form Cisco
   documents for IOS XR 7.x: the region is a name of the tz database
   (`clock timezone IST Asia/Calcutta`) and the zone is the name the
@@ -100,7 +100,7 @@ translatable with caveats:
   is not carried.  Cisco's YANG model gives both words as strings
   with no limit of length; what the router shows the label for, and
   whether it takes every name of the database, is not established,
-  and no committed input has a `clock timezone` line.  Up to 0.8.1
+  and no committed input has a `clock timezone` line.  Up to 0.8.2
   the line was a row, and a zone from another platform was in no IOS
   XR output
 
@@ -146,7 +146,7 @@ translatable with caveats:
   IP-based (`10.254.1.1:65102`, as on the batfish PEs) comes out as
   `router bgp 65000` — a placeholder, from IOS XR onto IOS XR as
   well, under a `! review:` line that says so, and the job is
-  `partial` (⚠️ up to 0.8.1 nothing said so, and the job was
+  `partial` (⚠️ up to 0.8.2 nothing said so, and the job was
   `completed`).  Replace it with the router's own AS before the
   config is loaded.  The RD values themselves round-trip.  An XR
   source with no `router bgp` stanza keeps `route_distinguisher=""`.
@@ -240,7 +240,7 @@ Which headers a LAG hashes on (`bundle load-balancing hash`, under `interface
 Bundle-Ether`) the tree has no field for.
 It is named in an `interface bundle load-balancing hash:` row of the job's Tier-3 list -- the LAGs,
 never the value -- and the target hashes by its own default.  Up
-to 0.8.1 the line was left out and nothing said it.
+to 0.8.2 the line was left out and nothing said it.
 
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
@@ -314,11 +314,11 @@ is not established (no Cisco page found says), so a tunnel the tree
 holds no kind for from another platform (a mode its parser does not
 read) is such a line as well; between two IOS XR configs a tunnel
 with no mode line is written back as it was, with nothing said.
-⚠️ Up to 0.8.1 nothing said so.  The other `tunnel` lines (`tunnel key`, `tunnel
+⚠️ Up to 0.8.2 nothing said so.  The other `tunnel` lines (`tunnel key`, `tunnel
 path-mtu-discovery`, `tunnel bandwidth`, a protection profile) are not
 read.  Onto IOS-XE CLI and EOS, the two other codecs that write a
 tunnel's ends, the mode and ends are carried.
-⚠️ Up to 0.8.1 no tunnel mode, source or destination was read or
+⚠️ Up to 0.8.2 no tunnel mode, source or destination was read or
 written: a tunnel came out with no mode and no ends, on IOS XR as
 well, in a job that said `completed`.
 
@@ -508,7 +508,7 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   MTU-14B").  ⚠️ Up to 0.7.7 `ipv4 mtu` was not read.
 - **`ipv6 mtu` is the IPv6 MTU, a field of its own**, read and
   written as `ipv6 mtu`; where none is stated, "the interface
-  derives the MTU from the Layer 2 MTU" (Cisco).  ⚠️ Up to 0.8.1 it
+  derives the MTU from the Layer 2 MTU" (Cisco).  ⚠️ Up to 0.8.2 it
   was not read.
 - **Paste the config as the router prints it, with its
   indentation.**  IOS XR places each line of a configuration by its
@@ -565,7 +565,7 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   `server` line is: IOS-XE, NX-OS, EOS, AOS-CX, AOS-S and OS10 print
   that line in column 0, and refusing it would refuse their configs.
   ⚠️ Up to 0.7.7 each such `interface` line was a second record of
-  the interface, with its setting lost; and up to 0.8.1 a formal
+  the interface, with its setting lost; and up to 0.8.2 a formal
   excerpt was read as almost nothing, in a job that could say
   `completed`.  Translate a config made of such lines again from
   `show running-config`.

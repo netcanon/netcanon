@@ -192,7 +192,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
 
     # /vxlan-vnis — vni + flood-list + source-address + udp-port.  The
     # source interface is the one interface whose first address the
-    # source address is (up to 0.8.1 the address was kept there).
+    # source address is (up to 0.8.2 the address was kept there).
     assert len(intent.vxlan_vnis) == 1
     vx = intent.vxlan_vnis[0]
     assert vx.vni == 10100

@@ -3,7 +3,7 @@
 RouterOS states a tunnel's ends on its ``add`` line, ``local-address=``
 and ``remote-address=``, under ``/interface gre``, ``/interface eoip``
 and ``/interface ipip`` (MikroTik's pages type both as an IP address).
-Up to 0.8.1 the parser read neither and the renderer wrote the
+Up to 0.8.2 the parser read neither and the renderer wrote the
 placeholder ``remote-address=0.0.0.0``: RouterOS to RouterOS gave a
 tunnel to a real far end as one to nowhere, in a job that said
 ``completed``, and no row named the line's other keys.

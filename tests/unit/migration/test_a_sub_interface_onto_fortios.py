@@ -498,7 +498,7 @@ def _captures() -> list[tuple[str, Path]]:
 
 
 #: The captures whose output onto FortiOS has a VLAN id twice on one
-#: parent, and how many blocks repeat one.  (Up to 0.8.1 the IOS-XE
+#: parent, and how many blocks repeat one.  (Up to 0.8.2 the IOS-XE
 #: carrier capture's six Q-in-Q units of `GigabitEthernet2/0/4` were
 #: written with their outer tag alone, 2234, so five of them repeated
 #: the first; they are left out now, test_a_unit_of_two_tags.py.)  The

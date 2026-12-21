@@ -10,7 +10,7 @@ FortiOS keeps the two families apart (Fortinet, *Administration Guide*,
   vrip6_link_local <address>``, the one virtual link-local address of the
   interface's IPv6 groups.
 
-Up to 0.8.1 an IPv6 virtual address was written as ``set vrip6`` in
+Up to 0.8.2 an IPv6 virtual address was written as ``set vrip6`` in
 ``config vrrp``, which has no such setting, and read from there alone.
 That form is still read.
 
@@ -23,7 +23,7 @@ configuration") backs up no address: it is left out, with a row of the
 statements that are not in force.  ``set vrdst`` and ``set vrdst6`` name
 the destinations whose route the group watches (Fortinet, "Using a Second
 Destination IP (VRDST)"): addresses, not interfaces, so not
-``track_interfaces``, which up to 0.8.1 held them and every other
+``track_interfaces``, which up to 0.8.2 held them and every other
 renderer wrote as an interface (``track interface <address>`` on Junos).
 A row says so.  ``vrgrp``, ``start-time``, ``vrdst-priority``,
 ``version``, ``accept-mode`` and ``vrrp-virtual-mac`` are not read.
@@ -31,7 +31,7 @@ A row says so.  ``vrgrp``, ``start-time``, ``vrdst-priority``,
 FortiOS has no setting for a key its groups share (Fortinet's CLI
 reference has none under ``config vrrp``, and its Technical Tip on VRRP
 says MD5 authentication is not possible), so a group is written without
-one and a comment line says so.  Up to 0.8.1 one was written as ``set
+one and a comment line says so.  Up to 0.8.2 one was written as ``set
 authentication``, and read from there.
 
 ``adv-interval`` is a number of seconds, 1 to 255, up to FortiOS 7.4, and
@@ -213,7 +213,7 @@ def read_vrrp_groups(
     for entry in _entries(edit.sub_blocks, "vrrp"):
         at = f"{edit.edit_id} vrrp {entry.edit_id}"
         address = _stated_address(entry.settings.get("vrip"))
-        # The form this codec wrote up to 0.8.1.
+        # The form this codec wrote up to 0.8.2.
         in_vrrp = _stated_address(entry.settings.get("vrip6"))
         group = _group(
             entry, [address] if address else [], [in_vrrp] if in_vrrp else [],
@@ -279,7 +279,7 @@ def _settings_lines(group: CanonicalVRRPGroup, times: int) -> list[str]:
 
 def _tracking_lines(group: CanonicalVRRPGroup, where: str) -> list[str]:
     """FortiOS's VRRP watches the route to a destination ADDRESS (``set
-    vrdst``), not an interface.  Up to 0.8.1 the first tracked interface
+    vrdst``), not an interface.  Up to 0.8.2 the first tracked interface
     was written there as if it were one."""
     if not group.track_interfaces:
         return []

@@ -300,7 +300,7 @@ class TestAPortThatDoesNotSayItIsATrunk:
         # A second stanza of the name that says it is a trunk makes a
         # trunk of the INTERFACE: the record of the stanza that states
         # its list and no mode is that trunk too, and has the default.
-        # (Up to 0.8.1 it was no trunk, and had none.)  The two records
+        # (Up to 0.8.2 it was no trunk, and had none.)  The two records
         # then state the same, and the parse makes them one, as an
         # entry stated twice (`_stated_twice`); without that, both.
         twice = config(IOSXE, (allowed(IOSXE, "1,10,20"),), TRUNK[IOSXE], names=(port(IOSXE),) * 2)
@@ -331,7 +331,7 @@ class TestAPortThatDoesNotSayItIsATrunk:
         """An NX-OS or EOS port is an access port until it is told
         otherwise, and keeps a trunk line without acting on it.  A
         trunk line alone makes no trunk (these two parsers took such
-        a port for one up to 0.8.1): the record keeps its list and no
+        a port for one up to 0.8.2): the record keeps its list and no
         native VLAN, is on no VLAN's member list, and its own codec
         writes the line back."""
         text = config(codec, (allowed(codec, "1,10,20"),))
@@ -458,7 +458,7 @@ class TestAnInterfaceNotAStanza:
             assert settled(codec, ("native_line", "another")).trunk_native_vlan == 1, codec
             # A trunk a parser inferred -- the record is a trunk and
             # its interface never says so; no parser of the table
-            # makes one after 0.8.1 -- is given none, and keeps the
+            # makes one after 0.8.2 -- is given none, and keeps the
             # list its lines name.  Neither is a record in another
             # mode, whatever its interface says elsewhere.
             inferred = settled(codec, ("allowed_is", "a", [1, 10]), says=False)

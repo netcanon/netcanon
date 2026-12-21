@@ -18,7 +18,7 @@ of the IRB interface", from Junos 13.2.)  The gateways of NX-OS (``fabric
 forwarding mode anycast-gateway``), of Arista (``ip address virtual``) and
 of a Catalyst are of that second kind.
 
-Up to 0.8.1 they came out on Junos as ``address X/24
+Up to 0.8.2 they came out on Junos as ``address X/24
 virtual-gateway-address X``, the MAC the source sets once was not written,
 and ``mac`` was not read, which nothing said.  The configs here are typed
 from the documented forms.
@@ -102,7 +102,7 @@ def test_the_order_of_the_lines_does_not_matter() -> None:
 
 
 def test_a_vni_ahead_of_its_vlan_id_is_read() -> None:
-    """Junos takes the lines of a VLAN in any order.  Up to 0.8.1 the
+    """Junos takes the lines of a VLAN in any order.  Up to 0.8.2 the
     VNI was in no record there, and nothing said so."""
     tree = JUNOS.parse(
         "set switch-options vtep-source-interface lo0.0\n"

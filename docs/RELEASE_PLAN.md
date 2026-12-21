@@ -252,7 +252,7 @@ once this file is finally retired:
   follow-ups:
   - Pagination on `GET /api/v1/backups/` (`?limit=N&offset=M`) +
     UI updates so operators can browse history past the in-memory
-    cap.  (After 0.8.1 the list takes `limit` and `offset` over the
+    cap.  (After 0.8.2 the list takes `limit` and `offset` over the
     jobs held in memory, and `X-Total-Count` / `X-Jobs-Recorded`
     give the list's count and the count on disk, and the Jobs page
     shows the jobs held in memory 50 a page and says how many more
@@ -261,13 +261,13 @@ once this file is finally retired:
     the most recently written record first.)
   - `max_disk_jobs` setting + daily cleanup task that prunes
     ``jobs/*.json`` past the cap (and the corresponding ``configs/``
-    files if cross-referenced).  (After 0.8.1 `max_disk_jobs` /
+    files if cross-referenced).  (After 0.8.2 `max_disk_jobs` /
     `NETCANON_MAX_DISK_JOBS` and the desktop's **Backup jobs kept**
     prune the job records when a job is recorded and at start; the
     configs are not touched there: a schedule's retention rule, below,
     deletes its own.)
   - Stat-sort warm-cache so startup stays sub-second even at 100k+
-    jobs (today's `load_all` parses every JSON file).  (After 0.8.1
+    jobs (today's `load_all` parses every JSON file).  (After 0.8.2
     the warm start orders the records by file time and parses only
     `max_memory_jobs` of them; it still lists the directory, and no
     start at 100k jobs has been timed.)

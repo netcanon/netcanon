@@ -550,7 +550,7 @@ class TestSecondaryIp:
     def test_varp_only_primary_not_emitted_as_invalid_set_ip(self):
         """HEAD-review L1-6: a row at index 0 with a gateway and no
         address (ip='' + virtual_gateway_address, which the EOS parser
-        made up to 0.8.1) must NOT render the invalid ``set ip <mask>``
+        made up to 0.8.2) must NOT render the invalid ``set ip <mask>``
         PRIMARY line — the secondary predicate now guards the primary too, so a
         real IP is promoted and a VARP-only SVI emits no ``set ip`` at all."""
         # VARP-only SVI (no real IP): no ``set ip`` line, not the invalid one.
@@ -999,7 +999,7 @@ end
 
     def test_advertisement_interval_is_read_and_authentication_is_a_row(self):
         """``set adv-interval N`` → ``advertisement_interval``.  FortiOS
-        has no ``set authentication`` for a group: up to 0.8.1 this codec
+        has no ``set authentication`` for a group: up to 0.8.2 this codec
         wrote one, and read it as the group's key."""
         raw = """\
 config system interface
@@ -1026,7 +1026,7 @@ end
         """FortiOS ``set vrdst <address> ...`` names destinations whose
         route the group watches (Fortinet, "Using a Second Destination
         IP (VRDST)"), not interfaces: it is not put where a port name
-        goes, and a row says it is not translated.  (Up to 0.8.1 it was
+        goes, and a row says it is not translated.  (Up to 0.8.2 it was
         ``track_interfaces``, written ``track interface <address>`` on
         Junos.)"""
         raw = """\
@@ -1051,7 +1051,7 @@ end
 
     def test_a_tracked_interface_is_not_written_as_vrdst(self):
         """A group that tracks an interface is written without it, under
-        a review line: ``set vrdst`` takes an address.  (Up to 0.8.1 the
+        a review line: ``set vrdst`` takes an address.  (Up to 0.8.2 the
         first tracked interface was written ``set vrdst <interface>``.)"""
         tree = CanonicalIntent(interfaces=[
             CanonicalInterface(

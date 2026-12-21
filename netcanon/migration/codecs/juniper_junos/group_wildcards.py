@@ -10,7 +10,7 @@ that matches is used".  A pattern takes ``*`` (any string of
 characters), ``?`` (any single character) and a class in ``[ ]``, with
 ``-`` for a range and a first ``!`` to negate it.
 
-Up to 0.8.1 the parser read the pattern as a name: ``<*>`` was an
+Up to 0.8.2 the parser read the pattern as a name: ``<*>`` was an
 interface called ``<*>``, written onto every target, and what the group
 gave went to no port.
 

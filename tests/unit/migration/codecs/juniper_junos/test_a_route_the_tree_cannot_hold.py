@@ -16,7 +16,7 @@ Each was missing from every output, in a job that said nothing of it.
 Each is left out, as before, and one section row a kind counts them,
 in the global table and in a routing instance alike, in both forms the
 device prints.  ``discard``, which drops the packets and answers
-nothing, was left out with them up to 0.8.1; it is the tree's route
+nothing, was left out with them up to 0.8.2; it is the tree's route
 that discards now, read here with its preference and written by every
 target in its own form
 (``tests/unit/migration/test_a_route_that_discards.py``).  (A

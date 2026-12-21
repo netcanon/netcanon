@@ -17,7 +17,7 @@ established.  Now it is typed as its port, ``dot1q_vlan`` the outer
 interface's tag and ``dot1q_inner_vlan`` its own, on the PORT -- the
 tree every parser that reads such a unit makes of it -- and the
 renderer writes it back on the VLAN interface of its port and outer
-tag.  Up to 0.8.1 the renderer wrote a unit of two tags as a VLAN
+tag.  Up to 0.8.2 the renderer wrote a unit of two tags as a VLAN
 interface of its outer tag alone; after that it left it out under a
 comment line.
 

@@ -150,7 +150,7 @@ will stick — the migration simply never carried them off the AOS-CX box.
 
 `/snmp/trap-host` is the odd one out and the YAML says so on the key: AOS-CX
 declares it unsupported so no cell populates it (vyos declares it supported, a
-`trap-target` per host; up to 0.8.1 it declared no path for it), so
+`trap-target` per host; up to 0.8.2 it declared no path for it), so
 `snmp.trap_hosts` is an unexercised cell rather than a demonstrated success. It
 is recorded `good` — zero drift on 4 populated cells — with that caveat stated
 in the note rather than implied.
@@ -338,7 +338,7 @@ cross-vendor mesh counts those two as drift as well.
 Recorded `lossy`: the VNI record survives, the binding value is replaced. It is
 a replacement rather than an obvious gap -- said in the output by a `review:`
 comment line on each VNI that names the VLAN it does not write, where up to
-0.8.1 it was silent -- which is what makes it worth checking by hand.
+0.8.2 it was silent -- which is what makes it worth checking by hand.
 
 ## The VyOS quote rewrite — checked, and not exercised here
 

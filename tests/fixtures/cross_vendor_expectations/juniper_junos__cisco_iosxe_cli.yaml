@@ -384,7 +384,7 @@ per_field_expectation:
       ``switchport trunk allowed vlan 100,200``, and the loss is ORDER
       only -- the allowed-VLAN SET is identical on every record.  IOS-XE
       is written the list as ranges, in ascending order, as IOS prints
-      it (up to 0.8.1 it was written id by id, in the order the tree
+      it (up to 0.8.2 it was written id by id, in the order the tree
       held, and a list of thousands of ids was one line of some 19,000
       characters), and re-parses it in that order, while Junos keeps
       the operator's authoring order: ``ksator_labmgmt_qfx5100_junos173``

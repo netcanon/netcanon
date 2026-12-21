@@ -177,7 +177,7 @@ both belong to a codec change rather than to this file. The second is closed.
    LAG names have another shape. (The same observation is recorded on
    `aruba_aoscx__vyos.yaml`, independently measured.)
 2. **`/snmp/trap-host` was declared by neither side of the target matrix**
-   up to 0.8.1 — not supported, not lossy, not unsupported — while every
+   up to 0.8.2 — not supported, not lossy, not unsupported — while every
    trap destination was dropped on render. Closed: vyos declares the path
    supported and writes each host as a `trap-target <address> { community
    <c> }` node, sent the tree's first community; both trap destinations of

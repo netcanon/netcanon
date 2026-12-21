@@ -177,7 +177,7 @@ per_field_expectation:
       command reference).  A larger size is written as 9198 under a
       `! review:` line that names the source's, and the job is `partial`.
       EOS's own largest is 9214, which two cells state (the kitchen-sink's
-      `Ethernet1` and 30 interfaces of the 4.32 leaf switch): up to 0.8.1
+      `Ethernet1` and 30 interfaces of the 4.32 leaf switch): up to 0.8.2
       it was written as it stood, a line AOS-CX refuses.  A size of 9198 or
       less goes through as it is.
     references: [arista-aoscx-surface]
@@ -348,7 +348,7 @@ per_field_expectation:
       `vlan N` block) is still written as a `vrf <name>` (instance_type
       `mac-vrf` -> `vrf`, declared lossy), and its RD and route-targets,
       which AOS-CX states under `evpn` / `vlan`, are left out under a comment
-      line that holds the job.  Up to 0.8.1 every RD, route-target and L3
+      line that holds the job.  Up to 0.8.2 every RD, route-target and L3
       VNI drifted to empty on this pair.
     references: [arista-aoscx-surface]
 
@@ -391,7 +391,7 @@ per_field_expectation:
       community its source sends it, and reads it back with it (HPE,
       AOS-CX SNMP/MIB Guide, `snmp-server host`); the tree holds no
       host's port, VRF, version or kind, and the output writes v2c traps
-      to the default port in the default VRF.  Up to 0.8.1 aruba_aoscx
+      to the default port in the default VRF.  Up to 0.8.2 aruba_aoscx
       declared `/snmp/trap-host` unsupported and wrote no host line, so
       every host was dropped.
     references: [arista-aoscx-surface]
@@ -409,7 +409,7 @@ per_field_expectation:
       extends the key is not established. aruba_aoscx declares
       `/snmp/v3-user/group` and `/engine-id` lossy, and `/priv-protocol`,
       `/auth-passphrase` and `/priv-passphrase` lossy for 3DES and for a key
-      that belongs to another device. Up to 0.8.1 the output named weaker
+      that belongs to another device. Up to 0.8.2 the output named weaker
       protocols than the source.
     references: [arista-aoscx-surface]
 

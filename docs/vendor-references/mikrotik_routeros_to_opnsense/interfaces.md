@@ -157,7 +157,7 @@ RouterOS ``/ip dhcp-client add disabled=no interface=etherN`` →
 OPNsense ``<ipaddr>dhcp</ipaddr>``, through
 ``CanonicalInterface.dhcp_client``.  An interface that has a static
 address as well is written the static one, with a review comment for
-the client.  Up to 0.8.1 the MikroTik codec did not read the menu and
+the client.  Up to 0.8.2 the MikroTik codec did not read the menu and
 the client dropped.
 
 ### lag_member_of

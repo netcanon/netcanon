@@ -51,8 +51,8 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   OS10, `discard` on Junos), each with its `distance`.  As a target
   this codec writes a route that discards `blackhole`.  HPE's guide for
   AOS-S 16.11 prints `null-route` in its place, and the parser reads
-  either (up to 0.8.1 a `null-route` line was listed as not read);
-  whether 16.11 still takes `blackhole` is not established.  Up to 0.8.1
+  either (up to 0.8.2 a `null-route` line was listed as not read);
+  whether 16.11 still takes `blackhole` is not established.  Up to 0.8.2
   such a route made the job `partial`, as a route out an interface
   still does.  `reject` discards with an ICMP
   error the canonical tree cannot say, so it is not read; it is listed
@@ -78,7 +78,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   line is accepted on a switch that does not route, and nothing
   there says it is used before routing is on.  Whether such a
   switch uses its other `ip route` lines is not established either;
-  they are read.  Up to 0.8.1 the gateway was
+  they are read.  Up to 0.8.2 the gateway was
   read as a route whatever the config stated, and a config with both
   was written two default routes
 - LAGs (`trk<N>` reconciled with cross-vendor `Port-channel<N>`).  The
@@ -109,7 +109,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   Management and Configuration Guide, "SNMP Trap Receivers"; up to
   ten receivers).  Up to 0.7.7
   such a host was written `community "public"`, with nothing to say
-  so, and up to 0.8.1 every host was written with the tree's first
+  so, and up to 0.8.2 every host was written with the tree's first
   community.
   A host sent SNMPv3 notifications as a user is three lines, each
   naming the next (HP ProCurve Management and Configuration Guide,
@@ -132,7 +132,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   inform`; one that states `retries` or `timeout` after it is a row,
   since the tree holds neither.  The word after `community` is the
   community's name, whatever it spells: `community inform` is a host
-  sent traps with the community `inform`.  Up to 0.8.1 both were read as a host
+  sent traps with the community `inform`.  Up to 0.8.2 both were read as a host
   sent traps.  A target
   address that no notify entry's tag selects, or whose parameters are
   not read, is counted in one row that names none of them, and a line
@@ -143,7 +143,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   IPv4 address; any other host is a `review:` line naming the host and
   the user, and the job is `partial`.  With SNMPv3 off the users are
   left out (below), and a host keeps its user's name: a target says
-  that its user is not written.  Up to 0.8.1 each of the three lines
+  that its user is not written.  Up to 0.8.2 each of the three lines
   was a row on reading, and a host from another platform was a
   `review:` line, so a host of an AOS-S config was in no output.
   A v3 user's protocols are written as the `snmpv3 user` syntax names
@@ -154,7 +154,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   is not supported, and AES-256, listed for SNMPv3 from 16.10.0011,
   is given no keyword: a user of any of these is a `review:` line in
   place of the user and of its `snmpv3 group` line, and the job is
-  `partial`.  Up to 0.8.1 each was written as the source named it
+  `partial`.  Up to 0.8.2 each was written as the source named it
   (`auth sha256`, `priv aes256` and the like).
   The switch's SNMPv3 groups are its own four, `managerpriv`,
   `managerauth`, `operatorauth` and `operatornoauth`, and none can be
@@ -181,7 +181,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   form the tree carries, is in no group under a `review:` line naming
   the four: what the switch gives a user in no group is not in the
   guide.  The job is `partial` wherever a line is written.  Up to
-  0.8.1 the source's group was written by its name, a group the
+  0.8.2 the source's group was written by its name, a group the
   switch does not have, and after it every user from another platform
   was in no group.  What AOS-S's own four groups grant is not read,
   since none reads or writes every object: a user from AOS-S is said
@@ -198,7 +198,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   starts a dialog that configures initial users; in a config it is a
   line.  That the switch does not answer SNMPv3 without the line is
   read from the guide's sentence; the guide does not print the
-  default.  Up to 0.8.1 the line was a row on reading and never
+  default.  Up to 0.8.2 the line was a row on reading and never
   written, so an AOS-S config's users came out onto AOS-S on a switch
   that did not answer them, in a job that said `completed`, and a
   user with SNMPv3 off was written for every other target as one in
@@ -216,7 +216,7 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   said (`disabled:`), and so is a pool the server discards
   (`incomplete:`); a second router, a static binding, an option and
   a setting of the server are rows of the sections not translated.
-  ⚠️ Up to 0.8.1 a pool of several ranges was read as its first, and
+  ⚠️ Up to 0.8.2 a pool of several ranges was read as its first, and
   a row said the others.  Onto AOS-S a pool is written as the switch prints one:
   a `dhcp-server pool "pool-<N>"` stanza after the static routes, with
   `default-router`, `dns-server` (up to eight), `domain-name`, `lease
@@ -311,7 +311,7 @@ The forms are those of HPE's AOS-S 16.11 Multicast and Routing Guide:
   without it, under a `; review:` line that shows no value, and the
   group's other routers have to run without one too.
 
-⚠️ Up to 0.8.1 the codec wrote the first address of a group alone and
+⚠️ Up to 0.8.2 the codec wrote the first address of a group alone and
 said AOS-S takes no other; wrote `preempt`, which is not a command, and
 took a group with no such line for one that does not preempt; wrote a
 key as `authentication mode plaintext-password`, which is not one
@@ -328,7 +328,7 @@ is not established (no vendor page this project has read says what a
 group with no `enable` does; the renderer writes `enable` for every
 group).  Every other line of a group's body is named in a row of the
 job by its command word, with no value, and is not translated.  ⚠️ Up
-to 0.8.1 those lines were skipped with nothing said, and a `disable`d
+to 0.8.2 those lines were skipped with nothing said, and a `disable`d
 group was translated as running.
 
 The switch runs a group only where it enables VRRP for IPv4: HPE's
@@ -343,7 +343,7 @@ names it (`disabled: vlan <id> vrrp vrid <n>`).  Every other line of
 the context (`nonstop`, `ipv6 enable`, `virtual-ip-ping`) is named in
 a row by its words, and is not translated.  The renderer writes the
 context, with `ipv4 enable`, ahead of the VLANs whenever it writes a
-group.  ⚠️ Up to 0.8.1 the parser read none of the context, so a
+group.  ⚠️ Up to 0.8.2 the parser read none of the context, so a
 group of a switch that runs no VRRP was translated as running onto
 every target; and the renderer wrote `router vrrp` alone, so no
 group of an AOS-S output ran.  Both in jobs that said `completed`.
@@ -363,7 +363,7 @@ multiple `CanonicalVRRPGroup` records on the SVI.
 - **A group is written only in a VLAN.**  A group on an interface
   that is not a VLAN's (a routed port of another vendor) is not
   written, and a `; review:` line in the interface's stanza says so,
-  which holds the job `partial`.  ⚠️ Up to 0.8.1 nothing in the
+  which holds the job `partial`.  ⚠️ Up to 0.8.2 nothing in the
   output said so, and the job could say `completed`.  No tracked interface
   and no virtual MAC is written for a group.  The capability matrix
   declares all three `lossy` (severity `warn`), so the job says so.
@@ -738,7 +738,7 @@ surface.
   them names it (`address 10.1.1.1/24: AOS-S holds an address in a
   VLAN, ...`); the job's warnings say the same, and the job is
   `partial`.  Move it to the stanza of a VLAN the port is untagged
-  in.  ⚠️ Up to 0.8.1 nothing in the output said so, and the job
+  in.  ⚠️ Up to 0.8.2 nothing in the output said so, and the job
   could say `completed`.  The capability matrix declares the address
   paths supported, for the VLAN interfaces and loopbacks that hold
   one.
@@ -758,7 +758,7 @@ surface.
   AOS-S takes such an address in no other place, and a VLAN takes a
   static address or a client: a client on an interface that is not
   a VLAN's, or beside a static address, is not written, and a review
-  line in the stanza says so, which holds the job.  Up to 0.8.1 the
+  line in the stanza says so, which holds the job.  Up to 0.8.2 the
   line was neither read nor written, and nothing said so.
 - **`/interfaces/interface/dhcp-client-v6`** — AOS-S has no DHCPv6 or
   SLAAC client on a routed interface: the interface is written
@@ -943,7 +943,7 @@ What is not established, and what Netcanon does there:
 - **A config with the same white space in front of every line** (a
   mail's quote, a block of a document) is read with that white space
   taken off, its own indentation kept: the switch reads a command and
-  not its column.  ⚠️ Up to 0.8.1 it was read as nothing, since a
+  not its column.  ⚠️ Up to 0.8.2 it was read as nothing, since a
   line of the top is read only from column 0.
 - **An indented stanza header beside a line of the top in column 0 is
   no header**: ` vlan 10` after `hostname "sw"` is read as nothing.
@@ -1017,7 +1017,7 @@ that had them said nothing.
   or forbid), and which of the two the switch keeps is not read.  A
   row names the VLAN and the first four ports and counts the rest,
   and the port keeps its record.  A membership a later `no` line takes
-  out is not one of the two.  Release 0.8.1 and earlier kept both.
+  out is not one of the two.  Release 0.8.2 and earlier kept both.
 - `forbid vlan <list>` (and `forbid <ports>` under `vlan N`) is not
   read in either context: it makes no membership ("Prevents the port
   from joining the VLAN, even if GVRP is enabled on the switch"), and
@@ -1171,7 +1171,7 @@ no row; a banner's lines are text, and have no row.
 - **A RADIUS key that holds a `"` is left out as a target**, with the
   server kept, beside a `review:` line that names the server and not
   the key: AOS-S writes the key between double quotes, with no escape
-  for a quote (the next bullet).  ⚠️ Up to 0.8.1 such a key was
+  for a quote (the next bullet).  ⚠️ Up to 0.8.2 such a key was
   written as it stood.
 - **A credential that holds a `"` is left out as a target.**  AOS-S
   writes a password, an SNMP community, an SNMPv3 user and its keys
@@ -1412,7 +1412,7 @@ no row; a banner's lines are text, and have no row.
   `irb.10` on Junos, `vlan0.10` on OPNsense.  IOS-XR and VyOS have
   no name for a VLAN's interface: there the interface is dropped,
   and the job is `partial` and lists it in `unresolved_ports` until
-  an entry of the port map gives it a name, or `null`.  Up to 0.8.1
+  an entry of the port map gives it a name, or `null`.  Up to 0.8.2
   the translator did not read the
   name, and wrote it as it stands onto every target (`set
   interfaces Vlan10 ...` on Junos), with the job held for it

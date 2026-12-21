@@ -5,7 +5,7 @@ together (Juniper, "SNMPv3 Traps"; "Access Privileges for an SNMP
 Group"): a target address with a tag list and its parameters (the user
 and the level), a notify entry of type ``trap`` whose tag is on that
 list, and a notify view in the VACM access of the user's group -- with
-none, the group sends nothing.  Up to 0.8.1 the parser read none of
+none, the group sends nothing.  Up to 0.8.2 the parser read none of
 these statements (each was a row of ``dropped_tier3_sections``) and the
 renderer wrote such a host as a comment line.
 
@@ -317,6 +317,6 @@ def test_what_the_renderer_writes_is_read_back() -> None:
 
 def test_a_reader_that_reads_nothing_is_seen(monkeypatch: pytest.MonkeyPatch) -> None:
     """With the reader making no host and reading no statement, as up to
-    0.8.1, every statement is a row and the first test fails."""
+    0.8.2, every statement is a row and the first test fails."""
     monkeypatch.setattr(snmp_notify.V3Notifications, "resolve", lambda self, snmp: set())
     assert _read(TEXT) == ([], list(ROWS))

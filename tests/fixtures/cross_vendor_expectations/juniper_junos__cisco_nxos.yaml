@@ -312,7 +312,7 @@ per_field_expectation:
     reason: >
       Drifts on the one cell that uses it: `fxp0` of
       `tsg8139_evpn_leaf_dhcpv6_junos232` (`family inet dhcp vendor-id
-      ...`; up to 0.8.1 the Junos parser did not read a client that had an
+      ...`; up to 0.8.2 the Junos parser did not read a client that had an
       option, and this row said good because no record held one).  The
       NX-OS codec writes `ip address dhcp` on a physical Ethernet port,
       mgmt0 or a VLAN interface, and its matrix declares
@@ -492,7 +492,7 @@ per_field_expectation:
       carry one.  Every other route is read with `interface=""`, and the Junos
       matrix marks `/routing/static-route/interface` unsupported, so an
       interface-only (connected) static route is never carried -- a gap on the
-      Junos PARSE side, not in the NX-OS target.  Up to 0.8.1 a `discard`
+      Junos PARSE side, not in the NX-OS target.  Up to 0.8.2 a `discard`
       route was left out with a row (0 of 11 cells carried an interface).
     references: [junos-nxos-surface]
 

@@ -2,7 +2,7 @@
 irb.<vid>``) is folded onto the VLAN record only where it states
 nothing that record does not hold: its IPv4 addresses, its kind, and a
 ``vlan-id`` that is the VLAN's own (the renderer writes one).  Up to
-0.8.1 the fold asked a list of fields typed by hand, and a unit with a
+0.8.2 the fold asked a list of fields typed by hand, and a unit with a
 VRRP group or a DHCP client was folded and lost it -- Junos to Junos
 included -- in jobs that said ``completed``.
 
@@ -72,7 +72,7 @@ _ADDRESS = [CanonicalIPv4Address(ip="10.10.0.2", prefix_length=24)]
 
 
 def _the_old_list(iface: CanonicalInterface, vid: int) -> bool:
-    """The check the fold made up to 0.8.1, for the tests that hand
+    """The check the fold made up to 0.8.2, for the tests that hand
     each check its defect."""
     del vid
     return bool(

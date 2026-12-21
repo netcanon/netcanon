@@ -2,7 +2,7 @@
 
 VyOS 1.4 and later map VLANs to VNIs on one VXLAN device (VyOS's VXLAN
 page, "Single VXLAN device (SVD)": ``set interfaces vxlan <interface>
-vlan-to-vni <vlan> vni <vni>``).  Up to 0.8.1 the parser read none of it
+vlan-to-vni <vlan> vni <vni>``).  Up to 0.8.2 the parser read none of it
 and said nothing; then a row said the map was not translated, since the
 tree's VNI record could not say that its VLAN is stated, beside the VyOS
 VNIs whose VLAN is derived from the VNI.  The record says it now

@@ -11,7 +11,7 @@ tables below are typed by hand from that syntax, not read from the
 codec.  A canonical protocol the syntax names is written as its keyword
 and read back as the same protocol; any other is a review line in place
 of the user -- its group binding included -- said in the job's warnings,
-and the job is ``partial``.  Up to 0.8.1 each protocol was written as the
+and the job is ``partial``.  Up to 0.8.2 each protocol was written as the
 source named it (``auth sha256``, ``priv aes256``).
 """
 from __future__ import annotations

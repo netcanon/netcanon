@@ -361,7 +361,7 @@ per_field_expectation:
       the host's `v3_user` and level.  AOS-S writes each as a `snmpv3
       targetaddress` and the `snmpv3 params` it names, selected by one
       `snmpv3 notify` entry, beside the user written with both keys, and
-      its parser reads it back: preserved on every cell.  Up to 0.8.1
+      its parser reads it back: preserved on every cell.  Up to 0.8.2
       each was a `; review:` comment line (aruba_aoss declared
       `/snmp/trap-host/v3-user` unsupported) and the job `partial`.  A
       v1 / v2c host is written as before.

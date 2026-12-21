@@ -156,7 +156,7 @@ Genuinely symmetric gaps — both matrices declare the path unsupported —
 are `timezone`, `dhcp_servers`, `radius_servers`, `vxlan_vnis[].*`,
 `evpn_type5_routes`, `anycast_gateway_mac` and the whole
 `/interfaces/interface/vrrp-groups/group` subtree. Also recorded `unsupported`.
-The target's half of the VRRP gap is closed: after 0.8.1 the NETCONF codec reads and writes VRRP
+The target's half of the VRRP gap is closed: after 0.8.2 the NETCONF codec reads and writes VRRP
 (`openconfig-if-ip` `address/vrrp/vrrp-group`); an HSRP or CARP group is
 not written, under a `review:` comment.
 

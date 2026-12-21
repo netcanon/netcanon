@@ -37,7 +37,7 @@ Netcanon translates the shared-network-function subset.
   static address, which another platform's interface can have, is a
   `<!-- review: -->` comment in the zone and the job is `partial`,
   and so is an IPv6 client (`dhcp6`, `slaac`) beside a static IPv6
-  address in `<ipaddrv6>`; ⚠️ up to 0.8.1 each was left out with no
+  address in `<ipaddrv6>`; ⚠️ up to 0.8.2 each was left out with no
   word
 - VLANs — `<vlans><vlan>` block: each `<vlan>` is a VLAN device,
   kept on the parent (`<if>`) and tag it states, under its own name
@@ -69,7 +69,7 @@ Netcanon translates the shared-network-function subset.
   **no setting for a trap host**, so each host the source sends traps,
   SNMPv3 notifications or informs is a `review:` comment that names
   it, and the job is `partial` (`/snmp/trap-host` is unsupported).
-  Up to 0.8.1 the codec wrote a `<snmpd>` block, which no OPNsense
+  Up to 0.8.2 the codec wrote a `<snmpd>` block, which no OPNsense
   reads: "os-snmp removed, please use os-net-snmp instead" (OPNsense
   19.1.r1 release notes).
   ⚠️ **Not checked on a firewall.**  The place of the plugin's settings,
@@ -85,7 +85,7 @@ Netcanon translates the shared-network-function subset.
   that has `<enable>` (a config of a release before 19.1, whose
   `<traphost>` entries are read too).  Settings of a service that
   does not run are a row, `disabled: snmpd (...)`, and reach no
-  target; up to 0.8.1 the community of a `<snmpd>` block that was
+  target; up to 0.8.2 the community of a `<snmpd>` block that was
   switched off was written on every target, in force there.
   **SNMPv3 is not translated** for OPNsense: the plugin's v3 users are
   not read, and none is written (`/snmp/v3-user` is unsupported)
@@ -174,7 +174,7 @@ XML element mapping:
   or `mode="hsrp"` are not written on OPNsense render — the codec
   doesn't emit pure-VRRP `<virtualip>` envelopes (rare in practice) —
   and a `review:` comment under `<virtualip>` says so, which holds the
-  job `partial`.  Only `mode="carp"` round-trips.  ⚠️ Up to 0.8.1
+  job `partial`.  Only `mode="carp"` round-trips.  ⚠️ Up to 0.8.2
   nothing said so, and the job could say `completed`.
 - **A CARP group is not written as VRRP onto another vendor.**  Onto
   EOS, IOS-XE (CLI and NETCONF), FortiOS and RouterOS, and onto
@@ -183,7 +183,7 @@ XML element mapping:
   its place, and the job is `partial`, its validation report listing
   the group as unsupported.  Onto Junos, and onto AOS-S for a group
   on an interface that is not a VLAN's, a `review:` line says so as
-  well, and the job is `partial` (⚠️ up to 0.8.1 nothing stood in its
+  well, and the job is `partial` (⚠️ up to 0.8.2 nothing stood in its
   place there, and the job could say `completed`).  NX-OS writes it as an HSRP group, its
   authentication a `review:` line, and OS10 as a VRRP group with no
   authentication.  Make the redundancy again on the target.
@@ -244,13 +244,13 @@ XML element mapping:
   that balances what it sends by load, so a Linux `balance-tlb` or
   `balance-alb` bond (VyOS `transmit-load-balance`,
   `adaptive-load-balance`) is written `failover`, and the job says
-  so.  ⚠️ Up to 0.8.1 `roundrobin` and `broadcast` came back
+  so.  ⚠️ Up to 0.8.2 `roundrobin` and `broadcast` came back
   `loadbalance`.  `none` passes no traffic at all
   (lagg(4)), and the tree has no value for a LAG that carries
   nothing: it is read as a static aggregate that is shut, the LAG
   and the zone that assigns it down, which carries nothing on
   every target (and comes back to OPNsense as `loadbalance` in a
-  zone that is not enabled).  ⚠️ Up to 0.8.1 it was read as a
+  zone that is not enabled).  ⚠️ Up to 0.8.2 it was read as a
   static aggregate that is up, and carried traffic on every
   target: translate a config with such a lagg again.  Onto a
   switch a `failover` lagg is a static aggregate with a review line
@@ -357,7 +357,7 @@ XML element mapping:
   (`interfaces.inc`, `interfaces_vlan_configure`).  Where the output
   has no device of that tag on the port, one is written,
   `<port>_vlan<outer>`, under a comment that says so.  The parser
-  reads both back as two tags.  ⚠️ Up to 0.8.1 such a sub-interface
+  reads both back as two tags.  ⚠️ Up to 0.8.2 such a sub-interface
   was a device of its outer tag alone, which takes that VLAN's
   single-tagged frames, and its inner tag was listed as a loss.
 - **Static routes go through gateways, one a destination, with no
@@ -390,7 +390,7 @@ XML element mapping:
   resolved through another route, or on an interface the output does
   not write) is written as a gateway with no `<interface>`, under a
   `review:` comment: OPNsense uses no gateway without one, so the
-  operator chooses the interface.  ⚠️ Up to 0.8.1 the renderer wrote
+  operator chooses the interface.  ⚠️ Up to 0.8.2 the renderer wrote
   no route at all, and every route was declared unsupported.
 
 ## What we don't do
@@ -536,7 +536,7 @@ Provenance in
   gateway is listed as a route through a gateway with no address.  An
   account whose `<expires>` holds a date is carried with no expiry,
   since no target is given the date, and a row says so: OPNsense locks
-  it a day after that date, which may already be past.  ⚠️ Up to 0.8.1
+  it a day after that date, which may already be past.  ⚠️ Up to 0.8.2
   a locked account was written onto every target as one anybody with
   its password could log in with, and a DHCP zone with no `<enable>`
   was written as a server: translate such a config again.
@@ -564,7 +564,7 @@ Provenance in
   the key (`igb1` to `igb5` writes `<lan><if>igb5</if>`).  A key two
   zones of the tree state is kept by the first, and a key no element
   can have is not kept: such a zone is written under its device's
-  name, and a review line holds the job.  ⚠️ Up to 0.8.1 no key was
+  name, and a review line holds the job.  ⚠️ Up to 0.8.2 no key was
   kept: `<wan><if>igb0</if>` was written `<igb0>`, `<lan>` `<igb1>`,
   and `<dhcpd>` followed, in a job that said `completed`.
 - **From another vendor a zone is keyed by its interface's name.**
@@ -635,7 +635,7 @@ Provenance in
   and the job is not held for it): OPNsense's DHCP page will not
   save a maximum that is not higher than the default ("higher than
   the default lease time", `services_dhcp.php`), so raise it there
-  before the page is next saved.  ⚠️ Up to 0.8.1 a zone that states
+  before the page is next saved.  ⚠️ Up to 0.8.2 a zone that states
   no default lease was read as a lease of a day, and a lease over a
   day was written as `<defaultleasetime>` alone, which OPNsense
   hands out as a day.
@@ -652,7 +652,7 @@ Provenance in
   51, never the 0xffffffff RFC 2131 reserves for a lease that does
   not end.  The number is written all the same, the closest form
   there is, with a `review:` comment in the zone and a warning of
-  the job that say so.  ⚠️ Up to 0.8.1 the output said nothing of
+  the job that say so.  ⚠️ Up to 0.8.2 the output said nothing of
   it.
 - **A pool with no range, onto OPNsense.**  OPNsense's ISC DHCP
   plugin (`opnsense/plugins`,
@@ -735,7 +735,7 @@ Provenance in
   states `<proto>802.1q</proto>`, it is a sub-interface of that port
   with two 802.1Q tags, the other device's outside and its own
   inside, and reaches IOS-XE, IOS XR, EOS, Junos, RouterOS and
-  FortiOS with both.  ⚠️ Up to 0.8.1 it was a VLAN interface of its own tag and a
+  FortiOS with both.  ⚠️ Up to 0.8.2 it was a VLAN interface of its own tag and a
   VLAN no port carried.  Not translated, and said in
   a row: a device that is not one 802.1Q tag (`802.1ad`, or a blank
   `<proto>` on a device another VLAN rides on, which OPNsense sends as
@@ -745,12 +745,12 @@ Provenance in
   `<pcp>` other than 0, whose VLAN is kept.
   Onto another vendor, a device on a bridge or a zone's key is the
   VLAN interface of its `<tag>`, whatever its name (`vlan0.5` of tag
-  10 is VLAN 10's; up to 0.8.1 it was VLAN 5's); on a port it is a
+  10 is VLAN 10's; up to 0.8.2 it was VLAN 5's); on a port it is a
   sub-interface named by its tag.  The bridge or the zone itself is
   written by RouterOS and FortiOS alone: onto any other vendor the
   VLAN interface is on no parent, and where no port carries its VLAN
   (a bridge's members are not read as members of the VLAN) the job
-  says so for each parent and is `partial`.  ⚠️ Up to 0.8.1 the job
+  says so for each parent and is `partial`.  ⚠️ Up to 0.8.2 the job
   named only the parent, as a name it could not translate.
   Guarded by
   `tests/unit/migration/codecs/opnsense/test_a_vlan_device_is_defined.py`,

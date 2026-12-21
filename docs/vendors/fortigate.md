@@ -70,7 +70,7 @@ firewall translation is your primary need, see
   is written with the address, and the client is a `# review:` line
   and a warning of the job.  An interface's further IPv4 addresses, a
   VLAN's among them, are entries of `config secondaryip`.  ⚠️ Up to
-  0.8.1 the address and the mode were written in the edit itself,
+  0.8.2 the address and the mode were written in the edit itself,
   where FortiOS has no such setting; one IPv6 address of an interface
   and one IPv4 address of a VLAN were written, and the others left
   out; a link-local address was read as a global one; `config
@@ -90,7 +90,7 @@ firewall translation is your primary need, see
   port's physical cabling and L2 role.  Membership is what the
   listing says, never the name: an `internalN` or `lanN` the switch
   does not list is a routed port and draws nothing, and a `portN` it
-  lists draws the advisory.  ⚠️ Up to 0.8.1 every `internalN` and
+  lists draws the advisory.  ⚠️ Up to 0.8.2 every `internalN` and
   `lanN` drew it by its name, routed or not.  Same-vendor round-trip
   preserves the name, so no advisory fires.  The switch itself is a
   row of the Tier-3 banner: no target is written one.  Not read: a
@@ -170,7 +170,7 @@ firewall translation is your primary need, see
   that is not a port is a VLAN interface onto another vendor, on no
   parent (only RouterOS and OPNsense write one): where no port
   carries its VLAN, the job says so for each parent and is
-  `partial`.  ⚠️ Up to 0.8.1 the job named at most the parent, as
+  `partial`.  ⚠️ Up to 0.8.2 the job named at most the parent, as
   a name it could not translate.
 - **Another platform's VLAN is a VLAN interface, and comes back as a
   VLAN where it rides on a switch interface.**  FortiOS has no VLAN
@@ -216,7 +216,7 @@ firewall translation is your primary need, see
   hold the job.  A unit whose name gives no port, in an output with no
   port to put it on, is left out under a `# interface <name> (inner
   tag <n>) -- review:` line, which holds the job `partial`.
-  ⚠️ Up to 0.8.1 it was written as a VLAN interface of its outer tag
+  ⚠️ Up to 0.8.2 it was written as a VLAN interface of its outer tag
   alone, which takes that VLAN's single-tagged frames.
   ⚠️ Up to 0.7.7 the tag was the number in its name (`set vlanid
   100` for a unit tagged 200).
@@ -236,7 +236,7 @@ firewall translation is your primary need, see
   by DHCP was an interface with no address on every target.  `set
   mode pppoe` is not read.  Onto FortiOS an interface has one mode:
   beside a static address the client is a `# review:` line, and the
-  job is `partial`.  ⚠️ Up to 0.8.1 it was left out with no word.
+  job is `partial`.  ⚠️ Up to 0.8.2 it was left out with no word.
 - Static routes (`config router static`, `config router static6`):
   destination, gateway, device, distance and comment.  A route
   printed with no `set dst` is a default route (`show` leaves out a
@@ -260,7 +260,7 @@ firewall translation is your primary need, see
   route to an address object were missing from every output with
   nothing said, a blackhole route was a route with no next hop, and a
   disabled route or a route of another VRF was written as a route in
-  force in the global table.  From 0.8.0 to 0.8.1 a blackhole route
+  force in the global table.  From 0.8.0 to 0.8.2 a blackhole route
   was left out with a row, and a route to `Null0` from another vendor
   was written `set device "Null0"`, a route out an interface FortiOS
   does not have, in a job that said `completed`.
@@ -281,16 +281,16 @@ firewall translation is your primary need, see
   FortiOS names it.  The device's `show` prints neither `auth-proto
   sha` nor `priv-proto aes`, the defaults: a protocol the user's
   `security-level` uses, and whose key the entry holds, is read as
-  the default where no line prints it (up to 0.8.1 such a user was
+  the default where no line prints it (up to 0.8.2 such a user was
   read with no protocol, and written back to FortiOS at
   `no-auth-no-priv` with no key).  A user of AES-192 or 3DES, which FortiOS has not,
   is a `#` comment line with `review:` in place of the user, and the
-  job is `partial` (up to 0.8.1 3DES was written `aes` and AES-192
+  job is `partial` (up to 0.8.2 3DES was written `aes` and AES-192
   `aes192`).  MD5, SHA-1 and SHA-224 give a key shorter than AES-256
   takes:
   `aes256cisco` extends it with Cisco's method, which Fortinet calls
   "compatible with CISCO", and `aes256` otherwise, and each is read
-  and written back as itself (up to 0.8.1 `aes256cisco` came back
+  and written back as itself (up to 0.8.2 `aes256cisco` came back
   `aes256`).  A user from IOS-XE with such a hash is written
   `aes256cisco`; from Arista EOS or a platform whose method no vendor
   page names, `aes256` under a `#` comment line that asks for a check
@@ -336,7 +336,7 @@ firewall translation is your primary need, see
   is answered from fewer hosts than on the source; an entry of
   `host-type trap` that is a subnet, which is sent no traps; and a
   record with an entry that is not an IPv4 address and mask, or of
-  another `host-type`, which is left out with its hosts.  Up to 0.8.1
+  another `host-type`, which is left out with its hosts.  Up to 0.8.2
   every entry was read as a trap host, and on another platform the
   community answered any host.  A record's own settings are read as
   well (Fortinet, FortiOS 7.6.4 CLI reference, `config system snmp
@@ -354,7 +354,7 @@ firewall translation is your primary need, see
   interface or VRF, and every output writes a host in the global
   table, to port 162.  `auto` and `sdwan` are the device's own
   routing, and leave a host as it was.  A row counts each, never a
-  name or an address; up to 0.8.1 none of those statements was
+  name or an address; up to 0.8.2 none of those statements was
   read.  A
   record's hosts are read with its name as their
   community, and a trap host is a host of the record of the
@@ -377,9 +377,9 @@ firewall translation is your primary need, see
   address, and one whose user is not written are each a `review:`
   line naming the host and the user, and the job is `partial`; a
   host the parser does not read, and each `notify-hosts6` host, is
-  counted in a row.  Up to 0.8.1 no `notify-hosts` was read and no
+  counted in a row.  Up to 0.8.2 no `notify-hosts` was read and no
   row said so, and every such host was a `review:` line as a target.
-  Up to 0.8.1 every
+  Up to 0.8.2 every
   host went under the record of the tree's first community.  Up to 0.7.7 a `public`
   community record was made for such hosts -- one whose hosts may
   query the device with that name, `query-v1-status` and
@@ -391,7 +391,7 @@ firewall translation is your primary need, see
   overlap are one run): the largest is the pool's range (of two as
   large, the lower), and the others are held beside it and written
   as `ip-range` entries of their own after it (`edit 2` and on, in
-  address order).  ⚠️ Up to 0.8.1 such a server was read as its
+  address order).  ⚠️ Up to 0.8.2 such a server was read as its
   largest run, and a row said the others.  A run beside a pool's
   range that states one end, has an end that is not an address a
   client can be given, whose first address is above its last, that
@@ -476,7 +476,7 @@ The job has a warning for each such admin and is `partial`, and the
 validation report lists `/local-users/user/remote-login`.  The line
 says RADIUS, LDAP or TACACS+ where every member of the group is a
 server of that one kind, and "a remote server" otherwise.  ⚠️ Up to
-0.8.1 such an admin with a password was written to a FortiGate as a
+0.8.2 such an admin with a password was written to a FortiGate as a
 plain local one, with the backup password, and nothing said so.
 
 ## L3 redundancy: VRRP (no anycast)
@@ -538,7 +538,7 @@ is a number of seconds up to FortiOS 7.4 and of milliseconds from
 7.6.0](https://docs.fortinet.com/document/fortigate/7.6.0/new-features/101935/configure-the-vrrp-hello-timer-in-milliseconds)):
 the export's `#config-version` line says which, and a number past
 255 is milliseconds in any case; an interval between two seconds is
-translated as the next one up, with a row.  ⚠️ Up to 0.8.1 the
+translated as the next one up, with a row.  ⚠️ Up to 0.8.2 the
 number was read as seconds whatever the release, an entry of
 `status disable` was read as a group in force, and `config vrrp6`
 was not read.
@@ -547,7 +547,7 @@ that have one: it lists the destinations whose route the group
 watches ([Fortinet: "Using a Second Destination IP
 (VRDST)"](https://help.fortinet.com/fos50hlp/52/FortiOS%205.2%20Help/ha.015.5.html)),
 which are addresses, where the VRRP of every other platform
-tracks an interface.  ⚠️ Up to 0.8.1 the first address was read as
+tracks an interface.  ⚠️ Up to 0.8.2 the first address was read as
 a tracked interface, and written as one onto every other target
 (`track interface <address>` on Junos).
 
@@ -567,7 +567,7 @@ parse.
   link-local, are not written; a `# review:` line says so.  Where the
   source states no virtual link-local address none is written, and
   Fortinet's example of an IPv6 group states one: check it on the
-  target.  Declared `lossy` (`virtual-ipv6s`).  ⚠️ Up to 0.8.1 the
+  target.  Declared `lossy` (`virtual-ipv6s`).  ⚠️ Up to 0.8.2 the
   address was written as `set vrip6` in `config vrrp`, which has no
   such setting; translate such a config again.
 - **An advertisement interval is written in seconds.**  FortiOS takes
@@ -592,14 +592,14 @@ parse.
   says so of MD5).  A group whose source has a key is written without
   it, under a `# review:` line, and the job is `partial`: the group's
   other routers must run without one too.  Declared `unsupported`
-  (`authentication`).  ⚠️ Up to 0.8.1 the key was written `set
+  (`authentication`).  ⚠️ Up to 0.8.2 the key was written `set
   authentication`, and such a line was read as a key.
 - **A tracked interface is not written.**  FortiOS VRRP watches
   the route to a destination address (`set vrdst`), not an
   interface, so a group that tracks an interface (an IOS-XE track
   object, Arista `vrrp N track ...`, Junos `track interface`) is
   written without it, under a `# review:` line.  Declared
-  `unsupported` (`track-interfaces`).  ⚠️ Up to 0.8.1 the first
+  `unsupported` (`track-interfaces`).  ⚠️ Up to 0.8.2 the first
   tracked interface was written as `set vrdst <interface>`.
 - **A group's description is dropped.**  A FortiOS `config vrrp`
   entry has no description.  Declared `lossy` (`description`).
@@ -716,7 +716,7 @@ These are the FortiGate flagship surfaces deliberately deferred to
 Which headers a LAG hashes on (`set algorithm`, in an aggregate's edit) the tree has no field for.
 It is named in a `config system interface / set algorithm:` row of the job's Tier-3 list -- the LAGs,
 never the value -- and the target hashes by its own default.  Up
-to 0.8.1 the line was left out and nothing said it.
+to 0.8.2 the line was left out and nothing said it.
 
 Declared `unsupported` as a target, so a job onto FortiOS that holds
 one is `partial` and lists it:
@@ -902,7 +902,7 @@ was a statement in no block.
   ["QinQ 802.1Q in 802.1Q"](https://docs.fortinet.com/document/fortigate/7.0.7/administration-guide/554099) -- where neither says `set vlan-protocol 8021ad`
   (`8021q` is the default, [CLI reference, `config system interface`](https://docs.fortinet.com/document/fortigate/7.0.0/cli-reference/10620/config-system-interface)), and it goes onto another
   vendor as a sub-interface of the port with both tags.  ⚠️ Up to
-  0.8.1 it was left out with a row of the Tier-3 banner.  A VLAN
+  0.8.2 it was left out with a row of the Tier-3 banner.  A VLAN
   interface that says `8021ad` (Fortinet's "QinQ", whose outer tag is
   another EtherType), one on such an interface, a third tag, and a tag
   on a switch's VLAN interface are still left out with their
@@ -942,7 +942,7 @@ was a statement in no block.
   a description -- is written with FortiOS's escape for a `"` and a
   `\` (`\"`, `\\`), and the parser reads an `edit` name back through
   the same escape.  A RADIUS key typed in the source is under it too
-  (`set secret "<key>"`).  ⚠️ Up to 0.8.1 such a key was written bare,
+  (`set secret "<key>"`).  ⚠️ Up to 0.8.2 such a key was written bare,
   so a key with white space or a quote was not one value of its line.
 - **An admin whose password cannot be carried is left out** as a
   target, with a `# ... review:` line in its place.  ⚠️ Up to 0.7.7

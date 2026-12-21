@@ -13,7 +13,7 @@ EVPN Guide, whose forms are written out below by hand)::
             routing
             vrf VRF1
 
-Up to 0.8.1 the parser read neither and no row said so: from AOS-CX a
+Up to 0.8.2 the parser read neither and no row said so: from AOS-CX a
 tenant VRF arrived on every target as a name, and onto AOS-CX the
 same, in jobs that said ``completed``.  The checks read the AOS-CX
 output with readers of this module's own (the lines of each ``vrf``

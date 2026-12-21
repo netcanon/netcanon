@@ -320,7 +320,7 @@ per_field_expectation:
       and the job names it by number and is ``partial``.  The one
       community of each populated cell lists its hosts, so the field
       drifts (1 to 0).  A community any host may query crosses as
-      ``snmp-server community <name> ro``.  Up to 0.8.1 every community crossed, open to every
+      ``snmp-server community <name> ro``.  Up to 0.8.2 every community crossed, open to every
       host.
     references: [fortigate-os10-surface]
 

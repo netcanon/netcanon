@@ -10,7 +10,7 @@ and no 3DES.  The tables below are typed by hand from that guide, not
 read from the codec.  A canonical protocol NX-OS has is written as its
 keyword and read back as the same protocol; one it has not is a review
 line in place of the user, said in the job's warnings, and the job is
-``partial``.  Up to 0.8.1 a SHA-2 was written as one token
+``partial``.  Up to 0.8.2 a SHA-2 was written as one token
 (``auth sha256``), AES-192 and 3DES as ``priv aes-192`` and
 ``priv 3des``, and the parser read no hyphenated SHA-2 line: such a user
 was lost and nothing said so.
@@ -51,7 +51,7 @@ PRIV: dict[str, str | None] = {
 BACK = {"aes": "aes128"}
 
 #: Each form a line can hold, with the canonical protocol it is read as:
-#: the guide's keywords, and the forms releases up to 0.8.1 wrote.
+#: the guide's keywords, and the forms releases up to 0.8.2 wrote.
 READS: dict[str, dict[str, str]] = {
     "auth": {
         "md5": "md5", "sha": "sha", "sha-224": "sha224", "sha-256": "sha256",

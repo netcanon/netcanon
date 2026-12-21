@@ -3,7 +3,7 @@
 VyOS binds the VNI of a ``vxlan`` device of its own to a bridge and
 states no VLAN for it, and the tree's field is required, so the parser
 gives the VNI ``((vni - 1) % 4094) + 1`` and says so (``vlan_derived``).
-Up to 0.8.1 two VNIs that came to the same id -- VNI 10 and VNI 4104,
+Up to 0.8.2 two VNIs that came to the same id -- VNI 10 and VNI 4104,
 or a VNI whose id is a VLAN a ``vlan-to-vni`` map states -- were both
 written on that VLAN onto EOS, NX-OS, AOS-CX and IOS-XE (CLI), each of
 which holds one VNI a VLAN: on the device one binding took the other's

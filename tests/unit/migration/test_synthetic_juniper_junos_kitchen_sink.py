@@ -130,7 +130,7 @@ def test_populates_every_expected_canonical_field():
     # Switch-options globals stamped on every VXLAN record.  The
     # statement names the unit (``lo0.0``); the tree keeps unit 0 in the
     # device's record, as a routing instance's ``interface lo0.0`` does,
-    # and the renderer writes the unit back (up to 0.8.1 the tree held
+    # and the renderer writes the unit back (up to 0.8.2 the tree held
     # ``lo0.0``, a name no record has).
     for x in intent.vxlan_vnis:
         assert x.source_interface == "lo0"

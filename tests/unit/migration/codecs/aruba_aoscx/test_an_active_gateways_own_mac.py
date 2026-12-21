@@ -5,7 +5,7 @@ AOS-CX states an active gateway's MAC under the interface, beside its
 address (``active-gateway ip mac <mac>`` / ``active-gateway ipv6 mac
 <mac>``).  The tree holds a MAC on each address (``virtual_gateway_mac``:
 a Junos unit states one a family) and one for the device
-(``anycast_gateway_mac``), the address's taking precedence.  Up to 0.8.1
+(``anycast_gateway_mac``), the address's taking precedence.  Up to 0.8.2
 the renderer wrote the device's alone: from Junos, which states no
 device MAC, every gateway of the qfx10k2 committed input was written
 with no MAC line at all, and a gateway the source gave no MAC was

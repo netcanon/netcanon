@@ -129,7 +129,7 @@ per_field_expectation:
       NX-OS sub-interface statement is `encapsulation dot1q <id>`, one tag, and
       written with its outer tag alone such a unit would take that VLAN's
       single-tagged frames, which the source never carried -- as it did up to
-      0.8.1.  Each is left out on purpose under a `! interface <name> (inner
+      0.8.2.  Each is left out on purpose under a `! interface <name> (inner
       tag <n>) -- review:` line, said in the job's warnings, which hold the
       job `partial`.  Before cutover, search the render for `(inner tag` and
       build each such unit by hand on a platform that takes two tags.
@@ -202,7 +202,7 @@ per_field_expectation:
       Survives on every cell that carries access VLANs, a trunk's included.
       IOS-XE operators routinely keep both sets of lines on a port so it can
       be flipped between access and trunk without re-typing, and NX-OS keeps
-      an access line on a trunk without acting on it.  Up to 0.8.1 the NX-OS
+      an access line on a trunk without acting on it.  Up to 0.8.2 the NX-OS
       render emitted only the switchport attributes of the port's current
       mode, so a Catalyst port configured `switchport mode trunk` with a
       leftover `switchport access vlan <N>` arrived with `access_vlan = null`
@@ -214,7 +214,7 @@ per_field_expectation:
     disposition: good
     note: >
       Survives on every cell that carries a native VLAN, an access port's
-      included.  Up to 0.8.1 the NX-OS render wrote no trunk grammar for a
+      included.  Up to 0.8.2 the NX-OS render wrote no trunk grammar for a
       port that is not a trunk, so the `switchport trunk native vlan <N>` an
       IOS-XE access port keeps was dropped (`100 -> null`, 1 of the cells).
       It now writes the trunk lines such a port keeps back under it, as
@@ -226,7 +226,7 @@ per_field_expectation:
     disposition: good
     note: >
       Same as the native VLAN: the allowed-VLAN list an access port keeps is
-      written back under it and read back (`[100]` was `[]` up to 0.8.1, 1
+      written back under it and read back (`[100]` was `[]` up to 0.8.2, 1
       of the cells).  Trunks that are trunks kept their list throughout.
       Flipped from `lossy` in the same change.
     references: [iosxecli-nxos-surface]
@@ -423,7 +423,7 @@ per_field_expectation:
       tree holds neither.  A host with no community (where every
       community the source states is restricted, to an ACL or a view, and
       so left out) is a comment line, not a host, and no community is
-      invented; no committed input has one.  Up to 0.8.1 its hosts were
+      invented; no committed input has one.  Up to 0.8.2 its hosts were
       written with a restricted community, which the output left open to
       every host.
     references: [iosxecli-nxos-surface]
@@ -437,7 +437,7 @@ per_field_expectation:
       role, so a user whose IOS-XE group reads every object is written in
       `network-operator` (one that reads and writes it, in `network-admin`),
       and the source's group (`MONITOR-GRP`) does not come back: the cisco_nxos
-      matrix declares `/snmp/v3-user/group` lossy.  Up to 0.8.1 the group was
+      matrix declares `/snmp/v3-user/group` lossy.  Up to 0.8.2 the group was
       written by its name, a role the output did not define.  The other
       caveat is a version one, not a pair one: the cisco_nxos matrix declares the v3 auth and privacy
       passphrases lossy because NX-OS 10.x uses a `localizedV2key` digest

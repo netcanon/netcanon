@@ -127,7 +127,7 @@ per_field_expectation:
       EOS takes 9214 bytes at most (Arista's user manual).  The usual jumbo
       size of NX-OS, 9216, is written as 9214 under a `! review:` line that
       names the source's, and the job is `partial` (5 cells and the
-      kitchen-sink).  Up to 0.8.1 it was written as it stood, a line EOS
+      kitchen-sink).  Up to 0.8.2 it was written as it stood, a line EOS
       refuses.  A size of 9214 or less goes through as it is.
     references: [nxos-arista-surface]
 

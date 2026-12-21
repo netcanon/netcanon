@@ -403,7 +403,7 @@ class JunosCodec(CodecBase):
                     "no AES-192.  A user of AES-192 is a `#` comment line "
                     "with `review:` in place of the user, never written "
                     "with another cipher, and the job is `partial`.  Up to "
-                    "0.8.1 such a user was written `privacy-aes192`, which "
+                    "0.8.2 such a user was written `privacy-aes192`, which "
                     "Junos does not have."
                     "  A user from another platform whose hash (MD5, SHA-1, SHA-224) gives"
                     " less key than AES-256 takes is written under a `#` comment "

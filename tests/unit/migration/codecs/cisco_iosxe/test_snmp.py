@@ -1,7 +1,7 @@
 """SNMP on IOS-XE over NETCONF: what is read, what is left out and said,
 and what is written.
 
-Up to 0.8.1 the NETCONF codec neither read nor wrote SNMP: a document's
+Up to 0.8.2 the NETCONF codec neither read nor wrote SNMP: a document's
 communities, location, contact and trap hosts were in no output, and a
 NETCONF output had none of the source's.  OpenConfig has no SNMP model;
 IOS-XE states its SNMP in the native model, ``/native/snmp-server``

@@ -4,7 +4,7 @@ AOS-CX states a host in one line (HPE, AOS-CX SNMP/MIB Guide,
 ``snmp-server host``): ``snmp-server host <address> {trap | inform}
 version {v1 | v2c} [community <string>] [port <n>] [vrf <name>]``, and
 ``... version v3 user <name> ...``, which states no level -- the switch
-sends at the level of the user's keys.  Up to 0.8.1 the parser gave every
+sends at the level of the user's keys.  Up to 0.8.2 the parser gave every
 such line a row and the codec declared every host unsupported, so a host
 of an AOS-CX config was in no output, and a host from any other platform
 was in no AOS-CX output.

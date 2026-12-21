@@ -10,7 +10,7 @@ authentication`` key, and tracking by an OBJECT with an action (``vrrp
 <id> tracked-object <object> decrement <n>`` or ``shutdown``), the
 object made by ``track <object> interface <name> line-protocol``.
 
-Up to 0.8.1 the renderer wrote each address of a group with no
+Up to 0.8.2 the renderer wrote each address of a group with no
 ``secondary``, so that the switch kept the last one alone, and ``vrrp
 <id> track <interface>`` and ``vrrp <id> mac-address <mac>``, which the
 manual does not have; the codec's own parser read all of them back, so

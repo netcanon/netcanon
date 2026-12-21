@@ -10,7 +10,7 @@ are typed by hand from that page, not read from the codec.  A canonical
 protocol IOS-XE has is written as its keyword and read back as the same
 protocol; one it has not, or SHA-2 with DES or 3DES, is a review line in
 place of the user, said in the job's warnings, and the job is
-``partial``.  Up to 0.8.1 every SHA-2 was written as one token
+``partial``.  Up to 0.8.2 every SHA-2 was written as one token
 (``auth sha256``), which IOS-XE does not take, and the parser read no
 ``sha-2`` line at all: such a user was lost and nothing said so.
 """

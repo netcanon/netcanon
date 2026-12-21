@@ -4,7 +4,7 @@
 > NX-OS's gateway is (option 3 of "NX-OS shape note"): `ip` and
 > `virtual_gateway_address` are both `X`.  Arista's manual makes `X`
 > the interface's primary address as well as its virtual one.  Where
-> this page says `ip=""` for EOS, it describes the codec up to 0.8.1.
+> this page says `ip=""` for EOS, it describes the codec up to 0.8.2.
 > A Junos `irb` unit with the fabric's `mac` is held the same way, and
 > `anycast_gateway_mac` is written on each Junos unit that has a
 > gateway: this page knows only `virtual-gateway-address` there.

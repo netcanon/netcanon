@@ -34,11 +34,11 @@ and the symmetric-IRB L3 VNI of a VRF.
   `ip mtu` was not read: a VLAN interface's `ip mtu 9198` was an IP
   MTU of 1500 on every target.  See the [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md).
   A VLAN interface and a sub-interface are written `ip mtu` alone:
-  HPE's command reference has `mtu` for a port.  ⚠️ Up to 0.8.1 both
+  HPE's command reference has `mtu` for a port.  ⚠️ Up to 0.8.2 both
   were given an `mtu` line too, and one with no IPv4 address had that
   line only.  A size over 9198, the most AOS-CX takes for either (the
   9216 of an NX-OS port, say), is written as 9198 under a `! review:`
-  line that names the source's, and the job is `partial`; up to 0.8.1
+  line that names the source's, and the job is `partial`; up to 0.8.2
   it was written as it stood.
   A VLAN interface (`interface vlan N`) and a loopback are up unless
   they say `shutdown`; a port, a LAG, a sub-interface of either,
@@ -54,7 +54,7 @@ and the symmetric-IRB L3 VNI of a VRF.
   `interface vlan101` as AOS-CX 10.03 prints it (every VLAN
   interface of the running-configs in HPE's validated reference
   design for AOS-CX VRRP, ERPS and DCI, on TL.10.03.0001CP).
-  ⚠️ Up to 0.8.1 the second was no kind of interface: it was read
+  ⚠️ Up to 0.8.2 the second was no kind of interface: it was read
   as down, and written `shutdown` onto every target under the name
   `vlan101`.  The management port's
   address (`ip static <address>/<length>` under `interface mgmt`,
@@ -69,7 +69,7 @@ and the symmetric-IRB L3 VNI of a VRF.
   takes its address from DHCP, and otherwise its first IPv4 address
   as `ip static`, from any vendor; any other address is a `!`
   comment line with `review:`, and the job is `partial`.  ⚠️ Up to
-  0.8.1 the address, the gateway and `ip dhcp` were dropped with
+  0.8.2 the address, the gateway and `ip dhcp` were dropped with
   nothing said, and onto AOS-CX the management port's addresses
   were written `ip address`, a form no HPE page found shows there.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
@@ -95,7 +95,7 @@ and the symmetric-IRB L3 VNI of a VRF.
   place, and the job is `partial`.  A MAC-VRF of another vendor
   (EOS `router bgp` / `vlan N`, Junos `instance-type mac-vrf`) is
   written as its name, and its RD and route-targets, an EVPN
-  instance's, are left out under a comment line.  ⚠️ Up to 0.8.1
+  instance's, are left out under a comment line.  ⚠️ Up to 0.8.2
   only the name was read or written, and nothing said the rest
   was lost
 - The L3 VNI of a VRF (symmetric IRB) — `vni <N>` / `routing` /
@@ -107,14 +107,14 @@ and the symmetric-IRB L3 VNI of a VRF.
   translated.  As a target, a VNI the source gives both a VLAN and
   a VRF (NX-OS carries an L3 VNI on a VLAN of its own) is written
   as the L3 VNI, with the VLAN's binding in a comment line: an
-  AOS-CX VNI is a VLAN's or a VRF's.  ⚠️ Up to 0.8.1 no L3 VNI was
+  AOS-CX VNI is a VLAN's or a VRF's.  ⚠️ Up to 0.8.2 no L3 VNI was
   read or written, and nothing said so
 - A VNI's static VTEP peers — `vtep-peer <address>` under `vni <N>`
   (the same guide: the command "Adds a VTEP peer to a VNI") — are
   its flood list, read in order and written after its `vlan` line.
   A peer that is not an IPv4 address is a comment line in its place,
   and the peers of a VNI that binds no VLAN are said in an
-  `interface vxlan:` row.  ⚠️ Up to 0.8.1 a `vtep-peer` line was
+  `interface vxlan:` row.  ⚠️ Up to 0.8.2 a `vtep-peer` line was
   counted among the lines not read, and no flood list was written:
   a VyOS `remote` or an NX-OS `peer-ip` was lost onto AOS-CX
 - The domain, the resolvers and the time servers — `ip dns
@@ -149,7 +149,7 @@ and the symmetric-IRB L3 VNI of a VRF.
   included, and in what case, is not established.  Onto IOS-XE,
   NX-OS and AOS-S, which take an offset and no name, a zone that is
   not one offset all year is a comment line that holds the job.
-  ⚠️ Up to 0.8.1 the line was a row, and a zone from any other
+  ⚠️ Up to 0.8.2 the line was a row, and a zone from any other
   platform was in no AOS-CX output.
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
@@ -173,7 +173,7 @@ translatable with caveats:
   `disabled: snmpv3 user` or `disabled: snmp-server host`, a row that
   names none of them.  The location and the contact are read in each
   case.  An AOS-CX output writes `snmp-server vrf default` before its
-  communities, users and trap hosts.  ⚠️ Up to 0.8.1 the lines were
+  communities, users and trap hosts.  ⚠️ Up to 0.8.2 the lines were
   passed over: a switch that answered no one came out on every target
   as one that answers, and an AOS-CX output answered no one.
 - Local users — named AOS-CX `group` (administrators / operators /
@@ -232,7 +232,7 @@ Canonical mapping:
   gives no MAC is written under a `! review:` line, and the job is
   `partial`: HPE's [`active-gateway`](https://arubanetworking.hpe.com/techdocs/AOS-CX/10.17/HTML/vsx/Content/VSX_cmds/act-gat-10.htm) examples set the MAC
   beside each address, and whether the switch takes a gateway with
-  none is not established.  ⚠️ Up to 0.8.1 the per-address MAC was
+  none is not established.  ⚠️ Up to 0.8.2 the per-address MAC was
   not written, so every gateway from Junos was written with no MAC
   line, and nothing was said.
 
@@ -242,7 +242,7 @@ word that is not an IPv6 address, and an `active-gateway` MAC that
 is not the switch's are each a row of `dropped_tier3_sections`, one
 a kind, naming the first three interfaces and counting them all
 (`interface active-gateway ipv6: ...`, `interface active-gateway
-mac: ...`).  ⚠️ Up to 0.8.1 `active-gateway ipv6` was not read: it
+mac: ...`).  ⚠️ Up to 0.8.2 `active-gateway ipv6` was not read: it
 was a row, and the gateway reached no target, AOS-CX included.
 
 This co-exists with — and is the inverse of — classic FHRP: **VRRP**
@@ -268,7 +268,7 @@ is kept and a row says so.  A `vrrp` line of another form (a VRID
 outside 1-255) is a row (`interface vrrp: the VRRP groups of 2
 interface(s) (vlan10, vlan20) that are not a ... block are not
 translated`).  The lines indented below a `vrrp` line are the
-group's.  ⚠️ Up to 0.8.1 a group
+group's.  ⚠️ Up to 0.8.2 a group
 was lost from an AOS-CX source with nothing said, and a group's
 `shutdown` was read as its interface's: a port with a group held shut
 came out shut.
@@ -323,7 +323,7 @@ came out shut.
   or `sha512`.  Each protocol is written and read as the switch names
   it (an output from another platform is stamped 10.13).  AOS-CX has
   no 3DES: a user of it is a `!` comment line with `review:` in place
-  of the user, and the job is `partial`.  ⚠️ Up to 0.8.1 every
+  of the user, and the job is `partial`.  ⚠️ Up to 0.8.2 every
   authentication protocol but MD5 was written `sha`, every AES `aes`
   and 3DES `des`: a user keyed with another hash, which authenticates
   no manager, or encrypted with a weaker cipher, in a job that said
@@ -346,7 +346,7 @@ came out shut.
   and the job is `partial`.  As a source, `ro` and `rw` are read as
   the two grants; a line with no level states none (no guide says
   which a user has by default), and neither does a user given a view,
-  whose `view` line is a row of what is not translated.  Up to 0.8.1
+  whose `view` line is a row of what is not translated.  Up to 0.8.2
   no level was written, and a user whose group wrote could not.
 - **SNMPv3 users the switch admits** — which users an AOS-CX switch
   admits is a setting of the whole switch, `snmpv3 security-level`:
@@ -360,7 +360,7 @@ came out shut.
   `auth`; a user with no authentication, or with a protocol and not
   its key, or with a privacy key and no privacy protocol, is such a
   line in place of the user.  Each is said in the job's warnings and
-  the job is `partial`.  ⚠️ Up to 0.8.1 a user with no authentication
+  the job is `partial`.  ⚠️ Up to 0.8.2 a user with no authentication
   was left out with no line, a user with a protocol and no key was
   written with an empty slot after `auth-pass plaintext` or
   `priv-pass plaintext`, and a privacy key with no protocol was
@@ -387,14 +387,14 @@ came out shut.
   `snmpv3 user` line states.  An `inform version v2c` line (the host
   acknowledges an inform and the switch sends it again until it
   does) is a host sent informs, written `snmp-server host <address>
-  inform version v2c community <community>`; up to 0.8.1 a v2c or v3
+  inform version v2c community <community>`; up to 0.8.2 a v2c or v3
   one was read as a trap host.  A host at another
   level, of a user the output does not write, that is not an IP
   address, with no community, or past the thirtieth (the most AOS-CX
   takes) is a `!` comment line with `review:`, and the job is
   `partial`; a second host line for one address is written under a
   `!` comment line that asks for a check on the device.  ⚠️ Up to
-  0.8.1 every `snmp-server host` line was a row, and no trap host was
+  0.8.2 every `snmp-server host` line was a row, and no trap host was
   written.
 - **`/vxlan-vnis/source-interface`** — AOS-CX states the VTEP source
   as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an
@@ -405,7 +405,7 @@ came out shut.
   name that interface.  From a source that names an interface, the
   address is that interface's first; where the source gives it none,
   or one that is not IPv4, the `source ip` line is a comment line that
-  says why and the job is `partial`.  ⚠️ Up to 0.8.1 the address was
+  says why and the job is `partial`.  ⚠️ Up to 0.8.2 the address was
   kept where the interface name goes: EOS, IOS-XE and NX-OS wrote
   `source-interface 10.255.0.1`, the sanitiser left a public address
   as it was, and from a source that names an interface the `source
@@ -444,7 +444,7 @@ is visible, not silent):
   (`tunnel mode ...`), source and destination are named in an
   `interface tunnel:` row; it is written with its address alone.
   Onto AOS-CX a tunnel of another vendor is not written, and the job
-  says so and is `partial`.  ⚠️ Up to 0.8.1 the mode and ends were
+  says so and is `partial`.  ⚠️ Up to 0.8.2 the mode and ends were
   lost from an AOS-CX source with nothing said, and this page said a
   tunnel of another vendor was written as a plain interface
 - **DHCP server pool fields** — no pool is written, so neither is its
@@ -459,7 +459,7 @@ is visible, not silent):
 Which headers a LAG hashes on (`hash l4-src-dst` and the like, under `interface lag`) the tree has no field for.
 It is named in an `interface hash:` row of the job's Tier-3 list -- the LAGs,
 never the value -- and the target hashes by its own default.  Up
-to 0.8.1 the line was left out and nothing said it.
+to 0.8.2 the line was left out and nothing said it.
 
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
@@ -673,7 +673,7 @@ translate it again from `show running-config` as the switch prints it.
   for it, with the addresses after the first `secondary`; an
   interface of the VLAN the source already has, in any spelling, is
   the one written.  The address's anycast gateway is written with it
-  (`active-gateway`); up to 0.8.1 it was not.  Release 0.7.7 and
+  (`active-gateway`); up to 0.8.2 it was not.  Release 0.7.7 and
   earlier wrote nothing for such an
   address, and the job's validation report listed it as lossy.  As
   a source, an AOS-CX `interface vlan 101` reaches EOS and IOS-XE as
@@ -794,7 +794,7 @@ translate it again from `show running-config` as the switch prints it.
   them on the target by hand.  ⚠️ Up to 0.7.7 the word was read as
   the route's interface, and the route was written onto IOS-XE and
   EOS as a route out an interface called `nullroute`, in a job that
-  said `completed`; from 0.8.0 to 0.8.1 a `nullroute` route was left
+  said `completed`; from 0.8.0 to 0.8.2 a `nullroute` route was left
   out, and a route to `Null0` from another vendor was written `ip
   route ... Null0`, a route out an interface AOS-CX does not have,
   in a job that said `completed`.  Look for one in an old output.
@@ -809,7 +809,7 @@ translate it again from `show running-config` as the switch prints it.
   (`loopback77`) stays as it is written, the name the stanza
   `interface loopback77` makes.  What the switch
   prints for a route out such an interface is not established: no
-  printout of one was found.  ⚠️ Up to 0.8.1 the parser read the
+  printout of one was found.  ⚠️ Up to 0.8.2 the parser read the
   next hop a word at a time: `loopback 77` was a route out an
   interface called `loopback`, at distance 77, and `vlan 10
   10.1.0.2` a route out `vlan` at distance 10 with no gateway --
@@ -897,14 +897,14 @@ translate it again from `show running-config` as the switch prints it.
   with its tag, but the split port's name is not read: onto another
   vendor the job lists the name and is `partial`, and onto AOS-CX
   the stanza is written as it stands, its tag with it.  ⚠️ Up to
-  0.8.1 the tag was not read there, and AOS-CX to AOS-CX the stanza
+  0.8.2 the tag was not read there, and AOS-CX to AOS-CX the stanza
   came out with no `encapsulation dot1q` line, in a job that said
   `completed`.  A source's sub-interface of two
   tags (IOS-XE `second-dot1q`, EOS `inner`, Junos `vlan-tags`) has
   no form here -- HPE documents one tag -- and is left out under a
   `! interface <name> (inner tag <n>) -- review:` line, which holds
   the job `partial`; its neighbours of one tag are written.  ⚠️ Up to
-  0.8.1 it was written as a sub-interface of its outer tag alone,
+  0.8.2 it was written as a sub-interface of its outer tag alone,
   which gives its address to that VLAN's single-tagged frames: frames
   the source never carried.  Translate such a config again.
 - **A port or LAG that has sub-interfaces is written with no address
@@ -924,7 +924,7 @@ translate it again from `show running-config` as the switch prints it.
   `vlan trunk` lines for a port the tree says switches, whether its
   name reads as a port or a LAG (`1/1/3`, `lag 1`) or not: a port
   left under its source name, or given a name of your own in the
-  port map (`{"3": "uplink-x"}`).  Up to 0.8.1 such a port had its
+  port map (`{"3": "uplink-x"}`).  Up to 0.8.2 such a port had its
   `interface` stanza and no VLAN in it, with nothing said.  The name
   itself is still yours to check: AOS-CX takes only its own port
   names, and a name that was left is listed by the job
@@ -943,7 +943,7 @@ translate it again from `show running-config` as the switch prints it.
   established), so none is written.  A `! review:` line in the
   stanza gives the address, a warning of the job restates it, and
   the job is `partial`: put the address on a VLAN interface, or
-  route the port, by hand.  Up to 0.8.1 the address was left out with
+  route the port, by hand.  Up to 0.8.2 the address was left out with
   nothing said, in a job that could say `completed`.  Under a name
   AOS-CX cannot read, such a port stays routed with its address, and
   its VLANs are not written (the job lists the name).

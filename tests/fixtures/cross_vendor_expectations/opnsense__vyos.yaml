@@ -467,7 +467,7 @@ per_field_expectation:
       The community string is preserved on the one cell whose OPNsense
       runs the SNMP service it states, the synthetic one, with zero drift.
       Both HA fixtures hold a `<snmpd>` block that is not enabled: its
-      community was sent to the target up to 0.8.1, and is a row of the
+      community was sent to the target up to 0.8.2, and is a row of the
       job now.
       Both matrices declare `/snmp/community` supported; the render emits
       `service snmp community <name> { authorization ro }`.  The values are
@@ -505,7 +505,7 @@ per_field_expectation:
       tree's one read community, and the vyos parser reads them back by
       their address.  Both matrices declare `/snmp/trap-host` supported.
       A host VyOS cannot take (a name, or no community to send) is a
-      `/* review */` comment, not a target.  Up to 0.8.1 both entries
+      `/* review */` comment, not a target.  Up to 0.8.2 both entries
       vanished: the VyOS codec had no trap handling on either the render
       or the parse side.
     references: [opnsense-vyos-surface]

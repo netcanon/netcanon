@@ -8,7 +8,7 @@ automated read).  ``default`` is the global table.  The tree holds no
 agent's VRF, and every output answers a community or a user, and sends
 a trap, in the global table.
 
-Up to 0.8.1 the parser passed those lines over, so a switch whose agent
+Up to 0.8.2 the parser passed those lines over, so a switch whose agent
 answered no one came out on every target as one that answers; and the
 renderer wrote no such line, so an AOS-CX output answered no one.
 

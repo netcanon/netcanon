@@ -3,7 +3,7 @@
 Arista (EOS User Manual, "EVPN and VCS Commands") gives a VLAN's block
 ``route-target {import | export | both} <rt>`` and a VRF's
 ``route-target {import | export} {evpn | vpn-ipv4 | vpn-ipv6} <rt>``.
-Up to 0.8.1 a VRF whose import and export targets were the same was
+Up to 0.8.2 a VRF whose import and export targets were the same was
 written ``route-target both <rt>``, which is the VLAN's form.
 """
 
@@ -98,7 +98,7 @@ class TestWhatIsWritten:
         }
 
     def test_a_vlans_targets_that_differ_name_no_address_family(self) -> None:
-        """Up to 0.8.1 ``evpn`` stood here, which is the VRF's form."""
+        """Up to 0.8.2 ``evpn`` stood here, which is the VRF's form."""
         text = _EOS.render(_tree(
             ["65000:1"], ["65000:2"], kind="mac-vrf", vnis=(10010,), l3_vni=None,
         ))
@@ -152,7 +152,7 @@ class TestWhatIsRead:
         assert vrf.rt_imports == vrf.rt_exports == ["65000:1"]
 
     def test_a_route_map_is_no_target(self) -> None:
-        """Up to 0.8.1 ``route-map LEAK`` was read as a value."""
+        """Up to 0.8.2 ``route-map LEAK`` was read as a value."""
         tree = _EOS.parse(_config(
             "route-target import evpn 65000:1", "route-target import evpn route-map LEAK",
         ))

@@ -35,18 +35,18 @@ output is the EX / QFX form: a bundle's members are written under
   CIDR form; IPv4 + IPv6; per-unit and bare-interface forms.  A DHCP
   client (`family inet dhcp`) beside a static address, which another
   platform's interface can have, is a `# review:` line and the job is
-  `partial`; ⚠️ up to 0.8.1 it was left out with no word.  The client
+  `partial`; ⚠️ up to 0.8.2 it was left out with no word.  The client
   is read with whatever options it has, under its older name
   `dhcp-client` too, and from an `interface-range`; it is written with
   no option, and a row names those left out (`vendor-id`,
   `client-identifier`, `update-server`, ...) and no value.  ⚠️ Up to
-  0.8.1 only the bare line was read: a port whose client had an option
+  0.8.2 only the bare line was read: a port whose client had an option
   came out with no address, in jobs that said nothing of it
 - Several IPv4 addresses on one unit are equals, and the primary one
   is the lowest, or the one stated `primary`.  The word is read, and
   is written where the source's primary address is not the lowest;
   onto a platform with one primary address an interface, the others
-  are `secondary`.  `preferred` is not read.  ⚠️ Up to 0.8.1 no
+  are `secondary`.  `preferred` is not read.  ⚠️ Up to 0.8.2 no
   address was marked, and EOS, NX-OS, IOS XR, AOS-CX and OS10 were
   written each as a line that takes the place of the one before it:
   translate such a config again
@@ -58,7 +58,7 @@ output is the EX / QFX form: a bundle's members are written under
   block's other statements (`vendor-id`, `rapid-commit`, a delegated
   prefix) are not, and a row names them, as it does the IPv4 client's
   options.  Beside a static address it is a `# review:` line,
-  as the IPv4 client is.  ⚠️ Up to 0.8.1 the block was written with
+  as the IPv4 client is.  ⚠️ Up to 0.8.2 the block was written with
   none of the three, which Junos does not commit, and an interface that
   takes its address from advertisements was written with no IPv6 at
   all, in jobs that said nothing of it: translate such a config again
@@ -67,7 +67,7 @@ output is the EX / QFX form: a bundle's members are written under
   or IPv6.  Juniper's GRE page puts IPv6 ends on MX routers from
   17.3R1; on QFX and EX switches the outer address must be IPv4, so
   an IPv6 end written for one of those is not one it takes.  ⚠️ Up to
-  0.8.1 neither end was read or written, and no row said so: a GRE
+  0.8.2 neither end was read or written, and no row said so: a GRE
   tunnel came out with no ends, in a job that said `completed`.  Any
   other statement of the block (`key`, `ttl`, the destination's
   `routing-instance`, a source or a destination that is not an
@@ -107,7 +107,7 @@ output is the EX / QFX form: a bundle's members are written under
   `gigether-options` and `fastether-options` only, and whether a
   router takes it under `ether-options` is not established: onto an
   MX or SRX, move the line under the port's own container before
-  committing.  ⚠️ Up to 0.8.1 only `ether-options` on a port was read
+  committing.  ⚠️ Up to 0.8.2 only `ether-options` on a port was read
   -- a router's bundle came out with no member, in a job that said
   `completed` -- and any word after `802.3ad` was taken for a
   bundle's name, so `802.3ad lacp force-up` moved the port into a
@@ -123,7 +123,7 @@ output is the EX / QFX form: a bundle's members are written under
   trunk whose VLANs are listed by its ports).  A member that states
   more than its bundle carries (other VLANs, an address, a DHCP
   client, a tag) is a review line above the member's line, and the
-  job is `partial`.  ⚠️ Up to 0.8.1 each member's lines were written
+  job is `partial`.  ⚠️ Up to 0.8.2 each member's lines were written
   as the member's own `unit 0` -- a config Junos does not commit -- in
   jobs that said `completed`.  Translate such a config again.
 
@@ -142,7 +142,7 @@ output is the EX / QFX form: a bundle's members are written under
   `context-prefix` (a routing instance's context).  The tree holds a
   user's group by its name only, and written without its view the
   user would read more objects, or be in a group the output does not
-  declare; up to 0.8.1 such a user was written onto every target that
+  declare; up to 0.8.2 such a user was written onto every target that
   writes one.  A user whose group has no access entry, or only an
   entry of `v1` or `v2c`, is kept, as is a user in no group.  What
   a kept user's group grants it -- read access to every object, or
@@ -160,9 +160,9 @@ output is the EX / QFX form: a bundle's members are written under
   -- it reads nothing on Junos, which the tree does not hold -- is
   written into its group under a `review:` line, and the job is
   `partial`; between two Junos configs no line is written, since the
-  output keeps the user reading nothing.  Up to 0.8.1 every kept user
+  output keeps the user reading nothing.  Up to 0.8.2 every kept user
   was written into a group the output did not declare.  So a
-  group whose notify view is some notifications, which up to 0.8.1
+  group whose notify view is some notifications, which up to 0.8.2
   was a row beside the host sent as its user, now leaves the user and
   the host out.  Every `snmp community` is read,
   `authorization read-write` as read-write, and `read-only` or no
@@ -196,14 +196,14 @@ output is the EX / QFX form: a bundle's members are written under
   source names none for it), one the device does not state
   included; with none it is a `review:` line.  Up to 0.7.7 every
   host went into a group called `targets`, a community nobody
-  wrote, and up to 0.8.1 a source group's name was not read: its
+  wrote, and up to 0.8.2 a source group's name was not read: its
   hosts were sent the tree's first community.  A group's
   `categories` are not carried.  A group that states a
   `destination-port` other than 162, a `routing-instance` or a
   `logical-system` sends its targets where the tree has no form
   for (every output writes a host in the global table, to port
   162): its hosts are left out, and the row `snmp trap-group`
-  counts them.  Up to 0.8.1 they were read as hosts of the global
+  counts them.  Up to 0.8.2 they were read as hosts of the global
   table.  A host another platform sends v1/v2c informs is a
   `review:` comment, not a target: a trap group sends its targets
   traps, and Junos sends an inform only through SNMPv3 (`type
@@ -234,7 +234,7 @@ output is the EX / QFX form: a bundle's members are written under
   `routing-instance` or a `notify-filter` stays a row of the parse,
   and so does every statement of such a host; a notify view of some
   notifications is a row beside the host it sends them to.  Up to
-  0.8.1 every one of these statements was a row, and such a host
+  0.8.2 every one of these statements was a row, and such a host
   was a `review:` line as a target.
   A v3 user's protocols are written as the statements Juniper's
   `junos-conf-snmp` YANG module names them (21.4R1 and 24.2R1):
@@ -245,7 +245,7 @@ output is the EX / QFX form: a bundle's members are written under
   for it, `privacy-aes256`.  An older release, or another platform,
   refuses such a statement.  Junos has no AES-192, so a user of it is
   a `review:` line in place of the user, and the job is `partial`;
-  up to 0.8.1 it was written `privacy-aes192`, which Junos does not
+  up to 0.8.2 it was written `privacy-aes192`, which Junos does not
   have.  MD5, SHA-1 and SHA-224 give a key shorter than AES-256
   takes, and
   the two methods of extending it in use (Cisco's and the AES
@@ -258,7 +258,7 @@ output is the EX / QFX form: a bundle's members are written under
   legacy `system services dhcp pool` form is read and never written.
   The group binds a logical interface: a pool on a port is bound to
   its unit 0 (`ge-0/0/1.0`), and a group on `ge-0/0/1.0` is read as
-  the port's own record, where its addresses are.  ⚠️ Up to 0.8.1 the
+  the port's own record, where its addresses are.  ⚠️ Up to 0.8.2 the
   pool was read on `ge-0/0/1.0`, a name no interface record has, so
   another vendor's output served it nowhere or under a `review:`
   line; and a pool of another source was bound to the bare port.
@@ -284,7 +284,7 @@ output is the EX / QFX form: a bundle's members are written under
   the others are held beside it, each with both its ends stated, and
   written as ranges of their own (`r1` the largest, then `r2` and
   on); a target that writes one run of a pool is given the largest,
-  and the job is `partial` for the others.  ⚠️ Up to 0.8.1 such a pool
+  and the job is `partial` for the others.  ⚠️ Up to 0.8.2 such a pool
   was read as its largest run, and a row said the others.  A row of
   the sections not translated names a pool with a range that cannot
   be read, one that states neither a network nor a range, one whose
@@ -295,7 +295,7 @@ output is the EX / QFX form: a bundle's members are written under
   the range, under a `# review:` line (Juniper's procedure configures
   a pool's network, and does not say what a pool with none does), or,
   where no such address is in the output, is a `# review:` line in
-  place of its lines.  ⚠️ Up to 0.8.1 it was written with no `network`,
+  place of its lines.  ⚠️ Up to 0.8.2 it was written with no `network`,
   and nothing said.  A lease that does not end (an IOS-XE, EOS or
   AOS-S `lease infinite`, a FortiOS `lease-time 0`) is written
   `maximum-lease-time 4294967295`, the top of the range
@@ -362,11 +362,11 @@ canonical `<scheme>:<value>` form), `track interface` with its
 `priority-cost` (held as the tracked interface's decrement; a cost
 outside Juniper's 1 through 254 is not read, and a row names the
 group).  A group has no `description` in Juniper's syntax: the one of
-another platform's group is not written (⚠️ up to 0.8.1 it was, as a
+another platform's group is not written (⚠️ up to 0.8.2 it was, as a
 statement no Juniper page found has; the parser still reads it).  Any other statement of a group -- `fast-interval`
 (sub-second, where the tree holds whole seconds), `preempt hold-time`,
 `track route`, `track priority-hold-time` -- is not read, and a row
-names the group; the group is translated without it.  ⚠️ Up to 0.8.1
+names the group; the group is translated without it.  ⚠️ Up to 0.8.2
 such a statement was dropped with nothing said.  Multiple groups can
 attach to the same address.
 
@@ -415,7 +415,7 @@ Canonical mapping:
   describes both for an EVPN-VXLAN fabric, and without one the way is
   VRRP between the switches.  (Junos to Junos, no such line is
   written.)
-  ⚠️ Up to 0.8.1 such a gateway was written `address X/M
+  ⚠️ Up to 0.8.2 such a gateway was written `address X/M
   virtual-gateway-address X`, with no MAC, and `mac` was not read,
   which nothing said.
 
@@ -428,7 +428,7 @@ Canonical mapping:
   gateway: as `mac` where the gateway is the unit's own address, else
   as `virtual-gateway-v4-mac` / `-v6-mac`.  Where no address of the
   config has a gateway it is not written, so the matrix declares
-  `/anycast-gateway-mac` `lossy`.  ⚠️ Up to 0.8.1 it was never written.
+  `/anycast-gateway-mac` `lossy`.  ⚠️ Up to 0.8.2 it was never written.
 - **Which address a group was under is not kept.**  Junos binds the
   group to an address; the canonical model is interface-scope.
   The renderer places a group by the subnet of its virtual
@@ -437,7 +437,7 @@ Canonical mapping:
   review line where the unit has another.  Whether Junos commits
   such a group is not established.
 - **A track's `priority-cost` is the tree's decrement.**  It is read
-  and written as the decrement of the tracked interface (up to 0.8.1
+  and written as the decrement of the tracked interface (up to 0.8.2
   it was dropped, and nothing said so).  A decrement of 255 (the top
   of IOS-XE's range) is past Junos's 254: the interface is tracked
   without a cost, under a `# review:` line.  A tracked interface the
@@ -451,7 +451,7 @@ Canonical mapping:
   and a `# review:` line in its unit says so, which holds the job
   `partial`: the redundancy has to be made again on the target.  So
   does a VRRP group whose IPv4 virtual IPs have no IPv4 address of the
-  unit to be written under.  ⚠️ Up to 0.8.1 no line stood in its
+  unit to be written under.  ⚠️ Up to 0.8.2 no line stood in its
   place, and a job whose only loss was such a group said `completed`.
 - **An IPv6 VRRP group is a `vrrp-inet6-group`.**  Juniper documents
   IPv6 VRRP as a `vrrp-inet6-group` under a `family inet6 address`
@@ -474,7 +474,7 @@ Canonical mapping:
   review line holds the job where the interface has no IPv6 address,
   for a second link-local virtual IP, for an interval past the 40
   seconds Junos takes, and for an authentication, which Juniper
-  documents for IPv4 groups only.  ⚠️ Up to 0.8.1 the parser read no
+  documents for IPv4 groups only.  ⚠️ Up to 0.8.2 the parser read no
   `vrrp-inet6-group` and nothing said so, and the renderer wrote an
   IPv6 virtual IP as `virtual-inet6-address` in the IPv4 group, a line
   Juniper documents nowhere.
@@ -486,7 +486,7 @@ Canonical mapping:
   is carried.  Onto Junos a key is `authentication-type simple` or
   `md5`, up to the 8 and the 16 characters Juniper gives for them
   ([authentication-key](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/authentication-key-edit-interfaces-vrrp.html));
-  a longer one is a `# review:` line.  ⚠️ Up to 0.8.1 EOS, IOS-XE,
+  a longer one is a `# review:` line.  ⚠️ Up to 0.8.2 EOS, IOS-XE,
   NX-OS and RouterOS were given the encoded form as the key, in jobs
   that said `completed`, and a plain key from another platform was
   `authentication-type plain`, which Junos does not have.
@@ -583,7 +583,7 @@ Every lossy path is severity `warn`.
   are a row each (`interfaces <ports>: redundant-parent -- ...`,
   `interfaces <reth>: redundant-ether-options -- ...`).  The reth's
   units are translated under its name; its child links are bare
-  ports, bound to nothing.  ⚠️ Up to 0.8.1 both were read as nothing
+  ports, bound to nothing.  ⚠️ Up to 0.8.2 both were read as nothing
   and said nowhere.
 - **PKI / crypto material**
 - **RADIUS** — `set system radius-server` is not read (a row, `set
@@ -953,7 +953,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   `ip route` to `Null0` at a higher distance) is left out under a
   `# review:` line, its next hops written, and the job is `partial`
   (`/routing/static-route/discard/beside-a-next-hop`).  Write it on
-  the device by hand.  ⚠️ From 0.8.0 to 0.8.1 a
+  the device by hand.  ⚠️ From 0.8.0 to 0.8.2 a
   `discard` route was left out with a row; before 0.8.0 it was left
   out and nothing said so; and a route to `Null0` from another
   vendor was left out of the output as a route out of an interface,
@@ -1035,7 +1035,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   Junos moves it to an instance of its own, `mgmt_junos`, by `set
   system management-instance`, and takes it in no other.  Move the
   static routes of that VRF to `mgmt_junos` too.
-  ⚠️ Up to 0.8.1 every VRF was written `instance-type vrf`, and an
+  ⚠️ Up to 0.8.2 every VRF was written `instance-type vrf`, and an
   interface of a VRF the config does not define had no line in any
   instance: its addresses were in the global table, in jobs that
   said `completed` with nothing to say of it.  Translate such a
@@ -1052,7 +1052,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   policies in place of `vrf-target`.  (That a second `vrf-target` line
   of a kind replaces the first is inferred from that syntax; no
   sentence of Juniper's that says it was found.)
-  ⚠️ Up to 0.8.1 a line was written for each target, and Junos keeps the
+  ⚠️ Up to 0.8.2 a line was written for each target, and Junos keeps the
   last: the VRF took in and gave out the routes of one target, in jobs
   that said `completed`.  Translate such a config again.
 - **Loopbacks.**  Junos has one loopback interface, `lo0`: unit 0 is
@@ -1117,7 +1117,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   is the IPv6 MTU (`ipv6_mtu`): IOS-XE and IOS XR write it `ipv6
   mtu`, and a target with one MTU writes it as that MTU where the
   device states no other.  ⚠️ Up to 0.7.7 a unit's `family inet mtu`
-  came out as an interface `mtu` on IOS-XE and IOS XR; up to 0.8.1 a
+  came out as an interface `mtu` on IOS-XE and IOS XR; up to 0.8.2 a
   unit's `family inet6 mtu` above unit 0 was read as the unit's MTU,
   and so written for IPv4 as well, and unit 0's was not read.  Juniper requires the device's media MTU
   to hold a family MTU and its encapsulation overhead, so where the
@@ -1131,7 +1131,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   VLAN's own: a description, a VRF, an IPv6 address, an MTU, a VRRP
   group or a DHCP client among them.  Such a unit stays `irb.100`.
   ⚠️ Until then an IRB unit's MTU was lost where it was folded; up
-  to 0.8.1 so were its VRRP groups and a DHCP client (`family inet
+  to 0.8.2 so were its VRRP groups and a DHCP client (`family inet
   dhcp`), Junos to Junos included; translate such a config again.
   Every target that has a VLAN interface writes one from it; IOS XR has
   none, and gets the address in a `! review:` line.  ⚠️ Up to 0.8.2 the
@@ -1148,7 +1148,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   name the new one.  The older device, `l3-interface vlan.5`, is read
   the same way and stays `vlan`.  A unit whose number a VLAN's own
   unit takes this way, and which no VLAN with a number names, is left
-  out and said.  ⚠️ Up to 0.8.1 the unit's number was taken for the
+  out and said.  ⚠️ Up to 0.8.2 the unit's number was taken for the
   VLAN's: the address above was VLAN 5's on every target.  Translate
   such a config again.
 - **A VTEP's source.**  `set switch-options vtep-source-interface`
@@ -1160,19 +1160,19 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   the name already has one), as Juniper's statement reference and
   every Juniper EVPN-VXLAN example do; the reference says the
   interface "is usually the name of a logical interface configured on
-  the loopback interface".  ⚠️ Up to 0.8.1 the device was written
+  the loopback interface".  ⚠️ Up to 0.8.2 the device was written
   (`vtep-source-interface lo0`); whether a switch commits that is not
   established.  A VTEP whose source no record
   names — no one interface holds its address, the loopback it sent
   from has no place on Junos, or the source states none — is a
   `# set switch-options vtep-source-interface -- review:` line that
-  says why, and the job is `partial`.  ⚠️ Up to 0.8.1 no line was
+  says why, and the job is `partial`.  ⚠️ Up to 0.8.2 no line was
   written for such a VTEP and nothing was said.
 - **A VNI is bound to a VLAN of the output** (`set vlans <name> vxlan
   vni`).  A VNI that no VLAN of the output holds -- a VyOS VNI, which
   is bound to a bridge and has no VLAN, or a VNI another source binds
   to a VLAN it does not declare -- is a `# review:` line that says it
-  is not written, and the job is `partial`.  ⚠️ Up to 0.8.1 such a VNI
+  is not written, and the job is `partial`.  ⚠️ Up to 0.8.2 such a VNI
   was left out with nothing said.
 - **A device's `mtu` is a media MTU.**  It counts the 14-byte
   Ethernet header, and 4 bytes more for each 802.1Q tag its tagging
@@ -1285,7 +1285,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
     `---(more)---`, a Markdown fence, a byte-order mark, carriage
     returns;
   - a block written on one line (`system { host-name r1; }`), which
-    no device prints and `load merge terminal` takes.  Up to 0.8.1 a
+    no device prints and `load merge terminal` takes.  Up to 0.8.2 a
     text that OPENED with one was read as set-form, every line of it
     a row, and detection offered no codec for it.  Detection offers
     the Junos codec for such a text where `system { host-name X;`
@@ -1381,7 +1381,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   `copy`, `replace pattern` or `insert` line, which no device prints
   either, changes what the lines before it stated, and this parser
   applies none of them: the text is refused the same way, the
-  sentence naming the line and the command.  (Up to 0.8.1 each was
+  sentence naming the line and the command.  (Up to 0.8.2 each was
   counted in the row of lines in no hierarchy level, and the lines
   were translated as if it were not there.)
 - **A set-form line whose `"` does not close on it is refused.**
@@ -1394,7 +1394,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   close is read as a character of its word, and a `"` after one is
   still found: whether Junos takes `'` for a quote is not
   established, so a `"` between two `'` is refused as well.  (Up to
-  0.8.1 such a line was read as far as it went, and the lines after
+  0.8.2 such a line was read as far as it went, and the lines after
   it as statements.)
 - **Groups applied nowhere, and `apply-groups` below the top.**  A
   group no `apply-groups` names is in force nowhere: nothing of it is
@@ -1417,7 +1417,7 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   level is deeper than a group's pattern is followed -- and `G` is
   not called a group applied nowhere.  On a Junos target what the
   group gave is written at the level itself, not as a group.  (Up to
-  0.8.1 `set interfaces apply-groups G` was read as an interface
+  0.8.2 `set interfaces apply-groups G` was read as an interface
   called `apply-groups`, written onto every target, and the group
   gave the level nothing.)  An
   `apply-groups-except G` keeps its level from a group applied at the

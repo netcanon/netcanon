@@ -555,7 +555,7 @@ class CanonicalStaticRoute(BaseModel):
         :data:`DISCARD_HOP`, in any of its spellings, with no gateway.
         A renderer writes its target's silent form for it, never an
         interface called ``Null0`` (written so onto AOS-CX, OS10,
-        FortiOS and RouterOS up to 0.8.1, none of which has one)."""
+        FortiOS and RouterOS up to 0.8.2, none of which has one)."""
         return not self.gateway and is_discard_hop(self.interface)
 
 
@@ -750,7 +750,7 @@ class CanonicalSNMPCommunity(BaseModel):
 
     A device holds several communities, each with its own access
     (``public`` read-only beside a read-write ``private`` is the usual
-    pair), and up to 0.8.1 the tree held one string: a later community
+    pair), and up to 0.8.2 the tree held one string: a later community
     was in no output, and a read-write one came out read-only.
 
     Attributes:
@@ -805,7 +805,7 @@ class CanonicalSNMPTrapHost(BaseModel):
     AOS-S host line or a VyOS ``trap-target``, the name of the Junos
     trap group, the record a FortiOS host is under, RouterOS
     ``trap-community``), and it is often not one of the device's read
-    communities.  Up to 0.8.1 the tree held a host as an address only,
+    communities.  Up to 0.8.2 the tree held a host as an address only,
     and every host was sent the first community: a string its receiver
     was not given, and a read credential sent to a host that had only
     been sent traps.
@@ -814,7 +814,7 @@ class CanonicalSNMPTrapHost(BaseModel):
     goes, and a security level (``snmp-server host <addr> ... version 3
     {noauth | auth | priv} <user>`` on IOS-XE, EOS, NX-OS and OS10; the
     record RouterOS ``trap-community`` names under ``trap-version=3``).
-    Up to 0.8.1 such a host was a row and no trap host; read as a v2c
+    Up to 0.8.2 such a host was a row and no trap host; read as a v2c
     host, as it once was, it was sent the first community.  Such a host
     has no community, and is sent none (:meth:`CanonicalSNMP.community_of`).
 
@@ -847,7 +847,7 @@ class CanonicalSNMPTrapHost(BaseModel):
             user of the RECEIVER's engine (the receiver is
             authoritative for a notification it acknowledges, RFC
             3414), whose keys the tree does not hold, so every
-            parser leaves one out in a row.  Up to 0.8.1 the tree
+            parser leaves one out in a row.  Up to 0.8.2 the tree
             held no kind, and an inform host was read as a trap host
             and written as one on every target, in jobs that said
             nothing; a target with no form for an inform says so in
@@ -927,7 +927,7 @@ class CanonicalSNMP(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _one_string_is_gone(cls, data: object) -> object:
-        """Refuse the shape the tree had up to 0.8.1 (``community=...``).
+        """Refuse the shape the tree had up to 0.8.2 (``community=...``).
 
         A model ignores a field it does not have, so a caller that still
         passes one string would build an SNMP block with no community and
@@ -946,7 +946,7 @@ class CanonicalSNMP(BaseModel):
     @classmethod
     def _a_bare_address_is_a_host(cls, value: object) -> object:
         """Read a bare address as a host the source names no community
-        for: what the list held up to 0.8.1, and what such a host still
+        for: what the list held up to 0.8.2, and what such a host still
         means (it is sent the first community)."""
         if isinstance(value, list):
             return [
@@ -1149,7 +1149,7 @@ class CanonicalVRRPGroup(BaseModel):
             source states or its platform documents a default for, and
             a target writes its own default.  Every key is a name of
             ``track_interfaces``; each value is 1 through 255.  Up to
-            0.8.1 no decrement was held, and a row said so.
+            0.8.2 no decrement was held, and a row said so.
         description: Operator-supplied description.
         hsrp_version: The HSRP version of the group's interface, 1 or
             2: a statement of the interface in both Cisco grammars
@@ -1325,7 +1325,7 @@ class CanonicalVxlan(BaseModel):
             as the VNI's VLAN says so
             (:func:`netcanon.migration.codecs._helpers.vni_vlan_not_stated`),
             and Junos, which binds a VNI to a VLAN, leaves such a VNI
-            out.  Up to 0.8.1 the source vendor stood for this, and a
+            out.  Up to 0.8.2 the source vendor stood for this, and a
             VyOS VNI whose VLAN the config states could not be held.
         vni: The 24-bit VXLAN Network Identifier (1-16777215).
         mcast_group: Underlay multicast group for BUM replication, or
@@ -1353,7 +1353,7 @@ class CanonicalVxlan(BaseModel):
             puts the address in ``source_address``, and the name of
             the one interface whose first address it is here
             (:func:`netcanon.migration.codecs._helpers.vtep_source_by_its_address`),
-            or nothing.  Up to 0.8.1 the address was put here, and EOS,
+            or nothing.  Up to 0.8.2 the address was put here, and EOS,
             IOS-XE, NX-OS and Junos wrote it where an interface name
             goes.
         source_address: The address the VTEP's packets leave from

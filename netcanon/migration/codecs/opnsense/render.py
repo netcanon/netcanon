@@ -119,7 +119,7 @@ def _render_snmp(root: ET.Element, snmp: CanonicalSNMP) -> None:
     The plugin has one community, a read community: the first is
     written, and a comment says what is not.  It has no setting for a
     host to send traps to, so each trap host is a comment, which holds
-    the job.  Up to 0.8.1 this was ``<snmpd>``, whose plugin OPNsense
+    the job.  Up to 0.8.2 this was ``<snmpd>``, whose plugin OPNsense
     removed in 19.1.
     """
     if not (snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts):
@@ -443,7 +443,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # is written after every device of one tag, on the device of its
     # port and outer tag the output has, and where it has none, on one
     # made for it, ``<port>_vlan<outer>``, under a comment that says
-    # so.  Up to 0.8.1 such a unit was a device of its outer tag alone,
+    # so.  Up to 0.8.2 such a unit was a device of its outer tag alone,
     # which takes that VLAN's single-tagged frames; since then it was
     # left out under a review comment.
     devices = _vlan_devices(intent)
@@ -1260,7 +1260,7 @@ def _zone_keys(zones: list[CanonicalInterface]) -> tuple[list[str], list[str]]:
     A zone keeps the key it states (``zone_key``, which the OPNsense
     parser reads from the zone's element), so that a config written as
     OPNsense has its ``<wan>``, ``<lan>`` and ``<optN>`` again: every
-    rule and service of OPNsense names a zone by its key.  Up to 0.8.1
+    rule and service of OPNsense names a zone by its key.  Up to 0.8.2
     no key was kept, and ``<wan><if>igb0</if>`` was written ``<igb0>``,
     in a job that said ``completed``.  A zone that states no key (a
     tree of another vendor) is keyed by its interface's name

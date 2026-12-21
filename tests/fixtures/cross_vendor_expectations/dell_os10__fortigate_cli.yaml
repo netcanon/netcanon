@@ -363,7 +363,7 @@ per_field_expectation:
       the host's `v3_user` and level.  FortiOS writes each as an address
       of its user's `set notify-hosts`, beside the user written at
       `auth-priv`, and its parser reads it back: preserved on every
-      cell.  Up to 0.8.1 each was a `# review:` comment line
+      cell.  Up to 0.8.2 each was a `# review:` comment line
       (fortigate_cli declared `/snmp/trap-host/v3-user` unsupported)
       and the job `partial`.  A v1 / v2c host is written as before.
       A host the source sends v1/v2c informs would be a review line on

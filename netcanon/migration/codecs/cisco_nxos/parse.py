@@ -225,7 +225,7 @@ _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: ipip [ip]}``), and the one-word forms read before this table.  Any
 #: other words -- ``ipip decapsulate-any``, a tunnel that carries no
 #: outbound traffic; ``ipv6ip``, IPv6 over IPv4, which is not
-#: ``ipip`` and was read as it up to 0.8.1; or a carrier other than
+#: ``ipip`` and was read as it up to 0.8.2; or a carrier other than
 #: IPv4 -- leave the tunnel with no kind, and are a row
 #: (:func:`_read_tunnel_line`).  A tunnel that states no mode line is
 #: GRE: the same guide says "GRE mode is the default tunnel mode."
@@ -255,7 +255,7 @@ _IP_CIDR_RE = re.compile(
 #: ``ip address dhcp [<options>]``: the interface takes its IPv4
 #: address from a DHCP server (``CanonicalInterface.dhcp_client``).
 #: Options name nothing the tree holds, and are not read.  Up to
-#: 0.8.1 the line was not read at all, and the interface came out with
+#: 0.8.2 the line was not read at all, and the interface came out with
 #: no address in a job that said nothing.
 _IP_DHCP_RE = re.compile(
     r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+dhcp(?:[^\S\n]|$)", re.IGNORECASE,
@@ -269,7 +269,7 @@ _IPV6_CIDR_RE = re.compile(
 #: ``ipv6 link-local fe80::1``: the link-local address of an interface,
 #: which NX-OS states in a line of its own and with no prefix length
 #: (Cisco's "I Commands", 10.1(x)).  ``ipv6 link-local use-bia`` holds
-#: no address.  Up to 0.8.1 the line was not read.
+#: no address.  Up to 0.8.2 the line was not read.
 _IPV6_LINK_LOCAL_RE = re.compile(
     r"^[^\S\n]+ipv6[^\S\n]+link-local[^\S\n]+"
     r"([0-9A-Fa-f]+:[0-9A-Fa-f:.]*)(?:/\d{1,3})?[^\S\n]*$",
@@ -461,7 +461,7 @@ def _hosts_sent_elsewhere(raw: str) -> frozenset[str]:
 # NX-OS writes SHA-2 with a hyphen (``auth sha-256``), which this pattern
 # once had no place for: such a line matched nothing and its user was lost
 # with nothing said.  The one-token forms are still read, since releases up
-# to 0.8.1 wrote them; so are ``aes-192`` and ``3des``, which NX-OS does
+# to 0.8.2 wrote them; so are ``aes-192`` and ``3des``, which NX-OS does
 # not take and those releases wrote.
 #: What an SNMPv3 user's group grants it, where the group is one of the
 #: roles NX-OS has built in (``group_access``).  The group of an
@@ -1824,7 +1824,7 @@ def _parse_interfaces(  # noqa: C901
             # The line says what the port carries WHEN it is a trunk,
             # not that it is one: an NX-OS port is an access port until
             # ``switchport mode trunk``.  Taken for a trunk (up to
-            # 0.8.1), a port with a trunk line and no mode line was a
+            # 0.8.2), a port with a trunk line and no mode line was a
             # trunk on every target.  The mode is the mode line's; the
             # list is kept on the record (``TrunksByName``).
             trunks.allowed_line(current["trunk_key"], tam.group(1).strip())
@@ -1991,7 +1991,7 @@ def _read_tunnel_line(current: dict, words: list[str]) -> bool:
     statement (``tunnel use-vrf``, which names the VRF the destination
     is reached in, and the tree has no place for) is not read, and the
     caller says it in a row (:func:`_unread_tunnel_rows`), never leaves
-    it out in silence.  Up to 0.8.1 no source or destination was read,
+    it out in silence.  Up to 0.8.2 no source or destination was read,
     nor said, and a tunnel came out with no ends on every target, NX-OS
     included, in a job that said ``completed``.
 

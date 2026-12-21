@@ -3,7 +3,7 @@
 AOS-S has eight predefined groups, four of them for SNMPv3 users, and no
 way to add or change one (AOS-S Management and Configuration Guide,
 "Group access levels"; the HP ProCurve guides print the same table, the
-names in lower case).  Up to 0.8.1 the renderer wrote the source's group
+names in lower case).  Up to 0.8.2 the renderer wrote the source's group
 by its name, so a user from another platform was bound to a group the
 switch does not have, in a job that said ``completed``.
 

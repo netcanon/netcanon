@@ -9,7 +9,7 @@ The tables below are typed by hand from that page, not read from the
 codec.  A canonical protocol the switch has is written as its keyword
 and read back as the same protocol; one it has not (``3des``) is a
 review line in place of the user, said in the job's warnings, and the
-job is ``partial``.  Up to 0.8.1 every SHA-2 was written ``sha``,
+job is ``partial``.  Up to 0.8.2 every SHA-2 was written ``sha``,
 ``aes192`` and ``aes256`` ``aes``, and ``3des`` ``des``: a user keyed
 with another hash, which authenticates no manager, or encrypted with
 another cipher, in a job that said ``completed``.  A user with no

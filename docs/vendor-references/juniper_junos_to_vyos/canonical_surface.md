@@ -425,7 +425,7 @@ algorithms explicitly.
 sent the tree's first community, and read back by their address, so the key is
 `good`. vyos declares `/snmp/trap-host` supported; juniper_junos declares no
 path for it, though its parser reads trap-group targets. A trap group's name,
-which Junos sends as the community, is not carried. Up to 0.8.1 the 2
+which Junos sends as the community, is not carried. Up to 0.8.2 the 2
 destinations became 0 and neither matrix declared the path. The three SNMP
 scalars (`community`, `location`, `contact`) round-trip cleanly on all 6 cells
 that populate them.

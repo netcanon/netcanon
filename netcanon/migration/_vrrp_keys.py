@@ -24,7 +24,7 @@ A device that prints a key encoded another way (IOS-XE and NX-OS
 ``key-string 7``, EOS ``key-string 7``) has it left out by its parser, in
 a row.  Junos's is kept because Junos prints every key so and takes the
 form back; each other platform would take ``$9$...`` for the key itself.
-Up to 0.8.1 four of them were given it, in jobs that said ``completed``.
+Up to 0.8.2 four of them were given it, in jobs that said ``completed``.
 
 A key named by no scheme here is not written by anything: the group is
 written without it, under a line that shows no value.

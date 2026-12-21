@@ -4,7 +4,7 @@ A Junos ``gr-`` (GRE) or ``ip-`` (IP-IP) tunnel states its ends in its
 unit's ``tunnel`` block: ``source <address>`` and ``destination
 <address>``.  Juniper's ``tunnel (Interfaces)`` statement page says the
 two "support IPv4 addresses", and its GRE page puts IPv6 ones at the
-same level on MX routers from 17.3R1.  Up to 0.8.1 the parser read no
+same level on MX routers from 17.3R1.  Up to 0.8.2 the parser read no
 ``tunnel`` line and said nothing: a GRE tunnel came out with no ends on
 every target, in jobs that said ``completed``; and the renderer wrote
 neither end (the matrix listed both unsupported).  The parser reads

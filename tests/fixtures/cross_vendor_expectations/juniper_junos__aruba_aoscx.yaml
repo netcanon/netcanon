@@ -205,7 +205,7 @@ per_field_expectation:
       `interface active-gateway mac:` row, so the per-address MAC is
       not read back.  aruba_aoscx declares
       `/interfaces/interface/ipv4/address/virtual-gateway-mac` lossy for
-      that, and because it holds one such MAC an interface.  Up to 0.8.1
+      that, and because it holds one such MAC an interface.  Up to 0.8.2
       the MAC was not written at all.  On that cell and the
       other, one record each is an interface that has units beside it: HPE gives such
       an interface no address of its own, so the AOS-CX render writes the
@@ -224,7 +224,7 @@ per_field_expectation:
       per-unit MAC is written (`active-gateway ipv6 mac`) and read back as
       the IPv4 one is (aruba_aoscx declares
       `/interfaces/interface/ipv6/address/virtual-gateway-mac` lossy).  Up
-      to 0.8.1 the gateway address was blanked as well, aruba_aoscx then
+      to 0.8.2 the gateway address was blanked as well, aruba_aoscx then
       declaring it unsupported, and a dual-stack SVI came up IPv4-redundant
       and IPv6-not.
     references: [junos-aoscx-surface]
@@ -379,7 +379,7 @@ per_field_expectation:
       `instance-type vrf` are written and round-trip; a `mac-vrf` keeps its
       name only, its RD and route-targets left out under a comment line that
       holds the job, and a `mac-vrf` or `virtual-router` arrives as `vrf`
-      (`instance_type`, declared lossy).  Up to 0.8.1 every RD, route-target
+      (`instance_type`, declared lossy).  Up to 0.8.2 every RD, route-target
       and L3 VNI drifted to empty on this pair.
     references: [junos-aoscx-surface]
 
@@ -420,7 +420,7 @@ per_field_expectation:
       community its source sends it, and reads it back with it (HPE,
       AOS-CX SNMP/MIB Guide, `snmp-server host`); the tree holds no
       host's port, VRF, version or kind, and the output writes v2c traps
-      to the default port in the default VRF.  Up to 0.8.1 aruba_aoscx
+      to the default port in the default VRF.  Up to 0.8.2 aruba_aoscx
       declared `/snmp/trap-host` unsupported and wrote no host line, so
       every host was dropped.
     references: [junos-aoscx-surface]
@@ -548,7 +548,7 @@ per_field_expectation:
       The VLAN-to-VNI binding is preserved on all 3 populated cells — the
       nested `vlan <v>` under each `vni <n>`.  The symmetric-IRB L3 VNI
       (`routing_instances[].l3_vni`) is written beside it as `vni <n>` /
-      `routing` / `vrf <name>`; up to 0.8.1 it was not, and an EVPN source
+      `routing` / `vrf <name>`; up to 0.8.2 it was not, and an EVPN source
       migrated as L2-only.
     references: [junos-aoscx-surface]
 

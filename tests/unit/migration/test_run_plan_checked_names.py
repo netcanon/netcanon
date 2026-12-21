@@ -174,7 +174,7 @@ def _referred_to(tree) -> set[str]:
     interface (a route that discards names none), a DHCP pool's, a
     VRRP group's tracked interfaces, a VTEP's source, the parent a
     VLAN interface rides on, the interface a tunnel leaves from.
-    Written out here, as :func:`_configured` is.  Up to 0.8.1 a name
+    Written out here, as :func:`_configured` is.  Up to 0.8.2 a name
     in one of these places that the translator could not read held
     no job: ``ip route ... Serial5/0:2`` from IOS-XE was a route out
     of ``Serial5/0:2`` on EOS, in a job that said ``completed``."""
@@ -576,7 +576,7 @@ _IOS_UNREAD = "\n".join([
 
 #: An AOS-S switch whose VLAN has an address.  Its parser carries the
 #: address on an interface it names ``Vlan20``, which its classifier
-#: reads as VLAN 20's interface (and, up to 0.8.1, did not read).
+#: reads as VLAN 20's interface (and, up to 0.8.2, did not read).
 _AOSS_VLAN_ADDRESS = """; JL322A Configuration Editor; Created on release #WC.16.11.0001
 hostname "sw"
 module 1 type jl322a
@@ -1418,7 +1418,7 @@ class TestANameLeftAsItWas:
         """A route out of ``GigabitEthernet1``, which the config has no
         stanza for.  The translator cannot read the name and leaves it,
         and EOS is given a route out of an interface it does not have.
-        Up to 0.8.1 the job said ``completed``: a name the config only
+        Up to 0.8.2 the job said ``completed``: a name the config only
         refers to held no job, because what such a place held was not
         always an interface (``Null0``, the keyword ``dhcp``, a track
         object's number, a VTEP's address), and each of those is read
@@ -1464,7 +1464,7 @@ class TestANameLeftAsItWas:
         """``Null0`` in a route is the tree's word for the route that
         discards, which each target writes in its own form: the
         translator is not asked to read it, and says nothing of it.  Up
-        to 0.8.1 every job with such a route warned that ``Null0`` was
+        to 0.8.2 every job with such a route warned that ``Null0`` was
         left as it was."""
         text = _IOS_UNREAD.replace(
             "interface GigabitEthernet1\n ip address 10.2.0.1 255.255.255.0\n!\n", "",
@@ -1479,7 +1479,7 @@ class TestANameLeftAsItWas:
         assert [r.destination for r in back.static_routes if r.discards] == written, target
 
     def test_the_check_fails_with_the_sweep_of_0_8_1(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Put back as it was up to 0.8.1, the sweep hands the translator
+        """Put back as it was up to 0.8.2, the sweep hands the translator
         the route that discards, and the warning is back."""
         from netcanon.migration.canonical import port_names
 
@@ -1500,7 +1500,7 @@ class TestANameLeftAsItWas:
     def test_a_logical_name_counts_too(self) -> None:
         """An AOS-S VLAN's address is carried on an interface its
         parser names ``Vlan20``, which its classifier did not read up
-        to 0.8.1.  On Junos that was an interface named ``Vlan20``."""
+        to 0.8.2.  On Junos that was an interface named ``Vlan20``."""
         job = _checked("aruba_aoss", "juniper_junos", _AOSS_VLAN_ADDRESS)
         assert "Vlan20" not in job.source_ports and "Vlan20" in job.source_other_names
         assert (
@@ -1556,7 +1556,7 @@ _LEFT_VLAN20 = "aruba_aoss: could not classify port name 'Vlan20'; left verbatim
 
 @pytest.fixture
 def aoss_leaves_vlan_names(monkeypatch):
-    """The AOS-S classifier as it was up to 0.8.1, when it did not
+    """The AOS-S classifier as it was up to 0.8.2, when it did not
     read ``Vlan<id>``, the name its parser gives a VLAN's interface.
     It reads it now, and no committed source leaves a name of its
     parser's own making that another platform writes itself; the
@@ -1575,7 +1575,7 @@ def aoss_leaves_vlan_names(monkeypatch):
 class TestANameTheTargetWritesItself:
     """Not every name the translator left is a foreign name on the
     target.  An AOS-S VLAN's address is carried on an interface the
-    AOS-S parser names ``Vlan20``; up to 0.8.1 its classifier did not
+    AOS-S parser names ``Vlan20``; up to 0.8.2 its classifier did not
     read that name (the fixture puts that classifier back), the
     translator left it -- and on EOS, IOS-XE and NX-OS that is
     exactly what the interface is called."""
@@ -1809,7 +1809,7 @@ class TestANameTheTargetWritesItself:
 
 class TestAnAossVlanInterface:
     """The AOS-S classifier reads ``Vlan<id>``, the name its parser
-    gives a VLAN's interface, as that VLAN's interface.  Up to 0.8.1
+    gives a VLAN's interface, as that VLAN's interface.  Up to 0.8.2
     it did not, and onto every target but the four that call the
     interface that, the name was written as it stands --
     ``set interfaces Vlan20`` on Junos, ``interface Vlan20`` on
@@ -2881,7 +2881,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
 #: job does NOT list, because they are the target's own as they
 #: stand: counted over every job (jobs x names), by source codec and
 #: target codec.  Every name of IOS-XE between its two codecs.  (Up
-#: to 0.8.1 an AOS-S VLAN's interface, ``Vlan<id>``, stood on the
+#: to 0.8.2 an AOS-S VLAN's interface, ``Vlan<id>``, stood on the
 #: four targets that call it that, 22 times on each; its classifier reads
 #: it now, and the translator moves it to each target's own name.)
 #: A number that moves, or a pair that appears, is

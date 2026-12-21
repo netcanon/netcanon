@@ -209,7 +209,7 @@ class TestTheChecksSeeTheDefect:
     def test_without_the_rule_the_junos_unit_is_in_the_output(
         self, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        # What every job across vendors did up to 0.8.1.
+        # What every job across vendors did up to 0.8.2.
         monkeypatch.setattr(port_names, "interface_next_hop", lambda route, names: None)
         job = _job("juniper_junos", "arista_eos", JUNOS)
         problems = _problems("juniper_junos", "arista_eos", job)

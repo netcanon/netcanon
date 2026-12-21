@@ -469,7 +469,7 @@ tests use these exclusively — never CSS classes or element structure.  See
   FortiGate parser put EVERY `set secret` behind `fortios:`, so a
   secret typed without `ENC` was refused everywhere.  A fourth surface,
   the key of a VRRP or HSRP group, had neither gate nor envelope until
-  after 0.8.1: Junos's `$9$...` was written as the key itself onto four
+  after 0.8.2: Junos's `$9$...` was written as the key itself onto four
   targets (`netcanon/migration/_vrrp_keys.py`;
   `tests/unit/migration/test_a_vrrp_key_is_carried_as_typed.py`).
   What a value is

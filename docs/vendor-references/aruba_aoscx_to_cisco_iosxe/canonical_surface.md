@@ -267,7 +267,7 @@ are empty on all 7 cells:
 
 Plus the whole `/interfaces/interface/vrrp-groups/group/*` subtree — AOS-CX
 expresses first-hop redundancy as VSX active-gateway rather than VRRP, and the
-stub parsed and ignored FHRP entirely up to 0.8.1 (after 0.8.1 the NETCONF codec reads and writes VRRP
+stub parsed and ignored FHRP entirely up to 0.8.2 (after 0.8.2 the NETCONF codec reads and writes VRRP
 (`openconfig-if-ip` `address/vrrp/vrrp-group`); an HSRP or CARP group is
 not written, under a `review:` comment; the AOS-CX
 side still carries no group).

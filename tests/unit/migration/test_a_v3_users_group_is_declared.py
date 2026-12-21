@@ -1143,7 +1143,7 @@ class TestTheRouterOSCheckFails:
 # which a line that names no level has.  A group that reads is written
 # ``ro``, one that writes ``rw``; a group that grants no access, or a
 # grant the tree does not state, is written ``ro`` under a line.  Up to
-# 0.8.1 no level was written, and a user that could write could not, in
+# 0.8.2 no level was written, and a user that could write could not, in
 # a job that said nothing.
 
 #: The level written for each grant, typed from the guide.
@@ -1292,7 +1292,7 @@ class TestTheAOSCXCheckFails:
 # user with no authentication, in ``operatornoauth`` under a line; a
 # group that grants no access, or a grant the tree does not state, in no
 # group, under a line, since what the switch gives a user in no group is
-# not in the guide.  Up to 0.8.1 every user from another platform was in
+# not in the guide.  Up to 0.8.2 every user from another platform was in
 # no group.
 
 #: Each group of the switch, and the level a user of it must have,

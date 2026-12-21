@@ -30,7 +30,7 @@ Two codecs ship for the IOS-XE family:
   > `cisco_iosxe` to mean nothing was lost, re-run it and read the
   > report.
 
-  > ⚠️ **Up to 0.8.1 the NETCONF parser said nothing of what it did
+  > ⚠️ **Up to 0.8.2 the NETCONF parser said nothing of what it did
   > not read, and put each sub-interface's addresses on its port.**  A
   > switchport, a LAG member's `aggregate-id`, a VLAN interface's
   > `<routed-vlan>` addresses, an interface's MTU and every native
@@ -41,7 +41,7 @@ Two codecs ship for the IOS-XE family:
   > document states (`<vlan><config><vlan-id>`).  If you translated a
   > NETCONF document before, re-run it and read the rows.
 
-  > ⚠️ **Up to 0.8.1 the NETCONF renderer wrote a sub-interface as an
+  > ⚠️ **Up to 0.8.2 the NETCONF renderer wrote a sub-interface as an
   > interface of its own name, with no tag, and wrote no MTU.**  A
   > routed sub-interface from any source (`GigabitEthernet2.10`, a
   > Junos `unit 10`) came out as a top-level `<interface>` no IOS-XE
@@ -84,7 +84,7 @@ Two codecs ship for the IOS-XE family:
   > under that name on every target and listed in `untranslated_ports`:
   > give it the name it is to have.  So is a name a route goes out of
   > that the config has no stanza for and the codec does not read
-  > (`Serial0/1:2`, `POS2/0/1`, `Dialer1`); up to 0.8.1 such a job
+  > (`Serial0/1:2`, `POS2/0/1`, `Dialer1`); up to 0.8.2 such a job
   > could say `completed`.  (Not between the CLI codec and the NETCONF
   > one: they are one platform, and the name is IOS-XE's own on both.)
 
@@ -111,20 +111,20 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   59, with `summer-time` beside it; Cisco-IOS-XE-native for IOS-XE
   17.12), read and written the same way, a name that is not one
   offset all year as an XML comment that holds the job; the obsolete
-  `offset` leaf is a row.  ⚠️ Up to 0.8.1 the NETCONF codec read and
+  `offset` leaf is a row.  ⚠️ Up to 0.8.2 the NETCONF codec read and
   wrote no zone.  The NETCONF `cisco_iosxe` stub renders interfaces
   (with their VRRP groups), the v1/v2c SNMP and the time zone only,
   so the rest of this list applies to `cisco_iosxe_cli`.
 - Interfaces — name, description, enabled state, IPv4 + IPv6
   addresses, MTU, `ip mtu` (the IP MTU, a field of its own; ⚠️ not
   read up to 0.7.7), `ipv6 mtu` (the IPv6 MTU, a field of its own;
-  ⚠️ not read up to 0.8.1), VRF binding, `kind` override.  A DHCP
+  ⚠️ not read up to 0.8.2), VRF binding, `kind` override.  A DHCP
   client (`ip address dhcp`; its `client-id` and
   `hostname` options are not read) — ⚠️ written and not read up to
   0.7.7, so an IOS-XE interface that takes its address by DHCP was an
   interface with no address on every target.  Beside a static address
   (another platform's interface can have both) the client is a `!
-  review:` line and the job is `partial`; ⚠️ up to 0.8.1 both lines
+  review:` line and the job is `partial`; ⚠️ up to 0.8.2 both lines
   were written, in a job that did not say so.  IOS-XE to IOS-XE writes
   what was read.
 - A tunnel's two ends: `tunnel source` (an address, or an interface,
@@ -158,8 +158,8 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   ...).  Onto IOS-XE a tunnel of no kind, or of a kind the renderer
   writes no line for, is written with no mode line, which IOS reads
   as GRE, under a `! review:` line that says so, and the job is
-  `partial`.  ⚠️ Up to 0.8.1 nothing in the stanza said so.
-  ⚠️ Up to 0.8.1 a mode was read by its first word, so a multipoint
+  `partial`.  ⚠️ Up to 0.8.2 nothing in the stanza said so.
+  ⚠️ Up to 0.8.2 a mode was read by its first word, so a multipoint
   tunnel was written as `tunnel mode gre ip` and an `ipv6ip` tunnel
   as IP-in-IP, a tunnel with no mode line had no kind, and the
   settings were left out with nothing said.
@@ -192,12 +192,12 @@ translatable with caveats:
   kind of notification (Cisco, `snmp-server host`), so two lines
   would say two hosts of a device that keeps the last.  Each other
   host of the address is a `review:` line, and the job is
-  `partial`.  Up to 0.8.1 every host was written with the
+  `partial`.  Up to 0.8.2 every host was written with the
   tree's first community.  A host line that names a VRF (`vrf
   <name>`) or a UDP port other than 162 (`udp-port <n>`) is not
   read, and a row says so: the tree holds no host's VRF or port,
   and every output writes a host in the global table, to port 162.
-  Up to 0.8.1 such a line was read as a host there.  A host sent
+  Up to 0.8.2 such a line was read as a host there.  A host sent
   v1/v2c informs (`informs`, which the host acknowledges and the
   device sends again until it does) is read as one, and written
   `snmp-server host <address> informs version 2c <community>`; an
@@ -205,13 +205,13 @@ translatable with caveats:
   as a user of the receiver's engine, which the tree does not hold.
   Onto Junos, VyOS, FortiOS, RouterOS, OPNsense and IOS-XE over
   NETCONF such a host is a `review:` line naming `informs`, no
-  host, and the job is `partial`.  Up to 0.8.1 an informs line was
+  host, and the job is `partial`.  Up to 0.8.2 an informs line was
   read as a trap host, and a host sent traps and informs with one
   community was two equal trap hosts.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
-  (`... version 3 ...`) was read as a v2c host, and in 0.8.0 and
-  0.8.1 it was a row.  It is now read as a host sent SNMPv3
+  (`... version 3 ...`) was read as a v2c host, and from 0.8.0 to
+  0.8.2 it was a row.  It is now read as a host sent SNMPv3
   notifications as its user, at its level (`version 3 priv <user>`), and
   written as one only beside a user of that name in the output:
   a host whose user is absent, or refused with its keys, is a
@@ -220,12 +220,12 @@ translatable with caveats:
   A v3 user whose group reads, writes or is sent a view that is not
   every object (a view defined only by `iso` or `1`, included) or a
   view the config does not define, or is bound to an ACL or a context,
-  or whose own line names an ACL (`access <acl>`: up to 0.8.1 such a
+  or whose own line names an ACL (`access <acl>`: up to 0.8.2 such a
   line was not read, and the user was lost with nothing said), is left
   out with every host sent notifications as it, and a row counts them
   and names neither: the tree holds a user's group by its name only,
   and written without its restriction the user would read more
-  objects, or be in a group the output does not declare.  Up to 0.8.1
+  objects, or be in a group the output does not declare.  Up to 0.8.2
   such a user was written onto every target that writes one, in jobs
   that said `completed`.  A user whose group names no view, or whose
   group the config does not state, is kept.
@@ -244,7 +244,7 @@ translatable with caveats:
   platform's default view, which the tree does not hold: it is written
   into its group under a `review:` line, and the job is `partial`,
   between two configs of this platform as well.
-  Up to 0.8.1 every kept user was written into a group the output did
+  Up to 0.8.2 every kept user was written into a group the output did
   not declare.
   A v3 user's protocols are written as the `snmp-server user`
   syntax line names them: `auth` md5, sha (SHA-1) or, from
@@ -256,7 +256,7 @@ translatable with caveats:
   17.10.1a takes no `sha-2`, and from 17.11.1a MD5, DES and 3DES
   are disabled by default (Cisco Field Notice FN72509): such a user
   is written as the source has it, and the device may refuse it.
-  Up to 0.8.1 a SHA-2 was written as one token (`auth sha256`),
+  Up to 0.8.2 a SHA-2 was written as one token (`auth sha256`),
   which IOS-XE does not take, and a `sha-2` line was not read.
   MD5 and SHA-1 give a key shorter than AES-192 or AES-256 takes,
   and IOS-XE extends it with Cisco's method ("as per
@@ -268,7 +268,7 @@ translatable with caveats:
   line in place of the user, and the job is `partial`; from a
   platform whose method no vendor page found names, it is written
   under a `!` comment line that asks for a check on the device.
-  Up to 0.8.1 each was written as it stood, in a job that said
+  Up to 0.8.2 each was written as it stood, in a job that said
   `completed`.
 - SNMP over NETCONF (`cisco_iosxe`).  OpenConfig has no SNMP model;
   IOS-XE states its SNMP in Cisco's native one,
@@ -290,7 +290,7 @@ translatable with caveats:
   notifications; and every other element of `snmp-server` (an
   SNMPv3 user or group, a view, a trap setting).  No SNMPv3 user is
   read or written over NETCONF.  A v1/v2c host with an `informs`
-  leaf is read as a host sent informs (up to 0.8.1 it was read as a
+  leaf is read as a host sent informs (up to 0.8.2 it was read as a
   trap host); as a target it is an XML comment with `review:`, not
   an entry, and the job is `partial`, since where an `informs` leaf
   goes in an `ip-community` entry is not established.  What the CLI codec writes as a
@@ -305,7 +305,7 @@ translatable with caveats:
   no 16.x release has `community-config` or `host-config`.  The
   output is now the `<config>` element an `<edit-config>` carries,
   holding the OpenConfig `<interfaces>` and, where there is SNMP or a
-  time zone to write, the native `<native>`.  ⚠️ Up to 0.8.1 the NETCONF codec read
+  time zone to write, the native `<native>`.  ⚠️ Up to 0.8.2 the NETCONF codec read
   and wrote no SNMP: a document's communities, location, contact and
   hosts were in no output, and onto `cisco_iosxe` a source's were
   dropped (each `unsupported`, the job `partial`).
@@ -320,14 +320,14 @@ translatable with caveats:
   <id>` / `member evpn-instance 1 vni <vni>`) and the `interface nve1`
   VTEP.  A VNI with no multicast group is written `member vni <vni>
   ingress-replication`, Cisco's form for the other way to replicate its
-  broadcast (a bare `member vni <vni>` up to 0.8.1); where a source
+  broadcast (a bare `member vni <vni>` up to 0.8.2); where a source
   does not say how a VNI replicates, a review line stands there.  A
   line of a range (`member vni 10010-10012 mcast-group <group>`) is
   read as each of its VNIs'.  A second address after the group is not
   read, since Cisco does not say which VNI has which group of such a
   range; nor is a list with commas.  Such a line has a row in the
   Tier-3 list and a review line for each of its VNIs in an NX-OS or
-  IOS-XE output.  ⚠️ Up to 0.8.1 no line of a range was read, and its
+  IOS-XE output.  ⚠️ Up to 0.8.2 no line of a range was read, and its
   VNIs were in no output.
   A VNI that is a VRF's is `member vni <vni> vrf <name>` alone, and the
   VLAN it is on has `member vni <vni>` with no EVPN instance.  As a
@@ -339,7 +339,7 @@ translatable with caveats:
   by its address (AOS-CX `source ip`, VyOS `source-address`) is
   written as the interface that holds that address, and where no one
   interface holds it, the review line names the address.  ⚠️ Up to
-  0.8.1 the address itself was written there (`source-interface
+  0.8.2 the address itself was written there (`source-interface
   10.255.0.1`)
 
 ## L3 redundancy: VRRP + distributed anycast gateway
@@ -397,7 +397,7 @@ not supported and leave the rest.
   tracking is written with none, and the comment says to set it on
   the device); and a description, a key or
   a virtual MAC (no leaf).  A comment names the group, never a value.
-- ⚠️ Up to 0.8.1 the NETCONF codec read and wrote no VRRP group: a
+- ⚠️ Up to 0.8.2 the NETCONF codec read and wrote no VRRP group: a
   document's groups were in no output, and onto `cisco_iosxe` a
   source's were dropped (`unsupported`, the job `partial`).
 - No anycast gateway: `openconfig-if-ip` has no leaf for one and
@@ -428,13 +428,13 @@ interface GigabitEthernet0/2
 ```
 
 Sub-commands handled: `vrrp N ip X` (and `vrrp N ipv6 X`, which no
-Cisco page found has and the codec wrote up to 0.8.1), `priority`,
+Cisco page found has and the codec wrote up to 0.8.2), `priority`,
 `preempt` (+ `no` form), `description`, `timers advertise <S>`,
 `authentication [text] <key>` (→ `plain:<key>`),
 `authentication md5 key-string [0] <key>` (→ `md5:<key>`), `track <obj>
 decrement <D>`.  A key chain, a key the device printed encrypted
 (`key-string 7`) and a key's `timeout` are said in a row, never with a
-value (⚠️ up to 0.8.1 nothing said so, and `authentication <key>` was
+value (⚠️ up to 0.8.2 nothing said so, and `authentication <key>` was
 not read).  A VRRP group tracks an OBJECT, which a global
 `track` line defines ([Cisco: "VRRPv3 Object
 Tracking"](https://www.cisco.com/en/US/docs/ios-xml/ios/ipapp_fhrp/configuration/15-s/fhrp-vrrpv3-obj-trk.html));
@@ -449,7 +449,7 @@ stands for, and written with it; a `vrrp N track` line that states
 none has Cisco's default ("The default decrement value is 10",
 [Cisco: "vrrp track"](https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipapp_fhrp/command/fhp-cr-book/fhp-v1.html)).
 A decrement outside 1 through 255 is named in a row of the job, and
-the lines under an object (a delay) are not held.  ⚠️ Up to 0.8.1 the
+the lines under an object (a delay) are not held.  ⚠️ Up to 0.8.2 the
 decrement was dropped with nothing said, and the object's NUMBER was
 read as an
 interface's name, and written as one onto every target (`track
@@ -526,9 +526,9 @@ cannot be written so is a `! review:` line, and the job is `partial`:
 the addresses of a group whose source states no link-local one (none is
 made up: add the one your routers share), a second link-local address,
 an address in no subnet of the interface, a key (version 3 has no
-authentication) and an interval past 40 seconds.  ⚠️ Up to 0.8.1 an IPv6 virtual
+authentication) and an interval past 40 seconds.  ⚠️ Up to 0.8.2 an IPv6 virtual
 address was written `vrrp <id> ipv6 <address>`, a line no Cisco page
-found has, in a job that said nothing of it.  ⚠️ Up to 0.8.1 the header was read and the block was not:
+found has, in a job that said nothing of it.  ⚠️ Up to 0.8.2 the header was read and the block was not:
 each group came out with no address, and the block's `description`
 and `shutdown` were read as the interface's -- its description
 replaced and the interface down on every target -- in a job that
@@ -570,10 +570,10 @@ interface Vlan100
   several switches one gateway.
 - The other way Cisco gives, `default-gateway advertise` under `l2vpn
   evpn` with each switch keeping its own MAC, is not read or written.
-- ⚠️ Up to 0.8.1 the output had the NX-OS lines, `fabric forwarding
+- ⚠️ Up to 0.8.2 the output had the NX-OS lines, `fabric forwarding
   anycast-gateway-mac <mac>` for the switch and `fabric forwarding mode
   anycast-gateway` on the interface.  No Cisco guide of a Catalyst has
-  them.  In a config made with 0.8.1 or older, put `mac-address <mac>`
+  them.  In a config made with 0.8.2 or older, put `mac-address <mac>`
   on each of those interfaces instead.  The parser still reads the old
   lines.
 
@@ -588,7 +588,7 @@ interface Vlan100
   tracks (`track_decrements`), and written by the IOS-XE CLI, Junos
   and EOS renderers, and by the NETCONF codec where a group's tracked
   interfaces share one (above); every other target's matrix says it
-  is not written.  Up to 0.8.1 the value was dropped, and nothing said
+  is not written.  Up to 0.8.2 the value was dropped, and nothing said
   so.
 - **An IPv6 anycast gateway is unsupported.**  The IPv6 address of a
   VLAN interface is read and written; that it is a gateway shared by
@@ -618,7 +618,7 @@ interface Vlan100
 - **The HSRP version is kept.**  `standby version 2` is read onto
   each group of the interface, and written before the first group
   where a group holds it, as well as where a group needs it (a group
-  above 255, or an IPv6 address).  Up to 0.8.1 a version 2 that no
+  above 255, or an IPv6 address).  Up to 0.8.2 a version 2 that no
   group needed was not kept, and a row said so.
 - **A virtual gateway beside the SVI's own address.**  An IOS-XE
   anycast gateway is the interface's own address: there is no form for
@@ -626,7 +626,7 @@ interface Vlan100
   SVI's own (the Junos and Arista VARP shape).  The render writes a
   `! review:` line and no `mac-address`, from Junos
   (`virtual-gateway-address` on an `irb` unit) as from EOS (`ip
-  virtual-router address` beside the SVI's own address).  Up to 0.8.1
+  virtual-router address` beside the SVI's own address).  Up to 0.8.2
   no line of the output said so for a Junos unit whose address the
   parser puts on its VLAN.
 
@@ -637,7 +637,7 @@ interface Vlan100
 - [`../v0.2.0-planning/02-anycast-gateway/`](../v0.2.0-planning/02-anycast-gateway/)
   — anycast-gateway canonical model; see `01-canonical-model.md`
   § "NX-OS shape" for the IP-mirror semantic.  Its IOS-XE grammar is
-  NX-OS's, and is what this codec wrote up to 0.8.1.
+  NX-OS's, and is what this codec wrote up to 0.8.2.
 
 ## Lossy paths
 
@@ -678,7 +678,7 @@ interface Vlan100
   router kept out) and the interface, or none for a pool that serves
   clients a relay forwards.  Every run the pool hands out is read: an
   exclusion in the middle of its network leaves it several, and the
-  largest is the pool's range (⚠️ up to 0.8.1 the larger was kept and
+  largest is the pool's range (⚠️ up to 0.8.2 the larger was kept and
   a row said the other).  The renderer writes a pool's runs, from any
   source, as the exclusions around them; an address of the pool's own
   interface is left out by the server and is not written.  What the
@@ -944,7 +944,7 @@ came.
   the target).
 - **Not handled**: `crypto pki certificate chain` (its body is
   hexadecimal words and `quit`, indented, which no reader takes).  Up
-  to 0.8.1 the body of a `macro auto execute` and of an Easy VPN
+  to 0.8.2 the body of a `macro auto execute` and of an Easy VPN
   group's `banner` were read as configuration.
 
 ⚠️ Up to 0.7.7 a banner's lines were read as lines of the config: a
@@ -1091,7 +1091,7 @@ translate it again from `show running-config` as the device prints it.
   ports map to one name (the one port, twice).  Merge the stanzas
   before pasting for a clean output.  A stanza of trunk lines and no mode
   line, of an interface whose mode stated last (in another stanza)
-  is trunk, is a record of that trunk; up to 0.8.1 it was a record
+  is trunk, is a record of that trunk; up to 0.8.2 it was a record
   of no mode, and an `add` in it was not carried on NX-OS, OS10,
   AOS-CX or AOS-S.  As a target:
   every VLAN is written as a trunk with no allowed line, which is
@@ -1101,7 +1101,7 @@ translate it again from `show running-config` as the device prints it.
   ascending order, as IOS prints it (`1-99,101-4094`; two ids in a row
   as `10,11`), so a list a Junos config states out of order comes back
   sorted -- the same set, so compare such lists as sets.  ⚠️ Up to
-  0.8.1 a list was written id by id, so a list of thousands of ids
+  0.8.2 a list was written id by id, so a list of thousands of ids
   was one line of some 19,000 characters.  A list kept on a port that
   is not a trunk comes back as the same ids, as ranges, `all` for
   every id — but **`none` on such a port is dropped**: there an empty
@@ -1117,12 +1117,12 @@ translate it again from `show running-config` as the device prints it.
   by configuration applied directly on the interface", Cisco's
   interface templates guide, on the order a static template is
   applied in); a template that sources another is a row, since
-  whether IOS-XE reads that is not established.  Up to 0.8.1 no
+  whether IOS-XE reads that is not established.  Up to 0.8.2 no
   template was read.  A port-channel member (`channel-group N`)
   that says `switchport mode trunk` and states no list carries its
   port-channel's list, where the port-channel states its mode; where
   it states none, or has no stanza, the member is a trunk of every
-  VLAN (up to 0.8.1 it was one in every case).  Release 0.7.7 and earlier had one value, an
+  VLAN (up to 0.8.2 it was one in every case).  Release 0.7.7 and earlier had one value, an
   empty list,
   for a trunk that allows no VLAN and for one that states no list: a
   `none` trunk came out here as a trunk of every VLAN, and a trunk
@@ -1288,7 +1288,7 @@ translate it again from `show running-config` as the device prints it.
 
   `ip routing` and `no ip routing` stay lines no reader takes: the tree
   holds no device's routing, and a target is not told to route.  ⚠️ Up
-  to 0.8.1 the gateway was read as a route whatever the config stated,
+  to 0.8.2 the gateway was read as a route whatever the config stated,
   and a config with both was written two default routes.
 - **A route whose next hop is in another VRF is left out** (CLI
   codec).  `global` after a VRF route's next hop says the next hop
@@ -1343,7 +1343,7 @@ translate it again from `show running-config` as the device prints it.
   route(s) whose next hop is learned from DHCP ...`.  Write the
   target's own form for a DHCP-learned route by hand (on many
   platforms the DHCP client on the interface installs it).  ⚠️ Up
-  to 0.8.1 the keyword was kept where the route's interface goes:
+  to 0.8.2 the keyword was kept where the route's interface goes:
   written back to IOS-XE as it was, and onto other platforms a route
   out an interface called `dhcp` (`ip route 0.0.0.0/0 dhcp`, `set
   device "dhcp"`, `gateway=dhcp`) in a job that said `completed`;
@@ -1480,7 +1480,7 @@ translate it again from `show running-config` as the device prints it.
   management port is kept as the target's out-of-band form if it has
   one and still asks for your decision.  (An `interface Null0`
   stanza was reported as off-inventory, and a VRRP `track <object
-  number>` read as a port name, up to 0.8.1.)  See
+  number>` read as a port name, up to 0.8.2.)  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
 - **Hash portability.**  A local user keeps its secret where the
   target takes that form, and is otherwise left out under a

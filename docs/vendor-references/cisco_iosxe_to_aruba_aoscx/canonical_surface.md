@@ -200,7 +200,7 @@ Recorded `not_applicable`; re-authoring on the target *will* stick:
 
 `interfaces[].vrrp_groups` is the widest gap on the pair: AOS-CX drops the
 anchor plus mode, priority, preempt, advertisement-interval, authentication,
-virtual-ipv6s and description (and up to 0.8.1 the NETCONF source read none:
+virtual-ipv6s and description (and up to 0.8.2 the NETCONF source read none:
 it reads VRRP now, `openconfig-if-ip` `address/vrrp/vrrp-group`). AOS-CX expresses first-hop
 redundancy as the `active-gateway` anycast form instead, and VRRP is a later
 phase in that codec. Transcribe FHRP by hand and treat it as cutover-blocking.

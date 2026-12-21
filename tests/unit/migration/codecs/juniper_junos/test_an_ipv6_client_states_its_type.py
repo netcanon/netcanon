@@ -2,7 +2,7 @@
 with the statements Junos asks of one.
 
 Juniper's "dhcpv6-client" page calls ``client-type``,
-``client-ia-type`` and ``client-identifier`` mandatory.  Up to 0.8.1 the
+``client-ia-type`` and ``client-identifier`` mandatory.  Up to 0.8.2 the
 block was written with none of them, and an address made from a router's
 advertisements (``client-type autoconfig``) was not written at all and
 was read as a DHCPv6 client.
@@ -70,7 +70,7 @@ class TestWhatIsWritten:
     @pytest.mark.parametrize("way", ["dhcp6", "slaac"])
     @pytest.mark.parametrize("name", ["ge-0/0/0", "ge-0/0/0.54"])
     def test_beside_a_static_address_it_is_said(self, name: str, way: str) -> None:
-        """Up to 0.8.1 the client was left out with no word."""
+        """Up to 0.8.2 the client was left out with no word."""
         text = _JUNOS.render(_tree(name, dhcp_client_v6=way, ipv6_addresses=[
             CanonicalIPv6Address(ip="2001:db8::1", prefix_length=64),
         ]))

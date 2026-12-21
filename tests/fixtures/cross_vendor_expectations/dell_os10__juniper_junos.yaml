@@ -296,7 +296,7 @@ per_field_expectation:
       `instance-type virtual-router`, which needs none of them; any
       other is written `vrf`, for which Juniper requires a
       distinguisher and a target.  Read back, the first has a type
-      the source's did not.  Up to 0.8.1 every one was written `vrf`.
+      the source's did not.  Up to 0.8.2 every one was written `vrf`.
     references: [os10-junos-surface]
 
   routing_instances[].description:
@@ -344,7 +344,7 @@ per_field_expectation:
       statements it sends one through -- a target address and its
       parameters, a notify entry, and a notify view in the VACM access
       of the user's group -- beside the user, and its parser reads them
-      back: preserved on every cell.  Up to 0.8.1 each was a
+      back: preserved on every cell.  Up to 0.8.2 each was a
       `# review:` comment line (juniper_junos declared
       `/snmp/trap-host/v3-user` unsupported) and the job `partial`.
       A host the source sends v1/v2c informs would be a review line on

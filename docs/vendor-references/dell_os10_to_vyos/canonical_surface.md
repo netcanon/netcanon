@@ -141,7 +141,7 @@ Drifted on 0 of 1 cells (preserved on 0, both sides empty on 1).
 
 ### `snmp.trap_hosts` — closed (was lossy)
 
-Preserved on 1 of 1 cells: each host is a VyOS `trap-target <address> { community <c> }`, sent the tree's first community. Up to 0.8.1 no trap target was written onto VyOS, and the cell drifted.
+Preserved on 1 of 1 cells: each host is a VyOS `trap-target <address> { community <c> }`, sent the tree's first community. Up to 0.8.2 no trap target was written onto VyOS, and the cell drifted.
 
 ### `snmp.v3_users` — lossy
 

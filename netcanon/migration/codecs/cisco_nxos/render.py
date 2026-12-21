@@ -183,7 +183,7 @@ _CANON_TO_NXOS_LAG_MODE = {
 #: keyword for it.  NX-OS writes SHA-2 with a hyphen: ``sha-256`` from
 #: 9.3(7), and ``sha-224``, ``sha-384`` and ``sha-512`` in the 10.3(x)
 #: guide on (Cisco, NX-OS System Management Configuration Guide, SNMP).
-#: Up to 0.8.1 each was written as one token (``auth sha256``), which is
+#: Up to 0.8.2 each was written as one token (``auth sha256``), which is
 #: not a keyword NX-OS takes.
 _SNMPV3_AUTH = {
     "md5": "md5", "sha": "sha",
@@ -925,7 +925,7 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
         if vlist is not None:
             out.append(f"  switchport trunk allowed vlan {vlist}")
         # An access line on a trunk: NX-OS keeps it without acting on
-        # it, and so does the output.  Up to 0.8.1 it was dropped.
+        # it, and so does the output.  Up to 0.8.2 it was dropped.
         out.extend(kept_access_line(iface.access_vlan, indent="  "))
     elif iface.switchport_mode == "dot1q-tunnel":
         # A Q-in-Q port: its access VLAN is its outer VLAN.
@@ -1004,7 +1004,7 @@ def _render_interface(
     ):
         block.append("  fabric forwarding mode anycast-gateway")
     # A link-local address has a line of its own on NX-OS, with no prefix
-    # length (Cisco's "I Commands", 10.1(x)).  Up to 0.8.1 it was written
+    # length (Cisco's "I Commands", 10.1(x)).  Up to 0.8.2 it was written
     # as a global one, ``ipv6 address fe80::1/64``.
     block.extend(
         f"  ! review: {said}" for said in link_local_length_reviews("NX-OS", iface)
@@ -1129,7 +1129,7 @@ def _dhcp_client_lines(iface, room: bool) -> list[str]:
     says why it is not written: beside a static address, on a kind of
     interface NX-OS takes none on, or past the tenth (*room* is False).
 
-    Up to 0.8.1 the codec wrote no client, and the interface came out
+    Up to 0.8.2 the codec wrote no client, and the interface came out
     with no address (its matrix declared the path).
     """
     if not iface.dhcp_client:
@@ -1180,7 +1180,7 @@ def _tunnel_end_lines(iface) -> list[str]:
     host-name}``.  An end that is an IPv6 address has no form there
     (the guide names IPv4 as the one passenger protocol and says
     nothing of an IPv6 end), so the tunnel is written without it, under
-    a review line in the stanza.  Up to 0.8.1 neither end was written,
+    a review line in the stanza.  Up to 0.8.2 neither end was written,
     and the matrix listed both unsupported.
     """
     lines: list[str] = []

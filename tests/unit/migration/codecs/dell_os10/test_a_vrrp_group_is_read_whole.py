@@ -6,7 +6,7 @@ steps of 25), ``track`` and, while the switch runs VRRP version 2,
 ``authentication-type simple-text`` (typed ``authentication simple-text``
 in its examples).  An IPv6 group is a ``vrrp-ipv6-group`` of its own.
 
-Up to 0.8.1 the first of them that no reader took closed the group: the
+Up to 0.8.2 the first of them that no reader took closed the group: the
 lines after it were read by nobody, so a group whose ``track`` line stood
 before its ``priority`` line had priority 100 on every target, and no row
 or comment said so.

@@ -2109,7 +2109,7 @@ _AN_ACCESS_VLAN = "switchport access vlan 10"
 #: a trunk line makes no trunk, an access line on a port that states
 #: no mode makes an access port on EOS and NX-OS (their default mode),
 #: and IOS-XE leaves such a port in no mode (a Catalyst port is in
-#: ``dynamic auto`` by default).  Up to 0.8.1 the EOS parser took each
+#: ``dynamic auto`` by default).  Up to 0.8.2 the EOS parser took each
 #: of its three for a trunk, keeping no access VLAN even under
 #: ``switchport mode access``, and the NX-OS parser took a port for a
 #: trunk when the trunk line came before the access line.  What is
@@ -2224,7 +2224,7 @@ def test_a_port_that_is_no_trunk_keeps_its_lines() -> None:
     """IOS-XE keeps trunk lines on a port in another mode.  Its record
     has its list and NO native VLAN -- the default is a trunk's -- is
     put on no VLAN's member list, and the same text comes back, its
-    mode line with it (up to 0.8.1 the mode was not written)."""
+    mode line with it (up to 0.8.2 the mode was not written)."""
     text = _iosxe("switchport trunk allowed vlan 1,20,30").replace(
         " switchport mode trunk\n", " switchport mode dynamic auto\n", 1,
     )

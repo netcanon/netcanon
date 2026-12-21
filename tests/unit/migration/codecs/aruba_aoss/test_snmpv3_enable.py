@@ -3,7 +3,7 @@
 The command enables the switch "to receive SNMPv3 messages" (HP ProCurve
 Management and Configuration Guide, "Configuring SNMPv3"), and ``no
 snmpv3 enable`` turns it off; the later of the two lines is what the
-switch runs.  Up to 0.8.1 the parser gave the line a row and the renderer
+switch runs.  Up to 0.8.2 the parser gave the line a row and the renderer
 never wrote it: an AOS-S config's users came out onto AOS-S on a switch
 that answers no SNMPv3, a user from any other platform as well, and the
 users of an AOS-S config with SNMPv3 off were written for every other

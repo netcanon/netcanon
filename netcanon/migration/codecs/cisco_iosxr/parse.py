@@ -322,7 +322,7 @@ _IPV6_RE = re.compile(
 )
 #: ``ipv6 address fe80::1 link-local``: the link-local address of an
 #: interface, which IOS XR states with no prefix length (Cisco's ASR 9000
-#: command reference, which has a ``route-tag`` after it).  Up to 0.8.1
+#: command reference, which has a ``route-tag`` after it).  Up to 0.8.2
 #: the line was not read.
 _IPV6_LINK_LOCAL_RE = re.compile(
     r"^[^\S\n]+ipv6[^\S\n]+address[^\S\n]+([0-9A-Fa-f]+:[0-9A-Fa-f:.]*)"
@@ -1675,7 +1675,7 @@ def _read_tunnel_line(current: dict, words: list[str]) -> bool:
     an earlier one.  Any other form -- another mode, ``tunnel source
     dynamic``, an IPv6 address, more words -- is not read, and the
     caller says it in a row (:func:`_unread_tunnel_rows`), never leaves
-    it out in silence.  Up to 0.8.1 no line of them was read, and a
+    it out in silence.  Up to 0.8.2 no line of them was read, and a
     tunnel came out with no mode and no ends, in a job that said
     ``completed``.
 

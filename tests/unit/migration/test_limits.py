@@ -1412,12 +1412,12 @@ class TestTheRenderersCountFirst:
         length of the lines that carry a list -- and so never more
         than the output."""
         texts = [("built", "cisco_nxos", nxos_trunks(30, "2-4000", 4)), ("built", "arista_eos", eos_trunks(9, "all"))]
-        # A list is written as ranges (up to 0.8.1 IOS-XE and EOS wrote it id by id).
+        # A list is written as ranges (up to 0.8.2 IOS-XE and EOS wrote it id by id).
         texts += [("runs", "cisco_nxos", nxos_trunks(3, "2,4,6-9,11,12,100-4000", 4))]
         # A list means what it says: a trunk of every VLAN is no line, a
         # trunk of no VLAN the word for it, and on a port that is not a
         # trunk the list is kept, every id as its word (EOS kept none
-        # up to 0.8.1).
+        # up to 0.8.2).
         texts += [
             ("every", "cisco_iosxe_cli", default_trunks("cisco_iosxe_cli", 7)),
             ("none", "juniper_junos", "set system host-name T\n" + "".join(
@@ -1643,7 +1643,7 @@ class TestTheTextsThatWereMeasured:
         """Ninety kilobytes, four million ids: gigabytes, once.  The
         demo's limits refuse it at the 263rd trunk.  The standard
         ones read it (32 MB of list slots), and every target writes it
-        as a range.  (Up to 0.8.1 IOS-XE and EOS wrote it id by id:
+        as a range.  (Up to 0.8.2 IOS-XE and EOS wrote it id by id:
         nineteen megabytes, which a limit on the output refused before
         a character was written.)"""
         text = eos_trunks(1000)

@@ -757,7 +757,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # spelled out are one line of some 19,000 characters.
             # Any other list is written as ranges, as IOS prints it
             # (``1-99,101-4094``; two ids in a row stay ``10,11``): id
-            # by id, as it was up to 0.8.1, a list of thousands of ids
+            # by id, as it was up to 0.8.2, a list of thousands of ids
             # was such a line too.
             vlan_list = switchport_trunk_allowed_value(
                 "cisco_iosxe_cli", iface.trunk_allowed_vlans,
@@ -815,7 +815,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             body.append(" shutdown")
         # Beside a static address the client is said, not written: no
         # page found says that IOS keeps both, unless an IOS-XE config
-        # stated them.  Up to 0.8.1 both were written, in a job that
+        # stated them.  Up to 0.8.2 both were written, in a job that
         # said nothing.
         if iface.dhcp_client:
             if iface.ipv4_addresses and not same_platform(
@@ -1737,7 +1737,7 @@ def _anycast_gateway_lines(
     EVPN VXLAN Configuration Guide", IOS XE 17, "Configuring EVPN VXLAN
     Integrated Routing and Bridging"; "LISP VXLAN Fabric Configuration
     Guide", IOS XE 17.9, "Configuring Fabric Edge Node").  ``fabric
-    forwarding`` is NX-OS's, and was written here up to 0.8.1.
+    forwarding`` is NX-OS's, and was written here up to 0.8.2.
 
     Args:
         iface: The interface.

@@ -1072,7 +1072,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # populated from a ``set interfaces interface-range <r> mtu
         # <N>`` line via the range-fold pass.  A unit above 0 has no
         # media MTU: its ``family inet mtu`` is its IP MTU and its
-        # ``family inet6 mtu`` its IPv6 MTU (below).  Up to 0.8.1 the
+        # ``family inet6 mtu`` its IPv6 MTU (below).  Up to 0.8.2 the
         # second was read as the unit's MTU, and so was written for
         # IPv4 as well.
         payload = (
@@ -1533,7 +1533,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # keeps unit 0 in the device's record (``lo0``), as it does for a
     # routing instance's ``interface lo0.0``: the source is that record,
     # unless the unit is a record of its own.  The renderer writes the
-    # unit back.  Up to 0.8.1 the tree held ``lo0.0``, a name no
+    # unit back.  Up to 0.8.2 the tree held ``lo0.0``, a name no
     # interface record has.
     if pending_si:
         pending_si = _unit_0_as_held(pending_si, {i.name for i in intent.interfaces})
@@ -1674,7 +1674,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             # The group names a logical interface (``ge-0/0/1.0``),
             # and the tree keeps unit 0 in the device's record, as it
             # does for a routing instance's ``interface lo0.0``.  Up to
-            # 0.8.1 the pool was on ``ge-0/0/1.0``, a name no record
+            # 0.8.2 the pool was on ``ge-0/0/1.0``, a name no record
             # has, and another vendor's output served it nowhere.
             iface_val = _unit_0_as_held(iface_val, records)
         pool = CanonicalDHCPPool(
@@ -3666,7 +3666,7 @@ def _apply_interfaces(  # noqa: C901
         # ``unit <N> family inet|inet6 mtu <M>``: the largest packet of
         # the family, which Junos sets per family, on any unit:
         # ``family inet``'s is the record's IP MTU (``ip_mtu``),
-        # ``family inet6``'s its IPv6 MTU (``ipv6_mtu``).  Up to 0.8.1
+        # ``family inet6``'s its IPv6 MTU (``ipv6_mtu``).  Up to 0.8.2
         # the second was read as the MTU of a unit above 0, and not
         # read on unit 0.
         if (
@@ -4489,7 +4489,7 @@ def _read_tunnel_statement(
     a destination that is not one.  Every other statement of the block
     (a key, a TTL, the routing instance of the destination, ...) is a
     row by its name, a few interfaces named, and the tunnel is
-    translated without it.  Up to 0.8.1 no ``tunnel`` line was read and
+    translated without it.  Up to 0.8.2 no ``tunnel`` line was read and
     no row said so: a GRE tunnel came out with no ends, in a job that
     said ``completed``.
     """
@@ -4576,7 +4576,7 @@ def _read_dhcp_client(
 
     ``display set`` prints a block by its leaves, so a client with an
     option has no line of its own and each option's line states it.  Up
-    to 0.8.1 the IPv4 client was read from the bare line alone, and a
+    to 0.8.2 the IPv4 client was read from the bare line alone, and a
     port whose client had an option, or was spelled ``dhcp-client``, had
     no address on any target and no row that said so.
 
@@ -5004,7 +5004,7 @@ def _units_by_their_vlans_number(
     arbitrary, and matching it to the VLAN's a convention.  The tree
     knows a VLAN's interface by its number (``irb.101`` is ``Vlan101``
     on the other platforms), and the fold onto the VLAN reads it from
-    there.  Up to 0.8.1 the unit's own number was taken for the
+    there.  Up to 0.8.2 the unit's own number was taken for the
     VLAN's: with ``vlan-id 101`` and ``l3-interface irb.5`` the address
     was VLAN 5's on every target.
 
@@ -5649,7 +5649,7 @@ def _apply_rib_static_route(
 #: not, and ``receive`` sends it to the Routing Engine.  ``discard``,
 #: which drops it and answers nothing, IS that route (a route out of
 #: :data:`~netcanon.migration.canonical.intent.DISCARD_HOP`), and is
-#: read by :func:`_apply_static_route`; up to 0.8.1 it was a row.  (A
+#: read by :func:`_apply_static_route`; up to 0.8.2 it was a row.  (A
 #: ``qualified-next-hop`` is read too: it is a next hop at a
 #: preference of its own.)
 _STATIC_ROUTE_KINDS_NOT_HELD: dict[str, str] = {
@@ -6132,7 +6132,7 @@ _JUNOS_AUTH_MAP = {
 }
 # Junos privacy-* → canonical priv_protocol short form.  Junos has no
 # ``privacy-aes192`` (the ``junos-conf-snmp`` YANG module of 21.4R1 and
-# of 24.2R1); it is read because releases of this codec up to 0.8.1
+# of 24.2R1); it is read because releases of this codec up to 0.8.2
 # wrote it.
 _JUNOS_PRIV_MAP = {
     "privacy-des": "des",
@@ -6475,7 +6475,7 @@ def _apply_vrrp_group_sub(
         # silently (informational; parse-and-ignore).
         return
     if sub == "description" and len(rest_tokens) >= 2:
-        # Juniper's syntax has none; this codec wrote one up to 0.8.1.
+        # Juniper's syntax has none; this codec wrote one up to 0.8.2.
         g["description"] = rest_tokens[1]
         return
 
@@ -6562,7 +6562,7 @@ def _apply_vrrp6_group_sub(
     ``fe80::/10``), ``priority``, ``preempt`` / ``no-preempt``,
     ``accept-data`` (no canonical form, as for IPv4), ``track interface
     <name> [priority-cost <cost>]`` (as for IPv4), and
-    ``inet6-advertise-interval`` in whole seconds.  Up to 0.8.1 no line
+    ``inet6-advertise-interval`` in whole seconds.  Up to 0.8.2 no line
     of the group was read and no row said so: the group was in no tree,
     in a job that said ``completed``.  Anything else is named in a row
     (:func:`_vrrp6_rows`), and the group is read without it.
@@ -6677,7 +6677,7 @@ _VRRP_COST_RE = re.compile(r"[0-9]{1,3}")
 def _a_track_read(words: list[str]) -> bool:
     """Whether *words* are ``track interface <name>``, or that and
     ``priority-cost <cost>`` with a cost of 1 through 254, which the
-    tree holds (``track_decrements``).  Up to 0.8.1 the cost was not
+    tree holds (``track_decrements``).  Up to 0.8.2 the cost was not
     held, and a row said so."""
     if len(words) == 3:
         return words[0] == "track" and words[1] == "interface"
@@ -6706,7 +6706,7 @@ def _a_vrrp_statement_read(words: list[str]) -> bool:
     ``authentication-key`` and ``description``.  Anything else --
     ``preempt hold-time``, ``fast-interval``, ``track route``,
     ``track priority-hold-time``, a priority that is not a number --
-    the caller names in a row (:func:`_vrrp6_rows`).  Up to 0.8.1 such
+    the caller names in a row (:func:`_vrrp6_rows`).  Up to 0.8.2 such
     a statement was dropped and nothing said so, in a job that said
     ``completed``.
     """

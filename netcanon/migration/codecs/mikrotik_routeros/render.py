@@ -219,7 +219,7 @@ def _route_gateway(route: Any) -> str:
     """The ``gateway=`` value of one route: ``<ip>%<iface>`` where both
     are set (the next hop pinned to an egress interface), else the one
     that is -- and none for the route that discards, which is written
-    ``blackhole`` (up to 0.8.1, ``gateway=Null0``: an interface
+    ``blackhole`` (up to 0.8.2, ``gateway=Null0``: an interface
     RouterOS does not have)."""
     if route.discards:
         return ""
@@ -378,7 +378,7 @@ def _tunnel_ends(iface: Any) -> tuple[list[str], list[str]]:
     interface (the line takes an address), and an IPv6 end or a host
     name, are a review line each, and the tunnel is written without
     that end.  A tunnel written with no destination has the placeholder
-    :data:`_PLACEHOLDER_END`.  Up to 0.8.1 no end was written.
+    :data:`_PLACEHOLDER_END`.  Up to 0.8.2 no end was written.
 
     Args:
         iface: A tunnel interface of the tree.

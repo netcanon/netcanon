@@ -8,7 +8,7 @@ are typed by hand from that page, not read from the codec.  A canonical
 protocol the router has is written as its value and read back as the
 same protocol; one it has not (``sha224``, ``aes192``, ``3des``) is a
 review line in place of the user, said in the job's warnings, and the
-job is ``partial``.  Up to 0.8.1 ``sha224`` was written ``SHA256``,
+job is ``partial``.  Up to 0.8.2 ``sha224`` was written ``SHA256``,
 ``sha384`` ``SHA512`` and ``3des`` ``DES``: a user keyed with another
 hash, which authenticates no manager, or encrypted with a weaker
 cipher, in a job that said ``completed``.

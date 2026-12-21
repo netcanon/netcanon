@@ -463,7 +463,7 @@ per_field_expectation:
     reason: >
       OPNsense's os-net-snmp plugin holds one community, a read
       community (`<netsnmp><general><community>`; `<snmpd>` up to
-      0.8.1).  The first AOS-CX community is written
+      0.8.2).  The first AOS-CX community is written
       there, read-only even where it may write (`access-level rw`), and each
       further one is counted in a comment, not written.  No committed input shows it.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -493,7 +493,7 @@ per_field_expectation:
       comment that names it, and the job is `partial`; watch the
       firewall by polling it.  No committed AOS-CX input states a trap
       host, so no committed cell shows it.
-      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      Up to 0.8.2 a host was written as a `<traphost>` of the `<snmpd>`
       block, which no OPNsense reads since 19.1.
     references: [aoscx-opnsense-surface]
 

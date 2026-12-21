@@ -2,7 +2,7 @@
 
 Cisco defines ``ip default-gateway`` "when IP routing is disabled"
 (IOS XE IP Routing Configuration Guide, "Basic IP Routing").  Up to
-0.8.1 the IOS-XE parser read it as a route to the default whatever the
+0.8.2 the IOS-XE parser read it as a route to the default whatever the
 config stated, so a device that routes, with a gateway and an ``ip
 route`` to the default that name two next hops, was written two default
 routes onto every target.  Whether the device routes is the config's

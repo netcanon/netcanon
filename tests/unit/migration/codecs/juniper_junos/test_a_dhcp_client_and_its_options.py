@@ -2,7 +2,7 @@
 
 ``display set`` prints a block by its leaves: a client with an option has
 no ``family inet dhcp`` line of its own, and each option's line states
-it.  Up to 0.8.1 the bare line alone was read, so a port whose client had
+it.  Up to 0.8.2 the bare line alone was read, so a port whose client had
 an option, or was spelled ``dhcp-client`` as on an SRX before 17.3R1, had
 no address on any target, and no row said so -- the management port of a
 committed config among them.

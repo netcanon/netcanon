@@ -5,7 +5,7 @@ l4-src-dst`` under ``interface lag``, IOS XR ``bundle load-balancing
 hash src-ip`` under ``interface Bundle-Ether``, FortiOS ``set algorithm
 L4`` in an aggregate's edit, RouterOS ``transmit-hash-policy=`` on a
 bond's ``add`` line, VyOS ``hash-policy`` under ``interfaces bonding``.
-The tree has no field for it, and up to 0.8.1 the five parsers left
+The tree has no field for it, and up to 0.8.2 the five parsers left
 the line out and said nothing: the job said ``completed`` and the
 target hashed by its own default.  Each parser now says it in a row of
 ``dropped_tier3_sections`` (``netcanon.migration._bonds.hash_not_read_row``),

@@ -3,7 +3,7 @@
 OS10 configures every port an ``interface range`` stanza names with the
 stanza's lines (Dell: "bulk configuration").  Dell KB 000196765 types the
 list ``interface range ethernet 1/1/3, 1/1/14-1/1/15``; the switch prints
-``interface range ethernet1/1/13-1/1/14``.  Up to 0.8.1 the parser took
+``interface range ethernet1/1/13-1/1/14``.  Up to 0.8.2 the parser took
 every such stanza out with a row, and a port named only by a range was in
 no record: its VLANs and its LAG were in no output, and the job listed the
 range's header and no port of it.

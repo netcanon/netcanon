@@ -35,7 +35,7 @@ section each.  A stanza met twice is one interface: what it states is
 kept by its name, not resolved a stanza, and a stanza of trunk lines
 and no mode is a record of the trunk its interface says it is.  And a
 trunk line with no mode line makes no trunk: the port keeps the line,
-as IOS-XE, NX-OS and EOS do, and carries nothing by it.  (Up to 0.8.1
+as IOS-XE, NX-OS and EOS do, and carries nothing by it.  (Up to 0.8.2
 the NX-OS and EOS parsers took such a port for a trunk, and a second
 stanza with no mode line was a record with no mode: two gaps that
 were pinned here, and are closed.)  A third has a section near the
@@ -977,7 +977,7 @@ def _carried(allowed: list[int]) -> str:
 def test_a_port_that_negotiates_keeps_what_it_carries(mode: str, stated: str | None) -> None:
     """A port that negotiates whether it is a trunk carries its list
     once it is one, so its list means what a trunk's means.  Up to
-    0.8.1 its `none` was read as no list at all -- every VLAN, the
+    0.8.2 its `none` was read as no list at all -- every VLAN, the
     day it negotiated a trunk -- and was written as no line, onto
     IOS-XE as well."""
     carried, line = _A_PORT_THAT_NEGOTIATES[stated]
@@ -1024,7 +1024,7 @@ def test_what_it_carries_is_kept_where_its_mode_is_not(target: str, stated: str 
 def test_a_drop_that_empties_it_is_said(mode: str) -> None:
     """A VLAN drop that empties the list of a port that negotiates a
     trunk leaves it `none`, and the job says so, as it does for a
-    trunk.  Up to 0.8.1 the list was then no line at all."""
+    trunk.  Up to 0.8.2 the list was then no line at all."""
     text = _one_port(f"switchport mode {mode}", f"{_ALLOWED} 10")
     job = run_plan_with_overrides(
         get_codec("cisco_iosxe_cli"), get_codec("cisco_iosxe_cli"), text,
@@ -1105,7 +1105,7 @@ _CISCO_TWICE: dict[str, tuple[tuple[str, ...], tuple[str, ...], set[int]]] = {
 #: Two stanzas that each state a list outright.  On IOS-XE, NX-OS and
 #: EOS an outright `switchport trunk allowed vlan` line replaces the
 #: list (`add` and `remove` change it), so the trunk carries the
-#: second.  Up to 0.8.1 the IOS-XE and NX-OS parsers, which make a
+#: second.  Up to 0.8.2 the IOS-XE and NX-OS parsers, which make a
 #: record of each stanza, gave each record the list as it stood when
 #: its stanza ended: the first record carried VLAN 10, and a target
 #: whose lines add up (Junos `vlan members`, AOS-S `tagged`) carried
@@ -1145,7 +1145,7 @@ TWICE: dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...], set[int]]] 
 #: A stanza met twice is still two records for everything but the
 #: allowed list.  In "its list, then an add" the interface says
 #: `switchport mode trunk` in its first stanza and `add 100` in a
-#: second that states no mode.  Up to 0.8.1 the second record was of
+#: second that states no mode.  Up to 0.8.2 the second record was of
 #: no mode on IOS-XE -- and on NX-OS a trunk only by the inference
 #: the next section takes out -- and VLAN 100 was carried on no target
 #: that writes a list for a trunk alone (AOS-CX, AOS-S, NX-OS, OS10).
@@ -1308,7 +1308,7 @@ def test_the_key_of_a_header() -> None:
 #: `dynamic auto`; each platform keeps a trunk line on a port that is
 #: not a trunk, and does not act on it.  None of the three parsers
 #: takes such a port for a trunk.  (The NX-OS and EOS parsers did, up
-#: to 0.8.1: a port with a trunk line and no mode line was a trunk on
+#: to 0.8.2: a port with a trunk line and no mode line was a trunk on
 #: every target, and an EOS access port in VLAN 10 that had kept a
 #: trunk line lost VLAN 10.)
 _KEEPS_A_TRUNK_LINE = ("arista_eos", "cisco_iosxe_cli", "cisco_nxos")
@@ -1443,7 +1443,7 @@ def test_the_mode_stated_last_decides(source: str) -> None:
 def test_an_access_port_that_keeps_a_trunk_line(source: str) -> None:
     """`switchport access vlan 10` and a trunk line left behind, with
     `switchport mode access` and without it: an access port in VLAN 10
-    on every target, where it was a trunk of no VLAN up to 0.8.1."""
+    on every target, where it was a trunk of no VLAN up to 0.8.2."""
     for lines in (
         ("switchport access vlan 10", _NATIVE),
         ("switchport mode access", "switchport access vlan 10", _NATIVE),
@@ -1490,7 +1490,7 @@ def test_a_trunk_keeps_its_access_line(source: str, mode_last: bool) -> None:
     on every target VLAN 100 is on no port, and VLAN 10 is on the trunk
     and the access port; the three that keep the line write it back
     under the trunk, and their parser reads it back on a trunk.  (Up to
-    0.8.1 the EOS parser dropped the line where the mode line came
+    0.8.2 the EOS parser dropped the line where the mode line came
     after it, and the NX-OS and EOS renderers wrote none.)"""
     text = _access_on_a_trunk(source, mode_last)
     (port,) = _records(get_codec(source).parse(text), _the_port(source))
@@ -1893,7 +1893,7 @@ def test_a_member_carries_what_its_lag_carries(source: str, title: str, lag_last
 def test_without_the_member_line_a_member_is_every_vlan(source: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The check above fails on the defect: with no member line handed
     over, a member of a port-channel of VLAN 10 is a trunk of every
-    VLAN, as it was up to 0.8.1."""
+    VLAN, as it was up to 0.8.2."""
     monkeypatch.setattr(TrunksByName, "member_line", lambda self, key, lag_key: None)
     lag_lines, member, _carried = MEMBER_OF["the LAG's list"]
     parsed = get_codec(source).parse(_bundle(source, lag_lines, *member))

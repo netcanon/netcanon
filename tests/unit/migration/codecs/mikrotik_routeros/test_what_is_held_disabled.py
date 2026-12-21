@@ -2,7 +2,7 @@
 and a VRRP instance's scripts are named.
 
 RouterOS holds an entry of ``disabled=yes`` and does not run it.  Up to
-0.8.1 the parser did not read the flag on ``/ip address``, ``/ipv6
+0.8.2 the parser did not read the flag on ``/ip address``, ``/ipv6
 address`` or ``/interface vrrp``: a disabled address came out live on
 every target, and a disabled VRRP instance came out backing up its
 address, in jobs that said ``completed``.  And the ``on-master`` /

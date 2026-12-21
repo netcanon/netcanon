@@ -58,7 +58,7 @@ Across the 1 cell, 14 source interface records produce 14 re-parsed records — 
 | `interfaces[].lag_member_of` | lossy | 0 | 1 | 0 |
 | `interfaces[].mtu` | lossy | 0 | 1 | 0 |
 | `interfaces[].name` | good | 1 | 0 | 0 |
-| `interfaces[].vrrp_groups` | good (unsupported up to 0.8.1, when this was measured) | 0 | 1 | 0 |
+| `interfaces[].vrrp_groups` | good (unsupported up to 0.8.2, and when this was measured, at 0.8.1) | 0 | 1 | 0 |
 | `lags` | lossy | 0 | 1 | 0 |
 | `local_users` | lossy | 0 | 1 | 0 |
 | `local_users[].hashed_password` | lossy | 0 | 1 | 0 |
@@ -139,13 +139,13 @@ Drifted on 1 of 1 cells (preserved on 0, both sides empty on 0).
 
 > IOS-XE OC model tracks MTU but some platform-specific MTU tweaks (IP vs link) are only representable in CLI; YANG-only round-trip loses the distinction.
 
-### `interfaces[].vrrp_groups` — good (unsupported up to 0.8.1)
+### `interfaces[].vrrp_groups` — good (unsupported up to 0.8.2)
 
 Drifted on 1 of 1 cells (preserved on 0, both sides empty on 0).
 
 > VRRP / HSRP / CARP redundancy groups parse-and-ignore in v1.  CanonicalVRRPGroup schema exists; wire-up scheduled for v0.2.0 Wave B (see docs/v0.2.0-planning/01-vrrp-canonical/).
 
-⚠️ That measurement is of 0.8.1 and before: after 0.8.1 the NETCONF codec reads and writes VRRP
+⚠️ That measurement is of 0.8.2 and before: after 0.8.2 the NETCONF codec reads and writes VRRP
 (`openconfig-if-ip` `address/vrrp/vrrp-group`); an HSRP or CARP group is
 not written, under a `review:` comment.  Every OS10
 fixture that carries a group now preserves it.

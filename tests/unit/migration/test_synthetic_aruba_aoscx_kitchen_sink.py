@@ -250,7 +250,7 @@ def test_populates_every_expected_canonical_field(codec, raw_text):
 
     # /vxlan-vnis/vni + source-address + udp-port.  The source
     # interface is the one interface whose first address the source
-    # address is (up to 0.8.1 the address was kept there).
+    # address is (up to 0.8.2 the address was kept there).
     assert len(intent.vxlan_vnis) == 2
     vni_map = {v.vlan_id: v.vni for v in intent.vxlan_vnis}
     assert vni_map == {10: 10010, 20: 10020}

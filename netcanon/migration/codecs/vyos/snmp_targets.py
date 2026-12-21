@@ -20,7 +20,7 @@ host so (:func:`target_lines`), and only beside a user it writes.
 Any other trap target -- an ``inform``, another port, keys that are not
 its user's, a statement this reader does not read -- is no host, and the
 parse has a row for it (:data:`ROW`): what it states has no place in the
-tree.  Up to 0.8.1 the parser read no ``v3 trap-target`` and gave no row
+tree.  Up to 0.8.2 the parser read no ``v3 trap-target`` and gave no row
 for one either: such a target was left out of every output with nothing
 said.
 """

@@ -374,7 +374,7 @@ per_field_expectation:
     note: >
       Preserved on the one committed IOS XR input that states
       communities the parser reads (1 of 12 cells; none drifts).  Up to
-      0.8.1 the cisco_iosxr parser read no `snmp-server` line, and this
+      0.8.2 the cisco_iosxr parser read no `snmp-server` line, and this
       key recorded a source-side gap.  The parser reads `snmp-server
       community <c> [RO | RW]` (`RO` where no access is stated); a
       community restricted to a view or an ACL, or printed `encrypted`,
@@ -388,7 +388,7 @@ per_field_expectation:
       rests on a hand-built config sent through the pair and scored by
       the reconciler's own comparison.  `snmp-server location` of
       several words is read to the end of the line and re-parses
-      unchanged on NX-OS.  Up to 0.8.1 the cisco_iosxr parser read no
+      unchanged on NX-OS.  Up to 0.8.2 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-nxos-surface]
 
@@ -402,7 +402,7 @@ per_field_expectation:
       NX-OS.  A contact that holds white space is written as it stands
       under a comment line that asks for a check on the device, since no
       NX-OS page found says this place reads to the end of the line.  Up
-      to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      to 0.8.2 the cisco_iosxr parser read no `snmp-server` line, and
       this key recorded a source-side gap.
     references: [iosxr-nxos-surface]
 
@@ -417,7 +417,7 @@ per_field_expectation:
       host` line only where it states `udp-port 162`: Cisco's IOS XR
       reference gives 161 as the default port, and the tree holds no
       port, so a host line with no port, or another port, is left out
-      and counted in a row.  Up to 0.8.1 the cisco_iosxr parser read no
+      and counted in a row.  Up to 0.8.2 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-nxos-surface]
 

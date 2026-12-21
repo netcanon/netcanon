@@ -6,7 +6,7 @@ word and the id (``interface vlan101``: every VLAN interface of the
 running-configs in HPE's validated reference design for AOS-CX VRRP,
 ERPS and DCI, on TL.10.03.0001CP), where later releases print
 ``interface vlan 101`` (every VLAN interface of the committed inputs).
-Up to 0.8.1 the classifier read only the second: the first was no kind
+Up to 0.8.2 the classifier read only the second: the first was no kind
 of interface, so the parser's default for it was admin-down, and onto
 every target the VLAN interface was written ``shutdown`` under the
 name ``vlan101``.

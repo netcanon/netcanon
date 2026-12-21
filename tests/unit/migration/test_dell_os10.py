@@ -523,7 +523,7 @@ class TestStaticRoutes:
         """`ip route 10.1.1.0/24 ethernet 1/1/1` — a fixed `(\\S+)`
         next-hop capture fails to match this outright and drops the route
         silently.  The type and its number are one name, the one the
-        header `interface ethernet 1/1/1` makes; up to 0.8.1 the name
+        header `interface ethernet 1/1/1` makes; up to 0.8.2 the name
         kept the space."""
         intent = codec.parse("ip route 10.1.1.0/24 ethernet 1/1/1\n")
         route = intent.static_routes[0]
@@ -1428,7 +1428,7 @@ class TestUndeclaredPathsGenuinelyRoundTrip:
 
     def test_static_route_gateway_interface_and_metric_survive(self, codec):
         """Read from Dell's form, the address first, and from the form
-        this codec wrote up to 0.8.1, the interface first; written in
+        this codec wrote up to 0.8.2, the interface first; written in
         Dell's form, and read back the same."""
         for line in (
             "ip route 10.0.0.0/8 10.9.9.9 interface ethernet 1/1/1 200\n",

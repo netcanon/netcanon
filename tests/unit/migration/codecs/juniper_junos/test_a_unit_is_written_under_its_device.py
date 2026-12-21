@@ -267,7 +267,7 @@ def test_unit_0s_family_mtu_is_not_the_devices() -> None:
     media MTU: a family MTU of unit 0 is not read into it.  Its
     ``family inet mtu`` is the device's IP MTU (``ip_mtu``), and its
     ``family inet6 mtu`` the device's IPv6 MTU (``ipv6_mtu``), which
-    up to 0.8.1 was not read at all."""
+    up to 0.8.2 was not read at all."""
     tree = _junos().parse(
         "set interfaces ge-0/0/1 mtu 9192\n"
         "set interfaces ge-0/0/1 unit 0 family inet mtu 9000\n"
@@ -290,7 +290,7 @@ def test_unit_0s_family_mtu_is_not_the_devices() -> None:
 
 def test_where_both_families_state_an_mtu_each_is_kept() -> None:
     """``family inet mtu`` is the unit's IP MTU and ``family inet6
-    mtu`` its IPv6 MTU.  Up to 0.8.1 the second was read as the unit's
+    mtu`` its IPv6 MTU.  Up to 0.8.2 the second was read as the unit's
     MTU, and so written for IPv4 as well where the unit stated no
     ``family inet mtu``."""
     tree = _junos().parse(

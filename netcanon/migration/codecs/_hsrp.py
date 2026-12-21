@@ -30,7 +30,7 @@ The version is a statement of the interface, not of a group: it is
 held on each group of the interface (``hsrp_version``), 1 where
 nothing states it.  A renderer that writes HSRP writes version 2 where
 a group holds it, and for a group above 255 or with an IPv6 address,
-which version 1 cannot hold.  (Up to 0.8.1 a version 2 that no group
+which version 1 cannot hold.  (Up to 0.8.2 a version 2 that no group
 needed was not kept, and a row said so.)
 
 The hello time is not read (``timers`` is said), and a group's

@@ -519,7 +519,7 @@ per_field_expectation:
     reason: >
       OPNsense's os-net-snmp plugin holds one community, a read
       community (`<netsnmp><general><community>`; `<snmpd>` up to
-      0.8.1).  The first NX-OS community is written
+      0.8.2).  The first NX-OS community is written
       there, read-only even where it may write (`group network-admin`), and each
       further one is counted in a comment, not written.  One committed input shows it.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -544,7 +544,7 @@ per_field_expectation:
       comment that names it, and the job is `partial`; watch the
       firewall by polling it.  Measured on the 2 cells that set a trap
       host.
-      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      Up to 0.8.2 a host was written as a `<traphost>` of the `<snmpd>`
       block, which no OPNsense reads since 19.1.
     references: [nxos-opnsense-surface]
 

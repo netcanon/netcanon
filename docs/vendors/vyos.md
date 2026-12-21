@@ -45,7 +45,7 @@ path, and the lines in no node are counted in one row.
   VyOS's tracker (T2281) says one commit cannot set `address dhcp`
   beside a static address: from another platform the static address is
   written and the client is a review line at the top of the output,
-  which holds the job `partial` (⚠️ up to 0.8.1 both were written);
+  which holds the job `partial` (⚠️ up to 0.8.2 both were written);
   its forum says the same of `address dhcpv6` and a static IPv6
   address.  VyOS to VyOS keeps what was read.
   `ipv6 address autoconf`, an address made from a router's
@@ -54,7 +54,7 @@ path, and the lines in no node are counted in one row.
   "Ethernet"), so a router's upstream port needs a look.  An interface
   that has both it and `address dhcpv6` is read as the DHCPv6 client,
   and a row says so.  A prefix another interface was given (OPNsense
-  `track6`), 6rd and 6to4 are a review line.  ⚠️ Up to 0.8.1
+  `track6`), 6rd and 6to4 are a review line.  ⚠️ Up to 0.8.2
   `address dhcpv6` was read under a word no other codec knows, so the
   client was a review line or nothing on every other target and no
   mode OPNsense has on OPNsense, `ipv6 address autoconf` was not read,
@@ -79,7 +79,7 @@ path, and the lines in no node are counted in one row.
   `route <prefix> { }` block holding each next hop once; a second
   route by the same next hop, at another distance or out another
   interface, has no form beside the first and is a `/* review */`
-  comment line before the route.  ⚠️ Up to 0.8.1 each route was a
+  comment line before the route.  ⚠️ Up to 0.8.2 each route was a
   block of its own, and VyOS's loader refuses a config that writes
   one destination twice (the parser of `vyos1x-config`, the library
   VyOS reads a config with): an output with such routes did not load
@@ -98,7 +98,7 @@ translatable with caveats:
   account with no password.  A user held `disable`, which VyOS locks,
   is written onto VyOS with its hash and `disable`; onto every other
   target, or with no hash, it is left out and said (`disabled: system
-  login user`, a row that names no account).  ⚠️ Up to 0.8.1 `disable` was read by nothing, and the
+  login user`, a row that names no account).  ⚠️ Up to 0.8.2 `disable` was read by nothing, and the
   account came out live, with its password, on every target
 - LAGs — `interfaces bonding bondN` (members + `lag-member-of`
   back-link).  Members are read as VyOS prints them — one bare
@@ -113,7 +113,7 @@ translatable with caveats:
   read by its address, with its community.  One that states a `port`
   other than 162 (the default) is not read, and the row `service
   snmp trap-target` counts it: the tree holds no host's port, and
-  every output writes a host to port 162 (up to 0.8.1 it was read
+  every output writes a host to port 162 (up to 0.8.2 it was read
   as a host on 162).  A host another platform sends v1/v2c informs
   is a `/* review */` comment, not a trap target: a v2c trap target
   is sent traps, and VyOS sends an inform only to an SNMPv3 target.
@@ -125,7 +125,7 @@ translatable with caveats:
   table, so under such a binding no community, SNMPv3 user or trap
   target is read: the rows `service snmp community` and `service
   snmp vrf` count them, and the location and contact are read (up
-  to 0.8.1 the binding was passed over with nothing said).  As a
+  to 0.8.2 the binding was passed over with nothing said).  As a
   target, a trap target is sent the community its source sends it
   (the tree's first, where the source names none for it).  VyOS
   takes an address for a trap target and refuses one with no
@@ -148,20 +148,20 @@ translatable with caveats:
   where it states nothing else -- `type trap` (the default is
   `inform`), port 162, UDP, a user the config declares, and on each
   side that user's protocol and key in the user's leaf; any other is
-  the row `service snmp v3 trap-target`.  Up to 0.8.1 no trap target
+  the row `service snmp v3 trap-target`.  Up to 0.8.2 no trap target
   was written or read, and a `v3 trap-target` was not a row either.
   A source's `v3 group` (its `mode`, `seclevel` and the `view` its
   users read) and `v3 view` (its OIDs) have no form in the tree, which
   holds a user's group by its name only: each is a row of its path,
   `service snmp v3 group` or `service snmp v3 view`, never its name
-  (up to 0.8.1 both were left out with no row).  A user whose group
+  (up to 0.8.2 both were left out with no row).  A user whose group
   reads a view that is not every object (a view whose `oid` nodes are
   each `1`, with no `exclude`), a view the config does not define, or
   a view with a statement this parser does not read (a `mask`), is
   left out, with every `v3 trap-target` sent as it, and a row
   (`service snmp v3 user`) counts them and names neither; a group's
   `mode` and `seclevel` restrict nothing of what it reads.  Up to
-  0.8.1 such a user was written with no view onto every target that
+  0.8.2 such a user was written with no view onto every target that
   writes one.  A user whose group the config does not state is kept.
   What a kept user's group grants it -- read access to every object
   (`mode ro`), or read and write access to it (`mode rw`), where the
@@ -172,10 +172,10 @@ translatable with caveats:
   `seclevel` it does not meet, reads nothing, and the tree says so:
   an output that has groups writes it into its group and declares no
   entry it meets, with no line, between two VyOS configs as well; onto
-  NX-OS, whose group is a role, and RouterOS a `review:` line says so.  Up to 0.8.1
+  NX-OS, whose group is a role, and RouterOS a `review:` line says so.  Up to 0.8.2
   every kept user was written into a group the output did not declare.
   In the `set` form, `group <g>` and `view <v> oid <o>` under `service
-  snmp v3` are read as the nodes VyOS prints them as (up to 0.8.1 a
+  snmp v3` are read as the nodes VyOS prints them as (up to 0.8.2 a
   group was read as one setting of `v3`).
   A community answers a manager within any of its `network` entries
   ("Subnet of SNMP client(s) allowed to contact system", VyOS, SNMP)
@@ -195,7 +195,7 @@ translatable with caveats:
   community no host
   may query is established: as a target VyOS leaves out a community
   the source answers from no host, and says so (the job is
-  `partial`).  Up to 0.8.1 a community with any `network` or `client`
+  `partial`).  Up to 0.8.2 a community with any `network` or `client`
   was left out
   ([VyOS, SNMP](https://docs.vyos.io/en/latest/configuration/service/snmp.html)).
 - VRFs — `vrf name <X>` instances + the per-interface binding
@@ -219,7 +219,7 @@ translatable with caveats:
   `ip6gre`, `sit`, ...) or of none is left out, and a setting that
   is not translated (`parameters`, such as the GRE key,
   `source-interface`, an end that is not an address) is named;
-  each in a row of the sections not translated.  ⚠️ Up to 0.8.1
+  each in a row of the sections not translated.  ⚠️ Up to 0.8.2
   no VyOS tunnel was read, and onto VyOS every tunnel was written
   as an `ethernet` stanza with neither its encapsulation nor its
   ends
@@ -248,7 +248,7 @@ translatable with caveats:
   that has no bond of the kind, a `round-robin`, `broadcast`,
   `transmit-load-balance` or `adaptive-load-balance` bond is written
   as the target's plain bond of its mode, and the job says so (⚠️ up
-  to 0.8.1 they came back `xor-hash` and `active-backup`).  Onto a
+  to 0.8.2 they came back `xor-hash` and `active-backup`).  Onto a
   switch, which has no bond that needs nothing of its peer, an
   `active-backup` bond is a static aggregate with a review line beside
   it and a warning in the job.  ⚠️ Up to 0.7.7 a bond with no `mode`
@@ -270,7 +270,7 @@ translatable with caveats:
   As a target, VyOS writes `source-address` from the source's address
   (from a source that names an interface, that interface's first
   address), and `source-interface` only for an interface that does
-  more than hold that address.  ⚠️ Up to 0.8.1 `source-address` was
+  more than hold that address.  ⚠️ Up to 0.8.2 `source-address` was
   read into the source-interface field: EOS, IOS-XE and NX-OS wrote
   the address where an interface name goes, and the sanitiser left a
   public one as it was.  A VyOS VTEP that states neither is written
@@ -286,19 +286,19 @@ translatable with caveats:
   NX-OS, AOS-CX and IOS-XE (CLI) the VNI is written with that id under
   a `review:` comment line that names the VNI and the id; Junos leaves
   the VNI out under a `review:` line, since it binds a VNI to a VLAN.
-  The job is `partial`.  ⚠️ Up to 0.8.1 the id was written as the
+  The job is `partial`.  ⚠️ Up to 0.8.2 the id was written as the
   VNI's VLAN, and Junos wrote nothing for the VNI, with nothing said.
   The id is one no other VNI of the config is on: counting up from
   `((vni - 1) % 4094) + 1`, and round from 4094 to 1, past each id a
   `vlan-to-vni` map states or a smaller VNI has; a device whose VNI
   no id is left for is an `interfaces vxlan:` row of the Tier-3
-  list.  ⚠️ Up to 0.8.1 two VNIs that came to one id (VNI 10 and VNI
+  list.  ⚠️ Up to 0.8.2 two VNIs that came to one id (VNI 10 and VNI
   4104) were both written on that VLAN, and on the device one binding
   took the other's place.
   As a target, a VNI whose VLAN the source states is written as a
   `vxlan` device of its own under a `review:` line that names the VNI
   and the VLAN, which is not written: the codec writes for 1.3 as well,
-  and only 1.4 and later state a VLAN for a VNI.  ⚠️ Up to 0.8.1 the
+  and only 1.4 and later state a VLAN for a VNI.  ⚠️ Up to 0.8.2 the
   VLAN was left out with nothing in the output to say so.
 - **What else a VXLAN device states** — a device is read for its
   VNI (or its map, below), its source, its remote ends or group and
@@ -309,7 +309,7 @@ translatable with caveats:
   that states no VNI and no map is a row of its own.  A device that
   states `disable` carries none of its VNIs: it is left out, its
   map with it, in a `disabled: interfaces vxlan <name>` row.  ⚠️ Up
-  to 0.8.1 every such line was left out with nothing said, and a
+  to 0.8.2 every such line was left out with nothing said, and a
   disabled device's VNI was written live, in jobs that said
   `completed` (both committed `wcni-kind` configurations give the
   device an address).
@@ -321,7 +321,7 @@ translatable with caveats:
   the VLAN with no comment line, Junos binds the VNI to a VLAN the
   output declares, and VyOS writes it as above.  An entry whose VLAN
   is not 1-4094 or whose VNI is not 1-16777215 is a row of the
-  sections not translated.  ⚠️ Up to 0.8.1 the map was dropped with
+  sections not translated.  ⚠️ Up to 0.8.2 the map was dropped with
   nothing said.
 - **`/local-users/user/privilege-level`** — VyOS login users have no
   numeric privilege; the codec reads one as privilege 15 with no role,
@@ -360,13 +360,13 @@ translatable with caveats:
   view, on the target.  VyOS declares a single config-wide `engineid`,
   which the codec maps onto every v3 user; the current VyOS branch
   refuses a v3 user when no `engineid` is set, which the output writes
-  only where the source states one.  ⚠️ Up to 0.8.1 every user from
+  only where the source states one.  ⚠️ Up to 0.8.2 every user from
   another vendor was refused, a passphrase included.
 - **SNMPv3 protocols** — `auth type` is `md5` or `sha` (HMAC-SHA-96),
   `privacy type` `des` or `aes` (CFB128-AES-128), each written as
   VyOS names it (the same page).  A user of a SHA-2, AES-192, AES-256
   or 3DES is a `review:` comment in place of the user, and the job is
-  `partial`.  ⚠️ Up to 0.8.1 every SHA-2 was written `sha`, AES-192
+  `partial`.  ⚠️ Up to 0.8.2 every SHA-2 was written `sha`, AES-192
   and AES-256 `aes` and 3DES `des`, in jobs that said `completed`.
 - **`/interfaces/interface/dot1q-vlan`** — a routed sub-interface of
   another vendor (`encapsulation dot1Q 200` under
@@ -429,7 +429,7 @@ Which headers a LAG hashes on (`hash-policy`, under `interfaces bonding`, in eit
 form) the tree has no field for.
 It is named in an `interfaces bonding hash-policy:` row of the job's Tier-3 list -- the LAGs,
 never the value -- and the target hashes by its own default.  Up
-to 0.8.1 the line was left out and nothing said it.
+to 0.8.2 the line was left out and nothing said it.
 
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
@@ -459,7 +459,7 @@ Deliberately deferred to [Tier
   by the lines as they were written.  What a node the parser reads
   holds that its reader does not take (`system login radius`, a
   setting of an `interfaces ethernet` node) has no row of this kind.
-  Up to 0.8.1 each of these was dropped with nothing said.  See
+  Up to 0.8.2 each of these was dropped with nothing said.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § B, "A node's path".
 
 If your migration involves these surfaces, plan to hand-translate
@@ -576,7 +576,7 @@ real set-form) capture are welcomed via
   whole config.  A comment that no node follows in its block (the last
   local user of `login` left out, an SNMPv3 user left out) is written
   before the line that opens the block, which may then be empty (`login
-  { }` loads).  ⚠️ Up to 0.8.1 it was written where the thing left out
+  { }` loads).  ⚠️ Up to 0.8.2 it was written where the thing left out
   would have been, and nearly half the outputs of the committed inputs
   onto VyOS did not load, each in a job that was `partial`: translate
   such a config again.
@@ -590,7 +590,7 @@ real set-form) capture are welcomed via
   nothing said.  A source's sub-interface of two 802.1Q tags (IOS-XE
   and IOS XR `second-dot1q`, EOS `inner`, Junos `vlan-tags`) has no
   form here either: it is left out, with a `/* review */` comment line
-  before a node, and the job is `partial`.  ⚠️ Up to 0.8.1 it was
+  before a node, and the job is `partial`.  ⚠️ Up to 0.8.2 it was
   written as a `vif` of its outer tag, which takes that VLAN's
   single-tagged frames, and the units of one outer tag were one `vif`
   written once for each, which VyOS does not load; translate such a
@@ -634,7 +634,7 @@ real set-form) capture are welcomed via
   set-form line that opens a quoted value and does not close it is
   refused in words, naming the line and quoting nothing of it: the
   set form is read a statement a line, so the lines after it would
-  be read as statements of their own (up to 0.8.1 they were).  A
+  be read as statements of their own (up to 0.8.2 they were).  A
   word that ends with the quote a value opened with closes it, so
   `'Bob's link'` is one value.
   Distinct from the `juniper_junos` codec, which owns the Junos

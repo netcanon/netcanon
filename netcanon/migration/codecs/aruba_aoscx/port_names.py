@@ -66,7 +66,7 @@ _PHYSICAL_RE = re.compile(
 #: written ``shutdown`` onto every target, under the name it had.
 #: By either spelling the id is up to four ASCII digits, as a VLAN
 #: id is: ``vlan 12345`` is no VLAN interface, and is left to the
-#: port translator, which lists it.  Up to 0.8.1 it was one, and
+#: port translator, which lists it.  Up to 0.8.2 it was one, and
 #: reached IOS-XE as ``Vlan12345``, a name no device has.
 _LOGICAL_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"^vlan[^\S\n]*([0-9]{1,4})$", "svi"),
@@ -132,7 +132,7 @@ def is_a_sub_interface(name: str) -> bool:
     sub-interface is left to the port translator, which lists it; but
     between two AOS-CX configs the name stands as it was and nothing
     lists it, so its tag is read and written all the same.  Up to
-    0.8.1 it was not, and the tag was lost there with nothing said.
+    0.8.2 it was not, and the tag was lost there with nothing said.
     """
     port, dot, unit = name.rpartition(".")
     if not (dot and unit.isascii() and unit.isdigit()):

@@ -475,7 +475,7 @@ per_field_expectation:
     note: >
       Empty on both sides of every committed cell: no committed AOS-CX
       input states a trap host, so this `good` records that nothing was
-      lost, not that a host was seen to migrate.  Up to 0.8.1 the
+      lost, not that a host was seen to migrate.  Up to 0.8.2 the
       aruba_aoscx parser gave every `snmp-server host` line a row; it
       now reads a host sent v1 / v2c traps with its community, and one
       sent SNMPv3 notifications as a user at the level of the user's

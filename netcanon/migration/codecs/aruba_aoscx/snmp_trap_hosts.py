@@ -27,7 +27,7 @@ with are written as ``snmp-server community`` lines of their own; whether
 a host line's community is also one the switch answers queries with is not
 established (no HPE page read says), so the parser reads it as the host's
 alone.  Any other host is a comment line with ``review:`` naming the host
-(and, for a v3 host, the user), and the job is ``partial``.  Up to 0.8.1
+(and, for a v3 host, the user), and the job is ``partial``.  Up to 0.8.2
 no host was written: the codec declared every one unsupported.
 """
 

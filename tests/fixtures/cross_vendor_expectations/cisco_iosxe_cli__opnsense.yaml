@@ -221,7 +221,7 @@ per_field_expectation:
       the whole interface list of one committed input, 6 records) is left
       out under a review comment in `<interfaces>`, said in the job's
       warnings, which hold the job `partial`. Written as a VLAN device of
-      its outer tag alone, as it was up to 0.8.1, it would take that VLAN's
+      its outer tag alone, as it was up to 0.8.2, it would take that VLAN's
       single-tagged frames.
     references: [opnsense-interfaces, cisco-iface-cmd-ref]
 
@@ -397,7 +397,7 @@ per_field_expectation:
       The six Q-in-Q units of the carrier fixture (`encapsulation dot1Q 2234
       second-dot1q <n>`) are each a VLAN device of the inner tag on the device
       of the port and outer tag 2234, which states `<proto>802.1q</proto>`, and
-      are read back with both tags.  Up to 0.8.1 each was a device of the outer
+      are read back with both tags.  Up to 0.8.2 each was a device of the outer
       tag alone and the inner tag was listed as dropped.
     references: [opnsense-interfaces, cisco-iface-cmd-ref]
 
@@ -537,7 +537,7 @@ per_field_expectation:
       ``<community>/<syslocation>/<syscontact>``.
       OPNsense is written the settings of its os-net-snmp plugin
       (``<OPNsense><netsnmp><general>``; the ``<snmpd>`` block written up
-      to 0.8.1 is read by no OPNsense since 19.1), and the plugin has no
+      to 0.8.2 is read by no OPNsense since 19.1), and the plugin has no
       setting for a trap host: each is a review comment that names it,
       and the job is partial.
       v3 USM is unsupported on OPNsense

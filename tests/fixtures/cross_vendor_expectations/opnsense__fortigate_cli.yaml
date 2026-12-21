@@ -534,7 +534,7 @@ per_field_expectation:
       One committed input states settings its OPNsense runs
       (`kitchen_sink.xml`, a `<snmpd>` block with `<enable>`).  The
       two HA inputs hold a `<snmpd>` block that is not enabled: its
-      community was sent to the target up to 0.8.1, and is a row of
+      community was sent to the target up to 0.8.2, and is a row of
       the job now.
       Note
       OPNsense uses ``syslocation`` while FortiOS labels the field

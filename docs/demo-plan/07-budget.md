@@ -226,7 +226,7 @@ once, of the 268.  A route a gateway is about 1.6 KB of a parse
 heaviest row would gain some 80 MB for the parse alone, past the
 instance -- an estimate, which was not measured.
 
-**Since OPNsense writes static routes** (the change after 0.8.1), the
+**Since OPNsense writes static routes** (the change after 0.8.2), the
 rows of both tables that translate to OPNsense are not what an image
 of that change does, and they have not been measured again in a
 container.  In a process (Windows, one request at a time, the peak

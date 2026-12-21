@@ -22,7 +22,7 @@ community.  The renderer writes a host on its user's entry only where
 the host is sent at the level the user is written at, and its address
 is IPv4 (:func:`notify_line`); each other host is a review line.
 
-Up to 0.8.1 the parser read no ``notify-hosts`` and gave no row for one,
+Up to 0.8.2 the parser read no ``notify-hosts`` and gave no row for one,
 so such a host was in no output with nothing said; and as a target each
 such host was a ``# ... -- review:`` comment.
 """

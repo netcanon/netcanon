@@ -5,7 +5,7 @@ community word of a Cisco-style ``snmp-server host`` line, ``community``
 on an AOS-S or AOS-CX host line or in a VyOS ``trap-target``, the name of the
 Junos trap group (Junos sends the group's name as the community), the
 FortiOS community record a host is under, RouterOS ``trap-community``.
-Up to 0.8.1 the tree held a host as an address and nothing else, and
+Up to 0.8.2 the tree held a host as an address and nothing else, and
 every target sent every host the device's FIRST community: a string the
 host's receiver was not given, and a read credential sent to a host the
 source had only sent traps.  And a host's community is often none of
@@ -372,7 +372,7 @@ def test_a_vyos_trap_target_is_one_address(second: str, said: bool) -> None:
 
 def test_the_tree_as_it_was_fails_the_table() -> None:
     """Every host sent the first community, as the tree held them up to
-    0.8.1: every target that writes the three hosts apart fails the
+    0.8.2: every target that writes the three hosts apart fails the
     table."""
     differs = set()
     for target in PUBLIC:

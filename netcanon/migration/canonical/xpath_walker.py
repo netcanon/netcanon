@@ -342,7 +342,7 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         # question of whether it writes a route out of an interface.
         # Walked as one path, a target that writes ``blackhole`` but no
         # route out of a routed port had to call both lossy, and the
-        # one it wrote was reported as a loss (AOS-S, up to 0.8.1).
+        # one it wrote was reported as a loss (AOS-S, up to 0.8.2).
         # And one that discards beside a route of its destination that
         # forwards (a floating discard under a next hop, the usual
         # backstop) is a second question: a target that takes discard
@@ -376,7 +376,7 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         if intent.snmp.contact:
             yield "/snmp/contact"
         # Each trap host; one the source sends a community of its own
-        # (not the first, which every host was sent up to 0.8.1), and
+        # (not the first, which every host was sent up to 0.8.2), and
         # one whose community is none of the device's communities (a
         # target whose form would make it one that answers queries
         # cannot carry it), walked so that a codec that cannot carry

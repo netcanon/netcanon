@@ -175,7 +175,7 @@ per_field_expectation:
       command reference).  A larger size is written as 9198 under a
       `! review:` line that names the source's, and the job is `partial`.
       The usual jumbo size of NX-OS, 9216, is such a size, on all 6 cells
-      that state one; up to 0.8.1 it was written as it stood, a line AOS-CX
+      that state one; up to 0.8.2 it was written as it stood, a line AOS-CX
       refuses.  A size of 9198 or less goes through as it is, on a port as
       `mtu` and on a VLAN interface as `ip mtu`.
     references: [nxos-aoscx-surface]
@@ -364,7 +364,7 @@ per_field_expectation:
       surface is written: the route-targets and the L3 VNI (`vni <N>` /
       `routing` / `vrf <name>`) round-trip, and an `rd auto`, which AOS-CX
       takes for an EVPN VLAN and not for a VRF, is left out under a comment
-      line that holds the job.  Up to 0.8.1 all of it drifted to empty.
+      line that holds the job.  Up to 0.8.2 all of it drifted to empty.
     references: [nxos-aoscx-surface]
 
   # -- Services --------------------------------------------------------------
@@ -409,7 +409,7 @@ per_field_expectation:
       it, and reads it back with it (HPE, AOS-CX SNMP/MIB Guide,
       `snmp-server host`); the tree holds no host's port, VRF, version
       or kind, and the output writes v2c traps to the default port in
-      the default VRF.  Up to 0.8.1 aruba_aoscx declared
+      the default VRF.  Up to 0.8.2 aruba_aoscx declared
       `/snmp/trap-host` unsupported and wrote no host line, so every
       host was dropped.
     references: [nxos-aoscx-surface]
@@ -535,7 +535,7 @@ per_field_expectation:
       (`akarneliuk_evpn_vxlan_mcast_leaf_c1l1`, `batfish_nxos_evpn_l3vni_nx1`,
       `batfish_nxos_evpn_l3vni_nx2`,
       `networklessons_clab_dag_symmetric_irb_leaf1`).  Every L2 VNI is
-      preserved, on all 8 cells that populate VXLAN.  Up to 0.8.1 the L3
+      preserved, on all 8 cells that populate VXLAN.  Up to 0.8.2 the L3
       VNI's VLAN was written as an L2 VNI and the VRF had no L3 VNI.
     references: [nxos-aoscx-surface]
 

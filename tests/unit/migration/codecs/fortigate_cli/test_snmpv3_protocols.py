@@ -8,7 +8,7 @@ tables below are typed by hand from that reference, not read from the
 codec.  A canonical protocol FortiOS has is written as its keyword and
 read back as the same protocol; one it has not (AES-192, 3DES) is a
 ``#`` review line in place of the user, said in the job's warnings, and
-the job is ``partial``.  Up to 0.8.1 3DES was written ``aes``, a user
+the job is ``partial``.  Up to 0.8.2 3DES was written ``aes``, a user
 encrypted with another cipher, and AES-192 ``aes192``, a value FortiOS
 does not take, in jobs that said ``completed``.
 """

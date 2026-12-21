@@ -288,7 +288,7 @@ per_field_expectation:
       in the classic EOS VARP form, 'ip address 172.16.100.3/24' and then
       'ip virtual-router address 172.16.100.100', and reads back as the
       one record it was: batfish_evpntype5's four IRB units are each one
-      record in and one out.  Up to 0.8.1 it was written 'ip address
+      record in and one out.  Up to 0.8.2 it was written 'ip address
       virtual' and then 'ip address', and read back as two records.  The
       cells that drift are those whose interface count differs, which are
       not compared record by record.
@@ -399,7 +399,7 @@ per_field_expectation:
       sent its group's name, which is the community Junos sends the group's
       traps with.  The per-group categories drop below the canonical layer
       -- CanonicalSNMPTrapHost carries an address and a community, not the
-      group's category structure.  Up to 0.8.1 the group's name was not
+      group's category structure.  Up to 0.8.2 the group's name was not
       carried, and each target was sent the tree's first community.
     references: [junos-snmp-overview, arista-snmp]
 

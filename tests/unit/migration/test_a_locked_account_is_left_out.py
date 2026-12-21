@@ -2,7 +2,7 @@
 
 RouterOS (``/user add ... disabled=yes``) and VyOS (``system login user
 <name> disable``) lock an account and keep it, password and all.  Up to
-0.8.1 neither parser read the flag, so the account came out live on every
+0.8.2 neither parser read the flag, so the account came out live on every
 target that takes its password, in a job that said ``completed``: a
 login the source refuses, open on the device it was moved to.
 

@@ -99,7 +99,7 @@ def test_a_record_that_is_no_user_is_a_row(text: str) -> None:
 @pytest.mark.parametrize("disabled", ["yes", "true"])
 def test_a_disabled_user_is_not_in_force(disabled: str) -> None:
     """A v3 user record that is ``disabled`` is not read, and one row
-    counts it without naming it (up to 0.8.1 it was read as a user in
+    counts it without naming it (up to 0.8.2 it was read as a user in
     force); a user record that is not disabled is read beside it."""
     text = (
         PRIVATE.replace("security=private", f"security=private disabled={disabled}")

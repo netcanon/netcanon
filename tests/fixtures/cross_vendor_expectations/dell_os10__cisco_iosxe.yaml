@@ -180,11 +180,11 @@ per_field_expectation:
   interfaces[].mtu:
     disposition: good
     note: >
-      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      Re-measured after 0.8.2: the cisco_iosxe renderer writes an
       interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
       IOS-XE's own `mtu` counts it, and its parser reads it back; the
       matrix declares `/interfaces/interface/config/mtu` supported.
-      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      Preserved on every cell that states one.  (Up to 0.8.2 the render
       wrote no `<mtu>` at all, and every MTU was lost.)
     references: [os10-iosxe-nc-surface]
 
@@ -205,7 +205,7 @@ per_field_expectation:
       preempt, interval and tracked interfaces.  What OpenConfig has no
       leaf for (a description, a key, a virtual MAC, a tracking
       decrement) is left out under a review: comment, and the job is
-      partial.  Up to 0.8.1 every group was dropped.
+      partial.  Up to 0.8.2 every group was dropped.
     references: [os10-iosxe-nc-surface]
 
   lags:
@@ -318,7 +318,7 @@ per_field_expectation:
       its access kept.  A community the source answers only from listed
       hosts or networks is not written (the codec has no form for that
       list; matrix `/snmp/community/clients`); no committed cell of this
-      pair has one.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP,
+      pair has one.  Up to 0.8.2 cisco_iosxe (NETCONF) wrote no SNMP,
       and this key recorded the whole `snmp` object dropped on the
       target.
     references: [os10-iosxe-nc-surface]
@@ -328,7 +328,7 @@ per_field_expectation:
     note: >
       Preserved on all 3 committed cells that populate it; none drifts.
       Written as the `contact` leaf of the native `snmp-server`, the
-      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      text held whole as the element's text.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
     references: [os10-iosxe-nc-surface]
@@ -338,7 +338,7 @@ per_field_expectation:
     note: >
       Preserved on all 3 committed cells that populate it; none drifts.
       Written as the `location` leaf of the native `snmp-server`, the
-      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      text held whole as the element's text.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
     references: [os10-iosxe-nc-surface]
@@ -361,7 +361,7 @@ per_field_expectation:
       communities (Cisco documents IOS releases that make such a host's
       community a community of its own, which any host could query
       with), and a second host of one address sent another community are
-      XML comments that say why.  Up to 0.8.1 cisco_iosxe (NETCONF)
+      XML comments that say why.  Up to 0.8.2 cisco_iosxe (NETCONF)
       wrote no SNMP, and this key recorded the whole `snmp` object
       dropped on the target.
       A host the source sends v1/v2c informs is a review line on IOS-XE

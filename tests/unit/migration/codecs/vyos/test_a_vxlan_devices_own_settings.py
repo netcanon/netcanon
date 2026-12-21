@@ -2,7 +2,7 @@
 
 A VyOS ``interfaces vxlan vxlanN`` device is read for its VNI (or its
 ``vlan-to-vni`` map), its source, its remote ends or group, and its
-port.  Up to 0.8.1 every other line of it was left out with nothing
+port.  Up to 0.8.2 every other line of it was left out with nothing
 said: the device's own address, its MTU, a ``parameters`` node -- and
 ``disable``, so that a VNI the source holds down was written live onto
 every target that writes a VNI, in jobs that said ``completed``.  A

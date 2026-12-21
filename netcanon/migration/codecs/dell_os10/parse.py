@@ -42,7 +42,7 @@ they carry real password hashes), not inferred from another vendor:
   ``interface breakout`` line is one row between them, the label the
   Tier-3 detector gives them.  An ``interface range`` of Ethernet ports
   configures each port it names, and is written out first as a stanza
-  for each port (:func:`_ranges_written_out`); up to 0.8.1 it was taken
+  for each port (:func:`_ranges_written_out`); up to 0.8.2 it was taken
   out with a row, and the ports it named, their VLANs and their LAG
   were in no output.  Two of the ``interface range`` lines are
   written with a space in front, after a ``!``; such a header is read
@@ -270,7 +270,7 @@ _IP_CIDR_RE = re.compile(
 )
 #: ``ip address dhcp``: the interface takes its IPv4 address from a
 #: DHCP server (``CanonicalInterface.dhcp_client``; Dell's OS10 guide
-#: gives it in INTERFACE mode, from 10.3.0E).  Up to 0.8.1 the line
+#: gives it in INTERFACE mode, from 10.3.0E).  Up to 0.8.2 the line
 #: was not read, and the interface came out with no address in a job
 #: that said nothing.  ``no ip address dhcp`` begins with ``no``.
 _IP_DHCP_RE = re.compile(
@@ -885,7 +885,7 @@ def _ranges_written_out(raw: str) -> str:
 
     Such a stanza configures every port it names with its lines (Dell:
     "bulk configuration"), and a port named in no other stanza was in
-    no record: taken out with a row (up to 0.8.1), its VLANs and its
+    no record: taken out with a row (up to 0.8.2), its VLANs and its
     LAG were in no output.  A port's lines are kept in the order the
     text applies them, in ONE stanza of the port: a range's lines go
     at the end of the port's own stanza before the range, or at the
@@ -1560,7 +1560,7 @@ def _on_vrrp_line(current: dict, line: str, unread: Unread) -> bool:
 
     Tracked by scratch state rather than indent depth: the sub-command
     indent is not stable across the corpus.  A statement of the group that
-    is not read leaves the group open and has a row.  Up to 0.8.1 it
+    is not read leaves the group open and has a row.  Up to 0.8.2 it
     closed the group with nothing said, and what the group states after
     it was read by nobody: the priority after a ``track`` line, for one,
     so that the group had priority 100.
@@ -1943,13 +1943,13 @@ def _split_nexthop(rest: str) -> tuple[str, str, int] | None:
     The type and its number written apart are one name, the one the
     header ``interface vlan 12`` makes (:func:`_interface_name`), so
     that the route goes out an interface of the tree; joined
-    (``interface vlan12``) they are the same name.  Up to 0.8.1 the
+    (``interface vlan12``) they are the same name.  Up to 0.8.2 the
     keyword was kept in the name and the type's number taken for the
     distance: ``interface vlan 10`` was a route out of ``interface
     vlan`` at distance 10, and with an address before it the address
     was in the name too.
 
-    The forms this module's renderer wrote up to 0.8.1 are read as
+    The forms this module's renderer wrote up to 0.8.2 are read as
     well: an interface with no keyword (``ethernet1/1/1``, ``ethernet
     1/1/1``) and an interface before its address (``ethernet1/1/1
     10.1.1.1``).  So is ``management route``'s own next hop, a word

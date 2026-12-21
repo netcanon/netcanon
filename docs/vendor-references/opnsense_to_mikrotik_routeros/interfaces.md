@@ -134,7 +134,7 @@ are parse-and-ignored on the OPNsense side (no canonical record).
 
 OPNsense ``<ipaddr>dhcp</ipaddr>`` → RouterOS ``/ip dhcp-client add
 disabled=no interface=etherN``, through
-``CanonicalInterface.dhcp_client``.  Up to 0.8.1 the MikroTik codec
+``CanonicalInterface.dhcp_client``.  Up to 0.8.2 the MikroTik codec
 wrote no such menu and the client dropped.
 
 ### lag_member_of

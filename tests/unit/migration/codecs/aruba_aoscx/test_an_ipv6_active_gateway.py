@@ -3,7 +3,7 @@
 AOS-CX states an interface's IPv6 active gateway (the VSX distributed
 gateway) as ``active-gateway ipv6 <vip>``, with its MAC on an
 ``active-gateway ipv6 mac <mac>`` line, as it states the IPv4 one.  Up
-to 0.8.1 only the IPv4 form was read: the IPv6 one was a row, and onto
+to 0.8.2 only the IPv4 form was read: the IPv6 one was a row, and onto
 every target, AOS-CX included, the gateway was not written.
 
 The tree holds an IPv6 address's virtual gateway, and one MAC for every

@@ -1,6 +1,6 @@
 """A VyOS GRE or IP-IP tunnel is read, and written, with its two ends.
 
-Up to 0.8.1 the VyOS parser read no ``interfaces tunnel`` stanza (it
+Up to 0.8.2 the VyOS parser read no ``interfaces tunnel`` stanza (it
 was a row) and the renderer wrote every tunnel of another vendor as an
 ``ethernet`` stanza with no encapsulation and no ends, and its matrix
 said so (``tunnel-type`` lossy, the ends unsupported).  Now:

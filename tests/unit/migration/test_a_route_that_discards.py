@@ -3,7 +3,7 @@
 A route that discards drops what it matches and answers nothing.  The
 tree names one by the interface ``Null0`` and no gateway
 (``DISCARD_HOP``; ``CanonicalStaticRoute.discards``), which is what
-IOS-XE, NX-OS, EOS and IOS XR print.  Up to 0.8.1 AOS-CX and OS10
+IOS-XE, NX-OS, EOS and IOS XR print.  Up to 0.8.2 AOS-CX and OS10
 wrote it as ``ip route ... Null0``, FortiOS as ``set device "Null0"``
 and RouterOS as ``gateway=Null0`` -- a route out of an interface none
 of them has -- in jobs that said ``completed``; Junos left it out; and

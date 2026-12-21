@@ -329,7 +329,7 @@ per_field_expectation:
       the host's `v3_user` and level.  VyOS writes each as a `v3
       trap-target` of `type trap` with its user's keys, beside the
       user, and its parser reads it back: preserved on every cell.  Up
-      to 0.8.1 each was a `/* review */` comment (vyos declared
+      to 0.8.2 each was a `/* review */` comment (vyos declared
       `/snmp/trap-host/v3-user` unsupported) and the job `partial`.
       A host the source sends v1/v2c informs would be a review line on
       VyOS, not a host (a VyOS v2c `trap-target` is sent traps, and VyOS

@@ -41,7 +41,7 @@ would take as meant:
   in the name too (section 3).
 
 And once each of those places holds a name and nothing else, a name
-there that no classifier reads is a name like any other.  Up to 0.8.1
+there that no classifier reads is a name like any other.  Up to 0.8.2
 it held no job: IOS-XE ``ip route ... Serial5/0:2``, out of an
 interface the config has no stanza for, was a route out of
 ``Serial5/0:2`` on EOS, in a job that said ``completed`` (section 8).
@@ -797,7 +797,7 @@ class TestARouteOutASpacedInterface:
         """Read back: the route to 198.51.100.0/24 is out the port the
         job says ``loopback77`` became, at distance 123.  AOS-CX writes
         the loopback as its own grammar does, ``loopback 77``; up to
-        0.8.1 its own parser read that as a route out ``loopback``."""
+        0.8.2 its own parser read that as a route out ``loopback``."""
         _check_the_loopbacks_route()
 
     def test_the_capture_that_writes_them_apart(self) -> None:
@@ -873,7 +873,7 @@ def _check_the_cx_routes() -> None:
 
 
 class TestAnAosCxRouteOutASpacedInterface:
-    """Up to 0.8.1 the AOS-CX parser read a route's next hop a word at a
+    """Up to 0.8.2 the AOS-CX parser read a route's next hop a word at a
     time: ``loopback 77`` -- the form its own renderer writes -- was a
     route out ``loopback`` at distance 77, and ``vlan 10 10.1.0.2`` one
     out ``vlan`` at distance 10, its gateway lost.  The word and its
@@ -1078,7 +1078,7 @@ def _split_nexthop_as_in_0_8_1(rest: str) -> tuple[str, str, int]:
 
 
 class TestAnOs10RouteOutAnInterface:
-    """Up to 0.8.1 the OS10 parser kept the keyword ``interface`` in a
+    """Up to 0.8.2 the OS10 parser kept the keyword ``interface`` in a
     route's interface and took the type's number for the distance:
     ``interface vlan 10`` was a route out of ``interface vlan`` at
     distance 10, and ``10.1.1.2 interface vlan 12`` -- Dell's own form
@@ -1100,7 +1100,7 @@ class TestAnOs10RouteOutAnInterface:
             ("ip route 198.51.100.0 255.255.255.0 10.1.1.2 interface vlan 12", ("vlan12", "10.1.1.2", 0, "")),
             ("ipv6 route 2001:db8::/32 2001:db8::1 interface vlan 12 30", ("vlan12", "2001:db8::1", 30, "")),
             ("ip route 198.51.100.0/24 10.1.1.2 200", ("", "10.1.1.2", 200, "")),
-            # The forms this codec wrote up to 0.8.1: no keyword, the
+            # The forms this codec wrote up to 0.8.2: no keyword, the
             # interface before the address.
             ("ip route 198.51.100.0/24 ethernet 1/1/5", ("ethernet1/1/5", "", 0, "")),
             ("ip route 198.51.100.0/24 ethernet1/1/5 10.1.1.2 45", ("ethernet1/1/5", "10.1.1.2", 45, "")),
@@ -1127,7 +1127,7 @@ class TestAnOs10RouteOutAnInterface:
         null interface beside an address, a distance of more digits than
         a distance has, a bare word after an address, or a word after
         the distance: the route is left out whole and a row counts it
-        (the same line twice is one route), where up to 0.8.1 its words
+        (the same line twice is one route), where up to 0.8.2 its words
         were an interface's name.  The row reaches a job onto another
         codec, and no route to the destination is in its output."""
         tree = get_codec("dell_os10").parse(f"{line}\n{line}\nip route 203.0.113.0/24 10.1.0.2\n")
@@ -1258,7 +1258,7 @@ class TestARouteFromDhcpIsLeftOutAndSaid:
     keyword "enables a Dynamic Host Configuration Protocol (DHCP)
     server to assign a static route to a default gateway (option 3)",
     and its example writes it after an interface).  The canonical
-    route cannot say that.  Up to 0.8.1 the keyword was kept where the
+    route cannot say that.  Up to 0.8.2 the keyword was kept where the
     route's interface goes, and onto other platforms the route went
     out an interface called ``dhcp`` in a job that said ``completed``;
     after an interface it was read past, and the route went out that
@@ -2150,7 +2150,7 @@ def _vtep_addressed(target: str, text: str) -> list[str]:
 
 
 def _as_the_old_parsers_read_it(**vxlan) -> CanonicalIntent:
-    """The tree up to 0.8.1: the AOS-CX and VyOS parsers put the address
+    """The tree up to 0.8.2: the AOS-CX and VyOS parsers put the address
     in ``source_interface``, and the name parsers filled no address."""
     loopback = CanonicalInterface(
         name="Loopback1", interface_type="ianaift:softwareLoopback",
@@ -2167,7 +2167,7 @@ class TestAVtepSendsFromItsAddress:
     AOS-CX ``source ip`` and VyOS ``source-address`` state the address,
     and the interface is the one whose first address it is; EOS, NX-OS,
     IOS-XE and Junos name the interface, and the address is its first.
-    Up to 0.8.1 the address was put where the interface goes, and EOS,
+    Up to 0.8.2 the address was put where the interface goes, and EOS,
     NX-OS and IOS-XE wrote ``source-interface 10.255.0.1``."""
 
     @pytest.mark.parametrize("target", sorted(_NAME_LINE))
@@ -2234,7 +2234,7 @@ class TestAVtepSendsFromItsAddress:
 
     @pytest.mark.parametrize("source", sorted(_BY_ITS_ADDRESS))
     def test_the_sanitiser_redacts_a_public_one(self, source: str) -> None:
-        """Up to 0.8.1 it sat in ``source_interface``, which the
+        """Up to 0.8.2 it sat in ``source_interface``, which the
         sanitiser keeps as a port name."""
         public = "8.8.8.8"
         text = _BY_ITS_ADDRESS[source].replace(_VTEP, public)
@@ -2248,7 +2248,7 @@ class TestAVtepSendsFromItsAddress:
 
 
 class TestTheVtepChecksSeeTheOldOutput:
-    """Each check above, handed what the output was up to 0.8.1, fails."""
+    """Each check above, handed what the output was up to 0.8.2, fails."""
 
     @pytest.mark.parametrize("target", sorted(_NAME_LINE))
     def test_an_address_where_the_name_goes(self, target: str) -> None:
@@ -2273,7 +2273,7 @@ class TestTheVtepChecksSeeTheOldOutput:
 #: Junos's ``vtep-source-interface`` takes a logical interface: Juniper's
 #: reference says the interface "is usually the name of a logical
 #: interface configured on the loopback interface", and every Juniper
-#: EVPN-VXLAN example names ``lo0.0``.  Up to 0.8.1 the renderer wrote the
+#: EVPN-VXLAN example names ``lo0.0``.  Up to 0.8.2 the renderer wrote the
 #: device (``lo0``), which the Junos parser reads back as the same record:
 #: the tree keeps unit 0 in the device's record.
 _JUNOS_UNIT = "lo0.0"
@@ -2326,7 +2326,7 @@ class TestJunosNamesTheLoopbacksUnit:
 
     @pytest.mark.parametrize("source", sorted({*_BY_ITS_ADDRESS, *_BY_ITS_NAME} - {"juniper_junos"}))
     def test_the_check_sees_the_device(self, source: str) -> None:
-        """Handed the output as it was made up to 0.8.1, the check fails."""
+        """Handed the output as it was made up to 0.8.2, the check fails."""
         text = {**_BY_ITS_ADDRESS, **_BY_ITS_NAME}[source]
         made = _job(source, text, "juniper_junos").rendered
         old = made.replace(
@@ -2397,7 +2397,7 @@ def _routes_out_of_unread_names(text: str, names: tuple[str, ...], plan=None) ->
 
 
 def _as_in_0_8_1(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The pipeline as it was up to 0.8.1: a name the config only
+    """The pipeline as it was up to 0.8.2: a name the config only
     refers to holds no job."""
     from netcanon.migration.canonical.port_names import _only_referred_to
     from netcanon.services import migration_pipeline
@@ -2420,7 +2420,7 @@ class TestARouteOutOfANameNoClassifierReads:
     a name the translator cannot read.  It is left as it stands, and
     the job lists it as it lists a name the config configures: an
     entry settles it (the name itself, where it is right on the target,
-    another, or ``None``, which takes the route with it).  Up to 0.8.1
+    another, or ``None``, which takes the route with it).  Up to 0.8.2
     such a name held no job, since what those places held was not
     always an interface; section 3 and the others above read each of
     those as what it is."""
@@ -2462,7 +2462,7 @@ class TestARouteOutOfANameNoClassifierReads:
         ]
 
     def test_the_check_fails_as_the_pipeline_was(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Put back as it was up to 0.8.1, the pipeline lists none of
+        """Put back as it was up to 0.8.2, the pipeline lists none of
         them, and onto EOS the job is ``completed``."""
         _as_in_0_8_1(monkeypatch)
 

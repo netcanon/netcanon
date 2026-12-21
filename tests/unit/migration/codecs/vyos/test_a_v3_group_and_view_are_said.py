@@ -4,7 +4,7 @@ VyOS gives an SNMPv3 user a ``group``, and the group the ``view`` its
 users read, with a ``mode`` and a ``seclevel``; a view is a list of
 OIDs (VyOS documentation, "SNMP", ``service snmp v3 group`` and ``view``).
 The tree holds a user's group by its name and nothing of the group or
-the view.  Up to 0.8.1 the parser read neither and gave no row for
+the view.  Up to 0.8.2 the parser read neither and gave no row for
 either, so a job from VyOS left them out with nothing said.  Now each
 node of ``service snmp v3`` no reader takes is a row of its path, never
 its name or a value under it.

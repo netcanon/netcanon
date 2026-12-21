@@ -32,7 +32,7 @@ IPv4 Distributed Anycast Gateway.
   says `state enabled`; one that does not is a `disabled:` row, and so
   is not applied.  A profile the text does not define is a row.  Not
   established: whether NX-OS gives a profile's `description` line to
-  the interfaces that inherit it; it is taken as theirs.  Up to 0.8.1
+  the interfaces that inherit it; it is taken as theirs.  Up to 0.8.2
   no profile was read: a port that took its mode and its VLANs from
   one had neither in the output.
 - `hostname`, or `switchname`, which NX-OS takes for the same setting
@@ -57,7 +57,7 @@ IPv4 Distributed Anycast Gateway.
   `tunnel mode ipip decapsulate-any` -- is a row of the sections not
   translated, which names the statement and the tunnels and no value.
   Onto NX-OS an end that is an IPv6 address is a `! review:` line in
-  the stanza, and the job is `partial`.  ⚠️ Up to 0.8.1 neither end
+  the stanza, and the job is `partial`.  ⚠️ Up to 0.8.2 neither end
   was read or written: a tunnel came out with no ends on every
   target, NX-OS included, in jobs that said `completed`, and
   `decapsulate-any` was read as a plain `ipip`.  Translate such a
@@ -69,14 +69,14 @@ IPv4 Distributed Anycast Gateway.
   Onto NX-OS a tunnel the tree holds as neither GRE nor IP-in-IP --
   of no kind, IPsec, VXLAN or EoIP -- is written with no mode line,
   which the switch takes for GRE, under a `! review:` line that says
-  so, and the job is `partial` (up to 0.8.1 nothing said it).
-  ⚠️ Up to 0.8.1 a tunnel with no mode line had no kind, and
+  so, and the job is `partial` (up to 0.8.2 nothing said it).
+  ⚠️ Up to 0.8.2 a tunnel with no mode line had no kind, and
   `tunnel mode ipv6ip` (IPv6 over IPv4) was read as `ipip`; it is a
   row now.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
   list, trunk native VLAN, port-channel (`channel-group <N> [force]
   [mode <m>]`) membership: a line with no mode is `on` (static), as
-  NX-OS has it by default.  ⚠️ Up to 0.8.1 a member line with no mode,
+  NX-OS has it by default.  ⚠️ Up to 0.8.2 a member line with no mode,
   or with `force`, was read as nothing: the port left its
   port-channel, in a job that said `completed`
 - VLANs — ID, name, tagged/untagged port lists (VLAN-centric
@@ -107,7 +107,7 @@ translatable with caveats:
   roles, the line is in the user's place, since written the user would
   have the role's access.  A user of no group from another platform is
   written in no role, under a `review:` line, since it then has the
-  role NX-OS gives such a user.  Up to 0.8.1 a user's group was written by
+  role NX-OS gives such a user.  Up to 0.8.2 a user's group was written by
   its name alone, and a group named `network-admin` on another
   platform gave the user that role on NX-OS.
 - SNMP v2c community + v3 USM (community, location, contact,
@@ -130,12 +130,12 @@ translatable with caveats:
   informs version 2c <community>` (a trap host `traps version 2c`);
   an `informs version 3` line is a row, since an SNMPv3 inform is sent
   as a user of the receiver's engine, which the tree does not hold.
-  Up to 0.8.1 an informs line was read as a trap host.  Up to 0.8.1 every
+  Up to 0.8.2 an informs line was read as a trap host.  Up to 0.8.2 every
   host was written with the tree's first community.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
-  (`... version 3 ...`) was read as a v2c host, and in 0.8.0 and
-  0.8.1 it was a row.  It is now read as a host sent SNMPv3
+  (`... version 3 ...`) was read as a v2c host, and from 0.8.0 to
+  0.8.2 it was a row.  It is now read as a host sent SNMPv3
   notifications as its user, at its level (`traps version 3 priv <user>`), and
   written as one only beside a user of that name in the output:
   a host whose user is absent, or refused with its keys, is a
@@ -149,7 +149,7 @@ translatable with caveats:
   the host's `traps` line is not read either, and is a row; so is a
   host line that names a UDP port other than 162 (`udp-port <n>`).
   The tree holds no host's VRF or port, and every output writes a
-  host in the global table, to port 162: up to 0.8.1 such a host
+  host in the global table, to port 162: up to 0.8.2 such a host
   was written there.
 - Local users — named NX-OS `role` (network-admin / network-operator
   / custom) + hashed password, form-preserving
@@ -165,7 +165,7 @@ translatable with caveats:
   nothing named.  A VTEP the source states by its address (AOS-CX
   `source ip`, VyOS `source-address`) is written as the interface
   that holds that address, and where no one interface holds it, the
-  review line names the address.  ⚠️ Up to 0.8.1 the address itself
+  review line names the address.  ⚠️ Up to 0.8.2 the address itself
   was written there (`source-interface 10.255.0.1`)
 
 > **Management-plane caveat.**  When NX-OS is the **target**, the codec
@@ -224,7 +224,7 @@ well as where a group needs it (a group above 255).  So a
 same-vendor round trip keeps a group's addresses, priority,
 preemption, key and version; nothing states version 1, which is
 the default (Cisco's HSRP guides: "Version 1 is the default version
-of HSRP").  Up to 0.8.1 a version 2 that no group needed was not
+of HSRP").  Up to 0.8.2 a version 2 that no group needed was not
 kept, and a row said so.
 
 ### IPv4 Distributed Anycast Gateway
@@ -290,7 +290,7 @@ identical IPv6-anycast deferral).
   another kind of interface (a port-channel, a loopback, a
   sub-interface), past the tenth, or beside a static address is not
   written, and a review line in the stanza says so, which holds the
-  job.  ⚠️ Up to 0.8.1 the codec wrote no client and the parser did
+  job.  ⚠️ Up to 0.8.2 the codec wrote no client and the parser did
   not read the line: an interface that took its address by DHCP came
   out with none.
 - **`/interfaces/interface/dhcp-client-v6`** — the codec writes no
@@ -336,7 +336,7 @@ identical IPv6-anycast deferral).
   its list of peers (`ingress-replication protocol static`), or
   `ingress-replication protocol bgp`.  Where an NX-OS source states no
   way for a VNI, none is written.
-  ⚠️ Up to 0.8.1 the last was written as a bare `member vni <n>`, which
+  ⚠️ Up to 0.8.2 the last was written as a bare `member vni <n>`, which
   does not ask for BGP replication, and a group stated for every VNI
   (`global mcast-group <group> L2`) was not read; it is the group of
   each member VNI that states neither a group nor a replication of its
@@ -386,7 +386,7 @@ identical IPv6-anycast deferral).
   9.3(7), the other SHA-2 sizes are first listed in the 10.3(x) guide,
   and `aes-256` in 10.5(2): an older Nexus refuses such a line.  NX-OS
   has no AES-192 and no 3DES, so a user of either is a `review:` line
-  in place of the user and the job is `partial`.  Up to 0.8.1 a SHA-2
+  in place of the user and the job is `partial`.  Up to 0.8.2 a SHA-2
   was written as one token (`auth sha256`) and AES-192 and 3DES as
   keywords NX-OS does not take, and a hyphenated SHA-2 line was not
   read, so its user was lost.  MD5, SHA-1 and SHA-224 give a key
@@ -405,7 +405,7 @@ identical IPv6-anycast deferral).
   release for the same change).  Such a user is read with its key and
   no privacy protocol, written back as it stands onto NX-OS, and onto
   every other platform is a comment line with `review:` in place of
-  the user, and the job is `partial`.  Up to 0.8.1 it was written onto
+  the user, and the job is `partial`.  Up to 0.8.2 it was written onto
   most platforms with no privacy at all, its key dropped, and onto
   Dell OS10 with AES, in jobs that said `completed`.
 - **`/system/raw-sections/vdc`** and **`…/features`** — N7K VDC
@@ -620,7 +620,7 @@ translate it again from `show running-config` as the switch prints it.
   source's sub-interface of two tags (IOS-XE `second-dot1q`, EOS
   `inner`, Junos `vlan-tags`) is left out under a `! interface <name>
   (inner tag <n>) -- review:` line, which holds the job `partial`;
-  its neighbours of one tag are written.  ⚠️ Up to 0.8.1 it was
+  its neighbours of one tag are written.  ⚠️ Up to 0.8.2 it was
   written with its outer tag alone, which gives its address to that
   VLAN's single-tagged frames, and only the validation report's
   "inner tag dropped" said anything.  Translate such a config again.
@@ -633,7 +633,7 @@ translate it again from `show running-config` as the switch prints it.
   from another vendor a unit numbered above that goes where its port
   goes named by its tag (IOS-XE `GigabitEthernet0/0/1.4095` with
   `encapsulation dot1Q 11` is unit 11 of the port), and one with no
-  tag is listed in the job, which is `partial`.  ⚠️ Up to 0.8.1 such
+  tag is listed in the job, which is `partial`.  ⚠️ Up to 0.8.2 such
   a unit was written with its own number, which NX-OS does not take.
 - **A host's active-backup bond has no form on NX-OS.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
@@ -702,7 +702,7 @@ translate it again from `show running-config` as the switch prints it.
   an access port where it states an access VLAN.  It keeps its trunk
   lines, is given nothing from the default (no list, no native VLAN),
   and its lines are written back under it when NX-OS is the target.
-  Up to 0.8.1 the parser read such a port as a trunk where the trunk
+  Up to 0.8.2 the parser read such a port as a trunk where the trunk
   line came before any access line, and it was written as a trunk on
   every target.  The stanza of an interface met twice that states
   trunk lines and no mode is a record of that trunk where the mode
@@ -710,14 +710,14 @@ translate it again from `show running-config` as the switch prints it.
   an `add` or a `remove` on its first allowed line is read from
   nothing, not from every VLAN (a known limitation).  A trunk keeps a
   `switchport access vlan` line the same way, without acting on it,
-  and the line is written back under the trunk (up to 0.8.1 the
+  and the line is written back under the trunk (up to 0.8.2 the
   renderer wrote none).  A port
   that says
   `switchport mode trunk` and takes its list from `inherit
   port-profile`, which is not read, is a trunk of every VLAN; so is a
   port-channel member that states the mode and no list where its
   port-channel states no mode.  A member of a port-channel that
-  states its mode carries the port-channel's list (up to 0.8.1 it was
+  states its mode carries the port-channel's list (up to 0.8.2 it was
   a trunk of every VLAN).  The vendors' own sentences are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunk-that-states-no-allowed-list-platform-by-platform).
 - **A trunk's native VLAN, and whether its allowed list names it.**

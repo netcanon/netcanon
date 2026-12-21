@@ -2,7 +2,7 @@
 
 IOS-XE, NX-OS, EOS and OS10 write such a host ``snmp-server host
 <address> [traps] version 3 {noauth | auth | priv} <user>``: the user
-stands where a v2c host's community goes.  Up to 0.8.1 the four parsers
+stands where a v2c host's community goes.  Up to 0.8.2 the four parsers
 read no such line (it was a row), and before that read it as a v2c host
 sent the tree's first community.  The tree now holds the user and the
 level (``CanonicalSNMPTrapHost.v3_user``, ``security_level``), and the

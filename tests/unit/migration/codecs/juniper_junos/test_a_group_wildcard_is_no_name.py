@@ -1,7 +1,7 @@
 """A configuration group's wildcard is given to the names it matches.
 
 ``set groups G interfaces <ge-*> mtu 9000`` gives an MTU to every
-interface the config states whose name matches ``ge-*``.  Up to 0.8.1
+interface the config states whose name matches ``ge-*``.  Up to 0.8.2
 the parser read ``<ge-*>`` as a name: an interface called ``<ge-*>``,
 written onto every target, and what the group gave went to no port.
 

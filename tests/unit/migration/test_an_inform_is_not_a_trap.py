@@ -5,7 +5,7 @@ which the device sends once and nothing acknowledges, or informs, which
 the host acknowledges and the device sends again until it does (Cisco:
 ``[traps | informs]``, "If no keyword is specified, traps are sent";
 AOS-CX ``{trap | inform}``; AOS-S ``[inform ...]`` after the community).
-Up to 0.8.1 the tree held no kind, eight parsers read an inform host as
+Up to 0.8.2 the tree held no kind, eight parsers read an inform host as
 a trap host, and every target wrote it as one, in jobs that said
 nothing.  Then each of them left an inform out, in a row.  Now the tree
 holds the kind (``CanonicalSNMPTrapHost.notification``): a v1/v2c host

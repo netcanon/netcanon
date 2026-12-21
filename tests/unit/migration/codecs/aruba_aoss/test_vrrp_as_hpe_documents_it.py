@@ -10,7 +10,7 @@ seconds; has ``preempt-mode`` "Enabled by default"; and runs it with
 ``enable``, "only after configuring the first virtual IP address".  It
 has no VRRP authentication.
 
-Up to 0.8.1 the renderer wrote the first address of a group alone,
+Up to 0.8.2 the renderer wrote the first address of a group alone,
 ``preempt`` for ``preempt-mode``, an ``authentication mode
 plaintext-password`` line and no interval, and the parser took a group
 with no ``preempt`` line for one that does not preempt; the codec's own
@@ -218,7 +218,7 @@ class TestTheParser:
     @pytest.mark.parametrize("line, on", [
         ("backup", True),  # no word of preemption: the switch's default
         ("preempt-mode", True), ("no preempt-mode", False),
-        # What this codec wrote up to 0.8.1.
+        # What this codec wrote up to 0.8.2.
         ("preempt", True), ("no preempt", False),
     ])
     def test_preemption(self, line: str, on: bool) -> None:

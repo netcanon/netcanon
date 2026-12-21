@@ -53,7 +53,7 @@ mis-parse it into a plausible-looking wrong answer.
   distance, and onto each other target in its own form (`Null0` on
   IOS-XE, NX-OS, EOS and IOS XR, `blackhole` on AOS-S, VyOS and
   RouterOS, `nullroute` on AOS-CX, `set blackhole enable` on
-  FortiOS, `discard` on Junos).  ⚠️ Up to 0.8.1 a route to `Null0`
+  FortiOS, `discard` on Junos).  ⚠️ Up to 0.8.2 a route to `Null0`
   from another vendor was written `ip route <destination> Null0`, a
   form no OS10 guide gives, in a job that said `completed`.  A route
   out of an interface is written as Dell types it (OS10 User Guide,
@@ -61,9 +61,9 @@ mis-parse it into a plausible-looking wrong answer.
   `interface` and the interface's type and number apart
   (`<address> interface vlan 12`), then the distance.  It is read in
   that form, joined (`interface vlan12`) and in the form this codec
-  wrote up to 0.8.1 (`vlan12 <address>`, no keyword); a next hop the
+  wrote up to 0.8.2 (`vlan12 <address>`, no keyword); a next hop the
   parser does not read is left out and counted in a row.  ⚠️ Up to
-  0.8.1 the parser kept the keyword in the interface's name and took
+  0.8.2 the parser kept the keyword in the interface's name and took
   the type's number for the distance (`interface vlan 12` was a route
   out of `interface vlan` at distance 12).  Dell's examples route out
   of VLAN and Ethernet interfaces; a route out of a loopback is
@@ -123,18 +123,18 @@ translatable with caveats:
   <name>`) or a UDP port other than 162 (`udp-port <n>`) is not
   read, and a row says so: the tree holds no host's VRF or port,
   and every output writes a host in the global table, to port 162;
-  up to 0.8.1 such a line was read as a host there.  A host sent
+  up to 0.8.2 such a line was read as a host there.  A host sent
   v1/v2c informs (`informs`, which the host acknowledges and the
   switch sends again until it does) is read as one, and written
   `snmp-server host <address> informs version 2c <community>` (a
   trap host `traps version 2c`); an `informs version 3` line is a
   row, since an SNMPv3 inform is sent as a user of the receiver's
-  engine, which the tree does not hold.  Up to 0.8.1 an informs line
-  was read as a trap host.  Up to 0.8.1
+  engine, which the tree does not hold.  Up to 0.8.2 an informs line
+  was read as a trap host.  Up to 0.8.2
   every host was written with the tree's first community.  Up to 0.7.7 such a host was
   written `public` under a review line, and a `traps version 3 ...
   <user>` host was read as a v2c host -- from OS10 to OS10 it came
-  back as `traps version 2c public`; in 0.8.0 and 0.8.1 it was a
+  back as `traps version 2c public`; from 0.8.0 to 0.8.2 it was a
   row.  It is now read as a host sent SNMPv3 notifications as its
   user, at its level, and written `traps version 3 <level> <user>`
   only beside a user of that name in the output: a host whose user
@@ -145,11 +145,11 @@ translatable with caveats:
   every object (a view defined only by `iso` or `1`, or by `1.0`,
   `1.1`, `1.2` and `1.3` together, included) or a
   view the config does not define, or whose own line names an ACL
-  (`access <acl>`, which up to 0.8.1 was dropped), is left out with
+  (`access <acl>`, which up to 0.8.2 was dropped), is left out with
   every host sent notifications as it, and a row counts them and names
   neither: the tree holds a user's group by its name only, and written
   without its restriction the user would read more objects, or be in a
-  group the output does not declare.  Up to 0.8.1 such a user was
+  group the output does not declare.  Up to 0.8.2 such a user was
   written onto every target that writes one, in jobs that said
   `completed`.  A user whose group names no view, or whose group the
   config does not state, is kept.
@@ -172,7 +172,7 @@ translatable with caveats:
   platform's default view, which the tree does not hold: it is written
   into its group under a `review:` line, and the job is `partial`,
   between two configs of this platform as well.
-  Up to 0.8.1 every kept user was written into a group the output did
+  Up to 0.8.2 every kept user was written into a group the output did
   not declare.
   The committed inputs that have a v3 user give its group the
   internet subtree (`1.3.6.1`), which leaves out the IEEE MIBs, and
@@ -206,14 +206,14 @@ This matters in both directions:
 - **IPv6 virtual addresses.**  OS10 states them in a separate
   `vrrp-ipv6-group`, which the renderer does not write: a group's IPv6
   virtual addresses are not written, and a `! review:` line in the
-  group says so, which holds the job `partial`.  ⚠️ Up to 0.8.1
+  group says so, which holds the job `partial`.  ⚠️ Up to 0.8.2
   nothing said so.
 - **OS10 as source.** `priority`, `preempt`, `advertise-interval` and
   the virtual addresses are read, and reach any target that models
   VRRP.  An interval in hundredths of a second (`centisecs`) is read
   where it is whole seconds.  A group's `track` line, its key and a
   `vrrp-ipv6-group` are not read, and the job names each in a row.
-  ⚠️ Up to 0.8.1 the first line the codec did not read ended the group:
+  ⚠️ Up to 0.8.2 the first line the codec did not read ended the group:
   what stood after it was not read either, with nothing said, so a group
   whose `track` line came before its `priority` line was written with
   priority 100.  Check the priorities of the groups in jobs run then.
@@ -294,7 +294,7 @@ Not read, and listed among the sections the job did not translate
 * a range or a list where a name goes (`interface
   ethernet1/1/9-1/1/12`), which names no one interface.
 
-⚠️ Up to 0.8.1 every `interface range` stanza was listed and not
+⚠️ Up to 0.8.2 every `interface range` stanza was listed and not
 read: a port named only by one was in no output, nor were its VLANs
 or its LAG, and the job listed the range's header and no port of
 it.  Check trunks
@@ -431,7 +431,7 @@ netadmin priv-lvl 1`.
   wire protocol changes.
 - **`…/advertisement-interval`** — written as `advertise-interval
   <seconds>` from 1 through 255, as Dell's guide gives it; a longer one
-  is not written, under a `! review:` line.  ⚠️ Up to 0.8.1 none was
+  is not written, under a `! review:` line.  ⚠️ Up to 0.8.2 none was
   written, and the routers of a group are to have the same.
 - **`…/virtual-mac`**, **`…/description`** — not modelled in v1; the
   group renders without them and the target applies its defaults.
@@ -441,7 +441,7 @@ netadmin priv-lvl 1`.
   ([Dell KB 000135285](https://www.dell.com/support/kbdoc/en-us/000135285/vrrp-version-2-and-version-3-in-dell-emc-networking-os10-switches)).
   The group is written without it, under a `! review:` line that holds
   the job `partial`; from an OS10 config none is read, and a row of the
-  job says so.  ⚠️ Up to 0.8.1 nothing in the output said so.
+  job says so.  ⚠️ Up to 0.8.2 nothing in the output said so.
 - **`…/virtual-ipv6s`** — OS10 expresses IPv6 VRRP through a separate
   `vrrp-ipv6-group` stanza that v1 does not render, so IPv6 virtual
   addresses are not written, under a `! review:` line in the group
@@ -465,9 +465,9 @@ distributed-anycast-gateway concept at all:
   each is written as the switch names it.  A user of any SHA-2 is a
   `! snmpv3 user <name> -- review:` comment line in place of the user,
   and the job is `partial`: a key derived with another hash matches no
-  manager.  Up to 0.8.1 every SHA-2 was written `sha`.
+  manager.  Up to 0.8.2 every SHA-2 was written `sha`.
 - **`priv-protocol`** — `des` or `aes` (AES-128).  A user of AES-192,
-  AES-256 or 3DES is a comment line the same way; up to 0.8.1
+  AES-256 or 3DES is a comment line the same way; up to 0.8.2
   AES-192/256 were written `aes` and 3DES `des`.
 - **`engine-id`** — OS10 states it on its own `snmp-server engineID
   local` line, so a per-user engine ID has nowhere to go.
@@ -498,7 +498,7 @@ distributed-anycast-gateway concept at all:
   INTERFACE mode, from 10.3.0E), and a routed port that is one is
   written `no switchport`; beside a static address it is not
   written, and a review line in the stanza says so, which holds the
-  job.  Up to 0.8.1 it was neither read nor written, and nothing
+  job.  Up to 0.8.2 it was neither read nor written, and nothing
   said so.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
@@ -811,7 +811,7 @@ written `switchport access vlan 1` with VLAN 1 off the allowed line;
 release 0.7.7 and earlier wrote VLAN 1 ON the allowed line, tagged,
 and no access line: check such trunks migrated then.  A trunk
 stated by an `interface range` of Ethernet ports is each of its
-ports' trunk; up to 0.8.1 the range was not read, and such a trunk
+ports' trunk; up to 0.8.2 the range was not read, and such a trunk
 had no VLANs in any output (see [Port naming](#port-naming)).  The
 vendors' own sentences are in the
 [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).

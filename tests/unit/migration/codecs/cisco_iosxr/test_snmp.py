@@ -1,7 +1,7 @@
 """SNMP on IOS XR: what is read, what is left out and said, and what is
 written.
 
-Up to 0.8.1 the codec neither read nor wrote SNMP: an IOS XR config's
+Up to 0.8.2 the codec neither read nor wrote SNMP: an IOS XR config's
 communities, location, contact and trap hosts were in no output, and an
 IOS XR output had none of the source's.  Now a community (``RO``, the
 default, or ``RW``), the location, the contact and a v1/v2c host whose

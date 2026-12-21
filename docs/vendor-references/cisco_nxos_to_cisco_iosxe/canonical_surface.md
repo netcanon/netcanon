@@ -126,7 +126,7 @@ Where the target matrix has an opinion, the measurement agrees with it:
 * `/interfaces/interface/switchport-mode`, `/access-vlan`,
   `/trunk-allowed-vlans`, `/trunk-native-vlan`, `/voice-vlan`,
   `/vrrp-groups/group` (and every leaf under it) — `unsupported` up to
-  0.8.1; after 0.8.1 the NETCONF codec reads and writes VRRP
+  0.8.2; after 0.8.2 the NETCONF codec reads and writes VRRP
   (`openconfig-if-ip` `address/vrrp/vrrp-group`); an HSRP or CARP group is
   not written, under a `review:` comment, so the NX-OS HSRP groups stay dropped.
 * `/interfaces/interface/config/mtu` and `/interfaces/interface/tunnel-type`

@@ -368,7 +368,7 @@ _AOSCX_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
 # ``redistribute bgp`` under ``protocols ospf`` a setting of OSPF, and
 # ``nat-traversal`` a setting of ``vpn ipsec`` -- each is the parser's
 # row for the node it is in (``unread_node_rows``), or in a node that
-# has one.  Up to 0.8.1 a pattern took the word on a line at any depth,
+# has one.  Up to 0.8.2 a pattern took the word on a line at any depth,
 # so ``qos policy`` was given the row of the top-level ``policy`` node,
 # and ``redistribute bgp`` a row for a BGP the config did not run.  The
 # parser walks the tree, which ends a node at its brace whatever the

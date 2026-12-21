@@ -15,7 +15,7 @@ the same one, on the VLAN interface of the Layer 2 VNI of every VTEP;
 "LISP VXLAN Fabric Configuration Guide", IOS XE 17.9, "Configuring Fabric
 Edge Node": the same, on an interface with a ``lisp mobility`` line.)
 
-Up to 0.8.1 this codec wrote NX-OS's lines, ``fabric forwarding
+Up to 0.8.2 this codec wrote NX-OS's lines, ``fabric forwarding
 anycast-gateway-mac`` and ``fabric forwarding mode anycast-gateway``, and
 did not read ``mac-address``: a Catalyst's gateway was a plain address on
 every target.  The configs here are typed from the guides' form.

@@ -3,7 +3,7 @@
 Arista's AVD writes a tunnel's ends after its mode -- ``tunnel source
 interface <name>`` or ``tunnel source <address>``, then ``tunnel
 destination <address>`` -- and a DHCP client as the interface's ``ip
-address`` line, ``ip address dhcp``.  Up to 0.8.1 the EOS parser read
+address`` line, ``ip address dhcp``.  Up to 0.8.2 the EOS parser read
 none of those lines and said nothing: a tunnel came out with no ends,
 and a DHCP interface with no address, on every target, EOS included, in
 jobs that said ``completed``.  The parser reads them now, any other form
@@ -11,7 +11,7 @@ of a tunnel's end is a row, and the renderer writes them back.  A
 destination that is a host name (IOS-XE takes one) is a review line
 onto EOS.  A ``tunnel mode`` is read by its words: one the tree does
 not hold (more words than the mode, or ``ipv6ip``, IPv6 over IPv4,
-which was read as ``ipip`` up to 0.8.1) leaves the tunnel with no
+which was read as ``ipip`` up to 0.8.2) leaves the tunnel with no
 kind and is a row.  What EOS takes for a tunnel that states no mode
 line is not established, and such a tunnel keeps no kind.
 

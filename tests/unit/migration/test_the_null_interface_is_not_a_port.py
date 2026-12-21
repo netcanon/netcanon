@@ -263,7 +263,7 @@ class TestWithDevicesDeclared:
 
 @pytest.fixture
 def _read_as_an_interface(monkeypatch: pytest.MonkeyPatch) -> None:
-    """What every parser of the five did up to 0.8.1."""
+    """What every parser of the five did up to 0.8.2."""
     monkeypatch.setattr(_helpers, "names_the_null_interface", lambda header: False)
 
 

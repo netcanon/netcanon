@@ -324,7 +324,7 @@ def _render_bgp_rd(instances: list[CanonicalRoutingInstance]) -> list[str]:
     Where no RD names an AS number the block's AS is
     :data:`_FALLBACK_BGP_ASN`, a number the source never stated, and a
     review line ahead of the block says it is a placeholder.  Up to
-    0.8.1 nothing said so, and the job was ``completed``, from IOS XR
+    0.8.2 nothing said so, and the job was ``completed``, from IOS XR
     onto IOS XR as well.
     """
     with_rd = [ri for ri in instances if ri.route_distinguisher]
@@ -537,7 +537,7 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
     if ip_mtu is not None:
         block.append(f" ipv4 mtu {ip_mtu}")
     # A link-local address is said to be one on IOS XR, and has no prefix
-    # length (Cisco's ASR 9000 command reference).  Up to 0.8.1 it was
+    # length (Cisco's ASR 9000 command reference).  Up to 0.8.2 it was
     # written as a global one.
     for addr in iface.ipv6_addresses:
         block.append(
@@ -577,7 +577,7 @@ def _tunnel_lines(iface, source_vendor: str) -> tuple[list[str], list[str]]:
     (IP-in-IP, IPsec, EoIP, VXLAN), and an end that is not an IPv4
     address (an IPv6 address, a host name IOS-XE takes), have no form
     this codec writes: the tunnel is written without it, under a review
-    line that says so.  Up to 0.8.1 no line of them was written, and the
+    line that says so.  Up to 0.8.2 no line of them was written, and the
     matrix listed the ends unsupported and the mode lossy.  What IOS XR
     makes of a tunnel with no mode line is not established, so a tunnel
     the tree holds no kind for is written with none under a review line

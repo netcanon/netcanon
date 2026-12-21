@@ -16,7 +16,7 @@ SVI of the inner tag, and a VLAN no port carried.  Now it is typed as
 its port, ``dot1q_vlan`` the outer tag and ``dot1q_inner_vlan`` its
 own, on the PORT -- the tree every parser that reads such a unit makes
 of it -- and the renderer writes it back on the device of its port and
-outer tag, which says ``802.1q``.  Up to 0.8.1 the renderer wrote a
+outer tag, which says ``802.1q``.  Up to 0.8.2 the renderer wrote a
 unit of two tags as a device of its outer tag alone; after that it
 left it out under a review comment.
 

@@ -673,7 +673,7 @@ def test_render_l2_and_lag_grammar(codec: ArubaAOSCXCodec) -> None:
     "/vxlan-vnis/vni",
     # A VRF's `rd` and `route-target ... evpn` lines and the L3 VNI
     # (`vni N` / `routing` / `vrf <name>`) are read and written; up to
-    # 0.8.1 they were declared unsupported and read by nothing.
+    # 0.8.2 they were declared unsupported and read by nothing.
     "/routing-instances/instance/route-distinguisher",
     "/routing-instances/instance/rt-imports",
     "/routing-instances/instance/rt-exports",

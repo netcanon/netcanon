@@ -330,7 +330,7 @@ names. What drops around them, all declared by the target matrix:
 - `routing_instances` of an EOS MAC-VRF (`router bgp` / `vlan N`): its RD and
   route-targets are left out under a comment line, and `instance_type`
   (`mac-vrf` → `vrf`) drifts.  An L3 VRF's RD, route-targets and L3 VNI are
-  written and round-trip; up to 0.8.1 all of them drifted to empty.
+  written and round-trip; up to 0.8.2 all of them drifted to empty.
 
 None of those are keys in the expectation YAML, but they are the reason the
 `routing_instances` and `vxlan_vnis` parents show as drifted while the keys that

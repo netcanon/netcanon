@@ -3,7 +3,7 @@ OPNsense SNMP render coverage.
 
 OPNsense's SNMP service is the plugin ``os-net-snmp``, whose settings
 are ``<OPNsense><netsnmp><general>``: an ``<enabled>``, one read
-community, a location and a contact.  Up to 0.8.1 the codec wrote
+community, a location and a contact.  Up to 0.8.2 the codec wrote
 ``<snmpd>``, the element of the ``os-snmp`` plugin OPNsense removed in
 19.1 ("os-snmp removed, please use os-net-snmp instead", the release
 notes of 19.1.r1), so nothing on a firewall of the last seven years

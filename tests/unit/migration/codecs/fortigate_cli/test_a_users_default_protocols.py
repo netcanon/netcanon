@@ -4,7 +4,7 @@ FortiOS ``show`` leaves out a setting at its default, and the defaults of
 a ``config system snmp user`` entry are ``auth-proto sha`` and
 ``priv-proto aes`` (AES-128), at ``security-level no-auth-no-priv``
 (Fortinet, FortiOS CLI reference, ``config system snmp user``).  Up to
-0.8.1 the parser took a user's protocols only from the lines that print
+0.8.2 the parser took a user's protocols only from the lines that print
 them, so an ``auth-priv`` user of SHA and AES, as the device prints it,
 was read with neither, and every target wrote it as a user with no
 authentication and no privacy, its keys dropped.
@@ -110,7 +110,7 @@ def _public_codecs() -> list[str]:
 def test_no_target_writes_the_user_with_no_authentication(target: str) -> None:
     """A FortiOS key is encrypted under the source device, so another
     vendor refuses the user in a review line, and FortiOS writes it at
-    its own level.  Up to 0.8.1 FortiOS wrote it at ``no-auth-no-priv``:
+    its own level.  Up to 0.8.2 FortiOS wrote it at ``no-auth-no-priv``:
     a user in force with no authentication.  Read back with the
     target's parser, and a bare Cisco ``snmp-server user <name>`` line
     as text (the NX-OS parser reads no such line)."""
@@ -135,7 +135,7 @@ def test_fortios_writes_the_users_level_and_protocols() -> None:
 def test_the_users_hosts_are_written_at_its_level() -> None:
     """The user's ``notify-hosts`` are read at its level, ``priv``; with
     the user read at that level too they are written beside it, not as
-    comment lines (up to 0.8.1 a FortiOS-to-FortiOS job wrote the user
+    comment lines (up to 0.8.2 a FortiOS-to-FortiOS job wrote the user
     at ``no-auth-no-priv`` and its hosts as review lines)."""
     codec = get_codec("fortigate_cli")
     text = _text("security-level auth-priv", AUTH_KEY, PRIV_KEY, f"notify-hosts {HOST}")

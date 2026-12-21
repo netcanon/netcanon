@@ -278,7 +278,7 @@ class TestTheChecksSeeTheDefect:
     def test_without_the_fill_the_backup_comes_first_on_junos(
         self, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        # What every job did up to 0.8.1: "not stated" was written as
+        # What every job did up to 0.8.2: "not stated" was written as
         # the target's default, 5 on Junos, beside the floating 3.
         monkeypatch.setattr(base, "fill_unstated_distances", lambda tree, codec_name: None)
         job = run_plan_with_checked_names(

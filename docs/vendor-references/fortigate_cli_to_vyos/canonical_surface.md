@@ -291,7 +291,7 @@ Declaration coverage is thin on both ends: `fortigate_cli` declares
 `/routing/static-route/interface` SUPPORTED, and `vyos` declares no path for the
 route interface at any level while dropping it. That is a target
 under-declaration of the same shape as the trap-host gap the codec had up to
-0.8.1 (below).
+0.8.2 (below).
 
 Recorded `unsupported`: half the records vanish outright with no target grammar
 to land in (#436). Re-author discard routes as VyOS `blackhole` next-hops by
@@ -320,7 +320,7 @@ declare `/snmp/trap-host` supported, and `snmp.trap_hosts` is `good`. A FortiOS
 host belongs to the community it is listed under, and that is not carried: the
 tree holds one community for every host, so with two communities a host of the
 second is sent the first. A host VyOS cannot take — a name, or no community to
-send — is a `/* review */` comment. Up to 0.8.1 the 3 hosts became zero, the
+send — is a `/* review */` comment. Up to 0.8.2 the 3 hosts became zero, the
 render wrote no trap target at all, and `vyos` declared no path for it.
 
 **v3 users survive, their algorithms degrade.** Both users on

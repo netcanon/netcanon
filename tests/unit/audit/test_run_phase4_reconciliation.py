@@ -1160,7 +1160,7 @@ _EXPECT_IPV4 = {
 def test_anycast_only_drift_to_unsupported_target_is_expected_unsupported() -> None:
     """A gateway with no address of its own (ip='' +
     virtual_gateway_address set; the EOS parser made one of ``ip address
-    virtual`` up to 0.8.1) dropped by
+    virtual`` up to 0.8.2) dropped by
     a target declaring anycast unsupported (opnsense) → reclassified
     EXPECTED_UNSUPPORTED, not CODEC_BUG."""
     cell = _anycast_cell(

@@ -17,7 +17,7 @@ user's protocols allow (``auth`` needs an authentication protocol,
 ``priv`` a privacy protocol as well), and at an IPv4 address, the form
 this codec writes and its parser reads.  Any other host is a comment
 line with ``review:`` naming the host and the user, and the job is
-``partial``.  Up to 0.8.1 every such host was that comment.
+``partial``.  Up to 0.8.2 every such host was that comment.
 """
 
 from __future__ import annotations

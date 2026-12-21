@@ -4,7 +4,7 @@ FortiOS states every one of them there (Fortinet, "IPv6 quick start":
 ``config system interface / edit port1 / config ipv6 / set ip6-address
 .../64 / end``; the CLI reference, ``config system interface``, lists
 ``ip6-address``, ``ip6-mode``, ``autoconf`` and ``config ip6-extra-addr``
-under ``config ipv6`` and none of them beside ``set ip``).  Up to 0.8.1
+under ``config ipv6`` and none of them beside ``set ip``).  Up to 0.8.2
 the renderer wrote the address and the mode in the edit itself, wrote
 one address where the source has several, and read every address back as
 global.
@@ -268,7 +268,7 @@ def test_no_client_is_read_from_another_setting(line: str) -> None:
 
 
 def test_the_form_this_codec_wrote_before_is_read() -> None:
-    """An output of 0.8.1 or earlier has the two settings in the edit."""
+    """An output of 0.8.2 or earlier has the two settings in the edit."""
     iface = _CODEC.parse(
         "config system interface\n"
         '    edit "port1"\n'

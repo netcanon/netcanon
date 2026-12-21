@@ -6,7 +6,7 @@ address autoconf``, an address made from a router's advertisements.  The
 tree holds one of them in ``dhcp_client_v6``, by a word every codec
 shares: ``dhcp6`` and ``slaac``.
 
-Up to 0.8.1 the parser wrote ``dhcpv6`` there, which no other codec
+Up to 0.8.2 the parser wrote ``dhcpv6`` there, which no other codec
 knows, so the client was in no output but VyOS's own; it did not read
 ``ipv6 address autoconf``; and the renderer wrote ``address dhcpv6`` for
 whatever word was there, a prefix taken from another interface included.

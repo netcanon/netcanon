@@ -25,7 +25,7 @@ tag is on its list, and the user's group has a notify view at its
 level or below.  A ``type inform`` entry, a port other than 162, a
 routing instance, a notify filter, a host its group may send nothing:
 none of it is held by the tree, and such a host stays a row of the
-parse, as every one of these statements was up to 0.8.1.  A notify
+parse, as every one of these statements was up to 0.8.2.  A notify
 view, and the access entry that names it, are rows too, unless the
 view is every notification (``oid .1 include`` and nothing else) and
 a host read here is sent it -- which is what a host in the tree is

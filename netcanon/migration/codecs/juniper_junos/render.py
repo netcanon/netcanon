@@ -975,14 +975,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # reference says it is "usually the name of a logical
             # interface configured on the loopback interface", and
             # every Juniper EVPN-VXLAN example names ``lo0.0``.  Up to
-            # 0.8.1 the device (``lo0``) was written.
+            # 0.8.2 the device (``lo0``) was written.
             out.append(
                 "set switch-options vtep-source-interface "
                 f"{logical_unit(src_iface)}"
             )
         else:
             # A source no record names is not invented, and the line
-            # says so where it would go (up to 0.8.1 nothing did).
+            # says so where it would go (up to 0.8.2 nothing did).
             out.append(no_vtep_source(
                 "", "set switch-options vtep-source-interface",
                 vtep_source_address_of(tree.vxlan_vnis), comment="#",
@@ -1369,7 +1369,7 @@ def _instances(
     A VRF no record declares -- a part of a config has the interface
     and not the definition -- would have no line of its own, and the
     interface would be in the global table with its addresses.  Up
-    to 0.8.1 it was, and nothing said so.
+    to 0.8.2 it was, and nothing said so.
 
     A static route's VRF is counted as an interface's is, but for a
     config of Junos: there the route's line names the instance
@@ -1403,7 +1403,7 @@ def _instance_type(ri: CanonicalRoutingInstance, as_the_source: bool) -> str:
     route-distinguisher, vrf-import, and vrf-export statements"
     (instance-type statement).  So a VRF with no route
     distinguisher, no route target and no VNI of its own is a
-    ``virtual-router``.  Up to 0.8.1 it was written ``vrf``, which
+    ``virtual-router``.  Up to 0.8.2 it was written ``vrf``, which
     the page says a device does not take without them.
 
     A config of Junos (*as_the_source*) keeps the type it states.
@@ -1450,7 +1450,7 @@ def _vrf_target_lines(ri: CanonicalRoutingInstance) -> list[str]:
     The statement has one community for both directions, or one for
     each (``import``, ``export``), where ``vrf-import`` takes a list of
     policies; a second line of a kind takes the place of the first.
-    Up to 0.8.1 one was written for each target of a VRF that has
+    Up to 0.8.2 one was written for each target of a VRF that has
     several, and the device kept the last.  One is written now: a target
     the VRF both imports and exports, else its first; the others are
     said in a review line.  Policies are not made up for them.
@@ -1520,7 +1520,7 @@ def _static_route_lines(routes: list[CanonicalStaticRoute]) -> list[str]:
     that discards beside a next hop of its destination is not written,
     under a comment line; its
     validation path (``/routing/static-route/discard/beside-a-next-hop``)
-    is unsupported and the job says so.  Up to 0.8.1 no route that
+    is unsupported and the job says so.  Up to 0.8.2 no route that
     discards was written.
     """
     primary: dict[tuple[str, str], int] = {}
@@ -2616,7 +2616,7 @@ def _ipv6_client_lines(device: str, unit: int, iface) -> list[str]:
 
     Juniper's "dhcpv6-client" page calls three statements of the block
     mandatory: ``client-type``, ``client-ia-type`` and
-    ``client-identifier``.  Up to 0.8.1 the block was written with none
+    ``client-identifier``.  Up to 0.8.2 the block was written with none
     of them, and an interface that takes its address from a router's
     advertisements had no line at all.  The
     identity association asked for is that of an address (``ia-na``),
@@ -2656,7 +2656,7 @@ def _tunnel_end_lines(device: str, unit: int, iface) -> list[str]:
     device's, so a tunnel written under another name has its ends in a
     review line.  A source that is an interface, and a destination that
     is a host name, have no form the page shows, and are a review line
-    each.  Up to 0.8.1 neither end was written, and the matrix listed
+    each.  Up to 0.8.2 neither end was written, and the matrix listed
     the three paths unsupported.
     """
     source = iface.tunnel_source_address
@@ -2790,7 +2790,7 @@ def _v3_trap_host_lines(
     output writes its user, in a group: Junos sends a user's
     notifications only where its group's VACM access names a notify
     view (Juniper, "SNMPv3 Traps"), and the group is what that access
-    is written for.  Up to 0.8.1 every such host was a comment line.
+    is written for.  Up to 0.8.2 every such host was a comment line.
     A host whose user is not written, or has no group, is a comment
     line still, which says why.
 
@@ -2867,7 +2867,7 @@ def _address_line(unit: str, family: str, addr: Any) -> str:
     A gateway that IS the address has no word on the line: Juniper's
     guide to a virtual gateway says that the unit's address and the
     gateway's must be different, and its anycast gateway is the unit's
-    ``mac`` (:func:`_gateway_mac_lines`).  Up to 0.8.1 such an address
+    ``mac`` (:func:`_gateway_mac_lines`).  Up to 0.8.2 such an address
     was written ``address X/M virtual-gateway-address X``.
     """
     line = f"{unit} family {family} address {addr.ip}/{addr.prefix_length}"
@@ -3080,7 +3080,7 @@ _SNMPV3_AUTH = {
 #: (deprecated in 24.2), ``privacy-3des``, ``privacy-aes128`` and, from
 #: 24.2R1 and on the platforms Juniper lists for it, ``privacy-aes256``
 #: (the same modules).  Neither module has an AES-192.  The parser still
-#: reads ``privacy-aes192``, which releases up to 0.8.1 wrote.
+#: reads ``privacy-aes192``, which releases up to 0.8.2 wrote.
 _SNMPV3_PRIV = {
     "des": "privacy-des",
     "3des": "privacy-3des",

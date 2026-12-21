@@ -1505,7 +1505,7 @@ class TestVRRPGroups:
         """An object that tracks something other than an interface's
         line protocol, or that the config does not define, is not a
         port name: the group is left without it and a row names it.
-        (Up to 0.8.1 its number was written as an interface's name:
+        (Up to 0.8.2 its number was written as an interface's name:
         ``track interface 100`` on Junos.)"""
         codec = CiscoIOSXECLICodec()
         tree = codec.parse(
@@ -1637,13 +1637,13 @@ class TestVRRPGroups:
 
 
 # ---------------------------------------------------------------------------
-# Anycast gateway, in the lines written up to 0.8.1
+# Anycast gateway, in the lines written up to 0.8.2
 # ---------------------------------------------------------------------------
 
 
 class TestAnycastGateway:
     """The NX-OS lines this codec wrote for an anycast gateway up to
-    0.8.1, which are still read.
+    0.8.2, which are still read.
 
     Two surfaces:
       * Top-level ``fabric forwarding anycast-gateway-mac <MAC>``, the

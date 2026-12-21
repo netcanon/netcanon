@@ -45,7 +45,7 @@
 #
 # Authored 2026-08-25 opening the cisco_iosxr expectation mesh (A6 wave 3).
 #
-# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# Re-measured after 0.8.2: cisco_iosxe now reads and writes v1/v2c SNMP
 # (communities, the location, the contact and trap hosts) in Cisco's
 # native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
 # the text above counts SNMP among what the codec does not read or write,
@@ -62,7 +62,7 @@ meta:
     Hostname, domain, NTP, VRF definitions and their interface bindings, the
     static routing table, LAG bundles and their membership and local accounts
     are all dropped by the target's Phase-0.5 render (jumbo MTU was too, up
-    to 0.8.1), so this pair is
+    to 0.8.2), so this pair is
     an interface-plane migration and must be planned as one.
   certainty: medium
   references:
@@ -194,11 +194,11 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      Re-measured after 0.8.2: the cisco_iosxe renderer writes an
       interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
       IOS-XE's own `mtu` counts it, and its parser reads it back; the
       matrix declares `/interfaces/interface/config/mtu` supported.
-      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      Preserved on every cell that states one.  (Up to 0.8.2 the render
       wrote no `<mtu>` at all, and every MTU was lost.)
     references: [iosxr-iosxe-surface]
 
@@ -377,7 +377,7 @@ per_field_expectation:
     note: >
       Preserved on the one committed IOS XR input that states
       communities the parser reads (1 of 12 cells; none drifts).  Up to
-      0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded
+      0.8.2 cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded
       the whole `snmp` object dropped on the target.  Written as a
       `community-config` entry with its `permission` (`ro` or `rw`), its
       access kept.  A community the source answers only from listed
@@ -398,7 +398,7 @@ per_field_expectation:
       several words is read to the end of the line and re-parses
       unchanged on cisco_iosxe.  Written as the `location` leaf of the
       native `snmp-server`, the text held whole as the element's text.
-      Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key
+      Up to 0.8.2 cisco_iosxe (NETCONF) wrote no SNMP, and this key
       recorded the whole `snmp` object dropped on the target.
     references: [iosxr-iosxe-surface]
 
@@ -411,7 +411,7 @@ per_field_expectation:
       words is read to the end of the line and re-parses unchanged on
       cisco_iosxe.  Written as the `contact` leaf of the native
       `snmp-server`, the text held whole as the element's text.  Up to
-      0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded
+      0.8.2 cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded
       the whole `snmp` object dropped on the target.
     references: [iosxr-iosxe-surface]
 
@@ -430,7 +430,7 @@ per_field_expectation:
       `snmp-server host` line only where it states `udp-port 162`:
       Cisco's IOS XR reference gives 161 as the default port, and the
       tree holds no port, so a host line with no port, or another port,
-      is left out and counted in a row.  Up to 0.8.1 cisco_iosxe
+      is left out and counted in a row.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
       A host the source sends v1/v2c informs is a review line on IOS-XE

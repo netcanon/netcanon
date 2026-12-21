@@ -378,7 +378,7 @@ keys (and a third did up to 0.7.7), recorded here so the next reader does not re
   VLAN interface and a VLAN of the tag.
 - `interfaces[].dhcp_client` — kept on the **3 records** that have it, across
   3 cells (`houdev` `eth0`, `scottlaird` `eth5`, `kitchen_sink` `eth2`): each
-  is an `add` of `/ip dhcp-client`. Up to 0.8.1 the codec wrote none and they
+  is an `add` of `/ip dhcp-client`. Up to 0.8.2 the codec wrote none and they
   went `True` → `False`.
 - `interfaces[].dhcp_client_v6` — 1 record (`houdev` `eth0`, `dhcpv6` → empty).
   The target declares `/interfaces/interface/dhcp-client-v6` **lossy** with the

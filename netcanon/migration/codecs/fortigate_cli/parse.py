@@ -676,7 +676,7 @@ def _ipv6_setting(edit: _EditBlock, key: str) -> list[str] | None:
     """The words of an interface's IPv6 setting *key*, or ``None``.
 
     FortiOS keeps an interface's IPv6 settings in a ``config ipv6`` table
-    of its edit.  Up to 0.8.1 this codec's renderer wrote two of them in
+    of its edit.  Up to 0.8.2 this codec's renderer wrote two of them in
     the edit itself, so that form is read as well, and first.
     """
     stated = edit.settings.get(key)
@@ -1489,7 +1489,7 @@ def _protocols_by_default(
 
     An entry printed by ``show`` names no ``auth-proto`` where the user
     authenticates with SHA, and no ``priv-proto`` where it encrypts with
-    AES-128 (:data:`_SNMP_USER_DEFAULT_AUTH`).  Up to 0.8.1 the parser
+    AES-128 (:data:`_SNMP_USER_DEFAULT_AUTH`).  Up to 0.8.2 the parser
     read such a user with no protocol, and every target wrote it as a
     user with neither, its keys dropped.  A default is filled in only
     where the user's ``security-level`` uses the protocol and the entry

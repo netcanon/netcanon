@@ -105,7 +105,7 @@ interface: on EOS it is `interface Vlan10`, so the output is as
 before, and the job is `completed` with no name to decide.  Onto
 Junos the same interface is `irb.10`, and onto AOS-CX `interface vlan
 10`.  IOS-XR and VyOS have no name for it: there it is dropped and
-listed, and the job is `partial`.  (Up to 0.8.1 the translator did
+listed, and the job is `partial`.  (Up to 0.8.2 the translator did
 not read the name, and `netcanon demo` listed both under its
 advisories, `could not classify port name 'Vlan10'; left verbatim`.)
 See [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.

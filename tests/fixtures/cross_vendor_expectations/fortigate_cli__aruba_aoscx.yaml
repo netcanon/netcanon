@@ -369,7 +369,7 @@ per_field_expectation:
       community of each populated cell lists its hosts, so the field
       drifts (1 to 0).  A community any host may query crosses as
       an ``snmp-server community`` line (the value is deliberately
-      not quoted here: it is a credential).  Up to 0.8.1 every community crossed, open to every
+      not quoted here: it is a credential).  Up to 0.8.2 every community crossed, open to every
       host.
     references: [fgt-aoscx-surface]
 
@@ -393,7 +393,7 @@ per_field_expectation:
       back with it (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); the
       tree holds no host's port, VRF, version or kind, and the output
       writes v2c traps to the default port in the default VRF.  Up to
-      0.8.1 aruba_aoscx declared `/snmp/trap-host` unsupported and wrote
+      0.8.2 aruba_aoscx declared `/snmp/trap-host` unsupported and wrote
       no host line, so every host was dropped.
     references: [fgt-aoscx-surface]
 

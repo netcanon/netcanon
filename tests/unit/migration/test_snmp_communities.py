@@ -1,6 +1,6 @@
 """A device's SNMP communities reach the output, each with its access.
 
-Up to 0.8.1 the canonical tree held ONE community string.  Every parser
+Up to 0.8.2 the canonical tree held ONE community string.  Every parser
 kept one (the last a line set, or the first), so a device with a
 read-only and a read-write community came out with one of them, and the
 read-write one came out read-only; a community restricted to an ACL or

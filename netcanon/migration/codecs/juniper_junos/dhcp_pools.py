@@ -575,7 +575,7 @@ def render_pools(
         # A group binds at least one interface (a group with none is a
         # commit error), so a pool that names none has no group.  The
         # binding names a logical interface, unit 0 of a device the tree
-        # names (up to 0.8.1 the device was written bare, ``ge-0/0/1``).
+        # names (up to 0.8.2 the device was written bare, ``ge-0/0/1``).
         if pool.interface:
             lines.append(
                 "set system services dhcp-local-server group "

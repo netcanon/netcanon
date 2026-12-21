@@ -25,7 +25,7 @@ Now every line of the block is the group's:
 As a target the codec writes the same block where a group has an IPv6
 virtual address: IOS-XE has IPv6 groups in version 3 alone, whose
 primary address is link-local, and the version is the device's, so
-every VRRP group of such an output is a block.  Up to 0.8.1 the
+every VRRP group of such an output is a block.  Up to 0.8.2 the
 address was written ``vrrp <id> ipv6 <address>``, which no Cisco page
 found has.
 

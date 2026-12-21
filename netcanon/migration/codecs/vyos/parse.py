@@ -82,13 +82,13 @@ vxlanN`` netdevs → :class:`CanonicalVxlan` (one VNI per netdev:
 ``source-address`` is an address, in ``source_address``, and the
 interface whose first address it is goes in ``source_interface``; a
 ``source-interface`` is the device the VXLAN rides on, in
-``source_interface`` alone (up to 0.8.1 both were put in
+``source_interface`` alone (up to 0.8.2 both were put in
 ``source_interface``, and EOS, IOS-XE, NX-OS and Junos wrote an
 address where an interface name goes).  A device that states
 ``disable`` is left out with its VNI and its map, in a left-out row;
 the device's other settings (its own address, its MTU, a
 ``parameters`` node) are named by their words in a row, and a device
-with no VNI and no map in another (up to 0.8.1 all of it was left out
+with no VNI and no map in another (up to 0.8.2 all of it was left out
 with nothing said, and a disabled VNI was written live).
 
 **set-form input**: the parser also accepts VyOS *set-form* text (the
@@ -108,7 +108,7 @@ the remaining ``service`` blocks (SSH, DHCP, DNS), ``system syslog``,
 the VXLAN-to-bridge L2 binding (``interfaces bridge``), ``qos`` --
 each a row that is the node's path (``service ssh``), never a name or
 a value under it.  The lines in no node this parser knows are counted
-in one row that shows none of their text.  Up to 0.8.1 the second
+in one row that shows none of their text.  Up to 0.8.2 the second
 kind was dropped with nothing said.  What a node a reader takes holds
 that the reader does not take (``system login radius``, a setting of
 an ``interfaces ethernet`` node) is not reached by those rows.
@@ -134,7 +134,7 @@ An SNMP agent bound to a VRF (``service snmp vrf <name>``, other than
 no agent's VRF, and every output answers a community or a user, and
 sends a trap, in the global table.  So under such a binding no
 community, SNMPv3 user or trap target is read, and a row counts each;
-the location and contact are.  Up to 0.8.1 the binding was passed
+the location and contact are.  Up to 0.8.2 the binding was passed
 over with nothing said.
 """
 
@@ -281,7 +281,7 @@ _NODE_WORD_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_+-]{0,63}\Z")
 #: ``service snmp v3 view``): the tree holds a user's group by its name
 #: and has no form for the group -- its ``mode``, ``seclevel`` and the
 #: ``view`` it reads -- nor for a view and its OIDs (VyOS documentation,
-#: "SNMP", ``service snmp v3 group`` and ``view``).  Up to 0.8.1 they
+#: "SNMP", ``service snmp v3 group`` and ``view``).  Up to 0.8.2 they
 #: were left out with no row.
 _V3_READ = frozenset({"engineid", "user", "trap-target"})
 
@@ -1840,7 +1840,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # (interfaces / vxlan vxlanN / {vni|group|remote|source-*|port}) ──
         # Every other leaf is a setting the tree has no field for (the
         # device's own address, its MTU, its description): its word is
-        # kept for the device's row.  Up to 0.8.1 such a leaf was left
+        # kept for the device's row.  Up to 0.8.2 such a leaf was left
         # out with nothing said, and a ``disable`` was not read: a VNI
         # the source holds down was written live.
         if (
@@ -2348,7 +2348,7 @@ def _derived_vlan_ids(
 
     VyOS binds such a VNI to a bridge and states no VLAN for it, and
     the tree's field is required: the VNI is given
-    ``((vni - 1) % 4094) + 1`` (VNI 10010 is VLAN 1822).  Up to 0.8.1
+    ``((vni - 1) % 4094) + 1`` (VNI 10010 is VLAN 1822).  Up to 0.8.2
     two VNIs that came to the same id -- VNI 10 and VNI 4104, or a VNI
     whose id is a VLAN the ``vlan-to-vni`` map of a device states --
     were both written on that VLAN onto every target that binds a VNI

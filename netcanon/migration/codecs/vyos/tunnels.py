@@ -8,7 +8,7 @@ for an IP tunnel are ``gre`` and ``ipip``.  A ``gre`` or ``ipip`` tunnel
 is read, with its two ends (``source-address`` and ``remote``), and its
 address, description, MTU, state and VRF as any interface's.
 
-Up to 0.8.1 no tunnel was read: the stanza was a row, and a tunnel
+Up to 0.8.2 no tunnel was read: the stanza was a row, and a tunnel
 reached no target.  What is still not read is said, in one row each:
 
 * a tunnel of another encapsulation, or of none, is left out whole.  A

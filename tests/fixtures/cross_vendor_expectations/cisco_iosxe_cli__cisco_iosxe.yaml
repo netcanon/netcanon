@@ -20,7 +20,7 @@
 # Authored 2026-04-30 as part of Phase 3 cross-mesh audit (one of seven
 # parallel pairs).
 #
-# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# Re-measured after 0.8.2: cisco_iosxe now reads and writes v1/v2c SNMP
 # (communities, the location, the contact and trap hosts) in Cisco's
 # native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
 # the text above counts SNMP among what the codec does not read or write,
@@ -243,10 +243,10 @@ per_field_expectation:
       OpenConfig's sub-interface takes one `<vlan-id>`, and written with
       its outer tag alone such a unit would take that VLAN's
       single-tagged frames, which the source never carried.  Re-measured
-      after 0.8.1, each is left out on purpose under a `review:` comment
+      after 0.8.2, each is left out on purpose under a `review:` comment
       on its port, said in the job's warnings, which hold the job
       `partial` -- as the NX-OS and AOS-CX renderers leave it out.  (Up
-      to 0.8.1 it was written as an interface of its own name with no
+      to 0.8.2 it was written as an interface of its own name with no
       tag.)  Before cutover, build each such unit by hand on a platform
       that takes two tags.
     references: [oc-interfaces]
@@ -280,14 +280,14 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      Re-measured after 0.8.2: the cisco_iosxe renderer writes an
       interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
       IOS-XE's own `mtu` counts it, and its parser reads it back; the
       matrix declares `/interfaces/interface/config/mtu` supported.
       Preserved on every interface that arrives.  The carrier input's six
       units of two tags state an MTU each and are left out whole, a loss
       `interfaces[].name` declares, so that cell's MTU drift is
-      structural.  (Up to 0.8.1 the render wrote no `<mtu>` at all, and
+      structural.  (Up to 0.8.2 the render wrote no `<mtu>` at all, and
       every MTU was lost.)
     references: [oc-interfaces]
 
@@ -392,7 +392,7 @@ per_field_expectation:
     reason: >
       The cisco_iosxe matrix declares `/interfaces/interface/dot1q-inner-vlan`
       unsupported: OpenConfig's sub-interface takes one `<vlan-id>`.
-      Re-measured after 0.8.1, the carrier input's six Q-in-Q units are left
+      Re-measured after 0.8.2, the carrier input's six Q-in-Q units are left
       out whole (see `interfaces[].name`), each under a `review:` comment;
       the job is `partial`, the validation report listing the path.
     references: [oc-interfaces, iosxe-interface-cg]
@@ -451,7 +451,7 @@ per_field_expectation:
       SNMP in Cisco's native model (the `snmp-server` container of
       Cisco-IOS-XE-native, with the nodes Cisco-IOS-XE-snmp adds to it,
       as IOS-XE 17.x holds them).  It reads and writes no SNMPv3 user.
-      Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and this key
+      Up to 0.8.2 cisco_iosxe (NETCONF) wrote no SNMP, and this key
       recorded the whole `snmp` object dropped on the target.
     references: [iosxe-snmp-17, cisco-snmp-yang]
 
@@ -463,7 +463,7 @@ per_field_expectation:
       its access kept.  A community the source answers only from listed
       hosts or networks is not written (the codec has no form for that
       list; matrix `/snmp/community/clients`); no committed cell of this
-      pair has one.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP,
+      pair has one.  Up to 0.8.2 cisco_iosxe (NETCONF) wrote no SNMP,
       and this key recorded the whole `snmp` object dropped on the
       target.
     references: [iosxe-snmp-17, cisco-snmp-yang]
@@ -473,7 +473,7 @@ per_field_expectation:
     note: >
       Preserved on both committed cells that populate it; none drifts.
       Written as the `location` leaf of the native `snmp-server`, the
-      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      text held whole as the element's text.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
     references: [iosxe-snmp-17, cisco-snmp-yang]
@@ -483,7 +483,7 @@ per_field_expectation:
     note: >
       Preserved on both committed cells that populate it; none drifts.
       Written as the `contact` leaf of the native `snmp-server`, the
-      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      text held whole as the element's text.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
     references: [iosxe-snmp-17, cisco-snmp-yang]
@@ -502,7 +502,7 @@ per_field_expectation:
       (Cisco documents IOS releases that make such a host's community a
       community of its own, which any host could query with), and a
       second host of one address sent another community are XML comments
-      that say why.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP,
+      that say why.  Up to 0.8.2 cisco_iosxe (NETCONF) wrote no SNMP,
       and this key recorded the whole `snmp` object dropped on the
       target.
       A host the source sends v1/v2c informs is a review line on IOS-XE

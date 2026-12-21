@@ -368,7 +368,7 @@ its address. The 5 on `batfish_cisco_snmp.txt` do not: every community that
 input states is restricted to an ACL and so left out on the source side, the
 tree has no community to send, and VyOS refuses a trap target with none at
 commit — so each host is a `/* review */` comment naming it, and no community
-is invented. Both matrices declare `/snmp/trap-host` supported. Up to 0.8.1
+is invented. Both matrices declare `/snmp/trap-host` supported. Up to 0.8.2
 all 7 entries vanished, and `vyos` declared nothing for the path.
 
 **`interfaces[].vrrp_groups`** — the source group on

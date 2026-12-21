@@ -5,7 +5,7 @@ VTEP peer to a VNI", in context ``config-vni``, with an address in IPv4
 format, and "The VNI must not have routing enabled".  The peers of a VNI
 are its head-end flood list (:attr:`CanonicalVxlan.flood_list`), which
 NX-OS writes as ``ingress-replication protocol static`` / ``peer-ip``
-and VyOS as ``remote``.  Up to 0.8.1 the AOS-CX parser counted a
+and VyOS as ``remote``.  Up to 0.8.2 the AOS-CX parser counted a
 ``vtep-peer`` line among the lines it does not read, and the renderer
 wrote no flood list: the two committed VyOS gateway configurations lost
 every remote end onto AOS-CX, and the validation said only that the

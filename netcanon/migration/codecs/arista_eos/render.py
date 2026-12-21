@@ -281,7 +281,7 @@ def _tunnel_end_lines(iface: Any) -> list[str]:
     then ``tunnel destination <address>``.  A destination that is a
     host name (IOS-XE takes one) is not written: no Arista source this
     codec has shows that EOS takes one, so a review line says the
-    tunnel is written without it.  Up to 0.8.1 no end was written, and
+    tunnel is written without it.  Up to 0.8.2 no end was written, and
     the matrix listed the three paths unsupported.
     """
     lines = []
@@ -406,7 +406,7 @@ def _tracking_lines(
     ``vrrp <id> tracked-object`` needs an action, ``decrement <n>`` or
     ``shutdown``: an interface the source tracks by no decrement it
     states is a ``! review:`` line, and no amount is made up for it.
-    Up to 0.8.1 the lines were ``vrrp <id> track <interface>``, a form
+    Up to 0.8.2 the lines were ``vrrp <id> track <interface>``, a form
     Arista's manual does not have.
     """
     gid = group.group_id
@@ -478,7 +478,7 @@ def _vrrp_group_lines(
     A group has ONE primary address, and a later ``vrrp <id> ipv4`` line
     replaces it ("subsequent vrrp ipv4 commands reassign the virtual
     router's primary IP address"), so each address after the first is a
-    ``secondary``.  Up to 0.8.1 each was a line of its own with no
+    ``secondary``.  Up to 0.8.2 each was a line of its own with no
     ``secondary``, and the switch kept the last alone.
     """
     gid = group.group_id
@@ -1149,7 +1149,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # Every VLAN is no line at all: it is the default, and
             # EOS's own form for it is the absence of the statement.
             # Any other list is written as ranges, as EOS prints it
-            # (``2-4094``): id by id, as it was up to 0.8.1, a list of
+            # (``2-4094``): id by id, as it was up to 0.8.2, a list of
             # thousands of ids was one line of some 19,000 characters.
             vlist = switchport_trunk_allowed_value(
                 "arista_eos", iface.trunk_allowed_vlans, coalesce=True,
@@ -1178,7 +1178,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # DHCP server (Arista's AVD writes it as the interface's ``ip
         # address`` line).  Beside a static address it is said, not
         # written: no page found says that EOS keeps both, unless an
-        # EOS config stated them.  Up to 0.8.1 both were written, in a
+        # EOS config stated them.  Up to 0.8.2 both were written, in a
         # job that said nothing.
         if iface.dhcp_client:
             if iface.ipv4_addresses and not same_platform(tree.source_vendor, "arista_eos"):
@@ -1191,7 +1191,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # The classic VARP form: a gateway beside the interface's own
         # address is ``ip virtual-router address``, written after the
         # interface's addresses (Arista's AVD writes it there, one
-        # line a value).  Up to 0.8.1 it was written ``ip address
+        # line a value).  Up to 0.8.2 it was written ``ip address
         # virtual`` beside the own address, which reads back as two
         # addresses.
         gateways: list[str] = []
@@ -1210,7 +1210,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # <vip>/<prefix>``, and nothing beside it: Arista's manual
             # makes it the interface's primary address too, and asks
             # that the interface's other IPv4 addresses be removed
-            # first.  Up to 0.8.1 ``ip address <own>`` followed it.  A
+            # first.  Up to 0.8.2 ``ip address <own>`` followed it.  A
             # gateway beside a DIFFERENT own address is the classic form
             # above.
             #

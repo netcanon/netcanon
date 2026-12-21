@@ -10,7 +10,7 @@ administration guide say the server does (see the docstring of
 
 Every run a server hands out is held: the largest as the pool's range,
 the others beside it (``more_ranges``), each written back as an
-``ip-range`` entry of its own.  Up to 0.8.1 the others were a row of the
+``ip-range`` entry of its own.  Up to 0.8.2 the others were a row of the
 sections not translated, which does not hold a job.
 """
 

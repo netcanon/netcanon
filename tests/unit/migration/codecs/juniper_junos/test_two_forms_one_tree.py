@@ -1675,7 +1675,7 @@ set interfaces xe-0/0/2 mtu 9000
 # ---------------------------------------------------------------------------
 # What an operator types.  No device prints a block on one line, but
 # ``load merge terminal`` takes one, and a config pasted from a note
-# often opens with one.  Up to 0.8.1 a text whose first block was on
+# often opens with one.  Up to 0.8.2 a text whose first block was on
 # one line was read as set-form: every line a row, and the job said
 # that no source construct was recognized.  The same block after a
 # block that ends its line was read whole, so each text here opens

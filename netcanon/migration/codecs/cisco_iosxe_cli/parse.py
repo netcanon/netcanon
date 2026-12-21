@@ -26,7 +26,7 @@ per-member ``channel-group N mode M`` lines), classic single-line
 timers / track / authentication``) on interface stanzas, and a
 **distributed anycast gateway**: the ``mac-address`` of a VLAN
 interface of a VXLAN fabric (:func:`_gateways_by_their_mac`), or the
-NX-OS lines this codec wrote up to 0.8.1.
+NX-OS lines this codec wrote up to 0.8.2.
 
 A line in column 0 that none of these readers takes, and that no Tier-3
 pattern names, is a row of ``dropped_tier3_sections``
@@ -250,7 +250,7 @@ _TUNNEL_END_RE = re.compile(
 #     {ipv4|ipv6}`` block with the group's statements indented under
 #     it, to ``exit-vrrp`` (:func:`_vrrp_af_body`).
 # ``vrrp <VRID> ipv6 <address>`` is read, and no Cisco page found has
-# it: this codec wrote it up to 0.8.1.
+# it: this codec wrote it up to 0.8.2.
 # See docs/v0.2.0-planning/01-vrrp-canonical/02-per-vendor-grammar.md
 # § "Cisco IOS-XE" for the full grammar reference.
 _VRRP_IP_RE = re.compile(
@@ -339,7 +339,7 @@ _LISP_MOBILITY_RE = re.compile(
 # The NX-OS form, ``fabric forwarding anycast-gateway-mac <MAC>`` for the
 # switch and ``fabric forwarding mode anycast-gateway`` on the interface.
 # No Cisco guide of a Catalyst has either; this codec wrote both up to
-# 0.8.1, so a config it made is still read.
+# 0.8.2, so a config it made is still read.
 _FABRIC_AG_MAC_RE = re.compile(
     r"^fabric[^\S\n]+forwarding[^\S\n]+anycast-gateway-mac[^\S\n]+(?P<mac>\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
@@ -433,7 +433,7 @@ def _parse_iface_l3_markers(line: str, current: dict[str, Any]) -> bool:
       interface an anycast gateway, asked when the whole text has been
       read (:func:`_gateways_by_their_mac`).
     * ``fabric forwarding mode anycast-gateway`` — the NX-OS marker this
-      codec wrote up to 0.8.1.  Sets a flag; at stanza-close
+      codec wrote up to 0.8.2.  Sets a flag; at stanza-close
       (``_build_canonical_interface``) every IPv4 address gets
       ``virtual_gateway_address = ip`` (the interface's own address IS
       the anycast address).
@@ -1197,7 +1197,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     _parse_globals(raw, intent)
 
     # The switch's anycast MAC in the NX-OS form this codec wrote up to
-    # 0.8.1; the interface's marker of that form is handled inside
+    # 0.8.2; the interface's marker of that form is handled inside
     # :func:`_parse_interfaces`.
     m = _anycast_mac_read(raw)
     if m:
@@ -1616,7 +1616,7 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int], list[s
       member [evpn-instance <M>] vni <V>``; the VTEP ``source-interface``
       and per-VNI ``mcast-group`` come from ``interface nve1``.  The VLAN
       an L3 VNI is on (``member vni <V>`` with no EVPN instance) is one of
-      them, as it is of an NX-OS source: left out up to 0.8.1, it was in
+      them, as it is of an NX-OS source: left out up to 0.8.2, it was in
       no output, and Cisco has the VNI of ``member vni <V> vrf <name>``
       match the one of that VLAN.  So is a binding whose VNI the VTEP has
       no line for, marked as one whose way to replicate broadcast is not
@@ -1834,7 +1834,7 @@ def _parse_interfaces(  # noqa: C901
             # HSRP groups, from the ``standby`` lines (``.._hsrp``).
             "hsrp": Groups(),
             # The NX-OS anycast-gateway marker this codec wrote up to
-            # 0.8.1: at stanza-close time every IPv4 address gets
+            # 0.8.2: at stanza-close time every IPv4 address gets
             # ``virtual_gateway_address = ip``.
             "fabric_forwarding_anycast": False,
             # The interface's ``mac-address``, and whether it has a
@@ -2696,7 +2696,7 @@ def _tracked_objects_resolved(
     platforms tracks.  Any other object -- an IP SLA, a route, an
     interface's IP routing, a list of objects, or a number the config
     defines no object for -- is no interface: the group is left
-    without it, and a row names the group and the object.  Up to 0.8.1
+    without it, and a row names the group and the object.  Up to 0.8.2
     the object's NUMBER was put where an interface name goes and
     written as one: ``track interface 10`` on Junos, in a job that
     said ``completed``.
@@ -2710,8 +2710,8 @@ def _tracked_objects_resolved(
     20``, or 10 where a VRRPv2 line states none) holds it for the
     interface (``track_decrements``): the amount can decide which
     router is master.  A decrement outside Cisco's 1 through 255 is not
-    held, and a row says so.  Up to 0.8.1 no decrement was held, and
-    up to 0.8.1 nothing said so either.
+    held, and a row says so.  Up to 0.8.2 no decrement was held, and
+    up to 0.8.2 nothing said so either.
 
     Args:
         raw: The configuration text.
@@ -2787,7 +2787,7 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
 
     Final-pass shaping happens here so anything stanza-wide that
     influences per-address state (the anycast-gateway marker this codec
-    wrote up to 0.8.1) is applied AFTER every ``ip address`` line has
+    wrote up to 0.8.2) is applied AFTER every ``ip address`` line has
     been collected: the marker can stand before or after them.
 
     The record is made with no allowed list.  That list is the
@@ -3138,7 +3138,7 @@ def _route_after_destination(
       interface, whose next hop is then learned from DHCP.  It is no
       interface, and the canonical route has no way to say "from
       DHCP", so such a route is said to come FROM DHCP and left out.
-      Up to 0.8.1 the word was kept where an interface goes, and
+      Up to 0.8.2 the word was kept where an interface goes, and
       written onto other platforms as a route out an interface called
       ``dhcp`` in jobs that said ``completed``; after an interface it
       was read past, and the route went out that port with no next
@@ -3476,7 +3476,7 @@ def _snmp_host_of(line: str) -> CanonicalSNMPTrapHost | None:
 # ``priv aes 128/192/256`` use two tokens; every other name is one.
 # A ``sha-2`` line once matched nothing, so the user was lost unsaid.
 # ``sha224`` to ``sha512`` as one token are no Cisco form; they are
-# read because releases of this codec up to 0.8.1 wrote them.
+# read because releases of this codec up to 0.8.2 wrote them.
 #
 # ``encrypted`` is an optional keyword immediately after ``v3`` and BEFORE the
 # auth clause, per the Cisco command reference:
@@ -3490,7 +3490,7 @@ def _snmp_host_of(line: str) -> CanonicalSNMPTrapHost | None:
 # the keyword is not a trailer.)
 #
 # ``access [ipv6 <acl>] [priv <acl>] <acl>`` after the keys restricts the
-# hosts the user is answered from.  Up to 0.8.1 such a line matched nothing
+# hosts the user is answered from.  Up to 0.8.2 such a line matched nothing
 # either, and the user was lost unsaid; it is read now, and the user is left
 # out with a row, as a user whose group restricts it is (``V3Groups``).
 _SNMP_V3_USER_RE = re.compile(

@@ -4,7 +4,7 @@ OPNsense assigns each interface under a key of ``<interfaces>`` (``wan``,
 ``lan``, ``optN``), and every rule and service of the config names the
 interface by that key: ``<dhcpd>`` is keyed by it, and a ``<vip>``'s
 ``<interface>`` is one.  The parser names an interface by its device
-(``<if>``), and up to 0.8.1 kept no record of the key, so an OPNsense
+(``<if>``), and up to 0.8.2 kept no record of the key, so an OPNsense
 config written as OPNsense had ``<wan><if>igb0</if>`` as ``<igb0>``,
 ``<lan>`` as ``<igb1>``, its DHCP zones with them, in a job that said
 ``completed``.  The parser now keeps the key (``zone_key``) and the

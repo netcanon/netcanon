@@ -642,7 +642,7 @@ class FortiGateCLICodec(CodecBase):
                     "FortiOS VRRP watches the route to a destination address "
                     "(``set vrdst``), not an interface, so a group that tracks "
                     "an interface is written without it, under a ``# review:`` "
-                    "line.  (Up to 0.8.1 the first tracked interface was "
+                    "line.  (Up to 0.8.2 the first tracked interface was "
                     "written as ``set vrdst <interface>``.)"
                 ),
             ),

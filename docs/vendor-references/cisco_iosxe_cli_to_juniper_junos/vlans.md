@@ -265,7 +265,7 @@ exactly, what it says is given in other words and marked "says".
   so the list is filled only for a port that says it is a trunk.  A
   port with a trunk line and no mode line is no trunk (A1 says such a
   line has no effect on an access port), and keeps its line; up to
-  0.8.1 the NX-OS and EOS parsers took such a port for a trunk, given
+  0.8.2 the NX-OS and EOS parsers took such a port for a trunk, given
   nothing from the second column.
 - Some cells have no form.  AOS-CX cannot be told "no VLAN": neither
   `vlan trunk` line is written, and a review line says so.  OS10

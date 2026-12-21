@@ -229,7 +229,7 @@ def _in_force(codec: str, out: str, host: str) -> list[str]:
 def test_a_v3_host_is_no_v2c_host(source: str) -> None:
     """It names a user where the community goes: it is read as a host
     sent SNMPv3 notifications as that user, with no community, and is
-    no row (up to 0.8.1 it was a row, and before that a v2c host)."""
+    no row (up to 0.8.2 it was a row, and before that a v2c host)."""
     tree = get_codec(source).parse("hostname r1\n" + V3_HOST[source])
     assert tree.snmp is not None
     assert [

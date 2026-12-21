@@ -270,7 +270,7 @@ def test_a_row_shows_no_value() -> None:
 
 def test_a_terse_export_is_read() -> None:
     """``export terse`` writes each line with its menu's path; the lines
-    are read in their menus, where up to 0.8.1 none was read."""
+    are read in their menus, where up to 0.8.2 none was read."""
     terse = (
         "/system identity set name=edge1\n"
         "/user add group=full name=fakeAdmin\n"
@@ -441,7 +441,7 @@ def test_the_check_fails_for_a_command_taken_for_a_path(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A parser that takes a one-line command for its menu's path alone
-    reads the lines after it in that menu (as up to 0.8.1 it read them
+    reads the lines after it in that menu (as up to 0.8.2 it read them
     in the menu above): the check fails."""
     real = ros_parse._menu_and_command
 

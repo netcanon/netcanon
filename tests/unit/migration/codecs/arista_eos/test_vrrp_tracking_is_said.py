@@ -5,7 +5,7 @@ Arista's AVD writes a group's tracking as ``vrrp <id> tracked-object
 object as ``track <object> interface <name> line-protocol`` in column 0.
 The tree records which interface a group tracks and by how much (a
 decrement of 1 through 255), and has no form for a group that gives up
-when the object goes down.  Up to 0.8.1 the parser read ``vrrp <id>
+when the object goes down.  Up to 0.8.2 the parser read ``vrrp <id>
 track <interface>`` only: the decrement was dropped, a
 ``tracked-object`` line was not read, every other ``vrrp`` statement
 (a ``shutdown``, a version) was eaten, and nothing said so.

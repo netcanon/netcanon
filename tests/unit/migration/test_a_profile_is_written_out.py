@@ -4,7 +4,7 @@ An NX-OS ``port-profile`` and an IOS-XE interface ``template`` are
 stanzas whose lines an interface takes by one line of its own
 (``inherit port-profile <name>``, ``source template <name>``); the
 running config prints that line under the interface and not the lines
-it gives.  Unread (up to 0.8.1), a port that took its mode and its VLANs
+it gives.  Unread (up to 0.8.2), a port that took its mode and its VLANs
 from one had neither in any output, in jobs that said ``completed``.
 Now the profile is written out into each interface that takes it, ahead
 of the interface's own lines, which hold, and what is not written out is

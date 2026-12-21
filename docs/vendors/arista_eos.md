@@ -23,25 +23,25 @@ captures of one are welcome (see
   <ip>` harvest + render, promotion #11), and the time zone: `clock
   timezone <name>`, a name of the tz database, read from the last such
   line and written after the hostname.  A value of another shape (an
-  abbreviation such as `PST`) is a row and no zone.  ⚠️ Up to 0.8.1
+  abbreviation such as `PST`) is a row and no zone.  ⚠️ Up to 0.8.2
   the zone was neither read nor written.  Whether EOS takes every name
   of the database (`Etc/GMT+5`, say) is not established; such a name
   is written as it stands.
 - Interfaces — `Ethernet<N>` and QSFP-breakout `Ethernet<N>/<M>`,
   Loopback, Management1; descriptions, IPv4 + IPv6, VRF binding; a
-  DHCP client address (`ip address dhcp`).  ⚠️ Up to 0.8.1 `ip
+  DHCP client address (`ip address dhcp`).  ⚠️ Up to 0.8.2 `ip
   address dhcp` was not read or written: such an interface came out
   with no address, in a job that said nothing of it.  Beside a static
   address the client is a `! review:` line, and the job is `partial`;
   EOS to EOS writes what was read.  An IPv6 address made from router
   advertisements is `ipv6 address auto-config`; Arista's manual has no
   DHCPv6 client, so an interface that is one on the source is a
-  `! review:` line, and the job is `partial`.  ⚠️ Up to 0.8.1 the two
+  `! review:` line, and the job is `partial`.  ⚠️ Up to 0.8.2 the two
   were written in IOS-XE's words, `ipv6 address autoconfig` and `ipv6
   address dhcp`, and `auto-config` was not read.  EOS takes an `mtu` of 9214 at most
   (Arista's user manual): a larger size, the 9216 of an NX-OS port say,
   is written as 9214 under a `! review:` line that names the source's,
-  and the job is `partial`.  ⚠️ Up to 0.8.1 it was written as it stood
+  and the job is `partial`.  ⚠️ Up to 0.8.2 it was written as it stood
 - VLANs — ID, name, tagged/untagged member lists
 - Static routes
 - LAGs (`Port-Channel<N>` reconciled with cross-vendor `ae<N>` /
@@ -62,22 +62,22 @@ captures of one are welcome (see
   device: no Arista page found says whether a second host line for
   one address adds a receiver or replaces the first.  The line does
   not hold the job.  Up to
-  0.8.1 every host was written with the tree's first community.
+  0.8.2 every host was written with the tree's first community.
   A host line that names a VRF other than `default` (`vrf <name>`)
   or a UDP port other than 162 (`udp-port <n>`) is not read, and a
   row says so: the tree holds no host's VRF or port, and every
   output writes a host in the global table, to port 162.  Up to
-  0.8.1 such a line was read as a host there.  A host sent v1/v2c
+  0.8.2 such a line was read as a host there.  A host sent v1/v2c
   informs (`informs`, which the host acknowledges and the switch
   sends again until it does) is read as one, and written
   `snmp-server host <address> informs version 2c <community>`; an
   `informs version 3` line is a row, since an SNMPv3 inform is sent
   as a user of the receiver's engine, which the tree does not hold.
-  Up to 0.8.1 an informs line was read as a trap host.
+  Up to 0.8.2 an informs line was read as a trap host.
   Up to 0.7.7 such a host was written `public` under a review
   line, and a host line that sends SNMPv3 notifications
-  (`... version 3 ...`) was read as a v2c host, and in 0.8.0 and
-  0.8.1 it was a row.  It is now read as a host sent SNMPv3
+  (`... version 3 ...`) was read as a v2c host, and from 0.8.0 to
+  0.8.2 it was a row.  It is now read as a host sent SNMPv3
   notifications as its user, at its level (`version 3 priv <user>`), and
   written as one only beside a user of that name in the output:
   a host whose user is absent, or refused with its keys, is a
@@ -89,7 +89,7 @@ captures of one are welcome (see
   out with every host sent notifications as it, and a row counts them
   and names neither: the tree holds a user's group by its name only,
   and written without its restriction the user would read more
-  objects, or be in a group the output does not declare.  Up to 0.8.1
+  objects, or be in a group the output does not declare.  Up to 0.8.2
   such a user was written onto every target that writes one, in jobs
   that said `completed`.  A user whose group names no view, or whose
   group the config does not state, is kept.
@@ -108,7 +108,7 @@ captures of one are welcome (see
   platform's default view, which the tree does not hold: it is written
   into its group under a `review:` line, and the job is `partial`,
   between two configs of this platform as well.
-  Up to 0.8.1 every kept user was written into a group the output did
+  Up to 0.8.2 every kept user was written into a group the output did
   not declare.
   MD5 and SHA-1 give a key shorter than AES-192 or AES-256 takes,
   and SHA-224 one shorter than AES-256's.  EOS extends it with the AES draft's method -- an inference from
@@ -119,7 +119,7 @@ captures of one are welcome (see
   either is a `review:` line in place of the user, and the job is
   `partial`; from a platform whose method is not established, it is
   written under a `!` comment line that asks for a check on the
-  device.  Up to 0.8.1 each was written as it stood, in a job that
+  device.  Up to 0.8.2 each was written as it stood, in a job that
   said `completed`.
 - RADIUS — `radius-server host`
 - Local users with hashed passwords — `secret sha512 $6$` and
@@ -147,7 +147,7 @@ captures of one are welcome (see
   written `evpn`; where no VNI of the config says that the VRF is one
   of a VXLAN fabric, a `! review:` line in its block says that an MPLS
   VPN's targets are `vpn-ipv4` on EOS, and the job is `partial`.  ⚠️
-  Up to 0.8.1 a VRF whose import and export targets were the same was
+  Up to 0.8.2 a VRF whose import and export targets were the same was
   written `route-target both <rt>`, which is no statement of a VRF's
   block: look for one in a config translated onto EOS before
 - The EVPN instance of a VLAN (`router bgp` / `vlan <id>`), as a
@@ -156,7 +156,7 @@ captures of one are welcome (see
   VRF or another VLAN has the same one.  Junos writes it as a
   `mac-vrf` of that name; IOS-XE, IOS XR, NX-OS, AOS-CX, OS10 and VyOS
   have no such type here and write a VRF of that name, which no
-  interface is in.  ⚠️ Up to 0.8.1 a VLAN and a VRF of one name were
+  interface is in.  ⚠️ Up to 0.8.2 a VLAN and a VRF of one name were
   one record: an EOS output lacked the VRF, and any other had it with
   the VLAN's route targets among its own, in jobs that did not say so.
   Translate a config that calls a VLAN after its VRF again.  Onto EOS,
@@ -170,11 +170,11 @@ captures of one are welcome (see
   without `interface`) is not read, and a row says so.  Onto EOS a
   destination that is a host name (IOS-XE takes one) is a `review:`
   line: no Arista source found shows that EOS takes one.  ⚠️ Up to
-  0.8.1 neither end was read or written: a tunnel came out with no
+  0.8.2 neither end was read or written: a tunnel came out with no
   ends, in a job that said `completed` when EOS was the source.
   The mode is read by its words (`gre`, `ipip`, `ipsec`, `vxlan`);
   any other (`ipv6ip`, IPv6 over IPv4, which was read as `ipip` up
-  to 0.8.1, or more words than the mode) leaves the tunnel with no
+  to 0.8.2, or more words than the mode) leaves the tunnel with no
   kind, and a row says so.  What EOS takes for a tunnel that states
   no mode line is not established -- no Arista page read here says --
   so such a tunnel has no kind in the tree, and is written back with
@@ -182,7 +182,7 @@ captures of one are welcome (see
   tree holds no kind for from another platform (a mode its parser
   does not read, such as IOS-XE `tunnel mode gre multipoint`) is
   written with no mode line under a `review:` line that says so, and
-  the job is `partial`.  ⚠️ Up to 0.8.1 nothing said so.
+  the job is `partial`.  ⚠️ Up to 0.8.2 nothing said so.
 - VXLAN — `interface Vxlan1` + `vxlan vlan <id> vni <vni>` mappings
   (ship-before-wire path stabilised).  As a target, a VTEP whose
   source no record states (a VyOS one that states none, one whose
@@ -192,7 +192,7 @@ captures of one are welcome (see
   named.  A VTEP the source states by its address (AOS-CX `source
   ip`, VyOS `source-address`) is written as the interface that holds
   that address, and where no one interface holds it, the review line
-  names the address.  ⚠️ Up to 0.8.1 the address itself was written
+  names the address.  ⚠️ Up to 0.8.2 the address itself was written
   there (`vxlan source-interface 10.255.0.1`)
 - Routing instances (`/routing-instances/instance` declared
   supported on Arista — VRF + EVPN paths translate cleanly)
@@ -213,7 +213,7 @@ captures of one are welcome (see
   said.  Every run a subnet's ranges hand out is held (ranges that
   meet end to end are one run): the largest is the pool's range, the
   others beside it, and each is a `range` of its own onto EOS.  ⚠️ Up
-  to 0.8.1 the largest was kept and a row said the others.  Onto a
+  to 0.8.2 the largest was kept and a row said the others.  Onto a
   target that writes one run of a pool the job is `partial` for the
   others.  Reservations, TFTP settings, vendor options, client classes and DHCPv6 are rows.  A subnet
   whose server states no lease either is given one day, and a row
@@ -282,7 +282,7 @@ read, and a row names the group.  Multiple `vrrp <gid> ...` lines on
 the same interface converge onto one `CanonicalVRRPGroup` keyed by
 VRID; multiple VRIDs on the same SVI surface as multiple records.
 
-⚠️ Up to 0.8.1 every address of a group was written without
+⚠️ Up to 0.8.2 every address of a group was written without
 `secondary`, so the switch keeps the last one alone; a tracked
 interface was written `vrrp <id> track <interface>` and a group's MAC
 `vrrp <id> mac-address <mac>`, which the manual does not have; and a
@@ -305,7 +305,7 @@ line has a `shutdown` action, or names an object that tracks anything
 other than an interface's line protocol (or no object the config
 defines), and each group with a `vrrp` statement of another kind (a
 `shutdown`, a version, a delay): none of those is translated, nor is
-the `track` line of an object no group tracks.  ⚠️ Up to 0.8.1 the
+the `track` line of an object no group tracks.  ⚠️ Up to 0.8.2 the
 decrement was dropped, a `tracked-object` line was not read, the other
 statements were eaten, and nothing said so.
 
@@ -340,7 +340,7 @@ Canonical mapping:
   lands on `CanonicalIPv4Address` with `ip="X"` and
   `virtual_gateway_address="X"`, as an NX-OS anycast SVI does; the
   `secondary` trailer round-trips via `is_secondary=True`.  ⚠️ Up to
-  0.8.1 the record had no address of its own, and AOS-CX, AOS-S,
+  0.8.2 the record had no address of its own, and AOS-CX, AOS-S,
   IOS-XE, NX-OS, OS10, Junos and RouterOS outputs had a line with no
   address in it (`ip address /24`).
 - `ipv6 address virtual X/Y` (EOS 4.30+) mirrors the IPv4 path onto
@@ -349,7 +349,7 @@ Canonical mapping:
 - A gateway that IS the interface's own address, from any source, is
   written `ip address virtual X/Y` and nothing beside it.  Arista
   asks that the interface's other IPv4 addresses be removed before
-  that line.  ⚠️ Up to 0.8.1 it was two lines, `ip address virtual
+  that line.  ⚠️ Up to 0.8.2 it was two lines, `ip address virtual
   X/Y` and `ip address X/Y`, which read back as two addresses.
 - The classic form, an own address and `ip virtual-router address
   X[/Y]` beside it (`ipv6 virtual-router address` the same), puts
@@ -362,7 +362,7 @@ Canonical mapping:
   names a few interfaces and no value.  The renderer writes this
   form for a gateway beside a different own address, after the
   interface's addresses (the order Arista's AVD writes).  ⚠️ Up to
-  0.8.1 no such line was read, and nothing said so: the gateway
+  0.8.2 no such line was read, and nothing said so: the gateway
   was in no output, EOS included, in a job that said `completed`.
 - Top-level `ip virtual-router mac-address <MAC>` lands on
   `CanonicalIntent.anycast_gateway_mac` (system-wide; one MAC per
@@ -392,7 +392,7 @@ Canonical mapping:
 - **A gateway beside a DIFFERENT own address is the classic form.**
   A Junos `virtual-gateway-address` or an AOS-CX `active-gateway`
   is written `ip address <own>` and `ip virtual-router address
-  <gateway>`, and read back as one record.  ⚠️ Up to 0.8.1 it was
+  <gateway>`, and read back as one record.  ⚠️ Up to 0.8.2 it was
   written `ip address virtual <gateway>` and `ip address <own>`.
 
 ### Cross-references
@@ -570,7 +570,7 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
 - **A RADIUS key that is not one word is left out as a target**, with
   the server kept, beside a `review:` line that names the server and
   not the key: EOS reads the line a word at a time, and no Arista page
-  here says the key runs to the end of it.  ⚠️ Up to 0.8.1 such a key
+  here says the key runs to the end of it.  ⚠️ Up to 0.8.2 such a key
   was written as it stood, and Netcanon's own EOS parser read back
   only its first word.
 - **`secret 0 <password>` is read as a password as typed**, and is
@@ -602,7 +602,7 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   and writes the addresses after the first `secondary`; release
   0.7.7 and earlier wrote them with no `secondary`, as primary
   addresses.  The address's anycast gateway is written with it (`ip
-  address virtual`, or `ip virtual-router address`); up to 0.8.1 it
+  address virtual`, or `ip virtual-router address`); up to 0.8.2 it
   was not.  An interface of the VLAN the source already has is
   found in any spelling, so an AOS-CX `interface vlan 101` that
   reaches the renderer untranslated no longer gets an `interface
@@ -735,7 +735,7 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   none`; any other list is written as ranges, in ascending order
   (`1-99,101-4094`; two ids in a row as `10,11`), and so is a list
   kept on a port that is
-  not a trunk.  ⚠️ Up to 0.8.1 a list was written id by id, so a
+  not a trunk.  ⚠️ Up to 0.8.2 a list was written id by id, so a
   list of thousands of ids, such as `2-4094`, was one line of some
   19,000 characters.  Release 0.7.7 and
   earlier had one value, an empty list, for a trunk that allows no
@@ -745,7 +745,7 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   A port-channel member (`channel-group N`) that says `switchport
   mode trunk` and states no list carries its port-channel's list,
   where the port-channel states its mode; where it states none, or
-  has no stanza, the member is a trunk of every VLAN (up to 0.8.1 it
+  has no stanza, the member is a trunk of every VLAN (up to 0.8.2 it
   was one in every case).
   A port with a `switchport trunk` line and no `switchport mode
   trunk` line is NOT a trunk: an EOS port is an access port until it
@@ -754,7 +754,7 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   port where it states an access VLAN.  It keeps its trunk lines, is
   given nothing from the default (no list, no native VLAN), and its
   lines are written back under it when EOS is the target, as EOS
-  keeps them.  Up to 0.8.1 the parser read such a port as a trunk,
+  keeps them.  Up to 0.8.2 the parser read such a port as a trunk,
   even after `switchport mode access`, and a trunk line below
   `switchport access vlan 10` dropped the access VLAN: an access port
   in VLAN 10 that kept a trunk line lost VLAN 10 on every target.
@@ -762,7 +762,7 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   read from nothing, not from every VLAN (a known limitation).  A
   trunk keeps a `switchport access vlan` line the same way, without
   acting on it, and the line is written back under the trunk.  Up to
-  0.8.1 the parser dropped it where it came ahead of `switchport mode
+  0.8.2 the parser dropped it where it came ahead of `switchport mode
   trunk` (the order EOS prints), and the renderer wrote none.  The
   vendors' own sentences are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunk-that-states-no-allowed-list-platform-by-platform).

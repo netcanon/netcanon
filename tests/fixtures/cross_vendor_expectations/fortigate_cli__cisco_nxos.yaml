@@ -483,7 +483,7 @@ per_field_expectation:
       community of each populated cell lists its hosts, so the field
       drifts (1 to 0).  A community any host may query crosses as
       ``snmp-server community <name>``, read-only: FortiOS SNMP
-      has no write access to carry.  Up to 0.8.1 every community crossed, open to every
+      has no write access to carry.  Up to 0.8.2 every community crossed, open to every
       host.
     references: [fg-nxos-surface]
 

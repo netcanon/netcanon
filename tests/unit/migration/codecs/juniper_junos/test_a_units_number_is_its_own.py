@@ -3,7 +3,7 @@
 ``set vlans tenant l3-interface irb.5`` makes unit 5 the interface of
 the VLAN ``tenant``.  The number of the unit is the operator's to pick:
 Juniper calls it arbitrary, and one that matches the VLAN's a
-convention.  Up to 0.8.1 the parser took the unit's number for the
+convention.  Up to 0.8.2 the parser took the unit's number for the
 VLAN's: with ``vlan-id 101`` the address of ``irb.5`` was VLAN 5's on
 every target -- a second VLAN, number 5, of the same name -- in a job
 that could say ``completed``.  Every committed input numbers its units

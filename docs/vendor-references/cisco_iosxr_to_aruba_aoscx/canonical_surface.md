@@ -235,7 +235,7 @@ large — audit the per-VRF routing table before cutover.
 
 `routing_instances[].name` survives on all 8 populated cells; the VRF anchors
 themselves land as `vrf <name>` stanzas with their `rd` and `route-target ...
-evpn` lines. AOS-CX declares `description` unsupported. ⚠️ Up to 0.8.1 the RD
+evpn` lines. AOS-CX declares `description` unsupported. ⚠️ Up to 0.8.2 the RD
 and the route-targets were declared unsupported too, and the example below is
 of that render; they now round-trip.
 
@@ -247,7 +247,7 @@ TGT  name='CUSTOMER-A'  desc=''                  rd=''
 ```
 
 Only `description` is a tracked key in the expectation YAML, and it is a total
-drop, so it is `unsupported`. Up to 0.8.1 the RD and both route-target lists
+drop, so it is `unsupported`. Up to 0.8.2 the RD and both route-target lists
 vanished alongside it, on 10–12 records; they are now written and read back.
 
 ## Credential material

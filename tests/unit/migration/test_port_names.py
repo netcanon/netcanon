@@ -1289,7 +1289,7 @@ class TestNamesLeftAsTheyWere:
         which every renderer writes in its own form: no list has it,
         the translator is not asked to read it, and the route still
         discards after the pass -- an entry for it in the map is one
-        for no port, and said so.  Up to 0.8.1 it was a reference the
+        for no port, and said so.  Up to 0.8.2 it was a reference the
         translator could not read, and every such job warned of it;
         and an entry gave the route an interface, so that it no longer
         discarded."""

@@ -398,7 +398,7 @@ class PortRenameResult(BaseModel):
     (:func:`~netcanon.services.migration_pipeline.run_plan_with_checked_names`):
     ``ip route ... Serial5/0:2`` from IOS-XE is a route out of
     ``Serial5/0:2`` on EOS, which has no such interface.  Up to
-    0.8.1 it held none, because what those places held was not
+    0.8.2 it held none, because what those places held was not
     always an interface: a route to ``Null0``, the keyword ``dhcp``,
     a track object's number, a VTEP's source address, a DHCP pool
     keyed by a zone.  Each of those is now read as what it is, and

@@ -356,7 +356,7 @@ def test_a_version_no_group_needs_is_kept(source, target, version_line) -> None:
     """A version 2 that no group of the interface needs is written
     all the same, before the first group, and read back: written for
     version 1, the group would not talk to its version 2 peers.  Up
-    to 0.8.1 it was left out, and a row said so."""
+    to 0.8.2 it was left out, and a row said so."""
     codec, text = source
     tree = codec.parse(text)
     assert tree.dropped_tier3_sections == []

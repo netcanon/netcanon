@@ -6,7 +6,7 @@ The tree holds a port's mode as ``access`` or ``trunk``
 (``test_a_mode_beyond_access_and_trunk.py``).  The IOS-XE CLI, NX-OS
 and EOS parsers read a ``switchport mode`` line of another mode --
 IOS-XE ``private-vlan host``, NX-OS ``fex-fabric``, EOS ``tap`` or
-``tool`` -- and up to 0.8.1 the port came out in no mode, and on most
+``tool`` -- and up to 0.8.2 the port came out in no mode, and on most
 targets in no VLAN, in a job that said ``completed`` and nothing of the
 mode: an IOS-XE or NX-OS Q-in-Q port lost its outer VLAN on eleven of
 the thirteen targets, NX-OS itself among them, and an EOS one was an

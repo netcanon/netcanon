@@ -9,7 +9,7 @@ the whole config does not load.  The ``//`` lines of the trailer are no
 comments to that lexer (it has no rule for them): VyOS takes them off
 before it parses, so a comment before them stands at the end.
 
-Up to 0.8.1 the renderer wrote what it left out where it would have
+Up to 0.8.2 the renderer wrote what it left out where it would have
 been -- a local user, an SNMPv3 user, a second route by one next hop --
 and where nothing followed in the block, the comment was the last line
 before its ``}``: nearly half the outputs of the committed inputs onto

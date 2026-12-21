@@ -275,7 +275,7 @@ per_field_expectation:
       declares `/interfaces/interface/dhcp-client` lossy for the rest: the
       interface is written with a review line in place of the client, which
       holds the job, and has to be given an address on the Nexus.  Up to
-      0.8.1 the RouterOS parser did not read `/ip dhcp-client`: the field
+      0.8.2 the RouterOS parser did not read `/ip dhcp-client`: the field
       was empty on every cell, and the loss could not be seen.
     references: [routeros-nxos-surface]
 

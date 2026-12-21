@@ -430,7 +430,7 @@ per_field_expectation:
       Drifted on the one committed IOS XR input that states communities
       the parser reads: both are `RW`, and FortiOS SNMP is read-only, so
       each is written read-only under a comment line that says so.  Up
-      to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      to 0.8.2 the cisco_iosxr parser read no `snmp-server` line, and
       this key recorded a source-side gap.  The parser reads
       `snmp-server community <c> [RO | RW]` (`RO` where no access is
       stated); a community restricted to a view or an ACL, or printed
@@ -444,7 +444,7 @@ per_field_expectation:
       rests on a hand-built config sent through the pair and scored by
       the reconciler's own comparison.  `snmp-server location` of
       several words is read to the end of the line and re-parses
-      unchanged on FortiOS.  Up to 0.8.1 the cisco_iosxr parser read no
+      unchanged on FortiOS.  Up to 0.8.2 the cisco_iosxr parser read no
       `snmp-server` line, and this key recorded a source-side gap.
     references: [iosxr-fortigate-surface]
 
@@ -455,7 +455,7 @@ per_field_expectation:
       rests on a hand-built config sent through the pair and scored by
       the reconciler's own comparison.  `snmp-server contact` of several
       words is read to the end of the line and re-parses unchanged on
-      FortiOS.  Up to 0.8.1 the cisco_iosxr parser read no `snmp-server`
+      FortiOS.  Up to 0.8.2 the cisco_iosxr parser read no `snmp-server`
       line, and this key recorded a source-side gap.
     references: [iosxr-fortigate-surface]
 
@@ -474,7 +474,7 @@ per_field_expectation:
       where it states `udp-port 162`: Cisco's IOS XR reference gives 161
       as the default port, and the tree holds no port, so a host line
       with no port, or another port, is left out and counted in a row.
-      Up to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
+      Up to 0.8.2 the cisco_iosxr parser read no `snmp-server` line, and
       this key recorded a source-side gap.
       A host the source sends v1/v2c informs is a review line on
       FortiOS, not a host (no FortiOS form for one is written by the

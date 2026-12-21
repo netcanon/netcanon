@@ -2,7 +2,7 @@
 
 HPE's AOS-S Multicast and Routing Guide ("IP route table", as its text
 is indexed): the default gateway "is used only when routing is not
-enabled on the switch".  Up to 0.8.1 the AOS-S parser read `ip
+enabled on the switch".  Up to 0.8.2 the AOS-S parser read `ip
 default-gateway` as a route to the default whatever the config stated,
 so a switch that routes, with a gateway and an `ip route` to the default
 that name two next hops, was written two default routes onto every

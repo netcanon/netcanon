@@ -569,7 +569,7 @@ its own form for it.  What you may see:
   trunk` is not a trunk in the output** (IOS-XE, NX-OS, EOS
   sources).  A trunk line says what a port carries when it is a
   trunk, and the switch keeps it on a port in another mode without
-  acting on it; so does the translation.  Up to release 0.8.1 the
+  acting on it; so does the translation.  Up to release 0.8.2 the
   NX-OS and EOS parsers read such a port as a trunk, and it was
   written as one (with `switchport trunk allowed vlan none` where it
   stated only a native VLAN).  **Action:** if the port is meant to be
@@ -1072,7 +1072,7 @@ interface is under the source vendor's name — `set interfaces igc0
 ...` in a Junos config.  A name the config only refers to is listed
 the same way: `ip route ... Serial0/1:2`, out of an interface the
 config has no stanza for, is a route out of `Serial0/1:2` on EOS
-until an entry gives it a name (up to 0.8.1 such a job could say
+until an entry gives it a name (up to 0.8.2 such a job could say
 `completed`).
 
 Not every name with that warning is listed.  One that is no foreign
@@ -1226,7 +1226,7 @@ that name with no `encapsulation dot1q` / `vlan-id` — or, on VyOS
 and FortiOS, with the unit's NUMBER as its VLAN id.  The causes:
 
 * the stanza states none;
-* the source platform's parser read none.  Up to 0.8.1 that was
+* the source platform's parser read none.  Up to 0.8.2 that was
   every sub-interface of a Dell OS10 config, whatever its
   `encapsulation dot1q` line said (and of an AOS-CX config up to
   0.7.7); both parsers now read the line where a text states it.

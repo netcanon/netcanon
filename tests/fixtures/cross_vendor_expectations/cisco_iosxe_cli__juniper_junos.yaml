@@ -411,7 +411,7 @@ per_field_expectation:
       it reads back onto the interface.  A committed input that is a
       part of a config binds six sub-interfaces to a VRF it does not
       define; the VRF is written as an instance all the same.  Up to
-      0.8.1 it had no line, and the six were in the global table.
+      0.8.2 it had no line, and the six were in the global table.
     references: [cisco-vrf-cli, cisco-vrf-lite-cg, junos-instance-type]
 
   interfaces[].dot1q_inner_vlan:
@@ -556,7 +556,7 @@ per_field_expectation:
       tree holds neither.  A host with no community (where every
       community the source states is restricted, to an ACL or a view, and
       so left out) is a comment line, not a target, and no community is
-      invented; no committed input has one.  Up to 0.8.1 its hosts were
+      invented; no committed input has one.  Up to 0.8.2 its hosts were
       written with a restricted community, which the output left open to
       every host.
     references: [cisco-snmp-cg, junos-snmp-overview]
@@ -694,7 +694,7 @@ per_field_expectation:
       `instance-type virtual-router`, which needs none of them; any
       other is written `vrf`, for which Juniper requires a
       distinguisher and a target.  Read back, the first has a type
-      the source's did not.  Up to 0.8.1 every one was written `vrf`.
+      the source's did not.  Up to 0.8.2 every one was written `vrf`.
 
   routing_instances[].name:
     disposition: good
@@ -711,7 +711,7 @@ per_field_expectation:
       for each.  Of a VRF that imports several, one is written (one it also
       exports, else its first) and a `# review:` line names the others, to be
       stated in `vrf-import` and `vrf-export` policies; the job is held.  The
-      synthetic input has one such VRF.  Up to 0.8.1 a line was written for
+      synthetic input has one such VRF.  Up to 0.8.2 a line was written for
       each, of which Junos keeps the last.
     references: [junos-instance-type]
 

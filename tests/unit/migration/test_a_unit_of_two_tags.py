@@ -13,7 +13,7 @@ target names a unit by its tag (VyOS), the units of one outer tag were
 one ``vif`` written as often as there were units -- six times, on a
 committed IOS-XE input -- which VyOS's loader refuses.
 
-Up to 0.8.1 VyOS wrote each such unit as ``vif <outer>``, and AOS-CX,
+Up to 0.8.2 VyOS wrote each such unit as ``vif <outer>``, and AOS-CX,
 NX-OS, FortiOS and OPNsense wrote one under its outer tag.  Each of
 those jobs was ``partial``, because the validation report lists the
 inner tag as a field the target drops, but "dropped" did not say that
@@ -123,10 +123,10 @@ _KEEPS_BOTH = {
     "juniper_junos", "mikrotik_routeros", "opnsense",
 }
 #: The targets that leave it out with the shared line, which up to
-#: 0.8.1 wrote it under its outer tag alone; and VyOS, and AOS-S.
+#: 0.8.2 wrote it under its outer tag alone; and VyOS, and AOS-S.
 _SHARED_LINE = {"aruba_aoscx", "cisco_nxos"}
 #: The IOS-XE NETCONF renderer leaves it out with the same words; up to
-#: 0.8.1 it wrote every unit under its own name, with no tag.
+#: 0.8.2 it wrote every unit under its own name, with no tag.
 _LEAVES_IT_OUT = {"aruba_aoss", "cisco_iosxe", "vyos", *_SHARED_LINE}
 #: Its parser reads no tag back on any unit, of one tag or two, so the
 #: output says nothing here either way.
@@ -271,7 +271,7 @@ class TestTheSharedLine:
     def test_the_check_fails_with_the_renderer_of_0_8_1(
         self, source: str, target: str, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Put back as it was up to 0.8.1, the renderer writes the unit
+        """Put back as it was up to 0.8.2, the renderer writes the unit
         under its outer tag alone, which the reading of the table calls
         "outer alone", and says nothing of it."""
         monkeypatch.setattr(_RENDERERS[target], "two_tags_left_out", lambda iface, as_what: "")
@@ -303,7 +303,7 @@ class TestOntoVyos:
     def test_the_check_fails_with_the_renderer_of_0_8_1(
         self, source: str, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Put back as it was up to 0.8.1, the renderer writes the unit
+        """Put back as it was up to 0.8.2, the renderer writes the unit
         as a vif of its outer tag, which the reading of the table calls
         "outer alone", and says nothing of it."""
         monkeypatch.setattr(vyos_render, "_left_out_for_two_tags", lambda viface, where: "")

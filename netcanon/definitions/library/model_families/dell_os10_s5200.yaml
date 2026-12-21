@@ -52,7 +52,7 @@
 # the model only in their file names and their host names, which a
 # capture claim cannot rest on: they grant no capture.  (They name
 # ports in `interface range` lines, which the parser reads port by
-# port; up to 0.8.1 it did not.)
+# port; up to 0.8.2 it did not.)
 #
 # Not modelled yet, and said here so that nobody adds it by guessing:
 #

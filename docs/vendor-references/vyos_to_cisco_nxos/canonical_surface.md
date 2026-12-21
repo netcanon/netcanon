@@ -379,7 +379,7 @@ SNMPv3 user on the Nexus regardless of what the diff says.
 `snmp.trap_hosts` is `good` with no populated round-trip behind it: no
 committed VyOS input has a trap target, so none is emitted on any cell. Both
 codecs declare `/snmp/trap-host` supported (`vyos` reads a `trap-target
-<address>` by its address; up to 0.8.1 it declared no path). Stated plainly
+<address>` by its address; up to 0.8.2 it declared no path). Stated plainly
 rather than implied.
 
 ## Credential material

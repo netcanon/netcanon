@@ -1160,7 +1160,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # a 16.11 printout holds it as the context written here, and
     # ``router vrrp`` alone does not run VRRP, which the parser reads
     # (``parse._RouterVrrp``).  Emit it once when any interface
-    # carries a classic-VRRP group.  Up to 0.8.1 the line was
+    # carries a classic-VRRP group.  Up to 0.8.2 the line was
     # ``router vrrp`` alone, and no group written here ran.
     if any(
         _vrrp_group_left_out(g) is None
@@ -1264,7 +1264,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # ``ip address dhcp-bootp``: the VLAN's interface takes its
         # address from a DHCP server, the form a switch's factory
         # configuration has in VLAN 1, which the parser reads back.
-        # Up to 0.8.1 it was not written, and the VLAN came out with
+        # Up to 0.8.2 it was not written, and the VLAN came out with
         # no address.  A VLAN takes one or the other: beside a static
         # address it is said instead.
         if svi_iface is not None and svi_iface.dhcp_client:
@@ -1644,7 +1644,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 def _ipv6_address_line(addr: Any) -> str:
     """The ``ipv6 address`` line of *addr*.  A link-local address has no
     prefix length on AOS-S, where it is always 64 (HPE's IPv6 guides).
-    Up to 0.8.1 the length was written ahead of ``link-local``."""
+    Up to 0.8.2 the length was written ahead of ``link-local``."""
     if addr.scope == "link-local":
         return f"ipv6 address {addr.ip} link-local"
     return f"ipv6 address {addr.ip}/{addr.prefix_length}"
@@ -1853,7 +1853,7 @@ def snmpv3_group_said(user, source_vendor: str) -> str | None:
     ``operatornoauth`` takes; and one put in no group -- its source
     group is not one of the switch's, or grants it nothing, or the tree
     states no grant of it -- since what the switch gives a user in no
-    group is not in HPE's guide.  Up to 0.8.1 the source's group was
+    group is not in HPE's guide.  Up to 0.8.2 the source's group was
     written by its name, a group the switch does not have.
     """
     if binds_snmpv3_group(user, source_vendor):

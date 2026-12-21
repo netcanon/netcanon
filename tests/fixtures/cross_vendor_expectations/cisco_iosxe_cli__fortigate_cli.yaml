@@ -185,7 +185,7 @@ per_field_expectation:
       `ntc_carrier_interfaces.txt` the outer interface on
       `GigabitEthernet2/0/4` is read back as a VLAN interface, and its six
       units, on a VLAN interface that is no tag on a port, are left out
-      with a row -- 6 records go to 1.  Up to 0.8.1 the six were written
+      with a row -- 6 records go to 1.  Up to 0.8.2 the six were written
       as VLAN interfaces of their outer tag alone, which take that VLAN's
       single-tagged frames, and after that left out), description (good with truncation to 25 chars per
       FortiOS alias cap), enabled (good), ipv4_addresses and

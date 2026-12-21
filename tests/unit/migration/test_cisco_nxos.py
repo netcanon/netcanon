@@ -621,7 +621,7 @@ class TestPhase2L2:
     )
     def test_a_member_line_in_every_form_is_read(self, codec, line, mode):
         """Each form of NX-OS's ``channel-group <N> [force] [mode
-        <m>]`` makes the port a member.  Up to 0.8.1 a line with no
+        <m>]`` makes the port a member.  Up to 0.8.2 a line with no
         mode, or with ``force``, was read as nothing: the port-channel
         had no members and the port none, in a job that said
         ``completed``."""

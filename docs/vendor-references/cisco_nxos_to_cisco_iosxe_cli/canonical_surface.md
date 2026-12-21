@@ -84,7 +84,7 @@ Preserved on every populated cell: `interfaces[].name` (13),
   of a group (a type-7 key, on one cell; timers; a preempt delay) is said in
   a row of the job and is in neither tree. The HSRP version is kept: an
   `hsrp version 2` is read onto each group of the interface, and `standby
-  version 2` is written where a group holds it (up to 0.8.1 it was
+  version 2` is written where a group holds it (up to 0.8.2 it was
   written only for a group above 255 or an IPv6 address, and a row said
   so where the source stated it and no group needed it). (Up to the
   change that taught the IOS-XE CLI codec `standby`, the group was written as

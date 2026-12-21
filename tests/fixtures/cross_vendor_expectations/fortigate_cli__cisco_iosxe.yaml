@@ -42,7 +42,7 @@
 #
 # Authored 2026-05-01 as part of Phase 3 cross-mesh audit.
 #
-# Re-measured after 0.8.1: cisco_iosxe now reads and writes v1/v2c SNMP
+# Re-measured after 0.8.2: cisco_iosxe now reads and writes v1/v2c SNMP
 # (communities, the location, the contact and trap hosts) in Cisco's
 # native model, `/native/snmp-server`, and still no SNMPv3 user.  Where
 # the text above counts SNMP among what the codec does not read or write,
@@ -273,11 +273,11 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Re-measured after 0.8.1: the cisco_iosxe renderer writes an
+      Re-measured after 0.8.2: the cisco_iosxe renderer writes an
       interface's MTU as OpenConfig's `<config><mtu>`, the payload, as
       IOS-XE's own `mtu` counts it, and its parser reads it back; the
       matrix declares `/interfaces/interface/config/mtu` supported.
-      Preserved on every cell that states one.  (Up to 0.8.1 the render
+      Preserved on every cell that states one.  (Up to 0.8.2 the render
       wrote no `<mtu>` at all, and every MTU was lost.)
     references: [interface_fields]
 
@@ -424,7 +424,7 @@ per_field_expectation:
       written.  cisco_iosxe writes SNMP in Cisco's native model (the
       `snmp-server` container of Cisco-IOS-XE-native, with the nodes
       Cisco-IOS-XE-snmp adds to it, as IOS-XE 17.x holds them).  It
-      reads and writes no SNMPv3 user.  Up to 0.8.1 cisco_iosxe
+      reads and writes no SNMPv3 user.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
     references: [snmp_render_gap, cisco_snmp_yang]
@@ -439,7 +439,7 @@ per_field_expectation:
       for that list (matrix `/snmp/community/clients`): written
       unrestricted, the community would answer queries the source did
       not, so it is not written.  Re-create each community on the device
-      with an ACL that restricts it to those hosts.  Up to 0.8.1
+      with an ACL that restricts it to those hosts.  Up to 0.8.2
       cisco_iosxe (NETCONF) wrote no SNMP, and this key recorded the
       whole `snmp` object dropped on the target.
     references: [snmp_render_gap, cisco_snmp_yang]
@@ -449,7 +449,7 @@ per_field_expectation:
     note: >
       Preserved on both committed cells that populate it; none drifts.
       Written as the `location` leaf of the native `snmp-server`, the
-      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      text held whole as the element's text.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
     references: [snmp_render_gap, cisco_snmp_yang]
@@ -459,7 +459,7 @@ per_field_expectation:
     note: >
       Preserved on both committed cells that populate it; none drifts.
       Written as the `contact` leaf of the native `snmp-server`, the
-      text held whole as the element's text.  Up to 0.8.1 cisco_iosxe
+      text held whole as the element's text.  Up to 0.8.2 cisco_iosxe
       (NETCONF) wrote no SNMP, and this key recorded the whole `snmp`
       object dropped on the target.
     references: [snmp_render_gap, cisco_snmp_yang]
@@ -472,7 +472,7 @@ per_field_expectation:
       not written on cisco_iosxe (see `snmp.communities`), so each
       host's community is none of the device's and the host is an XML
       comment that says why.  Re-create the trap hosts with the
-      communities.  Up to 0.8.1 cisco_iosxe (NETCONF) wrote no SNMP, and
+      communities.  Up to 0.8.2 cisco_iosxe (NETCONF) wrote no SNMP, and
       this key recorded the whole `snmp` object dropped on the target.
     references: [snmp_render_gap, cisco_snmp_yang]
 
@@ -645,7 +645,7 @@ per_field_expectation:
 #   * timezone — fortigate_cli parse-side gap (`set timezone <NN>`
 #     not surfaced as canonical scalar).
 #
-#   * mtu — closed after 0.8.1.  FortiGate parses `set mtu <N>` into
+#   * mtu — closed after 0.8.2.  FortiGate parses `set mtu <N>` into
 #     canonical; the cisco_iosxe renderer now writes `<config><mtu>`,
 #     the payload, and reads it back.
 #

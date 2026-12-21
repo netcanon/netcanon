@@ -3,7 +3,7 @@
 AOS-CX states a tunnel as ``interface tunnel <n>`` with its mode
 (``tunnel mode ...``) and its ends (``source ip``, ``destination ip``).
 The parser reads such a stanza's address and none of those, and up to
-0.8.1 named them in no row: AOS-CX to AOS-CX wrote a tunnel with no
+0.8.2 named them in no row: AOS-CX to AOS-CX wrote a tunnel with no
 mode or ends in a job that said ``completed``.  As a target the codec
 declared the tunnel type lossy, as though a tunnel of another vendor
 were written as a plain interface; it is not written at all.

@@ -204,7 +204,7 @@ VyOS box expresses tagging as an `ethN.<vid>` netdev, which lands in
 `snmp.trap_hosts` is unexercised for a different reason: the list is empty on
 both sides of all 4 cells that carry an SNMP block, since no committed VyOS
 input has a trap target. `vyos` declares `/snmp/trap-host` supported (it reads
-a `trap-target <address>` by its address; up to 0.8.1 it declared no path);
+a `trap-target <address>` by its address; up to 0.8.2 it declared no path);
 `juniper_junos` declares no path for it. The zero drift there is the trivial
 kind and the YAML says so rather than implying coverage.
 
