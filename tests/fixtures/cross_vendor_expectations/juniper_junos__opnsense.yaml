@@ -33,8 +33,8 @@
 #     — `unsupported` on OPNsense
 #   * Junos firewall filters / policy-statements — `unsupported` on
 #     OPNsense (different firewall model entirely)
-#   * Junos SNMPv3 USM users — `unsupported` on OPNsense (lives in
-#     plugin's snmpd.conf, not config.xml)
+#   * Junos SNMPv3 USM users — `unsupported` on OPNsense (the codec
+#     writes no v3 user)
 #   * Junos named user classes — `lossy` (collapses to OPNsense
 #     group binary)
 #   * Junos `$6$` SHA-512 hashes — `lossy` (OPNsense expects bcrypt)
@@ -637,8 +637,9 @@ per_field_expectation:
   snmp.communities:
     disposition: lossy
     reason: >
-      OPNsense's `<snmpd>` holds one community, a read community
-      (`<rocommunity>`).  The first Junos community is written
+      OPNsense's os-net-snmp plugin holds one community, a read
+      community (`<netsnmp><general><community>`; `<snmpd>` up to
+      0.8.1).  The first Junos community is written
       there, read-only even where it may write (`authorization read-write`), and each
       further one is counted in a comment, not written.  The synthetic kitchen sink shows it.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -653,17 +654,17 @@ per_field_expectation:
     references: [junos-snmp-overview, opnsense-snmp]
 
   snmp.trap_hosts:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Measured on the one cell that sets trap targets.  A Junos trap group's
-      name is the community its targets' traps are sent with, and the 2
-      targets of `kitchen_sink.set` are in a group whose name is none of the
-      device's `set snmp community` entries.  The snmpd element of an
-      OPNsense config holds one community, its read community (opnsense
-      declares `/snmp/trap-host/trap-only-community` lossy): each target is
-      a `review:` comment, not a `<traphost>`.  A target in the group named
-      by the read community is a `<traphost>`; trap-group names and
-      categories drop (OPNsense has no group concept).
+      No trap host is written: OPNsense's os-net-snmp plugin, whose
+      settings the target writes, has no setting for one (opnsense
+      declares `/snmp/trap-host` unsupported).  Each host is a `review:`
+      comment that names it, and the job is `partial`; watch the
+      firewall by polling it.  Measured on the one cell that sets trap
+      targets (2 on `kitchen_sink.set`); trap-group names and
+      categories drop with them.
+      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      block, which no OPNsense reads since 19.1.
     references: [junos-snmp-overview, opnsense-snmp]
 
   snmp.v3_users:
@@ -671,9 +672,9 @@ per_field_expectation:
     reason: >
       Junos populates ``CanonicalSNMP.v3_users`` from its USM
       grammar (``set snmp v3 usm local-engine user ...``).  OPNsense's
-      capability matrix lists ``/snmp/v3-user`` as unsupported because
-      v3 user records live in the bsnmpd/net-snmp plugin's snmpd.conf
-      (createUser lines), NOT in config.xml.  Cross-pair drops the
+      capability matrix lists ``/snmp/v3-user`` as unsupported: the
+      os-net-snmp plugin keeps its v3 users beside the settings this
+      codec writes, and the codec writes none.  Cross-pair drops the
       v3 USM users; rename-pane shows the ``snmpv3`` unsupported-
       category banner.
     references: [junos-snmpv3-cg, opnsense-snmp]

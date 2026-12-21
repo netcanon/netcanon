@@ -61,7 +61,7 @@ READ_UNDER = {
     "system": frozenset({
         "hostname", "domain", "timezone", "dnsserver", "authserver", "user", "timeservers",
     }),
-    "OPNsense": frozenset(),
+    "OPNsense": frozenset({"netsnmp"}),
 }
 
 #: The document's own: its schema's version and its revision.
@@ -506,7 +506,11 @@ MOVES: dict[tuple[str, ...], str] = {
         "<laggs><lagg><members>igb2,igb3</members><laggif>lagg0</laggif>"
         "<proto>lacp</proto></lagg></laggs>"
     ),
-    ("snmpd",): "<snmpd><syslocation>fakeRoom</syslocation></snmpd>",
+    ("snmpd",): "<snmpd><enable/><syslocation>fakeRoom</syslocation></snmpd>",
+    ("OPNsense", "netsnmp"): (
+        "<OPNsense><netsnmp><general><enabled>1</enabled><syslocation>fakeRoom</syslocation>"
+        "</general></netsnmp></OPNsense>"
+    ),
     ("staticroutes",): (
         "<staticroutes><route><network>203.0.113.0/24</network>"
         "<gateway>192.0.2.254</gateway></route></staticroutes>"
@@ -555,6 +559,7 @@ def test_a_row_under_a_reader_is_told_from_the_walks() -> None:
     and never that element or an element of the walk."""
     assert _under_a_reader("<interfaces><wan><media/>")
     assert _under_a_reader("<snmpd><fakeSetting>")
+    assert _under_a_reader("<OPNsense><netsnmp><user>")
     assert _under_a_reader("<system><user><descr>")
     assert _under_a_reader("<OPNsense><Gateways><gateway_item><interface>")
     assert _under_a_reader("<fake><gateways><gateway_item><weight>")
@@ -562,6 +567,7 @@ def test_a_row_under_a_reader_is_told_from_the_walks() -> None:
     assert not _under_a_reader("<OPNsense><Gateways>")
     assert not _under_a_reader("<system><ssh>")
     assert not _under_a_reader("<OPNsense><Kea>")
+    assert not _under_a_reader("<OPNsense><netsnmp>")
     assert not _under_a_reader("<unbound>")
 
 

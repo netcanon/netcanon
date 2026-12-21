@@ -60,7 +60,10 @@ nothing of the element (OPNsense core, tag 25.1):
   ``!empty`` rule (``system.inc`` deletes such a route and installs
   nothing);
 * a ``<gateway_item>`` whose ``<disabled>`` is ``1`` (a boolean field
-  of the gateways model, whose default is ``0``).
+  of the gateways model, whose default is ``0``);
+* the settings of an SNMP service that is not enabled, and those of
+  ``<snmpd>`` beside an enabled one of the plugin
+  (:func:`_parse_snmp`).
 
 An account whose ``<expires>`` is set is carried, and a row says that
 it is carried with no expiry: OPNsense locks it a day after that date,
@@ -88,6 +91,8 @@ Internal element-level helpers:
   to :class:`CanonicalDHCPPool`, on the device the zone is assigned
   to, serving the subnet of the zone's own address
   (:func:`_zone_network`).
+* :func:`_parse_snmp` — the settings of the SNMP service the firewall
+  runs to :class:`CanonicalSNMP`.
 * :func:`_what_no_reader_takes` — the elements at the top of the
   document, under ``<system>`` and under ``<OPNsense>`` that no reader
   takes, each a row of ``dropped_tier3_sections`` that shows its path
@@ -730,32 +735,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                     if iface.lag_member_of is None:
                         iface.lag_member_of = name
 
-    # ----- <snmpd> block (Tier 2) -----
-    snmpd_el = root.find("snmpd")
-    if snmpd_el is not None:
-        read.append((("snmpd",), snmpd_el, _SNMPD_TAKES))
-        snmp = CanonicalSNMP()
-        # The snmpd element holds one community, a read community.
-        ro_el = snmpd_el.find("rocommunity")
-        if ro_el is not None and ro_el.text and ro_el.text.strip():
-            snmp.communities = [
-                CanonicalSNMPCommunity(community=ro_el.text.strip()),
-            ]
-        loc_el = snmpd_el.find("syslocation")
-        if loc_el is not None and loc_el.text:
-            snmp.location = loc_el.text.strip()
-        contact_el = snmpd_el.find("syscontact")
-        if contact_el is not None and contact_el.text:
-            snmp.contact = contact_el.text.strip()
-        for host_el in ticked(snmpd_el.findall("traphost")):
-            if host_el.text and host_el.text.strip():
-                # A traphost names no community of its own.
-                snmp.trap_hosts.append(
-                    CanonicalSNMPTrapHost(address=host_el.text.strip()),
-                )
-        if (snmp.communities or snmp.location or snmp.contact
-                or snmp.trap_hosts):
-            intent.snmp = snmp
+    # ----- SNMP (Tier 2) -----
+    intent.snmp = _parse_snmp(root, read, left_out)
 
     # ----- static routes (<gateways> default route + <staticroutes>) -----
     _parse_static_routes(root, intent, read, left_out)
@@ -825,13 +806,13 @@ _READ_ANYWHERE: frozenset[str] = frozenset({"gateways", "staticroutes"})
 
 #: The elements under the root whose children are each looked at, and
 #: of those the ones a reader takes: ``<system>``'s settings, and the
-#: models of ``<OPNsense>``, of which only the gateways
-#: (:data:`_READ_ANYWHERE`) are read.
+#: models of ``<OPNsense>``, of which the gateways
+#: (:data:`_READ_ANYWHERE`) and the Net-SNMP plugin's are read.
 _READ_UNDER: dict[str, frozenset[str]] = {
     "system": frozenset({
         "hostname", "domain", "timezone", "dnsserver", "authserver", "user", "timeservers",
     }),
-    "OPNsense": frozenset(),
+    "OPNsense": frozenset({"netsnmp"}),
 }
 
 #: What the document says of itself and not of the device: the
@@ -1006,8 +987,18 @@ def _zone_takes(zone_el: ET.Element, lease: int) -> frozenset[str]:
 #: A ``<laggs><lagg>``.
 _LAGG_TAKES: frozenset[str] = frozenset({"laggif", "members", "proto"})
 
-#: ``<snmpd>``.
-_SNMPD_TAKES: frozenset[str] = frozenset({"rocommunity", "syslocation", "syscontact", "traphost"})
+#: ``<snmpd>`` (:func:`_parse_snmp`).
+_SNMPD_TAKES: frozenset[str] = frozenset({
+    "enable", "rocommunity", "syslocation", "syscontact", "traphost",
+})
+
+#: ``<OPNsense><netsnmp>``, the settings of the os-net-snmp plugin, and
+#: its ``<general>`` (:func:`_parse_snmp`).  Its SNMPv3 users are in
+#: ``<user>``, which no reader takes.
+_NETSNMP_TAKES: frozenset[str] = frozenset({"general"})
+_NETSNMP_GENERAL_TAKES: frozenset[str] = frozenset({
+    "enabled", "community", "syslocation", "syscontact",
+})
 
 #: A ``<system><user>``.
 _USER_TAKES: frozenset[str] = frozenset({
@@ -1036,6 +1027,81 @@ _VLANS_TAKES: frozenset[str] = frozenset({"vlan"})
 _LAGGS_TAKES: frozenset[str] = frozenset({"lagg"})
 _GATEWAYS_TAKES: frozenset[str] = frozenset({"gateway_item"})
 _STATICROUTES_TAKES: frozenset[str] = frozenset({"route"})
+
+
+def _parse_snmp(
+    root: ET.Element,
+    read: list[tuple[Path, ET.Element, frozenset[str]]],
+    left_out: list[tuple[str, Path]],
+) -> CanonicalSNMP | None:
+    """The settings of the SNMP service the firewall runs.
+
+    OPNsense has had two.  Since 19.1 it is the plugin ``os-net-snmp``,
+    whose settings are ``<OPNsense><netsnmp><general>`` ("os-snmp
+    removed, please use os-net-snmp instead", the release notes of
+    19.1.r1); before it, the ``<snmpd>`` element it shares with pfSense.
+    A config that was upgraded can hold both, and the plugin's are the
+    ones in force where it is enabled.
+
+    A service that is not enabled answers no one, and its settings are
+    left out and said: the plugin's where ``<enabled>`` is not ``1``,
+    and ``<snmpd>`` where it has no ``<enable>`` ("Enable" "controls
+    whether the SNMP daemon will run", Netgate, pfSense documentation,
+    SNMP; a flag of its presence, as a ``<dhcpd>`` zone's is).  The
+    example configs of OPNsense's own CARP guide hold the community
+    ``public`` and no ``<enable>``: read as in force, up to 0.8.1, they
+    opened every target to anyone who sends that word.
+
+    Args:
+        root: The document.
+        read: The elements a reader took; those read here are added.
+        left_out: What the source holds and does not run; added to.
+
+    Returns:
+        The settings, or ``None`` where no service that is enabled
+        states a community, a location, a contact or a trap host.
+    """
+    snmp = CanonicalSNMP()
+
+    def text_of(element: ET.Element, tag: str) -> str:
+        return (element.findtext(tag) or "").strip()
+
+    def take(element: ET.Element, community: str) -> None:
+        # Each service has one community, a read community.
+        if name := text_of(element, community):
+            snmp.communities = [CanonicalSNMPCommunity(community=name)]
+        snmp.location = text_of(element, "syslocation")
+        snmp.contact = text_of(element, "syscontact")
+
+    plugin = root.find("OPNsense/netsnmp")
+    general = plugin.find("general") if plugin is not None else None
+    in_force = general is not None and text_of(general, "enabled") == "1"
+    if plugin is not None:
+        read.append((("OPNsense", "netsnmp"), plugin, _NETSNMP_TAKES))
+    if general is not None:
+        path = ("OPNsense", "netsnmp", "general")
+        if in_force:
+            read.append((path, general, _NETSNMP_GENERAL_TAKES))
+            take(general, "community")
+        elif any(text_of(general, tag) for tag in ("community", "syslocation", "syscontact")):
+            left_out.append(("snmp-disabled", path))
+
+    snmpd = root.find("snmpd")
+    if snmpd is not None and snmpd.find("enable") is not None and not in_force:
+        read.append((("snmpd",), snmpd, _SNMPD_TAKES))
+        take(snmpd, "rocommunity")
+        for host_el in ticked(snmpd.findall("traphost")):
+            if host_el.text and host_el.text.strip():
+                # A traphost names no community of its own.
+                snmp.trap_hosts.append(
+                    CanonicalSNMPTrapHost(address=host_el.text.strip()),
+                )
+    elif snmpd is not None and any(_holds_something(child) for child in ticked(snmpd)):
+        kind = "snmp-replaced" if in_force else "snmp-disabled"
+        left_out.append((kind, ("snmpd",)))
+    if snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts:
+        return snmp
+    return None
 
 
 def _what_readers_skip(read: list[tuple[Path, ET.Element, frozenset[str]]]) -> list[str]:

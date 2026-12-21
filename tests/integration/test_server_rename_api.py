@@ -426,11 +426,11 @@ class TestTheTargetSaysItWritesNone:
             "aruba_aoscx", "cisco_iosxe", "fortigate_cli", "mikrotik_routeros", "opnsense", "vyos",
         }
 
-    def test_no_target_says_it_writes_no_trap_host(self, client) -> None:
+    def test_the_target_that_writes_no_trap_host_says_so(self, client) -> None:
         adapters = {a["name"]: a for a in client.get("/api/v1/migration/adapters").json()}
         says = {name for name, a in adapters.items()
                 if "snmp_trap_hosts" in a["unsupported_rename_categories"]}
-        assert says == set()
+        assert says == {"opnsense"}
 
     def test_the_targets_that_write_no_radius_server_say_so(self, client) -> None:
         adapters = {a["name"]: a for a in client.get("/api/v1/migration/adapters").json()}

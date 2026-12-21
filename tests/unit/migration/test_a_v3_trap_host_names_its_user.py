@@ -21,9 +21,8 @@ entry, a ``snmpv3 targetaddress`` and the ``snmpv3 params`` it names;
 and AOS-CX as ``snmp-server host <address> trap version v3 user
 <user>``, which states no level (the switch sends at the level of the
 user's keys), so only where the user is written at the host's level.
-OPNsense has no form this codec writes for such a host, and writes a
-comment line; it would otherwise have written it as a host sent its one
-v1 / v2c community.
+OPNsense has no setting for any trap host, and the codec writes a
+comment line that names the host and its user.
 
 Every public codec is a target here, and its output is read as text by
 a reader typed below for each grammar: where the host is written (a
@@ -905,7 +904,7 @@ def test_the_readers_see_a_host_in_force() -> None:
 
 
 def test_the_readers_tell_a_comment_and_nothing_apart() -> None:
-    assert _how("opnsense", f"<!-- review: snmpd traphost {HOST}: x -->\n", HOST) == "comment"
+    assert _how("opnsense", f"<!-- review: snmp trap host {HOST}: x -->\n", HOST) == "comment"
     assert _how(
         "juniper_junos", f"# set snmp v3 target-address <name> address {HOST} -- review: x\n",
         HOST,

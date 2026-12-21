@@ -68,8 +68,8 @@ WRITTEN: dict[str, tuple[str, str, str]] = {
     "juniper_junos": (FIRST, SECOND, TRAP_ONLY),
     # RouterOS sends every host ONE community: the first host's.
     "mikrotik_routeros": (FIRST, "review", "review"),
-    # OPNsense's snmpd holds one community, its read community.
-    "opnsense": (FIRST, "review", "review"),
+    # OPNsense's SNMP plugin has no setting for a trap host.
+    "opnsense": ("review", "review", "review"),
     "vyos": (FIRST, SECOND, TRAP_ONLY),
 }
 
@@ -111,7 +111,7 @@ _ANSWERS: dict[str, str] = {
     "fortigate_cli": r'^set name "{c}"$',
     "juniper_junos": r"^set snmp community {c}(?!\S)",
     "mikrotik_routeros": r"(?<!\S)name={c}(?!\S)",
-    "opnsense": r"<rocommunity>{c}</rocommunity>",
+    "opnsense": r"<(?:ro)?community>{c}</(?:ro)?community>",
     # A community node opens a block; a trap target's community is a leaf.
     "vyos": r"^community {c} \{{$",
 }
@@ -372,7 +372,8 @@ def test_a_vyos_trap_target_is_one_address(second: str, said: bool) -> None:
 
 def test_the_tree_as_it_was_fails_the_table() -> None:
     """Every host sent the first community, as the tree held them up to
-    0.8.1: every target that writes a host fails the table."""
+    0.8.1: every target that writes the three hosts apart fails the
+    table."""
     differs = set()
     for target in PUBLIC:
         tree = _tree()
@@ -380,7 +381,8 @@ def test_the_tree_as_it_was_fails_the_table() -> None:
             host.community = ""
         if _written(target, tree) != WRITTEN[target]:
             differs.add(target)
-    assert differs == {t for t in PUBLIC if WRITTEN[t] != ("none", "none", "none")}
+    assert differs == {t for t in PUBLIC if len(set(WRITTEN[t])) > 1}
+    assert differs == set(PUBLIC) - {"opnsense"}
 
 
 # ---------------------------------------------------------------------------
@@ -450,7 +452,7 @@ _FORTIOS_UNDER_FIRST = (
     ("cisco_iosxe_cli", "! snmp-server host 192.0.2.32 -- review: why\n", "review"),
     ("cisco_iosxe_cli", "! snmp-server host 192.0.2.32 version 2c fakeFirst\n", "comment"),
     ("mikrotik_routeros", "# /snmp trap-target 192.0.2.32 -- review: why\n", "review"),
-    ("opnsense", "<!-- review: snmpd traphost 192.0.2.32: why -->\n", "review"),
+    ("opnsense", "<!-- review: snmp trap host 192.0.2.32: why -->\n", "review"),
     # A host sent to another port, or in a VRF, is no host this reader
     # passes.
     ("cisco_iosxe",
@@ -703,13 +705,14 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "  </native>\n"
         "</data>\n"
     ), [("192.0.2.41", FIRST), ("192.0.2.42", SECOND), ("192.0.2.43", TRAP_ONLY)]),
-    # OPNsense names no community for a trap host: it is sent the one
-    # community there is.
+    # OPNsense before 19.1 names no community for a trap host: it is
+    # sent the one community there is.
     "OPNsense": ("opnsense", (
         '<?xml version="1.0"?>\n'
         "<opnsense>\n"
         "  <system><hostname>r1</hostname></system>\n"
         "  <snmpd>\n"
+        "    <enable/>\n"
         "    <rocommunity>fakeFirst</rocommunity>\n"
         "    <traphost>192.0.2.41</traphost>\n"
         "  </snmpd>\n"

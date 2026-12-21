@@ -446,7 +446,12 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Round-trips on all 3 cells that configure SNMP."
+    note: >
+      One committed input states settings its OPNsense runs
+      (`kitchen_sink.xml`, a `<snmpd>` block with `<enable>`).  The
+      two HA inputs hold a `<snmpd>` block that is not enabled: its
+      community was sent to the target up to 0.8.1, and is a row of
+      the job now.
     references: [opnsense-nxos-surface]
 
   "snmp.location":
@@ -467,8 +472,8 @@ per_field_expectation:
     note: >
       Stated plainly: this is preserved by ABSENCE of data, not by
       round-tripping any.  The opnsense codec declares `/snmp/v3-user`
-      unsupported (its v3 USM store lives in the bsnmpd plugin's own config,
-      not in `config.xml`), so the list is empty on both sides of all 8
+      unsupported (it does not read the os-net-snmp plugin's v3 users), so the
+      list is empty on both sides of all 8
       cells and no fixture tests it.  If that parse side is ever wired up,
       the NX-OS target declares the v3 auth/priv key digests and the engine
       ID lossy, so v3 users would then need re-keying on the target — but

@@ -518,8 +518,9 @@ per_field_expectation:
   "snmp.communities":
     disposition: lossy
     reason: >
-      OPNsense's `<snmpd>` holds one community, a read community
-      (`<rocommunity>`).  The first NX-OS community is written
+      OPNsense's os-net-snmp plugin holds one community, a read
+      community (`<netsnmp><general><community>`; `<snmpd>` up to
+      0.8.1).  The first NX-OS community is written
       there, read-only even where it may write (`group network-admin`), and each
       further one is counted in a comment, not written.  One committed input shows it.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -527,29 +528,25 @@ per_field_expectation:
 
   "snmp.location":
     disposition: good
-    note: "Preserved into `<snmpd>/<syslocation>` on both cells that set it."
+    note: "Preserved into `<netsnmp><general><syslocation>` on both cells that set it."
     references: [nxos-opnsense-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved into `<snmpd>/<syscontact>` on both cells that set it."
+    note: "Preserved into `<netsnmp><general><syscontact>` on both cells that set it."
     references: [nxos-opnsense-surface]
 
   "snmp.trap_hosts":
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Measured on the 2 cells that set a trap host.  On the synthetic input
-      the host is sent the device's read community, and is written into
-      `<snmpd>/<traphost>`.  On the real one the host's `snmp-server host`
-      line sends it another of the device's communities, and the snmpd
-      element of an OPNsense config holds one community, its read community
-      (opnsense declares `/snmp/trap-host/community` lossy): the host is a
-      `review:` comment, not a `<traphost>`.  Re-create it on the target, or
-      give it the read community.
-      A host the source sends v1/v2c informs is a review line on
-      OPNsense, not a host (no OPNsense form for one is written by the
-      codec); the job is partial, and the operator re-creates it on the
-      device.  No committed input of this pair sends one.
+      No trap host is written: OPNsense's os-net-snmp plugin, whose
+      settings the target writes, has no setting for one (opnsense
+      declares `/snmp/trap-host` unsupported).  Each host is a `review:`
+      comment that names it, and the job is `partial`; watch the
+      firewall by polling it.  Measured on the 2 cells that set a trap
+      host.
+      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      block, which no OPNsense reads since 19.1.
     references: [nxos-opnsense-surface]
 
   "snmp.v3_users":
@@ -558,10 +555,10 @@ per_field_expectation:
       The only SNMP attribute that drifts, and it drifts on all 11 cells that
       populate SNMP — the USM user list does not survive at all.  The opnsense
       matrix declares `/snmp/v3-user` (and its auth-protocol, priv-protocol,
-      priv-passphrase and group leaves) unsupported because OPNsense keeps
-      SNMPv3 users in the bsnmpd / net-snmp plugin's own `snmpd.conf`
-      (`createUser` lines), not in the `config.xml` this codec reads and
-      writes.  On the 9 cells whose source SNMP is v3-ONLY there is nothing
+      priv-passphrase and group leaves) unsupported: the os-net-snmp plugin
+      keeps its SNMPv3 users beside the settings this codec writes, and the
+      codec writes none, since which protocols the plugin gives a user is not
+      established.  On the 9 cells whose source SNMP is v3-ONLY there is nothing
       left to render, so the whole `snmp` record re-parses as absent.  Every
       v3 user has to be re-created and re-keyed on the target; v1/v2c is
       unaffected.

@@ -477,12 +477,18 @@ per_field_expectation:
       cleanly — OPNsense ``<snmpd>/<rocommunity>/<syslocation>/
       <syscontact>`` ↔ RouterOS ``/snmp set contact=`` /
       ``location=`` and ``/snmp community set [ find default=yes ]
-      name=``.  Trap hosts: OPNsense supports multiple ``<traphost>``
+      name=``.
+      One committed input states settings its OPNsense runs
+      (`kitchen_sink.xml`, a `<snmpd>` block with `<enable>`).  The
+      two HA inputs hold a `<snmpd>` block that is not enabled: its
+      community was sent to the target up to 0.8.1, and is a row of
+      the job now.
+      Trap hosts: OPNsense supports multiple ``<traphost>``
       elements; RouterOS supports only ONE ``trap-target=`` —
       multi-target OPNsense source drops to the first trap host with
       a banner; the rest land in raw_sections.  v3 USM is
-      not_applicable from OPNsense source (lives in plugin's
-      snmpd.conf, not config.xml — see codec's ``/snmp/v3-user``
+      not_applicable from OPNsense source (the codec does not read
+      the plugin's v3 users — see its ``/snmp/v3-user``
       unsupported entry).  RouterOS target codec CAN render v3 users
       when the canonical v3_users list is populated; just not from
       this source.

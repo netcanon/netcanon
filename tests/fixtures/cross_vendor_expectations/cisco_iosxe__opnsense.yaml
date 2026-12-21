@@ -397,9 +397,9 @@ per_field_expectation:
     reason: >
       Drifted on the one committed IOS-XE NETCONF input (the synthetic
       kitchen sink).  What does not reach OPNsense: a second community,
-      which is not written; and a trap host sent a community that is
-      none of the device's, measured on a hand-built document (see the
-      `snmp.*` keys).  The location and the contact do.  Up to 0.8.1 the
+      and the trap host, for which the OPNsense plugin has no setting
+      (see the `snmp.*` keys).  The first community, the location and
+      the contact do.  Up to 0.8.1 the
       cisco_iosxe (NETCONF) parser read only the interfaces subtree and
       set no SNMP, and this key recorded a source-side gap.
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
@@ -408,9 +408,10 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifted on the one committed IOS-XE NETCONF input (the synthetic
-      kitchen sink): OPNsense's snmpd takes one community, its read
-      community, so the first is written and the other (the read-write
-      one) is not, under a comment line that says so.  Up to 0.8.1 the
+      kitchen sink): OPNsense's os-net-snmp plugin takes one community,
+      a read community, so the first is written and the other (the
+      read-write one) is not, under a comment line that says so.  Up to
+      0.8.1 the
       cisco_iosxe (NETCONF) parser read only the interfaces subtree and
       set no SNMP, and this key recorded a source-side gap.  The parser
       reads a `community-config` entry (`permission` `ro` where none is
@@ -440,26 +441,20 @@ per_field_expectation:
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   "snmp.trap_hosts":
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      Preserved on the one committed IOS-XE NETCONF input (the synthetic
-      kitchen sink), whose host is sent a read community.  A hand-built
-      document whose host is sent a community that is none of the
-      device's communities, scored by the reconciler's own comparison,
-      drifts, since such a host is not written on OPNsense: the snmpd
-      element of an OPNsense config holds one community, its read
-      community, so a host sent another is not written; it is a comment
-      line that says why.  The parser reads a v1/v2c host of
-      `host-config` (`ip-community`, and `ip-community-port` at port
-      162) and of the older `host` list; a host in a VRF, sent to
-      another port, or sent SNMPv3 notifications is left out and counted
-      in a row that shows no value.  Up to 0.8.1 the cisco_iosxe
-      (NETCONF) parser read only the interfaces subtree and set no SNMP,
-      and this key recorded a source-side gap.
-      A host the source sends v1/v2c informs is a review line on
-      OPNsense, not a host (no OPNsense form for one is written by the
-      codec); the job is partial, and the operator re-creates it on the
-      device.  No committed input of this pair sends one.
+      No trap host is written: OPNsense's os-net-snmp plugin, whose
+      settings the target writes, has no setting for one (opnsense
+      declares `/snmp/trap-host` unsupported).  Each host is a `review:`
+      comment that names it, and the job is `partial`; watch the
+      firewall by polling it.  Measured on the one committed IOS-XE
+      NETCONF input (the synthetic kitchen sink).  The parser reads a
+      v1/v2c host of `host-config` (`ip-community`, and
+      `ip-community-port` at port 162) and of the older `host` list; a
+      host in a VRF, sent to another port, or sent SNMPv3 notifications
+      is left out and counted in a row that shows no value.
+      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      block, which no OPNsense reads since 19.1.
     references: [oc-system, cisco-snmp-yang, opnsense-snmp]
 
   "snmp.v3_users":

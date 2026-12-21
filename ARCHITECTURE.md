@@ -816,7 +816,9 @@ their output writes no syslog server: `ArubaAOSCXCodec`,
 `OPNsenseCodec` and `VyOSCodec`.  Seven declare `"radius"`, since
 their output writes no RADIUS server: `ArubaAOSCXCodec`,
 `CiscoIOSXECodec`, `CiscoIOSXRCodec`, `CiscoNXOSCodec`,
-`DellOS10Codec`, `JuniperJunosCodec` and `VyOSCodec`.  A test holds each server
+`DellOS10Codec`, `JuniperJunosCodec` and `VyOSCodec`.  `OPNsenseCodec`
+alone declares `"snmp_trap_hosts"`: OPNsense's SNMP plugin has no
+setting for one.  A test holds each server
 category's declaration to what the codec's renderer writes, both
 ways (`tests/unit/migration/test_server_rename.py`).
 

@@ -62,7 +62,13 @@ TAKES: dict[str, frozenset[str]] = {
         "maxleasetime",
     }),
     "_LAGG_TAKES": frozenset({"laggif", "members", "proto"}),
-    "_SNMPD_TAKES": frozenset({"rocommunity", "syslocation", "syscontact", "traphost"}),
+    "_SNMPD_TAKES": frozenset({
+        "enable", "rocommunity", "syslocation", "syscontact", "traphost",
+    }),
+    "_NETSNMP_TAKES": frozenset({"general"}),
+    "_NETSNMP_GENERAL_TAKES": frozenset({
+        "enabled", "community", "syslocation", "syscontact",
+    }),
     "_USER_TAKES": frozenset({
         "name", "password", "groupname", "scope", "priv", "disabled", "expires",
     }),
@@ -87,6 +93,8 @@ PLACES: dict[tuple[str, ...], str] = {
     ("vlans", "vlan"): "_VLAN_TAKES",
     ("laggs", "lagg"): "_LAGG_TAKES",
     ("snmpd",): "_SNMPD_TAKES",
+    ("OPNsense", "netsnmp"): "_NETSNMP_TAKES",
+    ("OPNsense", "netsnmp", "general"): "_NETSNMP_GENERAL_TAKES",
     ("system", "user"): "_USER_TAKES",
     ("system", "authserver"): "_RADIUS_TAKES",
     ("virtualip",): "_VIRTUALIP_TAKES",
@@ -162,7 +170,7 @@ HAND = "\n".join((
     "  </dhcpd>",
     "  <laggs><lagg><members>igb3,igb4</members><laggif>lagg0</laggif>"
     "<proto>failover</proto><descr>fakeLagg</descr></lagg></laggs>",
-    "  <snmpd><rocommunity>fakeCommunity</rocommunity><syslocation>fakeRoom</syslocation>"
+    "  <snmpd><enable/><rocommunity>fakeCommunity</rocommunity><syslocation>fakeRoom</syslocation>"
     "<syscontact>fakeContact</syscontact><traphost>192.0.2.162</traphost>"
     "<pollport>161</pollport></snmpd>",
     "  <gateways>",
@@ -182,6 +190,27 @@ HAND = "\n".join((
     "</opnsense>",
     "",
 ))
+
+#: The SNMP settings of OPNsense 19.1 and later.  In force, they are
+#: read and those of ``<snmpd>`` are not, so the two are not in one
+#: document here.
+PLUGIN = "\n".join((
+    "<opnsense>",
+    "  <system><hostname>fw1</hostname></system>",
+    "  <OPNsense><netsnmp><general><enabled>1</enabled><community>fakeCommunity</community>"
+    "<syslocation>fakeRoom</syslocation><syscontact>fakeContact</syscontact>"
+    "<l3visibility>1</l3visibility></general>"
+    "<user><users><user><username>fakeV3</username></user></users></user></netsnmp></OPNsense>",
+    "</opnsense>",
+    "",
+))
+
+#: PLUGIN's rows.
+PLUGIN_ROWS = ["<OPNsense><netsnmp><user>", "<OPNsense><netsnmp><general><l3visibility>"]
+
+#: The document each table's children are taken out of: HAND, but for
+#: the plugin's two.
+DOCUMENTS = {"_NETSNMP_TAKES": PLUGIN, "_NETSNMP_GENERAL_TAKES": PLUGIN}
 
 #: HAND's rows, worked out by hand: the readers' own, in the order they
 #: read; then what is turned off, in the same order; then each child a
@@ -330,8 +359,11 @@ def _check_the_rows_name_nothing_read(text: str) -> list[str]:
 
 def _check_the_child_moves(table: str, tag: str) -> None:
     """With *tag* taken out of every element *table*'s reader reads in
-    HAND, the tree or the readers' own rows move."""
-    whole, cut = _without(HAND, lambda path, child: _table_of(path) == table and child.tag == tag)
+    the table's document, the tree or the readers' own rows move."""
+    whole, cut = _without(
+        DOCUMENTS.get(table, HAND),
+        lambda path, child: _table_of(path) == table and child.tag == tag,
+    )
     assert cut != whole, (table, tag)
     assert _outcome(cut) != _outcome(whole), (table, tag)
 
@@ -376,8 +408,9 @@ def test_each_child_a_reader_takes_moves_the_tree(table: str, tag: str) -> None:
 
 
 def test_hand_gives_its_rows() -> None:
-    """HAND's rows are the ones worked out by hand."""
+    """HAND's rows are the ones worked out by hand, and PLUGIN's."""
     assert _rows(HAND) == HAND_ROWS
+    assert _rows(PLUGIN) == PLUGIN_ROWS
 
 
 def test_a_row_shows_no_value() -> None:
@@ -389,8 +422,8 @@ def test_a_row_shows_no_value() -> None:
 
 
 @pytest.mark.parametrize(
-    "text", [HAND, *OPNSENSE_CAPTURES],
-    ids=["HAND", *(f"committed-{n}" for n in range(len(OPNSENSE_CAPTURES)))],
+    "text", [HAND, PLUGIN, *OPNSENSE_CAPTURES],
+    ids=["HAND", "PLUGIN", *(f"committed-{n}" for n in range(len(OPNSENSE_CAPTURES)))],
 )
 def test_what_the_rows_name_is_not_read(text: object) -> None:
     """With every child the rows name taken out, the tree is what it

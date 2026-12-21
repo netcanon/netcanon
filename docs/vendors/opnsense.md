@@ -60,18 +60,27 @@ Netcanon translates the shared-network-function subset.
   form-preserving migration; `<groupname>` mappings.  A `<user>` with
   no `<password>` is a `review:` comment on every target, OPNsense
   included: no target writes an account with no password
-- SNMP v1/v2c via `<snmpd>` (community, contact, location).  The
-  element holds one read community: as a target, the first
-  community of the tree is written, read-only, and a `review:`
-  comment counts the rest, never quoting them.  Every `<traphost>`
-  is sent that community, so a trap host its source sends another
-  is a `review:` comment, not written, and so is a host another
-  platform sends SNMPv3 notifications as a user, or v1/v2c informs
-  (no OPNsense form for one is written by the codec; the job is
-  `partial`);
-  **SNMPv3 is not translated** for OPNsense: `<snmpd>` is read for
-  its community, contact, location and trap hosts only, and no v3
-  user is written (`/snmp/v3-user` is unsupported)
+- SNMP v1/v2c as the settings of the os-net-snmp plugin
+  (`<OPNsense><netsnmp><general>`: `enabled`, `community`,
+  `syslocation`, `syscontact`), under a comment that says the plugin
+  has to be installed.  The plugin holds one read community: as a
+  target, the first community of the tree is written, read-only, and
+  a `review:` comment counts the rest, never quoting them.  It has
+  **no setting for a trap host**, so each host the source sends traps,
+  SNMPv3 notifications or informs is a `review:` comment that names
+  it, and the job is `partial` (`/snmp/trap-host` is unsupported).
+  Up to 0.8.1 the codec wrote a `<snmpd>` block, which no OPNsense
+  reads: "os-snmp removed, please use os-net-snmp instead" (OPNsense
+  19.1.r1 release notes).
+  As a source, the settings of the service that runs are read: the
+  plugin's where they are enabled, else those of a `<snmpd>` block
+  that has `<enable>` (a config of a release before 19.1, whose
+  `<traphost>` entries are read too).  Settings of a service that
+  does not run are a row, `disabled: snmpd (...)`, and reach no
+  target; up to 0.8.1 the community of a `<snmpd>` block that was
+  switched off was written on every target, in force there.
+  **SNMPv3 is not translated** for OPNsense: the plugin's v3 users are
+  not read, and none is written (`/snmp/v3-user` is unsupported)
 
 ## L3 redundancy: CARP (no VRRP, no anycast)
 
@@ -409,7 +418,8 @@ XML element mapping:
   `<dhcpd><lan><staticmap>`, `<system><user><descr>`,
   `<system><user><authorizedkeys>`,
   `<gateways><gateway_item><interface>`, `<gateways><gateway_item><weight>`,
-  a setting of `<snmpd>` other than the four it reads.  A child several
+  a setting of `<snmpd>` or of the os-net-snmp plugin other than
+  those it reads (`<OPNsense><netsnmp><user>`).  A child several
   elements hold is one row.  Until the same day nothing a reader
   skipped had a row: a zone's blocking of RFC 1918 networks, a DHCP
   zone's static leases and a user's SSH keys were in no output and no

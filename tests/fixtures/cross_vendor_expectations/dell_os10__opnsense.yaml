@@ -343,8 +343,9 @@ per_field_expectation:
   snmp.communities:
     disposition: lossy
     reason: >
-      OPNsense's `<snmpd>` holds one community, a read community
-      (`<rocommunity>`).  The first OS10 community is written
+      OPNsense's os-net-snmp plugin holds one community, a read
+      community (`<netsnmp><general><community>`; `<snmpd>` up to
+      0.8.1).  The first OS10 community is written
       there, read-only even where it may write (`rw`), and each
       further one is counted in a comment, not written.  No committed input shows it.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -365,35 +366,27 @@ per_field_expectation:
     references: [os10-opnsense-surface]
 
   snmp.trap_hosts:
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      A host sent SNMPv3 notifications as a user (`traps version 3
-      priv <user>`) is held as the host's `v3_user` and level.
-      OPNsense has no form this codec writes for such a host: each is a
-      `review:` comment (every `<traphost>` is sent the element's one
-      community) naming the host and the user, and the job is `partial`
-      (opnsense declares `/snmp/trap-host/v3-user` unsupported;
-      `tests/unit/migration/test_a_v3_trap_host_names_its_user.py`).  A
-      v1 / v2c host is written as before, and is what the one committed
-      cell that populates the field holds: the OS10 inputs whose hosts
-      were sent as a user send them as one whose group restricts it to
-      a MIB view, which the parser leaves out with every host sent as
-      it, so no committed cell shows the loss.
-      A host the source sends v1/v2c informs is a review line on
-      OPNsense, not a host (no OPNsense form for one is written by the
-      codec); the job is partial, and the operator re-creates it on the
-      device.  No committed input of this pair sends one.
+      No trap host is written: OPNsense's os-net-snmp plugin, whose
+      settings the target writes, has no setting for one (opnsense
+      declares `/snmp/trap-host` unsupported).  Each host is a `review:`
+      comment that names it, and the job is `partial`; watch the
+      firewall by polling it.  Measured on the one cell that sets a v1 / v2c
+      trap host.
+      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      block, which no OPNsense reads since 19.1.
     references: [os10-opnsense-surface]
 
   snmp.v3_users:
     disposition: unsupported
     reason: >
       OPNsense renders no instance of this surface, so the record
-      cannot exist on the target side at all. OPNsense's SNMPv3 user
-      store lives in the bsnmpd / net-snmp plugin's own configuration
-      format (``/usr/local/etc/snmpd.conf`` createUser lines), not in
-      the config.xml this codec reads. Tier-3 carry-through is not
-      wired; operators re-declare v3 users on the target after
+      cannot exist on the target side at all. The os-net-snmp plugin
+      keeps its SNMPv3 users beside the settings this codec writes, and
+      the codec writes none, since which protocols the plugin gives a
+      user is not
+      established; operators re-declare v3 users on the target after
       migration. Measured over 1 cell: drifted on 1, preserved on 0,
       both sides empty on 0.
     references: [os10-opnsense-surface]

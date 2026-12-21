@@ -26,8 +26,9 @@
 #     a route's distance does not cross)
 #   * dhcp_servers — interface-bound on both ends, lossy on
 #     edit-id-vs-zone-label addressing and DNS four-cap on FortiOS
-#   * snmp — v1/v2c good; v3 USM unsupported on OPNsense (lives in
-#     snmpd.conf, not config.xml)
+#   * snmp — community, location and contact good, trap hosts not
+#     written (the OPNsense plugin has no setting for one); v3 USM
+#     unsupported (the OPNsense codec writes no v3 user)
 #   * local_users — unsupported (FortiOS `ENC` versus OPNsense bcrypt;
 #     both vendor-private, not cross-compatible: no account arrives)
 #   * radius_servers — lossy (FortiOS ENC versus OPNsense cleartext
@@ -537,13 +538,18 @@ per_field_expectation:
   snmp:
     disposition: lossy
     reason: >
-      v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly — FortiGate ``config system snmp
+      Community, location and contact round-trip cleanly — FortiGate
+      ``config system snmp
       community`` edit-table + ``config system snmp sysinfo``
-      (description / contact-info) ↔ OPNsense ``<snmpd>/
-      <rocommunity> / <syslocation> / <syscontact> / <traphost>``.
+      (description / contact-info) ↔ OPNsense
+      ``<community> / <syslocation> / <syscontact>``.
       OPNsense takes one community: the first FortiOS community is
-      written as ``<rocommunity>`` and a comment counts the rest.
+      written as ``<community>`` and a comment counts the rest.
+      OPNsense is written the settings of its os-net-snmp plugin
+      (``<OPNsense><netsnmp><general>``; the ``<snmpd>`` block written up
+      to 0.8.1 is read by no OPNsense since 19.1), and the plugin has no
+      setting for a trap host: each is a review comment that names it,
+      and the job is partial.
       A community whose
       record lists the hosts that may query it (``clients``) is left
       out: OPNsense has no form for the list yet
@@ -552,8 +558,8 @@ per_field_expectation:
       Note FortiOS labels the location
       field ``description`` while OPNsense uses ``syslocation`` —
       the canonical field is ``location``.  v3 USM is unsupported
-      on OPNsense (lives in plugin's snmpd.conf, not config.xml —
-      see opnsense codec's ``/snmp/v3-user`` unsupported entry);
+      on OPNsense (the codec writes no v3 user —
+      see its ``/snmp/v3-user`` unsupported entry);
       ``v3_users`` records drop on the cross-pair and the rename
       pane shows the ``snmpv3`` unsupported-category banner declared
       on the OPNsense codec's ``unsupported_rename_categories``

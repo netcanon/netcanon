@@ -394,17 +394,21 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on all 3 cells that populate SNMP; the render emits `snmp-server community <name>` and it re-parses intact."
+    note: >
+      Preserved on the one cell that populates SNMP; the render emits
+      `snmp-server community <name>` and it re-parses intact.  Two more
+      cells hold a `<snmpd>` block that is not enabled: its community was
+      sent to the target up to 0.8.1, and is a row of the job now.
     references: [opnsense-aoscx-surface]
 
   "snmp.location":
     disposition: good
-    note: "Preserved on all 3 cells that populate SNMP — rendered as `snmp-server system-location`."
+    note: "Preserved on the one cell that populates SNMP — rendered as `snmp-server system-location`."
     references: [opnsense-aoscx-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on all 3 cells that populate SNMP — rendered as `snmp-server system-contact`."
+    note: "Preserved on the one cell that populates SNMP — rendered as `snmp-server system-contact`."
     references: [opnsense-aoscx-surface]
 
   "snmp.trap_hosts":
@@ -425,11 +429,11 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: good
     note: >
-      Recorded `good` because it is preserved on all 3 cells that populate
+      Recorded `good` because it is preserved on the one cell that populates
       SNMP — but this `good` must not be read as "SNMPv3 credentials migrate".
       opnsense declares `/snmp/v3-user` and its child paths UNSUPPORTED, so
       the source emits no v3 users at all; the round-trip confirms zero users
-      on both sides of every cell.  "Preserved" here means both sides are
+      on both sides of the cell.  "Preserved" here means both sides are
       empty, which is a vacuous agreement, and it is stated that way rather
       than implied.  If a future OPNsense source did carry v3 USM users, the
       aruba_aoscx matrix declares six of the v3-user child paths lossy —

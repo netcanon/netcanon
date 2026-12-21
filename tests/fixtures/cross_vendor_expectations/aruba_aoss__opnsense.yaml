@@ -21,8 +21,9 @@
 #     model is two-stage, codec doesn't currently render either)
 #   * DHCP server scopes — lossy (read from an AOS-S `dhcp-server
 #     pool`; a pool of relayed clients has no zone on OPNsense)
-#   * SNMP v1/v2c — good; SNMPv3 USM unsupported (lives in plugin's
-#     snmpd.conf, not config.xml)
+#   * SNMP v1/v2c — community, location and contact good, trap hosts
+#     not written (the OPNsense plugin has no setting for one); SNMPv3
+#     USM unsupported (the OPNsense codec writes no v3 user)
 #   * Local users — lossy (Aruba sha1 / sha256 / plaintext vs
 #     OPNsense bcrypt / SHA-512 crypt)
 #   * RADIUS — good
@@ -513,21 +514,22 @@ per_field_expectation:
   snmp:
     disposition: lossy
     reason: >
-      v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly — Aruba ``snmp-server community / location
-      / contact / host`` ↔ OPNsense ``<snmpd>/<rocommunity> /
-      <syslocation> / <syscontact> / <traphost>``.  OPNsense takes
+      Community, location and contact round-trip cleanly — Aruba
+      ``snmp-server community / location / contact`` ↔ OPNsense
+      ``<community> / <syslocation> / <syscontact>``.  OPNsense takes
       one community, a read community: the first is written there,
-      read-only, and a comment counts the rest.  v3 USM is unsupported on
-      OPNsense (lives in plugin's snmpd.conf, not config.xml — see
-      codec's ``/snmp/v3-user`` unsupported entry); ``v3_users``
+      read-only, and a comment counts the rest.
+      OPNsense is written the settings of its os-net-snmp plugin
+      (``<OPNsense><netsnmp><general>``; the ``<snmpd>`` block written up
+      to 0.8.1 is read by no OPNsense since 19.1), and the plugin has no
+      setting for a trap host: each is a review comment that names it,
+      and the job is partial.
+      v3 USM is unsupported on
+      OPNsense (the codec writes no v3 user — see its
+      ``/snmp/v3-user`` unsupported entry); ``v3_users``
       records drop on the cross-pair and the rename-pane shows the
       ``snmpv3`` unsupported-category banner declared on the
       OPNsense codec's ``unsupported_rename_categories`` frozenset.
-      A host the source sends v1/v2c informs is a review line on
-      OPNsense, not a host (no OPNsense form for one is written by the
-      codec); the job is partial, and the operator re-creates it on the
-      device.  No committed input of this pair sends one.
     references: [opnsense-snmp, aruba-snmp]
 
   lags:

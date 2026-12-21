@@ -199,8 +199,8 @@ timestamp if your timezone matters for an audit.
   it was: `snmp_trap_host_renames`, `snmp_trap_host_drops` and
   `source_snmp_trap_hosts`, which holds each address once and
   nothing else -- no community and no SNMPv3 passphrase is on the
-  job outside `rendered`.  Every public codec writes a trap host, so
-  no target declares the category and the pane shows no banner.
+  job outside `rendered`.  OPNsense writes no trap host (see under
+  Fixed), so it declares the category and the pane shows the banner.
   The endpoint is held to the same limits as the other plan
   endpoints, the demo's proxy passes it, and the desktop app serves
   it through its embedded server.
@@ -1265,6 +1265,25 @@ timestamp if your timezone matters for an audit.
   blocks out of an EOS config, keeps them; and a MAC-VRF of Junos that
   no VLAN is called after is a `! review:` line on EOS, where it was
   left out with no word.
+- **The SNMP settings of an OPNsense firewall are those of the plugin it
+  has.**  OPNsense 19.1.r1 says "os-snmp removed, please use os-net-snmp
+  instead", and the codec still wrote the old plugin's `<snmpd>` block:
+  a firewall that imports it answers no SNMP query, in jobs that said
+  `completed`.  It writes the settings of os-net-snmp now
+  (`<OPNsense><netsnmp><general>`), under a comment that says the plugin
+  has to be installed.  That plugin has no setting for a host to send
+  traps to, so each trap host is a `review:` comment that names it and
+  the job is `partial`: `/snmp/trap-host` is `unsupported` there, and
+  the rename modal says so on its trap-host pane.
+- **The SNMP community of an OPNsense service that is switched off
+  reaches no target.**  The parser read `<snmpd>` whether or not it had
+  the `<enable>` that says the service runs, and wrote its community on
+  every target, in force there: a firewall that answered no one became a
+  switch that answers whoever asks with `public`.  The settings are read
+  from the service that runs, the plugin's or, in a config of a release
+  before 19.1, an enabled `<snmpd>` block's; those of one that does not
+  are a row, `disabled: snmpd (...)`, which shows no value.  ⚠️ Look at
+  the SNMP communities of a config translated from OPNsense before.
 - **An anycast gateway of a Catalyst is read, and written as one.**
   Cisco's Catalyst 9000 guides make a distributed anycast gateway by the
   same address and the same `mac-address` on the VLAN interface of every

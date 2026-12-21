@@ -1,5 +1,8 @@
 # OPNsense → Cisco IOS-XR: measured canonical surface
 
+<!-- opnsense-snmp-plugin -->
+> **Update 2026-12-21 — OPNsense's SNMP settings are the os-net-snmp plugin's.**  This page was written when the opnsense codec read and wrote a `<snmpd>` block with its `<traphost>` entries.  OPNsense removed the plugin that read it in 19.1 ("os-snmp removed, please use os-net-snmp instead", 19.1.r1 release notes).  The codec now writes `<OPNsense><netsnmp><general>` (`enabled`, `community`, `syslocation`, `syscontact`), and no trap host, since the plugin has no setting for one: each is a `review:` comment and the job is `partial`.  As a source it reads the settings of the service that runs, the plugin's or an enabled `<snmpd>` block's, and gives the settings of one that does not a row.  What the page says below of `<snmpd>`, trap hosts and `snmpd.conf` describes the codec before that change.
+
 <!-- iosxr-snmp -->
 > **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when cisco_iosxr declared SNMP out of its v1 scope: its parser read no `snmp-server` line and its renderer wrote none, so the whole `snmp` object was dropped on this pair.  It now writes each community `RO` or `RW`, the location, the contact and each v1/v2c trap host as `snmp-server host <address> traps version 2c <community> udp-port 162`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are comment lines, and no SNMPv3 user is written.  On this pair's committed cells the communities, location, contact and trap hosts now arrive.  What the page says below of SNMP describes the codec before that change.
 

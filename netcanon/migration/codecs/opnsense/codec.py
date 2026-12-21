@@ -250,16 +250,17 @@ class OPNsenseCodec(CodecBase):
     )
     output_extension: ClassVar[str] = "xml"
 
-    # OPNsense doesn't round-trip SNMPv3 USM users: the XML store
-    # doesn't carry them (see /snmp/v3-user entry in capability
-    # matrix unsupported[] above).  Declaring ``"snmpv3"`` here
+    # OPNsense doesn't round-trip SNMPv3 USM users: the codec reads and
+    # writes none (see /snmp/v3-user entry in capability matrix
+    # unsupported[] above).  Declaring ``"snmpv3"`` here
     # surfaces the amber pane-compat banner when OPNsense is
     # selected as the target so operators see the gap BEFORE
     # committing overrides that won't render.
     # Nor does its render write a syslog server (``/system/syslog-server``
-    # unsupported), so the syslog pane shows the banner too.
+    # unsupported) or an SNMP trap host (``/snmp/trap-host``), so those
+    # panes show the banner too.
     unsupported_rename_categories: ClassVar[frozenset[str]] = frozenset({
-        "snmpv3", "syslog",
+        "snmpv3", "syslog", "snmp_trap_hosts",
     })
 
     # Historical note: local_users was removed from this frozenset
@@ -312,11 +313,10 @@ class OPNsenseCodec(CodecBase):
             # the port of two tags.  Where the output has no device of
             # the outer tag on the port, one is written for it.
             "/interfaces/interface/dot1q-inner-vlan",
-            # Tier 2 — SNMP (OPNsense snmpd plugin)
+            # Tier 2 — SNMP (the os-net-snmp plugin's settings)
             "/snmp/community",
             "/snmp/location",
             "/snmp/contact",
-            "/snmp/trap-host",
             # Tier 2 — local users (OPNsense <system><user> blocks).
             # Parse maps <groupname="admins"> → privilege 15; render
             # emits name / password / scope / groupname.  Hashes are
@@ -353,7 +353,7 @@ class OPNsenseCodec(CodecBase):
             LossyPath(
                 path="/snmp/community/read-write",
                 reason=(
-                    "The snmpd element takes a read community only: a "
+                    "The os-net-snmp plugin takes a read community only: a "
                     "community that writes on the source is written "
                     "read-only, with a `review:` comment that says so."
                 ),
@@ -575,21 +575,17 @@ class OPNsenseCodec(CodecBase):
             *ALLOWED_FROM_NOT_WRITTEN,
             UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             *CLIENTS_NOT_WRITTEN,
-            UnsupportedPath(
-                path="/snmp/trap-host/community",
-                reason=(
-                    "The snmpd element holds one community, its read community: a "
-                    "trap host the source sends another community is a `review:` "
-                    "comment, not written."
-                ),
-            ),
-            UnsupportedPath(
-                path="/snmp/trap-host/trap-only-community",
-                reason=(
-                    "The snmpd element holds one community, its read community: a "
-                    "trap host the source sends another community is a `review:` "
-                    "comment, not written."
-                ),
+            *(
+                UnsupportedPath(path=path, reason=(
+                    "OPNsense's os-net-snmp plugin has no setting for a host "
+                    "to send traps to: each trap host is a `review:` comment, "
+                    "not written."
+                ))
+                for path in (
+                    "/snmp/trap-host",
+                    "/snmp/trap-host/community",
+                    "/snmp/trap-host/trap-only-community",
+                )
             ),
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
@@ -734,7 +730,7 @@ class OPNsenseCodec(CodecBase):
             UnsupportedPath(
                 path="/snmp/community/more-than-one",
                 reason=(
-                    "The snmpd element takes one community: a community "
+                    "The os-net-snmp plugin takes one community: a community "
                     "past the first is not written, and a `review:` "
                     "comment counts them."
                 ),
@@ -742,39 +738,39 @@ class OPNsenseCodec(CodecBase):
             UnsupportedPath(
                 path="/snmp/v3-user",
                 reason=(
-                    "OPNsense's SNMPv3 user store lives in the bsnmpd "
-                    "/ net-snmp plugin's own configuration format "
-                    "(``/usr/local/etc/snmpd.conf`` createUser lines), "
-                    "not in the config.xml this codec reads.  Tier-3 "
-                    "carry-through is not wired; operators re-declare "
-                    "v3 users on the target after migration."
+                    "The os-net-snmp plugin keeps its SNMPv3 users beside "
+                    "the settings this codec reads and writes "
+                    "(``<netsnmp><user>``), and the codec neither reads "
+                    "nor writes one: which protocols the plugin gives a "
+                    "user is not established.  Re-declare v3 users on the "
+                    "target after migration."
                 ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/auth-protocol",
                 reason=(
-                    "SNMPv3 users are not in OPNsense config.xml (see "
+                    "No SNMPv3 user is written (see "
                     "/snmp/v3-user); the auth algorithm is dropped on migration."
                 ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/priv-protocol",
                 reason=(
-                    "SNMPv3 users are not in OPNsense config.xml (see "
+                    "No SNMPv3 user is written (see "
                     "/snmp/v3-user); the privacy cipher is dropped on migration."
                 ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/priv-passphrase",
                 reason=(
-                    "SNMPv3 users are not in OPNsense config.xml (see "
+                    "No SNMPv3 user is written (see "
                     "/snmp/v3-user); the privacy key is dropped on migration."
                 ),
             ),
             UnsupportedPath(
                 path="/snmp/v3-user/group",
                 reason=(
-                    "SNMPv3 users are not in OPNsense config.xml (see "
+                    "No SNMPv3 user is written (see "
                     "/snmp/v3-user); the VACM group is dropped on migration."
                 ),
             ),

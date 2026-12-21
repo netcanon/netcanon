@@ -1,5 +1,8 @@
 # OPNsense → VyOS: measured canonical surface
 
+<!-- opnsense-snmp-plugin -->
+> **Update 2026-12-21 — OPNsense's SNMP settings are the os-net-snmp plugin's.**  This page was written when the opnsense codec read and wrote a `<snmpd>` block with its `<traphost>` entries.  OPNsense removed the plugin that read it in 19.1 ("os-snmp removed, please use os-net-snmp instead", 19.1.r1 release notes).  The codec now writes `<OPNsense><netsnmp><general>` (`enabled`, `community`, `syslocation`, `syscontact`), and no trap host, since the plugin has no setting for one: each is a `review:` comment and the job is `partial`.  As a source it reads the settings of the service that runs, the plugin's or an enabled `<snmpd>` block's, and gives the settings of one that does not a row.  What the page says below of `<snmpd>`, trap hosts and `snmpd.conf` describes the codec before that change.
+
 <!-- vyos-ipv6-client -->
 > **Update 2026-12-21 — a VyOS interface takes its IPv6 address the way the source's does, or a review line says it.**  This page was written when the VyOS renderer wrote `address dhcpv6` for every way another platform takes an IPv6 address, and its parser read that line back under a word no other codec knows.  A DHCPv6 client reads back as the `dhcp6` it was (five cells), a client by router advertisement (`slaac`) is written `ipv6 address autoconf`, and an interface that takes its prefix from another one (`track6`, two cells) is a review line and no DHCPv6 client.  What the page says below of `dhcp_client_v6` describes the codec before that change.
 

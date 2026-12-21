@@ -473,8 +473,11 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      The community string is preserved on all 3 cells that carry an SNMP
-      block — both HA fixtures and the synthetic cell — with zero drift.
+      The community string is preserved on the one cell whose OPNsense
+      runs the SNMP service it states, the synthetic one, with zero drift.
+      Both HA fixtures hold a `<snmpd>` block that is not enabled: its
+      community was sent to the target up to 0.8.1, and is a row of the
+      job now.
       Both matrices declare `/snmp/community` supported; the render emits
       `service snmp community <name> { authorization ro }`.  The values are
       described rather than quoted: an SNMPv2c community IS the
@@ -489,8 +492,7 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on the single cell that sets it (`Synthetic Lab Rack 7` on
-      `kitchen_sink.xml`); empty and unchanged on the other two cells that
-      carry an SNMP block.  Both matrices declare `/snmp/location`
+      `kitchen_sink.xml`).  Both matrices declare `/snmp/location`
       supported.  Thin coverage — one cell — with the declaration carrying
       the rest of the weight.
     references: [opnsense-vyos-surface]
@@ -498,8 +500,7 @@ per_field_expectation:
   "snmp.contact":
     disposition: good
     note: >
-      Preserved on the single cell that sets it (`noc@example.net`); empty
-      and unchanged on the other two cells with an SNMP block.  Both
+      Preserved on the single cell that sets it (`noc@example.net`).  Both
       matrices declare `/snmp/contact` supported.  Same thin coverage as
       `snmp.location`, and the same measurement.
     references: [opnsense-vyos-surface]

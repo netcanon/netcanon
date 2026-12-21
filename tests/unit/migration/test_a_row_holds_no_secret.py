@@ -180,6 +180,8 @@ PLANTS: dict[str, tuple[str, ...]] = {
         "<ipsec><phase1><pre-shared-key>{m}</pre-shared-key></phase1></ipsec>",
         "<openvpn><openvpn-server><shared_key>{m}</shared_key></openvpn-server></openvpn>",
         "<snmpd><rocommunity>{m}</rocommunity></snmpd>",
+        "<OPNsense><netsnmp><general><enabled>0</enabled><community>{m}</community></general>"
+        "<user><users><user><password>{m}</password></user></users></user></netsnmp></OPNsense>",
     ),
     # Children of the native ``snmp-server`` (Cisco-IOS-XE-snmp), each
     # left out with a row: a community restricted to a view, one stored

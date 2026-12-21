@@ -371,8 +371,9 @@ per_field_expectation:
   "snmp.communities":
     disposition: lossy
     reason: >
-      OPNsense's `<snmpd>` holds one community, a read community
-      (`<rocommunity>`).  The first VyOS community is written
+      OPNsense's os-net-snmp plugin holds one community, a read
+      community (`<netsnmp><general><community>`; `<snmpd>` up to
+      0.8.1).  The first VyOS community is written
       there, read-only even where it may write (`authorization rw`), and each
       further one is counted in a comment, not written.  One committed input states a read-only and a read-write community.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -399,16 +400,16 @@ per_field_expectation:
     references: [vyos-opnsense-surface]
 
   "snmp.trap_hosts":
-    disposition: good
-    note: >
-      Zero drift on all 4 cells carrying an SNMP block — but this one needs
-      its coverage stated honestly rather than left to imply more than it
-      does.  The trap-host list is EMPTY on every one of those cells: no
-      committed VyOS input configures a trap target.  What is measured is a
-      preserved-and-empty list, not an exercised round-trip.
-      Both codecs declare `/snmp/trap-host` supported, and vyos reads a
-      `trap-target <address>` by its address (its own community and `port`
-      are not read).  Check the trap destinations on the target.
+    disposition: unsupported
+    reason: >
+      No trap host is written: OPNsense's os-net-snmp plugin, whose
+      settings the target writes, has no setting for one (opnsense
+      declares `/snmp/trap-host` unsupported).  Each host is a `review:`
+      comment that names it, and the job is `partial`; watch the
+      firewall by polling it.  No committed VyOS input configures a trap
+      target, so no committed cell shows it.
+      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      block, which no OPNsense reads since 19.1.
     references: [vyos-opnsense-surface]
 
   "snmp.v3_users":
@@ -418,11 +419,10 @@ per_field_expectation:
       carry them (`vyos` on `vyos_forum_snmpv3_user_eq13.conf`,
       `snmpv3admin` on `kitchen_sink.conf`) become 0 after the round-trip,
       and `v3_users` is the ONLY key that drifts anywhere in the SNMP block.
-      opnsense declares `/snmp/v3-user` unsupported and gives the real
-      reason: OPNsense's SNMPv3 user store lives in the bsnmpd / net-snmp
-      plugin's own configuration format (`/usr/local/etc/snmpd.conf`
-      `createUser` lines), not in the config.xml this codec reads and
-      writes.  The auth protocol, privacy cipher, privacy key and VACM group
+      opnsense declares `/snmp/v3-user` unsupported: the os-net-snmp
+      plugin keeps its SNMPv3 users beside the settings this codec writes,
+      and the codec writes none, since which protocols the plugin gives a
+      user is not established.  The auth protocol, privacy cipher, privacy key and VACM group
       are each separately declared unsupported for the same reason.
       vyos declares `/snmp/v3-user` supported (with the passphrase and
       protocol sub-paths lossy on its own side), so the source is not the
@@ -430,8 +430,7 @@ per_field_expectation:
       Recorded `unsupported` rather than `lossy` because the user records
       vanish rather than degrade (#436).  The keys would have needed
       re-keying on any cross-vendor migration; it is the USER LIST needing
-      re-creation, outside config.xml, that is worth writing down before
-      cutover.
+      re-creation that is worth writing down before cutover.
     references: [vyos-opnsense-surface]
 
   # -- LAGs -- the one concept that crosses better than the mesh average -----

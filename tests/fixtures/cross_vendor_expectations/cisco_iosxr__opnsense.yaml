@@ -386,8 +386,9 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifted on the one committed IOS XR input that states communities
-      the parser reads: OPNsense's snmpd takes one community, its read
-      community, so the first is written read-only (it was `RW`) and the
+      the parser reads: OPNsense's os-net-snmp plugin takes one
+      community, a read community, so the first is written read-only (it was
+      `RW`) and the
       other is not written, each under a comment line that says so.  Up
       to 0.8.1 the cisco_iosxr parser read no `snmp-server` line, and
       this key recorded a source-side gap.  The parser reads
@@ -419,26 +420,19 @@ per_field_expectation:
     references: [iosxr-opnsense-surface]
 
   "snmp.trap_hosts":
-    disposition: lossy
+    disposition: unsupported
     reason: >
-      No committed IOS XR input sets this field, so the disposition
-      rests on a hand-built config sent through the pair and scored by
-      the reconciler's own comparison.  A v2c host whose community is a
-      read community re-parses unchanged; a host sent a community that
-      is none of the device's communities (on IOS XR the host line names
-      the community it sends) is not written on OPNsense: the snmpd
-      element of an OPNsense config holds one community, its read
-      community, so a host sent another is not written; it is a comment
-      line that says why.  The parser reads a v1/v2c `snmp-server host`
-      line only where it states `udp-port 162`: Cisco's IOS XR reference
-      gives 161 as the default port, and the tree holds no port, so a
-      host line with no port, or another port, is left out and counted
-      in a row.  Up to 0.8.1 the cisco_iosxr parser read no
-      `snmp-server` line, and this key recorded a source-side gap.
-      A host the source sends v1/v2c informs is a review line on
-      OPNsense, not a host (no OPNsense form for one is written by the
-      codec); the job is partial, and the operator re-creates it on the
-      device.  No committed input of this pair sends one.
+      No trap host is written: OPNsense's os-net-snmp plugin, whose
+      settings the target writes, has no setting for one (opnsense
+      declares `/snmp/trap-host` unsupported).  Each host is a `review:`
+      comment that names it, and the job is `partial`; watch the
+      firewall by polling it.  No committed IOS XR input sets the field:
+      the parser reads a v1/v2c `snmp-server host` line only where it
+      states `udp-port 162` (Cisco's IOS XR reference gives 161 as the
+      default port, and the tree holds no port); a host line with no
+      port, or another port, is left out and counted in a row.
+      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      block, which no OPNsense reads since 19.1.
     references: [iosxr-opnsense-surface]
 
   "snmp.v3_users":

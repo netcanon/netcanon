@@ -232,7 +232,7 @@ def test_populates_every_expected_canonical_field(raw_xml: str) -> None:
     assert intent.snmp.location == "Synthetic Lab Rack 7"
     assert intent.snmp.contact == "noc@example.net"
     assert [h.address for h in intent.snmp.trap_hosts] == ["10.0.0.250", "10.0.0.251"]
-    # SNMPv3 is intentionally absent — config.xml doesn't store it.
+    # SNMPv3 is intentionally absent: the codec reads no v3 user.
     assert intent.snmp.v3_users == []
 
     # ── Tier 1 — static routes (promotion #15: parse harvests; render drops) ──
@@ -280,5 +280,9 @@ def test_round_trip_stable(raw_xml: str) -> None:
     assert intent_a.dhcp_servers == intent_b.dhcp_servers
     assert intent_a.lags == intent_b.lags
 
-    # SNMP block (None vs populated must match exactly).
-    assert intent_a.snmp == intent_b.snmp
+    # SNMP is written as the plugin that replaced <snmpd> keeps it, and
+    # that has no trap host: each is a comment, and all else is there.
+    assert intent_a.snmp is not None and intent_b.snmp is not None
+    assert intent_b.snmp == intent_a.snmp.model_copy(update={"trap_hosts": []})
+    for host in intent_a.snmp.trap_hosts:
+        assert f"<!-- review: snmp trap host {host.address}: " in rendered

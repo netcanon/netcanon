@@ -16,8 +16,8 @@
 #   * routing_instances / VRF — OPNsense doesn't model VRFs
 #   * vxlan_vnis / evpn_type5_routes — OPNsense doesn't model VXLAN
 #   * apply_groups / group_content — Junos-only inheritance concept
-#   * snmp.v3_users — OPNsense's v3 USM lives in plugin's snmpd.conf,
-#     not config.xml; never reaches canonical from this source
+#   * snmp.v3_users — the codec does not read the OPNsense plugin's v3
+#     users; never reaches canonical from this source
 #   * switchport_mode / access_vlan / trunk_allowed_vlans /
 #     trunk_native_vlan / voice_vlan — OPNsense has no switching
 #     fabric, source never populates these
@@ -524,17 +524,17 @@ per_field_expectation:
       OPNsense ``<traphost>`` list ↔ Junos ``set snmp trap-group <community>
       targets <ip>``.  A Junos trap group's name is the community its
       targets' traps are sent with, so the render names the group by the
-      community OPNsense sends every trap host, the snmpd element's one
-      community.
+      community OPNsense sends every trap host, the one community of
+      `<snmpd>` (read from a release before 19.1; the plugin that
+      replaced it has no setting for a trap host).
     references: [opnsense-snmp, junos-snmp-overview]
 
   snmp.v3_users:
     disposition: not_applicable
     note: >
-      OPNsense source never populates v3 USM users — they live in
-      the bsnmpd / net-snmp plugin's ``snmpd.conf`` (createUser
-      lines), outside the canonical wire format the opnsense codec
-      reads.  The codec capability matrix lists ``/snmp/v3-user`` as
+      OPNsense source never populates v3 USM users — the codec does
+      not read those of the os-net-snmp plugin.
+      The codec capability matrix lists ``/snmp/v3-user`` as
       unsupported.  Junos target supports v3 USM but receives
       nothing to render from this direction.
     references: [opnsense-snmp, junos-snmpv3-cg]

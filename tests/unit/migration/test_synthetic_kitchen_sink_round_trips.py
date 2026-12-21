@@ -107,6 +107,12 @@ _KNOWN_ROUNDTRIP_GAPS: dict[str, tuple[str, frozenset[str]]] = {
     # NB: the opnsense::kitchen_sink.xml static-route gap was closed when
     # the renderer began writing <gateways> and <staticroutes>; the entry
     # was deleted per this dict's rot-detection contract.
+    "opnsense::kitchen_sink.xml": (
+        "the fixture holds the <snmpd> of a release before 19.1, whose two "
+        "trap hosts the os-net-snmp plugin the render writes has no setting "
+        "for (/snmp/trap-host is unsupported); each is a comment",
+        frozenset({"snmp.trap_hosts"}),
+    ),
 }
 
 

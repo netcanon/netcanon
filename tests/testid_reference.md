@@ -924,7 +924,7 @@ surfaces under a shared left-rail navigation):
 | `migrate-rename-snmp-trap-hosts-host-drop-<address>` | `<button>` | Inline drop / un-drop link.  A drop leaves out every record at the address |
 | `migrate-rename-snmp-trap-hosts-host-merge-<address>` | `<span>` | Advisory in the warn column: this address and another become one, compared as the server compares them; every record of each is sent there, and a record the same in every way is written once.  Does not hold Apply |
 | `migrate-rename-summary-snmp-trap-hosts` | `<span>` | Nested sub-summary inside `migrate-rename-summary` — "Trap hosts: A overrides / B drops".  Only when the operator has an entry |
-| `migrate-rename-snmp-trap-hosts-compat` | `<div>`  | Amber target-codec compatibility banner inside the trap-host pane.  Shows when the target codec's `unsupported_rename_categories` includes `snmp_trap_hosts`; every public codec writes a trap host today, so no target shows it |
+| `migrate-rename-snmp-trap-hosts-compat` | `<div>`  | Amber target-codec compatibility banner inside the trap-host pane.  Shows when the target codec's `unsupported_rename_categories` includes `snmp_trap_hosts`: today OPNsense, whose SNMP plugin has no setting for a trap host |
 
 ### RESERVED for Phase 2 (transforms + deploy)
 

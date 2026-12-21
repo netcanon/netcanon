@@ -230,7 +230,7 @@ def _stated(target: str, text: str) -> list[str]:
     elif target == "vyos":
         found = [name for name, _ in _vyos_entries(text)]
     elif target == "opnsense":
-        found = [m.group(1) for ln in lines if (m := re.fullmatch(r"<rocommunity>([^<]*)</rocommunity>", ln))]
+        found = [m.group(1) for ln in lines if (m := re.fullmatch(r"<community>([^<]*)</community>", ln))]
     elif target == "cisco_iosxe":
         # An XML output, read as one text: each ``community-config``
         # entry of the native ``snmp-server``, by its ``name`` key.

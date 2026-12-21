@@ -530,15 +530,20 @@ per_field_expectation:
       round-trips cleanly — OPNsense ``<snmpd>/<rocommunity> /
       <syslocation> / <syscontact> / <traphost>`` ↔ FortiGate
       ``config system snmp community`` edit-table + ``config
-      system snmp sysinfo`` (description / contact-info).  Note
+      system snmp sysinfo`` (description / contact-info).
+      One committed input states settings its OPNsense runs
+      (`kitchen_sink.xml`, a `<snmpd>` block with `<enable>`).  The
+      two HA inputs hold a `<snmpd>` block that is not enabled: its
+      community was sent to the target up to 0.8.1, and is a row of
+      the job now.
+      Note
       OPNsense uses ``syslocation`` while FortiOS labels the field
       ``description`` — the canonical field is ``location``.
       OPNsense's optional ``<rwcommunity>`` (rare) collapses to
       read-only on canonical.  v3 USM is ``not_applicable`` on this
       direction (OPNsense source never populates ``v3_users`` —
-      capability matrix declares ``/snmp/v3-user`` unsupported
-      because OPNsense's v3 store lives in the bsnmpd plugin's own
-      snmpd.conf rather than config.xml; rename pane shows the
+      capability matrix declares ``/snmp/v3-user`` unsupported:
+      the codec does not read the plugin's v3 users; rename pane shows the
       unsupported-category banner).  Wave 10β re-flip from lossy
       to good — the canonical ``snmp`` dict round-trips and the
       v3 absence is not_applicable on the source side rather than

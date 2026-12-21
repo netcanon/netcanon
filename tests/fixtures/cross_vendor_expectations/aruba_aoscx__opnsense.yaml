@@ -463,8 +463,9 @@ per_field_expectation:
   "snmp.communities":
     disposition: lossy
     reason: >
-      OPNsense's `<snmpd>` holds one community, a read community
-      (`<rocommunity>`).  The first AOS-CX community is written
+      OPNsense's os-net-snmp plugin holds one community, a read
+      community (`<netsnmp><general><community>`; `<snmpd>` up to
+      0.8.1).  The first AOS-CX community is written
       there, read-only even where it may write (`access-level rw`), and each
       further one is counted in a comment, not written.  No committed input shows it.
       Pinned by `tests/unit/migration/test_snmp_communities.py`.
@@ -475,33 +476,27 @@ per_field_expectation:
     note: >
       Preserved on all 4 populated cells, with real data on 3 of them
       (`core1_1`, `core1_2`, kitchen sink) — the value round-trips through
-      `<snmpd><syslocation>` unchanged.
+      `<netsnmp><general><syslocation>` unchanged.
     references: [aoscx-opnsense-surface]
 
   "snmp.contact":
     disposition: good
     note: >
       Preserved on all 4 populated cells, with real data on the same 3 —
-      round-trips through `<snmpd><syscontact>` unchanged.
+      round-trips through `<netsnmp><general><syscontact>` unchanged.
     references: [aoscx-opnsense-surface]
 
   "snmp.trap_hosts":
-    disposition: good
-    note: >
-      Empty on both sides of every committed cell: no committed AOS-CX
-      input states a trap host, so this `good` records that nothing was
-      lost, not that a host was seen to migrate.  Up to 0.8.1 the
-      aruba_aoscx parser gave every `snmp-server host` line a row; it
-      now reads a host sent v1 / v2c traps with its community, and one
-      sent SNMPv3 notifications as a user at the level of the user's
-      keys (HPE, AOS-CX SNMP/MIB Guide, `snmp-server host`); a line that
-      names a port or a VRF is still a row, as the tree holds neither.
-      OPNsense sends every `<traphost>` its one community, and says each
-      host it cannot write.
-      A host the source sends v1/v2c informs would be a review line on
-      OPNsense, not a host (no OPNsense form for one is written by the
-      codec), and the job partial; no committed input of this pair sends
-      one.
+    disposition: unsupported
+    reason: >
+      No trap host is written: OPNsense's os-net-snmp plugin, whose
+      settings the target writes, has no setting for one (opnsense
+      declares `/snmp/trap-host` unsupported).  Each host is a `review:`
+      comment that names it, and the job is `partial`; watch the
+      firewall by polling it.  No committed AOS-CX input states a trap
+      host, so no committed cell shows it.
+      Up to 0.8.1 a host was written as a `<traphost>` of the `<snmpd>`
+      block, which no OPNsense reads since 19.1.
     references: [aoscx-opnsense-surface]
 
   "snmp.v3_users":
@@ -511,9 +506,10 @@ per_field_expectation:
       (`netutils_aoscx_snmpv3_glcx1009` and the kitchen sink): 1 user in, 0
       out on each, while the SNMP scalars beside them survive.  opnsense
       declares `/snmp/v3-user` unsupported and gives the reason plainly —
-      OPNsense's SNMPv3 user store lives in the bsnmpd / net-snmp plugin's own
-      configuration format, not in the `config.xml` this codec reads and writes
-      — with `/auth-protocol`, `/priv-protocol`, `/priv-passphrase` and
+      the os-net-snmp plugin keeps its SNMPv3 users beside the settings this
+      codec writes, and the codec writes none, since which protocols the plugin
+      gives a user is not established — with `/auth-protocol`,
+      `/priv-protocol`, `/priv-passphrase` and
       `/group` unsupported alongside it.
       Recorded `unsupported` rather than `lossy` because the record vanishes
       (#436), and the operator consequence is concrete: SNMPv3 polling stops at

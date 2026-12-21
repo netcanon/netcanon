@@ -414,10 +414,15 @@ per_field_expectation:
       v1/v2c surface (community / location / contact / trap_hosts)
       round-trips cleanly — OPNsense ``<snmpd>/<rocommunity>/
       <syslocation>/<syscontact>/<traphost>`` ↔ Cisco
-      ``snmp-server community/location/contact/host``.  v3 USM is
-      not_applicable from OPNsense source: the data lives in the
-      Net-SNMP plugin's ``snmpd.conf``, not config.xml (per
-      OPNsense codec's ``/snmp/v3-user`` unsupported entry).  No
+      ``snmp-server community/location/contact/host``.
+      One committed input states settings its OPNsense runs
+      (`kitchen_sink.xml`, a `<snmpd>` block with `<enable>`).  The
+      two HA inputs hold a `<snmpd>` block that is not enabled: its
+      community was sent to the target up to 0.8.1, and is a row of
+      the job now.
+      v3 USM is
+      not_applicable from OPNsense source: the codec does not read the
+      plugin's v3 users (its ``/snmp/v3-user`` unsupported entry).  No
       v3 records to migrate.  Cisco target codec CAN render
       ``snmp-server user`` when the canonical v3_users list is
       populated; just not from this source.  Wave 10β re-flip

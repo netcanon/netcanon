@@ -223,7 +223,7 @@ lossy where vendors disagree on representation.
   host query is written with the whole address space as a `query`
   entry.  FortiOS has no write access for a community, so a read-write
   community is written read-only there (`/snmp/community/read-write`
-  is lossy); OPNsense's snmpd takes one read community, so it
+  is lossy); OPNsense's SNMP plugin takes one read community, so it
   writes the first, read-only, and a `review:` comment for the
   rest (`/snmp/community/more-than-one` is unsupported).  A trap
   host is sent the community its source sends it: the one named on
@@ -1033,10 +1033,8 @@ comment and a warning of the job (see
 | `/interfaces/interface/dot1q-inner-vlan` | Supported | The inner tag of a Q-in-Q sub-interface (Cisco `encapsulation dot1Q N second-dot1q M`, Junos `vlan-tags outer N inner M`) is a VLAN device of that tag on the device of the port and outer tag, OPNsense's QinQ ("stack a vlan on top of a vlan", OPNsense manual, "Other interfaces"), and that device states `<proto>802.1q</proto>`: left blank, OPNsense sends a device another rides on as 802.1ad (`interfaces.inc`, `interfaces_vlan_configure`).  Where the output has no device of the outer tag on the port, one is written, `<port>_vlan<outer>`, under a comment that says so.  The parser reads a device on a device of one 802.1Q tag on a port or a LAGG, whose `<proto>` says `802.1q`, as such a sub-interface of the port; a blank or `802.1ad` `<proto>` there, a third tag, or a tag on a bridge's VLAN is left out with a row.  Up to 0.8.1 the renderer wrote such a sub-interface as a device of its outer tag alone, which takes that VLAN's single-tagged frames, and the parser read the inner device as a VLAN interface of its own tag. |
 | `/filter/rule` | Unsupported | `<filter>` is Tier 3. |
 | `/nat/outbound` | Unsupported | `<nat>` is Tier 3. |
-| `/snmp/v3-user` (and every field of one) | Unsupported | OPNsense's SNMPv3 lives in raw `snmpd.conf` — Tier 3.  No user is written, so neither is its passphrase or its engine ID. |
-| `/snmp/trap-host/{community,trap-only-community}` | Lossy | The snmpd element holds one community, its read community, and every `<traphost>` is sent it: a trap host the source sends another community -- another of the device's, or one the device does not state -- is a `review:` comment, not written, and the job is `partial`. |
-| `/snmp/trap-host/v3-user` | Unsupported | A trap host sent SNMPv3 notifications as a user is a `review:` comment naming the host and the user, not a `<traphost>`: every `<traphost>` is sent the element's one community.  The job is `partial`. |
-| `/snmp/trap-host/inform` | Unsupported | A host sent v1/v2c informs is a `review:` comment, not a host, and the job is `partial`: no OPNsense form for one is written by the codec. |
+| `/snmp/v3-user` (and every field of one) | Unsupported | The os-net-snmp plugin keeps its SNMPv3 users beside the settings the codec writes, and which protocols it gives a user is not established.  No user is written, so neither is its passphrase or its engine ID. |
+| `/snmp/trap-host` (and its `community`, `trap-only-community`, `v3-user` and `inform`) | Unsupported | OPNsense's os-net-snmp plugin has no setting for a host to send traps to.  Each trap host is a `review:` comment that names it (and the user, for one sent SNMPv3 notifications), and the job is `partial`.  Up to 0.8.1 a host was a `<traphost>` of `<snmpd>`, which no OPNsense reads since 19.1. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — OPNsense is a firewall codec. |
 | `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written in the group `users`.  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  OPNsense writes `<groupname>admins</groupname>` at privilege 15 and `users` below it, chosen from the privilege level from any source, an OPNsense one included: a custom group is not carried.  As a **source**, an account whose `<disabled>` is set is locked on the firewall, and is left out and listed (`disabled: system user`, naming no account); one whose `<expires>` holds a date is carried with no expiry, and a row says so. |
@@ -1747,7 +1745,8 @@ and true of the same sentence — they are not in the output:
   `<interfaces><lan><blockpriv>`, a DHCP zone's
   `<dhcpd><lan><staticmap>`, a user's `<system><user><descr>`, a
   gateway's `<gateways><gateway_item><interface>`, a setting of
-  `<snmpd>` other than the four it reads.  A virtual IP that is not
+  `<snmpd>` or the os-net-snmp plugin other than those it reads.  A
+  virtual IP that is not
   CARP or VRRP, and an `<authserver>` that is not RADIUS, is a row of
   its own (below).  Until 2026-12-03 only the detector's elements had a
   row, wherever their tag appeared in the text and whether or not they
@@ -2888,8 +2887,8 @@ are unsupported), and `cisco_iosxe` also lists `"ntp"` and `"dns"`
 `opnsense` and `vyos`.  Seven list `"radius"`, since their output
 writes no RADIUS server: `aruba_aoscx`, `cisco_iosxe`,
 `cisco_iosxr`, `cisco_nxos`, `dell_os10`, `juniper_junos` and
-`vyos`.  Every public codec writes an SNMP trap host, so none lists
-`"snmp_trap_hosts"`.  A test holds the NTP, DNS, syslog, RADIUS and
+`vyos`.  `opnsense` alone lists `"snmp_trap_hosts"`: its SNMP plugin
+has no setting for a trap host.  A test holds the NTP, DNS, syslog, RADIUS and
 trap-host declarations to what each target's renderer writes.  (`cisco_iosxe` listed `"ports"`
 until its port names were translated through the IOS-XE CLI codec's
 bridge.)  The banner
@@ -4268,8 +4267,8 @@ matter; the matrix is honest about both.
   canonical surface is `unsupported`.  Operators who need full NETCONF output should use
   the CLI sibling (`cisco_iosxe_cli`) which renders complete config
   text.
-* **OPNsense SNMPv3 is Tier 3.**  OPNsense stores SNMPv3 in raw
-  `snmpd.conf` snippets, not its config.xml schema; the codec
+* **OPNsense SNMPv3 is not translated.**  The os-net-snmp plugin's v3
+  users are neither read nor written; the codec
   declares `/snmp/v3-user` unsupported and lists `"snmpv3"` in
   `unsupported_rename_categories`.
 * **MikroTik does not accept foreign hashes.**  RouterOS rehashes

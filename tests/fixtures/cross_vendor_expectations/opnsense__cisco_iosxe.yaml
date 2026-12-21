@@ -444,7 +444,9 @@ per_field_expectation:
   snmp:
     disposition: good
     note: >
-      Preserved on all 3 committed cells that populate it; none drifts.
+      Preserved on the one committed cell that populates it.  Two more
+      inputs hold a `<snmpd>` block that is not enabled: its community
+      was sent to the target up to 0.8.1, and is a row of the job now.
       cisco_iosxe writes SNMP in Cisco's native model (the `snmp-server`
       container of Cisco-IOS-XE-native, with the nodes Cisco-IOS-XE-snmp
       adds to it, as IOS-XE 17.x holds them).  Up to 0.8.1 cisco_iosxe
@@ -455,7 +457,7 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 3 committed cells that populate it; none drifts.
+      Preserved on the one committed cell that populates it.
       Written as a `community-config` entry with its `permission` (`ro`
       or `rw`), its access kept.  A community the source answers only
       from listed hosts or networks is not written (the codec has no
@@ -503,9 +505,9 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: not_applicable
     note: >
-      OPNsense source never populates intent.snmp.v3_users: v3 USM data
-      lives in the Net-SNMP plugin's snmpd.conf, not in config.xml (the
-      OPNsense codec's `/snmp/v3-user` unsupported entry).  cisco_iosxe
+      OPNsense source never populates intent.snmp.v3_users: the codec
+      does not read the plugin's v3 users (its `/snmp/v3-user`
+      unsupported entry).  cisco_iosxe
       reads and writes no SNMPv3 user either (its matrix declares
       `/snmp/v3-user` unsupported).  Labelled not_applicable rather than
       unsupported because the canonical tree is structurally empty from

@@ -78,6 +78,7 @@ class TestOPNsenseSNMP:
             '<opnsense>\n'
             '  <system><hostname>fw01</hostname></system>\n'
             '  <snmpd>\n'
+            '    <enable/>\n'
             '    <rocommunity>public</rocommunity>\n'
             '    <syslocation>DC A</syslocation>\n'
             '    <syscontact>admin</syscontact>\n'
@@ -92,7 +93,7 @@ class TestOPNsenseSNMP:
         assert tree.snmp.contact == "admin"
         assert [h.address for h in tree.snmp.trap_hosts] == ["10.0.0.1"]
 
-    def test_render_produces_snmpd_element(self):
+    def test_render_produces_the_plugins_settings(self):
         intent = CanonicalIntent(
             hostname="fw01",
             snmp=CanonicalSNMP(
@@ -103,11 +104,15 @@ class TestOPNsenseSNMP:
             ),
         )
         out = OPNsenseCodec().render(intent)
-        assert "<snmpd>" in out
-        assert "<rocommunity>public</rocommunity>" in out
+        assert "<snmpd>" not in out
+        assert "<netsnmp>" in out
+        assert "<enabled>1</enabled>" in out
+        assert "<community>public</community>" in out
         assert "<syslocation>DC A</syslocation>" in out
         assert "<syscontact>admin</syscontact>" in out
-        assert "<traphost>10.0.0.1</traphost>" in out
+        # The plugin has no setting for a trap host.
+        assert "<traphost>" not in out
+        assert "review: snmp trap host 10.0.0.1:" in out
 
     def test_opnsense_snmp_roundtrip(self):
         intent = CanonicalIntent(
@@ -124,7 +129,7 @@ class TestOPNsenseSNMP:
         assert back.snmp.trap_community == "pub"
         assert back.snmp.location == "DC A"
         assert back.snmp.contact == "admin"
-        assert [h.address for h in back.snmp.trap_hosts] == ["10.0.0.1"]
+        assert back.snmp.trap_hosts == []
 
 
 class TestMikroTikSNMP:

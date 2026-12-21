@@ -23,9 +23,11 @@ its vendor says it, or no page found does:
   check on the device; it makes no warning.
 * FortiOS, Junos: a host is a record of its community (a community
   record's host, a trap group's target), so both are written.
-* RouterOS, OPNsense, VyOS: one community for every host, or one for a
-  trap target: the first is written and the rest said (these were said
+* RouterOS, VyOS: one community for every host, or one for a trap
+  target: the first is written and the rest said (these were said
   before this module).
+* OPNsense: its SNMP plugin has no setting for a trap host, so none is
+  written and the address is said, once.
 * IOS-XE NETCONF: the same device, and the same rule -- Cisco's native
   model is the configuration the CLI's host line makes.
 
@@ -81,7 +83,8 @@ BOTH = [FIRST, SECOND]
 #: communities it is sent with, in the output's order, and how the
 #: output speaks of the second -- ``"doubt"`` (a line that asks for a
 #: check on the device, and no warning), ``"said"`` (a review line and
-#: a warning: the job is ``partial``), or ``None`` (nothing to say).
+#: a warning: the job is ``partial``), or ``None`` (nothing to say).  On
+#: OPNsense, which writes no host, the one line is for the address.
 WRITES: dict[str, tuple[list[str], str | None]] = {
     "arista_eos": (BOTH, "doubt"),
     "cisco_nxos": (BOTH, "doubt"),
@@ -93,7 +96,7 @@ WRITES: dict[str, tuple[list[str], str | None]] = {
     "juniper_junos": (BOTH, None),
     "cisco_iosxe_cli": ([FIRST], "said"),
     "mikrotik_routeros": ([FIRST], "said"),
-    "opnsense": ([FIRST], "said"),
+    "opnsense": ([], "said"),
     "vyos": ([FIRST], "said"),
     "cisco_iosxe": ([FIRST], "said"),
 }
@@ -165,9 +168,9 @@ def _sent(target: str, text: str) -> list[str]:
             r"<community-or-user>([^<]*)</community-or-user>",
             "".join(lines),
         )
-    elif target == "opnsense" and f"<traphost>{ADDRESS}</traphost>" in text:
-        m = re.search(r"<rocommunity>([^<]*)</rocommunity>", text)
-        found.append(m.group(1) if m else "")
+    elif target == "opnsense":
+        # Any element that holds the address.
+        found = [line for line in lines if ADDRESS in line]
     return found
 
 

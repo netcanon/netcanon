@@ -3430,6 +3430,11 @@ class TestRenameModalTrapHosts:
         outside = page.content().replace(preview.inner_text(), "")
         assert "FakeTrapCommunityB" not in outside
 
+    def test_a_target_that_writes_no_trap_host_says_so(self, page: Page, live_server_url: str):
+        _open_modal_on(page, live_server_url, "cisco_iosxe_cli", "opnsense", _CISCO_TRAP_HOSTS)
+        page.locator(_tid("migrate-rename-rail-snmp-trap-hosts")).click()
+        expect(page.locator(_tid("migrate-rename-snmp-trap-hosts-compat"))).to_be_visible()
+
     def test_its_own_address_spelled_otherwise_is_kept_and_not_sent(
         self, page: Page, live_server_url: str,
     ):

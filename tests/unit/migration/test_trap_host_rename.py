@@ -518,18 +518,23 @@ class TestEveryTargetWritesATrapHost:
     """The pane's amber banner reads the target's declaration; the
     declaration is held to what the renderer writes, both ways: a codec
     that stops writing trap hosts has to say so, and one that says so
-    and writes them fails too.  Today every public codec writes one."""
+    and writes them fails too.  A comment about a host writes none.
+    The host is sent a community the switch has: one that only the host
+    has is a comment on five targets."""
 
     @pytest.mark.parametrize("name", sorted(list_public_codecs()))
     def test_the_declaration_is_what_the_render_writes(self, name: str) -> None:
         codec = get_codec(name)
-        text = codec.render(_tree(_host("192.0.2.171", "FakeTrapA")))
-        written = "192.0.2.171" in text
+        text = codec.render(_tree(_host("192.0.2.171", "FakeRead1")))
+        written = any(
+            "192.0.2.171" in line and not line.strip().startswith(("!", "#", ";", "<!--", "/*"))
+            for line in text.splitlines()
+        )
         declared = "snmp_trap_hosts" in codec.unsupported_rename_categories
         assert declared is not written, (name, written)
 
-    def test_none_says_it_writes_none(self) -> None:
+    def test_opnsense_alone_says_it_writes_none(self) -> None:
         assert {
             name for name in list_public_codecs()
             if "snmp_trap_hosts" in get_codec(name).unsupported_rename_categories
-        } == set()
+        } == {"opnsense"}

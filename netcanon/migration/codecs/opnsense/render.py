@@ -14,7 +14,7 @@ surface (consumed by codec.py's ``render()`` method):
 
 The canonical render emits blocks in a stable order so re-imports
 (and textual diffs) stay friendly: ``<system>`` → ``<interfaces>``
-→ ``<vlans>`` → ``<dhcpd>`` → ``<laggs>`` → ``<snmpd>`` →
+→ ``<vlans>`` → ``<dhcpd>`` → ``<laggs>`` → ``<OPNsense>`` (SNMP) →
 ``<virtualip>`` (only when at least one :class:`CanonicalVRRPGroup`
 has ``mode="carp"``; non-CARP modes emit XML comments and skip
 the ``<vip>`` element entirely — OPNsense has no native VRRP /
@@ -59,10 +59,8 @@ from ..._user_secrets import (
     holds_no_secret,
     is_migratable,
 )
-from ...canonical.intent import CanonicalIntent, CanonicalInterface
+from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalSNMP
 from .._helpers import (
-    ONE_TRAP_COMMUNITY_OPNSENSE,
-    another_trap_community_why,
     client_beside_an_address,
     inform_host_why,
     ipv6_client_beside_an_address,
@@ -104,6 +102,70 @@ def render_intent(tree: Any) -> str:
         "opnsense: tree must be a CanonicalIntent or dict",
         yang_path="/",
     )
+
+
+#: What an operator does before the SNMP settings below are in force.
+_THE_SNMP_PLUGIN = (
+    " SNMP is the os-net-snmp plugin's: install it (System, Firmware, "
+    "Plugins), or these settings are read by nothing "
+)
+
+
+def _render_snmp(root: ET.Element, snmp: CanonicalSNMP) -> None:
+    """Write *snmp* as OPNsense's os-net-snmp plugin keeps it,
+    ``<OPNsense><netsnmp><general>``.
+
+    The plugin has one community, a read community: the first is
+    written, and a comment says what is not.  It has no setting for a
+    host to send traps to, so each trap host is a comment, which holds
+    the job.  Up to 0.8.1 this was ``<snmpd>``, whose plugin OPNsense
+    removed in 19.1.
+    """
+    if not (snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts):
+        return
+    general = ET.SubElement(
+        ET.SubElement(ET.SubElement(root, "OPNsense"), "netsnmp"), "general",
+    )
+    if snmp.communities or snmp.location or snmp.contact:
+        general.append(ET.Comment(_THE_SNMP_PLUGIN))
+        ET.SubElement(general, "enabled").text = "1"
+    if snmp.communities:
+        ET.SubElement(general, "community").text = snmp.communities[0].community
+        if snmp.communities[0].read_write:
+            general.append(ET.Comment(" review: " + review(
+                "the SNMP community was read-write on the source; "
+                "OPNsense's os-net-snmp plugin takes a read community "
+                "only, so it is written read-only"
+            ) + " "))
+        if len(snmp.communities) > 1:
+            general.append(ET.Comment(" review: " + review(
+                f"{len(snmp.communities) - 1} more SNMP community(ies) on "
+                f"the source, not written: OPNsense's os-net-snmp plugin "
+                f"takes one community"
+            ) + " "))
+    if snmp.location:
+        ET.SubElement(general, "syslocation").text = snmp.location
+    if snmp.contact:
+        ET.SubElement(general, "syscontact").text = snmp.contact
+    said_of: dict[str, set[str]] = {}
+    for host in snmp.trap_hosts:
+        place = f"snmp trap host {host.address}"
+        if host.v3_user:
+            why = v3_trap_host_why(host.v3_user, host.security_level, "OPNsense")
+        elif host.notification == "inform":
+            why = inform_host_why("OPNsense")
+        else:
+            why = (
+                "OPNsense's os-net-snmp plugin has no setting for a host "
+                "to send traps to; not written: watch the firewall by "
+                "polling it"
+            )
+        # An address the source sends two communities is said once.
+        if why not in said_of.setdefault(place, set()):
+            said_of[place].add(why)
+            general.append(ET.Comment(
+                _comment_text("review: " + review(f"{place}: {why}")),
+            ))
 
 
 def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
@@ -565,65 +627,9 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # routes through them (:mod:`.static_routes`).
     render_routes(root, intent.static_routes, written_zones)
 
-    # SNMP (Tier 2) — OPNsense snmpd plugin element.
-    if intent.snmp is not None and (
-        intent.snmp.communities or intent.snmp.location
-        or intent.snmp.contact or intent.snmp.trap_hosts
-    ):
-        snmpd = ET.SubElement(root, "snmpd")
-        # The snmpd element takes one community, a read community: the
-        # first is written, read-only, and a comment says what is not.
-        communities = intent.snmp.communities
-        if communities:
-            ET.SubElement(snmpd, "rocommunity").text = communities[0].community
-            if communities[0].read_write:
-                snmpd.append(ET.Comment(" review: " + review(
-                    "the SNMP community was read-write on the source; "
-                    "OPNsense's snmpd takes a read community only, so it "
-                    "is written read-only"
-                ) + " "))
-            if len(communities) > 1:
-                snmpd.append(ET.Comment(" review: " + review(
-                    f"{len(communities) - 1} more SNMP community(ies) on "
-                    f"the source, not written: OPNsense's snmpd takes one "
-                    f"community"
-                ) + " "))
-        if intent.snmp.location:
-            ET.SubElement(snmpd, "syslocation").text = intent.snmp.location
-        if intent.snmp.contact:
-            ET.SubElement(snmpd, "syscontact").text = intent.snmp.contact
-        # A trap host is written beside the one community the element
-        # holds; a host the source sends another is a review comment.
-        # A host sent SNMPv3 notifications is not written as a v2c
-        # host (`v3_trap_host_why`).
-        first = intent.snmp.trap_community
-        for host in intent.snmp.trap_hosts:
-            if host.v3_user:
-                place = f"snmpd traphost {host.address}"
-                snmpd.append(ET.Comment(" review: " + review(
-                    f"{place}: " + v3_trap_host_why(
-                        host.v3_user, host.security_level, "OPNsense",
-                    ),
-                    place,
-                ) + " "))
-                continue
-            if host.notification == "inform":
-                place = f"snmpd traphost {host.address}"
-                snmpd.append(ET.Comment(" review: " + review(
-                    f"{place}: " + inform_host_why("OPNsense"), place,
-                ) + " "))
-                continue
-            community = intent.snmp.community_of(host)
-            if community and community != first:
-                place = f"snmpd traphost {host.address}"
-                snmpd.append(ET.Comment(" review: " + review(
-                    f"{place}: " + another_trap_community_why(
-                        ONE_TRAP_COMMUNITY_OPNSENSE,
-                    ),
-                    place,
-                ) + " "))
-                continue
-            ET.SubElement(snmpd, "traphost").text = host.address
+    # SNMP (Tier 2), as the os-net-snmp plugin keeps it.
+    if intent.snmp is not None:
+        _render_snmp(root, intent.snmp)
 
     # <virtualip> block — emit CARP VIPs from CanonicalVRRPGroup.
     # OPNsense's <virtualip> hosts CARP (and historical pure-VRRP)

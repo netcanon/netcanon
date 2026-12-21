@@ -981,8 +981,8 @@ TIER 3 — interactive rename modal in /migrate UI.
     #   address, compared in canonical form, every entry applying at
     #   once from the source; two addresses made one keep both
     #   record sets; the target is an IP address.  The job lists
-    #   addresses only.  Every public codec writes a trap host, so
-    #   none declares the category.  The sketch as planned: list on
+    #   addresses only.  OPNsense alone declares the category: its
+    #   SNMP plugin has no trap host.  The sketch as planned: list on
     #   CanonicalSNMP.trap_hosts.  Populated by all 6 v3-capable
     #   codecs (same coverage set as v3 users; OPNsense's trap
     #   hosts ARE in the XML config.xml so it populates too).

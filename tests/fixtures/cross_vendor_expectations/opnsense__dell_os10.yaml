@@ -327,35 +327,35 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 3 of 8 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [opnsense-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 3 of 8 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [opnsense-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 3 of 8 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [opnsense-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 3 of 8 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [opnsense-os10-surface]
 
   snmp.v3_users:
     disposition: good
     note: >
-      Preserved on 3 of 8 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [opnsense-os10-surface]
 

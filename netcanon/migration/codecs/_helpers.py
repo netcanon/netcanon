@@ -3485,10 +3485,6 @@ ONE_TRAP_COMMUNITY_ROUTEROS = (
     "RouterOS sends every trap host the one community its "
     "trap-community names"
 )
-ONE_TRAP_COMMUNITY_OPNSENSE = (
-    "the snmpd element of an OPNsense config holds one community, its "
-    "read community"
-)
 
 
 def trap_only_community(comment: str, line: str, why: str) -> str:
@@ -3532,26 +3528,19 @@ def trap_only_community_said(line: str, why: str) -> str:
 
 def another_trap_community_said(line: str, why: str) -> str:
     """What a target that has ONE community for its trap hosts writes
-    for a host the source sends another (RouterOS ``trap-community``,
-    OPNsense's one community), with no comment marker; the line names
-    no community.
+    for a host the source sends another (RouterOS ``trap-community``),
+    with no comment marker; the line names no community.
 
     Args:
         line: The target's words for the host, without a community.
         why: Why the target has one (one of the
             ``ONE_TRAP_COMMUNITY_*`` sentences).
     """
-    return review_line(line, another_trap_community_why(why))
-
-
-def another_trap_community_why(why: str) -> str:
-    """The words :func:`another_trap_community_said` says after
-    ``review:``, for a target whose comment cannot hold ``--`` (an XML
-    comment)."""
-    return (
+    return review_line(
+        line,
         f"this trap host is sent its traps with another SNMP community "
         f"than the one written, and {why}; not written: send it that "
-        f"community, or re-create the host on the device"
+        f"community, or re-create the host on the device",
     )
 
 

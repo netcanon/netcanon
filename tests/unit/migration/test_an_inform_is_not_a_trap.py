@@ -145,7 +145,7 @@ NO_INFORM: dict[str, str] = {
     "fortigate_cli": "a community's hosts are sent traps",
     "juniper_junos": "a trap group's targets are sent traps; an inform is SNMPv3 only",
     "mikrotik_routeros": "a trap target is sent traps",
-    "opnsense": "no form is written",
+    "opnsense": "its SNMP plugin has no setting for a trap host",
     "vyos": "a v2c trap target is sent traps; an inform is SNMPv3 only",
 }
 

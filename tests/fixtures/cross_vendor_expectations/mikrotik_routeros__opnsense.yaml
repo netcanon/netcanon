@@ -25,8 +25,9 @@
 #     two-stage model; codec doesn't currently render either)
 #   * DHCP server scopes — lossy (interface-keyed pool model on
 #     OPNsense; pool network inferred from zone interface)
-#   * SNMP v1/v2c — good; SNMPv3 USM unsupported (lives in plugin's
-#     snmpd.conf, not config.xml)
+#   * SNMP v1/v2c — community, location and contact good, trap hosts
+#     not written (the OPNsense plugin has no setting for one); SNMPv3
+#     USM unsupported (the OPNsense codec writes no v3 user)
 #   * Local users — unsupported password material (RouterOS /export
 #     does NOT surface hashed passwords); OPNsense bcrypt-only
 #     expectation cannot be satisfied from a RouterOS source
@@ -558,20 +559,24 @@ per_field_expectation:
   snmp:
     disposition: lossy
     reason: >
-      v1/v2c surface (community / location / contact / trap_hosts)
-      round-trips cleanly — RouterOS ``/snmp set contact=`` /
+      Community, location and contact round-trip cleanly — RouterOS
+      ``/snmp set contact=`` /
       ``location=`` and ``/snmp community set [ find default=yes ]
-      name=`` ↔ OPNsense ``<snmpd>/<rocommunity> / <syslocation> /
-      <syscontact>``.  RouterOS supports only one trap-target so
-      multi-target OPNsense source is the lossy direction (this
-      direction renders one ``<traphost>`` cleanly).  v3 USM is
-      unsupported on OPNsense (lives in plugin's snmpd.conf, not
-      config.xml — see codec's ``/snmp/v3-user`` unsupported entry);
+      name=`` ↔ OPNsense ``<community> / <syslocation> /
+      <syscontact>``.
+      OPNsense is written the settings of its os-net-snmp plugin
+      (``<OPNsense><netsnmp><general>``; the ``<snmpd>`` block written up
+      to 0.8.1 is read by no OPNsense since 19.1), and the plugin has no
+      setting for a trap host: each is a review comment that names it,
+      and the job is partial.
+      v3 USM is
+      unsupported on OPNsense (the codec writes no v3 user — see
+      its ``/snmp/v3-user`` unsupported entry);
       RouterOS v3 users drop on the cross-pair and the rename-pane
       shows the ``snmpv3`` unsupported-category banner declared on
       the OPNsense codec's ``unsupported_rename_categories``
-      frozenset.  Operators must re-declare v3 users on the OPNsense
-      target by editing ``/usr/local/etc/snmpd.conf`` directly.
+      frozenset.  Operators must re-declare v3 users in the settings
+      of the OPNsense plugin.
     references: [mikrotik_snmp, opnsense-snmp]
 
   lags:

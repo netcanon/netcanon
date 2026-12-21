@@ -62,6 +62,10 @@ ROUTE_ROW = (
     "disabled: staticroutes route (a route the source holds disabled, so it "
     "installs nothing; not translated)"
 )
+SNMPD_ROW = (
+    "disabled: snmpd (the settings of an SNMP service the source does not run: it "
+    "is not enabled, so it answers no one; not translated)"
+)
 GATEWAY_ROW = (
     "disabled: gateways gateway_item (a gateway the source holds disabled, so no "
     "route goes through it; not translated)"
@@ -416,13 +420,18 @@ def test_a_config_all_turned_off_is_not_completed() -> None:
 #: What is turned off in each committed OPNsense input, read by hand:
 #: the accounts whose ``<disabled>`` is set, the accounts whose
 #: ``<expires>`` is, the DHCP zones (holding something) with no
-#: ``<enable>``, and the static routes and gateways that are disabled.
-#: None is off in any of them.  One states ``<disabled>0</disabled>``
+#: ``<enable>``, the static routes and gateways that are disabled, and
+#: whether ``<snmpd>`` holds something and no ``<enable>``.  SNMP is off
+#: in the two configs of OPNsense's CARP guide, and nothing else is off
+#: in any of them.  One states ``<disabled>0</disabled>``
 #: and an empty ``<expires/>`` for both its accounts and ``0`` for its
 #: gateway; another ``0`` for both its static routes; and each DHCP zone
 #: that holds something has an ``<enable>``.  Each of those is carried.
 OFF_BY_HAND: dict[str, dict[str, object]] = {
-    name: {"users": 0, "expires": 0, "zones": [], "routes": 0, "gateways": 0}
+    name: {
+        "users": 0, "expires": 0, "zones": [], "routes": 0, "gateways": 0,
+        "snmpd": name.startswith("opnsense_docs_carp_ha_"),
+    }
     for name in (
         "opnsense_acl_test_config.xml",
         "opnsense_core_default.xml",
@@ -490,6 +499,9 @@ def _off(root: object) -> dict[str, object]:
             1 for item in _tagged(root, "gateway_item")
             if (item.findtext("disabled") or "").strip() == "1"
         ),
+        "snmpd": any(
+            len(snmpd) > 0 and snmpd.find("enable") is None for snmpd in root.findall("snmpd")
+        ),
     }
 
 
@@ -524,6 +536,7 @@ def test_a_committed_input_is_off_where_the_hand_says(path: object) -> None:
     hand = OFF_BY_HAND[path.name]
     expected = (
         [_zone_row(zone) for zone in hand["zones"]]
+        + ([SNMPD_ROW] if hand["snmpd"] else [])
         + ([_counted(ROUTE_ROW, hand["routes"])] if hand["routes"] else [])
         + ([_counted(GATEWAY_ROW, hand["gateways"])] if hand["gateways"] else [])
     )

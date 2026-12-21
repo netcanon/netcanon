@@ -36,7 +36,9 @@
     * CanonicalIntent.lags               via <laggs><lagg>
         - .name, .members, .mode (via proto-to-canonical map)
         - reverse-link to CanonicalInterface.lag_member_of
-    * CanonicalIntent.snmp               via <snmpd>
+    * CanonicalIntent.snmp               via <snmpd> with <enable>
+        (a release before 19.1; the os-net-snmp plugin that replaced it
+        has no trap host, and has tests of its own)
         - .community     from <rocommunity>
         - .location      from <syslocation>
         - .contact       from <syscontact>
@@ -59,9 +61,9 @@
     * /filter/rule         — firewall rules need netcanon-ext YANG
     * /nat/outbound        — NAT translation needs careful semantic
                              mapping
-    * /snmp/v3-user        — OPNsense SNMPv3 lives in snmpd.conf,
-                             not config.xml (frozenset entry on the
-                             codec)
+    * /snmp/v3-user        — the codec reads no v3 user of the
+                             os-net-snmp plugin (frozenset entry on
+                             the codec)
     * /vxlan-vnis/*        — OPNsense is a firewall codec; VXLAN
                              not modelled
     * BGP / OSPF / route-maps / EVPN Type-5 / MAC-VRF / switching
@@ -307,10 +309,11 @@
     </lagg>
   </laggs>
   <!-- SNMP v1/v2c — community + location/contact + two trap hosts.
-       SNMPv3 USM is intentionally absent: OPNsense does not store
-       v3 users in config.xml (see codec.unsupported_rename_categories
-       and the /snmp/v3-user UnsupportedPath). -->
+       SNMPv3 USM is intentionally absent: the codec reads no v3 user
+       (see codec.unsupported_rename_categories and the /snmp/v3-user
+       UnsupportedPath). -->
   <snmpd>
+    <enable/>
     <rocommunity>kitchensink-ro</rocommunity>
     <syslocation>Synthetic Lab Rack 7</syslocation>
     <syscontact>noc@example.net</syscontact>

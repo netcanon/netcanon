@@ -58,6 +58,11 @@ COMMENT = {
     "vyos": "/*",
 }
 
+#: Every comment marker a target writes a line about a host behind:
+#: RouterOS, whose host lines in force hold no community, and OPNsense,
+#: which writes no host, too, so that :data:`COMMENT` leaves them out.
+ANY_COMMENT = {**COMMENT, "mikrotik_routeros": "#", "opnsense": "<!--"}
+
 #: What a review line says before its reason, in each target's comment:
 #: an XML comment holds no ``--`` (XML 1.0), and the NETCONF output
 #: writes it ``- -``.
@@ -67,8 +72,9 @@ _REVIEW = {"cisco_iosxe": " - - review: "}
 #: typed by hand.  ``review``: a review line, nothing in force (the target's
 #: host line takes a community).  ``bare``: a line in force with no
 #: community -- the host is a trap target of its own, and the device's own
-#: setting says what its traps are sent with (RouterOS ``trap-community``,
-#: OPNsense's trap string).
+#: setting says what its traps are sent with (RouterOS ``trap-community``).
+#: ``comment``: an XML comment, on a target that writes no trap host at
+#: all (OPNsense).
 WITH_NO_COMMUNITY = {
     "arista_eos": "review",
     "aruba_aoscx": "review",
@@ -81,7 +87,7 @@ WITH_NO_COMMUNITY = {
     "fortigate_cli": "review",
     "juniper_junos": "review",
     "mikrotik_routeros": "bare",
-    "opnsense": "bare",
+    "opnsense": "comment",
     "vyos": "review",
 }
 
@@ -103,7 +109,7 @@ def _how_written(codec: str, out: str, host: str) -> str:
     lines = _naming(out, host)
     if not lines:
         return "none"
-    marker = COMMENT.get(codec)
+    marker = ANY_COMMENT.get(codec)
     in_force = [ln for ln in lines if not (marker and ln.startswith(marker))]
     if in_force:
         return "bare" if codec not in COMMENT else "in force"
@@ -209,12 +215,6 @@ V3_HOST = {
         "snmp-server host 192.0.2.21 traps version 2c fakeCommB\n"
     ),
 }
-
-
-#: Every comment marker a target writes a line about a host behind:
-#: RouterOS and OPNsense too, whose host lines in force hold no
-#: community, so that :data:`COMMENT` leaves them out.
-ANY_COMMENT = {**COMMENT, "mikrotik_routeros": "#", "opnsense": "<!--"}
 
 
 def _in_force(codec: str, out: str, host: str) -> list[str]:
