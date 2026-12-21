@@ -535,7 +535,7 @@ def test_the_backstop_discriminates_by_age_at_its_real_ceiling(stack):
             next(ln for ln in handle if ln.startswith("CEILING=")).split("=")[1]
         )
     now = int(time.time())
-    image = os.environ.get("NETCANON_DEMO_TEST_IMAGE", "registry.gitlab.com/netcanon/netcanon:0.8.1")
+    image = os.environ.get("NETCANON_DEMO_TEST_IMAGE", "registry.gitlab.com/netcanon/netcanon:0.8.2")
 
     # `docker create` is enough — the script globs `docker ps -aq`, and a
     # never-started container cannot interact with anything.
@@ -572,7 +572,7 @@ def test_the_backstop_removes_an_unlabelled_anomaly(stack):
     if bash is None:
         pytest.skip("needs a bash to run demo-ttl-backstop.sh")
 
-    image = os.environ.get("NETCANON_DEMO_TEST_IMAGE", "registry.gitlab.com/netcanon/netcanon:0.8.1")
+    image = os.environ.get("NETCANON_DEMO_TEST_IMAGE", "registry.gitlab.com/netcanon/netcanon:0.8.2")
     anomaly = docker("create", "--label", f"{C.LABEL_INSTANCE}=backstop-anomaly",
                      "--label", f"{C.LABEL_CREATED_AT}=not-a-number",
                      image, "sleep", "60")

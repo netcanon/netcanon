@@ -684,6 +684,11 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The demo bundle pins product v0.8.2**, the release that writes an
+  account the source limits with the rights it has (see `SECURITY.md`,
+  "Accounts translated by 0.8.1 or earlier").  It pinned v0.8.1.
+  Nothing is deployed by the pin; the next demo tag carries it.
+
 - **The gating image scan can be given a third place for Trivy's
   database.**  The Docker build smoke test in `ci.yml` failed once
   because the public registries were asked for the vulnerability
