@@ -23,6 +23,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse
 
 from ... import config as app_config
+from ...logging_config import keep_exception_messages_out
 from ...migration.codecs.base import ParseError, RenderError
 from ...migration.codecs.registry import list_public_codecs
 from ...migration.limits import Answer, LimitExceeded, server_scope
@@ -30,7 +31,9 @@ from ...tools.sanitize import SanitizationResult, sanitize_text
 from ._migration_helpers import refusal_as_http, request_answer, request_limits
 
 router = APIRouter()
-logger = logging.getLogger(__name__)
+# The crash net below logs a traceback of an upload's parse: its
+# frames and types, never a message that could quote the upload.
+logger = keep_exception_messages_out(logging.getLogger(__name__))
 
 
 class _UploadTooLarge(Exception):

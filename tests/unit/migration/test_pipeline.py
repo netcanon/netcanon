@@ -158,11 +158,15 @@ class TestRunPlanLogging:
     def test_parse_error_logs_exception(self, caplog):
         with caplog.at_level("DEBUG", logger="netcanon.services.migration_pipeline"):
             run_plan(MockCodec(), MockCodec(), "not valid json")
-        # At least one ERROR-level record with exc_info attached —
-        # logger.exception() produces this shape.
+        # At least one ERROR-level record with a traceback attached.
+        # logger.exception() makes it, and the logger's filter writes
+        # it into ``exc_text`` with its frames and types and no
+        # message, which can quote the config
+        # (tests/unit/test_a_crash_log_holds_no_config_text.py).
         exception_records = [
             r for r in caplog.records
-            if r.levelname == "ERROR" and r.exc_info is not None
+            if r.levelname == "ERROR"
+            and (r.exc_text or "").startswith("Traceback (most recent call last):")
         ]
         assert exception_records, (
             "expected logger.exception() record on parse failure; "

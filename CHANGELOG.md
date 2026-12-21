@@ -5043,6 +5043,22 @@ timestamp if your timezone matters for an audit.
 
 ### Security
 
+- **A crash on a config is logged without its message.**  A codec
+  that crashed on a config could raise an exception whose message
+  quoted the line it was reading, and the pipeline, the sanitiser
+  and the handler of an unhandled error each logged the traceback
+  with the message under it -- a password or a community in the
+  server log, while a refusal's quote never reaches one.  Those
+  loggers, and `uvicorn.error`, which logs an unhandled error
+  again, now write every frame and every exception's type and no
+  message, a cause's and a context's included.  The message still
+  goes to the client that sent the text.
+  `tests/unit/test_a_crash_log_holds_no_config_text.py` plants a
+  secret on each path and keeps a table of every module that logs
+  a traceback, with the reason no config text reaches the others;
+  SECURITY.md says so under "Input Validation — Config Text (what
+  it costs to read)".
+
 - **Renovate proposes updates of the demo warden's pins.**  The
   warden image installs four exact pins from
   `demo/warden/requirements.txt` (FastAPI, uvicorn, httpx and the

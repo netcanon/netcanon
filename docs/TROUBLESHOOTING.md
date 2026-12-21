@@ -2163,6 +2163,17 @@ configs** on the Configs page previews a rule and deletes only when you
 press Delete; `POST /api/v1/configs/prune`, which it calls, deletes
 nothing unless it is told `dry_run: false`.
 
+### The server log says "(its message is not logged)"
+
+A translation or a sanitise crashed, and the traceback in the log
+has every frame and the exception's type but not its message: a
+crash's message can quote the line of the config it was reading,
+and the config's secrets stay out of the log.  The message is in
+the answer to the request that crashed -- the job's `error` on the
+migrate page, or the sanitiser's error -- and a bug filed with the
+frames and that message (sanitised, as in Step 3) is enough to
+find it.
+
 ## Where to look for help, in order
 
 1. **The migrate page banners** — Step 1 above.  Reading the

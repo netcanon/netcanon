@@ -31,7 +31,12 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-logger = logging.getLogger(__name__)
+from ...logging_config import keep_exception_messages_out
+
+# An unhandled error can be a codec's crash on a request's config
+# text, raised after run_plan's own net (run_translation lets it
+# through): its traceback is logged with no exception's message.
+logger = keep_exception_messages_out(logging.getLogger(__name__))
 
 _TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "templates"
 
@@ -155,7 +160,18 @@ def register_exception_handlers(app: FastAPI) -> None:
     Called from ``create_app`` after the routers are mounted.  Lives
     here (not in ``main.py``) so it can reuse this module's configured
     ``Jinja2Templates`` instance and its registered globals.
+
+    Starlette re-raises an unhandled error after its handler has
+    answered, and uvicorn logs it on ``uvicorn.error`` with its
+    traceback.  That logger is given the filter this module's own has,
+    so the error's message (which can quote a request's config) is in
+    neither log.  It is uvicorn's logger, so every traceback uvicorn
+    logs with its exception attached is written without its messages.
+    A failed start is not one of them: Starlette writes that traceback
+    out as text, and uvicorn logs the text as it is -- it holds what
+    the start read (the device definitions), and no request's config.
     """
+    keep_exception_messages_out(logging.getLogger("uvicorn.error"))
 
     @app.exception_handler(StarletteHTTPException)
     async def _http_exception_handler(
@@ -197,8 +213,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request, exc: Exception
     ) -> Response:
         # The traceback is logged here (with the request path) and again
-        # by the framework when it re-raises; we never echo it to the
-        # client.
+        # by the framework when it re-raises, on ``uvicorn.error``; we
+        # never echo it to the client.  Neither log has its message
+        # (see register_exception_handlers).
         logger.exception("Unhandled error serving %s", request.url.path)
         if _wants_html(request):
             return _render_error_page(request, 500)

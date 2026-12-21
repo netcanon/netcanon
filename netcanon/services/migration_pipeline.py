@@ -163,6 +163,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from ..logging_config import keep_exception_messages_out
 from ..migration._one_line import (
     one_line_each,
     said,
@@ -190,7 +191,10 @@ from .migration_validate import (
     validate_against,
 )
 
-logger = logging.getLogger(__name__)
+# A codec that crashes in run_plan can raise with a line of the config
+# in its message; the traceback is logged with its frames and types,
+# and the message goes to the client in the job's error alone.
+logger = keep_exception_messages_out(logging.getLogger(__name__))
 
 
 #: A transform is any callable that accepts a tree and returns a new

@@ -805,6 +805,27 @@ way, with `at_once` as the limit -- except that the sanitiser and `detect`
 answer it 503 with `Retry-After`, not 413: nothing was too large, nothing
 of the config was read, and the same request can be sent again.
 
+A crash is logged the same way.  A codec that crashes on a config can
+raise an exception whose message quotes the line it was reading -- a
+password, a key, a community -- and a logged traceback writes the message
+under the frames.  The loggers that can log such a crash write the
+traceback with every frame and every exception's type and none of their
+messages, notes, causes' and contexts' messages included
+(`netcanon/logging_config.py`, `keep_exception_messages_out`): the
+pipeline's own (`run_plan`'s parse, render and unexpected-error nets),
+the sanitiser's crash net, the application's handler of an unhandled
+error, and `uvicorn.error`, on which uvicorn logs that error again.  The
+message still goes to the client that sent the text: the job's `error`,
+or the sanitiser's 422.  `tests/unit/test_a_crash_log_holds_no_config_text.py`
+plants a secret in the exception on each of those paths and reads the
+captured log for it, and keeps a table of every module of `netcanon` and
+`netcanon_desktop` that logs a traceback, with the reason no config text
+reaches the ones the filter is not on; a module that starts to log one
+fails it until it is in the table.  Not covered: a message put into a
+log line's own arguments (`logger.error("...: %s", exc)`), which no
+module on a config-text path does today, and which the table does not
+look for.
+
 What the texts measured above do now:
 
 * One AOS-S line of 800 ranges of 1,001 ports (11 KB): refused at the ninth
