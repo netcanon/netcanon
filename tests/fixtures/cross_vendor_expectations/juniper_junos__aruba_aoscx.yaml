@@ -573,14 +573,11 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: not_applicable
     note: >
-      A genuine SOURCE-side gap, and one of only two on this pair:
-      juniper_junos declares `/anycast-gateway-mac` UNSUPPORTED, so the
-      canonical field is empty on all 11 cells and nothing reaches the
-      target.  aruba_aoscx declares it SUPPORTED, so re-authoring
-      `active-gateway ip mac <mac>` on the AOS-CX side will stick and is
-      worth doing by hand — see `interfaces[].ipv4_addresses`, where the
-      per-address anycast MAC is dropped precisely because there is no
-      switch-wide MAC for the render to hoist it onto.
+      Empty on all 11 cells of the source: juniper_junos reads the field
+      from the `mac` of an `irb` unit whose VLAN has a VNI, and no
+      committed Junos config has one.  The gateways the cells do hold are
+      `virtual-gateway-address`es, whose MAC is on the address — see
+      `interfaces[].ipv4_addresses`.
     references: [junos-aoscx-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

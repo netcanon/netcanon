@@ -98,6 +98,16 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/tunnel-type",),
     ),
     (
+        "Junos states a gateway's MAC on its IRB unit and has none for the "
+        "switch: the MAC a source sets once (`fabric forwarding "
+        "anycast-gateway-mac` on NX-OS, `ip virtual-router mac-address` on "
+        "Arista) is written on each unit that has a gateway -- as its `mac` "
+        "where the gateway is the unit's own address, else as its "
+        "`virtual-gateway-v4-mac` or `-v6-mac` -- and nowhere where no "
+        "address of the config has a gateway.",
+        ("/anycast-gateway-mac",),
+    ),
+    (
         "Junos writes IETF VRRP only: a group of another protocol (HSRP, "
         "CARP) is not written, a `# review:` line in its unit says so, "
         "and the redundancy has to be made again on the target.  A group's "
@@ -574,27 +584,6 @@ class JunosCodec(CodecBase):
                     "Junos firewall filters are Tier-3 — the grammar "
                     "(family / term / from / then) is distinct from "
                     "ACL models in other codecs and defers."
-                ),
-            ),
-            # -- v0.2.0 Wave C: anycast-gateway system MAC --
-            UnsupportedPath(
-                path="/anycast-gateway-mac",
-                reason=(
-                    "Junos has no system-wide anycast-gateway MAC: "
-                    "per-IRB-unit overrides live on "
-                    "CanonicalIPv4Address.virtual_gateway_mac (the "
-                    "``set interfaces irb unit <vid> virtual-gateway-"
-                    "v4-mac`` / ``-v6-mac`` grammar) and round-trip "
-                    "through the supported per-address surface "
-                    "instead.  The top-level CanonicalIntent."
-                    "anycast_gateway_mac field is silently dropped "
-                    "on render — cross-vendor migration from a "
-                    "source carrying the system-wide MAC (Arista "
-                    "``ip virtual-router mac-address``, NX-OS "
-                    "``fabric forwarding anycast-gateway-mac``) "
-                    "must distribute the value across every IRB "
-                    "unit's per-address MAC on the receiving Junos "
-                    "side."
                 ),
             ),
         ],

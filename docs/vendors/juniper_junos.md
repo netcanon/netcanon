@@ -388,17 +388,38 @@ Canonical mapping:
   global-scope address on the unit.  They land on
   `CanonicalIP{v4,v6}Address.virtual_gateway_mac`; the MAC line can
   come BEFORE or AFTER the address lines (order-independent parse).
+- `set interfaces irb unit N mac <MAC>` is Juniper's other anycast
+  gateway, the one of its edge-routed EVPN-VXLAN fabric: the unit has
+  the same address and the same MAC on every switch, and no
+  `virtual-gateway-address`, whose address Juniper says must differ
+  from the unit's own.  The unit's addresses are read as gateways
+  (`virtual_gateway_address` equal to `ip`) where the VLAN that names
+  the unit (`l3-interface irb.N`) has a VNI and the unit has no
+  `virtual-gateway-address` and no VRRP group.  Any other unit's `mac`
+  is a row of the banner, which names the unit and not the MAC.
+- The gateways of NX-OS (`fabric forwarding mode anycast-gateway`),
+  Arista (`ip address virtual`) and a Catalyst (`mac-address`) are of
+  that second kind, and are written so.  A `# review:` line stands
+  beside one whose source states no MAC or a second MAC, and one on a
+  port that is no IRB unit; each holds the job.  So does the line for a
+  gateway of either kind whose VLAN has no VNI in the output: Juniper
+  describes both for an EVPN-VXLAN fabric, and without one the way is
+  VRRP between the switches.  (Junos to Junos, no such line is
+  written.)
+  ⚠️ Up to 0.8.1 such a gateway was written `address X/M
+  virtual-gateway-address X`, with no MAC, and `mac` was not read,
+  which nothing said.
 
 ### Known limitations
 
-- **No system-wide anycast-gateway MAC.**  Junos models MAC per IRB
-  unit / per family.  `CanonicalIntent.anycast_gateway_mac`
-  (Arista's `ip virtual-router mac-address` / NX-OS's
-  `fabric forwarding anycast-gateway-mac`) is silently dropped on
-  render — operator must distribute the value across every IRB
-  unit's per-address MAC on the receiving Junos side.  The
-  capability matrix declares `/anycast-gateway-mac` `unsupported`
-  on the Junos codec.
+- **No system-wide anycast-gateway MAC.**  Junos states a gateway's
+  MAC on its IRB unit.  The one a source sets for the whole switch
+  (Arista's `ip virtual-router mac-address`, NX-OS's `fabric
+  forwarding anycast-gateway-mac`) is written on each unit that has a
+  gateway: as `mac` where the gateway is the unit's own address, else
+  as `virtual-gateway-v4-mac` / `-v6-mac`.  Where no address of the
+  config has a gateway it is not written, so the matrix declares
+  `/anycast-gateway-mac` `lossy`.  ⚠️ Up to 0.8.1 it was never written.
 - **Which address a group was under is not kept.**  Junos binds the
   group to an address; the canonical model is interface-scope.
   The renderer places a group by the subnet of its virtual
@@ -560,10 +581,11 @@ Every lossy path is severity `warn`.
 - **A static route out of an interface with no next-hop address**
   (`/routing/static-route/interface`) — from another platform such a
   route is not written.
-- **A system-wide anycast-gateway MAC** (`/anycast-gateway-mac`;
-  Arista `ip virtual-router mac-address`, NX-OS `fabric forwarding
-  anycast-gateway-mac`) — Junos has none, so it is not written; each
-  `irb` unit's own `virtual-gateway-v4-mac` / `-v6-mac` is.
+- **An anycast-gateway MAC of a config with no gateway**
+  (`/anycast-gateway-mac`; Arista `ip virtual-router mac-address`,
+  NX-OS `fabric forwarding anycast-gateway-mac`) — Junos has no line
+  for the switch's; it is written on each `irb` unit that has a
+  gateway, and nowhere else.
 - **Everything else no reader takes** — each statement, at the top
   or in a group applied there, that the parser does not read is a
   row of the banner: `set` and its path down to the first word no

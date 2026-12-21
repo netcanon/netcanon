@@ -1,5 +1,8 @@
 # IOS-XR → Junos: measured canonical surface
 
+<!-- junos-irb-mac -->
+> **Update 2026-12-21 — the switch's anycast-gateway MAC is written on Junos.**  This page calls it a symmetric gap; it is the source's alone now.  juniper_junos now declares `/anycast-gateway-mac` lossy: the MAC is written on each `irb` unit that has a gateway, as `mac` where the gateway is the unit's own address (Juniper's edge-routed fabric), else as `virtual-gateway-v4-mac` / `-v6-mac`, and nowhere where no address has one.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/cisco_iosxr__juniper_junos.yaml`.
+
 <!-- iosxr-snmp -->
 > **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when the cisco_iosxr parser read no `snmp-server` line, so `intent.snmp` was empty on every cell.  It now reads `snmp-server community <c> [RO | RW]`, the location, the contact and a v1/v2c host whose line states `udp-port 162`; a community restricted to a view or an ACL or printed `encrypted`, a host with no port or another port, and a host sent SNMPv3 notifications are left out and counted in a row, and no SNMPv3 user is read.  One committed IOS XR input states communities the parser reads; on this pair they arrive as they stand.  What the page says below of SNMP describes the codec before that change.
 

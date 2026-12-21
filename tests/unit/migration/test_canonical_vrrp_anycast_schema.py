@@ -374,12 +374,14 @@ class TestShipBeforeWireUnsupportedDeclarations:
         # Wave B + C — see commit feat(junos): wire VRRP groups +
         # anycast-gateway.  Per-VRF static route flipped to ``lossy``
         # (parses but routing-instances dispatcher doesn't yet
-        # harvest per-VRF statics; separate scope).  Anycast MAC stays
-        # ``unsupported`` (Junos uses per-unit MAC, not chassis-wide).
+        # harvest per-VRF statics; separate scope).  The anycast MAC
+        # is ``lossy``: Junos states it on each unit that is a gateway,
+        # not once for the switch.
         "juniper_junos": {
             "/interfaces/interface/vrrp-groups/group",
             "/interfaces/interface/ipv4/address/virtual-gateway-address",
             "/interfaces/interface/ipv6/address/virtual-gateway-address",
+            "/anycast-gateway-mac",
             "/routing/static-route/vrf",
             # GAP 7 — routed sub-interface 802.1Q tag (`unit N vlan-id`),
             # parsed to + rendered from CanonicalInterface.dot1q_vlan.

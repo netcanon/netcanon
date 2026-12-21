@@ -647,12 +647,13 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: unsupported
     reason: >
-      Symmetric gap: both matrices declare `/anycast-gateway-mac`
-      unsupported, and the IOS-XR reason ties it to the per-address
-      virtual-gateway entries — IOS-XR has no VARP / distributed-anycast-
-      gateway grammar, so the chassis-wide MAC is dropped on render.  No
-      committed cell populates it (all 11 parse to an empty string), so this
-      rests on the two declarations rather than on a round-trip.  Read it
+      cisco_iosxr declares `/anycast-gateway-mac` unsupported, and its
+      reason ties it to the per-address virtual-gateway entries — IOS-XR
+      has no VARP / distributed-anycast-gateway grammar, so the chassis-wide
+      MAC is dropped on render.  juniper_junos reads the field from the
+      `mac` of an `irb` unit whose VLAN has a VNI; no committed cell has
+      one (all 11 parse to an empty string), so this rests on the target's
+      declaration rather than on a round-trip.  Read it
       alongside `interfaces[].ipv4_addresses` and
       `interfaces[].ipv6_addresses`, where the per-address half of the same
       anycast surface IS observed dropping on 16 records: nothing about

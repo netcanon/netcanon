@@ -97,7 +97,8 @@ VRRP groups under ``family inet6 address X vrrp-inet6-group N <sub>``
 (:func:`_apply_vrrp6_group_sub`; what it does not read is a row), and
 **anycast-gateway** (``family inet address X/M virtual-gateway-
 address Y``, ``family inet6 address X/M virtual-gateway-address Y``,
-per-unit ``virtual-gateway-v4-mac`` / ``virtual-gateway-v6-mac``).
+per-unit ``virtual-gateway-v4-mac`` / ``virtual-gateway-v6-mac``; and
+an IRB unit with a ``mac`` of its own, :func:`_gateways_by_their_mac`).
 Per-unit scratch carries the new fields onto both
 ``iface_state[name]`` and ``irb_state[vid]`` so the IRB-to-VLAN
 fold preserves them on :attr:`CanonicalVlan.ipv4_addresses`.
@@ -173,6 +174,8 @@ from .._helpers import (
     Tags,
     Uniques,
     V3Groups,
+    _normalise_mac_to_colon_hex,
+    a_few_named,
     a_tag,
     ip_mtu_read,
     ipv6_mtu_read,
@@ -1496,6 +1499,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         intent.interfaces = pruned
         iface_by_name = {i.name: i for i in intent.interfaces}
 
+    _vnis_of_later_vlans(intent, vlan_by_name, found)
+
     # GAP-EVPN-2: stamp every CanonicalVxlan record with the
     # switch-level vtep-source-interface + vxlan-port we observed.
     # Both default to no-op; non-default values overwrite every
@@ -1525,6 +1530,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # The VTEP's source interface sends from its first address: the
     # address a target that states one (AOS-CX, VyOS) writes.
     vtep_source_by_its_interface(intent)
+
+    # The anycast gateways of an edge-routed fabric, which an IRB unit's
+    # own MAC makes, once every VNI and every unit is read.
+    macs_not_read = _gateways_by_their_mac(intent, irb_state)
 
     # A routed device's ``native-vlan-id`` names the unit that takes
     # its untagged frames, before any VLAN is made of the id.
@@ -1731,6 +1740,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_tunnel_rows(found),
         *_client_option_rows(found),
         *_vrrp6_rows(found),
+        *macs_not_read,
         *_in_several_vlans_row(in_several),
         *_no_native_unit_row(no_native_unit),
         *_older_native_rows(older_native),
@@ -2864,6 +2874,9 @@ class _Found:
         # may state it ahead of ``vlan-id``, so the record it belongs
         # to may not be made yet when the line is read.
         self.vlan_descriptions: dict[str, str] = {}
+        # The VNIs stated ahead of their VLAN's ``vlan-id``, by the
+        # VLAN's name, for the same reason.
+        self.vnis_of_no_vlan_yet: dict[str, dict[int, None]] = {}
         # The static routes the tree has no form for, by kind, each
         # once by VRF, destination and (for a next hop left out by
         # its preference) its address
@@ -3893,6 +3906,17 @@ def _apply_interfaces(  # noqa: C901
         ):
             entry = irb_state.setdefault(unit_num, {"ipv4": []})
             entry["v6_mac"] = tokens[4]
+        # ``set interfaces irb unit <vid> mac <MAC>``: the unit's own
+        # MAC, which makes its addresses anycast gateways in a fabric
+        # (:func:`_gateways_by_their_mac`).
+        if (
+            name == "irb"
+            and irb_state is not None
+            and len(tokens) >= 5
+            and tokens[3] == "mac"
+        ):
+            entry = irb_state.setdefault(unit_num, {"ipv4": []})
+            entry["own_mac"] = _normalise_mac_to_colon_hex(tokens[4])
 
 
 def _apply_interface_range(
@@ -4069,12 +4093,10 @@ def _apply_vlans(
         and len(tokens) >= 4
         and tokens[2] == "vni"
     ):
-        # GAP 6: look up VLAN by name to get its ID; if the VLAN
-        # hasn't been declared yet (Junos allows any ordering), stash
-        # the mapping to resolve in a post-pass.  For now we require
-        # the vlan-id to already be set — real configs always declare
-        # it first; if this turns out to be wrong, the post-pass fix
-        # is cheap.
+        # GAP 6: look up VLAN by name to get its ID.  A set-form
+        # config may state the VNI ahead of ``vlan-id``, which makes
+        # the VLAN: it is kept by the name, and given to its VLAN when
+        # the whole config has been read (``_vnis_of_later_vlans``).
         try:
             vni = int(tokens[3])
         except ValueError:
@@ -4087,10 +4109,8 @@ def _apply_vlans(
                 intent.vxlan_vnis.append(CanonicalVxlan(
                     vlan_id=existing_vlan.id, vni=vni,
                 ))
-        # else: vlan-id declaration hasn't been seen yet — skip.
-        # This is rare in practice (Junos emits vlan-id first by
-        # convention).  A future enrichment could stash pending
-        # mappings.
+        elif found is not None:
+            found.vnis_of_no_vlan_yet.setdefault(vlan_name, {})[vni] = None
         return
 
 
@@ -4710,6 +4730,87 @@ def _older_native_rows(unread: list[tuple[str, str]]) -> list[str]:
     return rows
 
 
+def _gateways_by_their_mac(
+    intent: CanonicalIntent, irb_state: dict[int, dict[str, Any]],
+) -> list[str]:
+    """Give the addresses of each IRB unit that is an anycast gateway
+    their ``virtual_gateway_address``, and say the other units that
+    state a ``mac``.
+
+    Juniper has two ways to put a gateway on every leaf of an
+    edge-routed EVPN-VXLAN fabric.  One is ``virtual-gateway-address``,
+    beside an address of each leaf's own.  The other gives the IRB unit
+    the same address and the same ``mac`` on every leaf, and no other
+    word says that it is a gateway.  So a unit with a ``mac`` is read as
+    one where the VLAN that names it (``l3-interface irb.<unit>``) has a
+    VNI, it has an address, and it states no ``virtual-gateway-address``
+    and no VRRP group.
+
+    The MAC of the first is the switch's (``anycast_gateway_mac``),
+    unless an address of the config has a gateway beside it: that
+    gateway has a MAC of its own, or Junos's.  Any other MAC is the
+    address's own.
+
+    Args:
+        intent: The tree, with its units folded onto their VLANs.
+        irb_state: By unit, what the lines of ``irb`` and the VLANs'
+            ``l3-interface`` lines state.
+
+    Returns:
+        The row of ``dropped_tier3_sections`` that names the units whose
+        MAC is not translated; none where every one is a gateway.
+    """
+    stated = [(unit, entry) for unit, entry in ticked(irb_state.items()) if "own_mac" in entry]
+    if not stated:
+        return []
+    records = {iface.name: iface for iface in ticked(intent.interfaces)}
+    vlans = {vlan.id: vlan for vlan in ticked(intent.vlans)}
+    ids: dict[str, int] = {}
+    for vlan in ticked(intent.vlans):
+        ids.setdefault(vlan.name, vlan.id)
+    with_a_vni = {record.vlan_id for record in ticked(intent.vxlan_vnis)}
+    others: list[str] = []
+    gateways: list[tuple[list[Any], str]] = []
+    for unit, entry in ticked(stated):
+        unit_record = records.get(f"irb.{unit}" if unit else "irb")
+        folded = vlans.get(unit)
+        held: list[Any] = []
+        if unit_record is not None:
+            held = [
+                *unit_record.ipv4_addresses,
+                *(a for a in unit_record.ipv6_addresses if a.scope == "global"),
+            ]
+        elif folded is not None:
+            held = list(folded.ipv4_addresses)
+        if (
+            not entry["own_mac"] or not held
+            or ids.get(entry.get("vlan_name", "")) not in with_a_vni
+            or (unit_record is not None and unit_record.vrrp_groups)
+            or any(address.virtual_gateway_address for address in held)
+        ):
+            others.append(f"irb unit {unit}")
+            continue
+        gateways.append((held, entry["own_mac"]))
+    if gateways and not any(
+        address.virtual_gateway_address
+        for record in ticked([*intent.interfaces, *intent.vlans])
+        for address in (*record.ipv4_addresses, *getattr(record, "ipv6_addresses", ()))
+    ):
+        intent.anycast_gateway_mac = gateways[0][1]
+    for held, mac in ticked(gateways):
+        for address in held:
+            address.virtual_gateway_address = address.ip
+            address.virtual_gateway_mac = mac if mac != intent.anycast_gateway_mac else ""
+    if not others:
+        return []
+    return [
+        f"interfaces {a_few_named(others)}: a MAC an IRB unit states (`mac`) "
+        "is read only where it is that of an anycast gateway: the unit of a "
+        "VLAN that has a VNI, with an address and no other gateway; the MAC "
+        "is not translated",
+    ]
+
+
 def _native_units(intent: CanonicalIntent) -> list[str]:
     """Mark the unit a routed device's ``native-vlan-id`` names
     (``dot1q_native``), and return each ``native-vlan-id`` that names
@@ -4790,6 +4891,25 @@ def _describe_vlans(intent: CanonicalIntent, descriptions: dict[str, str]) -> No
     for vlan in intent.vlans:
         if vlan.name in descriptions:
             vlan.description = descriptions[vlan.name]
+
+
+def _vnis_of_later_vlans(
+    intent: CanonicalIntent, vlan_by_name: dict[str, CanonicalVlan], found: _Found,
+) -> None:
+    """Record each VNI that was stated ahead of its VLAN's ``vlan-id``.
+    A name no VLAN of the tree has (a VLAN with no ``vlan-id``) is no
+    record, and neither is its VNI, as its description is none.
+
+    Args:
+        intent: The tree, every ``set vlans`` line read.
+        vlan_by_name: Its VLANs, by name.
+        found: What the lines stated, the VNIs kept by name among it.
+    """
+    for name, vnis in ticked(found.vnis_of_no_vlan_yet.items()):
+        vlan = vlan_by_name.get(name)
+        for vni in ticked(vnis):
+            if vlan is not None and (vlan.id, vni) not in found.vnis:
+                intent.vxlan_vnis.append(CanonicalVxlan(vlan_id=vlan.id, vni=vni))
 
 
 def _apply_switch_options(tokens: list[str], intent: CanonicalIntent) -> None:

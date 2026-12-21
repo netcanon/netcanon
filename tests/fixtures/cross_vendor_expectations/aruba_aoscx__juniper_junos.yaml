@@ -24,11 +24,11 @@
 # `ipv4_addresses` are identical 90/90, 90/90, 90/90 and 13/13.
 #
 # What is genuinely BETTER here than on the aruba_aoscx -> arista_eos pair:
-# `vlans[].ipv4_addresses` is good (SVI address AND virtual-gateway address
-# both survive), and LAG membership survives on 6 of 7 cells.  What is WORSE:
-# the interface inventory loses identity rather than just shrinking, and
-# `anycast_gateway_mac` is a total drop rather than a clean round-trip.  The
-# anycast relationship is exactly inverted between the two pairs.
+# LAG membership survives on 6 of 7 cells.  What is WORSE: the interface
+# inventory loses identity rather than just shrinking.  The SVI address and
+# its virtual gateway survive on both.  The switch's gateway MAC is written on
+# each `irb` unit that has a gateway, which is where Junos states it, so the
+# tree read back holds it an address and not once for the switch.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations, a
 # full `run_full_mesh.py` pass over the committed corpus (7 fixture cells,
@@ -54,8 +54,8 @@ meta:
     and VXLAN VNI bindings all survive.  What
     does not is interface identity for every logical interface (AOS-CX names
     them with a space, and the Junos re-parse keeps only the first token),
-    VLAN membership expressed through a LAG, the fabric-wide anycast gateway
-    MAC, and every local account, whose password AOS-CX holds as ciphertext under its own key.
+    VLAN membership expressed through a LAG, and every local account, whose
+    password AOS-CX holds as ciphertext under its own key.
   certainty: medium
   references:
     - id: aoscx-junos-surface
@@ -276,21 +276,21 @@ per_field_expectation:
     references: [aoscx-junos-surface]
 
   "vlans[].ipv4_addresses":
-    disposition: good
-    note: >
-      The best result on this pair, and the sharpest contrast with
-      aruba_aoscx -> arista_eos where the same key drifts on all 5 populated
-      cells.  Preserved on all 5 cells that populate it: the SVI address AND
-      its `virtual_gateway_address` companion both survive (`10.12.101.2/24`
-      with virtual gateway `10.12.101.1` round-trips unchanged), because Junos
-      mounts the SVI as an `irb` unit that carries the virtual-gateway address
-      natively.  One caveat that rests on a declaration rather than an
-      observation: juniper_junos declares
+    disposition: lossy
+    reason: >
+      The SVI address and its `virtual_gateway_address` survive on all 5
+      cells that populate them (`10.12.101.2/24` with virtual gateway
+      `10.12.101.1`), because Junos mounts the SVI as an `irb` unit that
+      carries the virtual-gateway address natively.  What drifts is where the
+      gateway's MAC is held: the source tree has it once for the switch
+      (`anycast_gateway_mac`), the output states it on the unit
+      (`virtual-gateway-v4-mac`), and the tree read back has it on each
+      gateway, 15 of 15.  No MAC is lost.  One caveat that rests on a
+      declaration rather than an observation: juniper_junos declares
       `/vlans/vlan/ipv4/address/secondary-ip` lossy — Junos treats every
       `family inet address` on an `irb` unit as co-equal — and no committed
-      cell carries a secondary SVI address, so that flattening is undemonstrated
-      here.  Do not read this `good` as covering anycast end-to-end either;
-      the fabric-wide MAC is a total drop (`anycast_gateway_mac`).
+      cell carries a secondary SVI address, so that flattening is
+      undemonstrated here.
     references: [aoscx-junos-surface]
 
   "vlans[].untagged_ports":
@@ -558,22 +558,16 @@ per_field_expectation:
     references: [aoscx-junos-surface]
 
   anycast_gateway_mac:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      A total drop, not a degradation — the MAC goes to the empty string on
-      all 5 cells that populate it, verified by round-trip rather than
-      inferred from the drift shape.  juniper_junos declares
-      `/anycast-gateway-mac` unsupported and explains why: Junos has no
-      system-wide anycast-gateway MAC, and per-IRB overrides live on
-      `CanonicalIPv4Address.virtual_gateway_mac` instead.  Recorded
-      `unsupported` rather than `lossy` because a vanished record is not lossy
-      (#436) — `lossy` warns and stays compatible, which would understate a
-      value that is simply gone.
-      Note the inversion against aruba_aoscx -> arista_eos, where the
-      fabric-wide MAC survives and the per-SVI gateway address does not: here
-      the per-SVI gateway address survives (`vlans[].ipv4_addresses` is
-      `good`) and the fabric-wide MAC does not.  Re-express the shared MAC per
-      `irb` unit on the Junos side rather than declaring it once.
+      Junos has no line for a MAC of the whole switch, and juniper_junos
+      declares `/anycast-gateway-mac` lossy: the MAC is written on each `irb`
+      unit that has a gateway.  An AOS-CX active gateway stands beside the
+      interface's own address, so it is `virtual-gateway-v4-mac` /
+      `-v6-mac` there.  All 5 cells that populate the key have such a gateway
+      and get the MAC on every unit of one; the tree read back holds it on the
+      addresses (`vlans[].ipv4_addresses`), and the switch's own field is
+      empty.  A switch with a MAC and no gateway would lose it.
     references: [aoscx-junos-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

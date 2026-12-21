@@ -567,12 +567,12 @@ per_field_expectation:
     references: [iosxr-junos-surface]
 
   anycast_gateway_mac:
-    disposition: unsupported
-    reason: >
-      A symmetric gap: both matrices declare `/anycast-gateway-mac`
-      unsupported.  juniper_junos states why — Junos has no system-wide
-      anycast-gateway MAC, expressing per-IRB-unit overrides on
-      `CanonicalIPv4Address.virtual_gateway_mac` instead — and cisco_iosxr does
-      not model the concept at all on an SP edge router.  Trivially empty on
-      all 12 cells; nothing to migrate in either direction.
+    disposition: not_applicable
+    note: >
+      Source-side gap: cisco_iosxr declares `/anycast-gateway-mac`
+      unsupported and does not model the concept at all on an SP edge
+      router.  Trivially empty on all 12 cells.  juniper_junos declares it
+      lossy (it is written on each `irb` unit that has a gateway), so an
+      anycast gateway is something to build after the migration rather than
+      something the migration loses.
     references: [iosxr-junos-surface]

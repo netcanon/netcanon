@@ -1,5 +1,8 @@
 # VyOS → Juniper Junos: measured canonical surface
 
+<!-- junos-irb-mac -->
+> **Update 2026-12-21 — the switch's anycast-gateway MAC is written on Junos.**  This page calls it a symmetric gap; it is the source's alone now.  juniper_junos now declares `/anycast-gateway-mac` lossy: the MAC is written on each `irb` unit that has a gateway, as `mac` where the gateway is the unit's own address (Juniper's edge-routed fabric), else as `virtual-gateway-v4-mac` / `-v6-mac`, and nowhere where no address has one.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/vyos__juniper_junos.yaml`.
+
 <!-- vyos-ipv6-client -->
 > **Update 2026-12-21 — a VyOS DHCPv6 client is read as one, and `ipv6 address autoconf` is read.**  This page was written when the VyOS parser recorded `address dhcpv6` under a word no other codec knows (`dhcpv6`, where the tree has `dhcp6`) and did not read `ipv6 address autoconf`, an address made from a router's advertisements.  It now reads the first as the DHCPv6 client it is and the second as a client by advertisement; of an interface that has both, the DHCPv6 client, with a row that says so.  So the one record this page counts for `dhcp_client_v6` (`eth0` of the capture with a delegated prefix) is `dhcp6`, the Junos renderer writes it as `family inet6 dhcpv6-client` with `client-type stateful`, `client-ia-type ia-na` and `client-identifier duid-type duid-ll`, the three statements Juniper calls mandatory, and it reads back as it was; a client by advertisement is written with `client-type autoconfig`.  What the page says below of that field describes the codec before that change.
 

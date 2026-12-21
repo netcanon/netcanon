@@ -1297,6 +1297,28 @@ timestamp if your timezone matters for an audit.
   address <address>`, which read back as two addresses.  The VLAN's
   record holds what its interface states, the gateway and the
   `secondary` flag with the address.
+- **An anycast gateway that is the interface's own address is written
+  for Junos as Juniper makes one.**  Juniper has two: a
+  `virtual-gateway-address` beside an address of each switch's own,
+  which it says must be different, and, in its edge-routed EVPN-VXLAN
+  fabric, the same address and the same `mac` on that IRB unit of every
+  switch.  The gateways of NX-OS, of an Arista `ip address virtual` and
+  of a Catalyst are of the second kind, and came out as `address X/M
+  virtual-gateway-address X`, the same address twice, with no MAC.
+  They are now the address and `set interfaces irb unit N mac <mac>`.
+  A `# review:` line says what is missing or has no place: no MAC, a
+  second MAC, or such a gateway on a port that is no IRB unit.  Both
+  kinds are of an EVPN-VXLAN fabric, so one says it as well of either
+  kind on a VLAN with no VNI (an AOS-CX `active-gateway` pair with no
+  fabric), with VRRP as the way out.  The MAC a source sets once for the whole
+  switch was never written; it is now written on each unit that has a
+  gateway of either kind, so `/anycast-gateway-mac` is `lossy` there and
+  no longer `unsupported`.  And `mac` on an IRB unit is read: the unit
+  of a VLAN with a VNI is a gateway on every target, where it was a
+  plain address and nothing said so; any other is one row, which names
+  a few units and no MAC.  The VNI is found in any order of the lines:
+  up to 0.8.1 a `vxlan vni` stated ahead of its VLAN's `vlan-id` was in
+  no output, and nothing said so.
 - **A VRF's route targets onto EOS are written in the VRF's form.**
   Under `router bgp`, EOS takes `route-target both <rt>` in a VLAN's
   block, and in a VRF's an import and an export line that each name the

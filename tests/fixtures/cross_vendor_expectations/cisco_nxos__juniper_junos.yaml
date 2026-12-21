@@ -35,8 +35,9 @@ meta:
     SNMP all round-trip.  The losses cluster in three places: device
     ADMINISTRATION (every local user is dropped because NX-OS SHA-256 crypt
     hashes cannot be re-used on Junos), fabric UNDERLAY detail Junos models
-    differently (per-VNI multicast group, chassis-wide anycast-gateway MAC),
-    and first-hop redundancy (NX-OS HSRP has no Junos render path).
+    differently (per-VNI multicast group), and first-hop redundancy (NX-OS
+    HSRP has no Junos render path).  The anycast gateways are written with
+    their MAC, on each `irb` unit.
   certainty: medium
   references:
     - id: nxos-junos-surface
@@ -173,14 +174,18 @@ per_field_expectation:
     references: [nxos-junos-surface]
 
   "interfaces[].ipv4_addresses":
-    disposition: good
-    note: >
-      Addresses on the surviving rows round-trip, including the per-address
-      anycast companions: Junos declares
-      `/interfaces/interface/ipv4/address/virtual-gateway-address` and
-      `.../virtual-gateway-mac` supported and folds an SVI onto an `irb` unit
-      without losing the value.  (The chassis-wide `anycast_gateway_mac` is a
-      SEPARATE surface and does not survive -- see that entry.)
+    disposition: lossy
+    reason: >
+      Every address on the surviving rows round-trips; what can be missing is
+      that one is an anycast gateway.  NX-OS gives the VLAN interface the
+      gateway's own address, and Junos states such a gateway with the `mac` of
+      the VLAN's `irb` unit, which is read back as a gateway where the VLAN
+      has a VNI (without one the address is written alone and a comment says
+      so).  In a job the SVI is that unit and the gateway is read back on it.
+      This measurement translates no port name: it writes `Vlan20` as a device
+      of its own beside the unit, and the one cell with a gateway whose
+      interface records can be compared shows it on the VLAN
+      (`vlans[].ipv4_addresses`, preserved) and not on that device.
     references: [nxos-junos-surface]
 
   "interfaces[].ipv6_addresses":
@@ -664,18 +669,14 @@ per_field_expectation:
     references: [nxos-junos-surface]
 
   anycast_gateway_mac:
-    disposition: unsupported
+    disposition: lossy
     reason: >
-      Dropped to an empty string on all 7 cells that populate it.  Junos has
-      no chassis-wide anycast-gateway MAC: its matrix declares
-      `/anycast-gateway-mac` unsupported and models the equivalent per IRB
-      unit (`set interfaces irb unit <vid> virtual-gateway-v4-mac <mac>`).
-      The single MAC an NX-OS fabric sets once with `fabric forwarding
-      anycast-gateway-mac` must be re-declared per IRB unit on the target;
-      until it is, leaves disagree on the gateway MAC and hosts that move
-      between leaves keep ARPing a MAC that is no longer there.  Note this is
-      independent of the PER-ADDRESS anycast companions
-      (`virtual_gateway_address` / `virtual_gateway_mac` on
-      `CanonicalIPv4Address`), which Junos declares supported and which do
-      survive -- see `interfaces[].ipv4_addresses`.
+      Junos has no line for a MAC of the whole switch, and its matrix declares
+      `/anycast-gateway-mac` lossy: the one MAC of `fabric forwarding
+      anycast-gateway-mac` is written as the `mac` of each `irb` unit that is
+      an anycast gateway, the same on every leaf.  Of the 7 cells that
+      populate the key, the 4 with such an interface get it on each one and it
+      is read back as the switch's; the 3 that state the MAC and no gateway
+      (`batfish_nxos_evpn_l2vni_nx1`, `batfish_nxos_evpn_l3vni_nx1`,
+      `batfish_nxos_evpn_l3vni_nx2`) lose it.
     references: [nxos-junos-surface]

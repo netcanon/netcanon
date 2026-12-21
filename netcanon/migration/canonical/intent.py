@@ -105,9 +105,10 @@ class CanonicalIPv4Address(BaseModel):
             virtual-gateway-address Y`` and Arista ``ip
             virtual-router address Y`` populate this with ``Y``;
             Arista ``ip address virtual X/M``, an NX-OS SVI under
-            ``fabric forwarding mode anycast-gateway`` and an IOS-XE
-            one with the fabric's ``mac-address`` mirror the address
-            into this field (``X == virtual_gateway_address``).
+            ``fabric forwarding mode anycast-gateway``, an IOS-XE one
+            with the fabric's ``mac-address`` and a Junos ``irb`` unit
+            with its ``mac`` mirror the address into this field
+            (``X == virtual_gateway_address``).
             A record with a gateway has an address: a blank ``ip``
             here is a line with no address in it on every target.
             Empty string means no anycast companion.  Wired in v0.2.0
@@ -1544,9 +1545,12 @@ class CanonicalIntent(BaseModel):
             * Cisco IOS-XE: none for the switch; the ``mac-address``
               of the first interface that is an anycast gateway is read
               as it, and it is written on each such interface
-            * Junos: no system-wide MAC; per-unit MAC overrides live
-              on :attr:`CanonicalIPv4Address.virtual_gateway_mac`
-              instead.
+            * Junos: none for the switch either; the ``mac`` of the
+              first ``irb`` unit that is an anycast gateway is read as
+              it, and it is written on each unit that has a gateway.
+              The MAC of a ``virtual-gateway-address``
+              (``virtual-gateway-v4-mac``) is on
+              :attr:`CanonicalIPv4Address.virtual_gateway_mac`
 
             Empty string = "use vendor default" (Arista:
             ``00:00:00:00:00:00`` implicit until operator sets one;

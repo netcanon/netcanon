@@ -763,17 +763,12 @@ per_field_expectation:
     references: [vyos-junos-surface]
 
   anycast_gateway_mac:
-    disposition: unsupported
-    reason: >
-      A symmetric gap: BOTH matrices declare `/anycast-gateway-mac`
-      unsupported.  vyos never populates the fabric-wide MAC from this source
-      (measured empty on all 13 cells), and juniper_junos states why it cannot
-      hold one — Junos has no system-wide anycast-gateway MAC; per-IRB-unit
-      overrides live on `CanonicalIPv4Address.virtual_gateway_mac` (the
-      `set interfaces irb unit <vid> virtual-gateway-v4-mac` form), which is a
-      different surface with a different shape.
-      Recorded `unsupported` rather than `not_applicable` because the gap is
-      declared on the target side too: even a source that carried one would
-      have nowhere to put it.  Build anycast gateways per-IRB on the Junos
-      side after the migration.
+    disposition: not_applicable
+    note: >
+      Source-side gap: vyos declares `/anycast-gateway-mac` unsupported, so
+      the fabric-wide MAC never enters the canonical tree from this source;
+      measured empty on all 13 cells.  juniper_junos declares it lossy (it is
+      written on each `irb` unit that has a gateway), so a Junos anycast
+      gateway is something to build after the migration rather than something
+      the migration loses.
     references: [vyos-junos-surface]

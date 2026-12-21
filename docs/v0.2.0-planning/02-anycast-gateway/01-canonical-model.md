@@ -5,6 +5,9 @@
 > `virtual_gateway_address` are both `X`.  Arista's manual makes `X`
 > the interface's primary address as well as its virtual one.  Where
 > this page says `ip=""` for EOS, it describes the codec up to 0.8.1.
+> A Junos `irb` unit with the fabric's `mac` is held the same way, and
+> `anycast_gateway_mac` is written on each Junos unit that has a
+> gateway: this page knows only `virtual-gateway-address` there.
 
 Schema design for the anycast-gateway surface. Lays out the
 merge-vs-independent decision with concrete trade-offs and a

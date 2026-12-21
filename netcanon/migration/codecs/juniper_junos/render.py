@@ -27,7 +27,8 @@ timers; each under the one address of its unit whose subnet holds
 it, :func:`_vrrp_placement`), and **anycast-gateway** (``family inet address X/M
 virtual-gateway-address Y`` and the IPv6 sibling form, plus
 per-unit ``virtual-gateway-v4-mac`` / ``virtual-gateway-v6-mac``
-overrides emitted after the address block).  Cross-vendor
+after the address block; a gateway that is the unit's own address
+is that address and the unit's ``mac``, :func:`_gateway_mac_lines`).  Cross-vendor
 ``mode="hsrp"`` / ``mode="carp"`` groups silently skip — Junos
 has no native HSRP or CARP grammar.
 
@@ -507,6 +508,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             parent_name = i.name.rsplit(".", 1)[0]
             iface_has_subunits.add(parent_name)
 
+    # The VLANs whose VNI is written with them: an anycast gateway's.
+    # (A Junos source says itself what its gateways stand on.)
+    in_a_vni = None if tree.source_vendor == "juniper_junos" else {
+        vlan.id for vlan in tree.vlans
+    } & {
+        record.vlan_id for record in tree.vxlan_vnis if not record.vlan_derived
+    }
+
     # --- interfaces ---
     for iface in tree.interfaces:
         name = iface.name
@@ -599,19 +608,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 iface.ipv4_addresses, iface.vrrp_groups,
             )
             for addr, groups in zip(iface.ipv4_addresses, placed, strict=True):
-                line = (
-                    f"set interfaces {parent} unit {unit_num} "
-                    f"family inet address "
-                    f"{addr.ip}/{addr.prefix_length}"
-                )
-                # Wave C: per-address anycast companion lives on the
-                # same line in native Junos grammar.
-                if addr.virtual_gateway_address:
-                    line += (
-                        f" virtual-gateway-address "
-                        f"{addr.virtual_gateway_address}"
-                    )
-                out.append(line)
+                out.append(_address_line(
+                    f"set interfaces {parent} unit {unit_num}", "inet", addr,
+                ))
                 # The VRRP groups this address is the anchor of
                 # (``_vrrp_placement``), right after it.
                 _emit_vrrp_groups_for_address(
@@ -625,53 +624,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 iface.ipv6_addresses, iface.vrrp_groups,
             )
             for v6, groups6 in zip(iface.ipv6_addresses, placed6, strict=True):
-                line = (
-                    f"set interfaces {parent} unit {unit_num} "
-                    f"family inet6 address "
-                    f"{v6.ip}/{v6.prefix_length}"
-                )
-                if v6.virtual_gateway_address:
-                    line += (
-                        f" virtual-gateway-address "
-                        f"{v6.virtual_gateway_address}"
-                    )
-                out.append(line)
+                out.append(_address_line(
+                    f"set interfaces {parent} unit {unit_num}", "inet6", v6,
+                ))
                 _emit_vrrp6_groups_for_address(
                     out, parent, unit_num, v6, groups6,
                 )
             _say_vrrp6_unplaced(out, parent, unit_num, unplaced6)
             _say_fhrp_left_out(out, parent, unit_num, iface)
-            # Wave C: per-unit virtual-gateway-v4-mac / v6-mac.  The
-            # Junos grammar is one MAC per family per unit; we pick
-            # the first non-empty MAC across the unit's address
-            # records (the parser stamps every record with the unit
-            # MAC at materialisation time, so all of them carry it).
-            v4_mac = next(
-                (
-                    a.virtual_gateway_mac
-                    for a in iface.ipv4_addresses
-                    if a.virtual_gateway_mac
-                ),
-                "",
-            )
-            if v4_mac:
-                out.append(
-                    f"set interfaces {parent} unit {unit_num} "
-                    f"virtual-gateway-v4-mac {v4_mac}"
-                )
-            v6_mac = next(
-                (
-                    a.virtual_gateway_mac
-                    for a in iface.ipv6_addresses
-                    if a.virtual_gateway_mac and a.scope == "global"
-                ),
-                "",
-            )
-            if v6_mac:
-                out.append(
-                    f"set interfaces {parent} unit {unit_num} "
-                    f"virtual-gateway-v6-mac {v6_mac}"
-                )
+            # The MACs of the unit's gateways.
+            out.extend(_gateway_mac_lines(
+                f"set interfaces {parent} unit {unit_num}",
+                iface.ipv4_addresses, iface.ipv6_addresses,
+                tree.anycast_gateway_mac, _vlan_of(name), in_a_vni,
+            ))
             out.extend(_ipv6_client_lines(parent, unit_num, iface))
             out.extend(_tunnel_end_lines(parent, unit_num, iface))
             if not sub_has_renderable:
@@ -741,16 +707,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # IPv4 addresses — emit under unit 0 (v1's convention).
         placed = _vrrp_placement(iface.ipv4_addresses, iface.vrrp_groups)
         for addr, groups in zip(iface.ipv4_addresses, placed, strict=True):
-            line = (
-                f"set interfaces {name} unit 0 family inet "
-                f"address {addr.ip}/{addr.prefix_length}"
-            )
-            if addr.virtual_gateway_address:
-                line += (
-                    f" virtual-gateway-address "
-                    f"{addr.virtual_gateway_address}"
-                )
-            out.append(line)
+            out.append(_address_line(f"set interfaces {name} unit 0", "inet", addr))
             # The VRRP groups this address is the anchor of.
             _emit_vrrp_groups_for_address(
                 out, name, 0, addr, groups,
@@ -760,50 +717,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             iface.ipv6_addresses, iface.vrrp_groups,
         )
         for v6, groups6 in zip(iface.ipv6_addresses, placed6, strict=True):
-            line = (
-                f"set interfaces {name} unit 0 family inet6 "
-                f"address {v6.ip}/{v6.prefix_length}"
-            )
-            if v6.virtual_gateway_address:
-                line += (
-                    f" virtual-gateway-address "
-                    f"{v6.virtual_gateway_address}"
-                )
-            out.append(line)
+            out.append(_address_line(f"set interfaces {name} unit 0", "inet6", v6))
             # The IPv6 groups this address is the anchor of.
             _emit_vrrp6_groups_for_address(out, name, 0, v6, groups6)
         _say_vrrp6_unplaced(out, name, 0, unplaced6)
         _say_fhrp_left_out(out, name, 0, iface)
-        # Wave C: per-unit MAC overrides for the parent interface
-        # (unit 0).  Pick the first non-empty MAC across the IPv4 /
-        # IPv6 address records — the parser stamps every record with
-        # the unit MAC at materialisation time so all carry it.
-        v4_mac = next(
-            (
-                a.virtual_gateway_mac
-                for a in iface.ipv4_addresses
-                if a.virtual_gateway_mac
-            ),
-            "",
-        )
-        if v4_mac:
-            out.append(
-                f"set interfaces {name} unit 0 virtual-gateway-v4-mac "
-                f"{v4_mac}"
-            )
-        v6_mac = next(
-            (
-                a.virtual_gateway_mac
-                for a in iface.ipv6_addresses
-                if a.virtual_gateway_mac and a.scope == "global"
-            ),
-            "",
-        )
-        if v6_mac:
-            out.append(
-                f"set interfaces {name} unit 0 virtual-gateway-v6-mac "
-                f"{v6_mac}"
-            )
+        # The MACs of the gateways on the device's unit 0.
+        out.extend(_gateway_mac_lines(
+            f"set interfaces {name} unit 0",
+            iface.ipv4_addresses, iface.ipv6_addresses,
+            tree.anycast_gateway_mac, _vlan_of(name), in_a_vni,
+        ))
         out.extend(_ipv6_client_lines(name, 0, iface))
         out.extend(_tunnel_end_lines(name, 0, iface))
 
@@ -973,36 +897,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # already emitted its ``family inet address`` lines — only
         # emit the l3-interface binding here.
         if vlan.ipv4_addresses and vlan.id not in existing_irb_vids:
-            for addr in vlan.ipv4_addresses:
-                line = (
-                    f"set interfaces irb unit {vlan.id} family inet "
-                    f"address {addr.ip}/{addr.prefix_length}"
-                )
-                if addr.virtual_gateway_address:
-                    line += (
-                        f" virtual-gateway-address "
-                        f"{addr.virtual_gateway_address}"
-                    )
-                out.append(line)
-            # Wave C: per-IRB-unit MAC overrides on the synthesised
-            # SVI.  CanonicalVlan only carries IPv4 (no IPv6 SVI
-            # field on the VLAN model — IPv6 SVI addresses live on
-            # the explicit irb.<vid> CanonicalInterface, which the
-            # iface-emit loop handles separately).  Pick the first
-            # non-empty MAC across the VLAN's v4 records.
-            v4_mac = next(
-                (
-                    a.virtual_gateway_mac
-                    for a in vlan.ipv4_addresses
-                    if a.virtual_gateway_mac
-                ),
-                "",
+            unit = f"set interfaces irb unit {vlan.id}"
+            out.extend(
+                _address_line(unit, "inet", addr) for addr in vlan.ipv4_addresses
             )
-            if v4_mac:
-                out.append(
-                    f"set interfaces irb unit {vlan.id} "
-                    f"virtual-gateway-v4-mac {v4_mac}"
-                )
+            # The MACs of its gateways.  CanonicalVlan only carries
+            # IPv4 (IPv6 SVI addresses live on the explicit irb.<vid>
+            # CanonicalInterface, which the iface-emit loop handles).
+            out.extend(_gateway_mac_lines(
+                unit, vlan.ipv4_addresses, [], tree.anycast_gateway_mac,
+                vlan.id, in_a_vni,
+            ))
             out.append(
                 f"set interfaces irb unit {vlan.id} vlan-id {vlan.id}"
             )
@@ -2775,6 +2680,121 @@ def _quote_if_needed(s: str) -> str:
 
 
 _DHCP_NAME_SAFE_RE = re.compile(r"[^A-Za-z0-9_]")
+
+
+#: The name of a VLAN's routed interface: ``irb.<id>``, the older
+#: ``vlan.<id>``, or another vendor's ``Vlan<id>``.
+_VLAN_INTERFACE_RE = re.compile(r"(?:irb\.|vlan\.?)([0-9]{1,4})", re.IGNORECASE)
+
+
+def _vlan_of(name: str) -> int | None:
+    """The VLAN whose routed interface *name* is; None for any other
+    interface."""
+    matched = _VLAN_INTERFACE_RE.fullmatch(name)
+    return int(matched.group(1)) if matched else None
+
+
+def _address_line(unit: str, family: str, addr: Any) -> str:
+    """The line of the address *addr* on *unit* (``set interfaces irb
+    unit 10``), with the virtual gateway that stands beside it.
+
+    A gateway that IS the address has no word on the line: Juniper's
+    guide to a virtual gateway says that the unit's address and the
+    gateway's must be different, and its anycast gateway is the unit's
+    ``mac`` (:func:`_gateway_mac_lines`).  Up to 0.8.1 such an address
+    was written ``address X/M virtual-gateway-address X``.
+    """
+    line = f"{unit} family {family} address {addr.ip}/{addr.prefix_length}"
+    gateway = addr.virtual_gateway_address
+    if gateway and gateway != addr.ip:
+        line += f" virtual-gateway-address {gateway}"
+    return line
+
+
+def _gateway_mac_lines(
+    unit: str, v4: list[Any], v6: list[Any], switch_mac: str,
+    vlan: int | None, in_a_vni: set[int] | None,
+) -> list[str]:
+    """The MACs of the gateways among the addresses of *unit* (``set
+    interfaces irb unit 10``).
+
+    A gateway beside the unit's own address has one MAC a family
+    (``virtual-gateway-v4-mac``, ``virtual-gateway-v6-mac``): the first
+    its addresses state, or the source switch's.  A gateway that is the
+    unit's own address is Juniper's other anycast gateway, the same
+    address and the same ``mac`` on that IRB unit of every leaf.
+
+    Args:
+        unit: What each line begins with.
+        v4: The unit's IPv4 addresses.
+        v6: Its IPv6 addresses.
+        switch_mac: The MAC of every gateway of the source device that
+            states none of its own (``anycast_gateway_mac``).
+        vlan: The VLAN whose routed interface *unit* is; None for the
+            unit of a port.
+        in_a_vni: The VLANs that have a VNI in the output; None where
+            the source is Junos, whose gateways need not be asked.
+
+    Returns:
+        The lines; a ``# review:`` line for a gateway of either kind
+        whose VLAN has no VNI, and for an address that is a gateway
+        where the unit is a port's, or where the source states no MAC
+        or a second one.
+    """
+    lines: list[str] = []
+    own = [a for a in (*v4, *v6) if a.ip and a.virtual_gateway_address == a.ip]
+    where = unit.removeprefix("set interfaces ")
+    no_fabric = []
+    if (
+        vlan is not None and in_a_vni is not None and vlan not in in_a_vni
+        and any(a.virtual_gateway_address for a in (*v4, *v6))
+    ):
+        no_fabric = ["# review: " + review(
+            "Juniper describes an anycast gateway (a "
+            "`virtual-gateway-address`, or one address and one `mac` on the "
+            "IRB units of several switches) for an EVPN-VXLAN fabric, and "
+            "the VLAN of this unit has no VNI here; without a fabric, use "
+            "VRRP between the switches",
+            where,
+        )]
+    for word, addresses in (
+        ("virtual-gateway-v4-mac", v4),
+        ("virtual-gateway-v6-mac", [a for a in v6 if a.scope == "global"]),
+    ):
+        beside = [a for a in addresses if a.virtual_gateway_address != a.ip]
+        mac = next((a.virtual_gateway_mac for a in beside if a.virtual_gateway_mac), "")
+        if not mac and any(a.virtual_gateway_address for a in beside):
+            mac = switch_mac
+        if mac:
+            lines.append(f"{unit} {word} {mac}")
+    if not own:
+        return lines + no_fabric
+    if vlan is None:
+        lines.append("# review: " + review(
+            "this address is an anycast gateway, the same on every switch; "
+            "Juniper documents one on an IRB unit only, so it is written as "
+            "the address of this port and no more",
+            where,
+        ))
+        return lines
+    macs = [
+        mac for mac in dict.fromkeys(a.virtual_gateway_mac or switch_mac for a in own) if mac
+    ]
+    lines.extend(f"{unit} mac {mac}" for mac in macs[:1])
+    if not macs:
+        lines.append("# review: " + review(
+            "this address is an anycast gateway, the same on every switch, "
+            "and the source states no MAC for it; Juniper asks for the same "
+            "`mac <mac>` on this unit of every switch",
+            where,
+        ))
+    elif len(macs) > 1:
+        lines.append("# review: " + review(
+            "the source states another MAC for a further gateway address of "
+            "this unit; `mac` holds one",
+            where,
+        ))
+    return lines + no_fabric
 
 
 def _vnis_by_vlan(tree: CanonicalIntent) -> tuple[dict[int, int], list[str]]:

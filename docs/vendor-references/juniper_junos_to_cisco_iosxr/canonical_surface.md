@@ -1,5 +1,8 @@
 # Junos → IOS-XR: measured canonical surface
 
+<!-- junos-irb-mac -->
+> **Update 2026-12-21 — Junos has an anycast-gateway MAC to read.**  This page was written when the juniper_junos parser never filled `anycast_gateway_mac`.  It now reads `set interfaces irb unit N mac <MAC>` as the gateway's MAC where the unit's VLAN has a VNI, and the unit's addresses as gateways that are the interface's own (`virtual_gateway_address` equal to `ip`).  No committed Junos config has such a line, so nothing measured here moves.
+
 <!-- iosxr-snmp -->
 > **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when cisco_iosxr declared SNMP out of its v1 scope: its parser read no `snmp-server` line and its renderer wrote none, so the whole `snmp` object was dropped on this pair.  It now writes each community `RO` or `RW`, the location, the contact and each v1/v2c trap host as `snmp-server host <address> traps version 2c <community> udp-port 162`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are comment lines, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive; the trap hosts of the one cell that has any are sent a community that is none of the device's and are comment lines, and the SNMPv3 users do not arrive.  What the page says below of SNMP describes the codec before that change.
 

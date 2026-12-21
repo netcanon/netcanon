@@ -1,5 +1,8 @@
 # Juniper Junos -> Cisco NX-OS: measured canonical surface
 
+<!-- junos-irb-mac -->
+> **Update 2026-12-21 — Junos has an anycast-gateway MAC to read.**  This page was written when the juniper_junos parser never filled `anycast_gateway_mac`.  It now reads `set interfaces irb unit N mac <MAC>` as the gateway's MAC where the unit's VLAN has a VNI, and the unit's addresses as gateways that are the interface's own (`virtual_gateway_address` equal to `ip`).  No committed Junos config has such a line, so nothing measured here moves.
+
 <!-- junos-route-preference -->
 > **Update 2026-11-12 — a static route's `preference` is read as its distance.**  Up to 0.7.7 the Junos parser read no `preference` and left every `qualified-next-hop` out, so a floating route lost its backup and a route held at a preference came out at the target's default.  Each next hop's preference -- a qualified next hop's own, else the route's, else `static defaults preference` -- is now its distance, written `ip route <prefix> <next hop> <distance>`, one line a next hop; where some next hops of a route state one, the others are given Junos's default, 5.  A next hop at a preference of 0 or of 255 and above, and a qualified next hop with a `metric` of its own at the preference of another next hop of the route, are left out with a row.  What the body below says of `preference` and `qualified-next-hop` predates this.
 

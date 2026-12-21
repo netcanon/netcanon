@@ -886,9 +886,10 @@ def _two_gateway_macs_on_one_interface() -> CanonicalIntent:
 
 def _anycast_gateways_a_switch_cannot_place() -> CanonicalIntent:
     """Anycast gateways, each the interface's own address, that IOS-XE
-    writes with a comment line for the operator: one with no MAC, one
-    interface with two gateways and two MACs, and no VLAN of them in a
-    VNI; no committed input holds the first two."""
+    or Junos writes with a comment line for the operator: one with no
+    MAC, one interface with two gateways and two MACs, one on a port,
+    and no VLAN of them in a VNI; no committed input holds the first
+    three."""
     def gateway(ip: str, mac: str = "") -> CanonicalIPv4Address:
         return CanonicalIPv4Address(
             ip=ip, prefix_length=24, virtual_gateway_address=ip, virtual_gateway_mac=mac,
@@ -903,6 +904,10 @@ def _anycast_gateways_a_switch_cannot_place() -> CanonicalIntent:
                     gateway("198.51.100.1", "02:00:00:00:00:0a"),
                     gateway("203.0.113.1", "02:00:00:00:00:0b"),
                 ],
+            ),
+            CanonicalInterface(
+                name="Ethernet1",
+                ipv4_addresses=[gateway("192.0.2.129", "02:00:00:00:00:0a")],
             ),
         ],
     )

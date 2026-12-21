@@ -46,24 +46,14 @@ meta:
 per_field_expectation:
 
   anycast_gateway_mac:
-    disposition: unsupported
-    reason: >
-      Junos renders no instance of this surface, so the record cannot
-      exist on the target side at all. NOT EXERCISED BY THIS CORPUS —
-      all 1 cells are empty on both sides, so this disposition rests
-      on the target codec's own capability declaration rather than on
-      an observed round-trip. Junos has no system-wide anycast-gateway
-      MAC: per-IRB-unit overrides live on
-      CanonicalIPv4Address.virtual_gateway_mac (the ``set interfaces
-      irb unit <vid> virtual-gateway-v4-mac`` / ``-v6-mac`` grammar)
-      and round-trip through the supported per-address surface
-      instead. The top-level CanonicalIntent.anycast_gateway_mac field
-      is silently dropped on render — cross-vendor migration from a
-      source carrying the system-wide MAC (Arista ``ip virtual-router
-      mac-address``, NX-OS ``fabric forwarding anycast-gateway-mac``)
-      must distribute the value across every IRB unit's per-address
-      MAC on the receiving Junos side. Measured over 1 cell: drifted
-      on 0, preserved on 0, both sides empty on 1.
+    disposition: not_applicable
+    note: >
+      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      this surface unsupported, so it never enters the canonical tree
+      from this source. Re-author it on the target rather than assume
+      there was nothing there: Junos states a gateway's MAC on its IRB
+      unit (`mac`, or `virtual-gateway-v4-mac` beside a
+      `virtual-gateway-address`).
     references: [os10-junos-surface]
 
   apply_groups:

@@ -848,14 +848,12 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: unsupported
     reason: >
-      A symmetric gap, declared on both sides.  juniper_junos declares
-      `/anycast-gateway-mac` unsupported because Junos has no
-      system-wide anycast-gateway MAC — per-IRB-unit overrides live on
-      `CanonicalIPv4Address.virtual_gateway_mac` instead.  vyos declares
-      the same path unsupported because VyOS has no VARP /
-      distributed-anycast-gateway grammar at all.  Measured empty on both
-      sides of all 11 cells, so this rests on the declarations rather
-      than a round-trip.
+      vyos declares `/anycast-gateway-mac` unsupported because VyOS has no
+      VARP / distributed-anycast-gateway grammar at all.  juniper_junos
+      reads the field from the `mac` of an `irb` unit whose VLAN has a VNI,
+      which no committed cell has.  Measured empty on both sides of all 11
+      cells, so this rests on the target's declaration rather than a
+      round-trip.
       The per-address anycast material Junos DOES carry is measured and
       recorded separately under `interfaces[].ipv4_addresses` and
       `interfaces[].ipv6_addresses`; those entries stand on their own

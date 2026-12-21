@@ -1,5 +1,8 @@
 # Junos → AOS-CX: measured canonical surface
 
+<!-- junos-irb-mac -->
+> **Update 2026-12-21 — Junos has an anycast-gateway MAC to read.**  This page was written when the juniper_junos parser never filled `anycast_gateway_mac`.  It now reads `set interfaces irb unit N mac <MAC>` as the gateway's MAC where the unit's VLAN has a VNI, and the unit's addresses as gateways that are the interface's own (`virtual_gateway_address` equal to `ip`).  No committed Junos config has such a line, so nothing measured here moves.
+
 <!-- aoscx-gateway-mac -->
 > **Update 2026-12-06 — AOS-CX writes each active gateway's own MAC.**  This page was measured when the AOS-CX renderer wrote only the switch's MAC (`anycast_gateway_mac`), which no Junos cell holds, so the per-unit MAC of the 6 `irb` records below was not written at all.  Each gateway is now written with its unit's MAC (`active-gateway ip mac` / `active-gateway ipv6 mac` under the interface).  The aruba_aoscx parser reads one MAC a device back, the first, so `anycast_gateway_mac` now drifts on the qfx10k2 cell (from empty) and the per-address MAC is still blank on the target's side.  A gateway with no MAC (the batfish EVPN cell) is written under a `! review:` line.  The rows below keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/juniper_junos__aruba_aoscx.yaml` holds the current one.
 

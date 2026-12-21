@@ -1,5 +1,8 @@
 # Junos → VyOS: measured canonical surface
 
+<!-- junos-irb-mac -->
+> **Update 2026-12-21 — Junos has an anycast-gateway MAC to read.**  This page was written when the juniper_junos parser never filled `anycast_gateway_mac`.  It now reads `set interfaces irb unit N mac <MAC>` as the gateway's MAC where the unit's VLAN has a VNI, and the unit's addresses as gateways that are the interface's own (`virtual_gateway_address` equal to `ip`).  No committed Junos config has such a line, so nothing measured here moves.
+
 <!-- a-vyos-route-keeps-its-vrf -->
 > **Update 2026-11-12 — a route of a VRF is written in its VRF, and read back.**  The VyOS render wrote every route into the global `protocols static` block, its parser read no route under `vrf name <X> protocols static`, and its matrix declared `/routing/static-route/vrf` unsupported.  It now writes a route of a VRF under `vrf name <X> protocols static` (declaring, with a table of its own, a VRF that a route names and the config does not), reads it back, and declares the path supported.  On this pair the routes of a routing instance now arrive in their VRF: every cell that has a route preserves it, and `static_routes` is `good`.  Sentences below that quote the unsupported declaration, or say that a route of a VRF lands in the global table, describe the codec before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/juniper_junos__vyos.yaml`.
 

@@ -891,11 +891,11 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: not_applicable
     note: >
-      Source-side absence: the Junos matrix declares `/anycast-gateway-mac`
-      unsupported because Junos has no chassis-wide anycast-gateway MAC -- it
-      models the equivalent per IRB unit (`virtual-gateway-v4-mac`) -- so the
-      field is empty on all 11 cells.  NX-OS *can* render `fabric forwarding
-      anycast-gateway-mac <mac>`; nothing reaches it.  This row being clean is
+      Empty on all 11 cells of the source: Junos has no chassis-wide
+      anycast-gateway MAC, and the field is read from the `mac` of an `irb`
+      unit whose VLAN has a VNI, which no committed cell has.  Such a unit's
+      gateway is its own address, which NX-OS writes as `fabric forwarding
+      mode anycast-gateway` with that MAC.  This row being clean is
       NOT good news: the per-address companions that DO carry the Junos
       anycast gateway are dropped instead, which is the real loss -- see
       `interfaces[].ipv4_addresses` and `interfaces[].ipv6_addresses`.

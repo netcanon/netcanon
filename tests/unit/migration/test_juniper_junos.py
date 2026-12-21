@@ -2315,10 +2315,11 @@ class TestVRRPAnycastCapabilities:
             in caps.supported
         )
 
-    def test_anycast_gateway_mac_unsupported(self):
+    def test_anycast_gateway_mac_lossy(self):
+        """It is written on each unit that has a gateway, and a MAC of a
+        config with no gateway is not written."""
         caps = JunosCodec().capabilities
-        unsupported_paths = {u.path for u in caps.unsupported}
-        assert "/anycast-gateway-mac" in unsupported_paths
+        assert caps.classify("/anycast-gateway-mac") == "lossy"
 
     def test_routing_static_route_vrf_supported(self):
         # v0.2.0 — per-VRF static routes now round-trip via

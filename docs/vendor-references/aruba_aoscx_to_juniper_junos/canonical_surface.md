@@ -1,5 +1,8 @@
 # AOS-CX → Juniper Junos: measured canonical surface
 
+<!-- junos-irb-mac -->
+> **Update 2026-12-21 — the switch's anycast-gateway MAC is written on Junos.**  This page was measured when the Junos renderer did not write it, which it calls a total drop.  juniper_junos now declares `/anycast-gateway-mac` lossy: the MAC is written on each `irb` unit that has a gateway, as `mac` where the gateway is the unit's own address (Juniper's edge-routed fabric), else as `virtual-gateway-v4-mac` / `-v6-mac`, and nowhere where no address has one.  An AOS-CX `active-gateway` whose address differs from the interface's own is of the second kind; the switch's MAC comes back as each address's own.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/aruba_aoscx__juniper_junos.yaml`.
+
 <!-- aoscx-trap-hosts -->
 > **Update 2026-12-05 — AOS-CX reads and writes its trap hosts.**  This page was measured when aruba_aoscx declared `/snmp/trap-host` unsupported: its parser gave every `snmp-server host` line a row, and its renderer wrote no host line.  It now reads a host sent v1 / v2c traps with the community its line names, and one sent SNMPv3 notifications as a user at the level of the user's keys (HPE, AOS-CX SNMP/MIB Guide); a line that names a port or a VRF is still a row, as the tree holds neither.  No committed AOS-CX input states a trap host, so no cell of this page moves.  What the page says below of trap hosts describes the codec before that change.
 
