@@ -5189,6 +5189,9 @@ timestamp if your timezone matters for an audit.
   The forms, by the platform of the config:
   - Dell OS10: `role secadmin`, and `role netadmin` or `netoperator`
     with `priv-lvl 15`.
+  - Arista EOS: `privilege 15` in a role other than `network-admin`, or
+    in none where commands are authorized by the local roles (`aaa
+    authorization commands ... local`).
 
   Two accounts renamed to one name keep the higher privilege level with
   the role beside it, where the first role stated was kept.

@@ -336,6 +336,43 @@ _USERNAME_RE = re.compile(
     re.MULTILINE,
 )
 
+#: ``aaa authorization commands all default local``: the switch asks,
+#: for each command, whether the role of the account allows it.  The
+#: methods are group 1.
+_COMMANDS_AUTHORIZED_RE = re.compile(
+    r"^aaa[^\S\n]+authorization[^\S\n]+commands[^\S\n]+\S+[^\S\n]+\S+[^\S\n]+(\S.*)$",
+    re.MULTILINE,
+)
+#: ``aaa authorization policy local default-role <name>``: the role of
+#: an account that states none.  Without the line it is
+#: ``network-operator`` (Arista, "User Security":
+#: https://www.arista.com/en/um-eos/eos-user-security).
+_DEFAULT_ROLE_RE = re.compile(
+    r"^aaa[^\S\n]+authorization[^\S\n]+policy[^\S\n]+local[^\S\n]+default-role[^\S\n]+(\S+)",
+    re.MULTILINE,
+)
+_DEFAULT_ROLE = "network-operator"
+
+
+def _role_of_an_account_with_none(raw: str) -> str:
+    """The role a local account that names none is in: ``""`` where the
+    switch does not ask a role (no ``aaa authorization commands ...
+    local`` line), so that the privilege level says what the account may
+    do; otherwise the default role.
+
+    ``privilege 15`` with no role is an administrator on the first
+    switch, and on the second an account that may only look.
+    """
+    asked = any(
+        "local" in m.group(1).split()
+        for m in ticked(_COMMANDS_AUTHORIZED_RE.finditer(raw))
+    )
+    if not asked:
+        return ""
+    stated = [m.group(1) for m in ticked(_DEFAULT_ROLE_RE.finditer(raw))]
+    return stated[-1] if stated else _DEFAULT_ROLE
+
+
 # RADIUS server line (legacy Cisco-derived one-liner that EOS preserved).
 # Form: ``radius-server host <ip> [auth-port N] [acct-port N] [key SECRET]``
 # Token order is fixed (host first) but the optional clauses may appear in
@@ -1206,10 +1243,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         intent.snmp = snmp
 
     # --- Usernames ---
+    default_role = _role_of_an_account_with_none(raw)
     for u_m in _USERNAME_RE.finditer(raw):
         name = u_m.group("name")
         priv_str = u_m.group("priv")
-        role = u_m.group("role") or ""
+        role = u_m.group("role") or default_role
         pwmode = u_m.group("pwmode") or ""
         priv = int(priv_str) if priv_str else 1
         hashed = ""

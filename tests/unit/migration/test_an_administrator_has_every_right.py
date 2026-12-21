@@ -102,6 +102,26 @@ LIMITS: dict[str, Limit] = {
         f"username {_NAME} privilege 15 role zqr secret 0 {_TYPED}\n",
         "15 role zqr", "15 role network-admin",
     ),
+    # No role on the line, where the switch asks one of each command.
+    "eos-default-role": Limit(
+        "arista_eos",
+        "hostname s1\n!\naaa authorization commands all default local\n!\n"
+        f"username {_NAME} privilege 15 secret 0 {_TYPED}\n",
+        "aaa authorization commands all default local\n",
+    ),
+    "eos-default-role-after-a-server": Limit(
+        "arista_eos",
+        f"hostname s1\n!\nusername {_NAME} privilege 15 secret 0 {_TYPED}\n!\n"
+        "aaa authorization commands all default group tacacs+ local\n",
+        " local\n", "\n",
+    ),
+    "eos-default-role-stated": Limit(
+        "arista_eos",
+        "hostname s1\n!\naaa authorization policy local default-role zqr\n"
+        "aaa authorization commands all default local\n!\n"
+        f"username {_NAME} privilege 15 secret 0 {_TYPED}\n",
+        "zqr", "network-admin",
+    ),
     "nxos-network-operator": Limit(
         "cisco_nxos",
         f"hostname s1\nusername {_NAME} password 0 {_TYPED} role network-operator\n",
@@ -137,6 +157,9 @@ A_ROLE_BESIDE_THE_LEVEL = {
     "os10-netoperator-15": "netoperator",
     "eos-network-operator": "network-operator",
     "eos-a-role-of-its-own": "zqr",
+    "eos-default-role": "network-operator",
+    "eos-default-role-after-a-server": "network-operator",
+    "eos-default-role-stated": "zqr",
 }
 
 _ROW = "at privilege level 15 in a role that does not hold every right"
@@ -268,6 +291,7 @@ class TestTheRolesWithEveryRight:
     @pytest.mark.parametrize(
         ("codec", "config", "vendor"),
         [
+            ("arista_eos", "username zqa privilege 15 role {role} secret 0 Typed-pw1\n", "arista_eos"),
             ("aruba_aoscx", "user zqa group {role} password plaintext Typed-pw1\n", "aruba_aoscx"),
             ("cisco_iosxr", "username zqa\n group {role}\n secret 0 Typed-pw1\n!\n", "cisco_iosxr"),
             ("cisco_nxos", "username zqa password 0 Typed-pw1 role {role}\n", "cisco_nxos"),
@@ -356,6 +380,25 @@ class TestTheStepBetweenPlatforms:
         tree = self._tree("zq_platform")
         out = _roles.with_admins_only_where_the_role_is_one(tree, get_codec("vyos"))
         assert self._levels(out) == [1, 1, 15, 10]
+
+
+class TestWhatIsNoLimit:
+    """Words like the ones above that take no right."""
+
+    @pytest.mark.parametrize(
+        ("codec", "config"),
+        [
+            # Servers alone are asked, and of the shell alone.
+            ("arista_eos",
+             "aaa authorization exec default local\n"
+             "aaa authorization commands all default group tacacs+\n"
+             "aaa authorization policy local default-role zqr\n"
+             "username zqa privilege 15 secret 0 Typed-pw1\n"),
+        ],
+    )
+    def test_the_account_is_an_administrator(self, codec, config) -> None:
+        users = {u.name: u for u in get_codec(codec).parse(config).local_users}
+        assert users[_NAME].privilege_level == 15
 
 
 class TestTheReaderSees:
