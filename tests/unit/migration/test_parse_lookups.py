@@ -801,7 +801,8 @@ ONE_RECORD: dict[str, tuple[Callable[[], object], object]] = {
             f"{_UNIT} inet address 10.0.0.2/24", f"{_UNIT} inet address 10.0.0.2/25",
             f"{_UNIT} inet address 10.0.0.1/24",
         ).interfaces, "ge-0/0/0").ipv4_addresses),
-        ["10.0.0.2/24", "10.0.0.1/24", "10.0.0.2/25"],
+        # The lowest first: Junos's primary (`_primary_address`).
+        ["10.0.0.1/24", "10.0.0.2/24s", "10.0.0.2/25s"],
     ),
     "juniper_junos: a unit's IPv6 addresses": (
         lambda: _written(_named(_parsed(
@@ -815,7 +816,7 @@ ONE_RECORD: dict[str, tuple[Callable[[], object], object]] = {
             "juniper_junos", _HOST, f"{_IRB} inet address 10.0.0.2/24", f"{_IRB} inet address 10.0.0.1/24",
             f"{_IRB} inet address 10.0.0.2/24",
         ).interfaces, "irb.100").ipv4_addresses),
-        ["10.0.0.2/24", "10.0.0.1/24"],
+        ["10.0.0.1/24", "10.0.0.2/24s"],
     ),
     "juniper_junos: an IRB unit's addresses, folded onto its VLAN": (
         lambda: _written(_named(_parsed(
@@ -823,7 +824,7 @@ ONE_RECORD: dict[str, tuple[Callable[[], object], object]] = {
             f"{_IRB} inet address 10.0.0.2/24", f"{_IRB} inet address 10.0.0.1/24",
             f"{_IRB} inet address 10.0.0.2/24",
         ).vlans, 100, "id").ipv4_addresses),
-        ["10.0.0.2/24", "10.0.0.1/24"],
+        ["10.0.0.1/24", "10.0.0.2/24s"],
     ),
     "juniper_junos: an IRB unit's IPv6 addresses": (
         lambda: _written(_named(_parsed(
@@ -848,7 +849,7 @@ ONE_RECORD: dict[str, tuple[Callable[[], object], object]] = {
             "set interfaces interface-range R unit 0 family inet address 10.0.0.1/24",
             "set interfaces interface-range R unit 0 family inet address 10.0.0.2/24",
         ).interfaces],
-        [["ge-0/0/1", ["10.0.0.2/24", "10.0.0.1/24"]], ["ge-0/0/2", ["10.0.0.2/24", "10.0.0.1/24"]]],
+        [["ge-0/0/1", ["10.0.0.1/24", "10.0.0.2/24s"]], ["ge-0/0/2", ["10.0.0.1/24", "10.0.0.2/24s"]]],
     ),
     "juniper_junos: a pool's name servers": (
         lambda: _parsed(
@@ -998,7 +999,7 @@ ONE_RECORD: dict[str, tuple[Callable[[], object], object]] = {
             "cisco_iosxe", *_NETCONF, _netconf_svi("10.0.0.2"),
             _netconf_svi("10.0.0.1", "10.0.0.2", "10.0.0.1", "10.0.0.3"), "</interfaces>", "</data>", "</rpc-reply>",
         ).vlans, 10, "id").ipv4_addresses),
-        ["10.0.0.2/24", "10.0.0.1/24", "10.0.0.3/24"],
+        ["10.0.0.2/24", "10.0.0.1/24s", "10.0.0.3/24s"],
     ),
     "vyos: a bond's members": (
         lambda: _members(_parsed(

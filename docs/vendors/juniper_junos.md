@@ -42,6 +42,14 @@ output is the EX / QFX form: a bundle's members are written under
   `client-identifier`, `update-server`, ...) and no value.  ⚠️ Up to
   0.8.1 only the bare line was read: a port whose client had an option
   came out with no address, in jobs that said nothing of it
+- Several IPv4 addresses on one unit are equals, and the primary one
+  is the lowest, or the one stated `primary`.  The word is read, and
+  is written where the source's primary address is not the lowest;
+  onto a platform with one primary address an interface, the others
+  are `secondary`.  `preferred` is not read.  ⚠️ Up to 0.8.1 no
+  address was marked, and EOS, NX-OS, IOS XR, AOS-CX and OS10 were
+  written each as a line that takes the place of the one before it:
+  translate such a config again
 - An interface that takes its IPv6 address from the network: `family
   inet6 dhcpv6-client` with the three statements Juniper calls
   mandatory, `client-type` (`stateful` from a DHCPv6 server,
@@ -546,9 +554,6 @@ Canonical mapping:
   `virtual-mac` and `virtual-ipv6s`) — see "L3 redundancy" above:
   only IETF VRRP is written, with no virtual MAC, and an IPv6 virtual
   address in a form the device does not take.
-- **`/vlans/vlan/ipv4/address/secondary-ip`** — an `irb` unit's
-  addresses are co-equal, so a VLAN interface's secondary flag is not
-  written; the address is.
 - **SNMPv3** (`/snmp/v3-user/auth-passphrase`, `priv-passphrase`,
   `priv-protocol`, `engine-id`) — a key localised by another agent is
   refused with its user; a passphrase is written through

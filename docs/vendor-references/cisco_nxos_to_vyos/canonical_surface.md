@@ -124,11 +124,9 @@ Fields trivially empty on all 13 cells: `dns_servers`, `timezone`,
 
 Two further address records (`loopback0` on
 `akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt` and on
-`busterswt_spine_leaf_xk32_1_nxos9312.txt`) come back with `is_secondary`
-flipped `True` → `False`. The harness strips `is_secondary` as a
-target-determined rendering artifact (`_COSMETIC_LIST_SUBFIELDS` in
-`tools/run_full_mesh.py`), so it is **not** counted as drift and is **not**
-cited as evidence anywhere. It is recorded here so the observation is not lost.
+`busterswt_spine_leaf_xk32_1_nxos9312.txt`) are the second of an interface.
+VyOS has no word for a secondary address: the primary is written first, and
+the first is read back as the primary, so both keep their `is_secondary`.
 
 ### Why every interface loses its type, loopbacks included
 

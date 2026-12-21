@@ -289,6 +289,9 @@ class ArubaAOSSCodec(CodecBase):
             # it straight off this surface, so it round-trips (unlike the
             # router/firewall codecs that drop it; blind-audit 3ec11f3 T0-2).
             "/vlans/vlan/ipv4/address/ip",
+            # The first address of a VLAN is its primary one and is
+            # written so (`_primary_address`).
+            "/vlans/vlan/ipv4/address/secondary-ip",
             # Per-interface switchport view — AOS-S models L2 membership
             # VLAN-centrically (``vlan N / tagged|untagged <ports>``), but
             # parse populates the transposed per-interface switchport_mode /
@@ -413,17 +416,6 @@ class ArubaAOSSCodec(CodecBase):
                 reason=(
                     "AOS-S VRRP stanzas carry no description / name field; the "
                     "group renders but the operator description is dropped."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/secondary-ip",
-                reason=(
-                    "VLAN-SVI mount: AOS-S renders the SVI L3 from the VLAN "
-                    "record as co-equal `ip address X/N` lines (no secondary-IP "
-                    "grammar), so the is_secondary flag drops while the address "
-                    "value round-trips. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
                 ),
                 severity="warn",
             ),

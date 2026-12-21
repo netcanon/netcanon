@@ -194,11 +194,10 @@ where the same key drifts on all 5. The SVI address *and* its
 virtual gateway `10.12.101.1` round-trips byte-for-byte, because Junos mounts
 the SVI as an `irb` unit that carries the virtual-gateway address natively.
 
-The caveat that belongs next to it: `juniper_junos` declares
-`/vlans/vlan/ipv4/address/secondary-ip` lossy — Junos treats every
-`family inet address` on an `irb` unit as co-equal, so a primary/secondary
-distinction would flatten. No committed cell carries a secondary SVI address,
-so that is a declaration, not an observation.
+Which address of an `irb` unit is the primary one survives as well: a Junos
+unit takes the lowest of its addresses for it, and where the primary is
+another it is written with `primary`. No committed cell carries a secondary
+SVI address; a test writes one.
 
 `static_routes`, `routing_instances[].name` and the VXLAN VNI bindings all
 carry: VRF names `CSM` / `keepalive` / `test` / `RED` / `BLUE` survive, and

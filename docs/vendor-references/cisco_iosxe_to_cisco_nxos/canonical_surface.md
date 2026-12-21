@@ -136,13 +136,11 @@ xpaths; the named paths are the declared `LossyPath` / unsupported entries.
   Because the NX-OS renderer derives its feature gates from `tree.lags`
   (empty), the render also omits `feature lacp`. Net effect on the wire:
   an addressed port-channel with zero members and no LACP feature gate.
-* **Multiple IPv4 addresses round-trip but not as secondaries.** The
-  OpenConfig source marks none of them `is_secondary`, so
-  `GigabitEthernet0/0/1` renders three bare `ip address A/24` lines. The
-  audit scores PRESERVATION, and all three are preserved through the
-  re-parse — but on a real Nexus a bare second `ip address` replaces the
-  first rather than adding a secondary. This is a target-syntax caveat on
-  a `good` field, not a fidelity loss.
+* **Of several IPv4 addresses the first is the primary.** The OpenConfig
+  source marks none of them, so the first of `GigabitEthernet0/0/1` is
+  taken for the primary address and the two after it are written with
+  `secondary`. Up to 0.8.2 all three were bare `ip address A/24` lines, of
+  which a Nexus keeps the last.
 * **`Tunnel100` loses its encapsulation upstream of the pair.** The source
   never populates `tunnel_type` (declared lossy on the cisco_iosxe side),
   so the render emits `feature tunnel` and `interface Tunnel100` with no

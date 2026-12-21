@@ -425,6 +425,14 @@ lossy where vendors disagree on representation.
   remains `unsupported` (parses-and-ignores; no fixture coverage
   today).  See
   [`v0.2.0-planning/02-anycast-gateway/`](v0.2.0-planning/02-anycast-gateway/)
+* An interface's primary IPv4 address.  EOS, NX-OS, IOS-XE, IOS XR,
+  AOS-CX and OS10 keep one, and mark every other address of the
+  interface `secondary`; Junos, RouterOS, VyOS and AOS-S state
+  several as equals.  From those four the first one stated is the
+  primary, and on Junos the lowest, or the one stated `primary`; the
+  others are `secondary` on the six.  Which of them the old device
+  sent its own packets from is worth a look: a source address of
+  SNMP, RADIUS or a routing protocol follows the primary one
 * `anycast_gateway_mac` (v0.2.0 Wave C — chassis-wide system MAC
   for Arista `ip virtual-router mac-address`, NX-OS
   `fabric forwarding anycast-gateway-mac`; IOS-XE writes it on each

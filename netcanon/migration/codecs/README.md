@@ -1052,6 +1052,20 @@ the policy locally:
   fails for a public codec that is in neither, and needs a text of
   its grammar in that module's `SOURCES`.
 
+* **`netcanon/migration/_primary_address.py`** — which IPv4 address of
+  an interface, or of a VLAN, is its primary one.  Public API:
+  `SAYS_SECONDARY`, `LOWEST_IS_PRIMARY`, `lowest(addresses)`,
+  `primary_address_first(tree, codec_name)`.  A parser marks
+  `is_secondary` where its platform says so and calls nothing:
+  `CodecBase.parse` puts the primary address first and, for a codec
+  that is not in `SAYS_SECONDARY`, marks the others.  A renderer
+  writes its platform's word from the mark, or by position.  A new
+  codec whose platform has a word for an address that is not the
+  primary one goes in `SAYS_SECONDARY`, and every new codec gets a
+  text of its grammar in `SOURCES` and a reader in `READERS` in
+  `tests/unit/migration/test_one_primary_address.py`, which fails for
+  a public codec that has no reader.
+
 * **`netcanon/migration/_routing_instances.py`** — one record for
   each name of a routing instance.  Public API:
   `one_record_per_name(instances)`, `with_one_record_per_name(tree)`.

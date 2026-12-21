@@ -370,6 +370,11 @@ per_field_expectation:
       ``CanonicalIPv4Address`` records; the FortiGate render writes the
       first as ``set ip A.B.C.D MASK`` (mask form) and each other as an
       entry of ``config secondaryip`` under ``set secondary-IP enable``.
+      The first is the unit's primary address, as Junos chooses it.  What
+      is lost is the ``virtual-gateway-address`` beside an address: the
+      FortiGate codec declares
+      ``/interfaces/interface/ipv4/address/virtual-gateway-address``
+      unsupported.
     references: [junos-iface-fundamentals, fortios-interface-settings]
 
   interfaces[].ipv6_addresses:

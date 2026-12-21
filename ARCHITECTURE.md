@@ -1460,6 +1460,21 @@ held to defaults typed by hand, and every public codec is in it or
 named with its reason, by
 `tests/unit/migration/test_a_route_keeps_its_distance.py`.
 
+**The first address of an interface is its primary one**
+(`netcanon/migration/_primary_address.py`).  Six platforms keep one
+primary IPv4 address an interface and mark the others `secondary`; a
+line without the word replaces the one before it.  Junos, RouterOS,
+VyOS and AOS-S state several as equals, and a config that has the word
+may state the secondary one first.  So at the boundary every parse
+crosses (`CodecBase.parse`), the primary address of each interface and
+of each VLAN is put first and the others are marked: a renderer that
+writes the word from the mark and one that writes by position say the
+same.  Where a platform has no word the first stated is the primary,
+and on Junos the lowest, unless one is stated `primary`, which the
+Junos renderer states where the lowest is not the one.  Held by
+`tests/unit/migration/test_one_primary_address.py`, which reads each
+target's output as text, by a reader of its grammar.
+
 **A routing instance's name is one record**
 (`netcanon/migration/_routing_instances.py`).  A config can state a
 VRF in more than one stanza, and the device enters the same VRF each

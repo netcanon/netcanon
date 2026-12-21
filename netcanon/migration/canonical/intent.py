@@ -93,12 +93,12 @@ class CanonicalIPv4Address(BaseModel):
         ip: Dotted-quad form (e.g. ``"10.1.1.1"``).
         prefix_length: Subnet prefix length (0-32).
         is_secondary: True if this address is a secondary (additional)
-            address on the interface rather than the primary.  Cisco /
-            Arista mark these with a ``secondary`` trailer; Junos
-            permits multiple ``family inet address`` lines per unit.
-            ``False`` for the primary address (the common case).
-            Ship-before-wire (v0.2.0) — codecs that haven't been
-            updated still treat all addresses as primary.
+            address on the interface rather than the primary.  In a
+            tree a parser made, the FIRST address of an interface or
+            of a VLAN is the primary one and every other is marked,
+            also where the platform states them as equals (Junos,
+            RouterOS, VyOS, AOS-S): ``CodecBase.parse`` brings the
+            tree to that form (``_primary_address.py``).
         virtual_gateway_address: Anycast-gateway virtual IP companion
             to this address.  Junos ``family inet address X/M
             virtual-gateway-address Y`` and Arista ``ip

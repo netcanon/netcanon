@@ -264,15 +264,15 @@ per_field_expectation:
     references: [interface_fields]
 
   "interfaces[].ipv4_addresses":
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       cisco_iosxe parser reads
       `<subinterfaces><subinterface><ipv4><addresses>` populating the
       full address list with prefix-length.  FortiGate render emits
       `set ip <addr> <mask>`, and each address past the first as an
       entry of `config secondaryip` under `set secondary-IP enable`.
-      Every address arrives; one past the first reads back as
-      secondary, which the OpenConfig list does not say of it.
+      Every address arrives.  The OpenConfig list does not say which
+      is the primary one, and the first is taken for it on both sides.
     references: [interface_fields]
 
   "interfaces[].ipv6_addresses":

@@ -167,18 +167,14 @@ def test_partial_record_drift_drills_into_field() -> None:
     assert "primary" in flat
 
 
-def test_is_secondary_address_flag_is_cosmetic_cross_vendor() -> None:
-    """An interface whose IPv4 address SET is identical but whose
-    ``is_secondary`` flags differ must compare PRESERVED.
+def test_which_address_is_the_primary_one_is_compared() -> None:
+    """An interface whose IPv4 addresses are the same and whose
+    ``is_secondary`` marks are not is DRIFT.
 
-    ``is_secondary`` is a target-determined rendering artifact: IOS-XE
-    *must* mark all-but-one address on an interface ``secondary``
-    (``ip address A`` + ``ip address B secondary``), while Junos and
-    others have no primary/secondary concept.  A Junos 3-address
-    loopback → IOS-XE renders 1 primary + 2 secondary, so the same
-    addresses survive losslessly; only the flag differs.  The mesh only
-    compares cross-vendor pairs, so the flag is never the carrier of
-    real intent and must not false-flag CODEC_BUG.
+    The mark was left out of the comparison, as a thing the target
+    decides, and the comparison then passed over a port of three
+    addresses that was written on EOS, NX-OS, AOS-CX, OS10 and IOS XR
+    as three primaries, of which the device keeps one.
     """
     src = CanonicalIntent(
         interfaces=[CanonicalInterface(
@@ -201,18 +197,13 @@ def test_is_secondary_address_flag_is_cosmetic_cross_vendor() -> None:
         )],
     )
     out = compute_field_disposition(src, tgt)
-    assert out["interfaces"]["preserved"], (
-        "interfaces differing only in is_secondary must compare preserved "
-        "(the flag is a target rendering artifact, not cross-vendor intent)"
-    )
+    assert out["interfaces"]["preserved"] is False
+    assert compute_field_disposition(tgt, tgt)["interfaces"]["preserved"] is True
 
 
 def test_dropped_secondary_address_is_still_drift() -> None:
-    """The cosmetic-flag stripping must NOT hide a genuinely dropped
-    address: an interface that loses its 2nd/3rd IPv4 (e.g. OPNsense
-    keeping only the primary) must still compare DRIFTED.  Guards
-    against the ``is_secondary`` normalisation over-reaching into
-    address presence."""
+    """An interface that loses its 2nd/3rd IPv4 (e.g. OPNsense
+    keeping only the primary) must compare DRIFTED."""
     src = CanonicalIntent(
         interfaces=[CanonicalInterface(
             name="lo0.10",

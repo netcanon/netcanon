@@ -375,24 +375,16 @@ def _set_equal_lists(a: list[Any], b: list[Any]) -> bool:
 
 #: Per-list-field nested subfields that are TARGET-DETERMINED rendering
 #: artifacts rather than operator intent, and so must NOT count as drift
-#: in a cross-vendor comparison.  ``interfaces`` IPv4/IPv6 address records
-#: carry ``is_secondary``: IOS-XE *must* mark all-but-one address on an
-#: interface ``secondary`` (``ip address A`` + ``ip address B secondary``),
-#: while Junos / others have no primary/secondary concept.  The same
-#: address SET round-trips losslessly across vendors — only the flag
-#: differs — so comparing it false-flagged CODEC_BUG (a junos 3-address
-#: loopback → IOS-XE renders 1 primary + 2 secondary; every IP survives).
-#: This strip targets CROSS-vendor comparison, where the flag is a
-#: target-determined artifact, not intent.  Caveat: the mesh ALSO computes the
-#: 12 intra-vendor diagonals (they feed ``pair_drift_yaml_less`` — 12 of the 88
-#: ratcheted yaml-less pairs), and the strip applies there too, so a same-vendor
-#: round-trip that corrupted ``is_secondary`` would not surface on the mesh
-#: diagonal.  That case is covered separately by dedicated unit tests
-#: (test_is_secondary_fidelity.py pins arista + cisco_iosxe_cli same-vendor
-#: flag fidelity).
+#: in a cross-vendor comparison.  An interface's IPv6 addresses are equals
+#: on every platform, and a codec that marks one ``is_secondary`` says
+#: nothing the others hold.  An IPv4 address's flag was here too, as
+#: "target-determined": that is what hid a port of two addresses from
+#: Junos, RouterOS, VyOS or AOS-S, written on five targets as two
+#: primaries of which the device keeps one.  A parsed tree has its
+#: primary address first and the others marked, whoever made it
+#: (``_primary_address.py``), so the flag is compared.
 _COSMETIC_LIST_SUBFIELDS: dict[str, dict[str, tuple[str, ...]]] = {
     "interfaces": {
-        "ipv4_addresses": ("is_secondary",),
         "ipv6_addresses": ("is_secondary",),
     },
 }
@@ -452,8 +444,8 @@ def _distinct_records(field: str, records: list[Any]) -> list[Any]:
 #: ``ENC``-prefixed, AOS-CX SHA-1, MikroTik AES, …), so the SAME logical
 #: passphrase never ports byte-for-byte cross-vendor even when both codecs
 #: fully support v3.  Comparing the opaque hash false-flags drift on a
-#: credential the operator did not change — exactly the ``is_secondary``
-#: situation (a target-determined rendering artifact, not operator intent).
+#: credential the operator did not change (a target-determined rendering
+#: artifact, not operator intent).
 #: This strip targets cross-vendor comparison; caveat, it also runs on the 12
 #: intra-vendor diagonals in ``pair_drift_yaml_less``, so a same-vendor
 #: passphrase corruption would not surface on the mesh diagonal — the snmpv3
@@ -891,10 +883,8 @@ def compute_field_disposition(
 
         if isinstance(src_val, list) and isinstance(tgt_val, list):
             id_keys = _LIST_ID_KEYS.get(field, [])
-            # Drop target-determined cosmetic subfields (e.g. the IOS-XE
-            # ``is_secondary`` address flag) before comparing, so a
-            # losslessly round-tripped address SET isn't false-flagged as
-            # drift just because the target had to mark secondaries.
+            # Drop target-determined cosmetic subfields (an IPv6
+            # address's ``is_secondary``) before comparing.
             cmp_src = _strip_cosmetic_subfields(field, src_val)
             cmp_tgt = _strip_cosmetic_subfields(field, tgt_val)
             # A route stated twice is one route (see _STATED_ONCE).

@@ -86,13 +86,11 @@ target matrix already declares `unsupported` at
 `/interfaces/interface/ipv4/address/virtual-gateway-address`.
 
 The other two (`akarneliuk_evpn_vxlan_mcast_leaf_c1`,
-`busterswt_spine_leaf_xk32_1_nxos931`) carry a **real** loss on `loopback0`:
-a second address parsed with `is_secondary: true` re-parses from the render as
-`is_secondary: false`. Both addresses survive as values, but the
-primary/secondary discriminator is gone, so the pair re-renders as two primary
-addresses on one loopback — which on a real box means the second overwrites
-the first. This is the reason `interfaces[].ipv4_addresses` is `lossy` here
-and not `good`.
+`busterswt_spine_leaf_xk32_1_nxos931`) blank the same companion on their SVIs.
+Both also have a second address on `loopback0`. The OpenConfig list has no leaf
+for `secondary`: the primary address is written first, and the first is read
+back as the primary. The anycast companion is the reason
+`interfaces[].ipv4_addresses` is `lossy` here and not `good`.
 
 ## `vlans` — why the top-level key, not sub-field keys
 

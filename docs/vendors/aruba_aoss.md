@@ -792,10 +792,6 @@ surface.
   interface of the config, or empty, its description is written as
   its name (an OPNsense `<descr>`, a RouterOS comment, a FortiOS
   alias); any other description is dropped.
-- **`/vlans/vlan/ipv4/address/secondary-ip`** — a VLAN's addresses are
-  written as `ip address` lines of equal standing, since AOS-S has no
-  `secondary` form: the addresses are kept and which was secondary is
-  not.
 - **SNMPv3** — `engine-id` is not written (above).  An `auth` or
   `priv` value is written only where it is a passphrase AOS-S can
   derive a key from, or came from AOS-S itself: a key localised to

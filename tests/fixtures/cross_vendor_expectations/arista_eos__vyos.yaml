@@ -200,9 +200,9 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifts on 14 interface records, across 2 cells.  No address and no
-      prefix length is lost on any cell.  What is lost: 15 address entries
-      lose their anycast gateway, and 1 of them its `is_secondary` flag (true
-      -> false).  arista_eos declares
+      prefix length is lost on any cell, nor which address of an interface
+      is the primary one.  What is lost: 15 address entries lose their
+      anycast gateway.  arista_eos declares
       `/interfaces/interface/ipv4/address/virtual-gateway-address`
       SUPPORTED; vyos declares it UNSUPPORTED — "VyOS has no
       anycast-gateway / VARP grammar; render emits only the

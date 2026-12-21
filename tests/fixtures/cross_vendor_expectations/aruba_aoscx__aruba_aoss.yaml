@@ -294,10 +294,8 @@ per_field_expectation:
       The SVI arrives with its own address but no shared first-hop gateway, so
       this is the field most likely to break first-hop reachability at cutover:
       rebuild FHRP on the target (VRRP is declared supported there).
-      aruba_aoss additionally declares `/vlans/vlan/ipv4/address/secondary-ip`
-      lossy — the address value survives but the is_secondary flag drops.  No
-      committed cell carries a secondary, so that half is a declaration, not an
-      observation.
+      No committed cell carries a secondary address: AOS-S has no word for
+      one, and the first `ip address` line of the VLAN is the primary one.
     references: [aoscx-aoss-surface]
 
   "vlans[].untagged_ports":

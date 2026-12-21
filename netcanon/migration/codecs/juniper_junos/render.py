@@ -85,6 +85,7 @@ from ..._derived_values import (
 )
 from ..._logins import format_remote_login_comment
 from ..._one_value import ADDRESSES, one_value_tree
+from ..._primary_address import lowest
 from ..._roles import may_operate, own_role, role_defined_line, same_platform
 from ..._said import review, review_line
 from ..._time_zones import junos_written
@@ -627,6 +628,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 _emit_vrrp_groups_for_address(
                     out, parent, unit_num, addr, groups,
                 )
+            out.extend(_primary_line(
+                f"set interfaces {parent} unit {unit_num}", iface.ipv4_addresses,
+            ))
             # GAP-EVPN-3: IPv6 addresses on sub-interfaces.
             # Junos emits scope-uniformly under family inet6 —
             # the canonical scope discriminator is informational
@@ -723,6 +727,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             _emit_vrrp_groups_for_address(
                 out, name, 0, addr, groups,
             )
+        out.extend(_primary_line(f"set interfaces {name} unit 0", iface.ipv4_addresses))
         # GAP-EVPN-3: IPv6 addresses also emit under unit 0.
         placed6, unplaced6 = _vrrp6_placement(
             iface.ipv6_addresses, iface.vrrp_groups,
@@ -916,6 +921,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.extend(
                 _address_line(unit, "inet", addr) for addr in vlan.ipv4_addresses
             )
+            out.extend(_primary_line(unit, vlan.ipv4_addresses))
             # The MACs of its gateways.  CanonicalVlan only carries
             # IPv4 (IPv6 SVI addresses live on the explicit irb.<vid>
             # CanonicalInterface, which the iface-emit loop handles).
@@ -2860,6 +2866,17 @@ def _address_line(unit: str, family: str, addr: Any) -> str:
     if gateway and gateway != addr.ip:
         line += f" virtual-gateway-address {gateway}"
     return line
+
+
+def _primary_line(unit: str, addresses: list[Any]) -> list[str]:
+    """The statement that the first of *addresses* is *unit*'s primary
+    address, where Junos would take another for it: the numerically
+    lowest is the primary one unless one is stated ``primary``
+    (:mod:`netcanon.migration._primary_address`)."""
+    if len(addresses) < 2 or lowest(addresses) is addresses[0]:
+        return []
+    first = addresses[0]
+    return [f"{unit} family inet address {first.ip}/{first.prefix_length} primary"]
 
 
 def _gateway_mac_lines(

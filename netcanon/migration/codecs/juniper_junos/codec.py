@@ -256,6 +256,9 @@ class JunosCodec(CodecBase):
             "/interfaces/interface/config/description",
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/ipv4/address/ip",
+            # The first address of a VLAN is its primary one and is
+            # written so (`_primary_address`).
+            "/vlans/vlan/ipv4/address/secondary-ip",
             "/interfaces/interface/ipv4/address/prefix-length",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
@@ -362,18 +365,6 @@ class JunosCodec(CodecBase):
                     "(HSRP / CARP) is not written (see /interfaces/interface/"
                     "vrrp-groups/group) -- the redundancy has to be made "
                     "again on the target."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/secondary-ip",
-                reason=(
-                    "VLAN-SVI mount: Junos models the SVI as an `irb` unit "
-                    "whose `family inet address` lines are co-equal (no "
-                    "primary/secondary distinction), so the is_secondary flag "
-                    "is dropped on render while the address value, VGA and VGM "
-                    "round-trip natively via the irb fold. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
                 ),
                 severity="warn",
             ),

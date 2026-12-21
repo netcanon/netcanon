@@ -176,6 +176,9 @@ class AristaEOSCodec(CodecBase):
             "/interfaces/interface/config/description",
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/ipv4/address/ip",
+            # The first address of a VLAN is its primary one and is
+            # written so (`_primary_address`).
+            "/vlans/vlan/ipv4/address/secondary-ip",
             "/interfaces/interface/ipv4/address/prefix-length",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
@@ -296,19 +299,6 @@ class AristaEOSCodec(CodecBase):
                     "mode (HSRP / CARP) is not written (see "
                     "/interfaces/interface/vrrp-groups/group) -- the "
                     "redundancy has to be made again on the target."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/secondary-ip",
-                reason=(
-                    "VLAN-SVI mount: this codec renders a VLAN's L3 by "
-                    "synthesizing an `interface Vlan<N>` "
-                    "(synthesize_svis_from_vlan_l3), which writes an address "
-                    "after the first `secondary` by its position; the "
-                    "record's own is_secondary flag is not read. The SVI "
-                    "L3 itself round-trips, so declared lossy (blind-audit "
-                    "f92e97a T0-2)."
                 ),
                 severity="warn",
             ),

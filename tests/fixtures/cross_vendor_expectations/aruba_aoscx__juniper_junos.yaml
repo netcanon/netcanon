@@ -285,12 +285,9 @@ per_field_expectation:
       gateway's MAC is held: the source tree has it once for the switch
       (`anycast_gateway_mac`), the output states it on the unit
       (`virtual-gateway-v4-mac`), and the tree read back has it on each
-      gateway, 15 of 15.  No MAC is lost.  One caveat that rests on a
-      declaration rather than an observation: juniper_junos declares
-      `/vlans/vlan/ipv4/address/secondary-ip` lossy — Junos treats every
-      `family inet address` on an `irb` unit as co-equal — and no committed
-      cell carries a secondary SVI address, so that flattening is
-      undemonstrated here.
+      gateway, 15 of 15. No MAC is lost. No committed cell carries a secondary
+      SVI address: an `irb` unit's addresses are equals, and the output states
+      `primary` on the one that is it where that is not the lowest.
     references: [aoscx-junos-surface]
 
   "vlans[].untagged_ports":

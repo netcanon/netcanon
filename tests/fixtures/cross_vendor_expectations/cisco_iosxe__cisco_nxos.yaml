@@ -166,14 +166,11 @@ per_field_expectation:
     note: >
       Preserved on every addressed record, including the multi-address cases
       (three /24s on `GigabitEthernet0/0/1`, a /30 plus a /24 on
-      `GigabitEthernet0/0/3`).  One target-syntax caveat that is NOT a
-      fidelity loss and so does not change the disposition: the OpenConfig
-      source marks none of these `is_secondary`, so the render emits bare
-      repeated `ip address A/N` lines — on a real Nexus the second such line
-      REPLACES the first unless it carries the `secondary` keyword.  Add
-      `secondary` by hand on any interface that needs more than one address.
-      The `Vlan10` SVI address survives as well, written from its own
-      interface stanza.
+      `GigabitEthernet0/0/3`). The source gives an interface several addresses
+      with no word on which is secondary: the first is taken for the primary
+      one, and the output marks the others `secondary`, without which a second
+      line takes the place of the first on a Nexus. The `Vlan10` SVI address
+      survives as well, written from its own interface stanza.
     references: [iosxe-nxos-surface]
 
   "interfaces[].ipv6_addresses":

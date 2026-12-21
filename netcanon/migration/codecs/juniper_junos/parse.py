@@ -1131,11 +1131,15 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # link-local stays bare).
         v4_anycast_map = state.get("ipv4_anycast", {})
         v4_mac = state.get("v4_mac", "")
+        primary = state.get("ipv4_primary")
         for ip, prefix in state.get("ipv4", []):
             iface.ipv4_addresses.append(
                 CanonicalIPv4Address(
                     ip=ip,
                     prefix_length=prefix,
+                    # One stated ``primary`` is; which one is where
+                    # none is stated, `_primary_address` says.
+                    is_secondary=primary not in (None, (ip, prefix)),
                     virtual_gateway_address=v4_anycast_map.get((ip, prefix), ""),
                     virtual_gateway_mac=v4_mac,
                 )
@@ -1460,6 +1464,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         existing_addrs = {
             (a.ip, a.prefix_length) for a in vlan.ipv4_addresses
         }
+        primary = irb_entry.get("ipv4_primary")
         for ip, prefix in irb_entry.get("ipv4", []):
             if (ip, prefix) not in existing_addrs:
                 existing_addrs.add((ip, prefix))
@@ -1467,6 +1472,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                     CanonicalIPv4Address(
                         ip=ip,
                         prefix_length=prefix,
+                        is_secondary=primary not in (None, (ip, prefix)),
                         virtual_gateway_address=irb_v4_anycast.get(
                             (ip, prefix), "",
                         ),
@@ -3708,6 +3714,8 @@ def _apply_interfaces(  # noqa: C901
                         target_state.setdefault(
                             "ipv4_anycast", {},
                         )[pair] = tokens[8]
+                    if _says_primary(tokens[7:]):
+                        target_state["ipv4_primary"] = pair
                     # Wave B: ``family inet address <ip>/<prefix>
                     # vrrp-group <gid> <sub> <args...>`` — record
                     # the group keyed by gid and dispatch the
@@ -3906,6 +3914,8 @@ def _apply_interfaces(  # noqa: C901
                         entry.setdefault(
                             "ipv4_anycast", {},
                         )[pair] = tokens[8]
+                    if _says_primary(tokens[7:]):
+                        entry["ipv4_primary"] = pair
                     # A ``vrrp-group`` on the IRB address is read by
                     # the unit's own branch above, onto the unit's
                     # record (``irb.<vid>``); a unit with a group is
@@ -4528,6 +4538,13 @@ _CLIENT_OPTIONS = frozenset({
 #: client: ``groups <G> interfaces interface-range <R> unit <N>
 #: family``.
 _CLIENT_AT = 8
+
+
+def _says_primary(words: list[str]) -> bool:
+    """Whether *words*, what follows an address on its line, state that
+    it is the unit's ``primary`` one (``preferred``, which may stand
+    beside it, says which of the addresses of one subnet is used)."""
+    return "primary" in words and set(words) <= {"primary", "preferred"}
 
 
 def _is_a_dhcp_client(words: list[str]) -> bool:

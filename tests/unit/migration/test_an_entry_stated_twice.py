@@ -216,7 +216,10 @@ def test_the_once_texts_hold_what_they_were_written_for() -> None:
 
 
 def test_without_the_gate_these_parsers_hold_an_entry_twice(monkeypatch) -> None:
+    """And without the pass after it, which marks every address of an
+    interface but the first: a second entry would differ by its mark."""
     monkeypatch.setattr(base, "each_entry_once_said", lambda tree: 0)
+    monkeypatch.setattr(base, "primary_address_first", lambda tree, codec_name: None)
     held = {
         source for source, (twice, _once) in SOURCES.items()
         if each_entry_once(get_codec(source).parse(twice))

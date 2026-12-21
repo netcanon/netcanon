@@ -289,7 +289,8 @@ across the 57 interface records that carry IPv4:
 - **0 real `ip address` values are lost.** Every conventional address and
   prefix length survives.
 - 15 address entries lose the VARP anycast `virtual_gateway_address`.
-- 1 entry loses its `is_secondary` flag (true → false).
+- No entry loses its `is_secondary` flag: the primary address is written
+  first, and the first is read back as the primary.
 
 The severity lands on the SVIs whose *only* address was the virtual gateway —
 an EOS `ip address virtual 10.1.10.1/24` parses with an empty `ip` and the

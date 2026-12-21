@@ -241,11 +241,9 @@ per_field_expectation:
       This and `anycast_gateway_mac` are ONE mechanism measured in two places
       — the per-SVI gateway IP here, the chassis-wide MAC there.  Neither is
       cited as evidence for the other.
-      Recorded for completeness and deliberately NOT counted: 2 further
-      address records flip `is_secondary` True -> False.  The harness strips
-      `is_secondary` as a target-determined rendering artifact
-      (`_COSMETIC_LIST_SUBFIELDS`), so it is not part of this disposition's
-      evidence.
+      Which address of an interface is the primary one is not part of the
+      loss: VyOS has no word for it, the primary is written first, and the
+      first is read back as the primary (2 records carry a second address).
     references: [nxos-vyos-surface]
 
   "interfaces[].interface_type":

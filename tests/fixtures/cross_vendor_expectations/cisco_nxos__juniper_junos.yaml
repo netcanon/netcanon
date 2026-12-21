@@ -324,9 +324,9 @@ per_field_expectation:
       The SVI-on-VLAN shape survives -- Junos mounts it as `set interfaces irb
       unit <vid> family inet address <ip>/<len>` plus `set vlans <name>
       l3-interface irb.<vid>` -- preserved on all 6 cells that populate it.
-      The one sub-attribute Junos declares lossy is `is_secondary` (its `irb`
-      addresses are co-equal, with no primary/secondary distinction); no
-      fixture on this pair carries a secondary address.
+      No fixture on this pair carries a secondary address of an SVI (an `irb`
+      unit's addresses are equals, and the output states `primary` on the one
+      that is it where that is not the lowest).
     references: [nxos-junos-surface]
 
   # -- Static routes.  Top-level key omitted: each attribute has a cell of

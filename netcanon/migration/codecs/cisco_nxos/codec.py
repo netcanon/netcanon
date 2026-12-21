@@ -263,6 +263,9 @@ class CiscoNXOSCodec(CodecBase):
             # A VLAN record's address: written as ``interface Vlan<N>``
             # (synthesize_svis_from_vlan_l3) where the tree has none.
             "/vlans/vlan/ipv4/address/ip",
+            # The first address of a VLAN is its primary one and is
+            # written so (`_primary_address`).
+            "/vlans/vlan/ipv4/address/secondary-ip",
             # LAGs (Phase 2a)
             "/lags/lag/name",
             "/lags/lag/members",
@@ -420,18 +423,6 @@ class CiscoNXOSCodec(CodecBase):
                 reason=(
                     "The NX-OS HSRP group grammar carries no description; the "
                     "group renders but the operator description is dropped."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/secondary-ip",
-                reason=(
-                    "VLAN-SVI mount: this codec renders a VLAN record's L3 by "
-                    "synthesizing a VLAN interface "
-                    "(synthesize_svis_from_vlan_l3), which writes an address "
-                    "after the first `secondary` by its position; the "
-                    "record's own is_secondary flag is not read. Declared "
-                    "lossy (blind-audit f92e97a T0-2)."
                 ),
                 severity="warn",
             ),

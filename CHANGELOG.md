@@ -1221,6 +1221,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An interface of several IPv4 addresses keeps them all, and its
+  primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
+  address an interface: a line without `secondary` takes the place of
+  the one before it.  Junos, RouterOS, VyOS and AOS-S state several
+  addresses as equals.  Up to 0.8.2 a port or a VLAN of two addresses
+  from one of the four was written on the five as two lines with no
+  `secondary`, so the switch kept the last one alone, in jobs that
+  said `completed`.  The first one stated is now the primary, and on
+  Junos the lowest, or the one stated `primary`; the others are
+  `secondary`.  And a config that states its secondary address before
+  the primary one had the two the wrong way round on IOS-XE, FortiOS
+  and OPNsense (which has one address an interface, and was given the
+  secondary), from IOS-XE to IOS-XE too: the word says which it is
+  now, not the order.  Junos is written `primary` where the source's
+  primary address is not the lowest.
+  ⚠️ Translate again a config with an interface of two or more IPv4
+  addresses, and look at each such interface you have configured from
+  an earlier output.
 - **A link-local IPv6 address is written in the form each platform has
   for it.**  NX-OS states one in a line of its own (`ipv6 link-local
   fe80::1`), IOS XR and AOS-S with the word `link-local` and no prefix

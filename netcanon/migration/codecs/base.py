@@ -57,6 +57,7 @@ from .._disabled_accounts import without_disabled_accounts
 from .._logins import login_hosts_warnings, remote_login_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
+from .._primary_address import primary_address_first
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
 from .._roles import (
     below_admin,
@@ -596,6 +597,12 @@ class CodecBase(ABC):
                     # (`_stated_twice`).  After the count, which is of
                     # what the parser made.
                     each_entry_once_said(tree)
+                    # Which of a port's addresses is the primary one is
+                    # said one way: it is the first, and the others are
+                    # marked (`_primary_address`).  After an address
+                    # stated twice is one: marked first, its second
+                    # entry was no longer the same as its first.
+                    primary_address_first(tree, codec_name)
                     return tree
             except ValidationError as exc:
                 raise _validation_error_as_parse_error(codec_name, exc) from exc

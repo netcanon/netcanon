@@ -364,10 +364,8 @@ per_field_expectation:
       unsupported.  VyOS mounts L3 on the interface record (an `ethN.<vid>`
       netdev), never on a VLAN record.  juniper_junos would render an SVI as
       `set interfaces irb unit <vid> family inet address …` plus a
-      `set vlans <NAME> l3-interface irb.<vid>` binding, and declares
-      `/vlans/vlan/ipv4/address/secondary-ip` lossy (Junos `irb` addresses are
-      co-equal, so the primary/secondary flag drops) — none of which is
-      reachable from this source.  The corresponding addressing lives in
+      `set vlans <NAME> l3-interface irb.<vid>` binding — none of which is
+      reachable from this source. The corresponding addressing lives in
       `interfaces[].ipv4_addresses`, which is `good`.
     references: [vyos-junos-surface]
 

@@ -191,18 +191,15 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Drifts on 4 of 13 cells, from two distinct causes, and only one of them
-      is cosmetic.  On two cells the drift is confined to the anycast
-      companion: the target keeps `ip` and `prefix_length` and clears
+      Drifts on 4 of 13 cells, and on each the drift is confined to the
+      anycast companion: the target keeps `ip` and `prefix_length` and clears
       `virtual_gateway_address`, matching the target's own
       `/interfaces/interface/ipv4/address/virtual-gateway-address`
-      unsupported declaration.  On the other two the loss is substantive — a
-      `loopback0` carrying a second address with `is_secondary: true`
-      re-parses with `is_secondary: false`.  Both addresses survive as
-      values, but the primary/secondary discriminator is gone, so the pair
-      re-renders as two PRIMARY addresses on one loopback and the second
-      overwrites the first on a real box.  Check every multi-address
-      interface after migration and re-apply the `secondary` keyword.
+      unsupported declaration.  A second address, as two cells have on
+      `loopback0`, arrives after the first.  The OpenConfig list has no leaf
+      for `secondary`, so the order is all that says which is the primary
+      one: the first is written first, and is read back as the primary.
+      Check on the device which address of such an interface is the primary.
     references: [nxos-iosxe-surface]
 
   "interfaces[].mtu":

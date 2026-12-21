@@ -213,8 +213,8 @@ per_field_expectation:
     note: "Same as tagged_ports; rendered via interface-side 'interface-mode access' + 'vlan members <name>'."
 
   vlans[].ipv4_addresses:
-    disposition: lossy
-    reason: "Arista 'interface Vlan100' SVI with 'ip address X/N' maps to Junos 'set interfaces irb unit 100 family inet address X/N' + 'set vlans <name> l3-interface irb.100', and every address survives with its anycast gateway. What is lost is which address is a secondary one: the address lines of a Junos unit are equal (juniper_junos declares '/vlans/vlan/ipv4/address/secondary-ip' lossy)."
+    disposition: good
+    note: "Arista 'interface Vlan100' SVI with 'ip address X/N' maps to Junos 'set interfaces irb unit 100 family inet address X/N' + 'set vlans <name> l3-interface irb.100', and every address survives with its anycast gateway. A Junos unit takes the lowest of its addresses for the primary one, so where the primary is another it is written with 'primary'."
 
   # ── Tier 1 — static routes ──
 
