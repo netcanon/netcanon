@@ -44,12 +44,9 @@ DHCP pools on it and the routes out it are left out and said
 global table of the output they would route traffic the source
 keeps apart.
 
-Wave B: also handles **VRRP groups** nested as ``config vrrp /
-edit N / set vrip X / set priority / set preempt / set adv-interval
-/ set status / set authentication / next / end`` inside the
-per-interface ``config system interface / edit <name>`` body.
-Each ``edit <vrid>`` materialises a :class:`CanonicalVRRPGroup`
-attached to the parent :class:`CanonicalInterface`.
+An interface's **VRRP groups** are in its ``config vrrp`` and, for
+IPv6, in the ``config vrrp6`` of its ``config ipv6``; both are read by
+:mod:`.vrrp`.
 
 Internal block model (still importable as ``_parse_blocks`` /
 ``_prefix_to_mask`` / ``_mask_to_prefix`` for tests that pin the
@@ -101,7 +98,6 @@ from ...canonical.intent import (
     CanonicalSNMPTrapHost,
     CanonicalStaticRoute,
     CanonicalVlan,
-    CanonicalVRRPGroup,
 )
 from ...limits import ticked
 from .._helpers import (
@@ -128,6 +124,7 @@ from .snmp_notify import (
 )
 from .snmp_notify import rows as notify_rows
 from .vlan_heuristics import infer_iface_type as _infer_iface_type
+from .vrrp import VrrpFound, read_vrrp_groups
 from .zone_index import zone_of_index
 
 logger = logging.getLogger(__name__)
@@ -741,7 +738,7 @@ def _apply_system_interface(  # noqa: C901
     # thousand-aggregate inputs (2026-07-06 review MEDIUM #30).
     iface_by_name: dict[str, CanonicalInterface] = {}
     # The VRRP groups that watch a destination (``set vrdst``).
-    watching: list[str] = []
+    vrrp = VrrpFound(release=intent.source_version)
     # The aggregates that state which headers they hash on (``set
     # algorithm``), which the tree has no field for: a row.
     hashed: list[str] = []
@@ -913,93 +910,8 @@ def _apply_system_interface(  # noqa: C901
         else:
             iface.interface_type = _infer_iface_type(name)
 
-        # ── VRRP groups (Wave B) ──────────────────────────────────────
-        # FortiOS nests VRRP groups inside a per-interface ``config vrrp``
-        # sub-block, with one ``edit <vrid> ... next`` entry per group.
-        # The block model parses this as ``_EditBlock.sub_blocks`` on the
-        # interface's edit entry (path == ``vrrp``).  Mirrors the nested-
-        # subtable handling already in use for DHCP ``config ip-range``
-        # in ``dhcp_pools.py``.
-        #
-        # Mandatory key: ``set vrip <X>`` (the virtual IP).  Without it
-        # the edit is malformed and we silently skip — real exports
-        # always emit ``vrip`` because FortiOS rejects ``config vrrp``
-        # edits that omit it.
-        #
-        # Optional v3 / opaque keys:
-        #   * ``set vrip6 <X>``        -> appended to ``virtual_ipv6s``
-        #   * ``set priority N``       -> ``priority`` (default 100)
-        #   * ``set preempt enable``   -> ``preempt=True``
-        #   * ``set adv-interval S``   -> ``advertisement_interval``
-        #   * ``set authentication T`` -> ``authentication="plain:T"``
-        #   * ``set vrdst <address> ...`` -> not read: the destinations
-        #     whose route the group watches (Fortinet, "Using a Second
-        #     Destination IP (VRDST)").  They are addresses, not
-        #     interfaces, so not ``track_interfaces``, which up to 0.8.1
-        #     held them and every other renderer wrote as an interface
-        #     (``track interface <address>`` on Junos).  A row says so.
-        #
-        # FortiOS-specific knobs without canonical equivalent (vrgrp,
-        # start-time, vrdst-priority, version, vrrp-virtual-mac) are
-        # silently ignored — captured under the matrix's lossy notes.
-        for sub in edit.sub_blocks:
-            if sub.config_path != "vrrp":
-                continue
-            for vrrp_edit in sub.edits:
-                try:
-                    gid = int(vrrp_edit.edit_id)
-                except ValueError:
-                    continue
-                if not (1 <= gid <= 255):
-                    continue
-                vrip_tokens = vrrp_edit.settings.get("vrip")
-                if not vrip_tokens:
-                    continue
-                priority = 100
-                priority_tokens = vrrp_edit.settings.get("priority")
-                if priority_tokens:
-                    try:
-                        priority = int(priority_tokens[0])
-                    except ValueError:
-                        pass
-                # FortiOS permits VRRP priority 1-255 (255 = the
-                # address-owner master).  ``CanonicalVRRPGroup.priority`` now
-                # spans the full 0-255 FHRP union, so a legitimate ``set
-                # priority 255`` is preserved verbatim and round-trips.  The
-                # [1, 255] clamp only guards against a malformed out-of-range
-                # value (FortiOS never writes one) rather than raising.
-                priority = max(1, min(priority, 255))
-                preempt_tokens = vrrp_edit.settings.get("preempt")
-                # FortiOS default for preempt is ``enable`` when the knob
-                # is absent — matches the canonical default (``True``).
-                preempt = (
-                    preempt_tokens[0].lower() == "enable"
-                    if preempt_tokens else True
-                )
-                adv_interval = 1
-                adv_tokens = vrrp_edit.settings.get("adv-interval")
-                if adv_tokens:
-                    try:
-                        adv_interval = int(adv_tokens[0])
-                    except ValueError:
-                        pass
-                group = CanonicalVRRPGroup(
-                    group_id=gid,
-                    mode="vrrp",
-                    virtual_ips=[vrip_tokens[0]],
-                    priority=priority,
-                    preempt=preempt,
-                    advertisement_interval=adv_interval,
-                )
-                vrip6_tokens = vrrp_edit.settings.get("vrip6")
-                if vrip6_tokens:
-                    group.virtual_ipv6s.append(vrip6_tokens[0])
-                auth_tokens = vrrp_edit.settings.get("authentication")
-                if auth_tokens:
-                    group.authentication = f"plain:{auth_tokens[0]}"
-                if vrrp_edit.settings.get("vrdst"):
-                    watching.append(f"{name} vrrp {gid}")
-                iface.vrrp_groups.append(group)
+        # Its VRRP groups, of both families (:mod:`.vrrp`).
+        iface.vrrp_groups.extend(read_vrrp_groups(edit, vrrp))
 
         intent.interfaces.append(iface)
         iface_by_name[name] = iface
@@ -1007,14 +919,9 @@ def _apply_system_interface(  # noqa: C901
         intent.dropped_tier3_sections.append(
             hash_not_read_row("config system interface / set algorithm", hashed),
         )
-    if watching:
-        intent.dropped_tier3_sections.append(
-            "config system interface / config vrrp (on "
-            f"{a_few_named(watching)}): set vrdst, a destination whose "
-            "route the group watches; the tree holds no such "
-            "destination, and the VRRP of the other platforms tracks an "
-            "interface; not translated"
-        )
+    intent.dropped_tier3_sections.extend([
+        *vrrp.rows(), *left_out_rows(vrrp.left_out, rest="disabled-vrrp"),
+    ])
     # A member defined AFTER its aggregate's edit is linked by
     # ``_link_lag_members``, once, when every block has been read.
 

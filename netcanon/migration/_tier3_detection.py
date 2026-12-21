@@ -1317,8 +1317,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             ``disabled=yes``, with the addresses on it, an AOS-S
             ``vrrp vrid`` whose last ``enable`` or ``disable`` is
             ``disable``, an IOS-XE VRRPv3 family of a group under
-            ``shutdown``, or an AOS-CX VRRP family whose block does
-            not say ``no shutdown``) or
+            ``shutdown``, an AOS-CX VRRP family whose block does
+            not say ``no shutdown``, or a FortiOS ``config vrrp`` or
+            ``vrrp6`` entry of ``status disable``) or
             ``"disabled-user"`` (an OPNsense ``<system><user>`` whose
             ``<disabled>`` is set, a RouterOS ``/user`` of
             ``disabled=yes``, or a VyOS ``system login user`` held

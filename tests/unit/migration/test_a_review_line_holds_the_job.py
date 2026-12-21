@@ -962,6 +962,33 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     )
 
 
+def _ipv6_vrrp_groups_a_target_writes_part_of() -> CanonicalIntent:
+    """An IPv6 VRRP group with two virtual addresses, and one with a
+    link-local address alone.  FortiOS has one ``vrip6`` for a group and
+    one ``vrip6_link_local`` for an interface.  No committed input holds
+    either."""
+    return CanonicalIntent(
+        hostname="s24",
+        interfaces=[
+            CanonicalInterface(
+                name="Ethernet1/1",
+                ipv6_addresses=[
+                    CanonicalIPv6Address(ip="2001:db8:1::1", prefix_length=64),
+                ],
+                vrrp_groups=[
+                    CanonicalVRRPGroup(
+                        group_id=1, mode="vrrp",
+                        virtual_ipv6s=["2001:db8:1::fe", "2001:db8:1::fd"],
+                    ),
+                    CanonicalVRRPGroup(
+                        group_id=2, mode="vrrp", virtual_ipv6s=["fe80::fe"],
+                    ),
+                ],
+            ),
+        ],
+    )
+
+
 def _dhcpv6_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     """A DHCPv6 client beside an address, one beside a link-local
     address, and an interface that takes its IPv6 address by 6rd.
@@ -1063,6 +1090,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     ),
     "DHCP clients a target writes no line for": (
         _dhcp_clients_a_target_writes_no_line_for
+    ),
+    "IPv6 VRRP groups a target writes part of": (
+        _ipv6_vrrp_groups_a_target_writes_part_of
     ),
     "DHCPv6 clients a target writes no line for": (
         _dhcpv6_clients_a_target_writes_no_line_for

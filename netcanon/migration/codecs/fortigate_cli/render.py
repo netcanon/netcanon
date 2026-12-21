@@ -11,10 +11,9 @@ surface (consumed by codec.py's ``render()`` method):
 The render emits blocks in the same order operator workflows expect
 from a FortiOS export: ``system global`` → ``system dns`` →
 ``system ntp`` → ``system interface`` (including nested
-``config ipv6`` for an interface's IPv6 settings and ``config vrrp /
-edit N / set vrip / set priority / set preempt / set adv-interval /
-set authentication / set status / next / end`` for **VRRP groups** on
-the interface) → ``system snmp`` →
+``config ipv6`` for an interface's IPv6 settings, its IPv6 VRRP groups
+among them, and ``config vrrp`` for its IPv4 ones, :mod:`.vrrp`) →
+``system snmp`` →
 ``system admin`` → ``user radius`` → ``system dhcp server`` →
 ``router static``.  Ordering is stable for diff-friendliness.  A
 route of a VRF is a ``# review:`` line in ``router static``: the
@@ -72,6 +71,7 @@ from ..._roles import (
     format_below_admin_comment,
     own_role,
     role_defined_line,
+    same_platform,
 )
 from ..._said import review, review_line
 from ..._user_secrets import (
@@ -132,6 +132,7 @@ from .vlan_heuristics import (
 from .vlan_heuristics import (
     vlan_id_by_name as _vlan_id_by_name,
 )
+from .vrrp import in_milliseconds, vrrp6_lines, vrrp_lines
 
 # RFC1918 private-IPv4 prefixes — used by the LAN-preference scorer
 # in ``_parent_for_vlan_iface`` to spot canonical interfaces that
@@ -265,6 +266,11 @@ def _esc(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def _quoted(value: str) -> str:
+    """*value* between FortiOS's quotes."""
+    return f'"{_esc(value)}"'
+
+
 def _snmp_host_entries(
     trap_hosts: list[str], clients: list[str] | None,
 ) -> list[tuple[str, str, str]]:
@@ -328,7 +334,7 @@ def _more_ipv4_lines(more: list[CanonicalIPv4Address]) -> list[str]:
     return lines
 
 
-def _ipv6_lines(iface: CanonicalInterface) -> list[str]:
+def _ipv6_lines(iface: CanonicalInterface, interval_times: int = 1) -> list[str]:
     """The lines of an interface's edit for IPv6: its ``config ipv6``
     table, and a comment line for what the table does not take.
 
@@ -347,6 +353,9 @@ def _ipv6_lines(iface: CanonicalInterface) -> list[str]:
     the FortiGate makes one of its own.  ``set secondary-IP enable``
     turns the further addresses of both families on, and is written here
     where no further IPv4 address wrote it.
+
+    The IPv6 groups of its VRRP are in the table too
+    (:func:`.vrrp.vrrp6_lines`; *interval_times* is for them).
     """
     where = f"interface {iface.name}"
     addresses = list(dict.fromkeys(
@@ -381,11 +390,14 @@ def _ipv6_lines(iface: CanonicalInterface) -> list[str]:
     first, *more = [*routed, *link_local] or [""]
     if first:
         table.append(f"set ip6-address {first}")
+    vrrp6_setting, vrrp6_table = vrrp6_lines(iface, interval_times)
+    table += vrrp6_setting
     if more:
         table.append("config ip6-extra-addr")
         for text in more:
             table += [f"    edit {text}", "    next"]
         table.append("end")
+    table += vrrp6_table
     lines = [f"        # review: {text}" for text in said]
     if more and sum(1 for a in iface.ipv4_addresses if a.ip) < 2:
         lines.append("        set secondary-IP enable")
@@ -1055,6 +1067,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     out: list[str] = []
     out.append("#config-version=netcanon-translator")
     out += [f"# {said}" for said in one_value_said]
+    # A VRRP interval of a FortiOS config that states milliseconds goes
+    # back as it came; any other is written in seconds.
+    interval_times = 1000 if (
+        same_platform(tree.source_vendor, "fortigate_cli")
+        and in_milliseconds(tree.source_version)
+    ) else 1
 
     # --- system global ---
     if tree.hostname or tree.timezone:
@@ -1486,102 +1504,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             else:
                 out.append("        set status down")
             # After the settings of the edit, as an export prints it.
-            out += _ipv6_lines(iface)
-            # VRRP groups (Wave B) — nested ``config vrrp / edit N ...
-            # next / end`` block lives INSIDE the interface edit, after
-            # the per-iface settings and BEFORE the closing ``next``.
-            # Mirrors FortiOS's own export ordering so a parse-render-
-            # parse round-trip is stable on real captures.  Indentation
-            # is 8 spaces for the ``config vrrp`` line (one level deep
-            # inside the iface body) and 12 spaces for the inner ``edit``
-            # contents — matching the codec's existing 4-space-per-level
-            # convention.
-            #
-            # ``mode`` discriminator handling: only ``"vrrp"`` (IETF
-            # VRRPv2 / VRRPv3) round-trips into FortiOS.  HSRP / CARP
-            # groups from cross-vendor sources surface as a comment-form
-            # ``review:`` line per the shared hash-portability pattern
-            # (``user_secrets.format_review_comment``).  An operator
-            # migrating from Cisco HSRP to FortiGate must reauthor the
-            # group with VRRP semantics — the wire protocols are not
-            # interoperable.
-            #
-            # Multi-IP guard: FortiOS schema accepts a single ``set
-            # vrip``.  Canonical ``virtual_ips`` can hold multiple
-            # entries (IOS-XE repeated ``vrrp N ip X``, Junos
-            # ``virtual-address [X Y Z]``).  We emit the first and
-            # leave a ``! review:`` line naming the dropped tail so the
-            # operator sees the loss explicitly rather than discovering
-            # it at deploy time.
-            if iface.vrrp_groups:
-                out.append("        config vrrp")
-                for group in iface.vrrp_groups:
-                    if group.mode != "vrrp":
-                        out.append("        # review: " + review(
-                            f"vrrp_groups[{group.group_id}] mode="
-                            f"{group.mode!r} has no FortiOS equivalent — "
-                            f"VRRP is the only L3 redundancy protocol on "
-                            f"FortiOS",
-                            f"interface {iface.name}",
-                        ))
-                        continue
-                    out.append(f"            edit {group.group_id}")
-                    if group.virtual_ips:
-                        out.append(
-                            f"                set vrip {group.virtual_ips[0]}"
-                        )
-                        if len(group.virtual_ips) > 1:
-                            extra = ", ".join(group.virtual_ips[1:])
-                            out.append("                # review: " + review(
-                                f"FortiOS accepts one vrip per group; "
-                                f"additional virtual_ips dropped: {extra}",
-                                f"interface {iface.name}, vrrp "
-                                f"{group.group_id}",
-                            ))
-                    if group.virtual_ipv6s:
-                        out.append(
-                            f"                set vrip6 "
-                            f"{group.virtual_ipv6s[0]}"
-                        )
-                        # ``set version 3`` is FortiOS's VRRPv3 enabler
-                        # — required when vrip6 is set.  VRRPv2 is IPv4-
-                        # only by spec; presence of vrip6 implies v3.
-                        out.append("                set version 3")
-                    if group.priority != 100:
-                        out.append(
-                            f"                set priority {group.priority}"
-                        )
-                    # FortiOS preempt default is ``enable``; emit only
-                    # when the canonical diverges from the FortiOS default
-                    # so round-trip output stays minimal.
-                    if not group.preempt:
-                        out.append("                set preempt disable")
-                    if group.advertisement_interval != 1:
-                        out.append(
-                            f"                set adv-interval "
-                            f"{group.advertisement_interval}"
-                        )
-                    if group.authentication.startswith("plain:"):
-                        out.append(
-                            f'                set authentication '
-                            f'"{_esc(group.authentication[6:])}"'
-                        )
-                    if group.track_interfaces:
-                        # FortiOS's VRRP watches the route to a
-                        # destination ADDRESS (``set vrdst``; Fortinet,
-                        # "Using a Second Destination IP (VRDST)"), not
-                        # an interface.  Up to 0.8.1 the first tracked
-                        # interface was written there as if it were one.
-                        out.append("                # review: " + review(
-                            "FortiOS's VRRP watches a destination's route "
-                            "(set vrdst), not an interface; the tracking "
-                            "of " + ", ".join(group.track_interfaces)
-                            + " is not written",
-                            f"interface {iface.name}, vrrp {group.group_id}",
-                        ))
-                    out.append("                set status enable")
-                    out.append("            next")
-                out.append("        end")
+            out += _ipv6_lines(iface, interval_times)
+            # After the settings of the edit too (:mod:`.vrrp`).
+            out += [
+                f"        {line}"
+                for line in vrrp_lines(iface, _quoted, interval_times)
+            ]
             out.append("    next")
 
         # VLAN child interface emit (Issue #6).

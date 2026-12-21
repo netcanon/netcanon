@@ -906,11 +906,12 @@ end
         tree = FortiGateCLICodec().parse(raw)
         assert tree.interfaces[0].vrrp_groups[0].preempt is True
 
-    def test_status_disable_still_parses_but_is_marker_only(self):
+    def test_status_disable_is_left_out_with_a_row(self):
         """``set status disable`` is a per-edit on/off knob; FortiOS
         treats absent ``status`` as enabled, and the canonical model
-        has no per-group enabled flag.  Parse should still capture the
-        group rather than dropping it."""
+        has no per-group enabled flag.  A group read from such an entry
+        was in force on every target; it is left out, and a row of the
+        job says so."""
         raw = """\
 config system interface
     edit "port1"
@@ -924,8 +925,9 @@ config system interface
 end
 """
         tree = FortiGateCLICodec().parse(raw)
-        assert len(tree.interfaces[0].vrrp_groups) == 1
-        assert tree.interfaces[0].vrrp_groups[0].group_id == 7
+        assert tree.interfaces[0].vrrp_groups == []
+        (row,) = tree.dropped_tier3_sections
+        assert "port1 vrrp 7" in row and "192.0.2.7" not in row
 
     def test_multiple_groups_per_interface(self):
         """Multiple ``edit N`` blocks under a single ``config vrrp``

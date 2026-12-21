@@ -155,12 +155,14 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group",),
     ),
     (
-        "An IPv6 virtual IP is written as `set vrip6` in the interface's "
-        "`config vrrp`, beside `set version 3`.  Fortinet documents IPv6 "
-        "VRRP in the interface's `config ipv6` / `config vrrp6`, so the "
-        "line is not one the device takes; and the parser reads no group "
-        "that has no `vrip`, so a group with IPv6 virtual IPs only does not "
-        "come back.",
+        "A group has one IPv6 virtual IP on FortiOS (`set vrip6`, in the "
+        "interface's `config ipv6` / `config vrrp6`) and an interface one "
+        "virtual link-local address for all its groups (`set "
+        "vrip6_link_local`).  A further one, a second link-local address of "
+        "the interface and a group whose one virtual IP is link-local are "
+        "not written; a `# review:` line says so.  Where the source states "
+        "no virtual link-local address none is written, and Fortinet's "
+        "example of an IPv6 group states one.",
         ("/interfaces/interface/vrrp-groups/group/virtual-ipv6s",),
     ),
 )
@@ -347,11 +349,9 @@ class FortiGateCLICodec(CodecBase):
             ALLOWED_FROM,
             ALLOWED_FROM_SEVERAL,
             # -- Wave B (v0.2.0) -- VRRP groups (FHRP) --
-            # Nested ``config vrrp / edit N`` block inside ``config
-            # system interface / edit X``.  Parses ``vrip``, ``vrip6``,
-            # ``priority``, ``preempt``, ``adv-interval``,
-            # ``authentication``, ``vrdst`` into :class:`CanonicalVRRPGroup`;
-            # render emits the inverse.  Anycast-gateway companion
+            # ``config vrrp`` in the interface's edit and ``config
+            # vrrp6`` in its ``config ipv6`` (:mod:`.vrrp`).
+            # Anycast-gateway companion
             # paths stay ``unsupported`` — FortiGate is a firewall /
             # edge platform with no native anycast surface (HA is
             # delivered via VRRP groups, not anycast-MAC fabrics).

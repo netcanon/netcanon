@@ -1263,6 +1263,22 @@ timestamp if your timezone matters for an audit.
   advertisement, and a review line for a delegated prefix, 6rd and
   6to4.  A DHCPv6 client beside a static IPv6 address is a review line,
   as the IPv4 one is.
+- **A FortiGate's IPv6 VRRP group is read and written where FortiOS
+  keeps it.**  FortiOS states one in the `config vrrp6` table of the
+  interface's `config ipv6`, with the virtual link-local address of all
+  its groups beside it, `set vrip6_link_local` (Fortinet, "Adding IPv4
+  and IPv6 virtual routers to an interface").  The renderer wrote `set
+  vrip6` in `config vrrp`, which has no such setting, with no
+  line for a virtual address it left out, and the parser read nothing
+  of `config vrrp6`.  Both use the table now; a
+  virtual address FortiOS has no place for is a review line.  A config
+  an earlier release wrote is still read, an IPv6 group with no IPv4
+  address among them, which that parser dropped.
+  Two more of the same table: an entry of `set status disable` was read
+  as a group in force, and is left out with a row; and `set
+  adv-interval`, which FortiOS 7.6.0 and later state in milliseconds,
+  was read as seconds, so a group of one second came out as one of a
+  thousand.
 - **A DHCP client beside a static address is said on every target
   that is written one of the two.**  An interface of the source can
   have both, and FortiOS, Junos and OPNsense wrote the static address

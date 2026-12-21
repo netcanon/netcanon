@@ -486,8 +486,8 @@ plain local one, with the backup password, and nothing said so.
 FortiGate delivers HA / L3 redundancy exclusively through VRRP
 groups; there's no anycast-gateway surface (anycast is a fabric
 primitive on DC switches, not on edge firewalls).  The codec parses
-the nested `config vrrp / edit N` sub-block inside `config system
-interface`.
+the `config vrrp` table of an interface's edit and, for IPv6, the
+`config vrrp6` table of its `config ipv6`.
 
 ### Grammar
 
@@ -496,6 +496,17 @@ config system interface
     edit "vlan10"
         set vdom "root"
         set ip 10.0.10.1 255.255.255.0
+        config ipv6
+            set ip6-address 2001:db8:10::1/64
+            set vrip6_link_local fe80::10
+            config vrrp6
+                edit 10
+                    set vrip6 2001:db8:10::fe
+                    set priority 110
+                    set status enable
+                next
+            end
+        end
         config vrrp
             edit 10
                 set vrip 10.0.10.254
@@ -510,12 +521,28 @@ config system interface
 end
 ```
 
-Sub-commands handled: `set vrip <X>` (IPv4 virtual), `set vrip6 <X>`
-(IPv6 VRRPv3), `set priority`, `set preempt enable|disable`,
-`set adv-interval <S>`, `set authentication "<token>"` (→
-`plain:<token>`).  Multiple `edit N` blocks under
-one `config vrrp` produce multiple `CanonicalVRRPGroup` records.
-A `set vrdst` is not read, and a row of the job names the groups
+Read in both tables: the virtual address (`set vrip`, `set vrip6`),
+`set priority`, `set preempt enable|disable`, `set adv-interval` and
+`set status`; in `config vrrp`, `set authentication "<token>"` (→
+`plain:<token>`) as well.  `set vrip6_link_local` is the virtual
+link-local address of every IPv6 group of the interface (Fortinet,
+["Adding IPv4 and IPv6 virtual routers to an
+interface"](https://docs.fortinet.com/document/fortigate/7.2.0/administration-guide/901837/adding-ipv4-and-ipv6-virtual-routers-to-an-interface)).
+Each entry is a `CanonicalVRRPGroup`; the two entries of one ID are
+one group, as they are read from every other platform, and where
+they state another priority, preemption or interval the `config
+vrrp` entry's is translated and a row of the job says so.  An entry
+of `set status disable` is left out, with a row.  `set adv-interval`
+is a number of seconds up to FortiOS 7.4 and of milliseconds from
+7.6.0 ([New Features
+7.6.0](https://docs.fortinet.com/document/fortigate/7.6.0/new-features/101935/configure-the-vrrp-hello-timer-in-milliseconds)):
+the export's `#config-version` line says which, and a number past
+255 is milliseconds in any case; an interval between two seconds is
+translated as the next one up, with a row.  ⚠️ Up to 0.8.1 the
+number was read as seconds whatever the release, an entry of
+`status disable` was read as a group in force, and `config vrrp6`
+was not read.
+A `set vrdst` or `set vrdst6` is not read, and a row of the job names the groups
 that have one: it lists the destinations whose route the group
 watches ([Fortinet: "Using a Second Destination IP
 (VRDST)"](https://help.fortinet.com/fos50hlp/52/FortiOS%205.2%20Help/ha.015.5.html)),
@@ -525,7 +552,7 @@ a tracked interface, and written as one onto every other target
 (`track interface <address>` on Junos).
 
 VRID is bounded to 1-255 (IETF spec + pydantic validator); edits
-with out-of-range IDs or missing `set vrip` are silently dropped on
+with out-of-range IDs or no virtual address are silently dropped on
 parse.
 
 ### Known limitations
@@ -535,14 +562,19 @@ parse.
   `config vrrp` says so, and the redundancy has to be made again on
   the target.  The capability matrix declares the group `lossy`
   (severity `warn`), so the job says so.
-- **An IPv6 virtual IP is not written where FortiOS takes one.**  The
-  renderer writes it as `set vrip6` in the interface's `config vrrp`,
-  beside `set version 3`, and the parser reads it from there.
-  Fortinet's administration guide configures IPv6 VRRP in the
-  interface's `config ipv6` / `config vrrp6`, so that line is not one
-  the device takes.  And the parser reads no group that has no
-  `set vrip`, so a group with IPv6 virtual IPs only does not come
-  back.  Declared `lossy` (`virtual-ipv6s`).
+- **One IPv6 virtual IP a group, one virtual link-local address an
+  interface.**  A further one, and a group whose one virtual IP is
+  link-local, are not written; a `# review:` line says so.  Where the
+  source states no virtual link-local address none is written, and
+  Fortinet's example of an IPv6 group states one: check it on the
+  target.  Declared `lossy` (`virtual-ipv6s`).  ⚠️ Up to 0.8.1 the
+  address was written as `set vrip6` in `config vrrp`, which has no
+  such setting; translate such a config again.
+- **An advertisement interval is written in seconds.**  FortiOS takes
+  milliseconds from 7.6.0, and the output does not know which
+  release it is for, so on FortiOS 7.6 or later a `set
+  adv-interval` of the output has to be multiplied by 1000.  A config
+  read from FortiOS 7.6 or later is written in milliseconds.
 - **Single VIP per group.**  FortiOS `set vrip` accepts a single
   address per group.  Cross-vendor migration from multi-IP sources
   (Cisco IOS-XE secondaries, Junos `virtual-address [ X Y Z ]`)

@@ -279,7 +279,8 @@ def _not_given_back(target: str, rendered: str) -> set[str]:
 #: OS10, FortiOS) -- each in a job that is not ``completed``
 #: (:func:`test_no_completed_job_hides_a_group`).
 GIVES_EVERY_GROUP_BACK = {
-    "arista_eos", "cisco_iosxe", "cisco_iosxe_cli", "juniper_junos", "mikrotik_routeros",
+    "arista_eos", "cisco_iosxe", "cisco_iosxe_cli", "fortigate_cli", "juniper_junos",
+    "mikrotik_routeros",
 }
 
 
