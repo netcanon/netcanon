@@ -87,6 +87,7 @@ from .._dhcp_pools import OwnAddresses
 from .._helpers import (
     V3_NO_ACCESS,
     a_mode_not_written,
+    client_beside_an_address,
     mode_not_written_review,
     no_trap_community,
 )
@@ -473,11 +474,7 @@ _NATIVE_NOT_CARRIED_REVIEW = (
 #: Said in a VLAN stanza (or ``oobm``) whose interface has a static
 #: IPv4 address and takes one from a DHCP server as well: the static
 #: address is written, and the client is not.
-_DHCP_BESIDE_AN_ADDRESS = (
-    "the source takes an address for this interface from a DHCP server "
-    "as well as the static one written here; `ip address dhcp-bootp` is "
-    "not written beside it -- choose one"
-)
+_DHCP_BESIDE_AN_ADDRESS = client_beside_an_address("ip address dhcp-bootp")
 
 #: Said in the stanza of an interface that is not a VLAN's and takes
 #: its address from a DHCP server: AOS-S takes one in a VLAN or in

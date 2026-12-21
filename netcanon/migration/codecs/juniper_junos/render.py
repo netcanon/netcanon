@@ -113,6 +113,7 @@ from ...limits import charge
 from .._helpers import (
     V3_NO_ACCESS,
     a_mode_not_written,
+    client_beside_an_address,
     inform_host_not_written,
     mode_not_written_review,
     mtu_written,
@@ -585,6 +586,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"set interfaces {parent} unit {unit_num} "
                     f"family inet dhcp"
                 )
+            elif iface.dhcp_client:
+                out.append("# review: " + review(
+                    client_beside_an_address("family inet dhcp"),
+                    f"interface {name}",
+                ))
             placed = _vrrp_placement(
                 iface.ipv4_addresses, iface.vrrp_groups,
             )
@@ -738,6 +744,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append(
                 f"set interfaces {name} unit 0 family inet dhcp"
             )
+        elif iface.dhcp_client:
+            out.append("# review: " + review(
+                client_beside_an_address("family inet dhcp"),
+                f"interface {name}",
+            ))
         # IPv4 addresses — emit under unit 0 (v1's convention).
         placed = _vrrp_placement(iface.ipv4_addresses, iface.vrrp_groups)
         for addr, groups in zip(iface.ipv4_addresses, placed, strict=True):

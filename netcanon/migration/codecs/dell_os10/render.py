@@ -124,6 +124,7 @@ from ...canonical.intent import CanonicalIntent, CanonicalInterface
 from .._helpers import (
     TRUNK_ALL,
     a_mode_not_written,
+    client_beside_an_address,
     mode_not_written_review,
     mtu_written,
     native_vlan_stated,
@@ -779,11 +780,7 @@ def _sort_interfaces(interfaces: list[CanonicalInterface]):
 #: Written in a stanza whose interface has a static IPv4 address
 #: and takes one from a DHCP server as well: the static address is
 #: written, and the client is not.
-_DHCP_BESIDE_AN_ADDRESS_REVIEW = (
-    "the source takes an address for this interface from a DHCP "
-    "server as well as the static one written here; `ip address "
-    "dhcp` is not written beside it -- choose one"
-)
+_DHCP_BESIDE_AN_ADDRESS_REVIEW = client_beside_an_address("ip address dhcp")
 
 
 #: Written above the allowed line of a trunk of every VLAN.

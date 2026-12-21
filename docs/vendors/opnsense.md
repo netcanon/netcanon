@@ -32,7 +32,11 @@ Netcanon translates the shared-network-function subset.
   UTC is written `Etc/UTC`, OPNsense's default
 - Interfaces — `<interfaces>` block with per-zone `<descr>`
   (USERVLAN / MGMTVLAN / SERVERVLAN etc.); IPv4 (`<ipaddr>`),
-  IPv6 (`<ipaddrv6>`); track-interface forms; MTU (`<mtu>`)
+  IPv6 (`<ipaddrv6>`); track-interface forms; MTU (`<mtu>`).
+  `<ipaddr>` holds an address or `dhcp`: a DHCP client beside a
+  static address, which another platform's interface can have, is a
+  `<!-- review: -->` comment in the zone and the job is `partial`;
+  ⚠️ up to 0.8.1 it was left out with no word
 - VLANs — `<vlans><vlan>` block: each `<vlan>` is a VLAN device,
   kept on the parent (`<if>`) and tag it states, under its own name
   (`<vlanif>`), which the zone that assigns it names (see "VLAN

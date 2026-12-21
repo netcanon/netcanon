@@ -63,6 +63,7 @@ from ...canonical.intent import CanonicalIntent, CanonicalInterface
 from .._helpers import (
     ONE_TRAP_COMMUNITY_OPNSENSE,
     another_trap_community_why,
+    client_beside_an_address,
     inform_host_why,
     one_mtu_written,
     v3_trap_host_why,
@@ -325,6 +326,11 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         for iface, zone_name in zip(zones, keys, strict=True):
             zone_el = ET.SubElement(ifaces_el, zone_name)
             _zone_body(zone_el, iface)
+            if iface.dhcp_client and iface.ipv4_addresses:
+                zone_el.append(ET.Comment(_comment_text("review: " + review(
+                    client_beside_an_address("<ipaddr>dhcp</ipaddr>"),
+                    f"interface {iface.name}",
+                ))))
             written_zones.append((zone_name, iface))
     key_of = _key_of_name(written_zones)
 

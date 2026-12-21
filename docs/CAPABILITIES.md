@@ -649,7 +649,7 @@ gotchas").
 | Path | Class | Reason |
 |---|---|---|
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Classic VRRP parses `vrrp <N> ipv4 <VIP>` + multi-line modern `vrrp <N> { ip address, priority, preempt, advertisement-interval }` and renders the multi-line modern form.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `! review:` line in its interface says so, and the redundancy has to be made again on the target.  A group's tracking is read from `vrrp <N> track <interface>` and from `vrrp <N> tracked-object <object>`, through the object's `track <object> interface <name> line-protocol` line.  Its decrement is held and written (`…/group/track-decrements`; EOS takes 1 through 254, so a decrement of 255 is left out under a `! review:` line); a decrement outside 1 through 255, a `shutdown` action, an object that tracks anything else and every other `vrrp` statement are named in a row of the job, and not translated.  ⚠️ Up to 0.8.1 none of those was said, and a `tracked-object` line was not read.  ⚠️ Up to 0.7.7 the group was declared supported. |
-| `/interfaces/interface/dhcp-client` | Supported | `ip address dhcp`, read and written (Arista's AVD writes it as the interface's `ip address` line).  Up to 0.8.1 it was neither, and the interface came out with no address. |
+| `/interfaces/interface/dhcp-client` | Supported | `ip address dhcp`, read and written (Arista's AVD writes it as the interface's `ip address` line).  Beside a static address it is not written, and a review line says so, which holds the job.  Up to 0.8.1 it was neither read nor written, and the interface came out with no address. |
 | `/interfaces/interface/{tunnel-source-address,tunnel-source-interface,tunnel-destination}` | Supported | A tunnel's ends as AVD writes them: `tunnel source interface <name>` or `tunnel source <address>`, `tunnel destination <address>`.  Another form is a row; a destination that is a host name is a `! review:` line onto EOS.  Up to 0.8.1 the three paths were unsupported, and an EOS tunnel came out with no ends. |
 | `/dhcp-servers/pool` | Supported | EOS's own grammar: `dhcp server [vrf <name>]`, a `subnet` a pool, `dhcp server ipv4` under each interface that serves.  A subnet is taken to be served on the interface with that line, in the server's VRF, that holds an address of it (an inference: Arista does not say which); one no such interface holds an address of is served to relayed clients only.  A `disabled` server and a subnet EOS disables are left out and said.  Written back the same way: what EOS cannot be given as the tree has it (a domain not every subnet of a server has, DNS servers past two, a lease that does not end, a range outside the network) is a `! review:` line and a warning of the job.  `ip dhcp pool` is not read as a pool; a row says so.  ⚠️ Up to 0.7.7 only `ip dhcp pool <name>` was read and written, its name where the pool's interface goes, and the interface was declared lossy.  See [`vendors/arista_eos.md`](vendors/arista_eos.md). |
 | `/dhcp-servers/pool/more-ranges` | Supported | Every run a subnet's `range` lines hand out is read and written (ranges that meet end to end are one run): the largest is the pool's range, and each is a `range` of the subnet.  A run that states one end, is outside the network or shares an address with a range written before it is not written (EOS disables such a subnet); a `! review:` line says so.  ⚠️ Up to 0.8.1 a subnet of several runs was read as its largest, and a row said the others. |
@@ -2359,6 +2359,25 @@ in rendered output find every such site.
   `classify_port_name` can't place it, the renderer emits
   `! interface <name> -- review: foreign port` rather than
   emitting an interface stanza for an unknown chassis position.
+
+* **A static address and a DHCP client on one interface**
+  (`client_beside_an_address` in
+  [`netcanon/migration/codecs/_helpers.py`](../netcanon/migration/codecs/_helpers.py)).
+  An interface of the source can have both (RouterOS keeps the two
+  apart).  EOS, IOS-XE CLI, NX-OS, OS10, AOS-S, FortiOS, Junos,
+  OPNsense and VyOS are written one of them: the static address, with
+  a line beside it of the form
+
+      review: the source takes an address for this interface from a
+      DHCP server as well as the static one written here; `ip address
+      dhcp` is not written beside it -- choose one
+
+  (on one line, with the target's own form for a client), and the job
+  is `partial`.  AOS-CX has its own line on the management port.
+  EOS, IOS-XE CLI and VyOS are written both from a config of their own
+  platform.  Up to 0.8.1 FortiOS, Junos and OPNsense left the client
+  out with no word, and EOS, IOS-XE CLI and VyOS wrote both lines from
+  any source.
 
 * **A bond whose peer needs no aggregate**
   ([`netcanon/migration/_bonds.py`](../netcanon/migration/_bonds.py)).

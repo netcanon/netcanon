@@ -100,6 +100,7 @@ from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     TRAP_ONLY_RECORD,
     V3_NO_ACCESS,
+    client_beside_an_address,
     inform_host_not_written,
     no_trap_community,
     one_mtu_written,
@@ -1368,6 +1369,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 mask = _prefix_to_mask(addr.prefix_length)
                 out.append(f"        set ip {addr.ip} {mask}")
                 out.append("        set mode static")
+                # ``mode`` is one word, so the client is said.
+                if iface.dhcp_client:
+                    out.append("        # review: " + review(
+                        client_beside_an_address("set mode dhcp"),
+                        f"interface {iface.name}",
+                    ))
                 # Additional interface IPs → FortiOS ``config secondaryip``
                 # table (whole-subnet reachability that used to vanish —
                 # promotion #3).

@@ -69,6 +69,7 @@ from ..._radius_secrets import (
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
+from ..._roles import same_platform
 from ..._said import review, review_line
 from ..._time_zones import clock_timezone_lines
 from ..._user_secrets import (
@@ -102,6 +103,7 @@ from .._helpers import (
     _coalesce_vlan_ids,
     _prefix_to_mask,
     charge_id_lines,
+    client_beside_an_address,
     every_native_vlan_tagged,
     ip_mtu_written,
     is_a_numbered_tunnel,
@@ -808,8 +810,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # didn't see ``shutdown`` leave enabled=True.
         if not iface.enabled:
             body.append(" shutdown")
+        # Beside a static address the client is said, not written: no
+        # page found says that IOS keeps both, unless an IOS-XE config
+        # stated them.  Up to 0.8.1 both were written, in a job that
+        # said nothing.
         if iface.dhcp_client:
-            body.append(" ip address dhcp")
+            if iface.ipv4_addresses and not same_platform(
+                tree.source_vendor, "cisco_iosxe_cli",
+            ):
+                body.append(" ! review: " + review(
+                    client_beside_an_address("ip address dhcp"),
+                    f"interface {iface.name}",
+                ))
+            else:
+                body.append(" ip address dhcp")
 
         # VRRP groups.  Emit classic single-line per-attribute form —
         # broadest IOS-XE compatibility (15.x onward).  Modern address-

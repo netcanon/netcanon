@@ -118,8 +118,11 @@ class TestFinding20DhcpClientEmitsSetModeDhcp:
         # Static-IP path wins: explicit IP + ``set mode static``.
         assert "set ip 10.0.0.1 255.255.255.0" in block
         assert "set mode static" in block
-        # And no ``set mode dhcp`` competing line.
-        assert "set mode dhcp" not in block
+        # And no ``set mode dhcp`` competing line: the comment beside
+        # the address is the one place that names it.
+        lines = [ln.strip() for ln in block.splitlines()]
+        assert "set mode dhcp" not in lines
+        assert [ln[:10] for ln in lines if "set mode dhcp" in ln] == ["# review: "]
 
     def test_fortigate_static_ip_unchanged(self) -> None:
         """Regression guard: ``dhcp_client=False`` (default) + static

@@ -54,7 +54,7 @@ from ..._bonds import bond_word
 from ..._comments import comment
 from ..._logins import format_remote_login_comment
 from ..._one_value import breaks_its_quotes, left_out, one_value_tree, splits
-from ..._roles import below_admin, format_below_admin_comment
+from ..._roles import below_admin, format_below_admin_comment, same_platform
 from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
@@ -63,10 +63,11 @@ from ..._user_secrets import (
     holds_no_secret,
     is_migratable,
 )
-from ...canonical.intent import CanonicalIntent, is_discard_hop
+from ...canonical.intent import CanonicalIntent, CanonicalInterface, is_discard_hop
 from ...limits import ticked
 from .._helpers import (
     V3_EVERY_OBJECT_VIEW,
+    client_beside_an_address,
     inform_host_why,
     no_trap_community_said,
     one_mtu_written,
@@ -140,9 +141,10 @@ def render_intent(tree: CanonicalIntent) -> str:
             "interfaces[].description", "snmp.location", "snmp.contact",
         ),
     )
-    lines: list[str] = [_review(said) for said in one_value_said]
+    interfaces, clients_said = _an_address_or_a_client(tree)
+    lines: list[str] = [_review(said) for said in [*one_value_said, *clients_said]]
 
-    iface_lines = _render_interfaces(tree.interfaces, tree.lags)
+    iface_lines = _render_interfaces(interfaces, tree.lags)
     vxlan_lines = _render_vxlan(tree.vxlan_vnis, tree.interfaces)
     if iface_lines or vxlan_lines:
         lines.append("interfaces {")
@@ -240,6 +242,34 @@ def _one_leaf_value(value: str) -> str:
     name does for sensitive data, and followed this one through a test
     that parses a rendered config into the parser's debug line."""
     return _q(value) if splits(value) else value
+
+
+def _an_address_or_a_client(
+    tree: CanonicalIntent,
+) -> tuple[list[CanonicalInterface], list[str]]:
+    """The interfaces to write, and a review line for each DHCP client
+    left out beside a static IPv4 address.
+
+    VyOS's own tracker (T2281) says one commit cannot set ``address
+    dhcp`` beside a static address, and a config is loaded in one
+    commit; whether a later release takes it is not established.  So
+    the static address is written and the client is said, but for a
+    tree a VyOS config was parsed into, which a device held as it is.
+    Up to 0.8.1 both were written, in a job that said nothing.
+    """
+    if same_platform(tree.source_vendor, "vyos"):
+        return tree.interfaces, []
+    said = [
+        review_line(f"interface {iface.name}", client_beside_an_address("address dhcp"))
+        for iface in tree.interfaces if iface.dhcp_client and iface.ipv4_addresses
+    ]
+    if not said:
+        return tree.interfaces, []
+    return [
+        iface.model_copy(update={"dhcp_client": False})
+        if iface.dhcp_client and iface.ipv4_addresses else iface
+        for iface in tree.interfaces
+    ], said
 
 
 def _review(text: str) -> str:

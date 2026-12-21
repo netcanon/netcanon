@@ -929,11 +929,13 @@ def _fhrp_groups_a_target_writes_no_line_for() -> CanonicalIntent:
 
 
 def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
-    """A DHCP client beside a static address, in a VLAN's interface and
-    in AOS-S ``oobm``, and one on a port: AOS-S, NX-OS and OS10 write
-    the static address and say the client, AOS-S says the port's, and
-    NX-OS says those of ``oobm`` and the port, which are interfaces of
-    no kind it takes a client on.  No committed input holds either."""
+    """A DHCP client beside a static address, in a VLAN's interface, on
+    a sub-interface and in AOS-S ``oobm``, and one on a port: a target
+    that takes one of the two writes the static address and says the
+    client (Junos in two places, a unit's and a port's), AOS-S says the
+    port's, and NX-OS says those of ``oobm`` and the port, which are
+    interfaces of no kind it takes a client on.  No committed input
+    holds either."""
     return CanonicalIntent(
         hostname="s22",
         interfaces=[
@@ -946,6 +948,10 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
                 ipv4_addresses=[_address("192.0.2.30", 24)],
             ),
             CanonicalInterface(name="1", dhcp_client=True),
+            CanonicalInterface(
+                name="ge-0/0/1.5", dot1q_vlan=5, dhcp_client=True,
+                ipv4_addresses=[_address("192.0.2.40", 24)],
+            ),
         ],
         vlans=[CanonicalVlan(id=20, name="v20")],
     )

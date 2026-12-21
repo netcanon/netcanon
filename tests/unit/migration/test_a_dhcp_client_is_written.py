@@ -1,4 +1,5 @@
-"""A DHCP client is written on AOS-S, NX-OS and OS10.
+"""A DHCP client is written on AOS-S, NX-OS and OS10, and one beside a
+static address is said on every target that is written one of the two.
 
 An interface that takes its IPv4 address from a DHCP server is ``ip
 address dhcp`` in an OS10 interface (Dell's OS10 guide gives it in
@@ -20,6 +21,12 @@ other kind of interface (a port-channel, a loopback, a sub-interface),
 or past the tenth: the guide gives ten IPv4 clients on a switch at
 most.
 
+Beside a static address, FortiOS, Junos and OPNsense left the client out
+with no word, and EOS, IOS-XE CLI and VyOS wrote both lines; each writes
+the static address and a review line now.  Every public codec is in
+that table (``BESIDE``) or named with why it has no such line
+(``NO_LINE_OF_ITS_OWN``).
+
 Held here: a client from four grammars onto both targets, read back by
 the target's parser and by a reader of the text of its own; each review
 line, and the job it holds.  Each check is handed the output without
@@ -31,8 +38,14 @@ import re
 
 import pytest
 
-from netcanon.migration.codecs.registry import get_codec
-from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalIPv4Address,
+    CanonicalLAG,
+)
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.services.migration_pipeline import run_plan, run_plan_with_checked_names
 
 pytestmark = pytest.mark.unit
 
@@ -134,6 +147,168 @@ def test_beside_a_static_address_it_is_said(target: str) -> None:
     _check_said(target, job.rendered, header, job.status.value)
     # The static address is written.
     assert "192.0.2.2" in "\n".join(_body(job.rendered, header)), target
+
+
+#: For each target that is written one of the two: the interface that has
+#: both, named as the target names it, and the client's own form there.
+BESIDE = {
+    "arista_eos": ("Ethernet1", "ip address dhcp"),
+    "aruba_aoss": ("Vlan20", "ip address dhcp-bootp"),
+    "cisco_iosxe_cli": ("GigabitEthernet1/0/1", "ip address dhcp"),
+    "cisco_nxos": ("Ethernet1/1", "ip address dhcp"),
+    "dell_os10": ("ethernet1/1/1", "ip address dhcp"),
+    "fortigate_cli": ("port1", "set mode dhcp"),
+    "juniper_junos": ("ge-0/0/1", "family inet dhcp"),
+    "opnsense": ("igb0", "<ipaddr>dhcp</ipaddr>"),
+    "vyos": ("eth1", "address dhcp"),
+}
+
+#: The public codecs with no such line, and why.
+NO_LINE_OF_ITS_OWN = {
+    "aruba_aoscx": "writes a client on the management port alone, with a line of its own there",
+    "cisco_iosxe": "NETCONF: the path is declared unsupported",
+    "cisco_iosxr": "writes no client: the path is declared lossy",
+    "mikrotik_routeros": "writes no client: the path is declared lossy",
+}
+
+
+def test_every_codec_is_in_the_table_or_named() -> None:
+    assert not set(BESIDE) & set(NO_LINE_OF_ITS_OWN)
+    assert set(BESIDE) | set(NO_LINE_OF_ITS_OWN) == set(list_public_codecs())
+    for name in NO_LINE_OF_ITS_OWN:
+        matrix = get_codec(name).capabilities
+        declared = {p.path for p in [*matrix.lossy, *matrix.unsupported]}
+        assert "/interfaces/interface/dhcp-client" in declared, name
+
+
+class _Gives:
+    """A source that gives *tree* for any text."""
+
+    def __init__(self, codec, tree: CanonicalIntent) -> None:
+        self._codec = codec
+        self._tree = tree
+
+    def __getattr__(self, name: str):
+        return getattr(self._codec, name)
+
+    def parse(self, text: str) -> CanonicalIntent:
+        return self._tree.model_copy(deep=True)
+
+
+def _with_both(target: str, source: str = "", *, client: bool = True):
+    """The job of a tree whose one interface has a static address, and
+    is a DHCP client as well where *client* says so."""
+    tree = CanonicalIntent(
+        hostname="sw",
+        source_vendor=source,
+        interfaces=[CanonicalInterface(
+            name=BESIDE[target][0], dhcp_client=client,
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+        )],
+    )
+    return run_plan(_Gives(get_codec("cisco_iosxe_cli"), tree), get_codec(target), "x\n")
+
+
+def _check_beside(target: str, rendered: str, warnings: list[str], status: str) -> None:
+    """The output has the static address once, says the client in one line
+    that holds its form, and writes it nowhere; the job says it too."""
+    name, form = BESIDE[target]
+    lines = [ln.strip() for ln in rendered.splitlines()]
+    said = [ln for ln in lines if "review:" in ln and "DHCP server" in ln]
+    assert len(said) == 1, (target, rendered)
+    assert form in said[0], said
+    assert not [ln for ln in lines if form in ln and ln != said[0]], (target, rendered)
+    read = [i for i in get_codec(target).parse(rendered).interfaces if i.ipv4_addresses]
+    assert [(i.name, i.ipv4_addresses[0].ip, i.dhcp_client) for i in read] == [
+        (name, "192.0.2.2", False),
+    ], (target, rendered)
+    told = [w for w in warnings if w.startswith("Review: ") and "DHCP server" in w]
+    assert len(told) == 1 and name in told[0], warnings
+    assert status == "partial", target
+
+
+@pytest.mark.parametrize("target", sorted(BESIDE))
+def test_one_of_the_two_is_written_and_the_other_said(target: str) -> None:
+    job = _with_both(target)
+    _check_beside(target, job.rendered, job.warnings, job.status.value)
+
+
+@pytest.mark.parametrize("target", sorted(BESIDE))
+def test_the_check_of_the_two_fails(target: str) -> None:
+    """Handed the output with the line gone, and with the client written
+    beside the address, the check fails; and a static address alone says
+    nothing."""
+    job = _with_both(target)
+    _, form = BESIDE[target]
+    lines = job.rendered.splitlines()
+    gone = "\n".join(ln for ln in lines if "DHCP server" not in ln) + "\n"
+    with pytest.raises(AssertionError):
+        _check_beside(target, gone, job.warnings, job.status.value)
+    said = next(n for n, ln in enumerate(lines) if "DHCP server" in ln)
+    both = "\n".join([*lines[:said + 1], form, *lines[said + 1:]]) + "\n"
+    with pytest.raises(AssertionError):
+        _check_beside(target, both, job.warnings, job.status.value)
+    alone = _with_both(target, client=False)
+    assert "DHCP server" not in alone.rendered
+    assert not [w for w in alone.warnings if "DHCP server" in w]
+
+
+def test_a_lagg_member_with_both_is_said_as_a_member() -> None:
+    """OPNsense assigns no member of a LAGG, so one is written no zone:
+    what it held is named on the LAGG, by element, and nothing speaks of
+    a client left out beside an address that is not written either."""
+    tree = CanonicalIntent(
+        hostname="sw",
+        interfaces=[
+            CanonicalInterface(
+                name="igb0", lag_member_of="lagg0", dhcp_client=True,
+                ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            ),
+            CanonicalInterface(name="lagg0", interface_type="ianaift:ieee8023adLag"),
+        ],
+        lags=[CanonicalLAG(name="lagg0", members=["igb0"])],
+    )
+    job = run_plan(_Gives(get_codec("cisco_iosxe_cli"), tree), get_codec("opnsense"), "x\n")
+    assert "not written: ipaddr, subnet" in job.rendered
+    assert "DHCP server" not in job.rendered
+    assert not [w for w in job.warnings if "DHCP server" in w]
+    assert job.status.value == "partial"
+
+
+#: An interface that states both, in each grammar that is written both
+#: from itself, and the client's own line there.
+_STATES_BOTH = {
+    "arista_eos": (
+        "hostname sw\n!\ninterface Ethernet1\n   no switchport\n"
+        "   ip address 192.0.2.2/24\n   ip address dhcp\n!\nend\n",
+        "ip address dhcp",
+    ),
+    "cisco_iosxe_cli": (
+        "hostname sw\n!\ninterface GigabitEthernet0/0/1\n"
+        " ip address 192.0.2.2 255.255.255.0\n ip address dhcp\n!\nend\n",
+        "ip address dhcp",
+    ),
+    "vyos": (
+        "interfaces {\n    ethernet eth1 {\n        address dhcp\n"
+        "        address 192.0.2.2/24\n    }\n}\n",
+        "address dhcp",
+    ),
+}
+
+
+@pytest.mark.parametrize("codec", sorted(_STATES_BOTH))
+def test_a_platform_to_itself_keeps_what_was_read(codec: str) -> None:
+    """A config that has both is written back with both: only from
+    another platform is one of them chosen."""
+    text, form = _STATES_BOTH[codec]
+    job = run_plan_with_checked_names(
+        get_codec(codec), get_codec(codec), text, port_rename_map={},
+    )
+    lines = [ln.strip() for ln in job.rendered.splitlines()]
+    assert form in lines
+    assert any("192.0.2.2" in ln for ln in lines)
+    assert not any("DHCP server" in ln for ln in lines)
+    assert not [w for w in job.warnings if "DHCP server" in w]
 
 
 def test_on_an_aoss_port_it_is_said() -> None:

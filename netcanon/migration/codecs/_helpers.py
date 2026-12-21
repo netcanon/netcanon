@@ -1210,6 +1210,24 @@ IP_MTU_THAT_IS_NOT_STATED: dict[str, int] = {
 }
 
 
+def client_beside_an_address(form: str) -> str:
+    """The words of the review line of an interface that has a static
+    IPv4 address and is a DHCP client as well.
+
+    RouterOS keeps the two apart, and an interface can have both.  A
+    target that is written one of them is written the static address:
+    the client is left out, and this line in its place holds the job.
+
+    Args:
+        form: The target's own line for a DHCP client.
+    """
+    return (
+        "the source takes an address for this interface from a DHCP server "
+        f"as well as the static one written here; `{form}` is not written "
+        "beside it -- choose one"
+    )
+
+
 def carries_ipv4(iface: CanonicalInterface) -> bool:
     """Whether *iface* has an IPv4 address, stated or from DHCP: an
     interface whose IP MTU is about something."""

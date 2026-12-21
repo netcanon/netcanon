@@ -32,7 +32,10 @@ output is the EX / QFX form: a bundle's members are written under
   not read, and a row says so; a config that states no zone gives the
   output none, and Junos keeps its default, UTC
 - Interfaces — `set interfaces <name> unit <N> family inet address`
-  CIDR form; IPv4 + IPv6; per-unit and bare-interface forms
+  CIDR form; IPv4 + IPv6; per-unit and bare-interface forms.  A DHCP
+  client (`family inet dhcp`) beside a static address, which another
+  platform's interface can have, is a `# review:` line and the job is
+  `partial`; ⚠️ up to 0.8.1 it was left out with no word
 - A GRE (`gr-`) or IP-IP (`ip-`) tunnel's two ends, `tunnel source
   <address>` and `tunnel destination <address>` under its unit, IPv4
   or IPv6.  Juniper's GRE page puts IPv6 ends on MX routers from

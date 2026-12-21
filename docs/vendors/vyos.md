@@ -42,6 +42,11 @@ path, and the lines in no node are counted in one row.
 - `hostname`
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
   addresses, `dhcp` / `dhcpv6` client, per-interface VRF binding.
+  VyOS's tracker (T2281) says one commit cannot set `address dhcp`
+  beside a static address: from another platform the static address is
+  written and the client is a review line at the top of the output,
+  which holds the job `partial` (⚠️ up to 0.8.1 both were written).
+  VyOS to VyOS keeps what was read.
   802.1Q VLANs are `vif <vid>` sub-interfaces, modelled as
   `ethN.<vid>` interfaces (there is **no** top-level VLAN database).
 - Static routes — of the global table and of a VRF (`vrf name <X> {

@@ -122,7 +122,11 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   client (`ip address dhcp`; its `client-id` and
   `hostname` options are not read) — ⚠️ written and not read up to
   0.7.7, so an IOS-XE interface that takes its address by DHCP was an
-  interface with no address on every target.
+  interface with no address on every target.  Beside a static address
+  (another platform's interface can have both) the client is a `!
+  review:` line and the job is `partial`; ⚠️ up to 0.8.1 both lines
+  were written, in a job that did not say so.  IOS-XE to IOS-XE writes
+  what was read.
 - A tunnel's two ends: `tunnel source` (an address, or an interface,
   its type and number together or apart) and `tunnel destination` (an
   address or a host name) -- ⚠️ not read up to 0.7.7, so a tunnel was

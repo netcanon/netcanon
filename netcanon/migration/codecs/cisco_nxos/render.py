@@ -61,6 +61,7 @@ from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _coalesce_vlan_ids,
     a_mode_not_written,
+    client_beside_an_address,
     every_native_vlan_tagged,
     is_a_host_name,
     is_a_numbered_tunnel,
@@ -118,11 +119,7 @@ _DHCP_CLIENTS_A_SWITCH_TAKES = 10
 #: Written in the stanza of an interface that has a static IPv4 address
 #: and takes one from a DHCP server as well: the static address is
 #: written, and the client is not.
-_DHCP_BESIDE_AN_ADDRESS_REVIEW = (
-    "the source takes an address for this interface from a DHCP "
-    "server as well as the static one written here; `ip address "
-    "dhcp` is not written beside it -- choose one"
-)
+_DHCP_BESIDE_AN_ADDRESS_REVIEW = client_beside_an_address("ip address dhcp")
 
 #: Written in the stanza of an interface of a kind NX-OS takes no DHCP
 #: client on (:data:`_TAKES_A_DHCP_CLIENT`).

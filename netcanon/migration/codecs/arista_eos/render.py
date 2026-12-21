@@ -66,6 +66,7 @@ from ...canonical.intent import CanonicalIntent
 from .._helpers import (
     a_mode_not_written,
     charge_id_lines,
+    client_beside_an_address,
     its_list_is_a_trunks,
     kept_access_line,
     kept_trunk_lines,
@@ -927,9 +928,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             ))
         # ``ip address dhcp``: the interface takes its address from a
         # DHCP server (Arista's AVD writes it as the interface's ``ip
-        # address`` line).
+        # address`` line).  Beside a static address it is said, not
+        # written: no page found says that EOS keeps both, unless an
+        # EOS config stated them.  Up to 0.8.1 both were written, in a
+        # job that said nothing.
         if iface.dhcp_client:
-            out.append("   ip address dhcp")
+            if iface.ipv4_addresses and not same_platform(tree.source_vendor, "arista_eos"):
+                out.append("   ! review: " + review(
+                    client_beside_an_address("ip address dhcp"),
+                    f"interface {iface.name}",
+                ))
+            else:
+                out.append("   ip address dhcp")
         # The classic VARP form: a gateway beside the interface's own
         # address is ``ip virtual-router address``, written after the
         # interface's addresses (Arista's AVD writes it there, one

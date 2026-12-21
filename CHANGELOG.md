@@ -1231,6 +1231,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A DHCP client beside a static address is said on every target
+  that is written one of the two.**  An interface of the source can
+  have both, and FortiOS, Junos and OPNsense wrote the static address
+  and left the client out, while EOS, IOS-XE (CLI) and VyOS wrote both
+  lines, in jobs that said nothing of it.  VyOS's own tracker (T2281)
+  says one commit cannot set the two; whether EOS or IOS-XE keeps both
+  is not established.  Each now writes the static address and a review
+  line beside it (on VyOS, at the top of the output), as AOS-S, NX-OS
+  and OS10 did, and the job is `partial`.  EOS to EOS, IOS-XE to IOS-XE
+  and VyOS to VyOS write what was read.
+  `tests/unit/migration/test_a_dhcp_client_is_written.py` holds every
+  public codec to the line, or to a reason it has none.
 - **A fix released on an older line leaves `latest` where it is.**  The
   release pipeline gave every stable tag its minor tag and `latest`, so
   a 0.8 fix released after 0.9.0 would have taken `latest` back to 0.8,

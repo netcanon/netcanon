@@ -31,7 +31,9 @@ captures of one are welcome (see
   Loopback, Management1; descriptions, IPv4 + IPv6, VRF binding; a
   DHCP client address (`ip address dhcp`).  ⚠️ Up to 0.8.1 `ip
   address dhcp` was not read or written: such an interface came out
-  with no address, in a job that said nothing of it
+  with no address, in a job that said nothing of it.  Beside a static
+  address the client is a `! review:` line, and the job is `partial`;
+  EOS to EOS writes what was read
 - VLANs — ID, name, tagged/untagged member lists
 - Static routes
 - LAGs (`Port-Channel<N>` reconciled with cross-vendor `ae<N>` /
