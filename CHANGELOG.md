@@ -57,6 +57,43 @@ timestamp if your timezone matters for an audit.
   whose script changes directory in any entry but its last, outside a
   subshell begun on that line.
 
+- **An account the source limits is no administrator of the target.**
+  Every target writes an account at privilege level 15 as its own
+  administrator, and up to 0.8.1 nine parsers gave that level to an
+  account the config holds to less.  It came out as an administrator of
+  every other platform, in a job that said `completed`.  Now it is
+  written with the rights of an account below one, or left out where no
+  target can be told the limit, and the job says so in a row or a
+  review line; a true administrator is written as before.  If you
+  loaded a translation of such a config, check the accounts it made.
+  The forms, by the platform of the config:
+  - Dell OS10: `role secadmin`, and `role netadmin` or `netoperator`
+    with `priv-lvl 15`.
+  - Arista EOS: `privilege 15` in a role other than `network-admin`, or
+    in none where commands are authorized by the local roles (`aaa
+    authorization commands ... local`).
+  - VyOS: `level operator` and `operator group`, which onto VyOS itself
+    came out as a login user with full access.  A set-form line with a
+    quoted wildcard (`allow 'show *'`), as the operator groups have, also
+    lost every line after it, and is read now.
+  - Junos: a `class` set after `class super-user`.
+  - RouterOS: a user of a shipped group the config takes a right from
+    (`/user group set full policy=...,!write`).
+  - OPNsense: "Deny config write" (`user-config-readonly`), on the
+    account or on a group it is in.
+  - Cisco IOS-XE (CLI): `autocommand`, `view`, `access-class`,
+    `one-time` or `aaa attribute list` on another `username` line of the
+    account, and a later line with a lower `privilege`.
+  - FortiOS: `set guest-auth enable`.
+  - AOS-S: a user of `Level-15` where the config has an `aaa
+    authorization group` rule for that group.  What such a rule does
+    there is in no page of HPE's that was found; it is read as a limit.
+
+  Two accounts renamed to one name keep the higher privilege level with
+  the role beside it, where the first role stated was kept.
+  `tests/unit/migration/test_an_administrator_has_every_right.py` writes
+  each form, and the same config without the limit, for every target.
+
 ## [0.8.1] - 2026-11-24
 
 ### Security

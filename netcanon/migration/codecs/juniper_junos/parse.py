@@ -2312,10 +2312,14 @@ def _apply_system(
             existing = CanonicalLocalUser(name=user_name, privilege_level=1)
             intent.local_users.append(existing)
         if len(tokens) >= 5 and tokens[3] == "class":
+            # A user is in one class, the last one set; the level is
+            # that class's.  Junos ``super-user`` ≈ privilege 15, any
+            # other (``read-only``) ≈ 1.  Up to 0.8.1 a later class left
+            # the level an earlier ``super-user`` had given.
             existing.role = tokens[4]
-            # Junos ``super-user`` ≈ privilege 15; ``read-only`` ≈ 1.
-            if tokens[4] in ("super-user", "superuser"):
-                existing.privilege_level = 15
+            existing.privilege_level = (
+                15 if tokens[4] in ("super-user", "superuser") else 1
+            )
         elif (
             len(tokens) >= 6
             and tokens[3] == "authentication"

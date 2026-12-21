@@ -260,7 +260,12 @@ can appear BEFORE `/interface vrrp` in the source.
   platform that defines it.  RouterOS writes `group=full` at privilege
   15, `group=write` from 10 to 14 and `group=read` below 10, chosen
   from the privilege level from any source, a RouterOS one included: a
-  custom group is read as privilege 1 and written `read`.
+  custom group is read as privilege 1 and written `read`.  One thing
+  in the `/user group` menu is read: a `set` line that takes a right
+  from a group RouterOS ships (`set full policy=...,!write,!policy`, or
+  a list without them) makes the group's users privilege 1, since no
+  output holds the narrower group.  A policy that only says how a user
+  may log in (`!telnet`, `!web`) takes no right.
 - **Tunnels** — `/interface gre`, `/interface eoip`,
   `/interface ipip`.  The parser reads no tunnel end and the
   renderer writes none (the three paths of a tunnel's ends are

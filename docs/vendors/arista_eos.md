@@ -203,6 +203,13 @@ Canonical mapping:
   config of EOS.  From another platform the account is given `role
   network-admin` at privilege 15 and `role network-operator` below it,
   chosen from the privilege level; the source's role is not carried.
+  Onto another platform only an account in `role network-admin`, or in
+  none, is an administrator: `privilege 15 role network-operator`, or
+  15 in a role of the config's own, is written at privilege 1, and a
+  row counts such accounts.  Where the config has the switch ask a role
+  for each command (`aaa authorization commands ... local`), an account
+  that names none is in the default one: `network-operator`, or what
+  `aaa authorization policy local default-role` states.
 - **`/interfaces/interface/dhcp-client`** — EOS spells a DHCP client
   `ip address dhcp`, which the codec neither reads nor writes: the
   interface is written without one (severity `warn`).

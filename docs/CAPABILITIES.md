@@ -866,7 +866,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 |---|---|---|
 | `/interfaces/interface/config/type` | Lossy | No IANA ifType; inferred from the name shape (`ethN` → ethernetCsmacd, `lo`/`dumN` → softwareLoopback, `bondN` → ieee8023adLag).  Best-effort. |
 | `/system/raw-sections/version-banner` | Lossy | The `// vyos-config-version` trailer + not-yet-modelled `service` / `system` management blocks (SSH / syslog / DNS) are discarded on parse and a synthesised trailer is emitted on render; re-apply those services on the target. |
-| `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege in the common case; every login user is read as privilege 15 with no role.  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
+| `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege: one is read as privilege 15 with no role, and as privilege 1 where the config says it is an operator (`level operator`, `operator group <g>`).  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  VyOS states no role: every login user on VyOS 1.3 to 1.5 has full configuration access and sudo.  An account at privilege 15 is written without its role, and one below it is a review comment rather than an administrator. |
 | `/lags/lag/mode` | Lossy | Bonding `mode 802.3ad`, and a bond with no `mode` (the default), → LACP `active`; `round-robin` / `xor-hash` / `broadcast` → a static aggregate, written `mode xor-hash`; `active-backup` / `transmit-load-balance` / `adaptive-load-balance` → `active-backup`, a bond whose peer needs no aggregate, written `mode active-backup`.  A passive bundle is written with no `mode`.  The balancing algorithm is dropped — re-select it on the target. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | v3 USM auth/privacy keys carry one of two leaves under both `auth` and `privacy`: `encrypted-password` (localised against VyOS's own engine ID) or `plaintext-password` (VyOS hashes it on commit).  Both are parsed — `plaintext-password` was previously dropped on the floor, building the user with an empty key — and each is re-emitted through the leaf matching its recorded kind, so a passphrase is never relabelled as this agent's own localised key.  Round-trips verbatim same-vendor; cross-vendor migration requires re-keying (vendor-specific salts), and a foreign key is never accepted INTO VyOS. |
@@ -1451,8 +1451,21 @@ in rendered output find every such site.
          (prof_admin can change the configuration); it is left
          out: add it on the device with the rights it should have
 
-     An account of a FortiGate keeps the profile it names.  The
-     parsers record the role their config names, or none: IOS-XE
+     An account of a FortiGate keeps the profile it names.
+     Level 15 crosses only with every right behind it.  Onto
+     another platform an account at 15 whose role does not hold
+     every right on its own (OS10 `secadmin`, EOS `privilege 15
+     role network-operator`, a role the config defines) is written
+     at level 1, and a row counts such accounts; the roles that do
+     are the table `FULL_RIGHTS_ROLES` of `_roles.py`.  What limits
+     an account and is no role is read by the parser: VyOS `level
+     operator` and `operator group`, a RouterOS group the config
+     takes a right from, OPNsense "Deny config write" and an AOS-S
+     group with a rule are level 1, and an IOS-XE account with an
+     `autocommand`, `view`, `access-class`, `one-time` or `aaa
+     attribute list` line and a FortiOS administrator with
+     `guest-auth` are left out, with a row.
+     The parsers record the role their config names, or none: IOS-XE
      CLI, VyOS and OPNsense record none (IOS-XE, RouterOS, OPNsense
      and VyOS used to make one up from the privilege level).
      Seven renderers used to write the source's role as it stood,

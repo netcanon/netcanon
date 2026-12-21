@@ -52,7 +52,7 @@ from .._bonds import active_backup_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
-from .._roles import below_admin_warnings
+from .._roles import below_admin_warnings, with_admins_only_where_the_role_is_one
 from .._user_secrets import empty_hash_warnings, is_migratable, unmigratable_hash_warnings
 from .._usm_keys import usm_warning
 from ..limits import census, metered
@@ -512,6 +512,9 @@ class CodecBase(ABC):
                 where = first_long_run(tree)
                 if where is not None:
                     raise RenderError(render_refused(codec_name, where))
+                # Nor is an account its role limits written as another
+                # platform's administrator (`_roles`).
+                tree = with_admins_only_where_the_role_is_one(tree, self)
                 if self.vlans_have_only_a_name:
                     from .._vlan_labels import vlan_labels_as_names
 

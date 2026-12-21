@@ -1444,6 +1444,9 @@ def _apply_system_admin(
                                        exports; we use as fallback if
                                        `password` isn't present)
         set accprofile "<profile>"   - admin profile; super_admin = 15
+        set guest-auth enable        - an administrator of guest accounts
+                                       and nothing else: left out, with a
+                                       row
         set trusthost<N> <net> <mask>- IP allowlist (not modelled)
 
     FortiOS encrypts passwords with an internal-key scheme; the ``ENC``
@@ -1451,8 +1454,15 @@ def _apply_system_admin(
     under canonical ``hashed_password`` so a lossless round-trip back
     to a FortiGate target reconstructs the original command.
     """
+    guests_only = 0
     for edit in ticked(block.edits):
         name = edit.edit_id
+        if _enabled(edit, "guest-auth"):
+            # The GUI's "Restrict admin to guest account provisioning
+            # only", whatever the profile: the tree has no form for it,
+            # and without it the account has all of its profile's rights.
+            guests_only += 1
+            continue
         pw_tokens = edit.settings.get("password") or edit.settings.get("old-password")
         hashed = ""
         if pw_tokens:
@@ -1478,6 +1488,18 @@ def _apply_system_admin(
             # FortiOS does not have (netcanon/migration/_roles.py).
             role=accprofile,
         ))
+    if guests_only:
+        intent.dropped_tier3_sections.append(
+            f"config system admin: {guests_only} administrators of guest "
+            f"accounts only (set guest-auth enable) are not translated, since "
+            f"without that limit each would have every right of its profile"
+        )
+
+
+def _enabled(edit: _EditBlock, setting: str) -> bool:
+    """Whether *edit* states ``set <setting> enable``."""
+    words = edit.settings.get(setting)
+    return bool(words) and words[0].lower() == "enable"
 
 
 def _apply_user_radius(

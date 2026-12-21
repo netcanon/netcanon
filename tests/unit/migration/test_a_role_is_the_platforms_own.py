@@ -15,7 +15,10 @@ stands only where the tree was read by a codec of the target's platform
 (``source_vendor`` is the target's ``vendor_id``); everywhere else the
 target chooses one of its own built-in roles from the privilege level,
 and a target that has none below an administrator (VyOS, FortiOS) writes
-a review line and a job warning in place of an account below one.
+a review line and a job warning in place of an account below one.  From
+another platform, privilege 15 is an administrator only where the role
+beside it holds every right (:data:`FULL_RIGHTS`); what limits an
+account is the subject of ``test_an_administrator_has_every_right.py``.
 
 The output is read as TEXT, by a reader typed here for each target's
 grammar (:func:`roles_written`), never by the target's parser, and what
@@ -58,6 +61,25 @@ from tests.unit.migration.test_secret_fail_open import (
 #: In place of an account: a review line and a warning.
 LEFT_OUT = object()
 
+#: The roles of each platform that hold every right on it, by its
+#: ``vendor_id``, typed from its grammar; none where its parser records
+#: no role.  OS10 gives ``secadmin`` and ``netadmin`` privilege level 15
+#: too, and neither may change what is the other's.
+FULL_RIGHTS: dict[str, tuple[str, ...]] = {
+    "arista_eos": ("network-admin",),
+    "aruba_aoscx": ("administrators",),
+    "aruba_aoss": ("manager",),
+    "cisco_iosxe": (),
+    "cisco_iosxr": ("root-lr", "root-system"),
+    "cisco_nxos": ("network-admin", "vdc-admin"),
+    "dell_os10": ("sysadmin",),
+    "fortigate": ("super_admin",),
+    "juniper_junos": ("super-user", "superuser"),
+    "mikrotik_routeros": ("full",),
+    "opnsense": (),
+    "vyos": (),
+}
+
 
 def _by_level(admin: str, below) -> object:
     return lambda level: admin if level >= 15 else below
@@ -98,9 +120,11 @@ KEEPS_ITS_OWN = frozenset({
 BELOW = "below an administrator"
 
 
-def expected(target: str, same: bool, user: CanonicalLocalUser) -> object:
+def expected(
+    target: str, same: bool, user: CanonicalLocalUser, source_vendor: str = "",
+) -> object:
     """The role *target* writes for *user*, from a config of its own
-    platform (*same*) or not."""
+    platform (*same*) or of *source_vendor*'s."""
     if same and target in KEEPS_ITS_OWN:
         if target == "fortigate_cli" and user.privilege_level >= 15:
             return "super_admin"
@@ -108,7 +132,13 @@ def expected(target: str, same: bool, user: CanonicalLocalUser) -> object:
             return user.role
         if target == "arista_eos":
             return ""  # EOS prints an account with no role as it is
-    return BUILT_IN[target](user.privilege_level)
+    level = user.privilege_level
+    if (
+        source_vendor and not same and level >= 15
+        and user.role and user.role not in FULL_RIGHTS[source_vendor]
+    ):
+        level = 1
+    return BUILT_IN[target](level)
 
 
 def _word(pattern: str, line: str) -> str:
@@ -207,7 +237,7 @@ def wrong(
     same = roles.same_platform(source_vendor, target)
     said: list[str] = []
     for user in users:
-        want = expected(target, same, user)
+        want = expected(target, same, user, source_vendor)
         got = roles_written(target, text, user.name)
         reviews = [
             line for line in _comments(text)
@@ -236,17 +266,30 @@ def _a_hash_it_takes(target: str) -> str:
 
 
 def _tree(target: str, source_vendor: str) -> CanonicalIntent:
-    """Three accounts that each name a role (two for AOS-S, which
-    writes one account of each of its two roles)."""
+    """Four accounts: an administrator, in the role that is one on its
+    platform (none where the platform states none), and three in roles of
+    the config's own, the last at privilege 15 (the first two for AOS-S,
+    which writes one account of each of its two roles)."""
     taken_hash = _a_hash_it_takes(target)
+    full = next(iter(FULL_RIGHTS.get(source_vendor, ("zqrole-a",))), "")
     users = [
-        CanonicalLocalUser(name="zqadm", privilege_level=15, role="zqrole-a", hashed_password=taken_hash),
+        CanonicalLocalUser(name="zqadm", privilege_level=15, role=full, hashed_password=taken_hash),
         CanonicalLocalUser(name="zqop", privilege_level=1, role="zqrole-b", hashed_password=taken_hash),
         CanonicalLocalUser(name="zqmid", privilege_level=10, role="zqrole-c", hashed_password=taken_hash),
+        CanonicalLocalUser(name="zqlim", privilege_level=15, role="zqrole-d", hashed_password=taken_hash),
     ]
     if target == "aruba_aoss":
         users = users[:2]
     return CanonicalIntent(hostname="sw1", source_vendor=source_vendor, local_users=users)
+
+
+def _warnings(target: str, tree: CanonicalIntent) -> list[str]:
+    """The warnings of the job, whose tree is this one with the level
+    the target may read (the pipeline asks before anything reads it)."""
+    codec = get_codec(target)
+    return codec.render_warnings(
+        roles.with_admins_only_where_the_role_is_one(tree, codec),
+    )
 
 
 #: Every platform a public codec reads, and none.
@@ -284,7 +327,7 @@ def test_a_role_crosses_only_within_a_platform(target, source_vendor) -> None:
     codec = get_codec(target)
     tree = _tree(target, source_vendor)
     said = wrong(
-        target, codec.render(tree), codec.render_warnings(tree),
+        target, codec.render(tree), _warnings(target, tree),
         tree.local_users, source_vendor, all_written=True,
     )
     assert said == []
@@ -293,7 +336,8 @@ def test_a_role_crosses_only_within_a_platform(target, source_vendor) -> None:
 @pytest.mark.parametrize("target", _USER_RENDERING_TARGETS)
 def test_no_account_below_an_administrator_is_written_as_one(target) -> None:
     """From any platform but the target's own, an account below
-    privilege 15 is never given the role the target gives at 15."""
+    privilege 15, or at 15 in a role of the config's own, is never given
+    the role the target gives at 15."""
     admin = BUILT_IN[target](15)
     for source_vendor in PLATFORMS:
         if roles.same_platform(source_vendor, target):
@@ -301,7 +345,10 @@ def test_no_account_below_an_administrator_is_written_as_one(target) -> None:
         tree = _tree(target, source_vendor)
         out = get_codec(target).render(tree)
         for user in tree.local_users:
-            if user.privilege_level < 15 and admin:
+            limited = user.privilege_level < 15 or (
+                source_vendor and user.name == "zqlim"
+            )
+            if limited and admin:
                 assert admin not in roles_written(target, out, user.name), (
                     target, source_vendor, user.name,
                 )
@@ -383,9 +430,8 @@ class TestTheCheckFails:
     """The check above is handed each defect it is for, and fails."""
 
     def _out(self, target: str, source_vendor: str = "juniper_junos"):
-        codec = get_codec(target)
         tree = _tree(target, source_vendor)
-        return codec.render(tree), codec.render_warnings(tree), tree
+        return get_codec(target).render(tree), _warnings(target, tree), tree
 
     def test_it_passes_the_good_output(self) -> None:
         text, warnings, tree = self._out("cisco_nxos")
@@ -447,7 +493,7 @@ class TestTheCheckFails:
             tree = _tree(target, "juniper_junos" if target != "juniper_junos" else "cisco_nxos")
             with monkeypatch.context() as patched:
                 patched.setattr(roles, "_vendor_id", lambda _t, v=tree.source_vendor: v)
-                text, warnings = codec.render(tree), codec.render_warnings(tree)
+                text, warnings = codec.render(tree), _warnings(target, tree)
             if wrong(target, text, warnings, tree.local_users, tree.source_vendor, all_written=True):
                 failed.add(target)
         assert failed == KEEPS_ITS_OWN

@@ -371,9 +371,10 @@ class VyOSCodec(CodecBase):
                 path="/local-users/user/privilege-level",
                 reason=(
                     "VyOS `system login user` accounts have no numeric "
-                    "privilege level in the common case (configured users "
-                    "have full operator/admin access); the codec reads every "
-                    "login user as privilege 15 with no role.  The "
+                    "privilege level (configured users have full access); "
+                    "the codec reads a login user as privilege 15 with no "
+                    "role, and as privilege 1 where the config says it is an "
+                    "operator (`level operator`, `operator group <g>`).  The "
                     "`encrypted-password` hash round-trips verbatim "
                     "same-vendor; cross-vendor migration requires re-keying."
                 ),
@@ -773,7 +774,8 @@ class VyOSCodec(CodecBase):
         # detector (curly-shape patterns) fires for set-form input too;
         # idempotent on curly-brace input.
         brace = _setform_to_brace(raw)
-        intent = parse_intent(brace)
+        # A converted text holds no comment: a line of it can begin as one.
+        intent = parse_intent(brace, holds_comments=brace is raw)
         # After the Tier-3 rows, the rows the parser itself made: a
         # ``vif-s`` service VLAN, which is not translated.
         intent.dropped_tier3_sections = list(dict.fromkeys([

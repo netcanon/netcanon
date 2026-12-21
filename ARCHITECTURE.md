@@ -861,6 +861,17 @@ no account the source kept below an administrator becomes one.  The
 parsers record the role their config names, or none.  Every target's
 capability matrix declares `/local-users/user/role` lossy.
 
+Level 15 is an administrator of every other platform, so it crosses
+only with a role that holds every right: `FULL_RIGHTS_ROLES` names
+them by `vendor_id`, and `with_admins_only_where_the_role_is_one(tree,
+target)` gives any other account at 15 level 1, with one row that
+counts them, after the parse in the pipeline and again at the boundary
+every `render` crosses.  The default is the closed one: a platform or a
+role that is not in the table is no administrator.  What limits an
+account and is no role (an IOS-XE `autocommand`, VyOS `level operator`)
+is the parser's to read, as level 1 or as an account left out with a
+row.
+
 **RADIUS shared-secret portability policy**
 (`netcanon/migration/_radius_secrets.py`).  The third credential
 surface, sibling to `_user_secrets.py` (password hashes) and
@@ -2120,7 +2131,8 @@ the source of truth):
 * **local-user-rename-table.js** — rename-modal local-users
   category pane renderer (P2C4); third per-pane category after
   ports + VLANs.  Free-text rewrite, collision warning is
-  informational (server merges on max privilege + first-wins role).
+  informational (server merges on max privilege, with the role beside
+  it).
 * **snmp-rename-table.js** — rename-modal SNMP-community pane
   renderer (P2C5); fourth per-pane category.  Scalar canonical
   surface (one community string) so the pane renders a single-row

@@ -256,6 +256,14 @@ Canonical mapping:
   platform that defines it.  IOS-XE writes a local account's privilege
   level and no role, from any source; a role the source names is not
   carried.
+- **An account held to less than its privilege level says** (CLI) —
+  IOS-XE prints an account's options on `username` lines of their own.
+  One with `autocommand` (it runs one command and is logged out),
+  `view`, `access-class`, `one-time` or `aaa attribute list` is left
+  out on every target, with a row that counts such accounts, since no
+  target is told the limit and without it the account would have every
+  right of its level.  A later line with a lower `privilege` gives the
+  account that level.
 - **`/routing-instances/instance`** — VRFs translate with their
   RD, route targets and description, and a route of a VRF keeps
   its VRF (`ip route vrf <name> ...`, `ipv6 route vrf <name>

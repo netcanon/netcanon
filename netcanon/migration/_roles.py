@@ -49,22 +49,44 @@ The parsers record the role their config NAMES, or none.  Four made one
 up from the privilege level (IOS-XE, RouterOS, OPNsense and VyOS wrote
 ``admin`` / ``operator`` / ``user``), and FortiOS wrote such a name back
 as the profile of an admin that named none.
+
+An administrator, on another platform
+-------------------------------------
+Level 15 is written on another platform as that platform's own
+administrator, so it has to be what the account IS, not a number beside
+the word that limits it.  OS10 prints ``role secadmin priv-lvl 15`` for
+an account that configures security and nothing else, and EOS
+``privilege 15 role network-operator`` for one that may only look.  Up
+to 0.8.1 both came out as administrators of every other platform, in
+jobs that said ``completed``.  So where a tree goes to another platform,
+an account at level 15 keeps that level only if the role it names is one
+of :data:`FULL_RIGHTS_ROLES`, or if it names no role
+(:func:`with_admins_only_where_the_role_is_one`).  Any other is written
+at level 1, and a row counts such accounts.  The default is the closed
+one: a platform that is not in the table has no full-rights role.
+
+What limits an account and is no role is the parser's to read, since
+nothing else sees it (VyOS ``level operator``, the ``autocommand`` of
+an IOS-XE ``username``, OPNsense's "Deny config write").
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import Any
 
 from ._comments import comment
 from ._user_secrets import holds_no_secret, is_migratable
 
 __all__ = [
     "BELOW_ADMIN_WHY",
+    "FULL_RIGHTS_ROLES",
     "below_admin",
     "below_admin_warnings",
     "format_below_admin_comment",
     "own_role",
     "same_platform",
+    "with_admins_only_where_the_role_is_one",
 ]
 
 #: The privilege level of an administrator, on every parser's scale.
@@ -81,6 +103,29 @@ BELOW_ADMIN_WHY: dict[str, str] = {
         "FortiOS documents no built-in admin profile below super_admin "
         "(prof_admin can change the configuration)"
     ),
+}
+
+#: The roles that hold every right on the platform that ships them, by
+#: ``vendor_id``, spelled as the platform spells them.  A platform whose
+#: parser records no role has none here.  What is close to one and is not
+#: here: OS10 ``secadmin``, which configures security and nothing else,
+#: and ``netadmin``, which configures everything but that, though the
+#: switch gives both privilege level 15 where none is stated; FortiOS
+#: ``prof_admin``.
+FULL_RIGHTS_ROLES: dict[str, frozenset[str]] = {
+    "arista_eos": frozenset({"network-admin"}),
+    "aruba_aoscx": frozenset({"administrators"}),
+    "aruba_aoss": frozenset({"manager"}),
+    "cisco_iosxe": frozenset(),
+    "cisco_iosxr": frozenset({"root-lr", "root-system"}),
+    # The administrator of a VDC is one of the switch the config is of.
+    "cisco_nxos": frozenset({"network-admin", "vdc-admin"}),
+    "dell_os10": frozenset({"sysadmin"}),
+    "fortigate": frozenset({"super_admin"}),
+    "juniper_junos": frozenset({"super-user", "superuser"}),
+    "mikrotik_routeros": frozenset({"full"}),
+    "opnsense": frozenset(),
+    "vyos": frozenset(),
 }
 
 #: The targets of :data:`BELOW_ADMIN_WHY` that have roles below an
@@ -113,6 +158,51 @@ def same_platform(source_vendor: str, target_codec: str) -> bool:
     if not source_vendor:
         return False
     return source_vendor == _vendor_id(target_codec)
+
+
+def with_admins_only_where_the_role_is_one(tree: Any, target: Any) -> Any:
+    """*tree* with each account at privilege level 15 whose role is not
+    one with every right at level 1, where *target* is of another
+    platform.
+
+    An account on its own platform keeps the level beside the role: the
+    device reads both.
+
+    Args:
+        tree: A canonical tree; anything else is returned as it is, and
+            so is a tree with no ``source_vendor``, whose roles are no
+            platform's.
+        target: The target codec.
+
+    Returns:
+        *tree* itself where no account changes.  Otherwise a copy that
+        shares every other record, with one more row, which counts the
+        accounts and names none.
+    """
+    vendor = getattr(tree, "source_vendor", "")
+    users = getattr(tree, "local_users", None) or []
+    if not vendor or not users:
+        return tree
+    full = FULL_RIGHTS_ROLES.get(vendor, frozenset())
+    limited = [
+        user.privilege_level >= ADMIN and bool(user.role) and user.role not in full
+        for user in users
+    ]
+    if not any(limited) or target.capabilities.vendor_id == vendor:
+        return tree
+    return tree.model_copy(update={
+        "local_users": [
+            user.model_copy(update={"privilege_level": 1}) if less else user
+            for user, less in zip(users, limited, strict=True)
+        ],
+        "dropped_tier3_sections": [
+            *tree.dropped_tier3_sections,
+            f"local users: {sum(limited)} at privilege level 15 in a role "
+            f"that does not hold every right, or that the config defines: "
+            f"what the role allows is not translated, and each is written "
+            f"with the rights of an account below an administrator",
+        ],
+    })
 
 
 def own_role(user, source_vendor: str, target_codec: str) -> str:

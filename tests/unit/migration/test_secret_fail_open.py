@@ -332,7 +332,7 @@ def _intent_with_users(*secrets: str):
     intent = get_codec("vyos").parse(next(p for p in sorted(fx.glob("kitchen_sink*"))).read_text(
         encoding="utf-8"))
     intent.local_users = [
-        CanonicalLocalUser(name=f"u{i}", privilege_level=15, hashed_password=s, role="admin")
+        CanonicalLocalUser(name=f"u{i}", privilege_level=15, hashed_password=s)
         for i, s in enumerate(secrets)
     ]
     return intent

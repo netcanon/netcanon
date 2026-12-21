@@ -31,8 +31,8 @@ Rename-map shape (``dict[str, str | None]``):
 Collision semantics:
 
   * Two source names mapped to the same target name → merge into a
-    single user with the higher ``privilege_level``, the non-empty
-    ``role`` (first non-empty wins if both set), and the first
+    single user with the higher ``privilege_level`` and the ``role``
+    beside it (at one level, the first non-empty role), and the first
     ``hashed_password`` (hashes are opaque — we can't combine them).
   * Mapping a name to one that already exists in the tree as an
     unmapped source → same merge semantics.
@@ -96,8 +96,9 @@ def translate_local_user_names(
 
     Collisions (two source users → same target name, or target name
     already exists in the tree) merge on a best-effort basis:
-    highest ``privilege_level`` wins, first non-empty ``role`` wins,
-    first ``hashed_password`` wins (hashes aren't composable).
+    highest ``privilege_level`` wins with the ``role`` beside it (at
+    one level, the first non-empty ``role``), first
+    ``hashed_password`` wins (hashes aren't composable).
 
     Input validation:
       * Empty-string source → warning; entry skipped.
@@ -229,14 +230,20 @@ def _merge_user(dest: CanonicalLocalUser, src: CanonicalLocalUser) -> None:
     """Merge *src* into *dest* in-place.
 
     Rules:
-      * Highest ``privilege_level`` wins (max of the two).
-      * First non-empty ``role`` wins (dest preserved if set).
+      * Highest ``privilege_level`` wins (max of the two), and the
+        ``role`` of that account with it, stated or not: a role says
+        what its own level may do, and the role of a lower one beside
+        level 15 would take the rights back
+        (``_roles.with_admins_only_where_the_role_is_one``).
+      * At one level, first non-empty ``role`` wins (dest preserved if
+        set).
       * First non-empty ``hashed_password`` wins (hashes aren't
         composable; dest preserved if set).
     """
     if src.privilege_level > dest.privilege_level:
         dest.privilege_level = src.privilege_level
-    if not dest.role and src.role:
+        dest.role = src.role
+    elif src.privilege_level == dest.privilege_level and not dest.role:
         dest.role = src.role
     if not dest.hashed_password and src.hashed_password:
         dest.hashed_password = src.hashed_password

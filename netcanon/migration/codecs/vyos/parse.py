@@ -146,6 +146,21 @@ from ..base import ParseError
 logger = logging.getLogger(__name__)
 
 
+#: The ``level`` of a login user with every right, which is what a user
+#: that states none has: "Setting the level to admin is optional, all
+#: accounts on the system will have admin privileges" (VyOS 1.2,
+#: "Login", which lists ``admin`` and ``operator``:
+#: https://docs.vyos.io/en/1.2/_sources/configuration/system/login.rst.txt).
+#: ``operator`` was a shell with the operational commands only; 1.3 took
+#: ``level`` away (https://vyos.dev/T1323), and the rolling release has
+#: operators again since 2025, as ``operator group <g>`` of the user,
+#: with the commands each group allows
+#: (https://blog.vyos.io/vyos-project-august-2025-update).  Any level
+#: but this one, and any ``operator``, is an account below an
+#: administrator.  Up to 0.8.1 neither was read, and an operator was
+#: every target's administrator.
+_FULL_LEVEL = "admin"
+
 #: ``system host-name <name>`` leaf (matched by path + this value regex).
 _HOSTNAME_KEY = "host-name"
 
@@ -292,6 +307,9 @@ _SETFORM_LEAVES = frozenset({
     # ``system time-zone <name>``: read as a container, a set form's
     # zone was a block named by the value.
     "time-zone",
+    # ``system login user <name> level operator``: read as a container,
+    # the level was a block named by the value.
+    "level",
 })
 
 
@@ -418,8 +436,16 @@ def _serialise_brace(node: dict, depth: int) -> list[str]:
     return out
 
 
-def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
+def parse_intent(  # noqa: C901
+    raw: str, *, holds_comments: bool | None = None,
+) -> CanonicalIntent:
     """Parse VyOS ``config.boot`` text into a :class:`CanonicalIntent`.
+
+    Args:
+        raw: The config, in curly-brace or set form.
+        holds_comments: False for a text already converted from set form
+            (:func:`_setform_to_brace`), which holds no comment; unstated,
+            it is asked of *raw*.
 
     Raises:
         ParseError: If the input is empty or looks like XML / JSON.
@@ -444,6 +470,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
     # Accept set-form (`show configuration commands`) by converting it to
     # the equivalent curly-brace text up front; idempotent on brace input.
+    # A set form holds no comment once it is converted, and a line of it
+    # can begin as one: ``allow 'show *'`` is blocks, one of them ``*'``.
+    if holds_comments is None:
+        holds_comments = not _looks_like_setform(raw)
     raw = _setform_to_brace(raw)
 
     intent = CanonicalIntent(source_vendor="vyos", source_format="cli-vyos")
@@ -462,7 +492,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         kind: {} for kind in _ROUTES_NOT_HELD
     }
     # ── Phase 2 scratch ──
-    users: dict[str, dict] = {}       # name -> {"hash": str, "level": str}
+    # name -> {"hash": str, "level": str, "operator": bool}
+    users: dict[str, dict] = {}
     user_order: list[str] = []
     ntp_servers: list[str] = []
     # Each NTP server with the root of its service (``system`` on 1.3,
@@ -492,7 +523,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     def _touch_user(name: str) -> dict:
         u = users.get(name)
         if u is None:
-            u = {"hash": "", "level": ""}
+            u = {"hash": "", "level": "admin", "operator": False}
             users[name] = u
             user_order.append(name)
         return u
@@ -615,9 +646,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     vif_s_rows: dict[str, None] = {}
     for raw_line in ticked(raw.splitlines()):
         line = raw_line.strip()
-        if (
-            not line or line.startswith(("//", "/*", "*"))
-        ):
+        if not line or (holds_comments and line.startswith(("//", "/*", "*"))):
             continue
 
         # A node with nothing under it, printed on one line (``server
@@ -698,6 +727,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 and stack[1][0] == "login"
             ):
                 _touch_user(node[1])
+            # ``operator { group <g> }`` of a user: it may run what the
+            # groups allow and configure nothing (:data:`_FULL_LEVEL`).
+            elif (
+                node[0] == "operator"
+                and len(stack) == 4
+                and stack[0][0] == "system" and stack[1][0] == "login"
+                and stack[2][0] == "user"
+            ):
+                _touch_user(stack[2][1])["operator"] = True
             # A bond member written as a block,
             # ``interfaces / bonding bondN / member / interface ethN { }``:
             # the form this renderer wrote before it wrote VyOS's own
@@ -951,6 +989,16 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             _touch_user(stack[2][1])["hash"] = value
             continue
 
+        # ``level admin | operator`` (up to 1.2): what the user may do.
+        if (
+            key == "level"
+            and len(stack) == 3
+            and stack[0][0] == "system" and stack[1][0] == "login"
+            and stack[2][0] == "user"
+        ):
+            _touch_user(stack[2][1])["level"] = value
+            continue
+
         # ── Phase 2: NTP servers (system/service / ntp / server <host>) ──
         if (
             key == "server" and value
@@ -1108,7 +1156,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.local_users = [
         CanonicalLocalUser(
             name=name,
-            privilege_level=15,  # VyOS login users have full access
+            privilege_level=15 if (
+                users[name]["level"] == _FULL_LEVEL
+                and not users[name]["operator"]
+            ) else 1,
             # VyOS states no role (netcanon/migration/_roles.py).
             hashed_password=users[name]["hash"],
         )

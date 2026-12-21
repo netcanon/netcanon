@@ -291,8 +291,9 @@ class MikroTikRouterOSCodec(CodecBase):
                     " it.  RouterOS writes `group=full` at privilege 15, "
                     "`group=write` from 10 to 14 and `group=read` below 10, "
                     "chosen from the privilege level from any source, a "
-                    "RouterOS one included: a custom group is read as privilege"
-                    " 1 and written `read`."
+                    "RouterOS one included: a custom group, or a shipped one "
+                    "the config takes a right from, is read as privilege 1 "
+                    "and written `read`."
                 ),
                 severity="warn",
             ),

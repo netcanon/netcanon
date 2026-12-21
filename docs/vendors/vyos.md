@@ -125,8 +125,13 @@ translatable with caveats:
   the netdev name regenerated `vxlan<index>` on render (deterministic;
   same-vendor round-trip stable, cross-vendor advisory).
 - **`/local-users/user/privilege-level`** — VyOS login users have no
-  numeric privilege in the common case; the codec reads every login
-  user as privilege 15 with no role.  The `encrypted-password` hash
+  numeric privilege; the codec reads one as privilege 15 with no role,
+  unless the config says it is an operator.  `level operator` (up to
+  1.2, a shell with the operational commands only) and `operator group
+  <g>` (the rolling release since 2025, what the group's
+  `command-policy` allows) are read at privilege 1: the account is
+  another target's read-only one, and onto VyOS it is a review comment
+  in the account's place.  The `encrypted-password` hash
   round-trips verbatim same-vendor; cross-vendor requires re-keying.
 - **`/local-users/user/role`** — a local user's role is a name of the
   platform that defines it.  VyOS states no role: every login user on

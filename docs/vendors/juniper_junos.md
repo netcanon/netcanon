@@ -225,7 +225,8 @@ Canonical mapping:
   only from a config of Junos.  From another platform the account is
   given `super-user` at privilege 15, `operator` from 5 to 14 and
   `read-only` below 5, chosen from the privilege level; the source's
-  role is not carried.
+  role is not carried.  A user is in the last class the config sets,
+  and only `super-user` is read as privilege 15.
 - **`/routing-instances/instance/instance-type`** — onto IOS-XE a
   routing instance is written as a `vrf definition` whatever its
   type (`virtual-router`, `mac-vrf`), and the type is not carried.

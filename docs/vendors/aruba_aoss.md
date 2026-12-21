@@ -289,7 +289,11 @@ Known limitations, still open:
   without `include-credentials`, so that name is not in the text.
 - A local user in a group other than `Level-0` to `Level-15` is read
   at privilege level 1, the safe side, and the groups `manager` and
-  `operator` are such groups.  Re-check its rights on the target.
+  `operator` are such groups.  So is a user of `Level-0` to `Level-15`
+  where the config has an `aaa authorization group` rule for that
+  group.  That a rule takes rights from a group the switch ships is a
+  reading: no page of HPE's was found that says what it does there.
+  Re-check the rights of such a user on the target.
 
 ## A sub-interface is the VLAN of its tag
 

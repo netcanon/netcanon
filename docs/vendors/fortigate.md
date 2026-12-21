@@ -349,6 +349,9 @@ parse.
   comment, since FortiOS documents no built-in profile below
   super_admin (prof_admin can change the configuration); the source's
   role is not carried.
+  An administrator with `set guest-auth enable` may make guest accounts
+  and nothing else, whatever its profile.  No target is told that, a
+  FortiGate included, so it is left out, with a row that counts them.
 - **`/system/dns`** with view scoping — view definitions parse-and-
   ignore (`config system dns-database`); cross-vendor mappings
   collapse to global DNS.
