@@ -363,15 +363,15 @@ per_field_expectation:
       accept integer MTU.
 
   interfaces[].ipv4_addresses:
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       Junos's ``set ... family inet address A.B.C.D/N`` (multiple
       ``set address`` lines per unit allowed) parses to canonical
       ``CanonicalIPv4Address`` records; the FortiGate render writes the
       first as ``set ip A.B.C.D MASK`` (mask form) and each other as an
       entry of ``config secondaryip`` under ``set secondary-IP enable``.
-      The first is the unit's primary address, as Junos chooses it.  What
-      is lost is the ``virtual-gateway-address`` beside an address: the
+      The first is the unit's primary address, as Junos chooses it.  A
+      ``virtual-gateway-address`` beside an address is not written: the
       FortiGate codec declares
       ``/interfaces/interface/ipv4/address/virtual-gateway-address``
       unsupported.

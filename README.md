@@ -144,11 +144,10 @@ fixtures.  Two codecs stay `best_effort`: `dell_os10`, because none of
 its committed captures states its OS10 release, and the `cisco_iosxe`
 NETCONF codec, whose renderer is a stub (`cisco_iosxe_cli` is the
 certified Cisco IOS-XE codec).  The live reconciliation (`tests/fixtures/real/PHASE4_RECONCILIATION.md`
-for the roll-up, `tests/fixtures/real/phase4_findings_residuals.md` for
-the per-cell triage) currently reports a handful of residual
-high-severity cells — each triaged as a benign modelling/structural
-artifact rather than a translation error, and every one is enumerated
-in `phase4_findings_residuals.md`.  That's not "we
+for the roll-up) reports no high-severity cell, and a test fails when
+one appears; `tests/fixtures/real/phase4_findings_residuals.md` says
+what became of the last ones, four of which had been called benign and
+were not.  That's not "we
 think it works"; that's every covered cell, checked by automated test
 against vendor-doc-grounded expectations, with nothing swept under the rug.
 

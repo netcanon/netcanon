@@ -10,17 +10,17 @@ Intra-vendor self-pairs skipped (no Phase 3 YAML — by design, Phase 3 is cross
 
 | Variance class | Count | Severity |
 |---|---:|---|
-| ALIGNED | 8900 | ok |
-| CODEC_BUG | 2 | **high** |
-| EXPECTED_LOSSY | 4302 | ok |
+| ALIGNED | 8910 | ok |
+| CODEC_BUG | 0 | **high** |
+| EXPECTED_LOSSY | 4299 | ok |
 | EXPECTED_UNSUPPORTED | 2220 | ok |
-| METHODOLOGY_ISSUE_under | 1736 | low/medium |
+| METHODOLOGY_ISSUE_under | 1731 | low/medium |
 | METHODOLOGY_ISSUE_over | 8 | low |
 | STRUCTURAL_ONLY | 5894 | low |
 | TRIVIAL_EMPTY | 35671 | ok |
 | **Total field-cells classified** | **58733** | |
 
-Severity roll-up: 2 high, 46 medium, 7592 low, 51093 ok.
+Severity roll-up: 0 high, 46 medium, 7587 low, 51100 ok.
 
 ## Per-cell matrix — CODEC_BUG counts
 
@@ -31,13 +31,13 @@ Each cell shows the number of CODEC_BUG (drifted-where-docs-say-good) findings s
 | arista_eos |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | aruba_aoscx |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | aruba_aoss |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| cisco_iosxe |  |  |  |  | 1 |  |  |  |  |  |  |  |  |
+| cisco_iosxe |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | cisco_iosxe_cli |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | cisco_iosxr |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | cisco_nxos |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | dell_os10 |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | fortigate_cli |  |  |  |  |  |  |  |  |  |  |  |  |  |
-| juniper_junos |  |  |  |  | 1 |  |  |  |  |  |  |  |  |
+| juniper_junos |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | mikrotik_routeros |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | opnsense |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | vyos |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -46,12 +46,7 @@ Each cell shows the number of CODEC_BUG (drifted-where-docs-say-good) findings s
 
 Ordered by total CODEC_BUG findings across every fixture in the (source → target) pair.  Phase 4b investigation agents will fill in per-vendor findings reports under ``tests/fixtures/real/phase4_findings_<source_vendor>.md`` — this skeleton just lists the pairs that need investigation.
 
-| Rank | Source codec | Target codec | Σ CODEC_BUG |
-|---:|---|---|---:|
-| 1 | cisco_iosxe | cisco_iosxe_cli | 1 |
-| 2 | juniper_junos | cisco_iosxe_cli | 1 |
-
-(Top 20 shown.  Full list in the per-run JSON's ``pair_codec_bug_counts`` array.)
+No pairs with CODEC_BUG findings — every drifted field aligned with a documented expectation.
 
 ## Per-vendor findings reports — Phase 4b placeholder
 

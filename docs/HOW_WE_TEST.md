@@ -75,11 +75,11 @@ classified honestly rather than smoothed over.
 ## The trust claim, quantified
 
 > Across every vendor pair we ship a fixture + cross-vendor expectation
-> for, the cross-mesh audit holds a handful of CODEC_BUG cells (the count is
-> the CODEC_BUG row of `PHASE4_RECONCILIATION.md`) —
-> each triaged as a benign modelling/structural artifact in
-> [`phase4_findings_residuals.md`](../tests/fixtures/real/phase4_findings_residuals.md),
-> none a genuine translation error.
+> for, the cross-mesh audit holds no CODEC_BUG cell (the count is
+> the CODEC_BUG row of `PHASE4_RECONCILIATION.md`, and a test fails when it
+> is not zero).  The last ones it held were called benign, and were the sign
+> of a real loss beside them:
+> [`phase4_findings_residuals.md`](../tests/fixtures/real/phase4_findings_residuals.md).
 
 That's not "we think it works"; that's "every cell that should
 translate, does, by automated test against vendor-doc-grounded
