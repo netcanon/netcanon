@@ -171,12 +171,6 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
     ),
     (
-        "RouterOS keeps a DHCP client in `/ip dhcp-client`, which this "
-        "codec neither reads nor writes: the interface is written without a "
-        "DHCP client.",
-        ("/interfaces/interface/dhcp-client",),
-    ),
-    (
         "RouterOS writes IETF VRRP only: a group of another protocol (HSRP, "
         "CARP) is not written, a `# review:` line in `/interface vrrp` says "
         "so, and the redundancy has to be made again on the target.",
@@ -305,6 +299,9 @@ class MikroTikRouterOSCodec(CodecBase):
             "/interfaces/interface/ipv4/address/prefix-length",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
+            # ``/ip dhcp-client``; one on a GRE or IPIP tunnel is a
+            # `# review:` line.
+            "/interfaces/interface/dhcp-client",
             "/interfaces/interface/tunnel-type",             # /interface gre vs eoip vs ipip discriminator
             # A tunnel's ends: `local-address=` / `remote-address=`, an
             # IPv4 address each (any other is a `# review:` line).

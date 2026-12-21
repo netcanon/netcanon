@@ -1243,6 +1243,22 @@ timestamp if your timezone matters for an audit.
   and VyOS to VyOS write what was read.
   `tests/unit/migration/test_a_dhcp_client_is_written.py` holds every
   public codec to the line, or to a reason it has none.
+- **A DHCP client of RouterOS is read and written.**  An interface that
+  takes its address from a DHCP server is an `add` of `/ip
+  dhcp-client`, and the codec neither read nor wrote that menu: a
+  router's WAN port came out with no address on every target, and the
+  client of another vendor was not in a RouterOS output, which the
+  job's report gave as a warning.  Both ways work now, beside a static
+  address too, and `/interfaces/interface/dhcp-client` is `supported`.
+  A client of `disabled=yes` is left out and said, and so is one of a
+  release before RouterOS 7 whose line states no `disabled=`: the
+  default is `yes` there (MikroTik's wiki) and not on RouterOS 7, whose
+  exports print none for a client that is on.  A text that names no
+  release is read as RouterOS 7's, with a row that says so.  Settings of
+  the line that the tree has no place for (`default-route-distance=`,
+  `use-peer-dns=`, a script) are a row a key.  A client on a GRE or
+  IPIP tunnel is a review line onto RouterOS, which has a client for an
+  Ethernet-like interface only, and the job is `partial`.
 - **A fix released on an older line leaves `latest` where it is.**  The
   release pipeline gave every stable tag its minor tag and `latest`, so
   a 0.8 fix released after 0.9.0 would have taken `latest` back to 0.8,

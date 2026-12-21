@@ -1143,6 +1143,12 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "an address the source holds disabled, so no interface answers on "
         "it; not translated",
     ),
+    "disabled-client": (
+        "disabled: ",
+        "a DHCP client the source holds disabled (before RouterOS 7, one "
+        "whose line states no `disabled=` as well), so it asks for no "
+        "address; not translated",
+    ),
     "disabled-vrrp": (
         "disabled: ",
         "a VRRP instance the source holds disabled, so it backs up no "
@@ -1304,6 +1310,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             ``<staticroutes><route>`` whose ``<disabled>`` is set) or
             ``"disabled-address"`` (a RouterOS ``/ip address`` or
             ``/ipv6 address`` of ``disabled=yes``) or
+            ``"disabled-client"`` (a RouterOS ``/ip dhcp-client`` of
+            ``disabled=yes``, or of a release before 7 that states no
+            ``disabled=``) or
             ``"disabled-vrrp"`` (a RouterOS ``/interface vrrp`` of
             ``disabled=yes``, with the addresses on it, an AOS-S
             ``vrrp vrid`` whose last ``enable`` or ``disable`` is

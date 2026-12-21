@@ -1111,7 +1111,8 @@ class TestRowsForStatementsLeftOut:
     #: polled by nothing, an AOS-S SNMPv3 user of a switch that does not
     #: run SNMPv3 is answered as by no one, an OPNsense account or
     #: gateway held disabled is used by nothing, a RouterOS address
-    #: or VRRP instance held disabled answers on nothing, and so does
+    #: or VRRP instance held disabled answers on nothing, a DHCP client
+    #: held disabled asks for no address, and so does
     #: an AOS-CX VRRP group of a switch that does not run VRRP, and an
     #: AOS-S group of a switch that does not run it for IPv4, and an
     #: AOS-CX community, SNMPv3 user or trap host of a switch whose SNMP
@@ -1127,6 +1128,7 @@ class TestRowsForStatementsLeftOut:
         "disabled-subnet": "disabled", "disabled-route": "disabled", "distance-255": "disabled",
         "unpolled": "disabled", "disabled-user": "disabled", "disabled-gateway": "disabled",
         "snmpv3-off": "disabled", "disabled-address": "disabled", "disabled-vrrp": "disabled",
+        "disabled-client": "disabled",
         "vrrp-off": "disabled", "vrrp-ipv4-off": "disabled", "snmp-off": "disabled",
         "profile-off": "disabled", "disabled-vxlan": "disabled",
         "routing-gateway": "disabled", "gateway-default": "disabled",
@@ -1136,7 +1138,8 @@ class TestRowsForStatementsLeftOut:
 
     def test_the_kinds(self) -> None:
         assert self._KINDS == [
-            "delete", "disabled", "disabled-address", "disabled-gateway", "disabled-route",
+            "delete", "disabled", "disabled-address", "disabled-client",
+            "disabled-gateway", "disabled-route",
             "disabled-subnet", "disabled-user", "disabled-user-part",
             "disabled-vrrp", "disabled-vxlan",
             "distance-255", "gateway-default", "host-default", "inactive",

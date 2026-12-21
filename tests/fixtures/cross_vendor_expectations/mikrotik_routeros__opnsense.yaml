@@ -420,12 +420,11 @@ per_field_expectation:
     references: [opnsense-laggs]
 
   interfaces[].dhcp_client:
-    disposition: lossy
-    reason: >
-      RouterOS ``/ip dhcp-client add interface=etherN`` ↔ OPNsense
-      ``<ipaddr>dhcp</ipaddr>``.  Neither codec currently wires
-      this into ``CanonicalInterface.dhcp_client``; cross-pair
-      drops pending wire-up.
+    disposition: good
+    note: >
+      RouterOS ``/ip dhcp-client add disabled=no interface=etherN``
+      to OPNsense ``<ipaddr>dhcp</ipaddr>``.  A static address on the
+      same interface is written in its place, with a review comment.
     references: [opnsense-interfaces]
 
   interfaces[].vrf:

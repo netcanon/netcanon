@@ -260,6 +260,26 @@ export's hostname and users were in no output.
   (`disabled: user`, a row that names no account).  ⚠️ Up to 0.8.1
   `disabled=` was read by nothing on a `/user` line, and the account
   came out live on every target that took its password
+- An interface that takes its IPv4 address from a DHCP server — `/ip
+  dhcp-client`, read and written (`add disabled=no interface=ether1`),
+  beside a static address too, since RouterOS keeps the two apart.  A
+  client of `disabled=yes` is left out and said (`disabled: ip
+  dhcp-client <interface>`), and so is one of a release before
+  RouterOS 7 whose line states no `disabled=`: MikroTik's wiki, the
+  manual of those releases, gives its default as `yes`, and their
+  exports print `disabled=no` for a client that is on.  RouterOS 7
+  exports print none for one that is on; a text that names no release
+  is read as RouterOS 7's, and a row says so.  What a line states
+  besides and the tree has no place for (`default-route-distance=`,
+  `use-peer-dns=`, `script=`) is a row a key where it is not at the
+  default MikroTik's CLI reference gives.  Onto RouterOS the client
+  has those defaults: it takes its default route (distance 1), its DNS
+  and its NTP servers from the server.  A client on a GRE or IPIP
+  tunnel is a `# review:` line, since the client is for "any
+  Ethernet-like interface" (MikroTik, "DHCP Client").  ⚠️ Up to 0.8.1
+  the menu was neither read nor written: a router's WAN port came out
+  with no address, and a client of another vendor was lost, which the
+  job's report said as a warning
 - DHCP server pools — `/ip dhcp-server` + `/ip pool` + `/ip
   dhcp-server network`.  A pool of the tree is an enabled server that
   serves clients of its own (no `relay=`, or `relay=0.0.0.0`): its
@@ -484,9 +504,6 @@ can appear BEFORE `/interface vrrp` in the source.
   RouterOS to RouterOS included; a row of the Tier-3 banner names
   the section.  Re-enter QoS on the target.  ⚠️ Up to 0.8.1 this page
   said a RouterOS-to-RouterOS job kept the queue tree.
-- **`/interfaces/interface/dhcp-client`** — RouterOS keeps a DHCP
-  client in `/ip dhcp-client`, which the codec neither reads nor
-  writes: the interface is written without one (severity `warn`).
 - **No VRF is written.**  `/routing-instances/instance` is
   `unsupported`, and so is each field of a VRF and each interface's
   VRF: no interface is placed in one.  A route of another vendor's

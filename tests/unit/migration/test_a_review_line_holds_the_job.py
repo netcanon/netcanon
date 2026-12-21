@@ -934,8 +934,9 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     that takes one of the two writes the static address and says the
     client (Junos in two places, a unit's and a port's), AOS-S says the
     port's, and NX-OS says those of ``oobm`` and the port, which are
-    interfaces of no kind it takes a client on.  No committed input
-    holds either."""
+    interfaces of no kind it takes a client on.  And one on a tunnel,
+    which RouterOS says: its client is for an Ethernet-like interface.
+    No committed input holds any of them."""
     return CanonicalIntent(
         hostname="s22",
         interfaces=[
@@ -951,6 +952,10 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
             CanonicalInterface(
                 name="ge-0/0/1.5", dot1q_vlan=5, dhcp_client=True,
                 ipv4_addresses=[_address("192.0.2.40", 24)],
+            ),
+            CanonicalInterface(
+                name="Tunnel1", interface_type="ianaift:tunnel", tunnel_type="gre",
+                dhcp_client=True,
             ),
         ],
         vlans=[CanonicalVlan(id=20, name="v20")],

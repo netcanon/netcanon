@@ -16,7 +16,9 @@ identity``, ``/interface ethernet`` (port tweaks), ``/interface bridge``,
 v3-protocol preemption-mode interval`` + ``authentication=ah|simple
 password=...`` when set), ``/ip address`` (including the VIP rows
 ``add address=X interface=vrrp<N>`` that bind anycast/virtual IPs
-back to their group's pseudo-interface), ``/ipv6 address`` (GAP-EVPN-3,
+back to their group's pseudo-interface), ``/ip dhcp-client`` (one
+``add`` per interface that takes its address from a DHCP server),
+``/ipv6 address`` (GAP-EVPN-3,
 same VIP-row pattern for ``v3-protocol=ipv6`` groups), ``/ip route``
 and ``/ipv6 route`` (a route of a VRF is a ``# review:`` line: the
 output puts nothing in a VRF),
@@ -342,6 +344,34 @@ def _an_ipv4_end(value: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _dhcp_client_section(tree: CanonicalIntent) -> list[str]:
+    """The ``/ip dhcp-client`` section: an ``add`` for each interface
+    that takes its IPv4 address from a DHCP server, or nothing.
+
+    ``disabled=no`` is written out: a release before RouterOS 7 adds a
+    client that is off (:class:`.parse._DHCPClients` has what says so).
+    A client beside a static address is written as well: RouterOS keeps
+    the two in menus of their own, and an interface can have both.  The
+    client is for "any Ethernet-like interface" (MikroTik, "DHCP
+    Client"), so one on a GRE or IPIP tunnel is a review line in place
+    of its ``add``; an EoIP tunnel is an Ethernet-like interface.
+    """
+    lines = []
+    for iface in tree.interfaces:
+        if not iface.dhcp_client or _lo_held_down(iface):
+            continue
+        if _is_tunnel_type(iface) and (iface.tunnel_type or "").lower() != "eoip":
+            lines.append("# review: " + review(
+                "the source takes an address for this tunnel from a DHCP server; "
+                "RouterOS has a DHCP client for an Ethernet-like interface only, "
+                "so none is written",
+                f"interface {iface.name}",
+            ))
+            continue
+        lines.append(f"add disabled=no interface={_quote_if_needed(iface.name)}")
+    return ["/ip dhcp-client", *lines, ""] if lines else []
 
 
 def _tunnel_ends(iface: Any) -> tuple[list[str], list[str]]:
@@ -985,6 +1015,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"interface={_quote_if_needed(iface_name)}"
             )
         lines.append("")
+
+    # ----- /ip dhcp-client -----
+    lines.extend(_dhcp_client_section(tree))
 
     # ----- /ipv6 address (GAP-EVPN-3) -----
     ip6_rows: list[tuple[str, int, str]] = []

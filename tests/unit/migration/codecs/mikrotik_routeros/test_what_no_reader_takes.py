@@ -76,6 +76,7 @@ READ = frozenset({
     "/snmp",
     "/snmp community",
     "/user",
+    "/ip dhcp-client",
     "/ip dhcp-server",
     "/ip pool",
     "/radius",
@@ -155,7 +156,7 @@ CONFIG_ROWS = [
 #: How many rows of this kind the committed RouterOS inputs give
 #: together, counted by hand.  It moves when a menu is read, or an
 #: input is added.
-COMMITTED_MENU_ROWS = 131
+COMMITTED_MENU_ROWS = 130
 
 
 def _logical_lines(text: str) -> Iterator[tuple[int, str]]:

@@ -153,9 +153,12 @@ RouterOS source.
 
 ### dhcp_client
 
-RouterOS ``/ip dhcp-client add interface=etherN`` ↔ OPNsense
-``<ipaddr>dhcp</ipaddr>``.  Neither codec currently wires this into
-``CanonicalInterface.dhcp_client``; cross-pair drops pending wire-up.
+RouterOS ``/ip dhcp-client add disabled=no interface=etherN`` →
+OPNsense ``<ipaddr>dhcp</ipaddr>``, through
+``CanonicalInterface.dhcp_client``.  An interface that has a static
+address as well is written the static one, with a review comment for
+the client.  Up to 0.8.1 the MikroTik codec did not read the menu and
+the client dropped.
 
 ### lag_member_of
 
@@ -185,6 +188,6 @@ Field structurally absent on this direction.
 | `interfaces[].mtu` | good |
 | `interfaces[].ipv4_addresses` | good |
 | `interfaces[].ipv6_addresses` | good |
-| `interfaces[].dhcp_client` | lossy (neither codec wires it through) |
+| `interfaces[].dhcp_client` | good |
 | `interfaces[].lag_member_of` | lossy (LAG-name rename) |
 | `interfaces[].vrf` | not_applicable (RouterOS parser gap; OPNsense has no VRF) |

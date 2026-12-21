@@ -145,6 +145,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # wherever in the file either is: the three sections are read
     # once the whole file has been (:class:`_DHCPServers`).
     dhcp = _DHCPServers(intent.source_version)
+    clients = _DHCPClients(intent.source_version)
 
     # VRRP scratch — keyed by the VRRP pseudo-interface name (the
     # ``name=`` attribute on the ``/interface vrrp add`` line, e.g.
@@ -238,6 +239,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             users_disabled += _parse_snmp_community(lines, intent, communities)
         elif section == "/user":
             user_lines.extend(lines)
+        elif section == "/ip dhcp-client":
+            clients.read(lines, iface_by_name, vrrp_scratch)
         elif section == "/ip dhcp-server":
             dhcp.servers.extend(lines)
         elif section == "/ip dhcp-server network":
@@ -270,7 +273,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     _parse_user(user_lines, intent, _narrowed_groups(group_lines))
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
     intent.dropped_tier3_sections.extend(dhcp_rows)
-    intent.dropped_tier3_sections.extend(left_out_rows(dhcp_left_out, rest="disabled"))
+    intent.dropped_tier3_sections.extend(clients.rows())
+    intent.dropped_tier3_sections.extend(
+        left_out_rows([*dhcp_left_out, *clients.left_out], rest="disabled"),
+    )
     for left_out in routes_left_out.values():
         intent.dropped_tier3_sections.extend(left_out.rows())
     intent.dropped_tier3_sections.extend(servers.read(intent))
@@ -342,7 +348,9 @@ def _extract_version(raw: str) -> str:
     same-vendor echo), but it DOES consume this value: ``_ros_major``
     gates the RouterOS-6 NTP render dialect on it (#299); and the parser
     says a DHCP server's default lease time is not established for a
-    release other than RouterOS 7 (:class:`_DHCPServers`).  Returns
+    release other than RouterOS 7 (:class:`_DHCPServers`), and reads a
+    DHCP client whose line does not say whether it is on by it
+    (:class:`_DHCPClients`).  Returns
     ``""`` when the header comment is absent.
     """
     m = _VERSION_RE.search(raw)
@@ -2504,6 +2512,122 @@ class _DHCPServers:
                 "IPsec's); not translated",
             )
         return rows
+
+
+#: The keys of an ``/ip dhcp-client`` line that are read, or that say
+#: nothing of the address (``comment``; ``name``, the client's own name,
+#: which RouterOS makes up where none is given).
+_CLIENT_READ = frozenset({"interface", "comment", "disabled", "name"})
+
+#: The default of each other key of an ``/ip dhcp-client`` line, as
+#: MikroTik's CLI reference gives it for RouterOS 7 (``ip
+#: dhcp-client``); that of ``dhcp-options`` is what a verbose export
+#: prints for a client nobody set it on (inferred).
+_CLIENT_DEFAULTS = {
+    "add-default-route": "yes",
+    "allow-reconfigure": "no",
+    "check-gateway": "none",
+    "default-route-distance": "1",
+    "default-route-tables": "default",
+    "dhcp-options": "hostname,clientid",
+    "use-peer-dns": "yes",
+    "use-peer-ntp": "yes",
+}
+
+#: The releases whose client is off unless its line says otherwise.
+_CLIENT_OFF_UNLESS_STATED = frozenset({"2", "3", "4", "5", "6"})
+
+
+class _DHCPClients:
+    """The interfaces that take their IPv4 address from a DHCP server,
+    each an ``add`` of ``/ip dhcp-client``.
+
+    A line is read into the ``dhcp_client`` of the interface it names,
+    which has a record made for it where no line before it made one: a
+    default configuration names its WAN port here and nowhere else.
+    One that is ``disabled=yes`` is left out and said.
+
+    What a line that states no ``disabled=`` means is not the same on
+    every release.  MikroTik's wiki, the manual of the releases before
+    7, gives the default as ``yes``, and public exports of 6.42.7 and
+    6.46.1 print ``disabled=no`` for the client of the default
+    configuration; exports of 7.13.2 and 7.18.2 print no ``disabled=``
+    for that same client, and one of 7.19.6 prints ``disabled=yes`` for
+    a client that is off.  So on RouterOS 7 it is a client in force, and
+    before it one that is off, left out and said with the others.  A
+    text that names no release is read as RouterOS 7's, and a row says
+    so.
+
+    What a line states besides (whether the router takes its default
+    route, its DNS and its NTP servers from the server, a script) has no
+    place in the tree, and is said, a row a key
+    (:class:`_SettingsNotPlaced`).
+    """
+
+    def __init__(self, version: str) -> None:
+        self._release = version.split(".", 1)[0]
+        #: The clients that are not in force, as :func:`left_out_rows`
+        #: takes them.
+        self.left_out: list[tuple[str, list[str]]] = []
+        self._no_release: list[str] = []
+        self._unread = 0
+        self._settings = _SettingsNotPlaced(
+            "/ip dhcp-client", _CLIENT_READ, _CLIENT_DEFAULTS, seven=self._release == "7",
+        )
+
+    def read(
+        self,
+        lines: list[str],
+        iface_by_name: dict[str, CanonicalInterface],
+        vrrp_scratch: dict[str, dict[str, Any]],
+    ) -> None:
+        """Read the lines of one ``/ip dhcp-client`` section.
+
+        Args:
+            lines: The section's lines.
+            iface_by_name: The interfaces so far, by name.
+            vrrp_scratch: The VRRP instances: such a name is a group of
+                its parent and no interface of the tree.
+        """
+        for line in ticked(lines):
+            kv = _parse_kv(line)
+            name = kv.get("interface", "")
+            if not line.startswith("add") or not name or name in vrrp_scratch:
+                self._unread += 1
+                continue
+            label = _shown(name)
+            state = kv.get("disabled", "").lower()
+            if state in ("yes", "true") or (
+                not state and self._release in _CLIENT_OFF_UNLESS_STATED
+            ):
+                self.left_out.append(("disabled-client", ["ip", "dhcp-client", label]))
+                continue
+            if not state and not self._release:
+                self._no_release.append(label)
+            iface_by_name.setdefault(
+                name,
+                CanonicalInterface(
+                    name=name, interface_type=_infer_iface_type_from_name(name),
+                ),
+            ).dhcp_client = True
+            self._settings.note(kv, label)
+
+    def rows(self) -> list[str]:
+        """The rows of ``dropped_tier3_sections``: each a reason, naming
+        a few interfaces."""
+        rows = []
+        if self._no_release:
+            rows.append(
+                f"/ip dhcp-client {a_few_named(self._no_release)}: no disabled=, "
+                "which is read as in force, as RouterOS 7 has it; the text names "
+                "no release, and before RouterOS 7 such a client is off",
+            )
+        if self._unread:
+            rows.append(
+                f"/ip dhcp-client: {self._unread} line{'' if self._unread == 1 else 's'} "
+                "that add no client to an interface; not translated",
+            )
+        return rows + self._settings.rows()
 
 
 def _login_hosts(written: str) -> tuple[list[str], int]:

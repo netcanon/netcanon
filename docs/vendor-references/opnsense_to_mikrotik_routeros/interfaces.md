@@ -132,9 +132,10 @@ are parse-and-ignored on the OPNsense side (no canonical record).
 
 ### dhcp_client
 
-OPNsense ``<ipaddr>dhcp</ipaddr>`` ↔ RouterOS ``/ip dhcp-client add
-interface=etherN``.  Neither codec currently wires this into
-``CanonicalInterface.dhcp_client``; cross-pair drops pending wire-up.
+OPNsense ``<ipaddr>dhcp</ipaddr>`` → RouterOS ``/ip dhcp-client add
+disabled=no interface=etherN``, through
+``CanonicalInterface.dhcp_client``.  Up to 0.8.1 the MikroTik codec
+wrote no such menu and the client dropped.
 
 ### lag_member_of
 
@@ -168,6 +169,6 @@ either; field structurally absent.
 | `interfaces[].mtu` | good |
 | `interfaces[].ipv4_addresses` | good |
 | `interfaces[].ipv6_addresses` | good |
-| `interfaces[].dhcp_client` | lossy (neither codec wires it through) |
+| `interfaces[].dhcp_client` | good |
 | `interfaces[].lag_member_of` | lossy (LAG-name rename) |
 | `interfaces[].vrf` | not_applicable (OPNsense never populates) |

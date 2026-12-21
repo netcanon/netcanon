@@ -955,7 +955,7 @@ made (`routes`, § H).
 |---|---|---|
 | `/dhcp-servers/pool/more-ranges` | Supported | Every run of an `/ip pool`'s `ranges=` is read and written (ranges that meet end to end are one run): the largest is the pool's range, and the others follow it in `ranges`, in address order.  A run that states one end, has an end that is not an address a client can be given, is outside the network or shares an address with a range written before it (`ranges` is a list of "non-overlapping" ranges) is not written; a `# review:` line says so.  ⚠️ Up to 0.8.1 a pool of several runs was read as its largest, and a row said the others. |
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Top-level section dispatcher: `/interface vrrp add interface=ether1 vrid=10 priority=110 v3-protocol=ipv4` + `/ip address add address=Y/24 interface=vrrp10`; authentication is written as `authentication=` + `password=`.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `# review:` line in `/interface vrrp` says so, and the redundancy has to be made again on the target.  No tracked interface and no virtual MAC is written, and nothing says so (`…/group/{track-interfaces,virtual-mac}`, lossy).  ⚠️ Up to 0.7.7 the group was declared supported, and this row said tracking was written as a review comment. |
-| `/interfaces/interface/dhcp-client` | Lossy (warn) | RouterOS keeps a DHCP client in `/ip dhcp-client`, which the codec neither reads nor writes: the interface is written without one. |
+| `/interfaces/interface/dhcp-client` | Supported | `/ip dhcp-client add disabled=no interface=<name>`, read and written, beside a static address too.  A client of `disabled=yes`, and one of a release before RouterOS 7 whose line states no `disabled=` (its default there is `yes`), is left out and said; a setting of the line the tree has no place for is a row.  One on a GRE or IPIP tunnel is a `# review:` line, and the job is `partial`.  ⚠️ Up to 0.8.1 the menu was neither read nor written. |
 | `/interfaces/interface/config/vrf` + `/routing-instances/instance/*` | Unsupported | No VRF is written (`/routing-instances/instance` is unsupported), so no field of one is, and no interface is placed in one.  ⚠️ Up to 0.7.7 each interface's VRF and each field of a VRF were declared supported. |
 | Fields of records the codec does not write: `/vxlan-vnis/{vlan-id,mcast-group,flood-list}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac`, `/evpn-type5-routes/route` | Unsupported | No VNI, virtual gateway or EVPN route is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
 | `/interfaces/interface/{tunnel-source-address,tunnel-destination}` | Supported | `local-address=` and `remote-address=` on a tunnel's `add` line, an IPv4 address each; an IPv6 end or a host name is a `# review:` line, and the job is `partial`.  Any other key of the line is not read and is named in a row, never with its value.  ⚠️ Up to 0.8.1 neither end was read or written, and a tunnel was written to `remote-address=0.0.0.0`. |
@@ -1371,7 +1371,10 @@ install, as `disabled: ip route <destination>` (`ipv6 route` for an
 IPv6 one).  A RouterOS address held `disabled=yes` is listed as
 `disabled: ip address <prefix>` (`ipv6 address` for an IPv6 one), and
 a RouterOS VRRP instance held so, with the addresses on it, as
-`disabled: interface vrrp <name>`: neither answers on anything.  A FortiGate route of `status disable` is listed as
+`disabled: interface vrrp <name>`: neither answers on anything.  A
+RouterOS DHCP client held so, or one of a release before RouterOS 7
+whose line states no `disabled=`, is listed as `disabled: ip
+dhcp-client <interface>`: it asks for no address.  A FortiGate route of `status disable` is listed as
 `disabled: config router static edit <id>` (`router static6` for an
 IPv6 one).  An AOS-S time server the switch does not poll -- an SNTP
 server where SNTP has no unicast mode or `timesync` selects another
@@ -2374,10 +2377,10 @@ in rendered output find every such site.
 
   (on one line, with the target's own form for a client), and the job
   is `partial`.  AOS-CX has its own line on the management port.
-  EOS, IOS-XE CLI and VyOS are written both from a config of their own
-  platform.  Up to 0.8.1 FortiOS, Junos and OPNsense left the client
-  out with no word, and EOS, IOS-XE CLI and VyOS wrote both lines from
-  any source.
+  RouterOS is written both, and so are EOS, IOS-XE CLI and VyOS from a
+  config of their own platform.  Up to 0.8.1 FortiOS, Junos and
+  OPNsense left the client out with no word, and EOS, IOS-XE CLI and
+  VyOS wrote both lines from any source.
 
 * **A bond whose peer needs no aggregate**
   ([`netcanon/migration/_bonds.py`](../netcanon/migration/_bonds.py)).

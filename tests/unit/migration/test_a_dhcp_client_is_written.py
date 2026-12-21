@@ -25,7 +25,7 @@ Beside a static address, FortiOS, Junos and OPNsense left the client out
 with no word, and EOS, IOS-XE CLI and VyOS wrote both lines; each writes
 the static address and a review line now.  Every public codec is in
 that table (``BESIDE``) or named with why it has no such line
-(``NO_LINE_OF_ITS_OWN``).
+(``NO_LINE_OF_ITS_OWN``): RouterOS is written both.
 
 Held here: a client from four grammars onto both targets, read back by
 the target's parser and by a reader of the text of its own; each review
@@ -168,7 +168,7 @@ NO_LINE_OF_ITS_OWN = {
     "aruba_aoscx": "writes a client on the management port alone, with a line of its own there",
     "cisco_iosxe": "NETCONF: the path is declared unsupported",
     "cisco_iosxr": "writes no client: the path is declared lossy",
-    "mikrotik_routeros": "writes no client: the path is declared lossy",
+    "mikrotik_routeros": "writes both: a client is an `add` of its own menu",
 }
 
 
@@ -178,7 +178,11 @@ def test_every_codec_is_in_the_table_or_named() -> None:
     for name in NO_LINE_OF_ITS_OWN:
         matrix = get_codec(name).capabilities
         declared = {p.path for p in [*matrix.lossy, *matrix.unsupported]}
-        assert "/interfaces/interface/dhcp-client" in declared, name
+        # RouterOS writes both (``mikrotik_routeros/test_dhcp_client.py``);
+        # each of the others says in its matrix that it does not.
+        assert ("/interfaces/interface/dhcp-client" in declared) == (
+            name != "mikrotik_routeros"
+        ), name
 
 
 class _Gives:
