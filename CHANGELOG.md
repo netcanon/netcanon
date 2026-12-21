@@ -5197,6 +5197,8 @@ timestamp if your timezone matters for an audit.
     quoted wildcard (`allow 'show *'`), as the operator groups have, also
     lost every line after it, and is read now.
   - Junos: a `class` set after `class super-user`.
+  - RouterOS: a user of a shipped group the config takes a right from
+    (`/user group set full policy=...,!write`).
 
   Two accounts renamed to one name keep the higher privilege level with
   the role beside it, where the first role stated was kept.

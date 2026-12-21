@@ -448,7 +448,12 @@ can appear BEFORE `/interface vrrp` in the source.
   custom group is read as privilege 1 and written `read`.  The
   `/user group` menu that defines such a group is not read,
   RouterOS to RouterOS included: it is a row of the banner, and the
-  group has to be made again on the target.
+  group has to be made again on the target.  One thing in it is read: a
+  `set` line that takes a right from a group RouterOS ships (`set full
+  policy=...,!write,!policy`, or a list without them) makes the group's
+  users privilege 1, since no output holds the narrower group.  A
+  policy that only says how a user may log in (`!telnet`, `!web`) takes
+  no right.
 - **Tunnels** — `/interface gre`, `/interface eoip`,
   `/interface ipip`.  A tunnel's two ends are read and written,
   `local-address=` and `remote-address=`, an IPv4 address each:

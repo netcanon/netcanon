@@ -195,6 +195,37 @@ LIMITS: dict[str, Limit] = {
         f'set system login user {_NAME} authentication encrypted-password "{_SHA512}"\n',
         f"user {_NAME} class zqc", f"user {_NAME} class super-user",
     ),
+    # A shipped group the config takes rights from.
+    "routeros-full-narrowed": Limit(
+        "mikrotik_routeros",
+        "/user group\nset full policy=local,ssh,read,test,!write,!policy\n"
+        f"/user\nadd group=full name={_NAME} password={_TYPED}\n/system identity\nset name=r1\n",
+        "local,ssh,read,test,!write,!policy", "local,ssh,read,test,write,policy,!ftp,!dude",
+    ),
+    "routeros-full-narrowed-by-find": Limit(
+        "mikrotik_routeros",
+        f"/user\nadd group=full name={_NAME} password={_TYPED}\n"
+        '/user group\nset [ find name="full" ] policy=read,write,policy,!sensitive\n',
+        "!sensitive", "sensitive",
+    ),
+    "routeros-narrowed-by-number": Limit(
+        "mikrotik_routeros",
+        "/user group\nset 2 policy=read,write,!policy\n"
+        f"/user\nadd group=full name={_NAME} password={_TYPED}\n",
+        "!policy", "policy",
+    ),
+    "routeros-several-narrowed": Limit(
+        "mikrotik_routeros",
+        "/user group\nset read,full policy=read,policy,!write\n"
+        f"/user\nadd group=full name={_NAME} password={_TYPED}\n",
+        "!write", "write",
+    ),
+    "routeros-narrowed-by-what-is-not-listed": Limit(
+        "mikrotik_routeros",
+        "/user group\nset full policy=local,ssh,read,test\n"
+        f"/user\nadd group=full name={_NAME} password={_TYPED}\n",
+        "read,test\n", "read,test,write,policy\n",
+    ),
 }
 
 #: The limits that are a role beside level 15: the tree keeps both, and
@@ -357,6 +388,7 @@ class TestTheRolesWithEveryRight:
                 f'set system login user zqa authentication encrypted-password "{_SHA512}"\n',
                 "juniper_junos",
             ),
+            ("mikrotik_routeros", "/user\nadd group={role} name=zqa password=Typed-pw1\n", "mikrotik_routeros"),
         ],
     )
     def test_each_of_them_is_an_administrator_everywhere(self, codec, config, vendor) -> None:
@@ -437,6 +469,14 @@ class TestWhatIsNoLimit:
     @pytest.mark.parametrize(
         ("codec", "config"),
         [
+            # A policy that says how a user may log in; the factory's own
+            # ``write`` with no right to manage users.
+            ("mikrotik_routeros",
+             "/user group\nset full policy=local,read,write,policy,!telnet,!web,!romon\n"
+             "set full policy=!telnet\nset full comment=zq\n"
+             "set write policy=read,write,!policy,!ftp\nset read policy=read,!write,!policy\n"
+             "add name=zqg policy=read,!write,!policy\n"
+             "/user\nadd group=full name=zqa password=Typed-pw1\n"),
             # Servers alone are asked, and of the shell alone.
             ("arista_eos",
              "aaa authorization exec default local\n"
@@ -448,6 +488,14 @@ class TestWhatIsNoLimit:
     def test_the_account_is_an_administrator(self, codec, config) -> None:
         users = {u.name: u for u in get_codec(codec).parse(config).local_users}
         assert users[_NAME].privilege_level == 15
+
+    def test_the_write_group_of_a_router(self) -> None:
+        """``write`` ships without ``policy``: only another right taken
+        from it narrows it."""
+        config = "/user group\nset write policy=read,{more}!policy\n/user\nadd group=write name=zqa\n"
+        for more, level in (("write,", 10), ("write,!sniff,", 1), ("!write,", 1), ("", 1)):
+            tree = get_codec("mikrotik_routeros").parse(config.replace("{more}", more))
+            assert [u.privilege_level for u in tree.local_users] == [level]
 
 
 def test_a_quoted_wildcard_of_a_set_form_is_no_comment() -> None:

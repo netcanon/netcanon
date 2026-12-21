@@ -35,7 +35,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Set
 from itertools import groupby, islice
 from typing import Any, NamedTuple
 
@@ -182,8 +182,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     communities = Communities(default=False)
     # How many SNMPv3 user records are disabled, so not in force.
     users_disabled = 0
-    # The lines of ``/user``, wherever in the file they are.
+    # The lines of ``/user``, wherever in the file they are, and those
+    # of ``/user group``.
     user_lines: list[str] = []
+    group_lines: list[str] = []
     # The trap hosts and what they are sent: read after the last section.
     trap_hosts = _TrapHosts()
     for section, lines in sections:
@@ -253,6 +255,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # (:func:`.._tier3_detection.unread_menu_rows`).  Up to
             # 0.8.1 it was in no output and no row.
             unread.append(section)
+            if section == "/user group":
+                group_lines.extend(lines)
 
     if intent.snmp is not None:
         intent.snmp.communities = communities.read()
@@ -263,7 +267,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             f"/snmp community: {users_disabled} SNMPv3 user(s) disabled on "
             "the source, so not in force; not translated"
         )
-    _parse_user(user_lines, intent)
+    _parse_user(user_lines, intent, _narrowed_groups(group_lines))
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
     intent.dropped_tier3_sections.extend(dhcp_rows)
     intent.dropped_tier3_sections.extend(left_out_rows(dhcp_left_out, rest="disabled"))
@@ -2537,7 +2541,64 @@ def _login_hosts(written: str) -> tuple[list[str], int]:
     return networks, unread
 
 
-def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
+#: The policies of a user group that say how its users may log in, and
+#: change nothing on the router themselves.  Any other is a right
+#: (MikroTik, "User": https://help.mikrotik.com/docs/spaces/ROS/pages/8978504/User).
+_LOGIN_POLICIES = frozenset({
+    "local", "telnet", "ssh", "ftp", "winbox", "web", "password", "api",
+    "rest-api", "romon", "dude", "tikapp",
+})
+
+#: The rights a shipped group is taken for: with all of these a user is
+#: at the level :data:`_ROUTEROS_GROUP_TO_PRIVILEGE` gives the group.
+_RIGHTS_OF_A_GROUP = {"full": {"write", "policy"}, "write": {"write"}}
+
+#: The group a line of ``/user group`` changes: ``set full policy=...``
+#: (group 1), or the same by ``set [ find name=full ]`` (group 2).  Not
+#: a number (``set 0``, the place in a list the export does not hold) nor
+#: the first of several (``set read,write``).
+_SET_GROUP_RE = re.compile(
+    r"set[^\S\n]+(?:([A-Za-z][\w-]*)(?![\w=,-])"
+    r"|\[[^\S\n]*find[^\S\n]+name=\"?([A-Za-z][\w-]*)\"?[^\S\n]*\])"
+)
+
+
+def _narrowed_groups(lines: list[str]) -> frozenset[str]:
+    """The shipped groups that ``/user group`` takes a right from.
+
+    RouterOS ships ``full``, ``write`` and ``read``, which cannot be
+    removed and can be changed: ``set full policy=!write,!policy`` leaves
+    a group called ``full`` that configures nothing.  What a denied
+    policy (``!<name>``) takes is a right unless it is one of
+    :data:`_LOGIN_POLICIES`; ``write`` ships without ``policy``, the
+    right to manage users.  A list that states policies and not the ones
+    the group is taken for (:data:`_RIGHTS_OF_A_GROUP`) narrows it as
+    well: no page of MikroTik's was found that says whether a policy left
+    out of ``set`` stays, and an export states every one.  A line whose
+    group cannot be told changes any of them.
+    """
+    narrowed: set[str] = set()
+    for line in ticked(lines):
+        if not line.startswith("set"):
+            continue
+        words = {
+            word.strip() for word in _parse_kv(line).get("policy", "").split(",")
+        } - {""}
+        denied = {word[1:] for word in words if word.startswith("!")} - _LOGIN_POLICIES
+        given = {word for word in words if not word.startswith("!")}
+        named = _SET_GROUP_RE.match(line)
+        group = (named.group(1) or named.group(2)) if named else ""
+        if group == "write":
+            denied -= {"policy"}
+        rights = _RIGHTS_OF_A_GROUP.get(group or "full", set())
+        if denied or (given and not rights <= given):
+            narrowed |= {group} if group else set(_ROUTEROS_GROUP_TO_PRIVILEGE)
+    return frozenset(narrowed)
+
+
+def _parse_user(
+    lines: list[str], intent: CanonicalIntent, narrowed: Set[str] = frozenset(),
+) -> None:
     """Parse ``/user`` section entries into CanonicalLocalUser records.
 
     RouterOS ``/export`` intentionally omits password hashes (they
@@ -2551,6 +2612,9 @@ def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
         write  -> 10 (operator, elevated)
         read   -> 1  (operator, read-only)
         any custom group -> 1 (operator; unknown group treated as least-privileged)
+        one of the three in *narrowed* -> 1: the config takes a right
+          from the group (:func:`_narrowed_groups`), which no other
+          router or platform is told
 
     An ``address=`` is the network the user may log in from
     (:func:`_login_hosts`).  One that is no network is not guessed at: a
@@ -2575,7 +2639,9 @@ def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
             unlimited += 1
             continue
         group = (kv.get("group") or "").lower()
-        privilege = _ROUTEROS_GROUP_TO_PRIVILEGE.get(group, 1)
+        privilege = (
+            1 if group in narrowed else _ROUTEROS_GROUP_TO_PRIVILEGE.get(group, 1)
+        )
         intent.local_users.append(CanonicalLocalUser(
             name=name,
             privilege_level=privilege,
