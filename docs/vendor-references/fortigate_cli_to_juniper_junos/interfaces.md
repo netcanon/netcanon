@@ -150,8 +150,11 @@ class CanonicalInterface(BaseModel):
 - **lag_member_of** — `good`.  FortiOS `set member` list resolves
   on parse; Junos render emits `ether-options 802.3ad ae<N>`.
 - **dhcp_client** — `lossy`.  FortiOS `set mode dhcp` parses to
-  `dhcp_client=True`; Junos render emits `family inet dhcp`.  IPv6
-  DHCP / RA / SLAAC alternatives not modelled.
+  `dhcp_client=True`; Junos render emits `family inet dhcp`.
+- **dhcp_client_v6** — `set ip6-mode dhcp` and `set autoconf enable`
+  are read as a client of a DHCPv6 server and one by advertisement;
+  Junos render emits `family inet6 dhcpv6-client` with `client-type
+  stateful` and `client-type autoconfig`.
 - **vrf** — `unsupported`.  FortiGate codec doesn't parse `set vrf
   <id>` into canonical in v1.
 

@@ -415,8 +415,9 @@ per_field_expectation:
       (instead of ``set ip``); the FortiGate parser does parse this
       into ``dhcp_client=True``.  Junos render emits ``set interfaces
       X unit 0 family inet dhcp``, which is the correct keyword.
-      Marked lossy rather than good because FortiGate's IPv6 DHCP /
-      RA / SLAAC alternatives are not modelled canonically and drop.
+      Marked lossy rather than good because the client's own settings
+      (``set distance``, ``set defaultgw``, ``set dns-server-override``)
+      are not read, so none of them is on the Junos client.
     references: [fortios-interface-settings, junos-iface-fundamentals]
 
   interfaces[].vrf:

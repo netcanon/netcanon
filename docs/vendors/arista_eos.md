@@ -130,7 +130,18 @@ captures of one are welcome (see
   that name with no password, and every target said that no password
   was read for it -- on Junos, OS10, IOS XR and VyOS beside the
   account they had written with its secret
-- VRF definitions (`vrf instance ...`)
+- VRF definitions (`vrf instance ...`), and the route distinguisher
+  and route targets of a VRF or an EVPN VLAN under `router bgp`.  The
+  two blocks take two statements (Arista, "EVPN and VCS Commands"): a
+  VLAN's is `route-target both <rt>`, a VRF's is `route-target import
+  evpn <rt>` and `route-target export evpn <rt>`, one line a target.
+  The tree does not keep a target's address family, and each is
+  written `evpn`; where no VNI of the config says that the VRF is one
+  of a VXLAN fabric, a `! review:` line in its block says that an MPLS
+  VPN's targets are `vpn-ipv4` on EOS, and the job is `partial`.  ⚠️
+  Up to 0.8.1 a VRF whose import and export targets were the same was
+  written `route-target both <rt>`, which is no statement of a VRF's
+  block: look for one in a config translated onto EOS before
 - Tunnel interfaces — `tunnel mode`, and the two ends in the forms
   Arista's AVD writes after it: `tunnel source interface <name>` or
   `tunnel source <address>`, then `tunnel destination <address>`.

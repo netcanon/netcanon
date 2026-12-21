@@ -115,6 +115,7 @@ from .._helpers import (
     a_mode_not_written,
     client_beside_an_address,
     inform_host_not_written,
+    ipv6_client_beside_an_address,
     mode_not_written_review,
     mtu_written,
     no_trap_community,
@@ -515,6 +516,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             or bool(iface.ipv4_addresses)
             or bool(iface.ipv6_addresses)              # GAP-EVPN-3
             or iface.dhcp_client                       # sub-finding 9b
+            or iface.dhcp_client_v6 in _IPV6_CLIENT_TYPE
         )
         # Structural collapse: if this interface is a member of
         # an auto-synthesised range, suppress the shared-attr
@@ -670,22 +672,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"set interfaces {parent} unit {unit_num} "
                     f"virtual-gateway-v6-mac {v6_mac}"
                 )
-            # IPv6 dhcp-client (``dhcp_client_v6 == "dhcp6"``) on
-            # sub-interfaces.  Junos has no SLAAC keyword (the
-            # kernel default when no static address is set), so
-            # ``slaac`` falls through silently.  Other values
-            # (track6 / 6rd / 6to4 — OPNsense-specific) drop to a
-            # review comment.
-            if iface.dhcp_client_v6 == "dhcp6" and not iface.ipv6_addresses:
-                out.append(
-                    f"set interfaces {parent} unit {unit_num} "
-                    f"family inet6 dhcpv6-client"
-                )
-            elif iface.dhcp_client_v6 not in ("", "dhcp6", "slaac"):
-                out.append("# review: " + review(
-                    f"dhcp_client_v6={iface.dhcp_client_v6} has no Junos "
-                    f"equivalent on {parent}.{unit_num}"
-                ))
+            out.extend(_ipv6_client_lines(parent, unit_num, iface))
             out.extend(_tunnel_end_lines(parent, unit_num, iface))
             if not sub_has_renderable:
                 if iface_is_vrf_bound.get(name, False):
@@ -817,18 +804,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"set interfaces {name} unit 0 virtual-gateway-v6-mac "
                 f"{v6_mac}"
             )
-        # IPv6 dhcp-client mode.  Junos accepts only the explicit
-        # dhcp6 form (no separate SLAAC keyword); slaac falls
-        # through silently because it's the kernel default.
-        if iface.dhcp_client_v6 == "dhcp6" and not iface.ipv6_addresses:
-            out.append(
-                f"set interfaces {name} unit 0 family inet6 dhcpv6-client"
-            )
-        elif iface.dhcp_client_v6 not in ("", "dhcp6", "slaac"):
-            out.append("# review: " + review(
-                f"dhcp_client_v6={iface.dhcp_client_v6} has no Junos "
-                f"equivalent on {name}"
-            ))
+        out.extend(_ipv6_client_lines(name, 0, iface))
         out.extend(_tunnel_end_lines(name, 0, iface))
 
         # --- L2 switchport emission (Phase 4 rank-4) ---
@@ -2373,7 +2349,7 @@ def _emit_unit_mtu(
     if iface.ipv4_addresses or iface.dhcp_client or iface.ip_mtu is not None:
         families.append("inet")
     if (
-        iface.ipv6_addresses or iface.dhcp_client_v6 == "dhcp6"
+        iface.ipv6_addresses or iface.dhcp_client_v6 in _IPV6_CLIENT_TYPE
         or iface.ipv6_mtu is not None
     ):
         families.append("inet6")
@@ -2553,6 +2529,49 @@ def _emit_unit_tags(
         out.append(
             f"set interfaces {device} unit {unit} vlan-id {iface.dot1q_vlan}"
         )
+
+
+#: ``client-type`` of a unit's ``family inet6 dhcpv6-client``, by the way
+#: the interface takes its IPv6 address (Juniper, "client-type"):
+#: ``autoconfig`` "for router advertisement", whose flags say whether it
+#: asks a server as well; ``stateful`` for an address from the server.
+_IPV6_CLIENT_TYPE = {"dhcp6": "stateful", "slaac": "autoconfig"}
+
+
+def _ipv6_client_lines(device: str, unit: int, iface) -> list[str]:
+    """The lines of an interface that takes its IPv6 address from the
+    network, under its unit, or a comment line for the operator where
+    they are not written.
+
+    Juniper's "dhcpv6-client" page calls three statements of the block
+    mandatory: ``client-type``, ``client-ia-type`` and
+    ``client-identifier``.  Up to 0.8.1 the block was written with none
+    of them, and an interface that takes its address from a router's
+    advertisements had no line at all.  The
+    identity association asked for is that of an address (``ia-na``),
+    not of a prefix, and the identifier is made from the link-layer
+    address, as the page's example has it.
+    """
+    client = iface.dhcp_client_v6
+    if not client:
+        return []
+    kind = _IPV6_CLIENT_TYPE.get(client)
+    if kind is None:
+        name = device if unit == 0 else f"{device}.{unit}"
+        return ["# review: " + review(
+            f"dhcp_client_v6={client} has no Junos equivalent on {name}"
+        )]
+    if iface.ipv6_addresses:
+        return ["# review: " + review(
+            ipv6_client_beside_an_address(client, "family inet6 dhcpv6-client"),
+            f"interface {device} unit {unit}",
+        )]
+    block = f"set interfaces {device} unit {unit} family inet6 dhcpv6-client"
+    return [
+        f"{block} client-type {kind}",
+        f"{block} client-ia-type ia-na",
+        f"{block} client-identifier duid-type duid-ll",
+    ]
 
 
 def _tunnel_end_lines(device: str, unit: int, iface) -> list[str]:

@@ -133,10 +133,13 @@ class TestWhatTheOthersPrint:
         assert _PRINTED[target][1 - way] not in lines
         assert "review:" not in job.rendered
 
-    def test_a_junos_client_is_one_there(self) -> None:
-        """Junos has a DHCPv6 client under the unit's ``family inet6``."""
-        job = run_plan_with_checked_names(_VYOS, get_codec("juniper_junos"), _config(_DHCPV6))
-        assert "family inet6 dhcpv6-client" in job.rendered
+    @pytest.mark.parametrize(
+        ("body", "kind"), [(_DHCPV6, "stateful"), (_AUTOCONF, "autoconfig")],
+    )
+    def test_a_junos_client_is_one_there(self, body: str, kind: str) -> None:
+        """Junos has one block for both, under the unit's ``family inet6``."""
+        job = run_plan_with_checked_names(_VYOS, get_codec("juniper_junos"), _config(body))
+        assert f"family inet6 dhcpv6-client client-type {kind}\n" in job.rendered
 
 
 def _tree(**fields: object) -> CanonicalIntent:

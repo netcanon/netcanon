@@ -3662,19 +3662,20 @@ def _apply_interfaces(  # noqa: C901
             and tokens[5] == "dhcp"
         ):
             target_state["dhcp_client"] = True
-        # IPv6 DHCPv6 client — ``unit <N> family inet6 dhcpv6-client
-        # ...`` (or just ``family inet6 dhcpv6-client``).  Populates
-        # the canonical ``dhcp_client_v6`` field.  Junos doesn't have
-        # a dedicated SLAAC-only keyword (autoconfig is the kernel
-        # default when no static address is configured) so we only
-        # detect the explicit dhcpv6-client form here.
+        # ``unit <N> family inet6 dhcpv6-client ...``: the unit takes its
+        # IPv6 address from the network.  ``client-type autoconfig``
+        # takes it from a router's advertisements; any other, or a block
+        # whose ``client-type`` is on another line, from a DHCPv6 server.
         if (
             len(tokens) >= 6
             and tokens[3] == "family"
             and tokens[4] == "inet6"
             and tokens[5] == "dhcpv6-client"
         ):
-            target_state["dhcp_client_v6"] = "dhcp6"
+            if tokens[6:8] == ["client-type", "autoconfig"]:
+                target_state["dhcp_client_v6"] = "slaac"
+            else:
+                target_state.setdefault("dhcp_client_v6", "dhcp6")
         # GAP-EVPN-3: ``unit <N> family inet6 address <ipv6>/<prefix>``.
         # Junos treats global / link-local uniformly here (unlike
         # Cisco / Arista which keyword-tag link-local); we infer the

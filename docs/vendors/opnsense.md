@@ -35,8 +35,10 @@ Netcanon translates the shared-network-function subset.
   IPv6 (`<ipaddrv6>`); track-interface forms; MTU (`<mtu>`).
   `<ipaddr>` holds an address or `dhcp`: a DHCP client beside a
   static address, which another platform's interface can have, is a
-  `<!-- review: -->` comment in the zone and the job is `partial`;
-  ⚠️ up to 0.8.1 it was left out with no word
+  `<!-- review: -->` comment in the zone and the job is `partial`,
+  and so is an IPv6 client (`dhcp6`, `slaac`) beside a static IPv6
+  address in `<ipaddrv6>`; ⚠️ up to 0.8.1 each was left out with no
+  word
 - VLANs — `<vlans><vlan>` block: each `<vlan>` is a VLAN device,
   kept on the parent (`<if>`) and tag it states, under its own name
   (`<vlanif>`), which the zone that assigns it names (see "VLAN

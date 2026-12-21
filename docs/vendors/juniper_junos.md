@@ -36,6 +36,17 @@ output is the EX / QFX form: a bundle's members are written under
   client (`family inet dhcp`) beside a static address, which another
   platform's interface can have, is a `# review:` line and the job is
   `partial`; ⚠️ up to 0.8.1 it was left out with no word
+- An interface that takes its IPv6 address from the network: `family
+  inet6 dhcpv6-client` with the three statements Juniper calls
+  mandatory, `client-type` (`stateful` from a DHCPv6 server,
+  `autoconfig` from a router's advertisements), `client-ia-type ia-na`
+  and `client-identifier duid-type duid-ll`.  The type is read; the
+  block's other statements (`vendor-id`, `rapid-commit`, a delegated
+  prefix) are not.  Beside a static address it is a `# review:` line,
+  as the IPv4 client is.  ⚠️ Up to 0.8.1 the block was written with
+  none of the three, which Junos does not commit, and an interface that
+  takes its address from advertisements was written with no IPv6 at
+  all, in jobs that said nothing of it: translate such a config again
 - A GRE (`gr-`) or IP-IP (`ip-`) tunnel's two ends, `tunnel source
   <address>` and `tunnel destination <address>` under its unit, IPv4
   or IPv6.  Juniper's GRE page puts IPv6 ends on MX routers from

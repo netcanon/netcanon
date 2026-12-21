@@ -113,8 +113,9 @@ def test_no_member_link_has_a_unit(bundled: dict[str, tuple[str, Any]]) -> None:
             units[label] = lines
     assert not units, {label: lines[:3] for label, lines in units.items()}
     # Only where a FortiGate's member links share a name with its
-    # other ports: the lines set apart, by source codec.
-    assert fused == {"fortigate_cli": 9}, fused
+    # other ports: the lines set apart, by source codec.  (Two of the
+    # ports are DHCPv6 clients, each of them three lines.)
+    assert fused == {"fortigate_cli": 13}, fused
 
 
 def test_it_read_the_members(bundled: dict[str, tuple[str, Any]]) -> None:

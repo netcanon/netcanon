@@ -572,6 +572,14 @@ _DHCP_SERVER_HEADER_RE = SERVER_HEADER_RE
 #: (:func:`_parse_router_bgp`).
 _ROUTER_BGP_RE = re.compile(r"router bgp ")
 
+#: A route target of a ``router bgp`` block.  In a VRF's block the
+#: address family stands before the value (``route-target import evpn
+#: 65000:1``).  A statement that holds more than a value (``evpn
+#: route-map <name>``, ``evpn range ...``) is no route target.
+_ROUTE_TARGET_RE = re.compile(
+    r"route-target (import|export|both) (?:(?:evpn|vpn-ipv4|vpn-ipv6) )?(\S+)"
+)
+
 #: The headers of the stanzas this parser reads by their indentation.
 #: In a text with no indentation, one of them followed by a line that
 #: is none of them, no ``!``, no comment, no ``exit`` and no ``end`` has
@@ -1825,28 +1833,11 @@ def _parse_router_bgp(raw: str, intent: CanonicalIntent) -> None:
             if len(parts) >= 2:
                 current_ri.route_distinguisher = parts[1].strip()
             continue
-        if stripped.startswith("route-target both "):
-            rt = stripped.split(None, 2)[2].strip()
-            once.add(current_ri.rt_imports, rt)
-            once.add(current_ri.rt_exports, rt)
-            continue
-        if stripped.startswith("route-target import "):
-            rt = stripped.split(None, 2)[2].strip()
-            # EOS also has ``route-target import evpn <rt>`` inside
-            # ``router bgp / vrf <name>`` stanzas — the ``evpn``
-            # keyword is just marking the address-family; the
-            # actual RT follows.  Strip the ``evpn `` prefix.
-            if rt.startswith("evpn "):
-                rt = rt[len("evpn "):].strip()
-            if rt:
-                once.add(current_ri.rt_imports, rt)
-            continue
-        if stripped.startswith("route-target export "):
-            rt = stripped.split(None, 2)[2].strip()
-            if rt.startswith("evpn "):
-                rt = rt[len("evpn "):].strip()
-            if rt:
-                once.add(current_ri.rt_exports, rt)
+        if target := _ROUTE_TARGET_RE.fullmatch(" ".join(stripped.split())):
+            if target[1] != "export":
+                once.add(current_ri.rt_imports, target[2])
+            if target[1] != "import":
+                once.add(current_ri.rt_exports, target[2])
             continue
         # ``redistribute learned`` / ``redistribute connected`` —
         # parse-and-ignore.  Future enrichment under

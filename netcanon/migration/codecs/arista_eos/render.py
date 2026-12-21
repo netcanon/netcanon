@@ -298,6 +298,49 @@ def _tunnel_end_lines(iface: Any) -> list[str]:
     return lines
 
 
+#: What a VRF's route targets may be where the config has no VXLAN.
+_ROUTE_TARGETS_OF_NO_VNI = (
+    "the source has no VXLAN, so the route targets below may be those of "
+    "an MPLS VPN; EOS keeps them by address family, and takes "
+    "`route-target import vpn-ipv4 <rt>` for one of IPv4"
+)
+
+
+def _route_target_lines(ri: Any, states_vxlan: bool) -> list[str]:
+    """The route targets of a ``vlan <id>`` or ``vrf <name>`` block of
+    ``router bgp``.
+
+    The two blocks take two statements (Arista, EOS User Manual, "EVPN
+    and VCS Commands").  A VLAN's is ``route-target {import | export |
+    both} <rt>``.  A VRF's is ``route-target {import | export} {evpn |
+    vpn-ipv4 | vpn-ipv6} <rt>``: it has no ``both``, and names the
+    address family.  The tree does not keep the family.  ``evpn`` is
+    written, and where no VNI in the config says that the VRF is one of
+    a VXLAN fabric, a comment line for the operator says so.
+
+    Args:
+        ri: The routing instance.
+        states_vxlan: Whether the config maps a VLAN or a VRF to a VNI.
+    """
+    if ri.instance_type == "mac-vrf":
+        if ri.rt_imports == ri.rt_exports:
+            return [f"      route-target both {rt}" for rt in ri.rt_imports]
+        return [
+            *(f"      route-target import {rt}" for rt in ri.rt_imports),
+            *(f"      route-target export {rt}" for rt in ri.rt_exports),
+        ]
+    lines = [
+        *(f"      route-target import evpn {rt}" for rt in ri.rt_imports),
+        *(f"      route-target export evpn {rt}" for rt in ri.rt_exports),
+    ]
+    if lines and not states_vxlan:
+        place = f"vrf {ri.name}"
+        lines.insert(0, "      ! review: " + review(
+            f"{place}: {_ROUTE_TARGETS_OF_NO_VNI}", place,
+        ))
+    return lines
+
+
 def render_intent(tree: Any) -> str:  # noqa: C901
     """Render a :class:`CanonicalIntent` as Arista EOS CLI text.
 
@@ -1301,6 +1344,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             v.name: v.id for v in tree.vlans if v.name
         }
         out.append("router bgp 65000")
+        states_vxlan = has_l3_vnis or bool(tree.vxlan_vnis)
         for ri in ris_with_bgp_meta:
             out.append("   !")
             if ri.instance_type == "mac-vrf":
@@ -1324,19 +1368,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out.append(f"   vrf {ri.name}")
             if ri.route_distinguisher:
                 out.append(f"      rd {ri.route_distinguisher}")
-            # Use ``route-target both`` for matched import/export
-            # pairs (compact + canonical-friendly); emit separate
-            # import/export lines when they diverge.
-            if (
-                ri.rt_imports == ri.rt_exports and ri.rt_imports
-            ):
-                for rt in ri.rt_imports:
-                    out.append(f"      route-target both {rt}")
-            else:
-                for rt in ri.rt_imports:
-                    out.append(f"      route-target import evpn {rt}")
-                for rt in ri.rt_exports:
-                    out.append(f"      route-target export evpn {rt}")
+            out.extend(_route_target_lines(ri, states_vxlan))
             if ri.instance_type == "mac-vrf":
                 # ``redistribute learned`` is the canonical EOS
                 # default for MAC-VRF blocks — emit it so a

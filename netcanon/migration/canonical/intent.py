@@ -346,7 +346,8 @@ class CanonicalInterface(BaseModel):
             IOS-XE / Arista EOS populate ``"dhcp6"`` from ``ipv6
             address dhcp`` and ``"slaac"`` from ``ipv6 address
             autoconfig``; Junos populates ``"dhcp6"`` from ``family
-            inet6 dhcpv6-client``; FortiGate populates ``"dhcp6"``
+            inet6 dhcpv6-client`` and ``"slaac"`` from its
+            ``client-type autoconfig``; FortiGate populates ``"dhcp6"``
             from ``set ip6-mode dhcp`` and ``"slaac"`` from ``set
             autoconf enable``; VyOS populates ``"dhcp6"`` from
             ``address dhcpv6`` and ``"slaac"`` from ``ipv6 address

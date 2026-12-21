@@ -653,6 +653,7 @@ gotchas").
 | `/interfaces/interface/{tunnel-source-address,tunnel-source-interface,tunnel-destination}` | Supported | A tunnel's ends as AVD writes them: `tunnel source interface <name>` or `tunnel source <address>`, `tunnel destination <address>`.  Another form is a row; a destination that is a host name is a `! review:` line onto EOS.  Up to 0.8.1 the three paths were unsupported, and an EOS tunnel came out with no ends. |
 | `/dhcp-servers/pool` | Supported | EOS's own grammar: `dhcp server [vrf <name>]`, a `subnet` a pool, `dhcp server ipv4` under each interface that serves.  A subnet is taken to be served on the interface with that line, in the server's VRF, that holds an address of it (an inference: Arista does not say which); one no such interface holds an address of is served to relayed clients only.  A `disabled` server and a subnet EOS disables are left out and said.  Written back the same way: what EOS cannot be given as the tree has it (a domain not every subnet of a server has, DNS servers past two, a lease that does not end, a range outside the network) is a `! review:` line and a warning of the job.  `ip dhcp pool` is not read as a pool; a row says so.  ⚠️ Up to 0.7.7 only `ip dhcp pool <name>` was read and written, its name where the pool's interface goes, and the interface was declared lossy.  See [`vendors/arista_eos.md`](vendors/arista_eos.md). |
 | `/dhcp-servers/pool/more-ranges` | Supported | Every run a subnet's `range` lines hand out is read and written (ranges that meet end to end are one run): the largest is the pool's range, and each is a `range` of the subnet.  A run that states one end, is outside the network or shares an address with a range written before it is not written (EOS disables such a subnet); a `! review:` line says so.  ⚠️ Up to 0.8.1 a subnet of several runs was read as its largest, and a row said the others. |
+| `/routing-instances/instance/{rt-imports,rt-exports}` | Supported | A VRF's targets are `route-target import evpn <rt>` and `route-target export evpn <rt>` in its block of `router bgp`, a VLAN's `route-target both <rt>` where the two are the same (Arista, "EVPN and VCS Commands").  `evpn`, `vpn-ipv4` and `vpn-ipv6` are read alike and written `evpn`: the tree keeps no address family, and a review line says so where no VLAN or VRF of the config has a VNI.  ⚠️ Up to 0.8.1 a VRF whose import and export targets were the same was written `route-target both <rt>`, which its block does not take. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Supported (Wave C) | VARP: `ip address virtual X/M` populates the address record's `virtual_gateway_address`; secondary trailer preserved via `is_secondary` flag. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported (Wave C) | IPv6 VARP: `ipv6 address virtual` parses to the IPv6 address record. |
 | `/anycast-gateway-mac` | Supported (Wave C) | Chassis-wide `ip virtual-router mac-address <MAC>` round-trips to `CanonicalIntent.anycast_gateway_mac`. |
@@ -789,6 +790,7 @@ second next hop of the same preference.
 | `/interfaces/interface/{tunnel-source-address,tunnel-destination}` | Supported | `tunnel source <address>` and `tunnel destination <address>` under a `gr-` or `ip-` unit, IPv4 or IPv6 (IPv6 ends on MX routers from 17.3R1; QFX and EX take an IPv4 outer address only).  A destination that is a host name, or a tunnel under a name that is not a `gr-` or `ip-` device, is a `# review:` line.  Any other statement of the block is a row.  ⚠️ Up to 0.8.1 neither end was read or written, and no row said so. |
 | `/interfaces/interface/tunnel-source-interface` | Unsupported | Juniper's `tunnel (Interfaces)` statement page says an interface name may stand for the source address, and shows no such line: such a source is a row, and from another platform a `# review:` line. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-address` | Supported (Wave C) | One-line `set interfaces irb unit N family inet address X virtual-gateway-address Y` stores both pieces on the same `CanonicalIPv4Address` record. |
+| `/interfaces/interface/dhcp-client-v6` | Supported | `family inet6 dhcpv6-client` with the three statements Juniper calls mandatory: `client-type stateful` for an address from a DHCPv6 server or `client-type autoconfig` for one from a router's advertisements, `client-ia-type ia-na`, `client-identifier duid-type duid-ll`.  The type is read; the block's other statements are not.  Beside a static address it is a review line, which holds the job.  OPNsense's `track6`, `6rd` and `6to4` have no form there and are a review line each.  ⚠️ Up to 0.8.1 the block was written without its statements, and a client by advertisement not at all. |
 | `/interfaces/interface/ipv4/address/virtual-gateway-mac` | Supported (Wave C) | Per-IRB-unit `virtual-gateway-v4-mac M` populates the per-address MAC override. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-address` | Supported (Wave C) | IPv6 form: `family inet6 address X virtual-gateway-address Y`. |
 | `/interfaces/interface/ipv6/address/virtual-gateway-mac` | Supported (Wave C) | `virtual-gateway-v6-mac M`. |
@@ -2399,7 +2401,25 @@ in rendered output find every such site.
   RouterOS is written both, and so are EOS, IOS-XE CLI and VyOS from a
   config of their own platform.  Up to 0.8.1 FortiOS, Junos and
   OPNsense left the client out with no word, and EOS, IOS-XE CLI and
-  VyOS wrote both lines from any source.
+  VyOS wrote both lines from any source.  A DHCPv6 client beside a
+  static IPv6 address is said the same way onto FortiOS, Junos,
+  OPNsense and VyOS, and one that makes its address from a router's
+  advertisements onto Junos and OPNsense; the other two are written
+  both.
+
+* **A VRF's route targets onto EOS, from a config with no VXLAN**
+  (`_route_target_lines` in
+  [`netcanon/migration/codecs/arista_eos/render.py`](../netcanon/migration/codecs/arista_eos/render.py)).
+  EOS keeps a VRF's targets by address family, which the tree does not
+  hold.  They are written `evpn`, and where no VLAN and no VRF of the
+  config has a VNI the block begins with
+
+      ! review: vrf CUST: the source has no VXLAN, so the route targets
+      below may be those of an MPLS VPN; EOS keeps them by address
+      family, and takes `route-target import vpn-ipv4 <rt>` for one of
+      IPv4
+
+  (on one line), and the job is `partial`.
 
 * **A bond whose peer needs no aggregate**
   ([`netcanon/migration/_bonds.py`](../netcanon/migration/_bonds.py)).

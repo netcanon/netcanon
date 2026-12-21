@@ -1228,6 +1228,26 @@ def client_beside_an_address(form: str) -> str:
     )
 
 
+def ipv6_client_beside_an_address(client: str, form: str) -> str:
+    """The same for IPv6, where a DHCP server is one way among several.
+
+    Args:
+        client: The interface's ``dhcp_client_v6``.
+        form: The target's own line for such a client.
+    """
+    if client == "dhcp6":
+        return client_beside_an_address(form)
+    how = {
+        "slaac": "from a router's advertisements",
+        "track6": "from the prefix another interface is given",
+    }.get(client, f"from the network ({client})")
+    return (
+        f"the source takes an IPv6 address for this interface {how} as well "
+        f"as the static one written here; `{form}` is not written beside it "
+        f"-- choose one"
+    )
+
+
 def carries_ipv4(iface: CanonicalInterface) -> bool:
     """Whether *iface* has an IPv4 address, stated or from DHCP: an
     interface whose IP MTU is about something."""

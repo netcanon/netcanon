@@ -230,8 +230,8 @@ class TestAristaVxlanRender:
         assert "   vxlan vrf TENANT_A vni 15001" in out
 
     def test_render_bgp_vrf_rd_rts_matched(self):
-        """When import == export RTs, render compact ``route-target
-        both <rt>`` form."""
+        """A VRF's block has no ``route-target both``: an import and an
+        export line, each with its address family."""
         intent = CanonicalIntent(
             hostname="leaf1",
             routing_instances=[
@@ -247,7 +247,9 @@ class TestAristaVxlanRender:
         assert "router bgp 65000" in out
         assert "   vrf TENANT_A" in out
         assert "      rd 1.1.1.1:5001" in out
-        assert "      route-target both 5001:5001" in out
+        assert "      route-target import evpn 5001:5001" in out
+        assert "      route-target export evpn 5001:5001" in out
+        assert "route-target both" not in out
 
 
 class TestAristaVxlanRoundTrip:

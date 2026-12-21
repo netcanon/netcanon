@@ -223,7 +223,7 @@ class JunosCodec(CodecBase):
             "/interfaces/interface/ipv4/address/prefix-length",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
-            "/interfaces/interface/dhcp-client-v6",          # IPv6 dhcpv6-client (no SLAAC keyword on Junos)
+            "/interfaces/interface/dhcp-client-v6",          # IPv6 dhcpv6-client, by its client-type
             # `unit N tunnel source|destination <address>` under a gr- or
             # ip- device: read and written.  A host-name destination,
             # or a tunnel under another name, is a review line.

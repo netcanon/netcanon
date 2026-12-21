@@ -1231,6 +1231,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VRF's route targets onto EOS are written in the VRF's form.**
+  Under `router bgp`, EOS takes `route-target both <rt>` in a VLAN's
+  block, and in a VRF's an import and an export line that each name the
+  address family, `route-target import evpn <rt>` (Arista, "EVPN and
+  VCS Commands").  A VRF whose import and export targets are the same
+  was written the VLAN's way, and a VLAN whose targets differ the VRF's
+  way; each block has its own form now.  The tree does not keep a
+  target's address family, so `evpn` is what is written; where no VLAN
+  and no VRF of the config has a VNI, a `! review:` line says that the
+  targets may be those of an MPLS VPN, which are `vpn-ipv4` there, and
+  the job is `partial`.  The parser reads `vpn-ipv4` and `vpn-ipv6`
+  targets, whose address family it took for part of the value, and no
+  longer reads `route-target import evpn route-map <name>` as a target.
+- **An interface that takes its IPv6 address from the network is written
+  for Junos with what Junos asks for.**  Juniper calls three statements
+  of `family inet6 dhcpv6-client` mandatory, `client-type`,
+  `client-ia-type` and `client-identifier`, and the block was written
+  with none of them.  It has all three now.  An interface that makes its
+  address from a router's advertisements had no line at all, in a job
+  that said nothing of it; it is written `client-type autoconfig`, and
+  such a line of a Junos config is read as that, where it was read as a
+  DHCPv6 client.  A client beside a static IPv6 address, which was left
+  out with no word there and on OPNsense, is a `review:` comment on
+  both, as the IPv4 one is.
 - **An account at a privilege level from 2 to 14 is given the role of
   one at level 1.**  Onto RouterOS an account from level
   10 to 14 was put in `group=write`, which changes the configuration;

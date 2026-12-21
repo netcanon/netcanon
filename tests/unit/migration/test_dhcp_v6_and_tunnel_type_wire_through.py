@@ -23,7 +23,8 @@ both directions):
     * cisco_iosxe_cli   — ``ipv6 address dhcp/autoconfig``;
                           ``tunnel mode gre|ipip|ipsec|vxlan``.
     * arista_eos        — same as cisco_iosxe_cli.
-    * juniper_junos     — ``family inet6 dhcpv6-client``;
+    * juniper_junos     — ``family inet6 dhcpv6-client``, by its
+                          ``client-type``;
                           tunnel_type from ``gr-`` / ``ip-`` /
                           ``st0`` name prefix.
     * mikrotik_routeros — ``/interface gre|eoip|ipip`` discriminator.

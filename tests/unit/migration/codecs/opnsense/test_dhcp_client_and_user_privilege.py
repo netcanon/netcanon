@@ -33,10 +33,14 @@ See also:
 
 from __future__ import annotations
 
+import xml.etree.ElementTree as ET
+
 import pytest
 
 from netcanon.migration.canonical.intent import (
     CanonicalIntent,
+    CanonicalInterface,
+    CanonicalIPv6Address,
     CanonicalLocalUser,
 )
 from netcanon.migration.codecs.mikrotik_routeros import MikroTikRouterOSCodec
@@ -163,6 +167,35 @@ def test_opnsense_parse_slaac_v6_populates_canonical_field() -> None:
     iface = intent.interfaces[0]
     assert iface.ipv6_addresses == []
     assert iface.dhcp_client_v6 == "slaac"
+
+
+@pytest.mark.parametrize(("way", "how"), [
+    ("dhcp6", "from a DHCP server"),
+    ("slaac", "from a router's advertisements"),
+    ("track6", "from the prefix another interface is given"),
+    ("6rd", "from the network (6rd)"),
+])
+def test_an_ipv6_client_beside_a_static_address_is_said(way: str, how: str) -> None:
+    """``<ipaddrv6>`` holds an address or the client's word.  Up to 0.8.1
+    the client was left out with no word."""
+    text = OPNsenseCodec().render(CanonicalIntent(interfaces=[CanonicalInterface(
+        name="igb0", dhcp_client_v6=way,
+        ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8::1", prefix_length=64)],
+    )]))
+    (said,) = [line for line in text.splitlines() if "review:" in line]
+    assert how in said and f"<ipaddrv6>{way}</ipaddrv6>` is not written" in said
+    (zone,) = ET.fromstring(text).findall("interfaces/*")
+    assert [el.text for el in zone.findall("ipaddrv6")] == ["2001:db8::1"]
+
+
+@pytest.mark.parametrize("way", ["dhcp6", "slaac"])
+def test_an_ipv6_client_alone_is_written(way: str) -> None:
+    text = OPNsenseCodec().render(CanonicalIntent(interfaces=[
+        CanonicalInterface(name="igb0", dhcp_client_v6=way),
+    ]))
+    assert "review:" not in text
+    (zone,) = ET.fromstring(text).findall("interfaces/*")
+    assert [el.text for el in zone.findall("ipaddrv6")] == [way]
 
 
 # ---------------------------------------------------------------------------

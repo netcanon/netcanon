@@ -65,6 +65,7 @@ from .._helpers import (
     another_trap_community_why,
     client_beside_an_address,
     inform_host_why,
+    ipv6_client_beside_an_address,
     one_mtu_written,
     v3_trap_host_why,
     vlan_carriers,
@@ -329,6 +330,14 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             if iface.dhcp_client and iface.ipv4_addresses:
                 zone_el.append(ET.Comment(_comment_text("review: " + review(
                     client_beside_an_address("<ipaddr>dhcp</ipaddr>"),
+                    f"interface {iface.name}",
+                ))))
+            if iface.dhcp_client_v6 and iface.ipv6_addresses:
+                zone_el.append(ET.Comment(_comment_text("review: " + review(
+                    ipv6_client_beside_an_address(
+                        iface.dhcp_client_v6,
+                        f"<ipaddrv6>{iface.dhcp_client_v6}</ipaddrv6>",
+                    ),
                     f"interface {iface.name}",
                 ))))
             written_zones.append((zone_name, iface))
