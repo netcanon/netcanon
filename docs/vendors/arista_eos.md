@@ -565,7 +565,9 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   onto the VLAN.  As a target, EOS writes `interface Vlan<N>` for it,
   and writes the addresses after the first `secondary`; release
   0.7.7 and earlier wrote them with no `secondary`, as primary
-  addresses.  An interface of the VLAN the source already has is
+  addresses.  The address's anycast gateway is written with it (`ip
+  address virtual`, or `ip virtual-router address`); up to 0.8.1 it
+  was not.  An interface of the VLAN the source already has is
   found in any spelling, so an AOS-CX `interface vlan 101` that
   reaches the renderer untranslated no longer gets an `interface
   Vlan101` beside it (the API and the demo translate the name, and

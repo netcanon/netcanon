@@ -304,24 +304,24 @@ class CiscoIOSXECLICodec(CodecBase):
             LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-address",
                 reason=(
-                    "VLAN-SVI mount render gap: the synthesized `interface "
-                    "Vlan<N>` (synthesize_svis_from_vlan_l3) carries only "
-                    "ip+prefix_length, so an anycast virtual-gateway IP on a "
-                    "VLAN-record address is stripped before its `mac-address` "
-                    "is written — even the vga==ip gateway that "
-                    "round-trips on the interface mount. The secondary-IP flag "
-                    "DOES survive (positional ` secondary` token) so it stays "
-                    "supported. Declared lossy (blind-audit f92e97a T0-2)."
+                    "Written on the VLAN interface made for the VLAN record "
+                    "(synthesize_svis_from_vlan_l3), as an interface's own "
+                    "is: an anycast gateway that is the address itself is "
+                    "the interface's `mac-address`; one beside the address "
+                    "(the Arista/Junos shape) has no IOS-XE equivalent and "
+                    "is a review comment. The secondary-IP flag survives "
+                    "(positional ` secondary` token), so it stays supported."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
                 reason=(
-                    "VLAN-SVI mount render gap: the synthesized SVI carries "
-                    "only ip+prefix_length, so a gateway MAC on a VLAN-record "
-                    "address is not written. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
+                    "The MAC of a virtual gateway is written only with the "
+                    "gateway the codec writes, an anycast gateway that is "
+                    "the address itself (see "
+                    "`ipv4/address/virtual-gateway-address`): the MAC of any "
+                    "other is dropped with it."
                 ),
                 severity="warn",
             ),

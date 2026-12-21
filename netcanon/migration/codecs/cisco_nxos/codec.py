@@ -430,8 +430,7 @@ class CiscoNXOSCodec(CodecBase):
                     "synthesizing a VLAN interface "
                     "(synthesize_svis_from_vlan_l3), which writes an address "
                     "after the first `secondary` by its position; the "
-                    "record's own is_secondary flag is not read, and the parse "
-                    "folds only ip+prefix_length back onto the VLAN. Declared "
+                    "record's own is_secondary flag is not read. Declared "
                     "lossy (blind-audit f92e97a T0-2)."
                 ),
                 severity="warn",
@@ -439,22 +438,23 @@ class CiscoNXOSCodec(CodecBase):
             LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-address",
                 reason=(
-                    "VLAN-SVI mount render gap: the synthesized VLAN interface "
-                    "(synthesize_svis_from_vlan_l3) carries only "
-                    "ip+prefix_length, so an anycast virtual-gateway IP on a "
-                    "VLAN-record address is not written. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
+                    "Written on the VLAN interface made for the VLAN record "
+                    "(synthesize_svis_from_vlan_l3), as an interface's own "
+                    "is: an anycast gateway that is the address itself is "
+                    "`fabric forwarding mode anycast-gateway`; one beside "
+                    "the address (the Arista/Junos shape) has no NX-OS "
+                    "equivalent and is not written."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
                 reason=(
-                    "VLAN-SVI mount render gap: the synthesized VLAN interface "
-                    "(synthesize_svis_from_vlan_l3) carries only "
-                    "ip+prefix_length, so an anycast virtual-gateway MAC on a "
-                    "VLAN-record address is not written. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
+                    "The MAC of a virtual gateway is written only with the "
+                    "gateway the codec writes (see "
+                    "`ipv4/address/virtual-gateway-address`), and NX-OS "
+                    "states one for the switch: the MAC of one VLAN-record "
+                    "address is not written."
                 ),
                 severity="warn",
             ),

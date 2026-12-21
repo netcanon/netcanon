@@ -315,10 +315,11 @@ identical IPv6-anycast deferral).
   alias); any other description is dropped.
 - **`/vlans/vlan/ipv4/address/{secondary-ip,virtual-gateway-address,virtual-gateway-mac}`**
   — an address held on a VLAN record (the address of a Junos `irb`
-  unit a VLAN binds) is written as `interface Vlan<N>` with its
-  address and prefix only: a secondary address is marked so by its
-  place after the first, and a virtual gateway and its MAC are not
-  written.
+  unit a VLAN binds) is written as `interface Vlan<N>`: a secondary
+  address is marked so by its place after the first, and an anycast
+  gateway that is the address itself is `fabric forwarding mode
+  anycast-gateway`.  A gateway beside the address, and the MAC of one
+  address, have no NX-OS form and are not written.
 - **`/routing/static-route/description`** — render emits destination
   + next-hop + metric only; the static-route name/description drops.
 - **`/routing-instances/instance/route-distinguisher`** — `rd auto`

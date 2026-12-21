@@ -1319,6 +1319,17 @@ timestamp if your timezone matters for an audit.
   a few units and no MAC.  The VNI is found in any order of the lines:
   up to 0.8.1 a `vxlan vni` stated ahead of its VLAN's `vlan-id` was in
   no output, and nothing said so.
+- **A Junos anycast gateway reaches the VLAN interface of EOS, AOS-CX,
+  NX-OS and IOS-XE.**  The Junos parser puts the address of an `irb`
+  unit on the VLAN that binds it, and a target that states it on an
+  interface of the VLAN gets one written for it.  That interface held
+  the address alone, so the unit's gateway and its MAC were in none of
+  the four outputs, and a loss the job listed was all that said so.  It
+  holds the address as the VLAN does now: EOS writes `ip address
+  virtual` or `ip virtual-router address`, AOS-CX `active-gateway`,
+  NX-OS `fabric forwarding mode anycast-gateway` and IOS-XE
+  `mac-address`.  A gateway beside the unit's own address has no form on
+  IOS-XE, whose output says so in a `! review:` line, and none on NX-OS.
 - **A VRF's route targets onto EOS are written in the VRF's form.**
   Under `router bgp`, EOS takes `route-target both <rt>` in a VLAN's
   block, and in a VRF's an import and an export line that each name the

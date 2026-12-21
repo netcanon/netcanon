@@ -311,6 +311,9 @@ class ArubaAOSCXCodec(CodecBase):
             # gateway) — `active-gateway ip <vip>` mirrors into
             # virtual_gateway_address + `active-gateway ip mac <mac>`. ──
             "/interfaces/interface/ipv4/address/virtual-gateway-address",
+            # The same on a VLAN record's address: the interface written
+            # for it (synthesize_svis_from_vlan_l3) holds the record whole.
+            "/vlans/vlan/ipv4/address/virtual-gateway-address",
             # `active-gateway ipv6 <vip>`, on the first global address
             # that holds it, with `active-gateway ipv6 mac <mac>`.
             "/interfaces/interface/ipv6/address/virtual-gateway-address",
@@ -384,31 +387,18 @@ class ArubaAOSCXCodec(CodecBase):
                     "synthesizing a VLAN interface "
                     "(synthesize_svis_from_vlan_l3), which writes an address "
                     "after the first `secondary` by its position; the "
-                    "record's own is_secondary flag is not read, and the parse "
-                    "folds only ip+prefix_length back onto the VLAN. Declared "
+                    "record's own is_secondary flag is not read. Declared "
                     "lossy (blind-audit f92e97a T0-2)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/virtual-gateway-address",
-                reason=(
-                    "VLAN-SVI mount render gap: the synthesized VLAN interface "
-                    "(synthesize_svis_from_vlan_l3) carries only "
-                    "ip+prefix_length, so an anycast virtual-gateway IP on a "
-                    "VLAN-record address is not written. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
                 reason=(
-                    "VLAN-SVI mount render gap: the synthesized VLAN interface "
-                    "(synthesize_svis_from_vlan_l3) carries only "
-                    "ip+prefix_length, so an anycast virtual-gateway MAC on a "
-                    "VLAN-record address is not written. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
+                    "Written on the VLAN interface made for the VLAN record "
+                    "(synthesize_svis_from_vlan_l3) as on an interface of "
+                    "the tree: one MAC an interface, and the parser reads "
+                    "one MAC a device, so a per-address MAC is not read back."
                 ),
                 severity="warn",
             ),

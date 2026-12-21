@@ -1053,8 +1053,9 @@ its indentation").
 Broad supported surface (L1/L3 + L2 switchport/LAG + SNMP/local-users +
 HSRP + VRF RD/RT + per-VRF static + VXLAN-EVPN/L3VNI + IPv4 Distributed
 Anycast Gateway).  An address held on a VLAN record (the address of a
-Junos `irb` unit a VLAN binds) is written as `interface Vlan<N>`;
-its anycast virtual gateway is not.  A banner, ended at the next occurrence of its
+Junos `irb` unit a VLAN binds) is written as `interface Vlan<N>`,
+its anycast gateway too where the gateway is the address itself.  A
+banner, ended at the next occurrence of its
 delimiter anywhere, and a `scheduler job`'s commands, ended by a line
 `end-job`, are text and are not read as configuration; one with no
 end, or with a line that ends in a form feed or the like, is refused
@@ -1163,7 +1164,7 @@ Broad supported surface (Tier-1 + L2 switchport/LAG + local users + SNMP
 v2c/v3 + IPv4 and IPv6 active-gateway anycast + VXLAN L2VNI VLAN↔VNI binding).
 Distinct from the campus `aruba_aoss` (AOS-S) codec.  An address held
 on a VLAN record (the address of a Junos `irb` unit a VLAN binds) is
-written as `interface vlan <N>`; its anycast virtual gateway is not.
+written as `interface vlan <N>`, with its anycast gateway.
 A port or LAG that switches and holds an address as well (an IOS-XE
 trunk or an AOS-S access port with one; an entry of the port map
 gives it an AOS-CX port's name) is written `no routing` with its VLAN

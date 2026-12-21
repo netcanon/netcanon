@@ -590,16 +590,12 @@ interface Vlan100
 - **A virtual gateway beside the SVI's own address.**  An IOS-XE
   anycast gateway is the interface's own address: there is no form for
   a gateway address that differs from the
-  SVI's own (the Junos and Arista VARP shape).  Where the gateway is
-  on an interface record, the render writes a `! review:` line and
-  no `mac-address`.  From Junos (`virtual-gateway-address` on an
-  `irb` unit, which the parser puts on its VLAN) no line of the
-  output says so: the job lists
-  `/vlans/vlan/ipv4/address/virtual-gateway-address` among its lossy
-  paths (severity `warn`; the job stays `completed`).  From EOS
-  (`ip virtual-router address` beside the SVI's own address) the
-  gateway is on the interface record, so the `! review:` line says
-  so.
+  SVI's own (the Junos and Arista VARP shape).  The render writes a
+  `! review:` line and no `mac-address`, from Junos
+  (`virtual-gateway-address` on an `irb` unit) as from EOS (`ip
+  virtual-router address` beside the SVI's own address).  Up to 0.8.1
+  no line of the output said so for a Junos unit whose address the
+  parser puts on its VLAN.
 
 ### Cross-references
 

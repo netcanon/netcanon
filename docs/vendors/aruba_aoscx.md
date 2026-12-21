@@ -663,8 +663,9 @@ translate it again from `show running-config` as the switch prints it.
   onto the VLAN.  As a target, AOS-CX writes `interface vlan <N>`
   for it, with the addresses after the first `secondary`; an
   interface of the VLAN the source already has, in any spelling, is
-  the one written.  The address's anycast virtual gateway is not
-  written.  Release 0.7.7 and earlier wrote nothing for such an
+  the one written.  The address's anycast gateway is written with it
+  (`active-gateway`); up to 0.8.1 it was not.  Release 0.7.7 and
+  earlier wrote nothing for such an
   address, and the job's validation report listed it as lossy.  As
   a source, an AOS-CX `interface vlan 101` reaches EOS and IOS-XE as
   `Vlan101` where port names are translated (the API, the demo); a

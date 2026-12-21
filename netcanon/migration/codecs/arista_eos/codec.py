@@ -203,6 +203,9 @@ class AristaEOSCodec(CodecBase):
             # /interfaces/interface/vrrp-groups/group: written only in some cases, see _DROPPED.
             # -- v0.2.0 Wave C (VARP / anycast-gateway) --
             "/interfaces/interface/ipv4/address/virtual-gateway-address",
+            # The same on a VLAN record's address: the interface written
+            # for it (synthesize_svis_from_vlan_l3) holds the record whole.
+            "/vlans/vlan/ipv4/address/virtual-gateway-address",
             "/interfaces/interface/ipv6/address/virtual-gateway-address",
             "/anycast-gateway-mac",
         ],
@@ -281,32 +284,20 @@ class AristaEOSCodec(CodecBase):
                     "synthesizing an `interface Vlan<N>` "
                     "(synthesize_svis_from_vlan_l3), which writes an address "
                     "after the first `secondary` by its position; the "
-                    "record's own is_secondary flag is not read, and the parse "
-                    "folds only ip+prefix_length back onto the VLAN. The SVI "
+                    "record's own is_secondary flag is not read. The SVI "
                     "L3 itself round-trips, so declared lossy (blind-audit "
                     "f92e97a T0-2)."
                 ),
                 severity="warn",
             ),
             LossyPath(
-                path="/vlans/vlan/ipv4/address/virtual-gateway-address",
-                reason=(
-                    "VLAN-SVI mount render gap: the synthesized `interface "
-                    "Vlan<N>` carries only ip+prefix_length, so an anycast/VARP "
-                    "virtual-gateway IP on a VLAN-record address never reaches "
-                    "the `ip address virtual` emit. Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
                 reason=(
-                    "VLAN-SVI mount render gap: the synthesized SVI carries "
-                    "only ip+prefix_length, and EOS has no per-IP virtual-MAC "
-                    "grammar anyway (only the system-wide `ip virtual-router "
-                    "mac-address` rides /anycast-gateway-mac). Declared lossy "
-                    "(blind-audit f92e97a T0-2)."
+                    "EOS has no virtual MAC an address: `ip virtual-router "
+                    "mac-address` is one for the switch, which "
+                    "/anycast-gateway-mac holds, so the MAC of one "
+                    "VLAN-record address is not written (as on an "
+                    "interface's address)."
                 ),
                 severity="warn",
             ),

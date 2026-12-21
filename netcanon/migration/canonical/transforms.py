@@ -959,7 +959,9 @@ def synthesize_svis_from_vlan_l3(
 
     Returns:
         One synthetic interface per VLAN that has an address and no
-        VLAN interface, in the order of ``intent.vlans``.
+        VLAN interface, in the order of ``intent.vlans``.  Each address
+        is a copy of the VLAN's, with its gateway; the first is the
+        primary one.
     """
     from .intent import CanonicalInterface, CanonicalIPv4Address
 
@@ -983,13 +985,11 @@ def synthesize_svis_from_vlan_l3(
             # An address after the first is the SVI's secondary.  A
             # renderer that writes ``secondary`` from the flag (NX-OS,
             # EOS, AOS-CX) wrote two primaries otherwise, and the
-            # device keeps the last one given.
-            addrs.append(
-                CanonicalIPv4Address(
-                    ip=a.ip, prefix_length=a.prefix_length,
-                    is_secondary=bool(addrs),
-                )
-            )
+            # device keeps the last one given.  The rest is the record
+            # whole: with the address alone, an anycast gateway of a
+            # Junos ``irb`` unit was left out of every target that can
+            # write one.
+            addrs.append(a.model_copy(update={"is_secondary": bool(addrs)}))
         synth.append(
             CanonicalInterface(
                 name=name(vlan.id) if name else f"Vlan{vlan.id}",

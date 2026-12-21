@@ -278,9 +278,9 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
             yield "/vlans/vlan/untagged-ports"
         # VLAN SVI / management L3 address (the VLAN-record IP, distinct from
         # interfaces[].ipv4_addresses).  The Junos ``irb`` + Aruba SVI-on-VLAN
-        # shapes fold the SVI's L3 here via project_svi_to_vlan, and only the
-        # SVI-model renderers (arista_eos, cisco_iosxe_cli) reconstruct it via
-        # synthesize_svis_from_vlan_l3.  Codecs that render L3 only from a
+        # shapes fold the SVI's L3 here via project_svi_to_vlan, and only a
+        # renderer that calls synthesize_svis_from_vlan_l3 makes the VLAN's
+        # interface of it again.  Codecs that render L3 only from a
         # sibling interface drop it on render — so this MUST be walked, else
         # validate_against classifies the unwalked path as "supported" and
         # reports severity:ok while the SVI/management IP silently vanishes
