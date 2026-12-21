@@ -1101,8 +1101,10 @@ account's own statements below the line, as comments
 (`gives_remote_login_lines`), since the user group they name is not
 translated.  The same module says a limit that is lost: an account the
 source lets in from some networks only
-(`CanonicalLocalUser.allowed_from`) has a warning on a target that is
-given no such limit (`CodecBase.writes_login_hosts`).
+(`CanonicalLocalUser.allowed_from`) has a warning where the output does
+not hold it with that limit (`CodecBase.keeps_login_hosts`): the target
+has no form for it, or the account is left out -- one with more networks
+than the target has room for (`CodecBase.login_hosts_held`) among them.
 
 **A time zone by its name** (`netcanon/migration/_time_zones.py`).
 The tree holds a zone as the tz database names it, or `""`.  Some

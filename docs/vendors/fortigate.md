@@ -413,10 +413,12 @@ firewall translation is your primary need, see
 ip6-trusthost<N>`) lets an admin in from those networks only.  They are
 read, and written back to a FortiGate in the same order, numbered from
 1.  Every address (`0.0.0.0 0.0.0.0`, `::/0`) is what FortiOS has for
-one nobody set, as a full configuration prints it, and is left out.  No
-other target is given the limit: the job has one warning for each such
-admin, with how many networks the source names, and is `partial`, and
-the validation report lists `/local-users/user/allowed-from`.  Set the
+one nobody set, as a full configuration prints it, and is left out.
+RouterOS is given the limit where it is one network.  No other target
+is given it: the job has one warning for each such admin, with how many
+networks the source names, and is `partial`, and the validation report
+lists `/local-users/user/allowed-from`.  So has an admin left out under
+a `review:` line, on a FortiGate too: add it with its limit.  Set the
 limit on the device before the account is used: without it the account
 is let in from any host.
 

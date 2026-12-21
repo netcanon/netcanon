@@ -72,7 +72,11 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
-from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
+from ..._logins import (
+    ALLOWED_FROM,
+    ALLOWED_FROM_SEVERAL,
+    REMOTE_LOGIN_NOT_WRITTEN,
+)
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import SEVERAL as CLIENTS_SEVERAL
@@ -210,6 +214,9 @@ class MikroTikRouterOSCodec(CodecBase):
     writes_vlan_parent: ClassVar[bool] = True
     #: See ``CodecBase.writes_radius_servers``.
     writes_radius_servers: ClassVar[bool] = True
+    #: ``/user`` ``address=`` is one network.  See
+    #: ``CodecBase.login_hosts_held``.
+    login_hosts_held: ClassVar[int | None] = 1
 
     def writes_snmp_clients_of(self, clients: list[str]) -> bool:
         """See ``CodecBase.writes_snmp_clients_of``: a list of ONE IPv4
@@ -308,6 +315,9 @@ class MikroTikRouterOSCodec(CodecBase):
             "/routing/static-route/gateway",      # audit e5b77d7 — next-hop round-trips
             "/routing/static-route/description",  # run3 — `comment=...`
             "/routing/static-route/metric",       # #7 — `distance=<n>` admin distance
+            # The one network a user may log in from: ``/user``
+            # ``address=``.
+            ALLOWED_FROM,
             # Tier 2 — SNMP
             "/snmp/community",
             "/snmp/community/read-write",
@@ -619,7 +629,18 @@ class MikroTikRouterOSCodec(CodecBase):
         ],
         unsupported=[
             *REMOTE_LOGIN_NOT_WRITTEN,
-            *ALLOWED_FROM_NOT_WRITTEN,
+            UnsupportedPath(
+                path=ALLOWED_FROM_SEVERAL,
+                reason=(
+                    "An account the source lets log in from several "
+                    "networks (a FortiOS admin's trusted hosts): RouterOS "
+                    "states one network for a user (`address`), and no form "
+                    "for several is established.  The account is a review "
+                    "comment, never one with a limit wider than the "
+                    "source's or with none; the job names it and says how "
+                    "many networks the source gives it."
+                ),
+            ),
             UnsupportedPath(
                 path=CLIENTS_SEVERAL,
                 reason=(

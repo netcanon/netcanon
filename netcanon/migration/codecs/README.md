@@ -921,7 +921,11 @@ the policy locally:
   `ALLOWED_FROM_NOT_WRITTEN` too, and the default
   `CodecBase.render_warnings` says each such account
   (`login_hosts_warnings`); one that writes it sets
-  `writes_login_hosts = True` (FortiOS).  A renderer of local users asks
+  `login_hosts_held` to how many networks one account has room for
+  (`None` for any number: FortiOS; 1: RouterOS), leaves an account of
+  more out (`format_login_hosts_comment`), and the default then
+  says each account whose limit is not in the output all the same
+  (`CodecBase.keeps_login_hosts`).  A renderer of local users asks
   `user.remote_login is not None` BEFORE it asks for the password,
   which is a backup, and writes the line and no account.
 

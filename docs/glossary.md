@@ -49,9 +49,11 @@ by concern and listed alphabetically within each section.
   for a local account, and for a tree stored before the field existed.
 - **allowed_from** — `list[str]` field on `CanonicalLocalUser`: the
   networks the account may log in from (a FortiOS admin's
-  `trusthost<N>` lines), empty for any host.  A FortiGate is given
-  them back; on any other target the job says for each such account
-  that the limit is not in the output.
+  `trusthost<N>` lines, a RouterOS user's `address=`), empty for any
+  host.  A FortiGate is given all of them and RouterOS a list of one
+  (an account with more is a `review:` line there);
+  the job says for each account whose limit is not in the output that
+  it is not.
 - **Ship-before-wire** — design pattern in which the canonical schema
   gains a field before any codec parses or renders it. Lets UI and
   pipeline plumbing advance independently of vendor-support breadth.

@@ -1236,9 +1236,9 @@ class CanonicalLocalUser(BaseModel):
             (:mod:`netcanon.migration._logins`).
         allowed_from: The networks the account may log in from, each as
             ``<address>/<prefix length>``; empty for any (a FortiOS
-            admin's ``trusthost<N>`` and ``ip6-trusthost<N>``; no other
-            parser fills it).  A target that writes no such list says so
-            in the job.
+            admin's ``trusthost<N>`` and ``ip6-trusthost<N>``, a
+            RouterOS user's ``address=``; no other parser fills it).
+            The job says each account whose list is not in the output.
     """
 
     name: str

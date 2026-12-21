@@ -814,11 +814,16 @@ it is to have one.
 
 ### "Local user ... may log in from N networks only at the source"
 
-The source is a FortiGate, and the admin has trusted hosts (`set
-trusthost1` and on): it is let in from those networks only.  Only a
-FortiGate is given that limit, so on any other target an account made
-from it could log in from any host.  The warning says how many networks
-the source names; which they are is in the source's own configuration.
+The source is a FortiGate whose admin has trusted hosts (`set
+trusthost1` and on), or RouterOS with an `address=` on the user: it is
+let in from those networks only.  A FortiGate is given that limit, and
+RouterOS where it is one network; an account with more is a `review:`
+line there ("has room for 1 in an account, so it is not written").  On
+any other target an account made from it could log in from any host.
+The warning is there for an account the output leaves out for another
+reason as well: add it with its limit.
+It says how many networks the source names; which they are is in the
+source's own configuration.
 
 **Action:** limit the login on the target before the account is used,
 its own way (an access list on the management lines, a management

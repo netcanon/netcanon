@@ -1206,24 +1206,32 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
-- **API: from where a FortiOS administrator may log in is read, and a
-  target that is not given the limit says so.**  `set trusthost1` to
-  `10` and `set ip6-trusthost1` to `10` let an administrator in from
-  some networks only.  The parser read neither, so from one FortiGate
-  to another, and onto every other target, the account came out with no
-  such limit, and nothing said so.  `CanonicalLocalUser` gains
-  `allowed_from` (a list of networks; empty for any).  A FortiGate is
-  given the lines back.  **Behaviour change:** on every other target
-  the job has one warning for each such account, with how many networks
-  the source names and none of them, and is `partial`; the path
-  `/local-users/user/allowed-from` is `supported` on FortiOS and
-  `unsupported` on every other codec.  A trusted host of every address
-  (`0.0.0.0 0.0.0.0`, `::/0`) is what FortiOS has for one nobody set, and
-  is no limit.  An administrator whose every trusted host is no network
-  is not translated, and a row says how many there are.  The sanitiser
-  replaces a public address among them and keeps its prefix length.
-  The field is additive in the same way as `remote_login`, below.  Not
-  read: a RouterOS user's `address=`, which is the same limit.
+- **API: from where a FortiOS administrator or a RouterOS user may log
+  in is read, and a target that is not given the limit says so.**  `set
+  trusthost1` to `10` and `set ip6-trusthost1` to `10` let an
+  administrator in from some networks only, and `address=` a RouterOS
+  user from one.  The parsers read none of them, so from one FortiGate
+  or RouterOS router to another, and onto every other target, the
+  account came out with no such limit, and nothing said so.
+  `CanonicalLocalUser` gains `allowed_from` (a list of networks; empty
+  for any).  A FortiGate is given all of them, and RouterOS a list of
+  one, which is all MikroTik documents for a user: an account with more
+  is a `review:` line there, never one with a wider limit.  **Behaviour
+  change:** the job has one warning for each account whose limit is not
+  in the output, with how many networks the source names and none of
+  them, and is `partial`.  That is every such account on every other
+  target, and one left out under a `review:` line anywhere: whoever adds
+  it by hand has to set the limit.
+  The path `/local-users/user/allowed-from` is `supported` on FortiOS
+  and RouterOS and `unsupported` on every other codec, and
+  `/local-users/user/allowed-from/more-than-one` is `supported` on
+  FortiOS alone.  A network of every address (`0.0.0.0 0.0.0.0`, `::/0`)
+  is what FortiOS has for a trusted host nobody set, and is no limit;
+  nor is the empty `address=""` of a verbose RouterOS export.  An account
+  whose every such entry is no network is not translated, and a row says
+  how many there are.  The sanitiser replaces a public address among
+  them and keeps its prefix length.  The field is additive in the same
+  way as `remote_login`, below.
 - **API: a FortiOS administrator whose login a remote server checks is
   not written as a local one.**  Such an administrator (`set
   remote-auth enable`, with `set remote-group`) can hold a password as

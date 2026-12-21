@@ -333,8 +333,9 @@ per_field_expectation:
       back under its own tag), under the accprofile its group maps to. Operators
       MUST create the admins with passwords, or as accounts for remote (RADIUS
       or TACACS+) login, on the FortiGate target after migration. Per- user
-      IP-restriction (RouterOS ``address=<CIDR>``) is not read by the RouterOS
-      parser and drops; the FortiOS side writes the tree's (``set trusthost1``).
+      IP-restriction (RouterOS ``address=<CIDR>``) is read, and written as the
+      admin's ``set trusthost1``; an account left out has a warning of its own
+      that says its limit has to be set when it is added.
       Recorded `unsupported`
       rather than `lossy`: no account can arrive from a RouterOS export,
       because it prints no passwords, so the record vanishes entirely (#436).

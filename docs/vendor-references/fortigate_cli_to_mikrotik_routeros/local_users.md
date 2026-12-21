@@ -36,7 +36,7 @@ Notable FortiOS specifics:
 - Admin accounts live on `config system admin / edit "<username>"`.
 - `set accprofile "<name>"` references a named profile from `config system accprofile` — the canonical built-in profiles include `super_admin` (root-level), `prof_admin` (administrator with default scope), `super_admin_readonly` (read-only root), and `no_access` (lockout).  Custom profiles can be defined.
 - `set password ENC <opaque-base64>` is the FortiOS internal-key-encrypted password format.  Plaintext `set password "<text>"` is also accepted on input but the box re-encrypts on storage.
-- `set trusthost1 NETWORK MASK` (and `trusthost2`, ..., `trusthost10`) restricts admin login by source-IP subnet — FortiGate-specific, no canonical model.
+- `set trusthost1 NETWORK MASK` (and `trusthost2`, ..., `trusthost10`) restricts admin login by source-IP subnet (`CanonicalLocalUser.allowed_from`).
 - 2FA, RADIUS-bound admin auth, and PKI client-cert auth are FortiOS-specific extensions outside canonical scope.
 
 ## MikroTik RouterOS
@@ -78,4 +78,4 @@ CanonicalLocalUser.role: str               # "manager"/"operator"/"admin"/...
   - RouterOS `/export` does not surface password material at all, so the rendered `/user add` line carries no password attribute.  Operators MUST set passwords interactively on the target.
   - Both codecs preserve the source hash verbatim with vendor tags so the loss surfaces in the validation report, but the rendered RouterOS config will not include the FortiOS hash.
 - **role** — `lossy`.  FortiOS `set accprofile "<profile>"` populates canonical `role` (e.g. `super_admin`, `prof_admin`, `super_admin_readonly`, custom).  RouterOS has no first-class profile concept — the closest analogue is `/user group` with custom policy bits.  Default mapping collapses to one of the three built-in groups (`full` / `write` / `read`).  Custom FortiOS accprofile names lose their permission semantics on RouterOS without operator-curated `/user group` re-creation.
-- **trusthost** — FortiOS-specific source-IP restriction; RouterOS supports `address=<CIDR>` on `/user` records but the render does not write them: the FortiGate's `trusthost1 NETWORK MASK` is read into `CanonicalLocalUser.allowed_from`, and the job has a warning for each account that has one.
+- **trusthost** — FortiOS-specific source-IP restriction; RouterOS has room for one network on a user (`address=<CIDR>`).  The FortiGate's `trusthost<N> NETWORK MASK` lines are read into `CanonicalLocalUser.allowed_from`; a list of one is written, on an account that is written, and an account with more is a review comment.  A FortiGate's password blob is not one RouterOS takes, so an admin of a FortiGate config is a review comment here, and the job has a warning for each one with a limit, which has to be set when the account is added.

@@ -182,6 +182,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     communities = Communities(default=False)
     # How many SNMPv3 user records are disabled, so not in force.
     users_disabled = 0
+    # The lines of ``/user``, wherever in the file they are.
+    user_lines: list[str] = []
     # The trap hosts and what they are sent: read after the last section.
     trap_hosts = _TrapHosts()
     for section, lines in sections:
@@ -233,7 +235,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif section == "/snmp community":
             users_disabled += _parse_snmp_community(lines, intent, communities)
         elif section == "/user":
-            _parse_user(lines, intent)
+            user_lines.extend(lines)
         elif section == "/ip dhcp-server":
             dhcp.servers.extend(lines)
         elif section == "/ip dhcp-server network":
@@ -261,6 +263,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             f"/snmp community: {users_disabled} SNMPv3 user(s) disabled on "
             "the source, so not in force; not translated"
         )
+    _parse_user(user_lines, intent)
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
     intent.dropped_tier3_sections.extend(dhcp_rows)
     intent.dropped_tier3_sections.extend(left_out_rows(dhcp_left_out, rest="disabled"))
@@ -2499,6 +2502,41 @@ class _DHCPServers:
         return rows
 
 
+def _login_hosts(written: str) -> tuple[list[str], int]:
+    """The networks a user's ``address=`` lets it log in from, and how
+    many of what it names are no network.
+
+    MikroTik gives the property as one address and mask or one IPv6
+    prefix ("Host or network address from which the user is allowed to
+    log in"), and a verbose export prints ``address=""`` for a user
+    nobody set it on.  No list is documented; one between commas is read
+    as each network it names.  A network of length 0 is every address,
+    so no limit.
+    """
+    networks: list[str] = []
+    unread = 0
+    if not written:
+        return networks, unread
+    for part in ticked(written.split(",")):
+        address, _, mask = part.strip().partition("/")
+        try:
+            network = ipaddress.ip_network(
+                f"{address}/{mask}" if mask else address, strict=False,
+            )
+        except ValueError:
+            unread += 1
+            continue
+        if "." in mask and str(network.netmask) != mask:
+            # A mask of host bits (``0.0.0.255``), which
+            # :mod:`ipaddress` takes for the network's own.
+            unread += 1
+        elif not network.prefixlen:
+            return [], 0
+        else:
+            networks.append(str(network))
+    return networks, unread
+
+
 def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
     """Parse ``/user`` section entries into CanonicalLocalUser records.
 
@@ -2513,13 +2551,24 @@ def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
         write  -> 10 (operator, elevated)
         read   -> 1  (operator, read-only)
         any custom group -> 1 (operator; unknown group treated as least-privileged)
+
+    An ``address=`` is the network the user may log in from
+    (:func:`_login_hosts`).  One that is no network is not guessed at: a
+    user with no other is not translated, since without a limit it could
+    log in from anywhere, and a row counts both.
     """
+    unread_hosts = unlimited = 0
     for line in ticked(lines):
         if not line.startswith("add"):
             continue
         kv = _parse_kv(line)
         name = kv.get("name")
         if not name:
+            continue
+        allowed_from, unread = _login_hosts(kv.get("address", ""))
+        unread_hosts += unread
+        if unread and not allowed_from:
+            unlimited += 1
             continue
         group = (kv.get("group") or "").lower()
         privilege = _ROUTEROS_GROUP_TO_PRIVILEGE.get(group, 1)
@@ -2532,7 +2581,16 @@ def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
             # The group the user is in, as written: RouterOS's own
             # name for the account's rights (netcanon/migration/_roles.py).
             role=kv.get("group") or "",
+            allowed_from=allowed_from,
         ))
+    if unread_hosts:
+        intent.dropped_tier3_sections.append(
+            f"/user: {unread_hosts} networks to log in from (address=) that "
+            f"are no network are not read"
+            + (f"; {unlimited} users with no other are not translated, since "
+               f"without a limit each could log in from any host"
+               if unlimited else "")
+        )
 
 
 _ROUTEROS_GROUP_TO_PRIVILEGE = {

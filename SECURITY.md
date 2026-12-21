@@ -1244,13 +1244,15 @@ of an account whose group it refuses is not established.  Guarded by
 
 Nor is a limit on where an account may log in from lost in silence.  A
 FortiOS administrator's trusted hosts (`trusthost<N>`,
-`ip6-trusthost<N>`) were read by nothing, so the account was open to
-any host in a job that said nothing of it.  The tree holds them
-(`CanonicalLocalUser.allowed_from`), a FortiGate is given them back,
-and on every other target the job names each such account and says how
-many networks the source gives it, never which.  An entry that is no
-network is not guessed at: an administrator with no other is not
-translated.  Guarded by
+`ip6-trusthost<N>`) and a RouterOS user's `address=` were read by
+nothing, so the account was open to any host in a job that said nothing
+of it.  The tree holds them (`CanonicalLocalUser.allowed_from`), a
+FortiGate is given all of them and RouterOS a list of one (an account
+with more is left out there, never given a wider limit), and the job
+names each account whose limit is not in the output -- one left out
+under a review line too -- and says how many networks the source gives
+it, never which.  An entry that is no network is not guessed at: an
+account with no other is not translated.  Guarded by
 `tests/unit/migration/test_from_where_an_account_may_log_in.py`.
 
 Nor is a secret written as a password unless the policy knows its
@@ -1395,7 +1397,7 @@ on the canonical model:
 | Public / global IPv6 | RFC 3849 docs range (`2001:db8::`) — ULA / link-local / loopback / multicast / docs preserved |
 | Hashed passwords | Format-preserving fakes of the same kind (Junos `$9$`, FortiGate `ENC`, every crypt(3) `$id$`, bcrypt `$2y$`, AOS-CX `AQB` ciphertext, Cisco type-7 hex, Aruba SHA-1).  A parser's tag (`arista:sha512:`, `junos:`, `aoss_encrypted:`, `5 `) is kept and only the payload is faked, so a stored hash is never faked as a password as typed; text before a colon that no parser writes is faked with the rest |
 | The user group whose servers check an account's login (a FortiOS `remote-group`) | `usergroupN` |
-| A public network an account may log in from (a FortiOS `trusthost<N>`) | the documentation ranges, its prefix length kept |
+| A public network an account may log in from (a FortiOS `trusthost<N>`, a RouterOS user's `address=`) | the documentation ranges, its prefix length kept |
 | SNMP communities, and the community a trap host is sent (the device's community's placeholder where it is one) | `public_redacted_N` |
 | SNMP contact / location (operator PII) | `<contact redacted>` / `<location redacted>` |
 | SNMPv3 user names (USM securityName), and the user a trap host is sent SNMPv3 notifications as (that user's placeholder) | `snmpv3userN` |

@@ -53,7 +53,7 @@ import re
 from typing import Any
 
 from ..._bonds import bond_word
-from ..._logins import format_remote_login_comment
+from ..._logins import format_login_hosts_comment, format_remote_login_comment
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
@@ -77,7 +77,7 @@ from ..._usm_keys import (
     user_usm_kind,
 )
 from ..._vlan_labels import vlan_labels
-from ...canonical.intent import CanonicalIntent
+from ...canonical.intent import CanonicalIntent, CanonicalLocalUser
 from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
@@ -167,6 +167,32 @@ def _routeros_group_for_privilege(level: int) -> str:
     if level >= _PRIVILEGE_WRITE_THRESHOLD:
         return "write"
     return "read"
+
+
+def _login_host(user: CanonicalLocalUser) -> list[str]:
+    """``address=<network>`` for the one network *user* may log in from;
+    empty for a user with no limit.
+
+    The network is written without host bits, which RouterOS refuses
+    under a network's mask.  A user of several networks is not written
+    (``CodecBase.login_hosts_held``).
+
+    Raises:
+        RenderError: Where the entry is no network.  The user written
+            without it could log in from hosts it could not.
+    """
+    if not user.allowed_from:
+        return []
+    (written,) = user.allowed_from
+    try:
+        network = ipaddress.ip_network(written, strict=False)
+    except ValueError as exc:
+        raise RenderError(
+            "mikrotik_routeros: a local user's allowed_from holds an entry "
+            "that is no network",
+            yang_path="/local-users/user/allowed-from",
+        ) from exc
+    return [f"address={network}"]
 
 
 # ---------------------------------------------------------------------------
@@ -1369,7 +1395,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # "If not specified, it is left blank" (RouterOS ``/user``
             # reference), so a ``group=full`` user with an EMPTY
             # password.  Refusing a secret drops the whole account.
-            parts = ["add", f"group={group}", f"name={_quote_if_needed(user.name)}"]
+            parts = [f"group={group}", f"name={_quote_if_needed(user.name)}"]
             if user.hashed_password and is_migratable(
                 user.hashed_password, "mikrotik_routeros",
             ):
@@ -1396,7 +1422,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     )
                 )
                 continue
-            lines.append(" ".join(parts))
+            if len(user.allowed_from) > 1:
+                # MikroTik documents one network for a user.  One of
+                # several, or a wider one that holds them all, is not the
+                # source's limit, and none is no limit.
+                lines.append(format_login_hosts_comment(
+                    user, 1, "hash", "RouterOS",
+                ))
+                continue
+            lines.append(" ".join(["add", *_login_host(user), *parts]))
         lines.append("")
 
     # ----- /ip dns (RouterOS has no /system dns) -----

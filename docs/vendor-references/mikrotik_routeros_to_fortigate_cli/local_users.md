@@ -26,7 +26,7 @@ Notable RouterOS specifics:
 - Built-in groups: `full` (all permissions), `write` (most read+write but not user-management), `read` (read-only).
 - Custom groups can be defined on `/user group / add name=... policy=read,write,reboot,...`.
 - **RouterOS does not surface its hashed password material in `/export`** — passwords are stored on the box but the `/export` output never includes them.  The MikroTik codec therefore parses no `hashed_password` value for any user; canonical `hashed_password` is always empty for RouterOS sources.
-- Per-user IP-restriction is `address=<CIDR>` on the `/user` record.
+- Per-user IP-restriction is `address=<CIDR>` on the `/user` record, one network.
 
 ## FortiGate FortiOS CLI
 
@@ -50,7 +50,7 @@ end
 
 FortiOS uses named admin profiles (`super_admin`, `prof_admin`, `super_admin_readonly`, `no_access`, custom) and `ENC <opaque-base64>` password format.  Plaintext input is accepted but re-encrypted on storage.
 
-`set trusthost1 NETWORK MASK` (and trusthost2..10) restricts admin login by source-IP subnet — FortiGate-specific.
+`set trusthost1 NETWORK MASK` (and trusthost2..10) restricts admin login by source-IP subnet.
 
 ## Cross-vendor mapping (RouterOS → FortiGate)
 
@@ -67,4 +67,4 @@ CanonicalLocalUser.role: str
 - **privilege_level** — `lossy`.  RouterOS group names map to canonical privilege via the convention `full -> 15`, `write -> 7`, `read -> 1`.  FortiOS render then maps privilege >= 15 to `set accprofile "super_admin"` and lower to `set accprofile "prof_admin"`, which collapses the RouterOS `write` and `read` distinction.
 - **hashed_password** — `lossy`.  RouterOS `/export` does NOT include hashed password material — the MikroTik codec parses no password for any user, so canonical `hashed_password` is empty.  FortiOS render therefore emits no `set password ENC ...` line for migrated users; the FortiGate target will reject the admin account at first login.  Operators MUST set passwords interactively on the FortiGate target after migration.
 - **role** — `lossy`.  RouterOS `group=` populates canonical `role` (`full` / `write` / `read` / custom-name).  FortiOS render maps the role string to the closest accprofile (`full -> super_admin`, `write -> prof_admin`, `read -> prof_admin` with note).  Custom RouterOS group names lose their permission semantics on the FortiGate side without operator-curated `config system accprofile` re-creation.
-- **per-user IP restriction** — RouterOS `address=<CIDR>` and FortiOS `set trusthost1 NETWORK MASK` are conceptually similar.  The FortiOS side is read and written (`CanonicalLocalUser.allowed_from`); the RouterOS parser does not read `address=`, so the restriction is lost.
+- **per-user IP restriction** — RouterOS `address=<CIDR>` and FortiOS `set trusthost1 NETWORK MASK` are conceptually similar.  Both are read into `CanonicalLocalUser.allowed_from`, so a RouterOS user's network is written as the admin's `trusthost1` (`ip6-trusthost1` for an IPv6 prefix).  A user of an export, which holds no password, is a review comment here, and the job has a warning that says its limit has to be set when it is added.

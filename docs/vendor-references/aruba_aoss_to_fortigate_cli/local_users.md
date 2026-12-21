@@ -80,8 +80,8 @@ with an internal device-keyed cipher.  The format is FortiGate-only
 and is NOT cross-compatible with Aruba SHA-1 / bcrypt.
 
 Trusthost / IP-based access controls (`set trusthost1` ..
-`set trusthost10`) are FortiGate-specific: the FortiOS parser reads
-them into `CanonicalLocalUser.allowed_from`, and no other parser fills it.
+`set trusthost10`) are read into `CanonicalLocalUser.allowed_from`,
+which the AOS-S parser does not fill.
 
 ## Cross-vendor mapping (Aruba -> FortiGate)
 

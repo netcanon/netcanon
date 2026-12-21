@@ -53,12 +53,17 @@ from .._logins import login_hosts_warnings, remote_login_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
-from .._roles import below_admin_warnings
+from .._roles import below_admin, below_admin_warnings
 from .._route_distances import fill_unstated_distances
 from .._routing_instances import one_record_per_name, with_one_record_per_name
 from .._snmp_clients import without_restricted_communities
 from .._stated_twice import each_entry_once_said
-from .._user_secrets import empty_hash_warnings, is_migratable, unmigratable_hash_warnings
+from .._user_secrets import (
+    empty_hash_warnings,
+    holds_no_secret,
+    is_migratable,
+    unmigratable_hash_warnings,
+)
 from .._usm_keys import usm_warning
 from ..limits import census, metered
 
@@ -249,12 +254,16 @@ class CodecBase(ABC):
     #: :meth:`render_warnings` says which of the two is in the output.
     gives_remote_login_lines: ClassVar[bool] = False
 
-    #: Whether :meth:`render` writes from where an account may log in
-    #: (``CanonicalLocalUser.allowed_from``).  Where it does not, the
-    #: account would be let in from anywhere, and the default
-    #: :meth:`render_warnings` says each account it is so for
-    #: (:func:`netcanon.migration._logins.login_hosts_warnings`).
-    writes_login_hosts: ClassVar[bool] = False
+    #: How many networks an account may log in from
+    #: (``CanonicalLocalUser.allowed_from``) :meth:`render` writes;
+    #: ``None`` for no such bound.  A codec that writes some leaves an
+    #: account of more out, under a review line
+    #: (:func:`netcanon.migration._logins.format_login_hosts_comment`).
+    #: One that writes none (0) writes the account without its limit, so
+    #: it is let in from anywhere.  The default :meth:`render_warnings`
+    #: says each account whose limit is not in the output
+    #: (:meth:`keeps_login_hosts`).
+    login_hosts_held: ClassVar[int | None] = 0
 
     #: Whether :meth:`render` writes RADIUS servers, each with its
     #: shared secret where
@@ -691,10 +700,10 @@ class CodecBase(ABC):
             one for each account whose login a remote server checks
             (:func:`netcanon.migration._logins.remote_login_warnings`),
             which none of the next three speaks of again; one for each
-            account that may log in from some hosts only
-            (:func:`netcanon.migration._logins.login_hosts_warnings`),
-            unless :attr:`writes_login_hosts`; one for each local user
-            that holds no password
+            account that may log in from some hosts only and is not in
+            the output with that limit (:meth:`keeps_login_hosts`,
+            :func:`netcanon.migration._logins.login_hosts_warnings`);
+            one for each local user that holds no password
             (:func:`netcanon.migration._user_secrets.empty_hash_warnings`),
             and one for each account a target with no role below an
             administrator leaves out
@@ -717,8 +726,15 @@ class CodecBase(ABC):
                 remote_login_warnings(
                     every, label, lines_given=self.gives_remote_login_lines,
                 )
-                + ([] if self.writes_login_hosts
-                   else login_hosts_warnings(every, label))
+                + login_hosts_warnings(
+                    (
+                        user for user in every
+                        if not self.keeps_login_hosts(
+                            user, getattr(tree, "source_vendor", ""),
+                        )
+                    ),
+                    label, held=self.login_hosts_held,
+                )
                 + empty_hash_warnings(users, label)
                 + unmigratable_hash_warnings(users, label, self.takes_password)
                 + below_admin_warnings(
@@ -732,6 +748,32 @@ class CodecBase(ABC):
                 if self.aggregate_written_for(getattr(lag, "name", ""))
             )
         return warnings
+
+    def keeps_login_hosts(self, user: Any, source_vendor: str) -> bool:
+        """Whether the networks *user* may log in from are in what
+        :meth:`render` writes: the target has room for them
+        (:attr:`login_hosts_held`), and the account is written, or its
+        own lines are, as comments (:attr:`gives_remote_login_lines`).
+
+        An account left out under a review line is one somebody adds on
+        the device by hand, and nothing in that line says the source had
+        a limit.
+
+        Args:
+            user: A local user of the tree.
+            source_vendor: The tree's ``source_vendor``.
+        """
+        if self.login_hosts_held is not None and (
+            len(user.allowed_from) > self.login_hosts_held
+        ):
+            return False
+        if user.remote_login is not None:
+            return self.gives_remote_login_lines
+        return (
+            not holds_no_secret(user.hashed_password)
+            and self.takes_password(user.hashed_password)
+            and not below_admin(user, source_vendor, self.name)
+        )
 
     def takes_password(self, hashed: str) -> bool:
         """Whether :meth:`render` writes a local user's password as the

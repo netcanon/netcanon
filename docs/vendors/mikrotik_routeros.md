@@ -232,6 +232,18 @@ export's hostname and users were in no output.
   under its own device key (FortiOS `ENC ...`) is not written: the
   server is kept without it, under a `# review:` line, a warning says
   so, and the job is `partial`.  Enter the secret on the router.
+- From where a user may log in — `/user` `address=`, one network
+  ("Host or network address from which the user is allowed to log in",
+  MikroTik, User), read and written, without host bits.  An account of
+  another source with several networks (a FortiOS admin's `trusthost`
+  lines) is a `review:` line, since one is all MikroTik documents for a
+  user, and neither one of several nor a wider one is the source's
+  limit: the job names it, says how many there are and is `partial`.
+  Add it on the device with a limit.  A user whose `address=` is no network is not
+  translated, and a row says how many there are.  An `address=` with
+  commas is read as each network it names, though no page documents
+  that form.  ⚠️ Up to 0.8.1 `address=` was read by nothing, and such a
+  user was open to any host on every target
 - Local users — `/user`.  An export prints no passwords, so as a
   source every user of an export is a `review:` line on every target,
   RouterOS included (no target writes an account with no password;

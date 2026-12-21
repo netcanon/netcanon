@@ -503,6 +503,15 @@ def users_allowed_from(at):
                                                      allowed_from=["10.9.9.0/24"])])
 
 
+@_probe("/local-users/user/allowed-from/more-than-one")
+def users_allowed_from_several(at):
+    # An account that may log in from two networks only (FortiOS).
+    digest = next((h for h in _HASHES if is_migratable(h, at.target)), _HASHES[0])
+    return _tree(at, local_users=[CanonicalLocalUser(name="zzheld", privilege_level=15,
+                                                     hashed_password=digest,
+                                                     allowed_from=["10.9.9.0/24", "10.9.7.0/24"])])
+
+
 @_probe("/radius-servers/server/host", "/radius-servers/server/key")
 def radius(at):
     return _tree(at, radius_servers=[CanonicalRADIUSServer(host="10.0.0.1", key="zzradkey1")])

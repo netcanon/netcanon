@@ -37,7 +37,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
-from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
+from ..._logins import ALLOWED_FROM, ALLOWED_FROM_SEVERAL, REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES
@@ -187,7 +187,7 @@ class FortiGateCLICodec(CodecBase):
     writes_radius_servers: ClassVar[bool] = True
 
     gives_remote_login_lines = True
-    writes_login_hosts = True
+    login_hosts_held = None
 
     def writes_snmp_clients_of(self, clients: list[str]) -> bool:
         """See ``CodecBase.writes_snmp_clients_of``: a community record's
@@ -336,7 +336,8 @@ class FortiGateCLICodec(CodecBase):
             "/local-users/user/hashed-password",
             # The networks an admin may log in from: ``trusthost<N>``
             # and ``ip6-trusthost<N>``.
-            "/local-users/user/allowed-from",
+            ALLOWED_FROM,
+            ALLOWED_FROM_SEVERAL,
             # -- Wave B (v0.2.0) -- VRRP groups (FHRP) --
             # Nested ``config vrrp / edit N`` block inside ``config
             # system interface / edit X``.  Parses ``vrip``, ``vrip6``,

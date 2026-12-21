@@ -102,9 +102,9 @@ local_users[].role: str
   `fortios:`) so the loss surfaces in the validation report.  Modern
   EOS defaults to `secret sha512` so this bites every migration.
 - **trusthost / IP-source-restriction** — `unsupported`.  FortiOS
-  `set trusthost1` is FortiGate-specific; no other parser fills
-  the tree's field for it, so on the FortiGate render side it is empty
-  for cross-vendor sources.  Operators wanting to emulate the
+  `set trusthost1` is read into and written from
+  `CanonicalLocalUser.allowed_from`, which the EOS parser does not
+  fill, so no admin of an EOS source has one.  Operators wanting to emulate the
   network-restriction must use a separate firewall policy.
 
 Disposition summary: **good** for username.  **Lossy** for
