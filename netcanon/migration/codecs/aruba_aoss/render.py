@@ -87,6 +87,7 @@ from .._helpers import (
     V3_NO_ACCESS,
     a_mode_not_written,
     client_beside_an_address,
+    link_local_length_reviews,
     mode_not_written_review,
     no_trap_community,
 )
@@ -282,8 +283,8 @@ def _loopback_addresses(iface: Any) -> tuple[list[str], list[str]]:
     (``ip address 10.1.1.1``).  An IPv6 address on a loopback is given
     with no prefix either.  An address the tree holds with a shorter
     prefix is written as the host address it is on the switch, under a
-    review line that says what it was.  A link-local address is
-    written as it was before this was known.
+    review line that says what it was; so is a link-local address of
+    another length than the 64 bits AOS-S gives it.
     """
     lines: list[str] = []
     warnings: list[str] = []
@@ -302,7 +303,14 @@ def _loopback_addresses(iface: Any) -> tuple[list[str], list[str]]:
         lines.append(f"   ip address {addr.ip}")
     for v6 in iface.ipv6_addresses:
         if v6.scope == "link-local":
-            lines.append(f"   ipv6 address {v6.ip}/{v6.prefix_length} link-local")
+            if v6.prefix_length != 64:
+                said = (
+                    f"{v6.ip}/{v6.prefix_length} link-local is written with no "
+                    f"prefix length: an AOS-S loopback address has none"
+                )
+                lines.append(f"   ; review: {said}")
+                warnings.append(f"{iface.name}: {said}")
+            lines.append("   " + _ipv6_address_line(v6))
             continue
         host(v6.ip, v6.prefix_length, 128)
         lines.append(f"   ipv6 address {v6.ip}")
@@ -1275,13 +1283,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         v6_source = svi_iface if svi_iface is not None else id_match
         if v6_source is not None and v6_source.ipv6_addresses:
             absorbed_iface_names.add(v6_source.name)
+            lines.extend(
+                f"   ; review: {said}"
+                for said in link_local_length_reviews("AOS-S", v6_source)
+            )
             for addr in v6_source.ipv6_addresses:
-                suffix = (
-                    " link-local" if addr.scope == "link-local" else ""
-                )
-                lines.append(
-                    f"   ipv6 address {addr.ip}/{addr.prefix_length}{suffix}"
-                )
+                lines.append("   " + _ipv6_address_line(addr))
         # The switch's DHCP server serves on this VLAN: after its
         # addresses, as the switch prints it (:mod:`.dhcp_pools`).
         if index in dhcp.serving:
@@ -1601,14 +1608,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 )
             # GAP-EVPN-3: IPv6 addresses.
             for v6 in iface.ipv6_addresses:
-                if v6.scope == "link-local":
-                    lines.append(
-                        f"   ipv6 address {v6.ip}/{v6.prefix_length} link-local"
-                    )
-                else:
-                    lines.append(
-                        f"   ipv6 address {v6.ip}/{v6.prefix_length}"
-                    )
+                lines.append("   " + _ipv6_address_line(v6))
         # A DHCP client on an interface that is not a VLAN's has no
         # place either: AOS-S takes an address from a DHCP server in a
         # VLAN (``ip address dhcp-bootp``) or in ``oobm``.
@@ -1639,6 +1639,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     lines.extend(dhcp.lines)
 
     return "\n".join(lines) + "\n"
+
+
+def _ipv6_address_line(addr: Any) -> str:
+    """The ``ipv6 address`` line of *addr*.  A link-local address has no
+    prefix length on AOS-S, where it is always 64 (HPE's IPv6 guides).
+    Up to 0.8.1 the length was written ahead of ``link-local``."""
+    if addr.scope == "link-local":
+        return f"ipv6 address {addr.ip} link-local"
+    return f"ipv6 address {addr.ip}/{addr.prefix_length}"
 
 
 def _addresses_as_said(iface: Any) -> list[str]:
@@ -1673,7 +1682,9 @@ def _route_line(route: Any, not_a_vlan: frozenset[str] = frozenset()) -> str:
       distance form).  An interface the route also names is not written:
       AOS-S takes the address alone.
     * the discard (``Null0``) -- ``blackhole``, which discards with "no
-      ICMP error notification" to the sender.  Whether the source
+      ICMP error notification" to the sender.  HPE's 16.11 guide has
+      ``null-route`` in its place; whether 16.11 still takes
+      ``blackhole`` is not established.  Whether the source
       answered such traffic with an ICMP unreachable is not in the tree.
     * a VLAN interface -- ``vlan <id>``: an interface whose name
       encodes the id (:func:`.vlan_interfaces.vlan_id_of_name`), which

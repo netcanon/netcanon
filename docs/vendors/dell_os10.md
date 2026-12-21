@@ -42,7 +42,8 @@ mis-parse it into a plausible-looking wrong answer.
 
 - `hostname`
 - Interfaces — name, description, admin state, MTU, IPv4 + IPv6
-  addresses (CIDR), `ip vrf forwarding` binding
+  addresses (CIDR, a link-local one with `link-local` after it), `ip
+  vrf forwarding` binding
 - L2 switchport — access / trunk mode, access VLAN, trunk allowed-VLAN
   list, trunk **native** VLAN, `channel-group` membership
 - VLANs — ID, name, tagged / untagged port lists
@@ -141,7 +142,8 @@ translatable with caveats:
   device always is), is a `review:` line, and the job is
   `partial`.
   A v3 user whose group reads, writes or is sent a view that is not
-  every object (a view defined only by `iso` or `1`, included) or a
+  every object (a view defined only by `iso` or `1`, or by `1.0`,
+  `1.1`, `1.2` and `1.3` together, included) or a
   view the config does not define, or whose own line names an ACL
   (`access <acl>`, which up to 0.8.1 was dropped), is left out with
   every host sent notifications as it, and a row counts them and names
@@ -154,9 +156,13 @@ translatable with caveats:
   What a kept user's group grants it -- read access to every object,
   or read and write access to it, from the entry of the group the user
   meets -- is held, and an output declares the group with it
-  (`snmp-server view all-objects iso included`, `snmp-server group <g>
-  3 <level> read all-objects`, with `write all-objects` where it
-  writes).  A user that meets no entry of its group (a group the
+  (`snmp-server view all-objects 1.0 included` and the same for `1.1`,
+  `1.2` and `1.3`, which are together all there is under `iso`;
+  `snmp-server group <g> 3 <level> read all-objects`, with `write
+  all-objects` where it writes).  Dell's guide has a view's subtree as
+  a number in dotted form (`snmp-server view readview 1.3.6.5
+  excluded`) and shows no name there, so the view is not written as
+  `iso`.  A user that meets no entry of its group (a group the
   config does not declare, or no entry at the user's level or a weaker
   one) reads nothing (RFC 3415), and the tree says so: an output that
   has groups writes it into its group and declares no entry it meets,

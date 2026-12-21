@@ -687,15 +687,15 @@ class CiscoNXOSCodec(CodecBase):
             LossyPath(
                 path="/vxlan-vnis/vni",
                 reason=(
-                    "NX-OS `interface nve1 / member vni N` per-VNI "
-                    "sub-flags (`suppress-arp`, `ingress-replication "
-                    "protocol bgp`) do not round-trip — the codec emits "
-                    "the modern BGP-EVPN head-end-replication shape on "
-                    "every render (constant `host-reachability protocol "
-                    "bgp`).  Source configs using legacy flood-and-learn "
-                    "or alternate ingress-replication protocols normalise "
-                    "to the default.  The VLAN↔VNI binding itself "
-                    "round-trips via `vlan N / vn-segment`."
+                    "NX-OS `interface nve1 / member vni N` keeps how a VNI "
+                    "replicates broadcast (a multicast group, a list of "
+                    "peers, or `ingress-replication protocol bgp` where the "
+                    "source has it replicate so) but not its `suppress-arp` "
+                    "flag, and the output is BGP-EVPN on every render "
+                    "(constant `host-reachability protocol bgp`), so a "
+                    "source of legacy flood-and-learn is normalised to it.  "
+                    "The VLAN↔VNI binding itself round-trips via `vlan N / "
+                    "vn-segment`."
                 ),
                 severity="warn",
             ),

@@ -314,9 +314,19 @@ _IPV4_RE = re.compile(
     r"(?:\s+(secondary))?",
     re.IGNORECASE,
 )
-#: ``ipv6 address 2001:db8::1/64 [link-local]`` — CIDR form.
+#: ``ipv6 address 2001:db8::1/64`` — CIDR form, and the ``link-local``
+#: after it that an output of an earlier release can have.
 _IPV6_RE = re.compile(
     r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
+    re.IGNORECASE,
+)
+#: ``ipv6 address fe80::1 link-local``: the link-local address of an
+#: interface, which IOS XR states with no prefix length (Cisco's ASR 9000
+#: command reference, which has a ``route-tag`` after it).  Up to 0.8.1
+#: the line was not read.
+_IPV6_LINK_LOCAL_RE = re.compile(
+    r"^[^\S\n]+ipv6[^\S\n]+address[^\S\n]+([0-9A-Fa-f]+:[0-9A-Fa-f:.]*)"
+    r"[^\S\n]+link-local(?:[^\S\n]|$)",
     re.IGNORECASE,
 )
 #: ``vrf <name>`` inside an interface stanza → per-interface VRF
@@ -1512,6 +1522,12 @@ def _parse_interfaces(
                 })
             except ParseError:
                 pass
+            return
+        own = _IPV6_LINK_LOCAL_RE.match(line)
+        if own:
+            current["ipv6"].append({
+                "ip": own.group(1), "prefix_length": 64, "scope": "link-local",
+            })
             return
         v6m = _IPV6_RE.match(line)
         if v6m:

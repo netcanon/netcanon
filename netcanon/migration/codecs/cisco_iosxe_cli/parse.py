@@ -248,6 +248,8 @@ _TUNNEL_END_RE = re.compile(
 #   * VRRPv3 (``fhrp version vrrp v3``): a ``vrrp <VRID> address-family
 #     {ipv4|ipv6}`` block with the group's statements indented under
 #     it, to ``exit-vrrp`` (:func:`_vrrp_af_body`).
+# ``vrrp <VRID> ipv6 <address>`` is read, and no Cisco page found has
+# it: this codec wrote it up to 0.8.1.
 # See docs/v0.2.0-planning/01-vrrp-canonical/02-per-vendor-grammar.md
 # § "Cisco IOS-XE" for the full grammar reference.
 _VRRP_IP_RE = re.compile(
@@ -1611,10 +1613,16 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
 
     Returns ``(l2_records, l3vni_by_vrf)``:
 
-    * ``l2_records`` — one :class:`CanonicalVxlan` per L2 VLAN↔VNI binding.
+    * ``l2_records`` — one :class:`CanonicalVxlan` per VLAN↔VNI binding.
       The ``vlan_id → vni`` mapping comes from ``vlan configuration <N> /
       member [evpn-instance <M>] vni <V>``; the VTEP ``source-interface``
-      and per-VNI ``mcast-group`` come from ``interface nve1``.
+      and per-VNI ``mcast-group`` come from ``interface nve1``.  The VLAN
+      an L3 VNI is on (``member vni <V>`` with no EVPN instance) is one of
+      them, as it is of an NX-OS source: left out up to 0.8.1, it was in
+      no output, and Cisco has the VNI of ``member vni <V> vrf <name>``
+      match the one of that VLAN.  So is a binding whose VNI the VTEP has
+      no line for, marked as one whose way to replicate broadcast is not
+      stated (``_replication_unknown``).
     * ``l3vni_by_vrf`` — ``{vrf_name: l3vni}`` from the ``interface nve1``
       ``member vni <V> vrf <name>`` lines (the L3VNI→VRF binding, wired onto
       :attr:`CanonicalRoutingInstance.l3_vni` by the caller).
@@ -1641,7 +1649,7 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
 
     # Pass 2: ``interface nve1`` — VTEP source, L2 mcast, L3VNI→VRF.
     source_iface = ""
-    l2_vnis: list[int] = []
+    vnis: dict[int, None] = {}
     mcast_by_vni: dict[int, str] = {}
     l3vni_by_vrf: dict[str, int] = {}
     in_nve = False
@@ -1662,23 +1670,25 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
         vm = _NVE_MEMBER_VNI_RE.match(line)
         if vm:
             vni = int(vm.group(1))
+            vnis[vni] = None
             if vm.group(3):  # ``member vni N vrf <name>`` → L3VNI binding
                 l3vni_by_vrf[vm.group(3)] = vni
-            else:            # L2 member (bare or inline ``mcast-group``)
-                l2_vnis.append(vni)
-                if vm.group(2):
-                    mcast_by_vni[vni] = vm.group(2)
+            elif vm.group(2):  # an L2 member's group
+                mcast_by_vni[vni] = vm.group(2)
 
-    records = [
-        CanonicalVxlan(
+    records = []
+    for vni in ticked([*vnis, *(vni for vni in vlan_by_vni if vni not in vnis)]):
+        if vni not in vlan_by_vni:
+            continue
+        record = CanonicalVxlan(
             vlan_id=vlan_by_vni[vni],
             vni=vni,
             source_interface=source_iface,
             mcast_group=mcast_by_vni.get(vni, ""),
         )
-        for vni in ticked(l2_vnis)
-        if vni in vlan_by_vni
-    ]
+        if vni not in vnis:
+            record._replication_unknown = "not stated"
+        records.append(record)
     return records, l3vni_by_vrf
 
 
@@ -2378,8 +2388,9 @@ def _vrrp_af_body(line: str, current: dict[str, Any]) -> bool:
     advertise <ms>`` (milliseconds in this mode: Cisco's TAC example
     reads ``timers advertise 1000`` back as "Advertisement interval
     is 1000 msec"; the tree holds whole seconds), ``track <object>
-    [decrement <n>]`` as the classic form's, ``vrrpv2`` (the classic
-    form a renderer writes is version 2), and ``shutdown``: a group
+    [decrement <n>]`` as the classic form's, ``vrrpv2`` (which asks for
+    version 2 beside version 3; the tree holds no version), and
+    ``shutdown``: a group
     shut in a family backs up none of that family's addresses, and is
     left out and said where it is shut in every family it has.  A
     preempt delay, a prefix length, an interval that is not whole

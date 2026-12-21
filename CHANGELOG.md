@@ -1231,6 +1231,92 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A link-local IPv6 address is written in the form each platform has
+  for it.**  NX-OS states one in a line of its own (`ipv6 link-local
+  fe80::1`), IOS XR and AOS-S with the word `link-local` and no prefix
+  length, AOS-CX with the word ahead of the address (`ipv6 address
+  link-local fe80::1/64`), OS10 with the length and then the word.  Up
+  to 0.8.1 NX-OS, IOS XR, AOS-CX and OS10 were written `ipv6 address
+  fe80::1/64`, the form of a global address, and AOS-S the word after a
+  length, in jobs that said nothing of it; and the NX-OS, IOS XR,
+  AOS-CX and AOS-S parsers did not read their own platform's line, so
+  the address of such a config was in no output.  Each is now written
+  and read in its own form.  The three that take no length say so in a
+  `review:` line where the source gives another than 64 bits, and the
+  job is `partial`.
+  ⚠️ Translate again a config onto one of the five that sets a
+  link-local address on an interface.
+- **An AOS-S route that discards is read under its later name.**  HPE's
+  guide for AOS-S 16.11 prints `ip route <net> null-route` where the one
+  for 16.10 prints `blackhole`.  The line was listed as a route the
+  parser does not read, and the route was in no output.  Both names are
+  read as the route that discards, in IPv4 and IPv6, with the route's
+  distance.  As a target the word written is still `blackhole`: whether
+  16.11 takes it is not established.
+- **Arista is written an IPv6 address the network gives in Arista's
+  words.**  Arista's manual has `ipv6 address auto-config` for an
+  address made from router advertisements, and no DHCPv6 client.  Up to
+  0.8.1 the two were written as IOS-XE has them, `ipv6 address
+  autoconfig` and `ipv6 address dhcp`, in a job that said nothing of
+  it, and an EOS config's own `auto-config` was not read.  The first is
+  now written and read as Arista spells it.  An interface that asks a
+  DHCPv6 server on the source is a `! review:` line onto EOS, and the
+  job is `partial`: the interface has no IPv6 address until you give it
+  one.  An EOS config that states `ipv6 address dhcp` still has the line
+  onto EOS.
+  ⚠️ Translate again a config onto EOS that has an interface with an
+  IPv6 address by DHCPv6 or router advertisement.
+- **Junos is written no description for a VRRP group.**  Juniper's
+  syntax of a `vrrp-group` has none: not on the statement's own page
+  and not on the pages for configuring one.  Up to 0.8.1 the
+  description of an Arista or IOS-XE group was written there as
+  `vrrp-group 10 description "..."`, in a job that said nothing of it.
+  The group is now written without it, and the matrix declares
+  `/interfaces/interface/vrrp-groups/group/description` lossy for
+  Junos, so that the job says so.  The parser still reads the line.
+- **IOS-XE is written an IPv6 VRRP group in the form Cisco documents.**
+  An IPv6 virtual address was written `vrrp <id> ipv6 <address>`, a line
+  no Cisco page found has, in a job that said nothing of it.  IOS-XE has
+  IPv6 VRRP in version 3 alone: `fhrp version vrrp v3` for the device,
+  and a `vrrp <id> address-family ipv6` block whose primary address is
+  link-local.  A group whose source states a link-local virtual address
+  is written so, with each other address the interface has a subnet for;
+  every other VRRP group of that output is a block of version 3 as well,
+  since the version is the device's, and a `! review:` line says that
+  the other routers of an IPv4 group have to run it too.  What the form
+  cannot state is a `! review:` line and a `partial` job: the addresses
+  of a group with no link-local one, a second link-local one, an address
+  in no subnet of the interface, a key, an interval past 40 seconds.  An
+  output whose VRRP groups have IPv4 addresses alone is as it was.
+  ⚠️ Translate again a config onto IOS-XE that has a VRRP group with an
+  IPv6 virtual address.
+- **A VXLAN VNI says how it replicates broadcast on NX-OS and IOS-XE.**
+  A VNI with neither a multicast group nor a list of peers is one BGP
+  EVPN replicates, and both platforms have a statement for that on the
+  VNI: `ingress-replication protocol bgp` on NX-OS, `member vni <n>
+  ingress-replication` on IOS-XE.  Both outputs had a bare `member vni
+  <n>`.  In Cisco's words the NX-OS statement is what enables BGP
+  replication for the VNI, so the bare line did not ask for it; Cisco's
+  syntax for IOS-XE has no bare form.  An NX-OS config lost the line on
+  its way to NX-OS as well.  And the NX-OS parser reads the group a
+  config states once for every VNI (`global mcast-group <group> L2`),
+  and the one a line states for a range of them (`member vni
+  10010-10012`), which were in no output.  Where an NX-OS config does
+  not say how a VNI replicates, NX-OS output does not either, and IOS-XE
+  output, whose syntax asks for one of the two ways, has a `! review:`
+  line and a `partial` job; so has either output for a line in a form
+  the parser does not read (a second group address, a list with commas).
+  ⚠️ Translate again a config onto NX-OS or IOS-XE that has a VXLAN VNI
+  with no multicast group and no list of peers.
+- **A VNI that is a VRF's is no VLAN's member VNI in NX-OS and IOS-XE
+  output.**  An NX-OS or IOS-XE config puts the L3 VNI of a VRF on a
+  VLAN of its own, and says on the VTEP which VRF it is.  Both outputs
+  had a member line for the VLAN as well, two lines for one VNI:
+  `member vni 100777` beside `member vni 100777 associate-vrf`.  The
+  line of the VRF stands alone now, and on IOS-XE the VLAN has Cisco's
+  `member vni <n>`, with no EVPN instance.  The IOS-XE parser had left
+  that VLAN's VNI out, on every target, and any VNI of a VLAN that the
+  VTEP has no line for; it reads both now.
 - **A jumbo size AOS-CX or EOS does not take is written as the largest
   it takes, and said.**  HPE gives AOS-CX 9198 bytes at most, for `mtu`
   and for `ip mtu`; Arista gives EOS 9214.  The usual jumbo size of
@@ -2869,7 +2955,8 @@ timestamp if your timezone matters for an audit.
   it has is not in the tree.  A preempt delay, a prefix length, an
   interval that is not whole seconds, a setting the two families of
   a group state differently, and any other line are said in a row,
-  by keyword.  The renderer writes the classic form as before; the
+  by keyword.  The renderer writes the classic form as before, but
+  for an output with an IPv6 virtual address (its own entry); the
   tree holds no VRRP version, and the `fhrp version vrrp v3` line is
   said in a row as a line not read.  The matrix no longer declares
   `/interfaces/interface/vrrp-groups/group/address-family`.
@@ -3620,9 +3707,14 @@ timestamp if your timezone matters for an audit.
   read view, a role the config defines).  NX-OS's `network-admin` reads and writes,
   `network-operator` reads.  Each target that has groups declares one
   that grants it, with a view of every object of its own
-  (`all-objects`): IOS-XE, EOS and OS10 an `snmp-server view` line and
-  an `snmp-server group` line at the user's level, Junos a `vacm
-  access` entry and an `snmp view`, VyOS a `group` block and a `view`,
+  (`all-objects`): IOS-XE and EOS an `snmp-server view` line of `iso`
+  and an `snmp-server group` line at the user's level, OS10 the same
+  with the view in numbers (`1.0`, `1.1`, `1.2` and `1.3`, a line each,
+  which are together all there is under `iso`: Dell's guide has a
+  view's subtree as an object id in dotted numbers and shows no name
+  there; a parser that reads a view takes the four for every object),
+  Junos a `vacm access` entry and an `snmp view`, VyOS a `group` block
+  and a `view`,
   NX-OS the role (so the source's group name is not kept there, and
   the NX-OS matrix now declares `/snmp/v3-user/group` lossy).  A user
   of no access is written into its group, of which the output declares

@@ -246,8 +246,28 @@ def test_what_the_renderer_writes_the_parser_reads(line: str) -> None:
     assert AOSS.render(AOSS.parse(f"hostname t\n{line}\n")).count(line) == 1
 
 
+#: AOS-S 16.11's word for the discard, and the tree's record of it.
+_IN_16_11 = {
+    "ip route 10.3.0.0/16 null-route": ("10.3.0.0/16", 0),
+    "ip route 10.3.0.0 255.255.0.0 null-route distance 200": ("10.3.0.0/16", 200),
+    "ipv6 route 2001:db8:3::/48 null-route distance 9": ("2001:db8:3::/48", 9),
+}
+
+
+@pytest.mark.parametrize("line", sorted(_IN_16_11))
+def test_the_discard_is_read_under_its_later_name(line: str) -> None:
+    """HPE's 16.11 guide prints ``null-route`` where 16.10's prints
+    ``blackhole``; up to 0.8.1 the first was a route line not read."""
+    tree = AOSS.parse(f"hostname t\n{line}\n")
+    (route,) = tree.static_routes
+    assert (route.destination, route.gateway, route.interface, route.metric) == (
+        _IN_16_11[line][0], "", "Null0", _IN_16_11[line][1])
+    assert tree.dropped_tier3_sections == []
+
+
 @pytest.mark.parametrize("line", [
     "ip route 10.0.0.0/8 reject",
+    "ip route 10.0.0.0/8 null-route logging",
     "ipv6 route 2001:db8::/32 reject",
     "ip route 10.0.0.0/8 10.0.0.1 metric 5",
     "ip route 10.0.0.0/8 vlan 99999",

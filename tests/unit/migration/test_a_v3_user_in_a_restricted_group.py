@@ -119,6 +119,8 @@ class Form(NamedTuple):
 
 _ONLYSYS = (("ONLYSYS", "1.3.6.1.2.1.1", "included"),)
 _ALL = (("ALL", "iso", "included"),)
+#: The root by the four numbers under it, as OS10 is written it.
+_ARCS = tuple(("ALL", f"1.{number}", "included") for number in range(4))
 
 FORMS = {
     # The group reads one subtree (the system group).
@@ -126,6 +128,11 @@ FORMS = {
     # A view of the root, included: every object.
     "every object": Form(_ALL, "read ALL write ALL notify ALL", False),
     "every object, by number": Form((("ALL", "1", "included"),), "read ALL", False),
+    "every object, by the four numbers under the root": Form(_ARCS, "read ALL", False),
+    "three of the four numbers": Form(_ARCS[:3], "read ALL", True),
+    "the four numbers, one of them excluded": Form(
+        (*_ARCS, ("ALL", "1.3", "excluded")), "read ALL", True,
+    ),
     # The internet subtree is not every object: IEEE MIBs (LLDP-MIB,
     # 1.0.8802) are outside it.  The committed OS10 inputs read it.
     "the internet subtree": Form((("NET", "1.3.6.1", "included"),), "read NET", True),

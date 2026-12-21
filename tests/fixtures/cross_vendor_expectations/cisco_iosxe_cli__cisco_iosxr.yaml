@@ -167,11 +167,15 @@ per_field_expectation:
     references: [iosxecli-iosxr-surface]
 
   "interfaces[].ipv6_addresses":
-    disposition: good
-    note: >
-      Preserved on all 3 populated cells.  Thin coverage — 5 interface records
-      corpus-wide carry IPv6 — but every one round-trips byte-identical.  Note
-      the source matrix declares
+    disposition: lossy
+    reason: >
+      A global address arrives as it was.  A link-local one loses its prefix
+      length where that is not 64: IOS XR states it as
+      `ipv6 address <address> link-local` and takes no length.  The one such
+      record (`GigabitEthernet2/0/4.223478` of `ntc_carrier_interfaces`, a
+      /126) is written without it, under a `! review:` line that names the
+      length and holds the job `partial`.  Thin coverage: 5 interface records
+      corpus-wide carry IPv6.  Note the source matrix declares
       `/interfaces/interface/subinterfaces/subinterface/ipv6` unsupported, so
       IPv6 on a sub-interface would be lost on the SOURCE side before this
       pair ever sees it; no committed cell exercises that shape.

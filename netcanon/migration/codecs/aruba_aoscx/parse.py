@@ -215,6 +215,15 @@ _IPV6_CIDR_RE = re.compile(
     r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
     re.IGNORECASE,
 )
+#: ``ipv6 address link-local fe80::1/64``: AOS-CX has the keyword ahead
+#: of the address (HPE's IP Services Guide, 10.07 to 10.16).  With no
+#: address the switch makes one, and there is none to read.  Up to
+#: 0.8.1 the line was not read.
+_IPV6_LINK_LOCAL_RE = re.compile(
+    r"^[^\S\n]+ipv6[^\S\n]+address[^\S\n]+link-local[^\S\n]+"
+    r"([0-9A-Fa-f]+:[0-9A-Fa-f:.]*)/(\d{1,3})[^\S\n]*$",
+    re.IGNORECASE,
+)
 #: ``vrf attach <name>`` inside an interface stanza (AOS-CX form of
 #: NX-OS's ``vrf member`` / IOS-XE's ``vrf forwarding``).
 _VRF_ATTACH_RE = re.compile(r"^\s+vrf\s+attach\s+(\S+)\s*$", re.IGNORECASE)
@@ -1807,6 +1816,24 @@ def _first_what_no_reader_takes(
     return read
 
 
+def _an_ipv6_address(line: str) -> dict | None:
+    """The IPv6 address *line* states (:data:`_IPV6_LINK_LOCAL_RE`,
+    :data:`_IPV6_CIDR_RE`).  An address of ``fe80::/10`` is link-local
+    with or without the word."""
+    own = _IPV6_LINK_LOCAL_RE.match(line)
+    if own:
+        return {"ip": own.group(1), "prefix_length": int(own.group(2)), "scope": "link-local"}
+    m = _IPV6_CIDR_RE.match(line)
+    if m is None:
+        return None
+    link_local = m.group(3) or _is_link_local_v6(m.group(1))
+    return {
+        "ip": m.group(1),
+        "prefix_length": int(m.group(2)),
+        "scope": "link-local" if link_local else "global",
+    }
+
+
 def _parse_interfaces(
     raw: str, not_read: dict[str, dict[str, None]] | None = None,
     vrrp: _VrrpRead | None = None,
@@ -1905,23 +1932,9 @@ def _parse_interfaces(
                 pass
             return
 
-        v6m = _IPV6_CIDR_RE.match(line)
-        if v6m:
-            addr = v6m.group(1)
-            keyword_ll = v6m.group(3)
-            try:
-                scope = (
-                    "link-local"
-                    if (keyword_ll or _is_link_local_v6(addr))
-                    else "global"
-                )
-                current["ipv6"].append({
-                    "ip": addr,
-                    "prefix_length": int(v6m.group(2)),
-                    "scope": scope,
-                })
-            except ValueError:
-                pass
+        v6 = _an_ipv6_address(line)
+        if v6 is not None:
+            current["ipv6"].append(v6)
             return
 
         vm = _VRF_ATTACH_RE.match(line)

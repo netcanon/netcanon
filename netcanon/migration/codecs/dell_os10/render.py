@@ -122,6 +122,7 @@ from ..._usm_keys import (
 )
 from ...canonical.intent import CanonicalIntent, CanonicalInterface
 from .._helpers import (
+    EVERY_OBJECT_IN_NUMBERS,
     TRUNK_ALL,
     a_mode_not_written,
     client_beside_an_address,
@@ -579,7 +580,10 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
         users_written.add(user.name)
         written.append(user)
     lines[hosts_at:hosts_at] = [
-        *v3_group_lines(written, "3", beside=snmp.v3_users, default="netadmin"),
+        *v3_group_lines(
+            written, "3", beside=snmp.v3_users, default="netadmin",
+            every_object=EVERY_OBJECT_IN_NUMBERS,
+        ),
         *_trap_host_lines(snmp, users_written),
     ]
     return lines
@@ -995,8 +999,12 @@ def _render_interface(
             ))
         else:
             block.append(" ip address dhcp")
+    # A link-local address is said to be one on OS10 (Dell's User Guide,
+    # "ipv6 address link-local").  Up to 0.8.1 it was written as a global
+    # one.
     for addr in iface.ipv6_addresses:
-        block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}")
+        kind = " link-local" if addr.scope == "link-local" else ""
+        block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}{kind}")
 
     # ── VRRP groups (Phase 3b) ──
     # OS10 runs REAL VRRP, so a group renders as itself rather than being

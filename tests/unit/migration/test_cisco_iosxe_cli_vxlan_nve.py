@@ -48,8 +48,11 @@ def test_real_fixture_harvests_l2_vni_and_intercepts_nve():
     # nve1 is intercepted — no generic CanonicalInterface materialises.
     assert not any(i.name.lower().startswith("nve") for i in intent.interfaces)
 
-    # The one L2 VNI (VLAN 100 -> VNI 100100, multicast flood-and-learn).
-    assert len(intent.vxlan_vnis) == 1
+    # The one L2 VNI (VLAN 100 -> VNI 100100, multicast flood-and-learn),
+    # and the VLAN the L3 VNI is on (`vlan configuration 200`).
+    assert [(v.vlan_id, v.vni, v.mcast_group) for v in intent.vxlan_vnis] == [
+        (100, 100100, "239.0.0.100"), (200, 100200, ""),
+    ]
     vx = intent.vxlan_vnis[0]
     assert vx.vlan_id == 100
     assert vx.vni == 100100
@@ -136,6 +139,27 @@ def test_l2_vni_headend_bare_round_trips_vni_without_mcast():
     assert len(rp.vxlan_vnis) == 1
     assert rp.vxlan_vnis[0].vni == 10020
     assert rp.vxlan_vnis[0].mcast_group == ""
+
+
+def test_each_l2_vni_says_how_it_replicates():
+    """Cisco's ``member vni <n>`` of an L2 VNI has one of two words after
+    the number, ``ingress-replication`` or ``mcast-group <group>``
+    (Cisco, BGP EVPN VXLAN Configuration Guide); an L3 VNI has its VRF."""
+    text = _codec().render(CanonicalIntent(
+        hostname="leaf1",
+        routing_instances=[CanonicalRoutingInstance(name="TENANT_A", l3_vni=50010)],
+        vxlan_vnis=[
+            CanonicalVxlan(
+                vlan_id=10, vni=10010, mcast_group="239.1.1.1", source_interface="Loopback0",
+            ),
+            CanonicalVxlan(vlan_id=20, vni=10020, source_interface="Loopback0"),
+        ],
+    ))
+    assert [line for line in text.splitlines() if line.startswith(" member vni")] == [
+        " member vni 10010 mcast-group 239.1.1.1",
+        " member vni 10020 ingress-replication",
+        " member vni 50010 vrf TENANT_A",
+    ]
 
 
 def test_l3vni_round_trips_onto_routing_instance():

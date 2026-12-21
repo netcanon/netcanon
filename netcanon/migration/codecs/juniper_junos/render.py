@@ -1636,11 +1636,6 @@ def _emit_vrrp_groups_for_address(
             f"{prefix} vrrp-group {group.group_id}", group.authentication,
             f"interfaces {parent} unit {unit_num}, vrrp-group {group.group_id}",
         ))
-        if group.description:
-            out.append(
-                f"{prefix} vrrp-group {group.group_id} "
-                f"description {_quote_always(group.description)}"
-            )
 
 
 #: The ``authentication-type`` of each scheme of a typed key, and the
@@ -1847,10 +1842,6 @@ def _emit_vrrp6_groups_for_address(
                 f"IPv4 groups only",
                 where,
             ))
-        if group.description:
-            out.append(
-                f"{prefix} {gid} description {_quote_always(group.description)}"
-            )
 
 
 def _say_vrrp6_unplaced(

@@ -318,7 +318,13 @@ translatable with caveats:
   account is a review line on every target
 - VXLAN (`cisco_iosxe_cli`) -- VLAN↔VNI bindings (`vlan configuration
   <id>` / `member evpn-instance 1 vni <vni>`) and the `interface nve1`
-  VTEP.  As a target, a VTEP whose source no record states (a VyOS
+  VTEP.  A VNI with no multicast group is written `member vni <vni>
+  ingress-replication`, Cisco's form for the other way to replicate its
+  broadcast (a bare `member vni <vni>` up to 0.8.1); where an NX-OS
+  source does not say how a VNI replicates, a review line stands there.
+  A VNI that is a VRF's is `member vni <vni> vrf <name>` alone, and the
+  VLAN it is on has `member vni <vni>` with no EVPN instance.  As a
+  target, a VTEP whose source no record states (a VyOS
   one that states none, one whose loopback the map dropped, an
   overlay of L3 VNIs only) is written with a review line where
   `source-interface` would go.  ⚠️ Up to 0.7.7 it was written
@@ -414,9 +420,10 @@ interface GigabitEthernet0/2
 !
 ```
 
-Sub-commands handled: `vrrp N ip X` / `vrrp N ipv6 X` (VRRPv3),
-`priority`, `preempt` (+ `no` form), `description`, `timers advertise
-<S>`, `authentication [text] <key>` (→ `plain:<key>`),
+Sub-commands handled: `vrrp N ip X` (and `vrrp N ipv6 X`, which no
+Cisco page found has and the codec wrote up to 0.8.1), `priority`,
+`preempt` (+ `no` form), `description`, `timers advertise <S>`,
+`authentication [text] <key>` (→ `plain:<key>`),
 `authentication md5 key-string [0] <key>` (→ `md5:<key>`), `track <obj>
 decrement <D>`.  A key chain, a key the device printed encrypted
 (`key-string 7`) and a key's `timeout` are said in a row, never with a
@@ -492,9 +499,29 @@ has is not in the tree.  A preempt delay, an interval that is not
 whole seconds and any other line are said in a row, by keyword and
 never by value.  A block typed with `exit` in place of `exit-vrrp`
 is read the same, and a line that begins `!` in it is a comment.
-The renderer writes the classic form.  The tree holds no VRRP
-version: the `fhrp version vrrp v3` line is said in a row as a line
-not read.  ⚠️ Up to 0.8.1 the header was read and the block was not:
+The tree holds no VRRP version: the `fhrp version vrrp v3` line is
+said in a row as a line not read, whether or not the output has one.
+
+The renderer writes this form where a VRRP group has an IPv6 virtual
+address, and the classic form in every other output.  IOS-XE has IPv6
+VRRP in version 3 alone, and the version is the device's
+([Cisco: "VRRPv3 Protocol
+Support"](https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ntw-servs/b-network-services/m_fhrp-vrrpv3-xe.html)),
+so every VRRP group of such an output is a block under `fhrp version
+vrrp v3`; where the source is another platform a `! review:` line says
+that the other routers of each IPv4 group have to run version 3 too.
+A group of both families is two blocks with the same statements.
+"VRRPv3 for IPv6 requires a primary virtual link-local IPv6 address to
+allow the group to operate", so the link-local address is the
+`primary` one, and each other address follows it with the prefix
+length of the interface's IPv6 address whose subnet holds it.  What
+cannot be written so is a `! review:` line, and the job is `partial`:
+the addresses of a group whose source states no link-local one (none is
+made up: add the one your routers share), a second link-local address,
+an address in no subnet of the interface, a key (version 3 has no
+authentication) and an interval past 40 seconds.  ⚠️ Up to 0.8.1 an IPv6 virtual
+address was written `vrrp <id> ipv6 <address>`, a line no Cisco page
+found has, in a job that said nothing of it.  ⚠️ Up to 0.8.1 the header was read and the block was not:
 each group came out with no address, and the block's `description`
 and `shutdown` were read as the interface's -- its description
 replaced and the interface down on every target -- in a job that
@@ -545,14 +572,10 @@ interface Vlan100
 
 ### Known limitations
 
-- **Modern address-family VRRP form is lossy.**  IOS-XE 17.12+ adds
-  the nested `vrrp N address-family ipv4` block with indented
-  `address` / `priority` / `preempt` sub-commands.  The parser
-  detects the surface (so the lossiness is visible) but does NOT
-  deep-populate the nested attributes; render always emits the
-  classic single-line per-attribute form.  A config that uses ONLY
-  the modern AF form round-trips as an empty group shell —
-  intentional and operator-visible.
+- **The VRRP version of a config is not held.**  A config whose groups
+  are blocks of version 3 with IPv4 addresses alone is written in the
+  classic form, which is version 2 (above): the other routers of the
+  group have to run the same version.
 - **A tracking decrement reaches four targets.**  `vrrp N track 100
   decrement 20` is held as the decrement of the interface the object
   tracks (`track_decrements`), and written by the IOS-XE CLI, Junos

@@ -419,10 +419,10 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on all 4 populated cells.  NX-OS declares `/vxlan-vnis/vni`
-      lossy for per-VNI sub-flags below canonical granularity
-      (`suppress-arp`, `ingress-replication protocol bgp`; the render emits
-      the modern BGP-EVPN head-end form), but the VNI value itself does not
-      drift on this corpus.
+      lossy for a per-VNI flag below canonical granularity (`suppress-arp`;
+      a VNI with no group and no peer list is written `ingress-replication
+      protocol bgp`), but the VNI value itself does not drift on this
+      corpus.
     references: [eos-nxos-surface]
 
   "vxlan_vnis[].vlan_id":

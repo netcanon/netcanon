@@ -1404,7 +1404,7 @@ BEFORE: dict[str, str] = {
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
     "real/cisco_iosxe/batfish_cisco_snmp.txt": "dd01dda83c02",
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "a815181890bd",
-    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "2ec5c1582fdb",
+    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "bb8fdbca3777",
     # The IOSv capture whose every line is at column 0 was here: the
     # IOS-XE CLI parser refuses it, and it is kept under ``refused/``
     # (``test_a_flat_text_is_refused.py``).
@@ -1624,6 +1624,24 @@ def test_the_kitchen_sink_moved_by_its_gateway_alone() -> None:
     before = tree.model_dump(mode="json", exclude_defaults=True)
     digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
     assert digest == KITCHEN_SINK_BEFORE_ITS_GATEWAY
+
+
+#: The Catalyst leaf's pin before the VLAN of its L3 VNI was read.
+LEAF_BEFORE_ITS_L3_VNI = "2ec5c1582fdb"
+
+
+def test_the_leaf_moved_by_the_vlan_of_its_l3_vni_alone() -> None:
+    """``vlan configuration 200`` / ``member vni 100200`` is the VLAN the
+    L3 VNI of VRF ``cml_demo`` is on, and was in no record.  With that
+    record taken out the tree is the one pinned before."""
+    path = "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt"
+    tree = _parse("cisco_iosxe_cli", _read(path))
+    (record,) = [v for v in tree.vxlan_vnis if v.vni == 100200]
+    assert record.vlan_id == 200
+    tree.vxlan_vnis.remove(record)
+    before = tree.model_dump(mode="json", exclude_defaults=True)
+    digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    assert digest == LEAF_BEFORE_ITS_L3_VNI
 
 
 def _check_which_hold_a_banner() -> None:

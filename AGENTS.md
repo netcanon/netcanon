@@ -1734,6 +1734,30 @@ tests use these exclusively — never CSS classes or element structure.  See
   `tests/unit/migration/test_a_bond_needs_of_its_peer.py`, which reads
   each output with a reader of the target's grammar typed from the
   vendors' pages.
+- **Never** write a line in the form another vendor has for it, and
+  never take our own parser's word that a form is the platform's.  The
+  IOS-XE renderer wrote `vrrp <g> ipv6 <address>`, the Arista one
+  `ipv6 address autoconfig` and `ipv6 address dhcp`, the Junos one a
+  `description` under a `vrrp-group`, and five wrote a link-local
+  address in the form of a global one or with a prefix length the
+  platform takes none of: none is in the vendor's syntax, each was
+  read back by the codec's own parser, and the jobs said nothing.
+  Before a renderer writes a line, find its form in a
+  committed config of that platform or in the vendor's documentation;
+  where the vendor has no line for the value, declare the path lossy
+  and hold the job with a `review:` line, and where the search shows
+  neither, say so.  Guarded by
+  `tests/unit/migration/test_a_line_form_is_the_vendors.py`, which
+  reduces every line the text codecs write for the trees of
+  `test_a_supported_path_is_written.py` to its form, and fails for one
+  that no committed config of the platform's own has and no table: the
+  documented forms, each under its page, and the forms looked for and
+  not found, each with what was looked for.  A config this project
+  wrote vouches for nothing there: it has the forms the project thought
+  right, and the lines that stand in it alone are a third table, of
+  forms nobody has looked up, which may only get shorter.  The test
+  reads forms, not values, and the pages were read as search results
+  quote them.
 - **Never** put a word of the config where a port name goes, and never
   make an interface record for a name the config configures nothing
   under.  A parser that takes the first word after a keyword for a

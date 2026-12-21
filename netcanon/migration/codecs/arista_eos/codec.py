@@ -97,6 +97,14 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "line says so.",
         ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
     ),
+    (
+        "Arista's `ipv6 address` takes an address, a prefix or "
+        "`auto-config`: an interface that makes its address from router "
+        "advertisements is written so.  One that takes it from a DHCPv6 "
+        "server is not, under a `! review:` line that holds the job, "
+        "unless an EOS config stated `ipv6 address dhcp`.",
+        ("/interfaces/interface/dhcp-client-v6",),
+    ),
 )
 
 
@@ -172,7 +180,7 @@ class AristaEOSCodec(CodecBase):
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
             "/interfaces/interface/dhcp-client",             # `ip address dhcp`
-            "/interfaces/interface/dhcp-client-v6",          # IPv6 DHCPv6 / SLAAC
+            # /interfaces/interface/dhcp-client-v6: written only in some cases, see _DROPPED.
             "/interfaces/interface/tunnel-type",             # GRE / IPIP / IPSEC / VXLAN discriminator
             # A tunnel's ends: `tunnel source [interface] X`,
             # `tunnel destination X` (a host name is a review line).

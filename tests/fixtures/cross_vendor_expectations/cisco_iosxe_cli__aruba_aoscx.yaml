@@ -532,12 +532,18 @@ per_field_expectation:
   # -- Fabric ---------------------------------------------------------------
 
   "vxlan_vnis[].vni":
-    disposition: good
-    note: >
-      Preserved on the single cell that populates VXLAN
-      (`ciscolive_brkops1104_evpn_leaf_iosxe1715.txt`, VNI 100100).  One cell
-      is a thin sample and it is stated as such, but it is an observed
-      round-trip, not a declaration.
+    disposition: lossy
+    reason: >
+      An IOS-XE L3 VNI is the VNI of a VLAN of its own (`vlan configuration
+      200` / `member vni 100200`) that the VTEP gives to a VRF (`member vni
+      100200 vrf cml_demo`); an AOS-CX VNI is a VLAN's or a VRF's (HPE,
+      AOS-CX 10.06 VXLAN EVPN Guide), and an L3 VNI takes no VLAN.  The
+      render writes such a VNI as the VRF's L3 VNI (`vni <N>` / `routing` /
+      `vrf <name>`) and the VLAN's binding as a comment line that holds the
+      job, so that VLAN's VLAN-to-VNI record is not in the re-parse: on the
+      single cell that populates VXLAN
+      (`ciscolive_brkops1104_evpn_leaf_iosxe1715.txt`).  Its L2 VNI, 100100,
+      is preserved.  Up to 0.8.1 the parser left the L3 VNI's VLAN out.
     references: [iosxecli-aoscx-surface]
 
   "vxlan_vnis[].vlan_id":

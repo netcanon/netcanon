@@ -351,8 +351,11 @@ def _address_lines(iface, anycast_mac: str) -> list[str]:
         lines.append(line)
         if addr.virtual_gateway_address:
             lines.extend(_gateway_lines(iface, "ip", addr, anycast_mac, held))
+    # A link-local address has the keyword ahead of it on AOS-CX (HPE's IP
+    # Services Guide).  Up to 0.8.1 it was written as a global one.
     for addr in iface.ipv6_addresses:
-        lines.append(f"    ipv6 address {addr.ip}/{addr.prefix_length}")
+        kind = "link-local " if addr.scope == "link-local" else ""
+        lines.append(f"    ipv6 address {kind}{addr.ip}/{addr.prefix_length}")
         if addr.virtual_gateway_address:
             lines.extend(_gateway_lines(iface, "ipv6", addr, anycast_mac, held))
     return lines

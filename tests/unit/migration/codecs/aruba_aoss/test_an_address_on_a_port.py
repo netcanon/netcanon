@@ -153,7 +153,8 @@ def test_the_check_sees_the_old_output() -> None:
 def test_each_address_of_a_port_is_said_once() -> None:
     """Two IPv4 addresses and two IPv6 ones, link-local among them: a
     review line each, in the order the tree holds them, ahead of the
-    lines that write them."""
+    lines that write them.  The line of the link-local one has no prefix
+    length: AOS-S takes none."""
     port = CanonicalInterface(
         name="7",
         ipv4_addresses=[
@@ -176,7 +177,7 @@ def test_each_address_of_a_port_is_said_once() -> None:
         "ip address 10.7.0.1/24",
         "ip address 10.7.1.1/24",
         "ipv6 address 2001:db8:7::1/64",
-        "ipv6 address fe80::7/64 link-local",
+        "ipv6 address fe80::7 link-local",
     ]
 
 

@@ -6200,6 +6200,7 @@ def _apply_vrrp_group_sub(
         # silently (informational; parse-and-ignore).
         return
     if sub == "description" and len(rest_tokens) >= 2:
+        # Juniper's syntax has none; this codec wrote one up to 0.8.1.
         g["description"] = rest_tokens[1]
         return
 

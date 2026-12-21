@@ -24,7 +24,9 @@ and the symmetric-IRB L3 VNI of a VRF.
 
 - `hostname`
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
-  addresses, VRF binding, and `ip mtu`, the IP MTU.  AOS-CX's IP MTU
+  addresses (a link-local one as `ipv6 address link-local
+  <address>/<length>`, the word ahead of the address), VRF binding,
+  and `ip mtu`, the IP MTU.  AOS-CX's IP MTU
   stays 1500 under a raised `mtu` unless `ip mtu` says otherwise
   (HPE: `ip mtu` "Default: 1500"), so a port with `mtu 9198` alone
   is an IP MTU of 1500 on every target, and a port another vendor

@@ -123,6 +123,11 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
     ),
     (
+        "Juniper's syntax of a VRRP group has no description: the group is "
+        "written without the source's.",
+        ("/interfaces/interface/vrrp-groups/group/description",),
+    ),
+    (
         "An IPv6 virtual IP is written in a `vrrp-inet6-group` under an "
         "IPv6 address of the interface, as Juniper documents IPv6 VRRP, a "
         "link-local one as its `virtual-link-local-address`.  Where the "

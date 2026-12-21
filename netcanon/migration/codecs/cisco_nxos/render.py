@@ -69,11 +69,14 @@ from .._helpers import (
     its_list_is_a_trunks,
     kept_access_line,
     kept_trunk_lines,
+    link_local_length_reviews,
     mode_not_written_review,
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
     one_mtu_written,
+    replication_not_known,
+    replication_of_an_l3_vni,
     same_vendor_version,
     second_host_line_doubted,
     switchport_trunk_allowed_value,
@@ -819,13 +822,23 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
     emitted from the canonical record: ``mcast-group`` (multicast
     flood-and-learn) when set, else a ``ingress-replication protocol
     static`` / ``peer-ip`` block when ``flood_list`` is set (static
-    head-end replication).  The per-VNI ``suppress-arp`` sub-flag is not
+    head-end replication), else ``ingress-replication protocol bgp``
+    (head-end replication to the VTEPs that BGP names, which on NX-OS is
+    a statement of its own: Cisco's guide has the command enable it for
+    the VNI, so a bare ``member vni`` does not say it).  Where an NX-OS
+    source states no way for a VNI, neither does the output; where it
+    states one in a form the parser does not read, a review line says
+    so.  A VLAN's VNI that is a VRF's L3 VNI is that alone
+    (``associate-vrf``): NX-OS puts the ``vn-segment`` of an L3 VNI on a
+    VLAN of its own, which extends no VLAN.  The per-VNI
+    ``suppress-arp`` sub-flag is not
     modelled (declared lossy).  Returns an empty list when the switch
     carries no overlay.
     """
     l3_vnis = sorted(
         ri.l3_vni for ri in tree.routing_instances if ri.l3_vni is not None
     )
+    routed = set(l3_vnis)
     if not tree.vxlan_vnis and not l3_vnis:
         return []
     source_iface = next(
@@ -841,6 +854,11 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
         ),
     ]
     for v in sorted(tree.vxlan_vnis, key=lambda x: x.vni):
+        if v.vni in routed:
+            why = replication_of_an_l3_vni(v)
+            if why:
+                block.append(f"  ! review: {why}")
+            continue
         block.append(f"  member vni {v.vni}")
         if v.mcast_group:
             block.append(f"    mcast-group {v.mcast_group}")
@@ -848,6 +866,10 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
             block.append("    ingress-replication protocol static")
             for peer in v.flood_list:
                 block.append(f"      peer-ip {peer}")
+        elif not v._replication_unknown:
+            block.append("    ingress-replication protocol bgp")
+        elif v._replication_unknown == "not read":
+            block.append(f"    ! review: {replication_not_known(v)}")
     for l3 in l3_vnis:
         block.append(f"  member vni {l3} associate-vrf")
     return block
@@ -981,8 +1003,17 @@ def _render_interface(
         for a in iface.ipv4_addresses
     ):
         block.append("  fabric forwarding mode anycast-gateway")
+    # A link-local address has a line of its own on NX-OS, with no prefix
+    # length (Cisco's "I Commands", 10.1(x)).  Up to 0.8.1 it was written
+    # as a global one, ``ipv6 address fe80::1/64``.
+    block.extend(
+        f"  ! review: {said}" for said in link_local_length_reviews("NX-OS", iface)
+    )
     for addr in iface.ipv6_addresses:
-        block.append(f"  ipv6 address {addr.ip}/{addr.prefix_length}")
+        block.append(
+            f"  ipv6 link-local {addr.ip}" if addr.scope == "link-local"
+            else f"  ipv6 address {addr.ip}/{addr.prefix_length}"
+        )
     block.extend(_tunnel_end_lines(iface))
 
     # ── HSRP groups (Phase 2c) ── every FHRP group normalises to an

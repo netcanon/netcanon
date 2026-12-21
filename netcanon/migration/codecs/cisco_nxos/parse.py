@@ -28,7 +28,7 @@ Phase 1 surface (see ``docs/v0.2.0-planning/03-nxos-codec/``):
   ``vrf=<name>``).  ``vni`` (L3VNI) is Phase 4 and parse-and-ignore here.
 * ``interface <name>`` blocks → :class:`CanonicalInterface` carrying
   ``description`` / ``shutdown`` / ``mtu`` / ``ip address X/N`` (CIDR) /
-  ``ipv6 address X/N`` / ``vrf member <name>``.
+  ``ipv6 address X/N`` / ``ipv6 link-local X`` / ``vrf member <name>``.
 * top-level ``vlan <id-list>`` (comma + range form) and ``vlan N / name
   <text>`` → :class:`CanonicalVlan`, plus SVI synthesis.
 * top-level ``ip route <dest>/<prefix> <gw> [<pref>]`` (default VRF only)
@@ -63,6 +63,8 @@ Where this codec diverges from ``cisco_iosxe_cli`` (see
 
 from __future__ import annotations
 
+import dataclasses
+import heapq
 import ipaddress
 import logging
 import re
@@ -85,7 +87,7 @@ from ...canonical.intent import (
     CanonicalVlan,
     CanonicalVxlan,
 )
-from ...limits import ticked
+from ...limits import tick, ticked
 from .._helpers import (
     TRAP_PORT,
     Communities,
@@ -263,6 +265,15 @@ _IP_DHCP_RE = re.compile(
 #: trailer tags scope explicitly; fe80::/10 prefix infers it otherwise.
 _IPV6_CIDR_RE = re.compile(
     r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
+    re.IGNORECASE,
+)
+#: ``ipv6 link-local fe80::1``: the link-local address of an interface,
+#: which NX-OS states in a line of its own and with no prefix length
+#: (Cisco's "I Commands", 10.1(x)).  ``ipv6 link-local use-bia`` holds
+#: no address.  Up to 0.8.1 the line was not read.
+_IPV6_LINK_LOCAL_RE = re.compile(
+    r"^[^\S\n]+ipv6[^\S\n]+link-local[^\S\n]+"
+    r"([0-9A-Fa-f]+:[0-9A-Fa-f:.]*)(?:/\d{1,3})?[^\S\n]*$",
     re.IGNORECASE,
 )
 #: ``vrf member <name>`` inside an interface stanza (NX-OS form of
@@ -577,23 +588,41 @@ _VN_SEGMENT_RE = re.compile(r"^\s+vn-segment\s+(\d+)\s*$", re.IGNORECASE)
 _NVE_SOURCE_IF_RE = re.compile(
     r"^\s+source-interface\s+(\S+)\s*$", re.IGNORECASE,
 )
-#: ``member vni <vni> [mcast-group <ip>]`` inside ``interface nve1`` → an
-#: L2 VNI's overlay multicast group.  Two real grammar forms exist: the
-#: inline form (group 2 captures the address on the same line) and the
-#: own-sub-line form where ``mcast-group`` lands on the next indented line
-#: (see _NVE_MCAST_RE).  ``member vni N associate-vrf`` (the L3VNI binding)
-#: matches with group 2 empty and is skipped — the L3VNI is harvested from
-#: ``vrf context X / vni N`` instead.
+#: ``member vni <vni>[-<vni>] ...`` inside ``interface nve1``: the first
+#: and the last VNI of the line (Cisco: "5000 or 5001-5008") and what
+#: follows.  Two real forms give a group: on this line, or on a line of
+#: its own below it (:data:`_NVE_MCAST_RE`).
 _NVE_MEMBER_VNI_RE = re.compile(
-    r"^\s+member\s+vni\s+(\d+)"
-    r"(?:\s+mcast-group\s+(\d+\.\d+\.\d+\.\d+)|\s+associate-vrf)?\s*$",
+    r"^\s+member\s+vni\s+([0-9]{1,8})(?:-([0-9]{1,8}))?(?:\s+(\S.*))?$",
     re.IGNORECASE,
 )
-#: ``mcast-group <ip>`` on its own indented line, following a ``member vni``
-#: line (the own-sub-line form) → attaches to the current member VNI.
-_NVE_MCAST_RE = re.compile(
-    r"^\s+mcast-group\s+(\d+\.\d+\.\d+\.\d+)\s*$", re.IGNORECASE,
+#: What may follow on the line and is read: a group.  A second address
+#: after it is a form whose meaning no Cisco page found says.
+_NVE_INLINE_MCAST_RE = re.compile(
+    r"mcast-group\s+(\d+\.\d+\.\d+\.\d+)\s*$", re.IGNORECASE,
 )
+#: ... or the L3 VNI of a VRF, harvested from ``vrf context X / vni N``.
+_NVE_ASSOCIATE_VRF_RE = re.compile(r"\bassociate-vrf\b", re.IGNORECASE)
+#: ``mcast-group <ip>`` on its own indented line, following a ``member vni``
+#: line (the own-sub-line form) → attaches to that line's VNIs.
+_NVE_MCAST_RE = re.compile(r"^\s+mcast-group\s", re.IGNORECASE)
+#: ``global mcast-group <ip> L2`` inside ``interface nve1`` → the group of
+#: every L2 member VNI that states no way to replicate of its own (Cisco: a
+#: VNI's ``mcast-group`` "overrides the global set configuration", and so
+#: does its ``ingress-replication``).  The ``L3`` form is a tenant's routed
+#: multicast, which the tree does not hold.
+_NVE_GLOBAL_MCAST_RE = re.compile(
+    r"^\s+global\s+mcast-group\s+(\d+\.\d+\.\d+\.\d+)\s+L2\s*$", re.IGNORECASE,
+)
+#: ``ingress-replication protocol bgp|static`` under a ``member vni`` line.
+_NVE_INGRESS_RE = re.compile(r"^\s+ingress-replication\s", re.IGNORECASE)
+#: ``global ingress-replication protocol bgp`` → BGP replication for every
+#: L2 member VNI that states no way of its own.
+_NVE_GLOBAL_INGRESS_RE = re.compile(
+    r"^\s+global\s+ingress-replication\s", re.IGNORECASE,
+)
+#: Any other ``member vni`` line: a list with commas, say.
+_NVE_ANY_MEMBER_RE = re.compile(r"^\s+member\s+vni\s", re.IGNORECASE)
 #: ``peer-ip <ip>`` inside a ``member vni N / ingress-replication protocol
 #: static`` sub-block → a static head-end-replication flood-list entry for
 #: the current member VNI (the alternative to multicast flood-and-learn).
@@ -1275,7 +1304,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # vn-segment <vni>`` + the ``interface nve1`` source-interface
     # (broadcast onto every record).  L3VNIs live on
     # routing_instances[].l3_vni (harvested by _parse_routing_instances).
-    intent.vxlan_vnis = _parse_vxlan(raw)
+    intent.vxlan_vnis, vni_rows = _parse_vxlan(raw)
+    intent.dropped_tier3_sections.extend(vni_rows)
 
     # Shared switchport→VLAN projection: mirror per-port switchport state
     # into the VLAN-centric tagged/untagged lists so VLAN-centric
@@ -1609,6 +1639,24 @@ def _hsrp_line(line: str, current: dict) -> bool:
     return True
 
 
+def _an_ipv6_address(line: str) -> dict | None:
+    """The IPv6 address *line* states (:data:`_IPV6_LINK_LOCAL_RE`,
+    :data:`_IPV6_CIDR_RE`).  An address of ``fe80::/10`` is link-local
+    with or without the word."""
+    own = _IPV6_LINK_LOCAL_RE.match(line)
+    if own:
+        return {"ip": own.group(1), "prefix_length": 64, "scope": "link-local"}
+    m = _IPV6_CIDR_RE.match(line)
+    if m is None:
+        return None
+    link_local = m.group(3) or _is_link_local_v6(m.group(1))
+    return {
+        "ip": m.group(1),
+        "prefix_length": int(m.group(2)),
+        "scope": "link-local" if link_local else "global",
+    }
+
+
 def _parse_interfaces(  # noqa: C901
     raw: str,
     hsrp_unread: Unread | None = None,
@@ -1725,23 +1773,9 @@ def _parse_interfaces(  # noqa: C901
                 pass
             return
 
-        v6m = _IPV6_CIDR_RE.match(line)
-        if v6m:
-            addr = v6m.group(1)
-            keyword_ll = v6m.group(3)
-            try:
-                scope = (
-                    "link-local"
-                    if (keyword_ll or _is_link_local_v6(addr))
-                    else "global"
-                )
-                current["ipv6"].append({
-                    "ip": addr,
-                    "prefix_length": int(v6m.group(2)),
-                    "scope": scope,
-                })
-            except ValueError:
-                pass
+        v6 = _an_ipv6_address(line)
+        if v6 is not None:
+            current["ipv6"].append(v6)
             return
 
         vm = _VRF_MEMBER_RE.match(line)
@@ -2345,7 +2379,7 @@ def _parse_static_routes(raw: str) -> tuple[list[CanonicalStaticRoute], int]:
     return routes, elsewhere
 
 
-def _parse_vxlan(raw: str) -> list[CanonicalVxlan]:
+def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], list[str]]:
     """Build :class:`CanonicalVxlan` records from NX-OS VXLAN grammar.
 
     The L2 VLAN↔VNI bindings come from ``vlan <N> / vn-segment <vni>``;
@@ -2360,8 +2394,19 @@ def _parse_vxlan(raw: str) -> list[CanonicalVxlan]:
     (``member vni N mcast-group X``) or the own-sub-line form.  Static
     head-end replication (``member vni N / ingress-replication protocol
     static / peer-ip X``) is harvested onto :attr:`CanonicalVxlan.flood_list`
-    (the multicast alternative).  The ``suppress-arp`` sub-flag remains
+    (the multicast alternative).  A line may name a run of VNIs
+    (``member vni 5001-5008``), and what it says is each one's.  A
+    ``global mcast-group X L2`` line is the group of each member VNI
+    that states neither.  A VNI whose way is not stated, or stated in a
+    form that is not read, has neither and is marked so
+    (``_replication_unknown``): no group and no flood list is head-end
+    replication, and the renderers that state it would state what the
+    source does not.  The ``suppress-arp`` sub-flag remains
     parse-discard (declared lossy).
+
+    Returns:
+        The records, one a VLAN with a VNI; and a row where a line that
+        says how a VNI replicates is in a form that is not read.
     """
     # Pass 1: vlan_id → vni from ``vlan N / vn-segment <vni>``.
     vn_by_vlan: dict[int, int] = {}
@@ -2383,61 +2428,221 @@ def _parse_vxlan(raw: str) -> list[CanonicalVxlan]:
             if line and not line[0].isspace():
                 current_id = None
 
-    # Pass 2: switch-level VTEP source-interface + per-VNI overlay
-    # multicast group from ``interface nve1``.  ``member vni N`` carries
-    # the L2 ``mcast-group`` in either the inline form or an own-sub-line
-    # ``mcast-group X``; ``member vni N associate-vrf`` is the L3VNI
-    # binding and is skipped here (harvested from ``vrf context``).
-    source_iface = ""
-    mcast_by_vni: dict[int, str] = {}
-    flood_by_vni: dict[int, list[str]] = {}
+    # Pass 2: the VTEP's source interface, and how each L2 member VNI
+    # replicates broadcast, from ``interface nve1``.
+    nve = _read_nve(raw)
+    rows = [] if not nve.unread else [
+        f"interface nve1: {nve.unread} `member vni` or `mcast-group` line(s) are "
+        "in a form this parser does not read, so how those VNIs replicate "
+        "broadcast is not translated"
+    ]
+    how = _replication(nve, sorted(set(vn_by_vlan.values())))
+    records = []
+    for vid, vni in sorted(vn_by_vlan.items()):
+        said = how[vni]
+        record = CanonicalVxlan(
+            vlan_id=vid,
+            vni=vni,
+            source_interface=nve.source_interface,
+            mcast_group=said.group,
+            flood_list=list(said.peers),
+        )
+        record._replication_unknown = said.unknown
+        records.append(record)
+    return records, rows
+
+
+@dataclasses.dataclass(slots=True)
+class _Replication:
+    """How one ``member vni`` line has its VNIs replicate broadcast.
+
+    Attributes:
+        group: The multicast group, or ``""``.
+        peers: The peers of ``ingress-replication protocol static``.
+        head_end: An ``ingress-replication`` line, static or BGP's.
+        unknown: ``"not read"`` where a line of it has no reading,
+            ``"not stated"`` in the answer for a VNI no line says it of.
+    """
+
+    group: str = ""
+    peers: list[str] = dataclasses.field(default_factory=list)
+    head_end: bool = False
+    unknown: str = ""
+
+    def says(self) -> bool:
+        """Whether any of it was stated."""
+        return bool(self.group or self.peers or self.head_end or self.unknown)
+
+
+@dataclasses.dataclass(slots=True)
+class _Nve:
+    """What ``interface nve1`` states.
+
+    Attributes:
+        source_interface: ``source-interface``, or ``""``.
+        one: By VNI, what the lines that name one VNI say.
+        spans: The lines that name a run of VNIs: the first, the last,
+            and what the line and those under it say.  Never made into
+            a VNI each: a run is up to 16 million of them.
+        every: What the ``global`` lines say of each member that says
+            nothing itself.
+        unread: The lines with no reading.
+        any_unread: Whether one of those may name any VNI at all (its
+            numbers are not read either).
+    """
+
+    source_interface: str = ""
+    one: dict[int, _Replication] = dataclasses.field(default_factory=dict)
+    spans: list[tuple[int, int, _Replication]] = dataclasses.field(default_factory=list)
+    every: _Replication = dataclasses.field(default_factory=_Replication)
+    unread: int = 0
+    any_unread: bool = False
+
+
+def _read_nve(raw: str) -> _Nve:
+    """Read the lines of ``interface nve1``, by member line.
+
+    Args:
+        raw: The config text.
+
+    Returns:
+        What it states; a member of a VRF (``associate-vrf``) in none
+        of it, since the L3 VNI is read from ``vrf context``.
+    """
+    nve = _Nve()
     in_nve = False
-    current_member_vni: int | None = None
+    current: _Replication | None = None
     for line in ticked(raw.splitlines()):
         im = _IFACE_RE.match(line)
         if im:
             in_nve = _iface_name(im).lower().startswith("nve")
-            current_member_vni = None
+            current = None
             continue
         if line and not line[0].isspace():
             in_nve = False
-            current_member_vni = None
+            current = None
             continue
         if not in_nve:
             continue
         sm = _NVE_SOURCE_IF_RE.match(line)
         if sm:
-            source_iface = sm.group(1)
+            nve.source_interface = sm.group(1)
             continue
-        mm = _NVE_MEMBER_VNI_RE.match(line)
-        if mm:
-            if mm.group(2):  # inline ``member vni N mcast-group X``
-                mcast_by_vni[int(mm.group(1))] = mm.group(2)
-                current_member_vni = int(mm.group(1))
-            elif "associate-vrf" in line.lower():  # L3VNI — not an L2 record
-                current_member_vni = None
-            else:  # bare L2 member; an mcast-group may follow on the next line
-                current_member_vni = int(mm.group(1))
+        gm = _NVE_GLOBAL_MCAST_RE.match(line)
+        if gm:
+            nve.every.group = gm.group(1)
             continue
-        cm = _NVE_MCAST_RE.match(line)
-        if cm and current_member_vni is not None:
-            mcast_by_vni[current_member_vni] = cm.group(1)
+        if _NVE_GLOBAL_INGRESS_RE.match(line):
+            nve.every.head_end = True
             continue
-        pm = _NVE_PEER_IP_RE.match(line)
-        if pm and current_member_vni is not None:
-            # Static head-end replication flood-list entry for this VNI.
-            flood_by_vni.setdefault(current_member_vni, []).append(pm.group(1))
+        if _NVE_ANY_MEMBER_RE.match(line):
+            current = _member_line(nve, line)
+            continue
+        if current is None:
+            continue
+        if _NVE_MCAST_RE.match(line):
+            _group_of(nve, current, line.strip())
+        elif _NVE_INGRESS_RE.match(line):
+            current.head_end = True
+        else:
+            pm = _NVE_PEER_IP_RE.match(line)
+            if pm:
+                # Static head-end replication: one peer of the list.
+                current.peers.append(pm.group(1))
+    return nve
 
-    return [
-        CanonicalVxlan(
-            vlan_id=vid,
-            vni=vn_by_vlan[vid],
-            source_interface=source_iface,
-            mcast_group=mcast_by_vni.get(vn_by_vlan[vid], ""),
-            flood_list=flood_by_vni.get(vn_by_vlan[vid], []),
-        )
-        for vid in sorted(vn_by_vlan)
-    ]
+
+def _member_line(nve: _Nve, line: str) -> _Replication | None:
+    """Enter one ``member vni`` line in *nve*.
+
+    Args:
+        nve: What the stanza states so far; changed in place.
+        line: The line.
+
+    Returns:
+        Where the lines under it go, or ``None`` for an L3 VNI's line
+        and for one whose numbers are not read.
+    """
+    if _NVE_ASSOCIATE_VRF_RE.search(line):
+        return None
+    mm = _NVE_MEMBER_VNI_RE.match(line)
+    if mm is None:
+        nve.unread += 1
+        nve.any_unread = True
+        return None
+    low = int(mm.group(1))
+    if mm.group(2):
+        said = _Replication()
+        nve.spans.append((low, int(mm.group(2)), said))
+    else:
+        said = nve.one.setdefault(low, _Replication())
+    if mm.group(3):
+        _group_of(nve, said, mm.group(3))
+    return said
+
+
+def _group_of(nve: _Nve, said: _Replication, text: str) -> None:
+    """Read ``mcast-group <group>`` into *said*; any other text is a
+    form with no reading, counted in *nve*."""
+    gm = _NVE_INLINE_MCAST_RE.match(text)
+    if gm:
+        said.group = gm.group(1)
+    else:
+        said.unknown = "not read"
+        nve.unread += 1
+
+
+def _replication(nve: _Nve, vnis: list[int]) -> dict[int, _Replication]:
+    """How each of *vnis* replicates broadcast.
+
+    A VNI's own line is asked first, then the last line in the config
+    that has it in a run and says how, then the ``global`` lines, which
+    are for members only.
+
+    Each run is entered once and left once, so many runs over the same
+    VNIs cost no more than their number.
+
+    Args:
+        nve: What the stanza states.
+        vnis: The VNIs of the config's VLANs, sorted, each once.
+
+    Returns:
+        An answer for each; ``unknown`` in it says that the config does
+        not state it, or that the line that does is not read.
+    """
+    spans = sorted(
+        ((low, order, high, said) for order, (low, high, said) in ticked(enumerate(nve.spans))),
+        key=lambda span: span[:2],
+    )
+    entered = 0
+    # The runs the VNI is in that say how, the config's last line first;
+    # and the last VNI of any run that began.
+    saying: list[tuple[int, int, _Replication]] = []
+    last_member = 0
+    answers: dict[int, _Replication] = {}
+    for vni in ticked(vnis):
+        while entered < len(spans) and spans[entered][0] <= vni:
+            tick()
+            _low, order, high, said = spans[entered]
+            entered += 1
+            last_member = max(last_member, high)
+            if said.says():
+                heapq.heappush(saying, (-order, high, said))
+        while saying and saying[0][1] < vni:
+            tick()
+            heapq.heappop(saying)
+        own = nve.one.get(vni)
+        if own is not None and own.says():
+            answers[vni] = own
+        elif saying:
+            answers[vni] = saying[0][2]
+        elif (own is not None or vni <= last_member) and nve.every.says():
+            answers[vni] = nve.every
+        else:
+            answers[vni] = _Replication(
+                unknown="not read" if nve.any_unread else "not stated",
+            )
+    return answers
 
 
 def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:

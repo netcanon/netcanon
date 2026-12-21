@@ -77,7 +77,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
 
 from ..limits import charge
 
@@ -1373,6 +1373,15 @@ class CanonicalVxlan(BaseModel):
     source_interface: str = ""                      # opaque per-vendor name (Loopback0 / lo0.0 / loopback0)
     source_address: str = ""                        # the VTEP's own address (AOS-CX source ip, VyOS source-address)
     udp_port: int = 4789                            # IANA default; rare operator override
+    #: Why no group and no flood list is not head-end replication here:
+    #: ``"not stated"`` (an NX-OS or IOS-XE VNI with no line that says
+    #: how it replicates broadcast) or ``"not read"`` (a line the NX-OS
+    #: parser has no reading for).  Empty from every other parser, and
+    #: for an IOS-XE ``member vni`` line that names no way, which is what
+    #: this project wrote for head-end replication.  The parser's own
+    #: note for the renderers that state head-end replication in words
+    #: (NX-OS, IOS-XE CLI); in no answer of the API.
+    _replication_unknown: str = PrivateAttr(default="")
 
 
 class CanonicalRoutingInstance(BaseModel):

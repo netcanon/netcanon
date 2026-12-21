@@ -114,7 +114,6 @@ class TestWhatIsRead:
 #: What each target prints for the two ways, and nothing where it has no
 #: form the codec writes.
 _PRINTED = {
-    "arista_eos": ("ipv6 address dhcp", "ipv6 address autoconfig"),
     "cisco_iosxe_cli": ("ipv6 address dhcp", "ipv6 address autoconfig"),
     "fortigate_cli": ("set ip6-mode dhcp", "set autoconf enable"),
     "opnsense": ("<ipaddrv6>dhcp6</ipaddrv6>", "<ipaddrv6>slaac</ipaddrv6>"),
@@ -132,6 +131,18 @@ class TestWhatTheOthersPrint:
         assert _PRINTED[target][way] in lines
         assert _PRINTED[target][1 - way] not in lines
         assert "review:" not in job.rendered
+
+    def test_arista_has_a_line_for_an_advertised_address_alone(self) -> None:
+        """Arista's ``ipv6 address`` takes ``auto-config``, and its manual
+        has no DHCPv6 client."""
+        advertised = run_plan_with_checked_names(_VYOS, get_codec("arista_eos"), _config(_AUTOCONF))
+        assert "   ipv6 address auto-config\n" in advertised.rendered
+        assert not _said(advertised.rendered)
+        asked = run_plan_with_checked_names(_VYOS, get_codec("arista_eos"), _config(_DHCPV6))
+        assert "   ipv6 address" not in asked.rendered
+        (said,) = _said(asked.rendered)
+        assert "DHCPv6" in said
+        assert asked.status == "partial"
 
     @pytest.mark.parametrize(
         ("body", "kind"), [(_DHCPV6, "stateful"), (_AUTOCONF, "autoconfig")],

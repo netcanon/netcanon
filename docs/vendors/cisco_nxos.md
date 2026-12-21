@@ -44,7 +44,9 @@ IPv4 Distributed Anycast Gateway.
   on NX-OS, where the renderer writes a default): translate such a
   config again
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
-  addresses, VRF binding
+  addresses (a link-local one as `ipv6 link-local <address>`, NX-OS's
+  own line for it, which has no prefix length: a source that gives
+  another than 64 bits is a `! review:` line), VRF binding
 - A tunnel's mode and two ends, in the forms Cisco's Nexus 9000 NX-OS
   Interfaces Configuration Guide gives: `tunnel mode gre ip` or
   `tunnel mode ipip [ip]`, `tunnel source` (an IPv4 address, or an
@@ -329,10 +331,22 @@ identical IPv6-anycast deferral).
 - **`/routing-instances/instance/rt-imports`** — `route-target both
   <rt> evpn` preserves the RT value but the L2VPN-EVPN address-family
   discriminator reverts to IPv4-unicast cross-vendor.
-- **`/vxlan-vnis/vni`** — per-VNI sub-flags (`suppress-arp`,
-  alternate ingress-replication) don't round-trip; the codec emits
-  the modern BGP-EVPN head-end-replication shape on every render.
-  The VLAN↔VNI binding itself round-trips.
+- **`/vxlan-vnis/vni`** — a VNI's `suppress-arp` flag doesn't
+  round-trip.  How it replicates broadcast does: its multicast group,
+  its list of peers (`ingress-replication protocol static`), or
+  `ingress-replication protocol bgp`.  Where an NX-OS source states no
+  way for a VNI, none is written.
+  ⚠️ Up to 0.8.1 the last was written as a bare `member vni <n>`, which
+  does not ask for BGP replication, and a group stated for every VNI
+  (`global mcast-group <group> L2`) was not read; it is the group of
+  each member VNI that states neither a group nor a replication of its
+  own.  A `member vni` line of a range (`5001-5008`) is each of its
+  VNIs; a second group address on a line, and a list of VNIs with
+  commas, are not read: they have a row in the Tier-3 list and a review
+  line in an NX-OS or IOS-XE output.  A VNI that is a VRF's is written
+  `member vni <n> associate-vrf` alone.  The output is BGP-EVPN on every
+  render (`host-reachability protocol bgp`).  The VLAN↔VNI binding
+  itself round-trips.
 - **`/vxlan-vnis/udp-port`** — no `vxlan udp-port` line is written,
   so a VXLAN UDP port other than the IANA 4789 (the older 8472, say)
   is dropped and reads back as 4789.

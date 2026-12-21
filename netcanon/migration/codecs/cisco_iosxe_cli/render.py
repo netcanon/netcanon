@@ -11,9 +11,9 @@ Coverage spans every Tier-1 + Tier-2 canonical surface this codec
 also parses on the source side: hostname / domain / DNS / NTP /
 syslog / interfaces (physical, SVI, Loopback, Port-channel, Tunnel) /
 VLANs / static routes / DHCP pools / SNMP (v1/v2c + v3) / local users
-/ RADIUS / VRFs / **classic VRRP groups** (single-line ``vrrp N
-ip X / priority / preempt / track / description / timers /
-authentication``; modern address-family form is lossy) /
+/ RADIUS / VRFs / **VRRP groups** (single-line ``vrrp N ip X /
+priority / preempt / track / description / timers / authentication``;
+the blocks of version 3 where a group has an IPv6 virtual address) /
 **SD-Access anycast-gateway** (per-SVI ``fabric forwarding mode
 anycast-gateway`` + system-wide ``fabric forwarding
 anycast-gateway-mac`` in dotted-triplet wire form).  Anything outside
@@ -42,6 +42,7 @@ cross sibling boundaries.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from typing import Any
 
@@ -102,7 +103,9 @@ from .._helpers import (
     TRAP_ONLY_IOS,
     TRUNK_ALL,
     _coalesce_vlan_ids,
+    _is_link_local_v6,
     _prefix_to_mask,
+    a_few_named,
     charge_id_lines,
     client_beside_an_address,
     every_native_vlan_tagged,
@@ -112,6 +115,8 @@ from .._helpers import (
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
+    replication_not_known,
+    replication_of_an_l3_vni,
     second_host_line_said,
     switchport_modes,
     switchport_trunk_allowed_value,
@@ -471,6 +476,24 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append("vlan dot1q tag native")
         out.append("!")
 
+    # --- VRRP version ---
+    # IOS-XE has an IPv6 VRRP group in version 3 alone, and the version
+    # is the device's: where one group needs it, every VRRP group is
+    # written in its form (:func:`_vrrp_v3_lines`).
+    vrrp_v3 = _needs_vrrp_version_3(tree)
+    if vrrp_v3:
+        out.append("fhrp version vrrp v3")
+        if _has_an_ipv4_vrrp_group(tree) and not same_platform(
+            tree.source_vendor, "cisco_iosxe_cli",
+        ):
+            out.append("! review: " + review(
+                "every VRRP group here is version 3: IOS-XE takes an IPv6 "
+                "virtual address in version 3 alone and has one version for "
+                "the whole device, so the other routers of each IPv4 group "
+                "have to run version 3 too",
+            ))
+        out.append("!")
+
     # --- track objects ---
     # A VRRP group of IOS-XE tracks an OBJECT, and the object an
     # interface's line protocol (Cisco, "Configuring Enhanced Object
@@ -805,16 +828,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             else:
                 body.append(" ip address dhcp")
 
-        # VRRP groups.  Emit classic single-line per-attribute form —
-        # broadest IOS-XE compatibility (15.x onward).  Modern address-
-        # family form (17.12+) is declared lossy in the capability
-        # matrix; cross-vendor groups round-trip through the classic
-        # form.  An HSRP group is written as ``standby`` lines
+        # VRRP groups.  The classic form, a line an attribute, is
+        # written (IOS-XE 15.x onward) unless a group of the config has
+        # an IPv6 virtual address, which only the blocks of version 3
+        # state (:func:`_vrrp_v3_lines`).  An HSRP group is written as
+        # ``standby`` lines
         # (:func:`_standby_lines`), after ``standby version 2`` where a
         # group holds or needs it.  A mode that has no IOS-XE equivalent
         # (``carp``) surfaces as a review comment.
         if any(_needs_hsrp_version_2(g) for g in iface.vrrp_groups):
             body.append(" standby version 2")
+        subnets6: dict[int, set[int]] | None = None
         for group in iface.vrrp_groups:
             gid = group.group_id
             if group.mode == "hsrp":
@@ -827,6 +851,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"interface {iface.name}",
                 ))
                 continue
+            if vrrp_v3:
+                if subnets6 is None:
+                    subnets6 = _ipv6_subnets(iface)
+                body.extend(_vrrp_v3_lines(group, iface, subnets6, track_objects))
+                continue
+            if group.virtual_ipv6s:
+                # No group has a link-local virtual address, which an
+                # IPv6 group of IOS-XE cannot do without.
+                body.extend(_vrrp_ipv6_addresses(group, iface, {})[1])
+                if not group.virtual_ips:
+                    continue
             # Primary virtual IP — first element is the canonical
             # primary; secondaries get the ``secondary`` trailer.
             for idx, vip in enumerate(group.virtual_ips):
@@ -834,8 +869,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     body.append(f" vrrp {gid} ip {vip}")
                 else:
                     body.append(f" vrrp {gid} ip {vip} secondary")
-            for vip6 in group.virtual_ipv6s:
-                body.append(f" vrrp {gid} ipv6 {vip6}")
             if group.priority != 100:
                 body.append(f" vrrp {gid} priority {group.priority}")
             # Preemption is written either way, the default included:
@@ -888,10 +921,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     )
                 else:
                     body.append(" ! review: " + review(
-                        f"vrrp {gid} tracks {tracked}, which is given no "
-                        "track object (a name of more than one word, or "
-                        f"past the {_TRACK_OBJECTS_MAX} objects IOS-XE "
-                        "numbers); not written",
+                        _no_track_object(gid, tracked),
                         f"interface {iface.name}",
                     ))
             # ``timers advertise N`` — only emit when the canonical
@@ -951,6 +981,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         for ri in tree.routing_instances
         if ri.l3_vni is not None and ri.name
     )
+    # A VLAN's VNI that is a VRF's L3 VNI is that alone: the VLAN is the
+    # L3 VNI's own, which Cisco binds with ``member vni <vni>`` and no
+    # EVPN instance, and its ``nve1`` line names the VRF.
+    routed_vnis = {vni for vni, _name in l3vnis}
     ordered_vx = sorted(tree.vxlan_vnis, key=lambda x: x.vni)
     if ordered_vx or l3vnis:
         for vx in ordered_vx:
@@ -958,7 +992,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             if why:
                 out.append(f"! review: {why}")
             out.append(f"vlan configuration {vx.vlan_id}")
-            out.append(f" member evpn-instance 1 vni {vx.vni}")
+            out.append(
+                f" member vni {vx.vni}" if vx.vni in routed_vnis
+                else f" member evpn-instance 1 vni {vx.vni}"
+            )
         if ordered_vx:
             out.append("!")
         # A source no record states is not invented: a review line
@@ -976,10 +1013,21 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             ))
         out.append(" host-reachability protocol bgp")
         for vx in ordered_vx:
-            if vx.mcast_group:
+            if vx.vni in routed_vnis:
+                why = replication_of_an_l3_vni(vx)
+                if why:
+                    out.append(f" ! review: {why}")
+            elif vx.mcast_group:
                 out.append(f" member vni {vx.vni} mcast-group {vx.mcast_group}")
+            elif vx._replication_unknown:
+                # The line needs one of the two: neither is made up.
+                out.append(f" ! review: {replication_not_known(vx)}")
             else:
-                out.append(f" member vni {vx.vni}")
+                # Cisco's syntax has one of the two ways to replicate a
+                # VNI's broadcast on the line (``member vni <n>
+                # {ingress-replication | mcast-group <group>}``); a
+                # record with no group is head-end replication.
+                out.append(f" member vni {vx.vni} ingress-replication")
         for l3vni, vrf_name in l3vnis:
             out.append(f" member vni {l3vni} vrf {vrf_name}")
         out.append("!")
@@ -1379,6 +1427,225 @@ def _track_objects(tree: CanonicalIntent) -> dict[str, int]:
                 if len(numbers) < _TRACK_OBJECTS_MAX:
                     numbers[name] = len(numbers) + 1
     return numbers
+
+
+#: The longest advertisement interval of VRRP version 3, in whole
+#: seconds: its field holds 4,095 hundredths of a second (RFC 5798,
+#: section 5.2.7).
+_VRRP_V3_INTERVAL_MAX = 40
+
+
+def _needs_vrrp_version_3(tree: CanonicalIntent) -> bool:
+    """Whether a VRRP group of *tree* has an IPv6 virtual address IOS-XE
+    can be told, so that every VRRP group of the output is version 3.
+
+    Cisco has IPv6 VRRP in version 3 alone: a ``vrrp <group>
+    address-family ipv6`` block, under the global ``fhrp version vrrp
+    v3``, which is the version of the whole device ("VRRPv3 Protocol
+    Support", IOS XE 17.x).  Such a group "requires a primary virtual
+    link-local IPv6 address to allow the group to operate", so one
+    whose source states none is not written, and asks for nothing.
+    """
+    return any(
+        group.mode in ("", "vrrp")
+        and any(_is_link_local_v6(vip) for vip in group.virtual_ipv6s)
+        for iface in ticked(tree.interfaces) for group in iface.vrrp_groups
+    )
+
+
+def _has_an_ipv4_vrrp_group(tree: CanonicalIntent) -> bool:
+    """Whether a VRRP group of *tree* has an IPv4 virtual address."""
+    return any(
+        group.mode in ("", "vrrp") and group.virtual_ips
+        for iface in ticked(tree.interfaces) for group in iface.vrrp_groups
+    )
+
+
+def _ipv6_int(text: str) -> int | None:
+    """The address *text* as an integer; ``None`` where it is not an IPv6
+    address."""
+    try:
+        return int(ipaddress.IPv6Address(text))
+    except ValueError:
+        return None
+
+
+def _ipv6_subnets(iface: CanonicalInterface) -> dict[int, set[int]]:
+    """The subnets of the IPv6 addresses of *iface*: each prefix length,
+    with the first bits of the addresses that have it."""
+    subnets: dict[int, set[int]] = {}
+    for address in iface.ipv6_addresses:
+        value = _ipv6_int(address.ip)
+        if value is not None and 0 <= address.prefix_length <= 128:
+            subnets.setdefault(address.prefix_length, set()).add(
+                value >> (128 - address.prefix_length),
+            )
+    return subnets
+
+
+def _vrrp_ipv6_addresses(
+    group: Any, iface: CanonicalInterface, subnets: dict[int, set[int]],
+) -> tuple[list[str], list[str]]:
+    """The IPv6 virtual addresses of a VRRP *group* as version 3 states
+    them, and what is said of the others.
+
+    The link-local one is ``address <ip> primary``, and any other
+    follows it with the prefix length of the subnet of *iface* it is in
+    (``address 2001:DB8:20::1/64``), as Cisco's examples have them.  An
+    address is left out and said where the group has no link-local one,
+    where it is a second link-local one, and where no address of the
+    interface has a subnet that holds it.
+
+    Args:
+        group: The canonical VRRP group.
+        iface: The interface it is on.
+        subnets: The interface's IPv6 subnets (:func:`_ipv6_subnets`).
+
+    Returns:
+        The ``address`` lines, and the review lines.
+    """
+    lines: list[str] = []
+    second: list[str] = []
+    outside: list[str] = []
+    primary = next((v for v in group.virtual_ipv6s if _is_link_local_v6(v)), None)
+    if primary is not None:
+        lines.append(f"  address {primary} primary")
+    for vip in group.virtual_ipv6s:
+        if primary is None or vip == primary:
+            continue
+        if _is_link_local_v6(vip):
+            second.append(vip)
+            continue
+        value = _ipv6_int(vip)
+        length = None if value is None else next(
+            (n for n in sorted(subnets, reverse=True) if value >> (128 - n) in subnets[n]),
+            None,
+        )
+        if length is None:
+            outside.append(vip)
+        else:
+            lines.append(f"  address {vip}/{length}")
+    return lines, [
+        " ! review: " + review(
+            f"vrrp {group.group_id}: the IPv6 virtual address "
+            f"{a_few_named(left)} is not written: {why}",
+            f"interface {iface.name}",
+        )
+        for left, why in (
+            (
+                group.virtual_ipv6s if primary is None else [],
+                "an IPv6 group of IOS-XE needs a link-local virtual address, "
+                "and the source states none",
+            ),
+            (second, "a group has one link-local virtual address"),
+            (
+                outside,
+                "IOS-XE takes it with a prefix length, and no IPv6 address of "
+                "the interface is in its subnet",
+            ),
+        ) if left
+    ]
+
+
+def _vrrp_v3_lines(
+    group: Any,
+    iface: CanonicalInterface,
+    subnets: dict[int, set[int]],
+    track_objects: dict[str, int],
+) -> list[str]:
+    """A VRRP group in the form of version 3: ``vrrp <group>
+    address-family {ipv4|ipv6}``, the group's statements indented under
+    it, ``exit-vrrp`` (Cisco, "VRRPv3 Protocol Support").
+
+    A group of both families is two blocks with the same statements.
+    ``timers advertise`` is in milliseconds here, and preemption is the
+    default, so only ``no preempt`` is written.
+
+    What is not written is said in a review line: a virtual address
+    (:func:`_vrrp_ipv6_addresses`), a key (version 3 has no
+    authentication, RFC 5798), an interval past
+    :data:`_VRRP_V3_INTERVAL_MAX`, a tracked interface that was given no
+    object, and a group with no address at all.
+
+    Args:
+        group: The canonical VRRP group.
+        iface: The interface it is on.
+        subnets: The interface's IPv6 subnets (:func:`_ipv6_subnets`).
+        track_objects: The object of each tracked interface
+            (:func:`_track_objects`).
+
+    Returns:
+        The group's lines, each with its leading space.
+    """
+    gid = group.group_id
+    where = f"interface {iface.name}"
+    six, said = _vrrp_ipv6_addresses(group, iface, subnets)
+    families = [
+        (family, addresses) for family, addresses in (
+            ("ipv4", [
+                f"  address {vip} " + ("secondary" if idx else "primary")
+                for idx, vip in enumerate(group.virtual_ips)
+            ]),
+            ("ipv6", six),
+        ) if addresses
+    ]
+    if not families:
+        return said or [" ! review: " + review(
+            f"vrrp {gid} has no virtual address, so it is not written", where,
+        )]
+    block: list[str] = []
+    if group.priority != 100:
+        block.append(f"  priority {group.priority}")
+    if not group.preempt:
+        block.append("  no preempt")
+    if group.description:
+        block.append(f"  description {group.description}")
+    if group.advertisement_interval > _VRRP_V3_INTERVAL_MAX:
+        said.append(" ! review: " + review(
+            f"vrrp {gid}: an interval of {group.advertisement_interval} seconds "
+            f"is past the {_VRRP_V3_INTERVAL_MAX} version 3 of VRRP can state; "
+            f"not written, so the group advertises every second",
+            where,
+        ))
+    elif group.advertisement_interval not in (0, 1):
+        block.append(f"  timers advertise {group.advertisement_interval * 1000}")
+    for tracked in group.track_interfaces:
+        number = track_objects.get(tracked)
+        cost = group.track_decrements.get(tracked)
+        if number is not None:
+            block.append(
+                f"  track {number}" + ("" if cost is None else f" decrement {cost}")
+            )
+        else:
+            said.append(" ! review: " + review(
+                _no_track_object(gid, tracked), where,
+            ))
+    if group.authentication:
+        # The value is a secret: the line says where, never what.
+        said.append(
+            f" ! vrrp {gid} authentication -- review: " + review(
+                "version 3 of VRRP has no authentication, so the group is "
+                "written with none",
+                f"{where}, vrrp {gid} authentication",
+            )
+        )
+    lines = list(said)
+    for family, addresses in families:
+        lines += [
+            f" vrrp {gid} address-family {family}", *addresses, *block, " exit-vrrp",
+        ]
+    return lines
+
+
+def _no_track_object(gid: int, tracked: str) -> str:
+    """The words for an interface a group tracks that was given no
+    object (:func:`_track_objects`)."""
+    return (
+        f"vrrp {gid} tracks {tracked}, which is given no "
+        "track object (a name of more than one word, or "
+        f"past the {_TRACK_OBJECTS_MAX} objects IOS-XE "
+        "numbers); not written"
+    )
 
 
 def _standby_lines(group: Any, where: str = "") -> list[str]:

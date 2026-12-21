@@ -550,8 +550,8 @@ per_field_expectation:
       source half is the highest-value wire-up on this pair for a
       campus-to-fabric migration.  It would land on `lossy`, not `good`:
       NX-OS declares `/vxlan-vnis/udp-port` lossy (a non-default VXLAN UDP
-      port such as the legacy 8472 is dropped) and the per-VNI sub-flags
-      `suppress-arp` / ingress-replication do not round-trip.
+      port such as the legacy 8472 is dropped) and the per-VNI
+      `suppress-arp` flag does not round-trip.
     references: [iosxe-nxos-surface]
 
   evpn_type5_routes:

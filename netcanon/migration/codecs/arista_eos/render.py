@@ -1292,15 +1292,23 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 ))
                 continue
             out.extend(_vrrp_group_lines(group, iface.name, track_objects))
-        # IPv6 dynamic-address mode.  Arista EOS mirrors IOS-XE:
-        # ``ipv6 address dhcp`` (stateful client) and ``ipv6
-        # address autoconfig`` (SLAAC).  Other dhcp_client_v6 values
-        # (track6 / 6rd / 6to4 — OPNsense-specific) drop to a review
-        # comment.
-        if iface.dhcp_client_v6 == "dhcp6":
+        # An IPv6 address the network gives.  Arista's manual has
+        # ``ipv6 address [address | prefix | auto-config]``: SLAAC is a
+        # word of its own spelling, and there is no DHCPv6 client, so one
+        # is written only where an EOS config stated it.  Other
+        # dhcp_client_v6 values (track6 / 6rd / 6to4 — OPNsense-specific)
+        # drop to a review comment as well.
+        if iface.dhcp_client_v6 == "slaac":
+            out.append("   ipv6 address auto-config")
+        elif iface.dhcp_client_v6 == "dhcp6" and same_platform(tree.source_vendor, "arista_eos"):
             out.append("   ipv6 address dhcp")
-        elif iface.dhcp_client_v6 == "slaac":
-            out.append("   ipv6 address autoconfig")
+        elif iface.dhcp_client_v6 == "dhcp6":
+            out.append("   ! review: " + review(
+                "takes its IPv6 address from a DHCPv6 server on the source; "
+                "Arista's manual has no DHCPv6 client, so give it an address "
+                "or `ipv6 address auto-config`",
+                f"interface {iface.name}",
+            ))
         elif iface.dhcp_client_v6:
             out.append("   ! review: " + review(
                 f"dhcp_client_v6={iface.dhcp_client_v6} has no Arista EOS "

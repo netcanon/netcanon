@@ -561,8 +561,8 @@ per_field_expectation:
       multicast group all survive the NVE render.  The target matrix declares
       `/vxlan-vnis/udp-port` lossy (a non-default port such as the legacy 8472
       would be dropped) and `/vxlan-vnis/vni` lossy for the per-VNI
-      `suppress-arp` / ingress-replication sub-flags; the fixture uses the
-      default 4789 and no sub-flags, so neither path is reached here.
+      `suppress-arp` flag; the fixture uses the default 4789 and no such
+      flag, so neither path is reached here.
     references: [iosxecli-nxos-surface]
 
   evpn_type5_routes:

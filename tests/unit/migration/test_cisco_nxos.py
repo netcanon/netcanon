@@ -1439,6 +1439,78 @@ interface nve1
         assert "      peer-ip 192.0.2.11" in out
         assert "      peer-ip 192.0.2.12" in out
 
+    def test_each_l2_vni_says_how_it_replicates(self, codec):
+        # A group, a list of peers, or BGP where the record has neither
+        # (Cisco: ``ingress-replication protocol bgp`` "enables BGP EVPN
+        # with ingress replication for the VNI"); an L3 VNI has none.
+        out = codec.render(CanonicalIntent(
+            hostname="X",
+            routing_instances=[CanonicalRoutingInstance(name="T", l3_vni=50001)],
+            vxlan_vnis=[
+                CanonicalVxlan(vlan_id=10, vni=10010, mcast_group="239.1.1.30"),
+                CanonicalVxlan(vlan_id=20, vni=10020, flood_list=["192.0.2.11"]),
+                CanonicalVxlan(vlan_id=30, vni=10030),
+            ],
+        ))
+        assert out[out.index("  member vni"):].splitlines()[:8] == [
+            "  member vni 10010",
+            "    mcast-group 239.1.1.30",
+            "  member vni 10020",
+            "    ingress-replication protocol static",
+            "      peer-ip 192.0.2.11",
+            "  member vni 10030",
+            "    ingress-replication protocol bgp",
+            "  member vni 50001 associate-vrf",
+        ]
+
+    _GLOBAL = (
+        "vlan 10\n  vn-segment 10010\nvlan 20\n  vn-segment 10020\n"
+        "vlan 30\n  vn-segment 10030\nvlan 40\n  vn-segment 10040\n"
+        "interface nve1\n  no shutdown\n  source-interface loopback1\n"
+        "  global mcast-group 239.1.1.1 {scope}\n"
+        "  member vni 10010\n"
+        "  member vni 10020\n    mcast-group 239.1.1.20\n"
+        "  member vni 10030\n    ingress-replication protocol bgp\n"
+        "  member vni 50001 associate-vrf\n"
+    )
+
+    def test_a_group_for_every_vni_is_each_vnis_own(self, codec):
+        # The line is for the L2 members that say nothing of their own;
+        # VNI 10040 is on a VLAN and no member of the VTEP.
+        tree = codec.parse(self._GLOBAL.format(scope="L2"))
+        assert {v.vni: v.mcast_group for v in tree.vxlan_vnis} == {
+            10010: "239.1.1.1", 10020: "239.1.1.20", 10030: "", 10040: "",
+        }
+        assert tree.dropped_tier3_sections == []
+
+    def test_a_group_for_routed_multicast_is_no_vnis(self, codec):
+        tree = codec.parse(self._GLOBAL.format(scope="L3"))
+        assert [v.mcast_group for v in tree.vxlan_vnis] == ["", "239.1.1.20", "", ""]
+
+    @pytest.mark.parametrize("member", [
+        "  member vni 10010-10040 mcast-group 239.1.1.1 239.1.1.31\n",
+        "  member vni 10010 mcast-group 239.1.1.1 239.1.1.31\n",
+        "  member vni 10010\n    mcast-group 239.1.1.1 239.1.1.31\n",
+        "  member vni 10010,10020\n    mcast-group 239.1.1.1\n",
+    ])
+    def test_a_form_that_is_not_read_is_said(self, codec, member):
+        tree = codec.parse(
+            "vlan 10\n  vn-segment 10010\ninterface nve1\n"
+            "  source-interface loopback1\n" + member
+        )
+        assert [v.mcast_group for v in tree.vxlan_vnis] == [""]
+        (row,) = tree.dropped_tier3_sections
+        assert row.startswith(
+            "interface nve1: 1 `member vni` or `mcast-group` line(s) are in a form"
+        )
+
+    def test_a_range_of_l3_vnis_is_not(self, codec):
+        # An L3 VNI replicates nothing of its own.
+        tree = codec.parse(
+            "interface nve1\n  member vni 50001-50004 associate-vrf\n"
+        )
+        assert tree.dropped_tier3_sections == []
+
     def test_flood_list_round_trips(self, codec):
         tree = codec.parse(self._FLOOD_CONFIG)
         second = codec.parse(codec.render(tree))

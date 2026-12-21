@@ -708,10 +708,9 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on all 3 cells that populate it.  The NX-OS matrix declares
-      `/vxlan-vnis/vni` lossy for the per-VNI sub-flags it does not carry
-      (`suppress-arp`, `ingress-replication protocol bgp`) -- no fixture on
-      this pair sets one, so that edge is untested; the VNI value itself
-      round-trips.
+      `/vxlan-vnis/vni` lossy for the per-VNI flag it does not carry
+      (`suppress-arp`) -- no fixture on this pair sets it, so that edge is
+      untested; the VNI value itself round-trips.
     references: [junos-nxos-surface]
 
   "vxlan_vnis[].vlan_id":

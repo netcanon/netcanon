@@ -26,7 +26,10 @@ banner via `dropped_tier3_sections`, **not** translated.
 
 - `hostname`
 - Interfaces — name, description, enabled state, MTU, IPv4 + IPv6
-  addresses, per-interface VRF membership (bare `vrf <name>`)
+  addresses (a link-local one as `ipv6 address <address> link-local`,
+  which has no prefix length: a source that gives another than 64 bits
+  is a `! review:` line), per-interface VRF membership (bare `vrf
+  <name>`)
 - Static routes — default VRF **and** per-VRF (`router static / vrf
   <name>`), from every `router static` block of the config (a second
   block, as a config merged by hand has, is the same static

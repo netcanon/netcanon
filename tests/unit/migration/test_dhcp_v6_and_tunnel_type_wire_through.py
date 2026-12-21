@@ -22,7 +22,9 @@ both directions):
 
     * cisco_iosxe_cli   — ``ipv6 address dhcp/autoconfig``;
                           ``tunnel mode gre|ipip|ipsec|vxlan``.
-    * arista_eos        — same as cisco_iosxe_cli.
+    * arista_eos        — ``ipv6 address auto-config``; a DHCPv6
+                          client from an EOS config alone; the same
+                          tunnel modes as cisco_iosxe_cli.
     * juniper_junos     — ``family inet6 dhcpv6-client``, by its
                           ``client-type``;
                           tunnel_type from ``gr-`` / ``ip-`` /
@@ -237,25 +239,42 @@ class TestAristaEosDhcpV6:
         intent = AristaEOSCodec().parse(raw)
         assert intent.interfaces[0].dhcp_client_v6 == "dhcp6"
 
-    def test_parse_autoconfig(self):
+    @pytest.mark.parametrize("word", ["auto-config", "autoconfig"])
+    def test_parse_autoconfig(self, word):
+        """Arista's spelling, and IOS-XE's, which this codec wrote up
+        to 0.8.1."""
         raw = (
             "interface Ethernet1\n"
-            "   ipv6 address autoconfig\n"
+            f"   ipv6 address {word}\n"
             "!\n"
         )
         intent = AristaEOSCodec().parse(raw)
         assert intent.interfaces[0].dhcp_client_v6 == "slaac"
+        assert intent.interfaces[0].ipv6_addresses == []
 
-    def test_render_dhcp(self):
-        intent = CanonicalIntent(
-            interfaces=[
-                CanonicalInterface(
-                    name="Ethernet1", dhcp_client_v6="dhcp6",
-                ),
-            ],
-        )
-        out = AristaEOSCodec().render(intent)
-        assert "ipv6 address dhcp" in out
+    @staticmethod
+    def _rendered(way, source_vendor):
+        return AristaEOSCodec().render(CanonicalIntent(
+            source_vendor=source_vendor,
+            interfaces=[CanonicalInterface(name="Ethernet1", dhcp_client_v6=way)],
+        )).splitlines()
+
+    @pytest.mark.parametrize("source_vendor", ["arista_eos", "cisco_iosxe"])
+    def test_render_autoconfig(self, source_vendor):
+        out = self._rendered("slaac", source_vendor)
+        assert "   ipv6 address auto-config" in out
+        assert not [line for line in out if "review:" in line]
+
+    def test_render_dhcp_of_an_eos_config(self):
+        out = self._rendered("dhcp6", "arista_eos")
+        assert "   ipv6 address dhcp" in out
+        assert not [line for line in out if "review:" in line]
+
+    def test_render_dhcp_of_another_platform(self):
+        out = self._rendered("dhcp6", "cisco_iosxe")
+        assert not [line for line in out if line.startswith("   ipv6 address")]
+        (said,) = [line for line in out if "review:" in line]
+        assert "DHCPv6" in said and "auto-config" in said
 
 
 class TestAristaEosTunnelType:

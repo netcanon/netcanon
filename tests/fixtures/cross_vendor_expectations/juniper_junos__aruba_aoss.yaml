@@ -342,10 +342,11 @@ per_field_expectation:
     disposition: good
     note: >
       Junos's ``family inet6 address`` form (with prefix-detected
-      link-local scope) maps to Aruba's
-      ``ipv6 address X/N [link-local]`` form.  The
-      ``CanonicalIPv6Address.scope`` discriminator preserves across
-      vendors.
+      link-local scope) maps to Aruba's ``ipv6 address X/N``, and a
+      link-local address to ``ipv6 address X link-local``, which takes
+      no prefix length: it is always 64 bits, and another one is said
+      in a comment line.  The ``CanonicalIPv6Address.scope``
+      discriminator preserves across vendors.
     references: [junos-family-inet6, aruba-ip-addressing]
 
   interfaces[].switchport_mode:

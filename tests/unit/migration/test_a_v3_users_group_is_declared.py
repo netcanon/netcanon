@@ -332,17 +332,25 @@ KINDS = {"read": {"read"}, "read-write": {"read", "write"}}
 
 _EVERY = {"iso", "1", ".1"}
 
+#: The numbers under ``iso`` (ISO/IEC 9834-1 gives it these four): the
+#: view of every object on OS10, whose guide has a subtree as a number
+#: in dotted form and shows no name there.
+_IN_NUMBERS = {"1.0", "1.1", "1.2", "1.3"}
+
 
 def _cisco_reader(v3: str) -> Callable[[str], tuple[str, dict[str, set[str]]]]:
     """A reader of the grammar IOS-XE, EOS and OS10 share: the group the
     user's line names, and what each group's line at the privacy level
-    grants, counting only a view of the root, included."""
+    grants, counting only a view of the root, included: the word for it,
+    or on OS10 (``3``) the four numbers under it."""
 
     def read(text: str) -> tuple[str, dict[str, set[str]]]:
+        held: dict[str, set[str]] = {}
+        for m in re.finditer(r"^snmp-server view (\S+) (\S+) included$", text, re.M):
+            held.setdefault(m.group(1), set()).add(m.group(2))
         views = {
-            m.group(1) for m in re.finditer(
-                r"^snmp-server view (\S+) (\S+) included$", text, re.M,
-            ) if m.group(2) in _EVERY
+            name for name, subtrees in held.items()
+            if (subtrees == _IN_NUMBERS if v3 == "3" else subtrees <= _EVERY)
         }
         grants: dict[str, set[str]] = {}
         for m in re.finditer(rf"^snmp-server group (\S+) {v3} priv(.*)$", text, re.M):
@@ -776,7 +784,7 @@ def test_between_two_configs_of_one_grammar_the_tree_tells_the_two_apart(codec: 
 _VIEW_LINE = {
     "cisco_iosxe_cli": "snmp-server view all-objects iso included",
     "arista_eos": "snmp-server view all-objects iso included",
-    "dell_os10": "snmp-server view all-objects iso included",
+    "dell_os10": "snmp-server view all-objects 1.3 included",
     "juniper_junos": "set snmp view all-objects oid .1 include",
     "vyos": "oid 1 {",
 }
@@ -806,6 +814,14 @@ class TestEachCheckFails:
         text = _rendered(target, "read")
         assert _VIEW_LINE[target] in [ln.strip() for ln in text.splitlines()]
         assert _problems(target, _without(text, _VIEW_LINE[target]), "read")
+
+    @pytest.mark.parametrize("subtree", sorted(_IN_NUMBERS))
+    def test_a_line_of_the_os10_view_taken_out_or_named(self, subtree: str) -> None:
+        text = _rendered("dell_os10", "read")
+        line = f"snmp-server view all-objects {subtree} included"
+        assert _problems("dell_os10", _without(text, line), "read")
+        named = text.replace(line, "snmp-server view all-objects iso included")
+        assert _problems("dell_os10", named, "read")
 
     @pytest.mark.parametrize("target", TARGETS)
     def test_a_write_given_to_a_user_that_reads(self, target: str) -> None:

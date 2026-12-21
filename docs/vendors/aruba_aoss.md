@@ -49,7 +49,10 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   discards: `Null0` on IOS-XE, NX-OS, EOS and IOS XR, `nullroute` on
   AOS-CX, `set blackhole enable` on FortiOS, `interface null 0` on
   OS10, `discard` on Junos), each with its `distance`.  As a target
-  this codec writes a route that discards `blackhole`; up to 0.8.1
+  this codec writes a route that discards `blackhole`.  HPE's guide for
+  AOS-S 16.11 prints `null-route` in its place, and the parser reads
+  either (up to 0.8.1 a `null-route` line was listed as not read);
+  whether 16.11 still takes `blackhole` is not established.  Up to 0.8.1
   such a route made the job `partial`, as a route out an interface
   still does.  `reject` discards with an ICMP
   error the canonical tree cannot say, so it is not read; it is listed
@@ -629,7 +632,10 @@ case, typed a VLAN interface by its parser and with no 802.1Q tag and
 no parent -- and never from RouterOS, FortiOS or OPNsense, whose
 parsers link a VLAN interface to its VLAN (above) -- is written in the
 stanza of its VLAN: its IPv4 and IPv6
-addresses, its VRRP groups, the DHCP pools on it (`dhcp-server`) and a
+addresses (a link-local one as `ipv6 address <address> link-local`:
+AOS-S takes no prefix length on it, and a `; review:` line says one
+that is not 64 bits), its VRRP groups, the DHCP pools on it
+(`dhcp-server`) and a
 route out of it (`vlan <id>`).  It is renamed `Vlan<id>` in the whole
 tree first, as an interface that stands for a VLAN is (above), and
 one whose VLAN the config does not declare is given a VLAN record

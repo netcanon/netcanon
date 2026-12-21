@@ -568,9 +568,8 @@ per_field_expectation:
     note: >
       VNI preserved on all 3 cells that populate VXLAN, through the NX-OS
       `interface nve1 / member vni <n>` render.  cisco_nxos declares
-      `/vxlan-vnis/vni` lossy for the per-VNI sub-flags (`suppress-arp`,
-      ingress-replication protocol), which no committed AOS-CX cell sets, so
-      the VNI value itself is what was measured.
+      `/vxlan-vnis/vni` lossy for the per-VNI `suppress-arp` flag, which the
+      tree does not hold, so the VNI value itself is what was measured.
     references: [aoscx-nxos-surface]
 
   "vxlan_vnis[].vlan_id":

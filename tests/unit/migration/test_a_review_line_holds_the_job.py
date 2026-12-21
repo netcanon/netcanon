@@ -1087,6 +1087,30 @@ def _ipv6_vrrp_groups_a_target_writes_part_of() -> CanonicalIntent:
     )
 
 
+def _vrrp_groups_ios_xe_cannot_write_in_version_3() -> CanonicalIntent:
+    """Beside an IPv6 group with a link-local address, which makes every
+    VRRP group of an IOS-XE output one of version 3: a group with no
+    virtual address, and one that tracks a name no track object can
+    hold.  No committed input holds them."""
+    return CanonicalIntent(
+        hostname="s26",
+        interfaces=[
+            CanonicalInterface(
+                name="GigabitEthernet7",
+                ipv4_addresses=[_address("192.0.2.7", 24)],
+                ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:7::2", prefix_length=64)],
+                vrrp_groups=[
+                    CanonicalVRRPGroup(
+                        group_id=1, virtual_ipv6s=["fe80::1", "2001:db8:7::1"],
+                        track_interfaces=["my port"],
+                    ),
+                    CanonicalVRRPGroup(group_id=2, priority=110),
+                ],
+            ),
+        ],
+    )
+
+
 def _dhcpv6_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     """A DHCPv6 client beside an address, one beside a link-local
     address, and an interface that takes its IPv6 address by 6rd.
@@ -1140,6 +1164,18 @@ def _a_flood_peer_of_ipv6() -> CanonicalIntent:
     )
 
 
+def _a_vrfs_vni_with_a_group() -> CanonicalIntent:
+    """A VLAN's VNI with a multicast group that is a VRF's L3 VNI as
+    well: NX-OS and IOS-XE write the VRF's line and say the group.  No
+    committed input gives an L3 VNI a group."""
+    return CanonicalIntent(
+        hostname="s27",
+        vlans=[CanonicalVlan(id=30, name="v30")],
+        routing_instances=[CanonicalRoutingInstance(name="blue", l3_vni=10030)],
+        vxlan_vnis=[CanonicalVxlan(vlan_id=30, vni=10030, mcast_group="239.1.1.30")],
+    )
+
+
 def _an_mtu_past_a_targets_largest() -> CanonicalIntent:
     """A port, a VLAN interface and a loopback of 9216 bytes: AOS-CX
     takes 9198 and EOS 9214.  The committed inputs have ports alone."""
@@ -1150,6 +1186,21 @@ def _an_mtu_past_a_targets_largest() -> CanonicalIntent:
             CanonicalInterface(name="GigabitEthernet1/0/1", mtu=9216),
             CanonicalInterface(name="Vlan30", mtu=9216),
             CanonicalInterface(name="Loopback0", mtu=9216),
+        ],
+    )
+
+
+def _a_link_local_address_of_another_length() -> CanonicalIntent:
+    """A port, a VLAN interface and a loopback with a link-local address
+    of 126 bits: NX-OS, IOS XR and AOS-S take one with no prefix length.
+    One committed input has such an address, on a sub-interface."""
+    address = CanonicalIPv6Address(ip="fe80::1", prefix_length=126, scope="link-local")
+    return CanonicalIntent(
+        hostname="s26",
+        vlans=[CanonicalVlan(id=30, name="v30")],
+        interfaces=[
+            CanonicalInterface(name=name, ipv6_addresses=[address.model_copy()])
+            for name in ("GigabitEthernet1/0/1", "Vlan30", "Loopback0")
         ],
     )
 
@@ -1210,12 +1261,17 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "IPv6 VRRP groups a target writes part of": (
         _ipv6_vrrp_groups_a_target_writes_part_of
     ),
+    "VRRP groups IOS-XE cannot write in version 3": (
+        _vrrp_groups_ios_xe_cannot_write_in_version_3
+    ),
     "DHCPv6 clients a target writes no line for": (
         _dhcpv6_clients_a_target_writes_no_line_for
     ),
     "two VRFs of one L3 VNI": _two_vrfs_of_one_l3_vni,
     "a flood peer of IPv6": _a_flood_peer_of_ipv6,
+    "a VRF's VNI with a group": _a_vrfs_vni_with_a_group,
     "an MTU past a target's largest": _an_mtu_past_a_targets_largest,
+    "a link-local address of another length": _a_link_local_address_of_another_length,
     **{
         f"an account in a role its {codec} config defines": (
             _an_account_in_a_role_its_config_defines(codec)

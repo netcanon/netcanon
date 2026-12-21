@@ -364,7 +364,9 @@ _IPV6_ROUTE_RE = re.compile(
 #: HPE: "The next-hop can be either a gateway IP address, a VLAN, or
 #: the keyword "reject" or "blackhole"" (ArubaOS-Switch Multicast and
 #: Routing Guide, YC.16.04).  A VLAN is read as its interface,
-#: ``Vlan<id>``; ``blackhole`` as the tree's discard, :data:`DISCARD_HOP`.
+#: ``Vlan<id>``; ``blackhole`` as the tree's discard, :data:`DISCARD_HOP`,
+#: and so is ``null-route``, the word HPE's AOS-S 16.11 guide prints in
+#: its place ("or the keyword "reject" or "null-route"").
 #: ``reject`` is not read: it discards with an ICMP error to the sender,
 #: which the tree's one discard does not say, and the line is said
 #: (:data:`_ANY_ROUTE_RE`).  An id or a distance of more digits than the
@@ -372,20 +374,20 @@ _IPV6_ROUTE_RE = re.compile(
 _IP_ROUTE_NAMED_RE = re.compile(
     r"^ip[ \t]+route[ \t]+(\S+)"
     r"(?:[ \t]+(\d+\.\d+\.\d+\.\d+))?"
-    r"[ \t]+(?:vlan[ \t]+(\d{1,4})|(blackhole))"
+    r"[ \t]+(?:vlan[ \t]+(\d{1,4})|(blackhole|null-route))"
     r"(?:[ \t]+distance[ \t]+(\d{1,3}))?"
     r"[ \t]*$",
     re.IGNORECASE,
 )
 _IPV6_ROUTE_NAMED_RE = re.compile(
     r"^ipv6[ \t]+route[ \t]+([0-9A-Fa-f:]+/\d+)"
-    r"[ \t]+(?:vlan[ \t]+(\d{1,4})|(blackhole))"
+    r"[ \t]+(?:vlan[ \t]+(\d{1,4})|(blackhole|null-route))"
     r"(?:[ \t]+distance[ \t]+(\d{1,3}))?"
     r"[ \t]*$",
     re.IGNORECASE,
 )
-#: Any other static route line -- ``reject``, a ``metric`` or
-#: ``tag-value`` option, a next hop of no form above -- is left out and
+#: Any other static route line -- ``reject``, a ``metric``,
+#: ``tag-value`` or ``logging`` option, a next hop of no form above -- is left out and
 #: said in a row, never passed in silence.
 _ANY_ROUTE_RE = re.compile(r"^ip(?:v6)?[ \t]+route\b", re.IGNORECASE)
 
@@ -588,13 +590,20 @@ _IP_ADDR_MASK_RE = re.compile(
 #: (``CanonicalInterface.dhcp_client``).  Up to 0.8.1 the line was not
 #: read, and no interface was made, in a job that said nothing.
 _IP_ADDR_DHCP_RE = re.compile(r"^ip[ \t]+address[ \t]+dhcp-bootp$", re.IGNORECASE)
-# GAP-EVPN-3: AOS-S `ipv6 address <addr>/<prefix> [link-local]`.
+# GAP-EVPN-3: AOS-S `ipv6 address <addr>/<prefix>`.
 # Real-capture corpus also carries `ipv6 address dhcp full`
 # (stateless DHCPv6) which has no static address and is parse-
 # and-ignore — the regex below intentionally requires a colon-
 # hex address with a prefix length to drop the dhcp form.
 _IPV6_ADDR_RE = re.compile(
     r"^ipv6\s+address\s+([0-9A-Fa-f:]+)/(\d+)(?:\s+(link-local))?\s*$",
+    re.IGNORECASE,
+)
+#: ``ipv6 address fe80::1 link-local``: AOS-S states a link-local address
+#: with no prefix length, which is always 64 (HPE's IPv6 guides, 16.04 to
+#: 16.11).  Up to 0.8.1 the line was not read.
+_IPV6_LINK_LOCAL_RE = re.compile(
+    r"^ipv6[ \t]+address[ \t]+([0-9A-Fa-f]+:[0-9A-Fa-f:]*)[ \t]+link-local[ \t]*$",
     re.IGNORECASE,
 )
 _IFACE_NAME_RE = re.compile(r"^name\s+(\S.*)", re.IGNORECASE)
@@ -1577,17 +1586,9 @@ def _parse_vlan_stanza(
         # the aoss round-trip and any cross-vendor render.  ``ipv6
         # address dhcp full`` has no static address and doesn't match
         # the regex, so it still falls through.
-        v6m = _IPV6_ADDR_RE.match(stripped)
-        if v6m:
-            scope = "link-local" if v6m.group(3) else "global"
-            try:
-                svi_ipv6.append(CanonicalIPv6Address(
-                    ip=v6m.group(1),
-                    prefix_length=int(v6m.group(2)),
-                    scope=scope,
-                ))
-            except ValueError:
-                pass
+        v6 = _an_ipv6_address(stripped)
+        if v6 is not None:
+            svi_ipv6.append(v6)
             i += 1
             continue
 
@@ -1767,6 +1768,26 @@ def _read_a_host_address(iface: CanonicalInterface, stripped: str) -> bool:
     return False
 
 
+def _an_ipv6_address(stripped: str) -> CanonicalIPv6Address | None:
+    """The address of an ``ipv6 address`` line: one with its prefix
+    length, or a link-local one, which has none (:data:`_IPV6_ADDR_RE`,
+    :data:`_IPV6_LINK_LOCAL_RE`).  ``ipv6 address dhcp full`` states no
+    address, and a length past 128 is no address of any."""
+    own = _IPV6_LINK_LOCAL_RE.match(stripped)
+    if own:
+        return CanonicalIPv6Address(ip=own.group(1), prefix_length=64, scope="link-local")
+    m = _IPV6_ADDR_RE.match(stripped)
+    if m is None:
+        return None
+    try:
+        return CanonicalIPv6Address(
+            ip=m.group(1), prefix_length=int(m.group(2)),
+            scope="link-local" if m.group(3) else "global",
+        )
+    except ValueError:
+        return None
+
+
 def _parse_interface_stanza(
     lines: list[str],
     start: int,
@@ -1859,22 +1880,13 @@ def _parse_interface_stanza(
             i += 1
             continue
 
-        # GAP-EVPN-3: IPv6 address.  AOS-S form is `ipv6 address
-        # <addr>/<prefix> [link-local]`.  `ipv6 address dhcp full`
-        # (stateless DHCPv6) does not match the regex (no slash) and
-        # falls through silently — that's the desired behaviour since
-        # there's no static address to capture.
-        v6m = _IPV6_ADDR_RE.match(stripped)
-        if v6m:
-            scope = "link-local" if v6m.group(3) else "global"
-            try:
-                iface.ipv6_addresses.append(CanonicalIPv6Address(
-                    ip=v6m.group(1),
-                    prefix_length=int(v6m.group(2)),
-                    scope=scope,
-                ))
-            except ValueError:
-                pass
+        # GAP-EVPN-3: IPv6 address.  `ipv6 address dhcp full`
+        # (stateless DHCPv6) states none, and falls through silently —
+        # that's the desired behaviour since there's no static address
+        # to capture.
+        v6 = _an_ipv6_address(stripped)
+        if v6 is not None:
+            iface.ipv6_addresses.append(v6)
             i += 1
             continue
 

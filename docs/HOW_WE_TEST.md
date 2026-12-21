@@ -291,6 +291,26 @@ take it, and read back from the same place, passes.  Two such forms
 were found from the vendors' documentation instead (FortiOS and Junos
 IPv6 VRRP), and are declared lossy.
 
+**The form of a line is held to the vendor, not to our parser.**  A
+renderer and a parser written by one hand agree with each other: the
+IOS-XE codec wrote and read `vrrp <g> ipv6 <address>`, and the Arista
+one `ipv6 address autoconfig`, and neither is a line of the platform.
+`test_a_line_form_is_the_vendors.py` takes every tree the test above
+builds, renders it onto every codec whose config is text, and reduces
+each line of the output, with the block it stands in, to its form
+(`interface vlan<v> > vrrp <v> priority-level <v>`).  An address with
+its prefix length is another form than one without.  A form has to
+be in a committed config a device printed or its owner wrote, or in a
+table typed by hand that names the page of the vendor's documentation
+it is on, or in a second, short table of forms that were looked for
+and not found, each with what was looked for.  A third table has the
+forms that stand in this project's own config of the platform and
+nowhere else, which nobody has looked up yet.  All three are compared
+for equality with what is measured.  What it is not: a proof that a
+device takes the line.  The documentation was read as search results
+quote it, a committed config may be one its author wrote and no device
+printed, and a value that is wrong in the right line passes.
+
 **A convention of the tree is not checked by reading the tree that
 way.**  A trunk states which VLAN it carries untagged and which VLANs
 it carries, and the platforms differ on whether the second statement

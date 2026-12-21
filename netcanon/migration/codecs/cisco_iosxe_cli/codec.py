@@ -120,6 +120,16 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "group uses its platform's own.",
         ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
     ),
+    (
+        "IOS-XE takes an IPv6 virtual address of a VRRP group in version 3 "
+        "alone, as a `vrrp <group> address-family ipv6` block whose primary "
+        "address is link-local.  A group whose source states a link-local "
+        "virtual address is written so, with each other address the "
+        "interface has a subnet for; any other address is not written, and "
+        "a `! review:` line says so.  The version is the device's, so every "
+        "other VRRP group is version 3 too, which has no authentication.",
+        ("/interfaces/interface/vrrp-groups/group/virtual-ipv6s",),
+    ),
 )
 
 
@@ -234,11 +244,12 @@ class CiscoIOSXECLICodec(CodecBase):
             "/snmp/trap-host/community",
             "/snmp/trap-host/v3-user",
             "/snmp/v3-user",
-            # Wave B (v0.2.0) — classic VRRP groups.  Parses the
+            # Wave B (v0.2.0) — VRRP groups.  Parses the
             # ``vrrp <vrid> ip|ipv6|priority|preempt|description|
             # authentication|track|timers`` family inside ``interface``
             # stanzas; renders the classic single-line per-attribute
-            # form (broadest IOS-XE compatibility, 15.x onward).  HSRP
+            # form (15.x onward), or the blocks of version 3 where a
+            # group has an IPv6 virtual address to write.  HSRP
             # ``standby`` lines are read and written through ``_hsrp.py``.
             # /interfaces/interface/vrrp-groups/group: written only in some cases, see _DROPPED.
             # NB: ``/interfaces/interface/ipv4/address/virtual-gateway-address``
@@ -470,7 +481,8 @@ class CiscoIOSXECLICodec(CodecBase):
                     "IOS-XE EVPN relies on BGP-EVPN head-end auto-discovery "
                     "(`host-reachability protocol bgp`); the NVE render emits "
                     "multicast flood-and-learn (`member vni N mcast-group`) "
-                    "when set, but has no per-VNI static ingress-replication "
+                    "when set and `member vni N ingress-replication` when "
+                    "not, and has no per-VNI static ingress-replication "
                     "peer-list grammar, so an explicit flood_list of VTEP peer "
                     "IPs is dropped on render while the VNI identity survives "
                     "(promotion #16)."

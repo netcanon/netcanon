@@ -2445,13 +2445,15 @@ def _apply_iface_subcommand(  # noqa: C901
         if not tokens:
             return
         # IPv6 dynamic-address keywords are detected first; ``ipv6
-        # address dhcp`` and ``ipv6 address autoconfig`` populate
+        # address dhcp`` and ``ipv6 address auto-config`` populate
         # ``dhcp_client_v6`` rather than ``ipv6_addresses``.
+        # ``autoconfig`` is IOS-XE's spelling, which this codec wrote up
+        # to 0.8.1.
         head = tokens[0].lower()
         if head == "dhcp":
             iface.dhcp_client_v6 = "dhcp6"
             return
-        if head == "autoconfig":
+        if head in ("auto-config", "autoconfig"):
             iface.dhcp_client_v6 = "slaac"
             return
         addr = tokens[0]

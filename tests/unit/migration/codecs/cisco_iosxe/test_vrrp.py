@@ -634,9 +634,16 @@ def test_a_netconf_job_onto_the_cli_keeps_its_groups() -> None:
     text = job.rendered or ""
     for line in (
         "vrrp 10 ip 10.0.0.1",
-        "vrrp 10 ipv6 2001:db8::1",
         "vrrp 10 priority 110",
         "no vrrp 10 preempt",
         "vrrp 20 ip 10.1.0.1",
     ):
         assert f" {line}\n" in text, line
+    # The CLI has an IPv6 group in version 3 alone, whose primary address
+    # is link-local, and the document states none.
+    assert [line for line in text.splitlines() if "2001:db8::1 " in line] == [
+        " ! review: vrrp 10: the IPv6 virtual address 2001:db8::1 is not "
+        "written: an IPv6 group of IOS-XE needs a link-local virtual address, "
+        "and the source states none",
+    ]
+    assert job.status == MigrationJobStatus.partial

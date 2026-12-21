@@ -66,14 +66,16 @@ _EXPECTED: dict[str, dict[str, str]] = {
     },
     # FortiOS and Junos write an IPv6 virtual IP where the device does not
     # take one (`test_a_supported_path_is_written.py`); OPNsense writes one
-    # `<subnet>` per CARP group.
+    # `<subnet>` per CARP group.  IOS-XE has an IPv6 group in version 3
+    # alone, which needs a link-local address the source may not state.
     _BASE + "virtual-ipv6s": dict.fromkeys(_NO_FHRP, "unsupported") | {
-        "aruba_aoss": "lossy", "cisco_nxos": "lossy", "dell_os10": "lossy",
+        "aruba_aoss": "lossy", "cisco_iosxe_cli": "lossy",
+        "cisco_nxos": "lossy", "dell_os10": "lossy",
         "fortigate_cli": "lossy", "juniper_junos": "lossy", "opnsense": "lossy",
     },
     _BASE + "description": dict.fromkeys(_NO_FHRP, "unsupported") | {
         "aruba_aoss": "lossy", "cisco_iosxe": "unsupported", "cisco_nxos": "lossy", "dell_os10": "lossy",
-        "fortigate_cli": "lossy", "mikrotik_routeros": "lossy",
+        "fortigate_cli": "lossy", "juniper_junos": "lossy", "mikrotik_routeros": "lossy",
     },
     # Only the two Cisco codecs write HSRP; the others write no HSRP
     # group, so neither its version.

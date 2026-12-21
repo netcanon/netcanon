@@ -60,6 +60,7 @@ from ...canonical.intent import CanonicalIntent, CanonicalRoutingInstance
 from .._helpers import (
     _prefix_to_mask,
     ip_mtu_written,
+    link_local_length_reviews,
     mtu_written,
     same_vendor_version,
     tunnel_of_no_kind,
@@ -463,8 +464,8 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
     mode <m>``.  Sub-commands are single-space indented per XR convention.
     A tunnel's mode and two ends follow its addresses
     (:func:`_tunnel_lines`); a review line for what of them is not
-    written goes before the stanza, since a ``!`` inside it ends the
-    mode it is in.
+    written, or for the prefix length of a link-local address, goes
+    before the stanza, since a ``!`` inside it ends the mode it is in.
 
     Args:
         iface: The interface.
@@ -476,6 +477,9 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
         The stanza's lines, its review lines first.
     """
     tunnel, said = _tunnel_lines(iface, source_vendor)
+    said += [
+        f"! review: {text}" for text in link_local_length_reviews("IOS XR", iface)
+    ]
     block = [*said, f"interface {iface.name}"]
     if iface.description:
         block.append(f" description {iface.description}")
@@ -507,8 +511,14 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
     ip_mtu = ip_mtu_written("cisco_iosxr", iface)
     if ip_mtu is not None:
         block.append(f" ipv4 mtu {ip_mtu}")
+    # A link-local address is said to be one on IOS XR, and has no prefix
+    # length (Cisco's ASR 9000 command reference).  Up to 0.8.1 it was
+    # written as a global one.
     for addr in iface.ipv6_addresses:
-        block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}")
+        block.append(
+            f" ipv6 address {addr.ip} link-local" if addr.scope == "link-local"
+            else f" ipv6 address {addr.ip}/{addr.prefix_length}"
+        )
     if iface.ipv6_mtu is not None:
         block.append(f" ipv6 mtu {iface.ipv6_mtu}")
     block.extend(tunnel)

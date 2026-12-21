@@ -584,9 +584,9 @@ per_field_expectation:
       `interface nve1 / member vni <n>`.  vyos declares `/vxlan-vnis/vni`
       supported.
       Recorded `good` on measurement despite cisco_nxos declaring the same path
-      LOSSY: its reason is the per-VNI sub-flags (`suppress-arp`,
-      `ingress-replication protocol bgp`) not round-tripping, and no corpus
-      cell sets one.  The VNI number itself is clean on every cell.
+      LOSSY: its reason is the per-VNI `suppress-arp` flag not
+      round-tripping, and no corpus cell sets it.  The VNI number itself is
+      clean on every cell.
       An ADJACENT sub-field that is not an audited key on this pair drifts
       on 2 cells and is worth an operator's attention: `udp_port`
       (`8472` -> `4789`, cisco_nxos declares `/vxlan-vnis/udp-port` lossy for

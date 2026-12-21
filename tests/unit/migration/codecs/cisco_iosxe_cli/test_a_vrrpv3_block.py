@@ -22,7 +22,15 @@ Now every line of the block is the group's:
   the two families of one group state differently, and any other
   statement are said in a row, by keyword, never by value.
 
-What each group holds and each row are typed by hand.
+As a target the codec writes the same block where a group has an IPv6
+virtual address: IOS-XE has IPv6 groups in version 3 alone, whose
+primary address is link-local, and the version is the device's, so
+every VRRP group of such an output is a block.  Up to 0.8.1 the
+address was written ``vrrp <id> ipv6 <address>``, which no Cisco page
+found has.
+
+What each group holds, each row and each written block are typed by
+hand.
 """
 
 from __future__ import annotations
@@ -32,8 +40,17 @@ import re
 import pytest
 
 from netcanon.migration._tier3_detection import is_left_out_row
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalIPv4Address,
+    CanonicalIPv6Address,
+    CanonicalVRRPGroup,
+)
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as iosxe_parse
+from netcanon.migration.codecs.cisco_iosxe_cli import render as iosxe_render
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.models.migration import MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
 IOSXE = "cisco_iosxe_cli"
@@ -84,6 +101,7 @@ interface GigabitEthernet1/0/1
   priority 90
  exit-vrrp
  ip address 10.0.0.2 255.255.255.0
+ ipv6 address 2001:DB8::2/64
 !
 interface GigabitEthernet1/0/2
  no switchport
@@ -148,6 +166,35 @@ ROWS = [
     "(a VRRP instance the source holds disabled, so it backs up no address; "
     "not translated)",
 ]
+
+#: The blocks IOS-XE is written for the groups of the first interface:
+#: the priority of group 14 is the ipv4 family's, as the tree holds it,
+#: and what a row says is not translated is not in them.
+WRITTEN = """\
+ vrrp 10 address-family ipv4
+  address 10.0.0.1 primary
+  address 10.0.0.9 secondary
+  priority 120
+  description vrrp-group-ten
+  timers advertise 3000
+  track 1 decrement 20
+ exit-vrrp
+ vrrp 11 address-family ipv6
+  address FE80::1 primary
+  address 2001:DB8::1/64
+ exit-vrrp
+ vrrp 13 address-family ipv6
+  address FE80::13 primary
+ exit-vrrp
+ vrrp 14 address-family ipv4
+  address 10.0.0.14 primary
+  priority 110
+ exit-vrrp
+ vrrp 14 address-family ipv6
+  address FE80::14 primary
+  priority 110
+ exit-vrrp
+"""
 
 #: The addresses of the families under ``shutdown``.
 SHUT_ADDRESSES = ["10.0.0.12", "10.0.0.13"]
@@ -283,7 +330,145 @@ class TestThroughThePipeline:
         assert _interfaces(job.rendered) == _interfaces(TEXT)
 
 
+def _vrrp_lines(rendered: str) -> list[str]:
+    """The lines of *rendered* that are of VRRP: a ``vrrp`` line of an
+    interface, a block's lines and its end, and what is said of them."""
+    return [
+        line for line in rendered.splitlines()
+        if re.match(r"  \S| exit-vrrp| (no )?vrrp |fhrp | ! (review: )?vrrp ", line)
+    ]
+
+
+def _rendered(*groups: CanonicalVRRPGroup, source_vendor: str = "") -> str:
+    """The IOS-XE output for *groups* on one interface that has an
+    address of both families."""
+    return get_codec(IOSXE).render(CanonicalIntent(
+        source_vendor=source_vendor,
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/1",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8::2", prefix_length=64)],
+            vrrp_groups=list(groups),
+        )],
+    ))
+
+
+class TestTheRenderer:
+    def test_every_group_is_a_block_of_version_3(self) -> None:
+        job = run_plan_with_checked_names(
+            get_codec(IOSXE), get_codec(IOSXE), TEXT, port_rename_map={},
+        )
+        lines = job.rendered.splitlines()
+        assert lines.count("fhrp version vrrp v3") == 1
+        assert lines.index("fhrp version vrrp v3") < lines.index(
+            "interface GigabitEthernet1/0/1",
+        )
+        assert WRITTEN in job.rendered
+        # No line of the other form, on either interface.
+        assert not re.search(r"^ (no )?vrrp \d+ (?!address-family )", job.rendered, re.MULTILINE)
+        assert " vrrp 20 address-family ipv4\n  address 10.0.2.1 primary\n exit-vrrp\n" in job.rendered
+
+    def test_groups_of_ipv4_alone_keep_the_form_of_a_line_a_statement(self) -> None:
+        rendered = _rendered(CanonicalVRRPGroup(
+            group_id=7, virtual_ips=["192.0.2.1"], priority=110,
+        ))
+        assert _vrrp_lines(rendered) == [
+            " vrrp 7 ip 192.0.2.1", " vrrp 7 priority 110", " vrrp 7 preempt",
+        ]
+
+    def test_a_group_with_no_link_local_address_is_said_and_not_written(self) -> None:
+        """Cisco: such a group needs one to operate.  Nothing else asks
+        for version 3, so the IPv4 group keeps its form."""
+        rendered = _rendered(
+            CanonicalVRRPGroup(group_id=7, virtual_ips=["192.0.2.1"], virtual_ipv6s=["2001:db8::1"]),
+            CanonicalVRRPGroup(group_id=8, virtual_ipv6s=["2001:db8::8"], priority=120),
+        )
+        why = (
+            "is not written: an IPv6 group of IOS-XE needs a link-local virtual "
+            "address, and the source states none"
+        )
+        assert _vrrp_lines(rendered) == [
+            f" ! review: vrrp 7: the IPv6 virtual address 2001:db8::1 {why}",
+            " vrrp 7 ip 192.0.2.1", " vrrp 7 preempt",
+            f" ! review: vrrp 8: the IPv6 virtual address 2001:db8::8 {why}",
+        ]
+
+    def test_what_version_3_cannot_state_is_said(self) -> None:
+        rendered = _rendered(
+            CanonicalVRRPGroup(
+                group_id=9,
+                virtual_ipv6s=["2001:db8::9", "fe80::9", "fe80::a", "2001:db8:1::9"],
+                preempt=False, advertisement_interval=41, authentication="md5:zzFakeKey",
+            ),
+            CanonicalVRRPGroup(group_id=10, priority=120),
+        )
+        assert "zzFakeKey" not in rendered
+        assert _vrrp_lines(rendered) == [
+            "fhrp version vrrp v3",
+            " ! review: vrrp 9: the IPv6 virtual address fe80::a is not written: a "
+            "group has one link-local virtual address",
+            " ! review: vrrp 9: the IPv6 virtual address 2001:db8:1::9 is not "
+            "written: IOS-XE takes it with a prefix length, and no IPv6 address of "
+            "the interface is in its subnet",
+            " ! review: vrrp 9: an interval of 41 seconds is past the 40 version 3 "
+            "of VRRP can state; not written, so the group advertises every second",
+            " ! vrrp 9 authentication -- review: version 3 of VRRP has no "
+            "authentication, so the group is written with none",
+            " vrrp 9 address-family ipv6",
+            "  address fe80::9 primary",
+            "  address 2001:db8::9/64",
+            "  no preempt",
+            " exit-vrrp",
+            " ! review: vrrp 10 has no virtual address, so it is not written",
+        ]
+
+    @pytest.mark.parametrize(("source", "said"), [
+        ("cisco_iosxe", False), ("juniper_junos", True), ("", True),
+    ])
+    def test_the_other_routers_of_an_ipv4_group_are_named(self, source: str, said: bool) -> None:
+        """An IPv4 group of another platform may run version 2, and the
+        two versions do not speak to each other."""
+        six = CanonicalVRRPGroup(group_id=9, virtual_ipv6s=["fe80::9"])
+        line = "! review: every VRRP group here is version 3"
+        assert line not in _rendered(six, source_vendor=source)
+        four = CanonicalVRRPGroup(group_id=7, virtual_ips=["192.0.2.1"])
+        assert (line in _rendered(six, four, source_vendor=source)) is said
+
+    def test_an_hsrp_group_asks_for_no_version_of_vrrp(self) -> None:
+        rendered = _rendered(CanonicalVRRPGroup(
+            group_id=9, mode="hsrp", virtual_ipv6s=["fe80::9"],
+        ))
+        assert "fhrp" not in rendered
+        assert " standby 9 ipv6 fe80::9\n" in rendered
+
+    def test_a_job_that_leaves_an_address_out_is_partial(self) -> None:
+        text = (
+            "set interfaces ge-0/0/0 unit 0 family inet6 address 2001:db8::2/64 "
+            "vrrp-inet6-group 7 virtual-inet6-address 2001:db8::1\n"
+        )
+        job = run_plan_with_checked_names(
+            get_codec("juniper_junos"), get_codec(IOSXE), text, port_rename_map={},
+        )
+        assert job.status is MigrationJobStatus.partial
+        assert any("needs a link-local virtual address" in w for w in job.warnings)
+        with_one = text + text.replace("inet6-address 2001:db8::1", "link-local-address fe80::7")
+        job = run_plan_with_checked_names(
+            get_codec("juniper_junos"), get_codec(IOSXE), with_one, port_rename_map={},
+        )
+        assert (
+            " vrrp 7 address-family ipv6\n  address fe80::7 primary\n"
+            "  address 2001:db8::1/64\n exit-vrrp\n"
+        ) in job.rendered
+
+
 class TestTheChecksCanFail:
+    def test_a_renderer_that_writes_the_other_form(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(iosxe_render, "_needs_vrrp_version_3", lambda tree: False)
+        with pytest.raises((AssertionError, ValueError)):
+            TestTheRenderer().test_every_group_is_a_block_of_version_3()
+        with pytest.raises(AssertionError):
+            TestThroughThePipeline().test_the_output_of_ios_xe_holds_the_same_groups()
+
     def test_a_parser_that_reads_no_block(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(iosxe_parse, "_vrrp_af_body", lambda line, current: False)
         with pytest.raises(AssertionError):

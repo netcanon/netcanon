@@ -87,6 +87,7 @@ JUNOS = "\n".join([
     f"{_B} virtual-address 198.51.100.1",
     f"{_B} track interface ge-0/0/2",
     f"{_C} virtual-inet6-address 2001:db8::1",
+    f"{_C} virtual-link-local-address fe80::7",
     f"{_C} track interface ge-0/0/1 priority-cost 15",
     f"{_D} virtual-address 203.0.113.1",
     f"{_D} track interface ge-0/0/3 priority-cost 40",
@@ -124,9 +125,13 @@ EOS_HELD = {("Vlan30", 10): {"Ethernet1": 20, "Ethernet2": 30}}
 WRITERS = ("cisco_iosxe_cli", "juniper_junos", "arista_eos")
 
 #: Each writer's line for a group's tracked interface with a decrement,
-#: for a group id and an amount.
+#: for a group id and an amount.  IOS-XE has the line of version 2, and
+#: that of a version 3 block, which an IPv6 group makes every group.
 LINE = {
-    "cisco_iosxe_cli": r"^ vrrp {gid} track \d+ decrement {cost}$",
+    "cisco_iosxe_cli": (
+        r"^ vrrp {gid} track \d+ decrement {cost}$"
+        r"|^ vrrp {gid} address-family ipv[46]\n(?:  .*\n)*?  track \d+ decrement {cost}$"
+    ),
     "juniper_junos": r"vrrp-(?:inet6-)?group {gid} track interface \S+ priority-cost {cost}$",
     "arista_eos": r"^   vrrp {gid} tracked-object TRACK\d+ decrement {cost}$",
 }
@@ -199,9 +204,15 @@ class TestTheWriters:
         job = run_plan_with_checked_names(
             get_codec(source), get_codec(target), text, port_rename_map={},
         )
-        # IOS-XE is written VRRPv2 lines, whose default the device (and
-        # the parser) gives a tracked interface written with none.
-        expected = _costs(source, text, 10 if target == "cisco_iosxe_cli" else None)
+        # An IOS-XE line of version 2 has a default the device (and the
+        # parser) gives a tracked interface written with none; a block
+        # of version 3, which the IPv6 group of the Junos text asks for,
+        # has none Cisco states.
+        version_3 = "fhrp version vrrp v3\n" in job.rendered
+        assert version_3 is ((source, target) == ("juniper_junos", "cisco_iosxe_cli"))
+        expected = _costs(
+            source, text, 10 if target == "cisco_iosxe_cli" and not version_3 else None,
+        )
         if target == "juniper_junos":
             # Junos takes at most 254, and writes a larger one with no
             # cost: a review line says so.

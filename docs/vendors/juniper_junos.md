@@ -341,7 +341,6 @@ exercises the anycast half below.
 set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 virtual-address 10.1.1.1
 set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 priority 200
 set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 no-preempt
-set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 description "core-gw"
 set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 authentication-type simple
 set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 authentication-key "OPAQUE-KEY"
 set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 track interface ge-0/0/1
@@ -349,12 +348,14 @@ set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 tra
 
 Sub-commands handled: `virtual-address`, `priority` and
 `advertise-interval` (up to 255), `preempt` / `no-preempt`,
-`accept-data` (no canonical form), `description`,
+`accept-data` (no canonical form),
 `authentication-type` + `authentication-key` (merged into the
 canonical `<scheme>:<value>` form), `track interface` with its
 `priority-cost` (held as the tracked interface's decrement; a cost
 outside Juniper's 1 through 254 is not read, and a row names the
-group).  Any other statement of a group -- `fast-interval`
+group).  A group has no `description` in Juniper's syntax: the one of
+another platform's group is not written (⚠️ up to 0.8.1 it was, as a
+statement no Juniper page found has; the parser still reads it).  Any other statement of a group -- `fast-interval`
 (sub-second, where the tree holds whole seconds), `preempt hold-time`,
 `track route`, `track priority-hold-time` -- is not read, and a row
 names the group; the group is translated without it.  ⚠️ Up to 0.8.1

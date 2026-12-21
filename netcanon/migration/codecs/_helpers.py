@@ -3018,6 +3018,33 @@ def mode_not_written_review(
         where or f"interface {name}",
     )
 
+
+def link_local_length_reviews(platform: str, iface: Any) -> list[str]:
+    """The words of a review line for each link-local IPv6 address of
+    *iface* whose prefix length the output does not have, said as a
+    warning of the job (:func:`.._said.review`): the job is held.
+
+    NX-OS, IOS XR and AOS-S take a link-local address with no prefix
+    length.  Of 64 nothing is said: it is the length such an address
+    has (HPE gives it as always 64 bits), and what the parsers of the
+    three put for it.
+
+    Args:
+        platform: The target, as the line names it (``NX-OS``).
+        iface: The interface.
+    """
+    return [
+        review(
+            f"the source gives the link-local address {addr.ip} a prefix "
+            f"length of {addr.prefix_length}, and {platform} takes none on "
+            f"one: it is written without",
+            f"interface {iface.name}",
+        )
+        for addr in iface.ipv6_addresses
+        if addr.scope == "link-local" and addr.prefix_length != 64
+    ]
+
+
 #: A mode a row names: a word or two of letters, digits and hyphens.
 #: Any other text after ``switchport mode`` is named "(a mode)", and
 #: nothing of it is quoted.
@@ -3851,6 +3878,14 @@ class Communities:
 #: view ``oid .1 include`` (:mod:`.juniper_junos.snmp_notify`).
 EVERY_OBJECT = frozenset({"iso", "1", ".1"})
 
+#: The four numbers under ``iso`` (1), one level down: ISO/IEC 9834-1
+#: gives it no others, so a view that includes each of them is every
+#: object too.  OS10 is written such a view: its guide has the subtree
+#: as a number in dotted form (``snmp-server view readview 1.3.6.5
+#: excluded``) and shows no name there, so ``iso`` is not a word it is
+#: known to take.
+EVERY_OBJECT_IN_NUMBERS = ("1.0", "1.1", "1.2", "1.3")
+
 
 class V3Groups:
     """The SNMPv3 groups and MIB views a config states, so that an
@@ -3878,11 +3913,12 @@ class V3Groups:
     as a user it does not have.
 
     A group restricts its users where one of its v3 lines names a view
-    that is not every object -- a view whose subtrees are not each the
-    root, included (:data:`EVERY_OBJECT`), one that excludes a subtree,
-    or one the config does not define -- or says anything else of the
-    group: an ACL (``access``), a context, a word this reader does not
-    know, which is never taken for nothing.  So does a user's own line
+    that is not every object -- a view whose subtrees are not the root
+    (:data:`EVERY_OBJECT`, or all of :data:`EVERY_OBJECT_IN_NUMBERS`),
+    included, one that excludes a subtree, or one the config does not
+    define -- or says anything else of the group: an ACL
+    (``access``), a context, a word this reader does not know, which is
+    never taken for nothing.  So does a user's own line
     that names an ACL (``snmp-server user ... access <acl>`` on IOS-XE
     and OS10), which the parser says by the user's name.  A group that
     names no view gives its users the platform's default; the tree has
@@ -4022,13 +4058,17 @@ class V3Groups:
 
     def _every_object(self, view: str) -> bool:
         """Whether *view* holds every object: it is defined, read, and
-        each of its subtrees is the root, included."""
+        its subtrees are the root (:data:`EVERY_OBJECT`) or the four
+        numbers under it, all of them, each included."""
         entries = self._views.get(view)
-        return (
-            bool(entries)
-            and view not in self._unread_views
-            and all(included and subtree in EVERY_OBJECT for subtree, included in entries)
-        )
+        if not entries or view in self._unread_views:
+            return False
+        if not all(included for _subtree, included in entries):
+            return False
+        subtrees = {subtree for subtree, _included in entries}
+        numbers = {subtree.removeprefix(".") for subtree in subtrees - EVERY_OBJECT}
+        arcs = set(EVERY_OBJECT_IN_NUMBERS)
+        return numbers <= arcs and (not subtrees.isdisjoint(EVERY_OBJECT) or numbers == arcs)
 
     def _restricting(self) -> set[str]:
         """The groups that restrict what their users may read, write
@@ -4232,12 +4272,13 @@ def v3_group_lines(
     *,
     beside: Iterable[CanonicalSNMPv3User] | None = None,
     default: str = "",
+    every_object: Sequence[str] = ("iso",),
 ) -> list[str]:
     """``snmp-server view`` and ``snmp-server group`` lines that declare
     the groups of the users *users* a target writes
     (:func:`v3_groups_declared`), in the grammar IOS-XE, EOS and OS10
-    share: a view of every object (``iso``, included), read, and
-    written where the group writes.
+    share: a view of every object, read, and written where the group
+    writes.
 
     Args:
         users: The users the target writes.
@@ -4245,6 +4286,9 @@ def v3_group_lines(
             EOS) or ``3`` (OS10).
         beside: As :func:`v3_groups_declared`.
         default: As :func:`v3_groups_declared`.
+        every_object: The subtrees the view includes, a line each, in
+            the form the target takes: ``iso``, or on OS10
+            :data:`EVERY_OBJECT_IN_NUMBERS`.
 
     Returns:
         The lines, the view first; none where no group is declared.
@@ -4257,7 +4301,12 @@ def v3_group_lines(
             users, beside=beside, default=default,
         )
     ]
-    return [f"snmp-server view {view} iso included", *groups] if groups else []
+    if not groups:
+        return []
+    return [
+        *(f"snmp-server view {view} {subtree} included" for subtree in every_object),
+        *groups,
+    ]
 
 
 #: What a grant gives a user, as a sentence says it.
@@ -4569,4 +4618,56 @@ def vni_vlan_not_stated(record: Any) -> str:
         f"VNI {record.vni}: the source states no VLAN for it (VyOS binds a "
         f"VNI to a bridge); it is written with VLAN {record.vlan_id}, an id "
         "derived from the VNI, which the source does not have"
+    )
+
+
+def replication_not_known(record: Any) -> str:
+    """Why how a VNI *record* replicates broadcast is not written, said as
+    a review.
+
+    A record with no group and no flood list is head-end replication,
+    but for one its parser marked (``_replication_unknown``): the source
+    gives the VNI no way, or gives it in a form the parser does not read.
+
+    Args:
+        record: The VNI's record (:class:`CanonicalVxlan`), marked.
+
+    Returns:
+        The words of the review line.
+    """
+    said = (
+        "a line of the source that says how VNIs replicate broadcast is in a "
+        "form that is not read"
+        if record._replication_unknown == "not read"
+        else "the source does not say how it replicates broadcast"
+    )
+    return review(
+        f"VNI {record.vni}: {said}, so no way is written: give it a multicast "
+        "group or ingress replication by hand",
+        "interface nve1",
+    )
+
+
+def replication_of_an_l3_vni(record: Any) -> str:
+    """Why the multicast group or the peers of *record*, whose VNI is a
+    VRF's L3 VNI, are not written, said as a review; or "".
+
+    Cisco binds an L3 VNI to its VRF on the ``member vni`` line, which
+    then has no way to replicate a VLAN's broadcast: the VLAN the VNI is
+    on is the L3 VNI's own.  A source that gives such a VNI one states
+    two things of one number.
+
+    Args:
+        record: The VNI's record (:class:`CanonicalVxlan`).
+
+    Returns:
+        The words of the review line, or "" where the record has neither.
+    """
+    if not (record.mcast_group or record.flood_list):
+        return ""
+    return review(
+        f"VNI {record.vni} is a VRF's L3 VNI, and is written as that alone: how "
+        f"the source has it replicate the broadcast of VLAN {record.vlan_id} is "
+        "not written",
+        "interface nve1",
     )
