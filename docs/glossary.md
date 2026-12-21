@@ -54,6 +54,13 @@ by concern and listed alphabetically within each section.
   (an account with more is a `review:` line there);
   the job says for each account whose limit is not in the output that
   it is not.
+- **disabled** (of an account) — `bool` field on `CanonicalLocalUser`:
+  the source holds the account and lets no one log in with it (RouterOS
+  `disabled=yes`, VyOS `disable`, OPNsense `<disabled>`).  A target is
+  handed such an account only where its codec says that it writes it
+  disabled, which is on the account's own platform; everywhere else it
+  is left out and a row counts it.  `False` for every other account,
+  and for a tree stored before the field existed.
 - **Ship-before-wire** — design pattern in which the canonical schema
   gains a field before any codec parses or renders it. Lets UI and
   pipeline plumbing advance independently of vendor-support breadth.

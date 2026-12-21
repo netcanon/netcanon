@@ -744,6 +744,10 @@ def _render_login(users: list, source_vendor: str = "") -> list[str]:
             out.append("            authentication {")
             out.append(f"                {key} {_one_leaf_value(payload)}")
             out.append("            }")
+        if u.disabled:
+            # An account of a VyOS config that is held so (the codec's
+            # ``writes_disabled_user``).
+            out.append("            disable")
         out.append("        }")
     out.append("    }")
     return out

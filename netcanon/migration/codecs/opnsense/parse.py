@@ -284,6 +284,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # What OPNsense holds and does not run, as (kind, path) for
     # left_out_rows: each is left out, and counted in one list.
     left_out: list[tuple[str, tuple[str, ...]]] = []
+    # And the parts of a locked account that are not carried with it.
+    parts: list[tuple[str, tuple[str, ...]]] = []
 
     # ----- <system> block -----
     sys_el = root.find("system")
@@ -372,19 +374,34 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         for user_el in ticked(sys_el.findall("user")):
             if not _holds_something(user_el):
                 continue  # an empty element (a template's) states nothing
-            if _set(user_el.find("disabled")):
-                # Locked on the source: no one logs in with it.  The
-                # row names no account.
-                left_out.append(("disabled-user", ("system", "user")))
-                continue
+            # Locked on the source: no one logs in with it.  It is in
+            # the tree as such, and no target but OPNsense is handed it
+            # (``netcanon.migration._disabled_accounts``).
+            disabled = _set(user_el.find("disabled"))
             name_el = user_el.find("name")
             if name_el is None or not (name_el.text or "").strip():
+                if disabled:
+                    left_out.append(("disabled-user", ("system", "user")))
+                    continue
                 intent.dropped_tier3_sections.append(
                     "<system><user>: an account with no <name>, not translated"
                 )
                 continue
-            read.append((("system", "user"), user_el, _USER_TAKES))
-            if _set(user_el.find("expires")):
+            if disabled:
+                # Its expiry, and what of it no reader takes, are said
+                # in rows a target that leaves the account out does not
+                # have: the account's own row stands for them there.
+                parts.extend(
+                    ("disabled-user-part", ("system", "user", _shown_tag(child)))
+                    for child in ticked(user_el)
+                    if (
+                        _set(child) if child.tag == "expires"
+                        else child.tag not in _USER_TAKES and _holds_something(child)
+                    )
+                )
+            else:
+                read.append((("system", "user"), user_el, _USER_TAKES))
+            if not disabled and _set(user_el.find("expires")):
                 # The tree has no expiry: on the target the account
                 # does not expire.  Neither the account nor the date is
                 # shown.
@@ -474,6 +491,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 # privilege level only.  A role made up here was
                 # written by other targets as a name of theirs
                 # (netcanon/migration/_roles.py).
+                disabled=disabled,
             ))
 
     # ----- <interfaces> block — flatten into list -----
@@ -756,6 +774,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         ),
         *intent.dropped_tier3_sections,
         *left_out_rows(left_out, rest="disabled"),
+        *left_out_rows(parts, rest="disabled-user-part"),
         *unread_element_rows([*labels, *_what_readers_skip(read)]),
     ]))
 

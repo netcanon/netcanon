@@ -164,6 +164,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ..logging_config import keep_exception_messages_out
+from ..migration._disabled_accounts import without_disabled_accounts
 from ..migration._one_line import (
     one_line_each,
     said,
@@ -396,6 +397,10 @@ def run_plan(
         job.status = MigrationJobStatus.parsing
         logger.debug("run_plan %s: stage=parse", job.id[:8])
         tree = source.parse(raw_text)
+        # An account the source holds disabled is left out, with a row,
+        # unless the target writes it back disabled: before anything
+        # below reads the tree (`netcanon.migration._disabled_accounts`).
+        tree = without_disabled_accounts(tree, target.writes_disabled_user)
         # Surface parser-detected Tier-3 stanza headers onto the job so
         # the migrate page's "Detected in source but not translated"
         # banner can render.  Notification-only — never read by render
@@ -439,6 +444,13 @@ def run_plan(
         job.warnings.extend(
             said_of_a_control_character(where) for where in text_only_each(tree)
         )
+        # Two accounts merged by a rename are disabled where one is, with
+        # one password of the two, which the target may not take: such an
+        # account is left out as the others were, and its row is the job's.
+        gated = without_disabled_accounts(tree, target.writes_disabled_user)
+        if gated is not tree:
+            tree = gated
+            job.dropped_tier3_sections = list(tree.dropped_tier3_sections)
 
         # Stage 4 — validate
         job.status = MigrationJobStatus.validating

@@ -24,7 +24,11 @@ What OPNsense does was read in its own code (OPNsense core, tag 25.1):
 Each of the four is left out, and is a row of ``left_out_row`` that
 names a path and nothing of the element -- not the account's name, not
 an address -- counted with the other statements the source holds and
-does not run.  An account whose ``<expires>`` holds a date is carried
+does not run.  An account is so onto every other platform; onto OPNsense
+it is written with its ``<disabled>``
+(``tests/unit/migration/test_a_disabled_account_stays_disabled.py``), so
+the parser puts it in the tree as an account that is disabled.  An
+account whose ``<expires>`` holds a date is carried
 (the tree has no expiry), and a row says so, since OPNsense locks it a
 day after that date, which may already be past.
 
@@ -129,23 +133,19 @@ _USER = "<user><name>fakeLocked</name><password>$2y$10$fakeHashValue</password>{
     ],
     ids=["one", "yes", "space", "element", "zero", "empty", "open-close", "absent"],
 )
-def test_an_account_is_left_out_where_disabled_is_set(disabled: str, locked: bool) -> None:
+def test_an_account_is_disabled_where_disabled_is_set(disabled: str, locked: bool) -> None:
     """``!empty``: an account is locked where its ``<disabled>`` holds
-    anything but ``0``, and is then left out with a row that names no
-    account."""
+    anything but ``0``, and is in the tree as an account that is."""
     tree = _parse(_doc(_USER.format(disabled)))
-    if locked:
-        assert tree.local_users == []
-        assert tree.dropped_tier3_sections == [USER_ROW]
-    else:
-        assert [user.name for user in tree.local_users] == ["fakeLocked"]
-        assert tree.dropped_tier3_sections == []
+    assert [(user.name, user.disabled) for user in tree.local_users] == [("fakeLocked", locked)]
+    assert tree.dropped_tier3_sections == []
 
 
-@pytest.mark.parametrize("target", PUBLIC)
-def test_a_locked_account_is_in_no_output(target: str) -> None:
-    """Onto every public codec: the account beside it is written, and the
-    locked one is not, nor its hash; the row is in the job."""
+@pytest.mark.parametrize("target", [name for name in PUBLIC if name != "opnsense"])
+def test_a_locked_account_is_in_no_other_output(target: str) -> None:
+    """Onto every public codec of another platform: the account beside it
+    is written, and the locked one is not, nor its hash; the row, which
+    names no account, is in the job."""
     text = _doc(
         _USER.format("<disabled>1</disabled>")
         + "<user><name>fakeOpen</name><password>$2y$10$fakeOtherHash</password>"
@@ -184,8 +184,26 @@ def test_an_account_that_expires_is_carried_and_said(expires: str, said: bool) -
 
 def test_a_locked_account_that_expires_is_one_row() -> None:
     """Locked, it is left out: the expiry of an account that is not
-    carried is not said."""
-    tree = _parse(_doc(_USER.format("<disabled>1</disabled><expires>01/01/2000</expires>")))
+    carried is not said.  Onto OPNsense the account is written, and its
+    expiry is not."""
+    text = _doc(_USER.format("<disabled>1</disabled><expires>01/01/2000</expires>"))
+    rows = {
+        target: run_plan_with_checked_names(
+            get_codec("opnsense"), get_codec(target), text, port_rename_map={},
+        ).dropped_tier3_sections
+        for target in ("juniper_junos", "opnsense")
+    }
+    assert rows["juniper_junos"] == [USER_ROW]
+    assert rows["opnsense"] == [
+        "disabled: system user expires (part of an account the source holds "
+        "disabled; not translated)"
+    ]
+
+
+def test_a_locked_account_with_no_name_is_a_row() -> None:
+    """There is no account to put in the tree, whatever the target."""
+    tree = _parse(_doc("<user><disabled>1</disabled><descr>fakeDescr</descr></user>"))
+    assert tree.local_users == []
     assert tree.dropped_tier3_sections == [USER_ROW]
 
 
@@ -329,11 +347,15 @@ def test_a_route_and_a_gateway_turned_off_are_in_no_output(target: str) -> None:
 
 def test_the_rows_are_counted_and_in_order() -> None:
     """Statements whose rows read alike share one, which counts them:
-    accounts, zones, routes and gateways, in the order the readers
-    read them, after the readers' own rows."""
+    zones, routes and gateways, in the order the readers read them,
+    after the readers' own rows; and the accounts last, whose row is
+    made where the target is known."""
     text = (
         "<opnsense><system>"
-        + _USER.format("<disabled>1</disabled>") * 3
+        + "".join(
+            _USER.format("<disabled>1</disabled>").replace("fakeLocked", f"fakeLocked{n}")
+            for n in range(3)
+        )
         + "<user><name>fakeOpen</name><expires>01/01/2000</expires></user>"
         "</system>" + _LAN
         + f"<dhcpd><opt1>{_RANGE}</opt1><opt2>{_RANGE}</opt2></dhcpd>"
@@ -345,15 +367,19 @@ def test_the_rows_are_counted_and_in_order() -> None:
         "<disabled>1</disabled></route>" * 4
         + "</staticroutes></opnsense>"
     )
-    rows = _parse(text).dropped_tier3_sections
+    read = _parse(text).dropped_tier3_sections
+    rows = run_plan_with_checked_names(
+        get_codec("opnsense"), get_codec("juniper_junos"), text, port_rename_map={},
+    ).dropped_tier3_sections
     assert rows == [
         EXPIRES_ROW,
-        _counted(USER_ROW, 3),
         _zone_row("opt1"),
         _zone_row("opt2"),
         _counted(ROUTE_ROW, 4),
         _counted(GATEWAY_ROW, 2),
+        _counted(USER_ROW, 3),
     ]
+    assert read == rows[:-1]
     assert all(is_left_out_row(row) for row in rows[1:])
     assert not is_left_out_row(EXPIRES_ROW)
 
@@ -379,7 +405,7 @@ def test_a_config_all_turned_off_is_not_completed() -> None:
         get_codec("opnsense"), get_codec("juniper_junos"), text, port_rename_map={},
     )
     assert job.status != MigrationJobStatus.completed
-    assert job.dropped_tier3_sections == [USER_ROW, ROUTE_ROW]
+    assert job.dropped_tier3_sections == [ROUTE_ROW, USER_ROW]
 
 
 # ---------------------------------------------------------------------------
@@ -497,13 +523,14 @@ def test_a_committed_input_is_off_where_the_hand_says(path: object) -> None:
     rows = _parse(path.read_text(encoding="utf-8")).dropped_tier3_sections
     hand = OFF_BY_HAND[path.name]
     expected = (
-        ([_counted(USER_ROW, hand["users"])] if hand["users"] else [])
-        + [_zone_row(zone) for zone in hand["zones"]]
+        [_zone_row(zone) for zone in hand["zones"]]
         + ([_counted(ROUTE_ROW, hand["routes"])] if hand["routes"] else [])
         + ([_counted(GATEWAY_ROW, hand["gateways"])] if hand["gateways"] else [])
     )
     assert [row for row in rows if row.startswith("disabled: ")] == expected
     assert rows.count(EXPIRES_ROW) == (1 if hand["expires"] else 0)
+    users = _parse(path.read_text(encoding="utf-8")).local_users
+    assert sum(1 for user in users if user.disabled) == hand["users"]
 
 
 # ---------------------------------------------------------------------------
@@ -518,9 +545,9 @@ def test_the_account_check_fails_where_disabled_is_not_read(
     and the check of it and of every output would fail."""
     monkeypatch.setattr(pp, "_set", lambda element: False)
     with pytest.raises(AssertionError):
-        test_an_account_is_left_out_where_disabled_is_set("<disabled>1</disabled>", True)
+        test_an_account_is_disabled_where_disabled_is_set("<disabled>1</disabled>", True)
     with pytest.raises(AssertionError):
-        test_a_locked_account_is_in_no_output("juniper_junos")
+        test_a_locked_account_is_in_no_other_output("juniper_junos")
 
 
 def test_the_zone_check_fails_where_enable_is_read_by_its_value(

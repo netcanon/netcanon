@@ -205,10 +205,16 @@ def translate_local_user_names(
         u.name = new_name
         if new_name in by_target_name:
             existing = by_target_name[new_name]
+            one_is_locked = existing.disabled != u.disabled
             _merge_user(existing, u)
             result.warnings.append(
                 f"local_user_rename: multiple source users mapped to "
                 f"{new_name!r} — merged on privilege level + role"
+                + (
+                    "; one of them is disabled on the source, so the "
+                    "merged account is disabled"
+                    if one_is_locked else ""
+                )
             )
         else:
             kept.append(u)
@@ -239,7 +245,10 @@ def _merge_user(dest: CanonicalLocalUser, src: CanonicalLocalUser) -> None:
       * First non-empty ``allowed_from`` wins: an account that may log
         in from anywhere is limited by the one merged into it, never the
         other way round.
+      * Disabled where either is: the password of an account the source
+        holds disabled is never put on one that is open.
     """
+    dest.disabled = dest.disabled or src.disabled
     if src.privilege_level > dest.privilege_level:
         dest.privilege_level = src.privilege_level
     if not dest.role and src.role:

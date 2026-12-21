@@ -1255,6 +1255,19 @@ it, never which.  An entry that is no network is not guessed at: an
 account with no other is not translated.  Guarded by
 `tests/unit/migration/test_from_where_an_account_may_log_in.py`.
 
+Nor is an account the source locks written as an open one.  RouterOS
+(`disabled=yes`), VyOS (`disable`) and OPNsense (`<disabled>`) keep an
+account nobody logs in with, password and all.  The tree says that it is
+locked (`CanonicalLocalUser.disabled`), and no renderer is handed it
+unless its codec says that it writes the account back locked, which the
+three do for an account of their own platform
+(`netcanon/migration/_disabled_accounts.py`).  The gate stands where the
+pipeline has parsed the tree and again at the boundary of every render,
+and is closed for a codec that says nothing; an account it leaves out is
+a row that names none.  Two accounts merged into one are locked where
+one of them is.  Guarded by
+`tests/unit/migration/test_a_disabled_account_stays_disabled.py`.
+
 Nor is a secret written as a password unless the policy knows its
 form (`classify_hash`).  The Cisco parsers keep a secret's type
 number in front of it, and a type the policy did not know fell
@@ -1926,7 +1939,7 @@ constrains the *application* (the container).
 | A value with white space written bare into a line read a word at a time | A target whose line a device reads a word at a time (IOS-XE CLI, NX-OS, EOS, AOS-CX, AOS-S, OS10, IOS XR) would read a value from another vendor with white space or a quote in it as more words on its line | Documented | Every line renderer writes a name, an address, a text and a secret -- a RADIUS key included -- as one value of its place, or leaves it out and says so (`netcanon/migration/_one_value.py`).  The rule names its fields by kind: a field it does not name would be written as it stands.  See "Input Validation — Config Text (a value is not script)" |
 | Backup-engine resource exhaustion (many concurrent jobs) | The per-job worker pool caps a *single* job at `MAX_BACKUP_CONCURRENCY` (10), but several schedules firing together — or a schedule firing during a manual run — each spin up their own pool, so the total SSH/NETCONF session count was unbounded (N jobs x per-job cap), able to exhaust threads / file descriptors on the backup host | No (mitigated) | A process-wide `BoundedSemaphore` (`netcanon/services/backup_runner.py`) caps the *sum* of in-flight device collections across all concurrent jobs at `MAX_GLOBAL_BACKUP_CONCURRENCY` (defaults to the per-job cap, so single-job behaviour is unchanged); an over-limit worker blocks (back-pressure) until a slot frees, never failing.  Raise via `NETCANON_MAX_GLOBAL_BACKUP_CONCURRENCY`.  The 500-device per-request cap + opt-in egress allow-list bound the surface further.  (blind audit `3ec11f3`, r7) |
 | A set-form Junos or VyOS text is read a line at a time | A line after a quote that no later quote on its line ends is read as a statement of its own, so a quoted value of several lines -- if either device prints one so, which is not established -- would be read as configuration of the source | Documented | No value of the tree is written on more than one line, so such a value cannot add a line to the output; what it can do is make the source's tree hold a statement the source does not.  FortiOS reads a quoted value of several lines whole.  See "Input Validation — Config Text (what reaches the output)" |
-| An OPNsense account that expires is carried with no expiry | An account whose `<expires>` holds a date, which OPNsense locks a day after that date, is written onto the target as an account that does not expire -- one that may already be past its date, and one anybody with its password can then log in with | Documented | The canonical tree has no expiry, and no target is given the date.  A row of the job says so, naming neither the account nor the date; lock or remove the account on the target if its date has passed.  An account whose `<disabled>` is set is left out, and said.  See `docs/vendors/opnsense.md` |
+| An OPNsense account that expires is carried with no expiry | An account whose `<expires>` holds a date, which OPNsense locks a day after that date, is written onto the target as an account that does not expire -- one that may already be past its date, and one anybody with its password can then log in with | Documented | The canonical tree has no expiry, and no target is given the date.  A row of the job says so, naming neither the account nor the date; lock or remove the account on the target if its date has passed.  An account whose `<disabled>` is set is left out, and said; onto OPNsense it is written with its `<disabled>`.  See `docs/vendors/opnsense.md` |
 
 ---
 

@@ -1430,7 +1430,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     user, 1, "hash", "RouterOS",
                 ))
                 continue
-            lines.append(" ".join(["add", *_login_host(user), *parts]))
+            # ``disabled=yes``: an account of a RouterOS config that is
+            # held so (the codec's ``writes_disabled_user``).
+            held = ["disabled=yes"] if user.disabled else []
+            lines.append(" ".join(["add", *_login_host(user), *held, *parts]))
         lines.append("")
 
     # ----- /ip dns (RouterOS has no /system dns) -----

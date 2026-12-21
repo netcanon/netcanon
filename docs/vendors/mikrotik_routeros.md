@@ -254,7 +254,9 @@ export's hostname and users were in no output.
   take only a hash, and leave the account out under a `review:` line.
   ⚠️ Up to 0.7.7 it was read as no password, so such a user was a
   `review:` line on every target, RouterOS included.  A user of
-  `disabled=yes`, which can log nobody in, is left out and said
+  `disabled=yes`, which can log nobody in, is written onto RouterOS
+  with its password and `disabled=yes`; onto every other target, or
+  with no password (as in every export), it is left out and said
   (`disabled: user`, a row that names no account).  ⚠️ Up to 0.8.1
   `disabled=` was read by nothing on a `/user` line, and the account
   came out live on every target that took its password

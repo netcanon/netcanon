@@ -1106,6 +1106,20 @@ not hold it with that limit (`CodecBase.keeps_login_hosts`): the target
 has no form for it, or the account is left out -- one with more networks
 than the target has room for (`CodecBase.login_hosts_held`) among them.
 
+**An account the source holds disabled is never written open**
+(`netcanon/migration/_disabled_accounts.py`).  RouterOS, OPNsense and
+VyOS lock an account and keep it, and the tree says so
+(`CanonicalLocalUser.disabled`).  A renderer that did not know the flag
+would write a login the source refuses, so none is handed such an
+account unless its codec says, an account at a time, that it writes it
+disabled (`CodecBase.writes_disabled_user`, `False` in the base class).
+The tree goes through that gate in the pipeline, where it has been parsed
+and after the transforms, which is where the row that counts the accounts
+left out is made; and at the boundary every `render` crosses, for a
+caller that is not the pipeline.  It is the shape of the gate on a community's clients: the
+boundary makes the safe side the default, and a codec added later is on
+it without a line of its own.
+
 **A time zone by its name** (`netcanon/migration/_time_zones.py`).
 The tree holds a zone as the tz database names it, or `""`.  Some
 codecs read it from their own grammar and write it back in it, and the

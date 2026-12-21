@@ -1131,13 +1131,14 @@ class TestRowsForStatementsLeftOut:
         "profile-off": "disabled", "disabled-vxlan": "disabled",
         "routing-gateway": "disabled", "gateway-default": "disabled",
         "router-gateway": "disabled", "host-default": "disabled",
-        "unstated-gateway": "disabled",
+        "unstated-gateway": "disabled", "disabled-user-part": "disabled",
     }
 
     def test_the_kinds(self) -> None:
         assert self._KINDS == [
             "delete", "disabled", "disabled-address", "disabled-gateway", "disabled-route",
-            "disabled-subnet", "disabled-user", "disabled-vrrp", "disabled-vxlan",
+            "disabled-subnet", "disabled-user", "disabled-user-part",
+            "disabled-vrrp", "disabled-vxlan",
             "distance-255", "gateway-default", "host-default", "inactive",
             "incomplete", "preconfigure", "profile-off", "router-gateway",
             "routing-gateway", "shutdown", "snmp-off", "snmpv3-off",

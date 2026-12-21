@@ -240,6 +240,10 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                 continue
             user_el = ET.SubElement(sys_el, "user")
             ET.SubElement(user_el, "name").text = user.name
+            if user.disabled:
+                # An account of an OPNsense config that is held so (the
+                # codec's ``writes_disabled_user``).
+                ET.SubElement(user_el, "disabled").text = "1"
             if user.hashed_password:
                 # Strip the ``alg:`` tag so OPNsense's <password>
                 # element carries the raw hash (e.g. ``$2y$10$...``).

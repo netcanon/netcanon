@@ -1239,6 +1239,13 @@ class CanonicalLocalUser(BaseModel):
             admin's ``trusthost<N>`` and ``ip6-trusthost<N>``, a
             RouterOS user's ``address=``; no other parser fills it).
             The job says each account whose list is not in the output.
+        disabled: The source holds the account locked, so no one logs in
+            with it (RouterOS, OPNsense and VyOS; no other parser sets
+            it).  A renderer is handed such an account only where its
+            codec says it writes it back disabled
+            (``CodecBase.writes_disabled_user``); everywhere else it is
+            left out of the tree, with a row
+            (:mod:`netcanon.migration._disabled_accounts`).
     """
 
     name: str
@@ -1247,6 +1254,7 @@ class CanonicalLocalUser(BaseModel):
     role: str = ""
     remote_login: CanonicalRemoteLogin | None = None
     allowed_from: list[str] = Field(default_factory=list)
+    disabled: bool = False
 
 
 class CanonicalRADIUSServer(BaseModel):

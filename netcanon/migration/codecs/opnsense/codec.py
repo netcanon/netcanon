@@ -52,6 +52,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
+from ..._disabled_accounts import its_own_disabled_account
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
@@ -834,6 +835,11 @@ class OPNsenseCodec(CodecBase):
             ),
         ],
     )
+
+    def writes_disabled_user(self, user: Any, source_vendor: str) -> bool:
+        """See ``CodecBase.writes_disabled_user``: an account of an OPNsense
+        config, as its ``<disabled>``."""
+        return its_own_disabled_account(user, source_vendor, self)
 
     @property
     def capabilities(self) -> CapabilityMatrix:

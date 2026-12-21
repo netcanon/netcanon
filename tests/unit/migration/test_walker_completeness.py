@@ -163,6 +163,12 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
         "names of the roles the source config defines; a same-platform "
         "renderer's comment line reads it",
     ),
+    ("CanonicalLocalUser", "disabled"): (
+        "DISCRIMINATOR_TRAVELS",
+        "a target that does not write such an account as disabled is never "
+        "handed it, and a row counts it (`_disabled_accounts`); where one "
+        "is walked, the target writes the flag",
+    ),
     # Provenance ABOUT a walked value, not a value of its own: these record
     # which marker the source LINE carried for the key in the sibling
     # ``auth_passphrase`` / ``priv_passphrase`` leaf (NX-OS ``localizedkey``,

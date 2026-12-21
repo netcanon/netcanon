@@ -20,6 +20,10 @@ Every vendor adapter subclasses :class:`CodecBase` and ships:
       source_vendor)``, ``refuses_radius_secret(server, source_vendor)``
       -- the questions ``render`` asks of a credential, which the
       default ``render_warnings`` asks of the same tree.
+    * ``writes_disabled_user(user, source_vendor)`` -- optional: whether
+      ``render`` writes an account the source holds disabled, and
+      writes it disabled (default: no, and ``render`` is never handed
+      one).
     * ``aggregate_written_for(lag_name)`` -- optional: whether
       ``render`` writes a LAG's members into an aggregate, which
       the default ``render_warnings`` asks before it says an
@@ -49,6 +53,7 @@ from pydantic import ValidationError
 
 from ...models.migration import CapabilityMatrix
 from .._bonds import active_backup_warnings
+from .._disabled_accounts import without_disabled_accounts
 from .._logins import login_hosts_warnings, remote_login_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
@@ -296,6 +301,27 @@ class CodecBase(ABC):
         del clients
         return False
 
+    def writes_disabled_user(self, user: Any, source_vendor: str) -> bool:
+        """Whether :meth:`render` writes *user*, an account the source
+        holds disabled (``CanonicalLocalUser.disabled``), and writes it
+        disabled.
+
+        None, unless a codec says otherwise: RouterOS, OPNsense and VyOS
+        write an account of their own platform.  An account that is not
+        written so is left out of the tree :meth:`render` is handed,
+        never written open, and a row counts it
+        (:mod:`netcanon.migration._disabled_accounts`).
+
+        Args:
+            user: The account; its ``disabled`` is set.
+            source_vendor: The tree's ``source_vendor``.
+
+        Returns:
+            ``True`` where the output has the account, disabled.
+        """
+        del user, source_vendor
+        return False
+
     #: What :meth:`render` writes for a LAG the tree holds as an
     #: ``active-backup`` bond (:mod:`netcanon.migration._bonds`):
     #: ``"itself"`` where the platform has such a bond, ``"static"``
@@ -494,7 +520,10 @@ class CodecBase(ABC):
         scope is counted against the standard limits.  A target that
         does not write the hosts a community's queries are answered
         from (``writes_snmp_clients_of``) is handed the tree without such
-        a community (:mod:`netcanon.migration._snmp_clients`).  A text that
+        a community (:mod:`netcanon.migration._snmp_clients`), and one
+        that does not write an account the source holds disabled as
+        disabled (``writes_disabled_user``) without such an account
+        (:mod:`netcanon.migration._disabled_accounts`).  A text that
         holds a run of more digits than a number is read from is
         refused before any parser reads it, and a tree that holds one
         before any renderer does (:mod:`netcanon.migration._long_numbers`):
@@ -609,6 +638,12 @@ class CodecBase(ABC):
                 # without it, it would answer every host (`_snmp_clients`).
                 tree = without_restricted_communities(
                     tree, self.writes_snmp_clients_of,
+                )
+                # And an account the source holds disabled where the
+                # target does not write it disabled: written without the
+                # flag, it would be open (`_disabled_accounts`).
+                tree = without_disabled_accounts(
+                    tree, self.writes_disabled_user,
                 )
                 if self.vlans_have_only_a_name:
                     from .._vlan_labels import vlan_labels_as_names

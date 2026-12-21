@@ -929,6 +929,22 @@ the policy locally:
   `user.remote_login is not None` BEFORE it asks for the password,
   which is a backup, and writes the line and no account.
 
+* **`netcanon/migration/_disabled_accounts.py`** — an account the
+  source holds disabled (`CanonicalLocalUser.disabled`: RouterOS
+  `disabled=yes`, VyOS `disable`, OPNsense `<disabled>`).  Public API:
+  `without_disabled_accounts(tree, writes)` (the tree a target is given,
+  without each such account it does not write as disabled, and with the
+  row that counts them; the pipeline, the sanitiser and the boundary of
+  every `render` call it) and `its_own_disabled_account(user,
+  source_vendor, codec)` (an account of the codec's own platform whose
+  password it writes).  A renderer that writes the flag overrides
+  `writes_disabled_user(user, source_vendor)`, writes the account
+  disabled for every account it says yes to, and its parser reads the
+  flag back in the same change; a renderer that writes none need do
+  nothing, since it is never handed such an account.  A parser puts a
+  locked account into the tree with the flag set, never as a row and
+  never without it.
+
 * **`netcanon/migration/_time_zones.py`** — a time zone by its name in
   the tz database.  Public API: `zone_name(written)` (the tree's name,
   or `None` for a value of another shape), `junos_zone(written)` and

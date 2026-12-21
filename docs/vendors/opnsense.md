@@ -491,7 +491,11 @@ Provenance in
   "Statements the source held and did not run": `disabled: system
   user` (naming no account), `disabled: dhcpd <zone>`, `disabled:
   staticroutes route`, `disabled: gateways gateway_item`, one row with
-  a count for those that read alike.  A route through a disabled
+  a count for those that read alike.  A locked account onto OPNsense
+  is the exception: it is written with its password and
+  `<disabled>1</disabled>`, and what of it is not carried (its
+  `<descr>`, its `<expires>`) is a row by its path; one with no
+  password is left out there too.  A route through a disabled
   gateway is listed as a route through a gateway with no address.  An
   account whose `<expires>` holds a date is carried with no expiry,
   since no target is given the date, and a row says so: OPNsense locks

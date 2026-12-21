@@ -78,8 +78,9 @@ translatable with caveats:
   hash; VyOS states no role).  A user with no `authentication` is a
   `review:` line on every target, VyOS included: no target writes an
   account with no password.  A user held `disable`, which VyOS locks,
-  is left out and said (`disabled: system login user`, a row that names
-  no account).  ⚠️ Up to 0.8.1 `disable` was read by nothing, and the
+  is written onto VyOS with its hash and `disable`; onto every other
+  target, or with no hash, it is left out and said (`disabled: system
+  login user`, a row that names no account).  ⚠️ Up to 0.8.1 `disable` was read by nothing, and the
   account came out live, with its password, on every target
 - LAGs — `interfaces bonding bondN` (members + `lag-member-of`
   back-link).  Members are read as VyOS prints them — one bare

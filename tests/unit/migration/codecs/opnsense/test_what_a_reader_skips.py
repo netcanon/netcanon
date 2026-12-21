@@ -188,7 +188,8 @@ HAND = "\n".join((
 #: reader skips, in the order the readers read their elements.  The
 #: ``<vip/>`` and ``<user/>`` of a template state nothing, and have
 #: none; nor has a child of an element that is turned off, which its
-#: own row stands for.
+#: own row stands for -- but an account's, which is in the tree as one
+#: that is disabled: what of it is not carried is a row of its own.
 HAND_ROWS = [
     "<system><authserver>: a server of type ldap, not translated",
     "<system><user>: an account with a date in <expires>, carried with no expiry "
@@ -202,14 +203,14 @@ HAND_ROWS = [
     "VLAN device is not translated",
     "<staticroutes><route>: a static route through a gateway with no address (a "
     "dynamic one, a disabled one, or one this config does not have), not translated",
-    "disabled: system user (an account the source holds disabled, so no one logs "
-    "in with it; not translated)",
     "disabled: dhcpd opt1 (the source's DHCP server is not enabled, so it serves "
     "nothing; not translated)",
     "disabled: staticroutes route (a route the source holds disabled, so it "
     "installs nothing; not translated)",
     "disabled: gateways gateway_item (a gateway the source holds disabled, so no "
     "route goes through it; not translated)",
+    "disabled: system user descr (part of an account the source holds disabled; "
+    "not translated)",
     "<system><authserver><refid>",
     "<system><authserver><radius_timeout>",
     "<system><user><descr>",
@@ -305,6 +306,12 @@ def _skipped(rows: list[str]) -> list[str]:
     ]
 
 
+def _of_a_locked_account(row: str) -> bool:
+    """Whether *row* names a child of an account that is disabled: the
+    same path as an open account's, in a row of another kind."""
+    return row.startswith("disabled: system user ") and "(part of an account" in row
+
+
 def _check_the_rows_name_nothing_read(text: str) -> list[str]:
     """With every child the rows name taken out wherever its path is,
     the tree is what it was and so are the other rows: no reader took
@@ -315,7 +322,9 @@ def _check_the_rows_name_nothing_read(text: str) -> list[str]:
     whole, cut = _without(text, lambda path, child: (*path, _shown(child.tag)) in named)
     assert (cut != whole) == bool(skipped)
     assert _tree(cut) == _tree(whole)
-    assert _rows(cut) == [row for row in _rows(whole) if row not in skipped]
+    assert [row for row in _rows(cut) if not _of_a_locked_account(row)] == [
+        row for row in _rows(whole) if row not in skipped and not _of_a_locked_account(row)
+    ]
     return skipped
 
 

@@ -72,6 +72,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._disabled_accounts import its_own_disabled_account
 from ..._logins import (
     ALLOWED_FROM,
     ALLOWED_FROM_SEVERAL,
@@ -217,6 +218,14 @@ class MikroTikRouterOSCodec(CodecBase):
     #: ``/user`` ``address=`` is one network.  See
     #: ``CodecBase.login_hosts_held``.
     login_hosts_held: ClassVar[int | None] = 1
+
+    def writes_disabled_user(self, user: Any, source_vendor: str) -> bool:
+        """See ``CodecBase.writes_disabled_user``: an account of a RouterOS
+        config, as ``disabled=yes`` on its
+        ``/user`` line, which holds one network it may log in from."""
+        return its_own_disabled_account(user, source_vendor, self) and (
+            len(user.allowed_from) <= 1
+        )
 
     def writes_snmp_clients_of(self, clients: list[str]) -> bool:
         """See ``CodecBase.writes_snmp_clients_of``: a list of ONE IPv4

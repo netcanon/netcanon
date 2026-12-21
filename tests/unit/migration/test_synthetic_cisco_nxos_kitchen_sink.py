@@ -294,10 +294,11 @@ def test_local_users_keep_role_and_hash_with_its_type_marker(tree) -> None:
     # ``hashed_password`` — so there is no slot a digest could be
     # re-emitted through as a literal password.  Pinned so nobody adds one.
     # ``remote_login`` says who checks the login and ``allowed_from`` the
-    # networks it may come from: neither holds a secret.
+    # networks it may come from: neither holds a secret, nor does
+    # ``disabled``, a flag.
     assert set(tree.local_users[0].__class__.model_fields) == {
         "name", "hashed_password", "privilege_level", "role", "remote_login",
-        "allowed_from",
+        "allowed_from", "disabled",
     }
 
 

@@ -1236,15 +1236,29 @@ timestamp if your timezone matters for an audit.
   not move `latest`, and the log names the tag it stays for.
   `tests/unit/test_release_floating_tags.py` runs the pipeline's own
   shell.
-- **An account a RouterOS router or a VyOS router holds disabled is not
-  translated, and the job says so.**  `/user add ... disabled=yes` and
-  `system login user <name> disable` lock an account: nobody logs in
-  with it.  The parsers read neither, so the account came out live on
-  every target that took its password, in a job that said `completed`:
-  from VyOS with the source's own hash.  It is left out now, as an
-  OPNsense account whose `<disabled>` is set is, with one row for each
-  source (`disabled: user`, `disabled: system login user`) that says how
-  many there are and names none.
+- **API: an account the source holds disabled is written disabled onto
+  its own platform, and onto no other.**  `/user add ... disabled=yes`
+  on RouterOS, `system login user <name> disable` on VyOS and an
+  OPNsense `<disabled>` lock an account: nobody logs in with it.  The
+  RouterOS and VyOS parsers read neither, so the account came out live
+  on every target that took its password, in a job that said
+  `completed`: from VyOS with the source's own hash.  The tree now says
+  that an account is locked (`CanonicalLocalUser` gains `disabled`;
+  `false` for every other source).  Between two configs of one of the
+  three platforms the account is written, with its password and still
+  locked: an OPNsense account was left out there too.  Everywhere else,
+  and for one that holds no password, it is left out, with one row for
+  each source (`disabled: user`, `disabled: system login user`,
+  `disabled: system user`) that says how many there are and names none.
+  A codec is handed such an account only where it says that it writes
+  one locked, so one that says nothing never sees it.  Two accounts
+  merged by the rename map are locked where one of them is, and the
+  sanitiser keeps an account locked or leaves it out.  A config that
+  holds nothing but such accounts is `completed` onto its own platform,
+  where it was `partial`.  *If you go back to 0.8.1*: Netcanon stores no
+  tree, but one you stored yourself with an account of `disabled: true`
+  is read there without that field, and the account is then an open one.
+  Translate the config again rather than reuse such a tree.
 - **API: from where a FortiOS administrator or a RouterOS user may log
   in is read, and a target that is not given the limit says so.**  `set
   trusthost1` to `10` and `set ip6-trusthost1` to `10` let an

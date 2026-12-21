@@ -2557,20 +2557,17 @@ def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
     user with no other is not translated, since without a limit it could
     log in from anywhere, and a row counts both.  A user of
     ``disabled=yes`` is an account RouterOS logs nobody in with ("X -
-    disabled" in the listing of ``/user``): left out, and counted in a
-    row that names none (:func:`left_out_rows`).
+    disabled" in the listing of ``/user``): it is in the tree as such,
+    and no target but RouterOS is handed it
+    (:mod:`netcanon.migration._disabled_accounts`).
     """
     unread_hosts = unlimited = 0
-    held: list[tuple[str, tuple[str, ...]]] = []
     for line in ticked(lines):
         if not line.startswith("add"):
             continue
         kv = _parse_kv(line)
         name = kv.get("name")
         if not name:
-            continue
-        if kv.get("disabled", "").lower() in ("yes", "true"):
-            held.append(("disabled-user", ("user",)))
             continue
         allowed_from, unread = _login_hosts(kv.get("address", ""))
         unread_hosts += unread
@@ -2589,6 +2586,7 @@ def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
             # name for the account's rights (netcanon/migration/_roles.py).
             role=kv.get("group") or "",
             allowed_from=allowed_from,
+            disabled=kv.get("disabled", "").lower() in ("yes", "true"),
         ))
     if unread_hosts:
         intent.dropped_tier3_sections.append(
@@ -2598,7 +2596,6 @@ def _parse_user(lines: list[str], intent: CanonicalIntent) -> None:
                f"without a limit each could log in from any host"
                if unlimited else "")
         )
-    intent.dropped_tier3_sections.extend(left_out_rows(held, rest="disabled-user"))
 
 
 _ROUTEROS_GROUP_TO_PRIVILEGE = {

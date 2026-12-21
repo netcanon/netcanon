@@ -1153,6 +1153,10 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "an account the source holds disabled, so no one logs in with it; "
         "not translated",
     ),
+    "disabled-user-part": (
+        "disabled: ",
+        "part of an account the source holds disabled; not translated",
+    ),
     "disabled-gateway": (
         "disabled: ",
         "a gateway the source holds disabled, so no route goes through it; "
@@ -1310,6 +1314,9 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             ``<disabled>`` is set, a RouterOS ``/user`` of
             ``disabled=yes``, or a VyOS ``system login user`` held
             ``disable``; the path names no account) or
+            ``"disabled-user-part"`` (an element of such an OPNsense
+            ``<user>`` that is not carried with it: its ``<expires>``,
+            or one no reader takes) or
             ``"disabled-gateway"`` (an OPNsense ``<gateway_item>``
             whose ``<disabled>`` is ``1``) or
             ``"distance-255"``
@@ -1411,6 +1418,16 @@ def is_left_out_row(label: str) -> bool:
     that is not there.
     """
     return label.startswith(tuple(prefix for prefix, _why in _LEFT_OUT.values()))
+
+
+def is_disabled_account_part_row(label: str) -> bool:
+    """Whether *label* is a row of the kind ``"disabled-user-part"``:
+    part of an account the source holds disabled that is not carried
+    with it.  A target that leaves the account out has a row for the
+    account, which stands for every part of it
+    (``_disabled_accounts.without_disabled_accounts``)."""
+    prefix, why = _LEFT_OUT["disabled-user-part"]
+    return label.startswith(prefix) and f" ({why}" in label
 
 
 # ---------------------------------------------------------------------------

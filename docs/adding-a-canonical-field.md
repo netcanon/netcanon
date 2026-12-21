@@ -414,6 +414,15 @@ renderer of the record (`_USER_RENDERING_TARGETS`), not a list of the
 ones that were changed.  A pass that merges two records into one keeps
 the field from either.
 
+`CanonicalLocalUser.disabled` says that nobody logs in with the account,
+and there the record is kept from the renderer altogether: a codec says
+which such records it writes with the flag
+(`CodecBase.writes_disabled_user`), the base class says none, and
+`without_disabled_accounts` takes the others out before a renderer sees
+the tree.  Prefer that shape where a renderer that does not know the
+field would write something the source refuses: a codec added later is
+then on the safe side without knowing that there is a question.
+
 ### Switch-level globals stamped onto every record
 
 Some fields are conceptually switch-level (one per device) but the

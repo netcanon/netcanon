@@ -1876,8 +1876,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             privilege_level=15,  # VyOS login users have full access
             # VyOS states no role (netcanon/migration/_roles.py).
             hashed_password=users[name]["hash"],
+            # ``disable``: no target but VyOS is handed such an account
+            # (netcanon/migration/_disabled_accounts.py).
+            disabled=users[name]["disabled"],
         )
-        for name in user_order if not users[name]["disabled"]
+        for name in user_order
     ]
     # A server of an NTP service bound to a VRF is reached in it, and
     # the tree has no VRF for a server: it is left out and counted.
@@ -2047,13 +2050,6 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *vyos_section_rows(sections),
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),
-        *left_out_rows(
-            [
-                ("disabled-user", ("system", "login", "user"))
-                for user in users.values() if user["disabled"]
-            ],
-            rest="disabled-user",
-        ),
         *next_hop_elsewhere_rows(
             "protocols static", routes_elsewhere,
             "next-hop <address> vrf <name>, or interface <name> vrf <name>",

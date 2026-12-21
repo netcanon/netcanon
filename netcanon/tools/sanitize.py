@@ -156,6 +156,7 @@ from dataclasses import dataclass, field
 
 from ..ip_transition import embedded_ipv4s
 from ..migration._derived_values import is_derivation_keyword
+from ..migration._disabled_accounts import without_disabled_accounts
 from ..migration._one_line import one_line_each, secrets_left_out, text_only_each
 from ..migration.canonical.intent import CanonicalIntent
 from ..migration.codecs.base import ParseError
@@ -254,7 +255,11 @@ def sanitize_text(
     # surfaces here as the documented ParseError, which the HTTP route maps
     # to 400 and the CLI reports cleanly.  No per-call pydantic handling
     # needed (this generalised #229's single sanitize-boundary conversion).
-    intent = codec.parse(raw)
+    # An account the source holds disabled stays in the text as one, or is
+    # left out: never written as an open one (`_disabled_accounts`).
+    intent = without_disabled_accounts(
+        codec.parse(raw), codec.writes_disabled_user,
+    )
 
     # API-4: whole-input-rejection guard.  A permissive ``parse()`` returns an
     # essentially-empty canonical tree for input it doesn't understand (wrong

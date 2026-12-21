@@ -60,6 +60,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._disabled_accounts import its_own_disabled_account
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import is_network
@@ -191,6 +192,11 @@ class VyOSCodec(CodecBase):
     name: ClassVar[str] = "vyos"
     #: See ``CodecBase.local_user_target_label``.
     local_user_target_label: ClassVar[str | None] = "VyOS"
+
+    def writes_disabled_user(self, user: Any, source_vendor: str) -> bool:
+        """See ``CodecBase.writes_disabled_user``: an account of a VyOS
+        config, as its ``disable``."""
+        return its_own_disabled_account(user, source_vendor, self)
 
     def writes_snmp_clients_of(self, clients: list[str]) -> bool:
         """See ``CodecBase.writes_snmp_clients_of``: any list of IPv4 or

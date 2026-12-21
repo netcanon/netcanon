@@ -98,6 +98,10 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from netcanon.migration._disabled_accounts import (  # noqa: E402
+    without_disabled_accounts,
+)
+
 # Side-effect imports register every codec with the registry.
 from netcanon.migration.canonical.intent import (  # noqa: E402
     CanonicalIntent,
@@ -1245,7 +1249,11 @@ def process_cell(
     t0 = time.perf_counter()
 
     try:
-        canonical_source = source_codec.parse(raw)
+        # As the pipeline hands it to a target: without an account the
+        # source holds disabled that the target does not write so.
+        canonical_source = without_disabled_accounts(
+            source_codec.parse(raw), target_codec.writes_disabled_user,
+        )
     except Exception as exc:
         cell["render_status"] = "source_parse_error"
         cell["roundtrip_parse_status"] = "skipped"
