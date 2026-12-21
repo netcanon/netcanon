@@ -7,8 +7,8 @@ Two faults of one kind, each in a job that said ``completed``:
   it, one of them a VLAN's with a way to replicate broadcast that the
   source does not state;
 * the head-end replication of BGP was written for a VNI whose group the
-  source states on a line for a range of VNIs, which the NX-OS parser
-  did not read.
+  source states on a line for a range of VNIs, which neither the NX-OS
+  nor the IOS-XE parser read.
 
 Each output is read here as text, by a reader of this module, so that
 neither codec is asked about its own lines.
@@ -263,14 +263,87 @@ def test_a_form_that_is_not_read_holds_the_job(nve, target):
         assert f"! review: VNI {vni}: a line of the source that says how" in job.rendered
 
 
-def test_many_ranges_over_every_vni_cost_no_more_than_their_number():
+def _iosxe(nve: str, vlans: range = range(10, 14)) -> str:
+    """The same VLANs and VTEP in IOS-XE's words."""
+    return "hostname leaf\n" + "".join(
+        f"vlan configuration {vlan}\n member evpn-instance {vlan} vni {10000 + vlan}\n"
+        for vlan in vlans
+    ) + "interface nve1\n no ip address\n source-interface Loopback1\n" + nve
+
+
+@pytest.mark.parametrize("nve", [
+    f" member vni 10010-10012 mcast-group {_GROUP}\n",
+    # The word of the syntax line of Cisco's guide.
+    f" member vni 10010-10012 multicast-group {_GROUP}\n",
+    f" member vni 10010 mcast-group {_GROUP}\n member vni 10011-10012 mcast-group {_GROUP}\n",
+    f" member vni 4096-10012 mcast-group {_GROUP} local-routing\n",
+])
+def test_the_group_of_an_iosxe_range_is_each_vnis(nve):
+    """VNI 10013 is on a VLAN and on no line of the VTEP."""
+    text = _iosxe(nve)
+    tree = get_codec(IOSXE).parse(text)
+    assert {v.vni: (v.vlan_id, v.mcast_group, v._replication_unknown) for v in tree.vxlan_vnis} == {
+        10010: (10, _GROUP, ""), 10011: (11, _GROUP, ""), 10012: (12, _GROUP, ""),
+        10013: (13, "", "not stated"),
+    }
+    assert tree.dropped_tier3_sections == []
+    groups = [(vni, f"mcast-group {_GROUP}") for vni in (10010, 10011, 10012)]
+    nxos = _job(IOSXE, NXOS, text)
+    assert nxos.status == "completed"
+    assert _members(nxos.rendered) == [*groups, (10013, "")]
+    iosxe = _job(IOSXE, IOSXE, text)
+    assert iosxe.status == "partial"
+    assert _members(iosxe.rendered) == groups
+    assert " ! review: VNI 10013: the source does not say how" in iosxe.rendered
+
+
+@pytest.mark.parametrize("way", ["", " ingress-replication"])
+def test_bgp_replication_of_an_iosxe_range_is_each_vnis(way):
+    """And a VNI's own line is asked before the range it is in."""
+    text = _iosxe(f" member vni 10011 mcast-group {_GROUP}\n member vni 10010-10013{way}\n")
+    for target, said in ((NXOS, "ingress-replication protocol bgp"), (IOSXE, "ingress-replication")):
+        job = _job(IOSXE, target, text)
+        assert job.status == "completed"
+        assert sorted(_members(job.rendered)) == [
+            (vni, f"mcast-group {_GROUP}" if vni == 10011 else said) for vni in range(10010, 10014)
+        ]
+
+
+@pytest.mark.parametrize("nve", [
+    f" member vni 10010-10013 mcast-group {_GROUP} 239.1.1.4\n",
+    f" member vni 10010,10011-10013 mcast-group {_GROUP}\n",
+    " member vni 10010-10013 mcast-group ff0e::1\n",
+    " member vni 10010-10013 vrf BLUE\n",
+    " member vni 10010-10013 no-such-word\n",
+])
+@pytest.mark.parametrize("target", TARGETS)
+def test_an_iosxe_form_that_is_not_read_holds_the_job(nve, target):
+    """Cisco says that the VNIs map to a range of groups one to one or
+    many to one, and not which VNI has which: no VNI is given one."""
+    text = "vrf definition BLUE\n rd 1:1\n" + _iosxe(nve)
+    tree = get_codec(IOSXE).parse(text)
+    (row,) = tree.dropped_tier3_sections
+    assert row.startswith("interface nve1: 1 `member vni` or `mcast-group` line(s) are in a form")
+    assert [(r.name, r.l3_vni) for r in tree.routing_instances] == [("BLUE", None)]
+    job = _job(IOSXE, target, text)
+    assert job.status == "partial"
+    assert [said[:10] for _vni, said in _members(job.rendered)] == (
+        ["! review: "] * 4 if target == NXOS else []
+    )
+    for vni in range(10010, 10014):
+        assert f"! review: VNI {vni}: a line of the source that says how" in job.rendered
+
+
+@pytest.mark.parametrize("source", [NXOS, IOSXE])
+def test_many_ranges_over_every_vni_cost_no_more_than_their_number(source):
     """Each range is entered once and left once; asked of each VNI again,
     6,000 of them over 4,000 VNIs are 24 million questions."""
-    text = _nxos("".join(
-        f"  member vni 1-{16777214 - n}\n    mcast-group {_GROUP}\n" for n in range(6000)
+    config, under = (_nxos, "\n   ") if source == NXOS else (_iosxe, "")
+    text = config("".join(
+        f"  member vni 1-{16777214 - n}{under} mcast-group {_GROUP}\n" for n in range(6000)
     ), range(2, 4001))
     began = time.perf_counter()
-    tree = get_codec(NXOS).parse(text)
+    tree = get_codec(source).parse(text)
     took = time.perf_counter() - began
     assert {v.mcast_group for v in tree.vxlan_vnis} == {_GROUP}
     assert took < 10

@@ -1639,6 +1639,17 @@ the policy locally:
   version is not kept (a renderer writes version 2 where a group above
   `V1_GROUP_MAX`, or an IPv6 address, needs it).
 
+* **`netcanon/migration/codecs/_vtep.py`** -- how the VNIs of a VTEP
+  replicate broadcast, for the two Cisco grammars that say it under
+  `interface nve1`.  A parser enters each `member vni` line in a
+  `Vtep()` (`member(low, high)`; the words after the numbers are the
+  parser's to read), and asks `replication(vnis)` about the VNIs its
+  VLANs have: a VNI's own line, then the last run of VNIs that has it
+  and says how, then what is stated for every member.  A run is never
+  made into a VNI each.  An answer whose `unknown` is `not stated` or
+  `not read` goes on the record (`_replication_unknown`), and `rows()`
+  is the Tier-3 row for the lines with no reading.
+
 * **`netcanon/migration/codecs/_dhcp_pools.py`** -- what a DHCP pool
   of the tree hands out, for a target whose pool has to state its
   range.  A pool that states no range hands out every host of its

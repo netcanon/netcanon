@@ -124,6 +124,7 @@ from .._scanner import (
     scan_stanzas,
     without_text_bodies,
 )
+from .._vtep import Vtep
 from ..base import ParseError
 from .dhcp_pools import Pools, a_top_line, pools_of, read_pool_line, read_top
 
@@ -540,20 +541,16 @@ _VLAN_CONFIG_MEMBER_RE = re.compile(
 #: ``source-interface <name>`` inside ``interface nve1`` → the switch-level
 #: VTEP source, broadcast onto every L2 CanonicalVxlan record.
 _NVE_SOURCE_IF_RE = re.compile(r"^\s+source-interface\s+(\S+)\s*$", re.IGNORECASE)
-#: ``member vni <V> [mcast-group <ip>] | [vrf <name>]`` inside ``interface
-#: nve1``.  Group 2 (mcast-group) marks an L2 VNI's flood-and-learn group;
-#: group 3 (vrf) marks an L3VNI bound to a VRF (harvested onto
-#: CanonicalRoutingInstance.l3_vni).  A bare ``member vni <V>`` is an L2 VNI
-#: with head-end (BGP-EVPN) replication.  A trailing ``ingress-replication
-#: [protocol bgp]`` marker (the explicit BGP-EVPN head-end spelling) is
-#: tolerated but not modelled — pre-fix the ``\s*$`` anchor rejected the whole
-#: line and the VLAN↔VNI binding silently vanished (HEAD-review L1-5).
-_NVE_MEMBER_VNI_RE = re.compile(
-    r"^\s+member\s+vni\s+(\d+)"
-    r"(?:\s+mcast-group\s+(\d+\.\d+\.\d+\.\d+)|\s+vrf\s+(\S+))?"
-    r"(?:\s+\S.*)?$",
-    re.IGNORECASE,
-)
+#: ``member vni <V>[-<V>] ...`` inside ``interface nve1``: which VNIs the
+#: line is of, and what it says of them (:func:`_member_line`).
+_NVE_MEMBER_RE = re.compile(r"^\s+member\s+vni\s+(\S+)(.*)$", re.IGNORECASE)
+#: One VNI, or a run (Cisco, IOS XE VxLAN Support: ``member vni {range |
+#: startnumber-endnumber}``).
+_VNIS_RE = re.compile(r"([0-9]{1,8})(?:-([0-9]{1,8}))?")
+#: A multicast group: the word of Cisco's examples and of the configs
+#: read here, and the one that guide's syntax line has.
+_GROUP_WORDS = frozenset({"mcast-group", "multicast-group"})
+_IPV4_RE = re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,3}){3}")
 
 
 def _header_name(m: re.Match[str]) -> str:
@@ -1247,7 +1244,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # its overlay body + the ``vlan configuration`` VLAN↔VNI bindings are
     # harvested here.  L3VNIs land on the matching routing_instance's
     # l3_vni (parsed just above), so this must run after routing_instances.
-    intent.vxlan_vnis, _l3vni_by_vrf = _parse_vxlan(raw)
+    intent.vxlan_vnis, _l3vni_by_vrf, vtep_rows = _parse_vxlan(raw)
+    intent.dropped_tier3_sections.extend(vtep_rows)
     for ri in intent.routing_instances:
         if ri.name in _l3vni_by_vrf:
             ri.l3_vni = _l3vni_by_vrf[ri.name]
@@ -1608,10 +1606,10 @@ def _parse_routing_instances(raw: str) -> list[CanonicalRoutingInstance]:
     )
 
 
-def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
+def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int], list[str]]:
     """Harvest the IOS-XE EVPN-VXLAN overlay (promotion #16).
 
-    Returns ``(l2_records, l3vni_by_vrf)``:
+    Returns ``(l2_records, l3vni_by_vrf, rows)``:
 
     * ``l2_records`` — one :class:`CanonicalVxlan` per VLAN↔VNI binding.
       The ``vlan_id → vni`` mapping comes from ``vlan configuration <N> /
@@ -1622,10 +1620,14 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
       no output, and Cisco has the VNI of ``member vni <V> vrf <name>``
       match the one of that VLAN.  So is a binding whose VNI the VTEP has
       no line for, marked as one whose way to replicate broadcast is not
-      stated (``_replication_unknown``).
+      stated (``_replication_unknown``).  A line of a run of VNIs says it
+      of each; a VNI whose line is in a form that is not read is marked
+      as that.
     * ``l3vni_by_vrf`` — ``{vrf_name: l3vni}`` from the ``interface nve1``
       ``member vni <V> vrf <name>`` lines (the L3VNI→VRF binding, wired onto
       :attr:`CanonicalRoutingInstance.l3_vni` by the caller).
+    * ``rows`` — a Tier-3 row where a line that says how VNIs replicate
+      is in a form that is not read.
 
     ``interface nve1`` itself is intercepted in :func:`_parse_interfaces`
     (``_open`` returns ``None``) so it never materialises as a generic
@@ -1648,9 +1650,7 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
                 current_vlan = None
 
     # Pass 2: ``interface nve1`` — VTEP source, L2 mcast, L3VNI→VRF.
-    source_iface = ""
-    vnis: dict[int, None] = {}
-    mcast_by_vni: dict[int, str] = {}
+    vtep = Vtep()
     l3vni_by_vrf: dict[str, int] = {}
     in_nve = False
     for line in ticked(raw.splitlines()):
@@ -1665,31 +1665,67 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
             continue
         sm = _NVE_SOURCE_IF_RE.match(line)
         if sm:
-            source_iface = sm.group(1)
+            vtep.source_interface = sm.group(1)
             continue
-        vm = _NVE_MEMBER_VNI_RE.match(line)
+        vm = _NVE_MEMBER_RE.match(line)
         if vm:
-            vni = int(vm.group(1))
-            vnis[vni] = None
-            if vm.group(3):  # ``member vni N vrf <name>`` → L3VNI binding
-                l3vni_by_vrf[vm.group(3)] = vni
-            elif vm.group(2):  # an L2 member's group
-                mcast_by_vni[vni] = vm.group(2)
+            _member_line(vtep, vm.group(1), vm.group(2).split(), l3vni_by_vrf)
 
+    how = vtep.replication(sorted(vlan_by_vni))
     records = []
-    for vni in ticked([*vnis, *(vni for vni in vlan_by_vni if vni not in vnis)]):
+    for vni in ticked([*vtep.one, *(vni for vni in vlan_by_vni if vni not in vtep.one)]):
         if vni not in vlan_by_vni:
             continue
         record = CanonicalVxlan(
             vlan_id=vlan_by_vni[vni],
             vni=vni,
-            source_interface=source_iface,
-            mcast_group=mcast_by_vni.get(vni, ""),
+            source_interface=vtep.source_interface,
+            mcast_group=how[vni].group,
         )
-        if vni not in vnis:
-            record._replication_unknown = "not stated"
+        record._replication_unknown = how[vni].unknown
         records.append(record)
-    return records, l3vni_by_vrf
+    return records, l3vni_by_vrf, vtep.rows()
+
+
+def _member_line(
+    vtep: Vtep, vnis: str, says: list[str], l3vni_by_vrf: dict[str, int],
+) -> None:
+    """Read one ``member vni`` line of ``interface nve1``.
+
+    A VNI with no word after it, and one with ``ingress-replication``
+    (``protocol bgp`` or not), is one BGP EVPN replicates.  ``vrf <name>``
+    makes the VNI that VRF's L3 VNI.  A second address after a group is
+    the last of a range of groups; Cisco says that the VNIs map to it one
+    to one or many to one, and not which VNI has which group, so the line
+    is not read.
+
+    Args:
+        vtep: What the stanza states so far; changed in place.
+        vnis: The word after ``member vni``.
+        says: The words after it.
+        l3vni_by_vrf: The L3 VNI of each VRF; changed in place.
+    """
+    named = _VNIS_RE.fullmatch(vnis)
+    if named is None:
+        vtep.numbers_not_read()
+        return
+    said = vtep.member(named.group(1), named.group(2))
+    kind = says[0].lower() if says else "ingress-replication"
+    if kind == "vrf" and named.group(2) is None and len(says) > 1:
+        # A VRF's has no VLAN's broadcast to replicate: nothing is missing.
+        said.head_end = True
+        l3vni_by_vrf[says[1]] = int(named.group(1))
+    elif kind == "ingress-replication":
+        said.head_end = True
+    elif (
+        kind in _GROUP_WORDS
+        and _IPV4_RE.fullmatch("".join(says[1:2]))
+        # A word after the group (``local-routing``) is no address.
+        and not re.search(r"[.:]", "".join(says[2:3]))
+    ):
+        said.group = says[1]
+    else:
+        vtep.not_read(said)
 
 
 def _parse_interfaces(  # noqa: C901

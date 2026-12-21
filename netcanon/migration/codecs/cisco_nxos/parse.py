@@ -63,8 +63,6 @@ Where this codec diverges from ``cisco_iosxe_cli`` (see
 
 from __future__ import annotations
 
-import dataclasses
-import heapq
 import ipaddress
 import logging
 import re
@@ -87,7 +85,7 @@ from ...canonical.intent import (
     CanonicalVlan,
     CanonicalVxlan,
 )
-from ...limits import tick, ticked
+from ...limits import ticked
 from .._helpers import (
     TRAP_PORT,
     Communities,
@@ -126,6 +124,7 @@ from .._scanner import (
     scan_stanzas,
     without_text_bodies,
 )
+from .._vtep import Replication, Vtep
 from ..base import ParseError
 
 logger = logging.getLogger(__name__)
@@ -2431,12 +2430,7 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], list[str]]:
     # Pass 2: the VTEP's source interface, and how each L2 member VNI
     # replicates broadcast, from ``interface nve1``.
     nve = _read_nve(raw)
-    rows = [] if not nve.unread else [
-        f"interface nve1: {nve.unread} `member vni` or `mcast-group` line(s) are "
-        "in a form this parser does not read, so how those VNIs replicate "
-        "broadcast is not translated"
-    ]
-    how = _replication(nve, sorted(set(vn_by_vlan.values())))
+    how = nve.replication(sorted(set(vn_by_vlan.values())))
     records = []
     for vid, vni in sorted(vn_by_vlan.items()):
         said = how[vni]
@@ -2449,57 +2443,10 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], list[str]]:
         )
         record._replication_unknown = said.unknown
         records.append(record)
-    return records, rows
+    return records, nve.rows()
 
 
-@dataclasses.dataclass(slots=True)
-class _Replication:
-    """How one ``member vni`` line has its VNIs replicate broadcast.
-
-    Attributes:
-        group: The multicast group, or ``""``.
-        peers: The peers of ``ingress-replication protocol static``.
-        head_end: An ``ingress-replication`` line, static or BGP's.
-        unknown: ``"not read"`` where a line of it has no reading,
-            ``"not stated"`` in the answer for a VNI no line says it of.
-    """
-
-    group: str = ""
-    peers: list[str] = dataclasses.field(default_factory=list)
-    head_end: bool = False
-    unknown: str = ""
-
-    def says(self) -> bool:
-        """Whether any of it was stated."""
-        return bool(self.group or self.peers or self.head_end or self.unknown)
-
-
-@dataclasses.dataclass(slots=True)
-class _Nve:
-    """What ``interface nve1`` states.
-
-    Attributes:
-        source_interface: ``source-interface``, or ``""``.
-        one: By VNI, what the lines that name one VNI say.
-        spans: The lines that name a run of VNIs: the first, the last,
-            and what the line and those under it say.  Never made into
-            a VNI each: a run is up to 16 million of them.
-        every: What the ``global`` lines say of each member that says
-            nothing itself.
-        unread: The lines with no reading.
-        any_unread: Whether one of those may name any VNI at all (its
-            numbers are not read either).
-    """
-
-    source_interface: str = ""
-    one: dict[int, _Replication] = dataclasses.field(default_factory=dict)
-    spans: list[tuple[int, int, _Replication]] = dataclasses.field(default_factory=list)
-    every: _Replication = dataclasses.field(default_factory=_Replication)
-    unread: int = 0
-    any_unread: bool = False
-
-
-def _read_nve(raw: str) -> _Nve:
+def _read_nve(raw: str) -> Vtep:
     """Read the lines of ``interface nve1``, by member line.
 
     Args:
@@ -2509,9 +2456,9 @@ def _read_nve(raw: str) -> _Nve:
         What it states; a member of a VRF (``associate-vrf``) in none
         of it, since the L3 VNI is read from ``vrf context``.
     """
-    nve = _Nve()
+    nve = Vtep()
     in_nve = False
-    current: _Replication | None = None
+    current: Replication | None = None
     for line in ticked(raw.splitlines()):
         im = _IFACE_RE.match(line)
         if im:
@@ -2552,7 +2499,7 @@ def _read_nve(raw: str) -> _Nve:
     return nve
 
 
-def _member_line(nve: _Nve, line: str) -> _Replication | None:
+def _member_line(nve: Vtep, line: str) -> Replication | None:
     """Enter one ``member vni`` line in *nve*.
 
     Args:
@@ -2567,82 +2514,22 @@ def _member_line(nve: _Nve, line: str) -> _Replication | None:
         return None
     mm = _NVE_MEMBER_VNI_RE.match(line)
     if mm is None:
-        nve.unread += 1
-        nve.any_unread = True
+        nve.numbers_not_read()
         return None
-    low = int(mm.group(1))
-    if mm.group(2):
-        said = _Replication()
-        nve.spans.append((low, int(mm.group(2)), said))
-    else:
-        said = nve.one.setdefault(low, _Replication())
+    said = nve.member(mm.group(1), mm.group(2))
     if mm.group(3):
         _group_of(nve, said, mm.group(3))
     return said
 
 
-def _group_of(nve: _Nve, said: _Replication, text: str) -> None:
+def _group_of(nve: Vtep, said: Replication, text: str) -> None:
     """Read ``mcast-group <group>`` into *said*; any other text is a
     form with no reading, counted in *nve*."""
     gm = _NVE_INLINE_MCAST_RE.match(text)
     if gm:
         said.group = gm.group(1)
     else:
-        said.unknown = "not read"
-        nve.unread += 1
-
-
-def _replication(nve: _Nve, vnis: list[int]) -> dict[int, _Replication]:
-    """How each of *vnis* replicates broadcast.
-
-    A VNI's own line is asked first, then the last line in the config
-    that has it in a run and says how, then the ``global`` lines, which
-    are for members only.
-
-    Each run is entered once and left once, so many runs over the same
-    VNIs cost no more than their number.
-
-    Args:
-        nve: What the stanza states.
-        vnis: The VNIs of the config's VLANs, sorted, each once.
-
-    Returns:
-        An answer for each; ``unknown`` in it says that the config does
-        not state it, or that the line that does is not read.
-    """
-    spans = sorted(
-        ((low, order, high, said) for order, (low, high, said) in ticked(enumerate(nve.spans))),
-        key=lambda span: span[:2],
-    )
-    entered = 0
-    # The runs the VNI is in that say how, the config's last line first;
-    # and the last VNI of any run that began.
-    saying: list[tuple[int, int, _Replication]] = []
-    last_member = 0
-    answers: dict[int, _Replication] = {}
-    for vni in ticked(vnis):
-        while entered < len(spans) and spans[entered][0] <= vni:
-            tick()
-            _low, order, high, said = spans[entered]
-            entered += 1
-            last_member = max(last_member, high)
-            if said.says():
-                heapq.heappush(saying, (-order, high, said))
-        while saying and saying[0][1] < vni:
-            tick()
-            heapq.heappop(saying)
-        own = nve.one.get(vni)
-        if own is not None and own.says():
-            answers[vni] = own
-        elif saying:
-            answers[vni] = saying[0][2]
-        elif (own is not None or vni <= last_member) and nve.every.says():
-            answers[vni] = nve.every
-        else:
-            answers[vni] = _Replication(
-                unknown="not read" if nve.any_unread else "not stated",
-            )
-    return answers
+        nve.not_read(said)
 
 
 def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:

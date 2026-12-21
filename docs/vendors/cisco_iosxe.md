@@ -320,8 +320,15 @@ translatable with caveats:
   <id>` / `member evpn-instance 1 vni <vni>`) and the `interface nve1`
   VTEP.  A VNI with no multicast group is written `member vni <vni>
   ingress-replication`, Cisco's form for the other way to replicate its
-  broadcast (a bare `member vni <vni>` up to 0.8.1); where an NX-OS
-  source does not say how a VNI replicates, a review line stands there.
+  broadcast (a bare `member vni <vni>` up to 0.8.1); where a source
+  does not say how a VNI replicates, a review line stands there.  A
+  line of a range (`member vni 10010-10012 mcast-group <group>`) is
+  read as each of its VNIs'.  A second address after the group is not
+  read, since Cisco does not say which VNI has which group of such a
+  range; nor is a list with commas.  Such a line has a row in the
+  Tier-3 list and a review line for each of its VNIs in an NX-OS or
+  IOS-XE output.  ⚠️ Up to 0.8.1 no line of a range was read, and its
+  VNIs were in no output.
   A VNI that is a VRF's is `member vni <vni> vrf <name>` alone, and the
   VLAN it is on has `member vni <vni>` with no EVPN instance.  As a
   target, a VTEP whose source no record states (a VyOS

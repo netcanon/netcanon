@@ -1296,6 +1296,9 @@ timestamp if your timezone matters for an audit.
   output, whose syntax asks for one of the two ways, has a `! review:`
   line and a `partial` job; so has either output for a line in a form
   the parser does not read (a second group address, a list with commas).
+  The IOS-XE parser reads a line of a range the same way (`member vni
+  10010-10012 mcast-group <group>`), and says the same of the forms it
+  does not read.
   ⚠️ Translate again a config onto NX-OS or IOS-XE that has a VXLAN VNI
   with no multicast group and no list of peers.
 - **A VNI that is a VRF's is no VLAN's member VNI in NX-OS and IOS-XE
