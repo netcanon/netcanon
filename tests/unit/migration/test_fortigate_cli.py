@@ -595,11 +595,12 @@ class TestSecondaryIp:
         port1 = next(i for i in intent.interfaces if i.name == "port1")
         assert port1.dhcp_client_v6 == "dhcp6"
 
-    def test_interface_v4_secondary_supported_twins_stay_unsupported(self):
+    def test_every_further_address_is_supported(self):
+        """An interface's of either family, and a VLAN's own."""
         caps = FortiGateCLICodec().capabilities
         assert caps.classify("/interfaces/interface/ipv4/address/secondary-ip") == "supported"
-        assert caps.classify("/vlans/vlan/ipv4/address/secondary-ip") == "unsupported"
-        assert caps.classify("/interfaces/interface/ipv6/address/secondary-ip") == "unsupported"
+        assert caps.classify("/vlans/vlan/ipv4/address/secondary-ip") == "supported"
+        assert caps.classify("/interfaces/interface/ipv6/address/secondary-ip") == "supported"
 
 
 class TestRoundTrip:

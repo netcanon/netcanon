@@ -27,7 +27,7 @@ both directions):
                           tunnel_type from ``gr-`` / ``ip-`` /
                           ``st0`` name prefix.
     * mikrotik_routeros — ``/interface gre|eoip|ipip`` discriminator.
-    * fortigate_cli     — ``set ip6-mode dhcp``.
+    * fortigate_cli     — ``set ip6-mode dhcp`` in ``config ipv6``.
     * opnsense          — ``<ipaddrv6>{dhcp6|slaac|track6|6rd|6to4}``.
 """
 
@@ -406,7 +406,9 @@ class TestFortiGateDhcpV6:
         raw = (
             "config system interface\n"
             '    edit "wan1"\n'
-            "        set ip6-mode dhcp\n"
+            "        config ipv6\n"
+            "            set ip6-mode dhcp\n"
+            "        end\n"
             "    next\n"
             "end\n"
         )
@@ -424,7 +426,11 @@ class TestFortiGateDhcpV6:
             ],
         )
         out = FortiGateCLICodec().render(intent)
-        assert "set ip6-mode dhcp" in out
+        assert (
+            "        config ipv6\n"
+            "            set ip6-mode dhcp\n"
+            "        end\n"
+        ) in out
 
 
 # ---------------------------------------------------------------------------

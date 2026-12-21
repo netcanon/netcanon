@@ -236,12 +236,10 @@ per_field_expectation:
       interface records in the whole 7-cell corpus carry an IPv6 address, and
       neither drifts on the round-trip.  This key follows the parent record
       list's fate (`interfaces[].name`) rather than an observed IPv6 failure,
-      and is stated that way rather than implied.  Worth knowing for planning:
-      fortigate_cli declares `/interfaces/interface/ipv6/address/scope` lossy
-      (parse hardcodes scope=global, so the link-local discriminator is lost)
-      and `.../secondary-ip` unsupported (one IPv6 address per interface), so a
-      genuinely IPv6-heavy source would degrade on those paths — this corpus
-      simply does not exercise them.
+      and is stated that way rather than implied.  Each address of an
+      interface is written, those past the first in `config
+      ip6-extra-addr`, and a link-local one is read back as link-local by its
+      prefix.
     references: [aoscx-fortigate-surface]
 
   "interfaces[].interface_type":
@@ -339,7 +337,7 @@ per_field_expectation:
       fortigate_cli declares
       `/vlans/vlan/ipv4/address/virtual-gateway-address` unsupported
       ("FortiGate is a firewall/edge platform with no anycast-gateway fabric
-      primitive"), along with `.../virtual-gateway-mac` and `.../secondary-ip`.
+      primitive"), along with `.../virtual-gateway-mac`.
       This is the field most likely to break first-hop reachability: the
       FortiGate arrives holding the SVI's own address but not the gateway
       address hosts point at.  Up to 0.7.7, with port names translated as

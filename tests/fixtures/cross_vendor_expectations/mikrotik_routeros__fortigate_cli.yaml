@@ -19,15 +19,15 @@
 #     is lossy (RouterOS unbounded versus FortiOS three-server cap).
 #
 #   * ipv4_addresses (per-interface): FortiGate -> RouterOS is good
-#     (single primary).  RouterOS -> FortiGate is lossy
+#     (single primary), and so is RouterOS -> FortiGate
 #     (multi-address-per-interface is common in RouterOS WISP
-#     deployments; FortiOS allows only one primary).
+#     deployments; FortiOS takes each address past the first in
+#     ``config secondaryip``).
 #
 #   * ipv6_addresses (link-local): FortiGate -> RouterOS rarely loses
 #     anything (FortiOS auto-derives fe80:: and source rarely carries
-#     explicit link-local).  RouterOS -> FortiGate is lossy
-#     (RouterOS source carries explicit fe80:: lines that cannot be
-#     re-applied on FortiOS).
+#     explicit link-local).  RouterOS -> FortiGate writes an explicit
+#     fe80:: address after the interface's others, in ``config ipv6``.
 #
 #   * local_users.hashed_password: FortiGate -> RouterOS is lossy
 #     because RouterOS does not surface password material in /export.
@@ -190,12 +190,11 @@ per_field_expectation:
       RouterOS ``disabled=yes/no`` inverts to FortiOS ``set status
       down/up``), interface_type (lossy — RouterOS infers from name
       prefix; FortiOS emits ``set type ...`` based on the inferred
-      type, best-effort), ipv4_addresses (lossy — multiple
-      ``/ip address`` lines per interface lose the tail because
-      FortiOS allows only one primary ``set ip``; common loss for
-      WISP RouterOS deployments), ipv6_addresses (lossy — global
-      addresses round-trip; explicit RouterOS ``fe80::/N`` link-local
-      lines have no FortiGate counterpart and drop with banner), mtu
+      type, best-effort), ipv4_addresses and
+      ipv6_addresses (good — each ``/ip address`` and ``/ipv6
+      address`` line past an interface's first is an entry of
+      ``config secondaryip`` or ``config ip6-extra-addr``, and a
+      link-local one is told by its prefix, ``fe80::/10``), mtu
       (lossy — RouterOS ``mtu=N`` on ``/interface ethernet`` parses
       cleanly; bonding parents and VLAN children where MTU is
       implicit do not surface), switchport_mode / access_vlan /
@@ -454,12 +453,9 @@ per_field_expectation:
 #     codecs already round-trip the canonical fields on real-capture
 #     / synthetic kitchen-sink fixtures.
 #
-#   * Per-interface multi-address handling on RouterOS sources is
-#     medium-confidence lossy: WISP deployments routinely carry
-#     multiple ``/ip address`` lines per interface but FortiOS allows
-#     only one primary ``set ip``; the canonical CanonicalInterface
-#     ipv4_addresses list preserves all entries but FortiOS render
-#     emits only the first.
+#   * WISP deployments routinely carry multiple ``/ip address`` lines
+#     per interface: the FortiOS render writes the first as ``set ip``
+#     and each other in ``config secondaryip``.
 #
 #   * Local users are unsupported on this direction for an inverse
 #     reason from FortiGate -> RouterOS: RouterOS source carries NO

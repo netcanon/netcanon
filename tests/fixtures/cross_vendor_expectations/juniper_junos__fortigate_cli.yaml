@@ -367,24 +367,18 @@ per_field_expectation:
     reason: >
       Junos's ``set ... family inet address A.B.C.D/N`` (multiple
       ``set address`` lines per unit allowed) parses to canonical
-      ``CanonicalIPv4Address`` records; FortiGate render emits only
-      the primary address as ``set ip A.B.C.D MASK`` (mask form).
-      FortiOS supports a ``set secondary-IP enable`` + nested
-      ``config secondaryip`` table for additional addresses, but
-      the FortiGate codec does not emit them in v1.  Multi-address
-      Junos source therefore loses the tail on FortiGate render.
+      ``CanonicalIPv4Address`` records; the FortiGate render writes the
+      first as ``set ip A.B.C.D MASK`` (mask form) and each other as an
+      entry of ``config secondaryip`` under ``set secondary-IP enable``.
     references: [junos-iface-fundamentals, fortios-interface-settings]
 
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
-      Junos's ``family inet6`` form preserves scope (link-local
-      auto-detected by ``fe80::/10`` prefix); FortiOS ``set
-      ip6-address X/N`` preserves the prefix bits but the
-      ``scope=link-local`` discriminator may not survive round-
-      trip if the FortiGate codec normalises.  Single-address
-      surface round-trips; multi-address (multiple ``set address``
-      lines on Junos) drops to first on FortiGate render.
+      Both codecs tell a link-local address by its prefix
+      (``fe80::/10``), and each address of a unit is written: the
+      first as ``set ip6-address X/N`` in ``config ipv6``, each other
+      as an entry of ``config ip6-extra-addr``.
     references: [junos-family-inet6, fortios-interface-settings]
 
   interfaces[].switchport_mode:
@@ -977,6 +971,6 @@ per_field_expectation:
 #
 #   * TACACS+ — no canonical model in v1.
 #
-#   * Cross-vendor secondary-IP preservation — FortiGate codec
-#     does not emit secondary IPs in v1; Junos source with stacked
-#     ``set address`` lines drops to the first.
+#   * An address past the first is written on FortiGate in the
+#     interface's ``config secondaryip`` (IPv4) or ``config
+#     ip6-extra-addr`` (IPv6), so stacked ``set address`` lines are kept.

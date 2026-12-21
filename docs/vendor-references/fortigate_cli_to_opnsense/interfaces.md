@@ -1,5 +1,8 @@
 # Interfaces: FortiGate FortiOS versus OPNsense
 
+<!-- fortios-ipv6-table -->
+> **Update 2026-12-21 — the FortiGate parser reads every IPv6 address of an interface, and tells a link-local one.**  This page was written when the parser read `set ip6-address` alone, and as a global address whatever it was.  It now reads the entries of `config ip6-extra-addr` too, gives an address in `fe80::/10` the link-local scope, and reads `set autoconf enable` as a client by router advertisement.  Where a sample below has `set ip6-address` in the interface's edit, FortiOS prints it in the edit's `config ipv6` table; the parser reads either.  What the page says below of a further address and of the link-local scope describes the codec before that change.
+
 Two firewall-class platforms with very different interface modelling
 shapes — FortiGate uses an edit-table under `config system interface`,
 OPNsense uses XML zone labels (`<wan>`, `<lan>`, `<optN>`) referencing

@@ -962,6 +962,32 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     )
 
 
+def _dhcpv6_clients_a_target_writes_no_line_for() -> CanonicalIntent:
+    """A DHCPv6 client beside an address, one beside a link-local
+    address, and an interface that takes its IPv6 address by 6rd.
+    FortiOS writes the address and says the client, writes the client
+    and says the link-local address, and says the third.  No committed
+    input holds any of them."""
+    return CanonicalIntent(
+        hostname="s23",
+        interfaces=[
+            CanonicalInterface(
+                name="Ethernet1/1", dhcp_client_v6="dhcp6",
+                ipv6_addresses=[
+                    CanonicalIPv6Address(ip="2001:db8:1::1", prefix_length=64),
+                ],
+            ),
+            CanonicalInterface(
+                name="Ethernet1/2", dhcp_client_v6="dhcp6",
+                ipv6_addresses=[
+                    CanonicalIPv6Address(ip="fe80::1", prefix_length=64),
+                ],
+            ),
+            CanonicalInterface(name="Ethernet1/3", dhcp_client_v6="6rd"),
+        ],
+    )
+
+
 def _two_vrfs_of_one_l3_vni() -> CanonicalIntent:
     """Two VRFs given one L3 VNI: an AOS-CX ``vni`` sub-block is one
     VNI, so AOS-CX writes the first and says the second.  No committed
@@ -1037,6 +1063,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     ),
     "DHCP clients a target writes no line for": (
         _dhcp_clients_a_target_writes_no_line_for
+    ),
+    "DHCPv6 clients a target writes no line for": (
+        _dhcpv6_clients_a_target_writes_no_line_for
     ),
     "two VRFs of one L3 VNI": _two_vrfs_of_one_l3_vni,
     "a flood peer of IPv6": _a_flood_peer_of_ipv6,

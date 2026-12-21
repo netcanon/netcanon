@@ -130,8 +130,7 @@ class TestFinding5SviIpFromInterfaceList:
         assert len(children) == 1
         c = children[0]
         assert c["vlanid"] == 10
-        assert c["ip"] == "192.168.10.1"
-        assert c["mask"] == "255.255.255.0"
+        assert c["addresses"] == svi_iface.ipv4_addresses
         assert c["parent"] == "port1"
 
     def test_svi_ip_resolved_via_native_vlanN_iface_name(self) -> None:
@@ -156,7 +155,7 @@ class TestFinding5SviIpFromInterfaceList:
         # The native-named SVI iface shares its name with the synth
         # child, so the renderer's existing dedup will use the iface
         # emit path; the helper still computes the metadata.
-        assert children[0]["ip"] == "10.11.0.1"
+        assert children[0]["addresses"] == svi_iface.ipv4_addresses
 
     def test_canonical_vlan_ipv4_takes_precedence(self) -> None:
         """When BOTH the VLAN record and a sibling iface carry IPs,
@@ -181,7 +180,7 @@ class TestFinding5SviIpFromInterfaceList:
         )
         tree = CanonicalIntent(vlans=[vlan], interfaces=[physical, svi_iface])
         children = _build_vlan_children(tree, tree.interfaces)
-        assert children[0]["ip"] == "10.20.0.1"
+        assert children[0]["addresses"] == vlan.ipv4_addresses
 
 
 # ---------------------------------------------------------------------------

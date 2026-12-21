@@ -1,5 +1,8 @@
 # IPv4 / IPv6 addressing: Aruba AOS-S versus FortiGate FortiOS
 
+<!-- fortios-ipv6-table -->
+> **Update 2026-12-21 — FortiOS states an interface's IPv6 in its `config ipv6` table, and every address is written.**  This page was written when the FortiGate renderer put `set ip6-address` and `set ip6-mode` in the interface's edit itself, where FortiOS has no such setting, wrote one IPv6 address of an interface and one IPv4 address of a VLAN, and wrote nothing for an interface that takes its IPv6 address from a router's advertisements.  It now writes the IPv6 settings in `config ipv6`, each further address as an entry of `config ip6-extra-addr` under `set secondary-IP enable`, a VLAN's further IPv4 addresses in `config secondaryip`, and `set autoconf enable` for a client by advertisement.  A link-local address is written after the interface's others and read back as link-local.  What the page says below of a further address, of the link-local scope and of where those lines go describes the codec before that change.
+
 ## Aruba AOS-S
 
 Source: [Aruba ArubaOS-Switch 16.10 IPv6 Configuration Guide for 2930F/2930M/3810/5400R](https://www.arubanetworks.com/techdocs/AOS-S/16.10/IPv6/2930F-3810-5400/index.htm)

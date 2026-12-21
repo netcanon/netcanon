@@ -1,5 +1,8 @@
 # Interfaces (naming / IP / MTU / IPv6 / DHCP-client): FortiGate FortiOS versus Juniper Junos
 
+<!-- fortios-ipv6-table -->
+> **Update 2026-12-21 — the FortiGate parser reads every IPv6 address of an interface, and tells a link-local one.**  This page was written when the parser read `set ip6-address` alone, and as a global address whatever it was.  It now reads the entries of `config ip6-extra-addr` too, gives an address in `fe80::/10` the link-local scope, and reads `set autoconf enable` as a client by router advertisement.  Where a sample below has `set ip6-address` in the interface's edit, FortiOS prints it in the edit's `config ipv6` table; the parser reads either.  What the page says below of a further address and of the link-local scope describes the codec before that change.
+
 <!-- fortios-interface-vrf -->
 > **Update 2026-11-12 — a FortiOS interface in a VRF other than 0 is not written into the global table.**  The FortiOS parser read no interface's `set vrf <id>`, so an interface in a VRF other than 0 was written with its addresses, its VRRP groups, the DHCP pool on it and the routes out it into the one table of the output, connected to every other interface.  It still reads no VRF.  It now keeps such an interface's record (description, state, MTU, type, tag) and leaves out its IPv4 and IPv6 addresses, DHCP client and VRRP groups, each DHCP pool on it and each route whose `set device` names it, each with a row in `dropped_tier3_sections`.  What the body below says of `set vrf <id>` being parsed and ignored, or dropped at parse, predates this.
 

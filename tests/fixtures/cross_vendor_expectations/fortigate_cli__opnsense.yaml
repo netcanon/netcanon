@@ -323,8 +323,8 @@ per_field_expectation:
       FortiGate ``set ip <addr> <mask>`` (dotted-mask form) converts
       mechanically to OPNsense ``<ipaddr>`` + ``<subnet>`` (prefix-
       length).  Mask-to-prefix conversion handled by codec helpers.
-      FortiGate secondary addresses (``set secondary-IP``) drop
-      before reaching canonical.
+      FortiGate secondary addresses (``config secondaryip``) reach
+      canonical; OPNsense takes one address per interface here.
     references: [fgt-interfaces, opn-interfaces]
 
   interfaces[].ipv6_addresses:
@@ -332,9 +332,9 @@ per_field_expectation:
     note: >
       FortiGate ``set ip6-address 2001:db8::1/64`` ↔ OPNsense
       ``<ipaddrv6>`` + ``<subnetv6>``.  ``scope`` discriminator
-      preserved.  OPNsense's non-static IPv6 keywords (``dhcp6``,
-      ``track6``, ``slaac``, ``6rd``, ``6to4``) are not generated
-      by FortiGate source.
+      preserved.  Of OPNsense's non-static IPv6 keywords, a FortiGate
+      source gives ``dhcp6`` (``set ip6-mode dhcp``) and ``slaac``
+      (``set autoconf enable``).
     references: [fgt-interfaces, opn-interfaces]
 
   interfaces[].switchport_mode:

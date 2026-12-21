@@ -436,9 +436,8 @@ class TestFortiGateIPv6:
         )
         assert FortiGateCLICodec().parse(raw).interfaces[0].ipv6_addresses == []
 
-    def test_nested_round_trips_via_direct_render(self):
-        """The nested-parsed address round-trips through the existing direct
-        render form (render is unchanged by this promotion)."""
+    def test_nested_round_trips(self):
+        """The address is read from ``config ipv6`` and written there."""
         c = FortiGateCLICodec()
         raw = (
             "config system interface\n"
@@ -450,7 +449,11 @@ class TestFortiGateIPv6:
             "end\n"
         )
         first = c.parse(raw)
-        assert "set ip6-address 2001:db8:1::1/64" in c.render(first)
+        assert (
+            "        config ipv6\n"
+            "            set ip6-address 2001:db8:1::1/64\n"
+            "        end\n"
+        ) in c.render(first)
         second = c.parse(c.render(first))
         assert first.interfaces[0].ipv6_addresses == \
                second.interfaces[0].ipv6_addresses

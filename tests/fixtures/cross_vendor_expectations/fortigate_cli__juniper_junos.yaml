@@ -346,25 +346,19 @@ per_field_expectation:
       FortiOS ``set ip A.B.C.D MASK`` (dotted-quad mask) parses to
       ``CanonicalIPv4Address{ip, prefix_length}`` and renders to
       Junos's ``set interfaces X unit 0 family inet address
-      A.B.C.D/N``.  FortiOS supports a ``set secondary-IP enable`` +
-      nested ``config secondaryip`` table for additional addresses,
-      but the FortiGate codec drops secondaries before reaching
-      canonical in v1; therefore only the primary IP survives the
-      cross-pair round-trip.  Junos can carry multiple ``set address``
-      lines per unit, so the loss is on the FortiGate parse side.
+      A.B.C.D/N``.  Each entry of ``config secondaryip`` (under ``set
+      secondary-IP enable``) is an address of its own, and Junos takes
+      several ``address`` lines per unit.
     references: [fortios-interface-settings, junos-iface-fundamentals]
 
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
-      FortiOS ``set ip6-address X/N`` (under ``config ipv6``) parses
-      to ``CanonicalIPv6Address`` with ``scope=global`` (FortiOS source
-      has no explicit link-local keyword — the address-prefix is
-      ``fe80::/10`` if and only if the operator typed one, but the
-      FortiGate parser does not auto-detect scope).  Junos source
-      auto-detects scope by prefix and emits ``family inet6 address``;
-      without round-trip through Junos, the link-local discriminator
-      may drift.
+      FortiOS ``set ip6-address X/N`` and the entries of ``config
+      ip6-extra-addr`` (under ``config ipv6``) parse to one
+      ``CanonicalIPv6Address`` each, and both codecs tell a link-local
+      address by its prefix (``fe80::/10``).  Junos writes each as
+      ``family inet6 address``.
     references: [fortios-interface-settings, junos-family-inet6]
 
   interfaces[].switchport_mode:
@@ -885,6 +879,5 @@ per_field_expectation:
 #   * TACACS+ — no canonical model in v1; both vendors support it
 #     natively but the canonical tree carries only RADIUS today.
 #
-#   * Cross-vendor secondary-IP preservation — FortiGate parser
-#     drops secondaries on parse; deferred until the canonical
-#     surface is wired through.
+#   * An address past an interface's first (``config secondaryip``,
+#     ``config ip6-extra-addr``) is one more ``address`` line on Junos.

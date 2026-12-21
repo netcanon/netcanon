@@ -1231,6 +1231,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An interface's IPv6 is written where FortiOS keeps it, every address
+  of it.**  FortiOS states an interface's IPv6 in the `config ipv6`
+  table of its edit (Fortinet, "IPv6 quick start"), and the renderer
+  wrote `set ip6-address` and `set ip6-mode` in the edit itself, which
+  has no such settings.  It wrote the first address of an interface and
+  left out the others, each a loss the job listed, and wrote no line for
+  an interface that takes its address from a router's advertisements,
+  which nothing said.  It writes the table now: the first address as
+  `ip6-address`, each other as an entry of `config ip6-extra-addr`, a
+  link-local address after the rest, and `set autoconf enable` for a
+  client by advertisement.  The parser reads the same: the further
+  addresses, `set autoconf`, and a link-local address as one, where it
+  read `fe80::/10` as a global address.  A VLAN's further IPv4 addresses
+  are written too, in `config secondaryip`.  A DHCPv6 client beside a
+  static IPv6 address is a review line, as the IPv4 one is.  The paths
+  `/interfaces/interface/ipv6/address/{scope,secondary-ip}` and
+  `/vlans/vlan/ipv4/address/secondary-ip` are `supported` on FortiOS;
+  the first was `lossy` and the others `unsupported`.  A config that an
+  earlier release wrote, with the settings in the edit, is still read.
 - **A DHCP client beside a static address is said on every target
   that is written one of the two.**  An interface of the source can
   have both, and FortiOS, Junos and OPNsense wrote the static address

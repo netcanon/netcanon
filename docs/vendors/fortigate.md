@@ -55,6 +55,28 @@ firewall translation is your primary need, see
   banner: the parser reads no VRF, and the output puts nothing in
   one.  ⚠️ Up to 0.7.7 they were written into the global table,
   connected to every other interface.
+  **IPv6 and further addresses:** an interface's IPv6 settings are
+  read from, and written in, the `config ipv6` table of its edit
+  (Fortinet, "IPv6 quick start").  The first address is `set
+  ip6-address`; each other is an entry of `config ip6-extra-addr`,
+  which FortiOS takes only beside an `ip6-address`, in static mode
+  and with `set secondary-IP enable` (Fortinet, "How to configure a
+  secondary IPv6 address on an interface").  FortiOS prints no word
+  for a link-local address, so one is told by its prefix
+  (`fe80::/10`), and is written after the interface's other
+  addresses.  `set ip6-mode dhcp` is a DHCPv6 client and `set
+  autoconf enable` an address made from a router's advertisements; a
+  DHCPv6 client of another vendor that states an IPv6 address as well
+  is written with the address, and the client is a `# review:` line
+  and a warning of the job.  An interface's further IPv4 addresses, a
+  VLAN's among them, are entries of `config secondaryip`.  ⚠️ Up to
+  0.8.1 the address and the mode were written in the edit itself,
+  where FortiOS has no such setting; one IPv6 address of an interface
+  and one IPv4 address of a VLAN were written, and the others left
+  out; a link-local address was read as a global one; `config
+  ip6-extra-addr` and `set autoconf` were not read, and an interface
+  that takes its address from a router's advertisements was written
+  with no line for it.
   **hardware-switch members:** a port the config lists under
   `config system virtual-switch` (`edit <switch>`, then `config
   port` and an `edit <port>` for each) is a *switched port* of that
@@ -601,9 +623,6 @@ parse.
   from its MTU (IOS-XE or AOS-CX `ip mtu`, IOS XR `ipv4 mtu`, Junos
   `family inet mtu`, `ipv6 mtu`, `family inet6 mtu`) is written with
   the MTU alone, and IP packets up to it are sent.
-- **`/interfaces/interface/ipv6/address/scope`** — the address is
-  written, and read back as global: a link-local address is not told
-  apart.
 - **`/interfaces/interface/tunnel-type`** — FortiOS makes a tunnel
   from a `config system gre-tunnel` or IPsec phase-1 entry, which the
   output has none of, so a tunnel is `set type tunnel` under a `#
@@ -671,8 +690,6 @@ one is `partial` and lists it:
 - **A tunnel's two ends** (see `tunnel-type` above).
 - **The routed sub-interface that takes its port's untagged frames**
   (`dot1q-native`): the sub-interface is written for its tag alone.
-- **A secondary IPv6 address**, and **a VLAN interface's secondary
-  IPv4 address**: one address of each is written.
 - **A tracked interface of a VRRP group, and every virtual gateway
   and its MAC** (see the VRRP limitations above).
 - **Syslog servers** (see the top of this page).

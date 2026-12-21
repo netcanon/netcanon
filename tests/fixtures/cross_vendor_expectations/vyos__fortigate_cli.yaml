@@ -243,12 +243,9 @@ per_field_expectation:
       `is_secondary` flag survives.  Both matrices declare
       `/interfaces/interface/ipv6/address/ip` and `.../prefix-length`
       supported.
-      One declared risk went untested and should not be mistaken for a clean
-      bill: fortigate_cli declares `/interfaces/interface/ipv6/address/scope`
-      LOSSY because its parser hardcodes `scope=global` and never re-infers
-      link-local from an `fe80::/10` prefix.  No committed VyOS fixture
-      carries a link-local or secondary IPv6 address, so that path was never
-      exercised here.
+      No committed VyOS fixture carries a link-local IPv6 address or a second
+      one of an interface.  The FortiGate codec writes both, and reads the
+      first back as link-local by its prefix.
     references: [vyos-fortigate-surface]
 
   "interfaces[].ipv4_addresses":
@@ -385,10 +382,9 @@ per_field_expectation:
       `/virtual-gateway-address` and `/virtual-gateway-mac` unsupported into
       the bargain.  The corresponding addressing lives in
       `interfaces[].ipv4_addresses`, which is `good` on its own measurement.
-      fortigate_cli declares the same three sub-paths unsupported on the
-      VLAN-SVI mount — a secondary IP on a VLAN SVI would be a
-      whole-subnet reachability loss — but none of that is reachable from a
-      VyOS source that never populates the parent.
+      fortigate_cli declares the two virtual-gateway sub-paths unsupported on
+      the VLAN-SVI mount, but none of that is reachable from a VyOS source
+      that never populates the parent.
     references: [vyos-fortigate-surface]
 
   "vlans[].untagged_ports":

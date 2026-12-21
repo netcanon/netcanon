@@ -211,14 +211,9 @@ per_field_expectation:
     note: >
       0 records drift on the address list, measured on every record present on
       both sides.  Coverage is thin and that is worth knowing: IPv6 is
-      populated on a small minority of the 155 records, rendering as `set
-      ip6-address <addr>/<len>`.  Worth knowing for planning rather than for
-      reading this result — fortigate_cli declares
-      `/interfaces/interface/ipv6/address/scope` lossy (parse hardcodes
-      scope=global, so the link-local vs global discriminator is lost) and
-      `.../secondary-ip` unsupported (one IPv6 address per interface).  A
-      genuinely IPv6-heavy source would degrade on those paths; this corpus
-      does not exercise them.
+      populated on a small minority of the 155 records, rendering in `config
+      ipv6` as `set ip6-address <addr>/<len>`, each address past the first as
+      an entry of `config ip6-extra-addr`.
     references: [iosxr-fortigate-surface]
 
   "interfaces[].ipv4_addresses":
@@ -335,8 +330,8 @@ per_field_expectation:
       `interfaces[].ipv4_addresses`, which is `good`.
       fortigate_cli would hold a VLAN-mounted address (it renders `set ip` on
       the VLAN's child interface), so a source that did populate this would migrate
-      — with the caveat that `.../secondary-ip`, `.../virtual-gateway-address`
-      and `.../virtual-gateway-mac` are all declared unsupported on the target.
+      — with the caveat that `.../virtual-gateway-address` and
+      `.../virtual-gateway-mac` are declared unsupported on the target.
     references: [iosxr-fortigate-surface]
 
   "vlans[].untagged_ports":

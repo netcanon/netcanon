@@ -185,10 +185,9 @@ per_field_expectation:
       flat namespace forces Cisco render to invent speed prefixes
       defaulting to ``GigabitEthernet``; rename mesh applies operator
       overrides), description (good), enabled (good), ipv4_addresses
-      (good for primary, lossy for secondaries — FortiGate parse
-      drops them before reaching canonical), ipv6_addresses (lossy
-      on link-local scope — FortiOS source has no explicit scope
-      keyword), switchport_mode / access_vlan / trunk_allowed_vlans /
+      and ipv6_addresses (good — the FortiGate parser reads those past
+      an interface's first, and tells a link-local one by its
+      prefix), switchport_mode / access_vlan / trunk_allowed_vlans /
       trunk_native_vlan / voice_vlan (unsupported — see below),
       lag_member_of (good), dhcp_client (good — Cisco render emits
       ``ip address dhcp``), vrf (unsupported — see below).

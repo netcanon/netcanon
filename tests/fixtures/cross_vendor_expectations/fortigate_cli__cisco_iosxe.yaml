@@ -220,7 +220,8 @@ per_field_expectation:
       produces CanonicalInterface records and the cisco_iosxe render
       walks them.  Per-field drift is itemised below — name /
       description / enabled / ipv4_addresses are good; interface_type
-      and ipv6_addresses (link-local scope) are lossy; switchport /
+      and ipv6_addresses (the scope of a link-local address, which the
+      cisco_iosxe codec does not write) are lossy; switchport /
       VLAN / LAG / DHCP-client / VRF fields are unsupported because
       the cisco_iosxe render path doesn't emit the corresponding
       OpenConfig subtrees.
@@ -285,14 +286,11 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      FortiGate parser populates from `set ip <addr> <mask>` (single
-      primary address per FortiOS schema; canonical produces a
-      one-entry list).  cisco_iosxe render emits as
+      FortiGate parser populates from `set ip <addr> <mask>` and, for
+      each further address, `config secondaryip`.  cisco_iosxe render
+      emits each as
       `<subinterface><ipv4><addresses><address>` with prefix-length.
-      Round-trip lossless for the (ip, prefix) tuple.  FortiOS
-      secondary addressing via `config ipv4-secondary` is not
-      currently parsed onto canonical, so the multi-address case
-      doesn't arise on this direction.
+      Round-trip lossless for the (ip, prefix) tuple.
     references: [interface_fields]
 
   "interfaces[].ipv6_addresses":
@@ -300,15 +298,10 @@ per_field_expectation:
     reason: >
       The cisco_iosxe codec hard-codes `scope="global"` on every
       parsed IPv6 address (link-local inference not yet wired) — but
-      it ALSO emits no scope discriminator on render.  FortiGate
-      parser defaults `scope="global"` on parse.  On this
-      direction, the loss is upstream of the cisco_iosxe render
-      (canonical-model gap, not introduced here).  FortiOS sources
-      with link-local addresses (rare; FortiOS infers from prefix
-      internally) get the global tag from canonical and emit as bare
-      addresses on the cisco_iosxe wire — a downstream OpenConfig
-      consumer treating the absence of scope as global behaves
-      correctly for the global-only case.
+      it ALSO emits no scope discriminator on render.  The FortiGate
+      parser tells a link-local address by its prefix (`fe80::/10`),
+      so such an address is written bare on the cisco_iosxe wire and
+      reads back as global.  FortiOS sources rarely state one.
     references: [ipv6_addresses]
 
   "interfaces[].switchport_mode":

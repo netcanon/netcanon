@@ -313,10 +313,11 @@ per_field_expectation:
     disposition: good
     note: >
       OPNsense ``<ipaddrv6>`` + ``<subnetv6>`` ↔ FortiGate
-      ``set ip6-address X/N``.  ``scope`` discriminator preserved.
-      OPNsense's non-static IPv6 keywords (``dhcp6``, ``track6``,
-      ``slaac``, ``6rd``, ``6to4``) do not populate canonical
-      ``ipv6_addresses`` (no destination on FortiGate either).
+      ``set ip6-address X/N`` in ``config ipv6``.  ``scope``
+      discriminator preserved.  OPNsense's non-static IPv6 keywords are
+      no address: ``dhcp6`` is ``set ip6-mode dhcp`` and ``slaac`` ``set
+      autoconf enable``; ``track6``, ``6rd`` and ``6to4`` are a review
+      line.
     references: [opn-interfaces, fgt-interfaces]
 
   interfaces[].switchport_mode:

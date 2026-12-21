@@ -278,11 +278,17 @@ class FortiGateCLICodec(CodecBase):
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/ipv4/address/ip",
             "/interfaces/interface/ipv4/address/prefix-length",
-            # Additional interface IPs via ``config secondaryip`` (promotion #3).
-            # The VLAN-SVI twin + the IPv6 twin stay unsupported (below).
+            # An interface's further addresses: ``config secondaryip`` for
+            # IPv4, on a VLAN's interface too, and ``config ip6-extra-addr``
+            # in the interface's ``config ipv6`` for IPv6.
             "/interfaces/interface/ipv4/address/secondary-ip",
-            "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
-            "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
+            "/vlans/vlan/ipv4/address/secondary-ip",
+            "/interfaces/interface/ipv6/address/ip",
+            "/interfaces/interface/ipv6/address/prefix-length",
+            "/interfaces/interface/ipv6/address/secondary-ip",
+            # FortiOS prints no word for a link-local address: the parser
+            # tells one by its prefix, ``fe80::/10``.
+            "/interfaces/interface/ipv6/address/scope",
             # Per-interface MTU — parse (`set mtu N` →
             # CanonicalInterface.mtu) + render (`set mtu-override enable`
             # + `set mtu N`) both wired; see
@@ -293,7 +299,9 @@ class FortiGateCLICodec(CodecBase):
             # round-trip parity, so `supported` (matches cisco_iosxe_cli /
             # arista_eos / juniper_junos, which carry mtu implicitly).
             "/interfaces/interface/config/mtu",
-            "/interfaces/interface/dhcp-client-v6",          # set ip6-mode dhcp
+            # ``set ip6-mode dhcp``, or ``set autoconf enable`` for an
+            # address made from a router's advertisements.
+            "/interfaces/interface/dhcp-client-v6",
             # A routed sub-interface is a VLAN interface on its port
             # (`edit "port1.100"` / `set vlanid 200` / `set interface
             # "port1"`), which the parser reads back as a
@@ -396,17 +404,6 @@ class FortiGateCLICodec(CodecBase):
                     "mtu`) is written with that MTU, and IPv6 packets up "
                     "to it are sent: its IPv6 MTU of its own is not in the "
                     "output."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/interfaces/interface/ipv6/address/scope",
-                reason=(
-                    "Renders the IPv6 address but parse hardcodes scope=global "
-                    "(never re-infers link-local from the fe80::/10 prefix), so the "
-                    "link-local vs global discriminator is lost. Declared lossy so "
-                    "validate_against surfaces the loss instead of reporting "
-                    "severity:ok (audit e5b77d7, PR-2c)."
                 ),
                 severity="warn",
             ),
@@ -678,15 +675,6 @@ class FortiGateCLICodec(CodecBase):
                 ),
             ),
             UnsupportedPath(
-                path="/vlans/vlan/ipv4/address/secondary-ip",
-                reason=(
-                    "VLAN-SVI mount: FortiOS models one IP per interface (cf. "
-                    "the unsupported interface-mount twin), so a secondary IP "
-                    "on a VLAN SVI is dropped — a whole-subnet reachability "
-                    "loss. Declared unsupported (blind-audit f92e97a T0-2)."
-                ),
-            ),
-            UnsupportedPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-address",
                 reason=(
                     "VLAN-SVI mount: FortiGate is a firewall/edge platform with "
@@ -704,13 +692,6 @@ class FortiGateCLICodec(CodecBase):
                     "/anycast-gateway-mac), so a per-address virtual-gateway "
                     "MAC on a VLAN SVI is dropped. Declared unsupported "
                     "(blind-audit f92e97a T0-2)."
-                ),
-            ),
-            UnsupportedPath(
-                path="/interfaces/interface/ipv6/address/secondary-ip",
-                reason=(
-                    "Render emits one IPv6 address per interface; "
-                    "is_secondary addresses are dropped (run3)."
                 ),
             ),
             # ── L2 switchport surface (ENG-01) — this codec has no

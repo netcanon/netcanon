@@ -346,8 +346,9 @@ class CanonicalInterface(BaseModel):
             IOS-XE / Arista EOS populate ``"dhcp6"`` from ``ipv6
             address dhcp`` and ``"slaac"`` from ``ipv6 address
             autoconfig``; Junos populates ``"dhcp6"`` from ``family
-            inet6 dhcpv6-client``; FortiGate populates from ``set
-            ip6-mode``; MikroTik RouterOS populates from ``/ipv6
+            inet6 dhcpv6-client``; FortiGate populates ``"dhcp6"``
+            from ``set ip6-mode dhcp`` and ``"slaac"`` from ``set
+            autoconf enable``; MikroTik RouterOS populates from ``/ipv6
             dhcp-client``.  String literal (not enum) to keep the
             schema simple and round-trip-safe; valid values are
             documented here.

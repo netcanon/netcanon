@@ -197,11 +197,9 @@ per_field_expectation:
       codec's parse path and the FortiGate codec's render path —
       name / description / enabled / interface_type / IPv4 / IPv6 are
       good (with caveats below).  The lossy classification reflects
-      per-field drift listed below: secondary IPv4 addresses drop on
-      FortiGate render (FortiGate accepts only one address per
-      interface natively), interface_type IANA ident is not preserved
-      on the FortiOS side (inferred from name shape), IPv6 link-local
-      scope is hard-coded global on parse, and switchport / VLAN /
+      per-field drift listed below: an address past the first arrives
+      marked secondary, interface_type IANA ident is not preserved on
+      the FortiOS side (inferred from name shape), and switchport / VLAN /
       LAG / VRF / DHCP-client fields are not_applicable (cisco_iosxe
       parser doesn't read them today; parse-side wire-up gap).
     references: [interface_fields]
@@ -272,25 +270,24 @@ per_field_expectation:
       cisco_iosxe parser reads
       `<subinterfaces><subinterface><ipv4><addresses>` populating the
       full address list with prefix-length.  FortiGate render emits
-      `set ip <addr> <mask>` — but FortiOS accepts only ONE primary
-      IPv4 per interface natively (secondary addresses are configured
-      via `config ipv4-secondary` which the FortiGate render path
-      does not emit in v1).  Multi-address Cisco source -> first
-      address only on FortiGate target; tail addresses drop with a
-      banner.
+      `set ip <addr> <mask>`, and each address past the first as an
+      entry of `config secondaryip` under `set secondary-IP enable`.
+      Every address arrives; one past the first reads back as
+      secondary, which the OpenConfig list does not say of it.
     references: [interface_fields]
 
   "interfaces[].ipv6_addresses":
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
+      Each address is written in the interface's `config ipv6` block:
+      `set ip6-address`, and `config ip6-extra-addr` past the first.
       The cisco_iosxe codec hard-codes `scope="global"` on every
       parsed IPv6 address (link-local inference not yet wired) — a
       Cisco source with `fe80::/10` link-local addresses gets the
-      addresses mis-categorised as global on canonical.  FortiOS
-      `set ip6-address` infers link-local from prefix internally, so
-      the cross-pair render emits correctly in practice; the lossy
-      bit is the canonical-model gap (scope discriminator dropped
-      on parse).
+      addresses mis-categorised as global on canonical.  The FortiGate
+      codec reads the scope from the prefix, so such an address reads
+      back as link-local: right on the FortiGate, and not what the
+      source's parse says.
     references: [ipv6_addresses]
 
   "interfaces[].switchport_mode":
@@ -614,8 +611,8 @@ per_field_expectation:
 #     aaa) is real on the wire — the gap is on the codec side.
 #
 #   * The interface canonical-core dispositions (good for name /
-#     description / enabled; lossy for type / ipv6 link-local /
-#     ipv4 secondaries) are confidence-high — both codecs already
+#     description / enabled / ipv6; lossy for type / ipv4
+#     secondaries) are confidence-high — both codecs already
 #     round-trip the canonical fields on real-capture fixtures.
 #
 #   * The non-interface not_applicable dispositions are confidence-

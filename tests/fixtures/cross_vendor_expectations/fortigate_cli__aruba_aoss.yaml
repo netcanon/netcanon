@@ -206,12 +206,10 @@ per_field_expectation:
       description (good with truncation: AOS-S ``name "..."``
       typically caps at 64 characters and FortiOS alias is 25 so
       no truncation in this direction), enabled (good),
-      ipv4_addresses (good for primary; FortiGate parse drops
-      secondaries before reaching canonical), ipv6_addresses
-      (lossy on link-local scope — FortiOS source carries no
-      explicit link-local form; Aruba codec models the
-      ``link-local`` keyword via CanonicalIPv6Address.scope but
-      the FortiGate parse path doesn't populate it),
+      ipv4_addresses and ipv6_addresses (good — the FortiGate parser
+      reads those past an interface's first from ``config
+      secondaryip`` and ``config ip6-extra-addr``, and tells a
+      link-local one by its prefix, ``fe80::/10``),
       switchport_mode / access_vlan / trunk_allowed_vlans /
       trunk_native_vlan (unsupported — see vlans + switchport;
       FortiGate parse never populates these because the parent-

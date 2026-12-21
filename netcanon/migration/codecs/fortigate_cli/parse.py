@@ -104,7 +104,14 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import ticked
-from .._helpers import RESTRICTED, Communities, _mask_to_prefix, a_few_named, a_tag
+from .._helpers import (
+    RESTRICTED,
+    Communities,
+    _is_link_local_v6,
+    _mask_to_prefix,
+    a_few_named,
+    a_tag,
+)
 from .._helpers import _prefix_to_mask as _shared_prefix_to_mask
 from .._input_shape import detect_input_shape
 from .._scanner import Body, without_text_bodies
@@ -668,6 +675,61 @@ def _apply_system_ntp(block: _ConfigBlock, intent: CanonicalIntent) -> None:
                 intent.ntp_servers.append(server[0])
 
 
+def _ipv6_setting(edit: _EditBlock, key: str) -> list[str] | None:
+    """The words of an interface's IPv6 setting *key*, or ``None``.
+
+    FortiOS keeps an interface's IPv6 settings in a ``config ipv6`` table
+    of its edit.  Up to 0.8.1 this codec's renderer wrote two of them in
+    the edit itself, so that form is read as well, and first.
+    """
+    stated = edit.settings.get(key)
+    if stated and stated[0]:
+        return stated
+    for table in edit.sub_blocks:
+        if table.config_path == "ipv6":
+            stated = table.settings.get(key)
+            if stated and stated[0]:
+                return stated
+    return None
+
+
+def _ipv6_address(text: str) -> CanonicalIPv6Address | None:
+    """The address *text* (``<address>/<prefix>``) states, or ``None``.
+
+    ``::/0`` is FortiOS's "no address", which an export prints on every
+    interface that has none.  An address typed with no prefix length is a
+    ``/128``, as FortiOS takes it (Fortinet, "How to configure a secondary
+    IPv6 address on an interface").  A link-local address is told by its
+    prefix, ``fe80::/10``: FortiOS prints no word for it.
+    """
+    ip, _, prefix = text.partition("/")
+    if ip in ("", "::", "0::"):
+        return None
+    try:
+        return CanonicalIPv6Address(
+            ip=ip,
+            prefix_length=int(prefix) if prefix else 128,
+            scope="link-local" if _is_link_local_v6(ip) else "global",
+        )
+    except ValueError:
+        return None
+
+
+def _ipv6_addresses(edit: _EditBlock) -> list[CanonicalIPv6Address]:
+    """The IPv6 addresses an interface's edit states: ``set ip6-address``,
+    and then each entry of ``config ip6-extra-addr``, which is named by
+    the address (``edit 2001:db8::1/64``)."""
+    stated = [(_ipv6_setting(edit, "ip6-address") or [""])[0]]
+    for table in edit.sub_blocks:
+        if table.config_path != "ipv6":
+            continue
+        for extra in table.sub_blocks:
+            if extra.config_path == "ip6-extra-addr":
+                stated.extend(entry.edit_id for entry in extra.edits)
+    found = (_ipv6_address(text) for text in ticked(stated))
+    return [address for address in found if address is not None]
+
+
 def _apply_system_interface(  # noqa: C901
     block: _ConfigBlock, intent: CanonicalIntent,
 ) -> None:
@@ -756,69 +818,21 @@ def _apply_system_interface(  # noqa: C901
                         is_secondary=True,
                     ))
 
-        # IPv6 dynamic-address mode: ``set ip6-mode {static|dhcp|
-        # delegated|pppoe}`` on FortiOS.  The ``dhcp`` value populates
-        # the canonical ``dhcp_client_v6`` field.  Other modes
-        # (``delegated`` is RFC 3633 prefix delegation, ``pppoe`` is
-        # the LAC client) don't have a clean cross-vendor mapping and
-        # are intentionally not surfaced here.  ``static`` is the
-        # FortiOS default and means "no DHCPv6"; we don't populate
-        # the field.
-        # FortiOS 6.x puts ``set ip6-mode`` directly on the interface edit;
-        # 7.x nests it under a ``config ipv6`` sub-block (same as
-        # ``ip6-address`` below).  Read the direct form first, then the nested
-        # block — without the nested fallback a 7.x DHCPv6 client was silently
-        # dropped even though ``dhcp-client-v6`` is declared supported
-        # (HEAD-review L1-7, the un-hardened sibling of the #345 ip6-address
-        # nested harvest).
-        ip6_mode_tokens = edit.settings.get("ip6-mode")
-        if not (ip6_mode_tokens and ip6_mode_tokens[0]):
-            for sub in edit.sub_blocks:
-                if sub.config_path == "ipv6":
-                    ip6_mode_tokens = sub.settings.get("ip6-mode")
-                    break
-        if ip6_mode_tokens and ip6_mode_tokens[0]:
-            mode_value = ip6_mode_tokens[0].lower().strip('"')
-            if mode_value == "dhcp":
-                iface.dhcp_client_v6 = "dhcp6"
+        # How the interface gets an IPv6 address: ``set ip6-mode {static |
+        # dhcp | delegated | pppoe}``, with ``static`` the default, and
+        # beside it ``set autoconf enable``, an address made from a
+        # router's advertisements (``disable`` is the default).  A DHCPv6
+        # client is one whatever ``autoconf`` says.  ``delegated`` (a
+        # prefix another interface was given, RFC 3633) and ``pppoe`` have
+        # no form in the tree and are left out.
+        ip6_mode = (_ipv6_setting(edit, "ip6-mode") or [""])[0].lower()
+        autoconf = (_ipv6_setting(edit, "autoconf") or [""])[0].lower()
+        if ip6_mode == "dhcp":
+            iface.dhcp_client_v6 = "dhcp6"
+        elif autoconf == "enable":
+            iface.dhcp_client_v6 = "slaac"
 
-        # GAP-EVPN-3: ``set ip6-address <addr>/<prefix>`` (CIDR form,
-        # FortiOS native).  ``set ip6-address ::/0`` is "no IPv6
-        # address" — drop the all-zero placeholder rather than emit
-        # a canonical record for it.
-        #
-        # FortiOS 6.x puts ``set ip6-address`` directly on the interface
-        # edit; FortiOS 7.x nests it under a ``config ipv6`` sub-block
-        # (``edit port1 / config ipv6 / set ip6-address .../64 / end``).
-        # Read the direct form first, then the nested block if the direct
-        # form was absent — a real config carries the address in exactly
-        # one place, so this never double-appends (promotion #2: the path
-        # is declared supported, so a dropped nested address was a
-        # fail-open silent loss).  Nested ``ip6-mode`` gets the identical
-        # direct-then-nested treatment above (HEAD-review L1-7).
-        ip6_tokens = edit.settings.get("ip6-address")
-        if not (ip6_tokens and ip6_tokens[0]):
-            for sub in edit.sub_blocks:
-                if sub.config_path == "ipv6":
-                    ip6_tokens = sub.settings.get("ip6-address")
-                    break
-        if ip6_tokens and ip6_tokens[0]:
-            v6_token = ip6_tokens[0]
-            if "/" in v6_token:
-                ip_part, prefix_str = v6_token.split("/", 1)
-                # Filter the FortiOS placeholder ``::/0`` (semantic
-                # "no v6 address" — every interface in the corpus
-                # carries this default and treating it as a real
-                # address would flood the canonical tree).
-                if ip_part not in ("::", "0::"):
-                    try:
-                        iface.ipv6_addresses.append(CanonicalIPv6Address(
-                            ip=ip_part,
-                            prefix_length=int(prefix_str),
-                            scope="global",
-                        ))
-                    except ValueError:
-                        pass
+        iface.ipv6_addresses.extend(_ipv6_addresses(edit))
 
         iface_type = edit.settings.get("type")
         vlanid = edit.settings.get("vlanid")

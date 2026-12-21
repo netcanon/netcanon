@@ -188,9 +188,9 @@ per_field_expectation:
       with a row -- 6 records go to 1.  Up to 0.8.1 the six were written
       as VLAN interfaces of their outer tag alone, which take that VLAN's
       single-tagged frames, and after that left out), description (good with truncation to 25 chars per
-      FortiOS alias cap), enabled (good), ipv4_addresses (good for
-      primary, lossy for secondaries — FortiGate render emits only
-      the first), ipv6_addresses (lossy on link-local scope),
+      FortiOS alias cap), enabled (good), ipv4_addresses and
+      ipv6_addresses (good — each address past the first is an entry of
+      ``config secondaryip`` or ``config ip6-extra-addr``),
       switchport_mode / access_vlan / trunk_allowed_vlans /
       trunk_native_vlan / voice_vlan (unsupported — see switchport
       below), lag_member_of (good), dhcp_client (lossy — FortiGate

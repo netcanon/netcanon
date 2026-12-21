@@ -211,14 +211,8 @@ per_field_expectation:
       Preserved on 86 of 86 records; IPv6 is populated on 3 records, all on
       `kitchen_sink.conf`, and every address + prefix-length survives.  Both
       matrices declare `/interfaces/interface/ipv6/address/ip` and
-      `.../prefix-length` supported.
-      Two source-side caveats stated for completeness, neither of which this
-      pair can exercise: fortigate_cli declares
-      `/interfaces/interface/ipv6/address/scope` LOSSY (its parser hardcodes
-      scope=global and never re-infers link-local from `fe80::/10`) and
-      `/interfaces/interface/ipv6/address/secondary-ip` unsupported.  Both
-      bite before the canonical tree reaches VyOS, so neither is recorded as
-      a loss of this pair.
+      `.../prefix-length` supported.  An address past an interface's first
+      (`config ip6-extra-addr`) is one more `address` line on VyOS.
     references: [fgt-vyos-surface]
 
   "interfaces[].ipv4_addresses":
@@ -363,10 +357,9 @@ per_field_expectation:
       CHILD-INTERFACE, not on the VLAN record — `VL_100` carries
       `192.168.100.1/24` as an interface — and that addressing survives
       under `interfaces[].ipv4_addresses`, which is `good`.
-      fortigate_cli does declare `/vlans/vlan/ipv4/address/secondary-ip`
-      unsupported (FortiOS models one IP per interface) and vyos declares
-      the same path unsupported plus "render never emits VLAN-record L3",
-      but no committed cell reaches either path.  The record-level
+      vyos declares `/vlans/vlan/ipv4/address/secondary-ip`
+      unsupported ("render never emits VLAN-record L3"), but no committed
+      cell reaches that path.  The record-level
       disappearance is claimed once, under `vlans[].id`.
     references: [fgt-vyos-surface]
 

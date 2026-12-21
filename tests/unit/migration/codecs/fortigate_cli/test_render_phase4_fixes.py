@@ -386,8 +386,7 @@ class TestIssue6VlanChildEmit:
         c = children[0]
         assert c["name"] == "vlan50"
         assert c["vlanid"] == 50
-        assert c["ip"] == "10.50.0.1"
-        assert c["mask"] == "255.255.255.0"
+        assert c["addresses"] == svi_iface.ipv4_addresses
         # Parent fallback to first non-VLAN interface.
         assert c["parent"] == "port1"
 

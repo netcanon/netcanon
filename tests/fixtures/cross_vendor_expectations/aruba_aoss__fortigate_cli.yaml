@@ -209,10 +209,8 @@ per_field_expectation:
       characters; Aruba ``name "..."`` with a longer string
       truncates), enabled (good), ipv4_addresses (good for
       primary; AOS-S typically carries only one address per
-      routed interface), ipv6_addresses (lossy on link-local
-      scope — FortiOS source has no explicit ``link-local``
-      keyword form for ``set ip6-address``, only the global
-      address slot), switchport_mode / access_vlan /
+      routed interface), ipv6_addresses (good — a link-local one is
+      told by its prefix, ``fe80::/10``), switchport_mode / access_vlan /
       trunk_allowed_vlans / trunk_native_vlan (unsupported — see
       switchport reference; FortiGate is L3-only beyond the
       hardware-switch sub-feature), voice_vlan (unsupported —

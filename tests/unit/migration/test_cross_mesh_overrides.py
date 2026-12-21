@@ -989,7 +989,7 @@ def test_ipv6_address_survives_cross_mesh_render(target_name: str):
     # the rendered output.  Exact framing varies per vendor:
     # Arista/Cisco/Aruba: ``ipv6 address 2001:db8::1/64``
     # Junos: ``family inet6 address 2001:db8::1/64``
-    # FortiGate: ``set ip6-address 2001:db8::1/64``
+    # FortiGate: ``set ip6-address 2001:db8::1/64`` in ``config ipv6``
     # MikroTik: ``add address=2001:db8::1/64 interface=...``
     # OPNsense: ``<ipaddrv6>2001:db8::1</ipaddrv6>``
     assert "2001:db8::1" in rendered, (
@@ -1053,7 +1053,9 @@ def test_ipv6_address_survives_round_trip(
         "fortigate_cli": (
             "config system interface\n"
             '    edit "port1"\n'
-            "        set ip6-address 2001:db8::1/64\n"
+            "        config ipv6\n"
+            "            set ip6-address 2001:db8::1/64\n"
+            "        end\n"
             "    next\n"
             "end\n"
         ),

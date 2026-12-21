@@ -11,9 +11,10 @@ surface (consumed by codec.py's ``render()`` method):
 The render emits blocks in the same order operator workflows expect
 from a FortiOS export: ``system global`` → ``system dns`` →
 ``system ntp`` → ``system interface`` (including nested
-``config vrrp / edit N / set vrip / set priority / set preempt /
-set adv-interval / set authentication / set status / next / end``
-for **VRRP groups** on the interface) → ``system snmp`` →
+``config ipv6`` for an interface's IPv6 settings and ``config vrrp /
+edit N / set vrip / set priority / set preempt / set adv-interval /
+set authentication / set status / next / end`` for **VRRP groups** on
+the interface) → ``system snmp`` →
 ``system admin`` → ``user radius`` → ``system dhcp server`` →
 ``router static``.  Ordering is stable for diff-friendliness.  A
 route of a VRF is a ``# review:`` line in ``router static``: the
@@ -93,6 +94,7 @@ from ..._vlan_labels import vlan_labels
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
+    CanonicalIPv4Address,
     CanonicalLAG,
     CanonicalLocalUser,
 )
@@ -100,6 +102,7 @@ from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     TRAP_ONLY_RECORD,
     V3_NO_ACCESS,
+    _is_link_local_v6,
     client_beside_an_address,
     inform_host_not_written,
     no_trap_community,
@@ -304,17 +307,93 @@ def _snmp_host_entries(
     return entries
 
 
-def _svi_ip_mask(addr: Any) -> tuple[str, str]:
-    """Return ``(ip, dotted-mask)`` for an SVI IPv4 address.
+def _more_ipv4_lines(more: list[CanonicalIPv4Address]) -> list[str]:
+    """The lines of an interface's edit for its IPv4 addresses past the
+    first: ``config secondaryip``, which ``set secondary-IP enable`` turns
+    on.  Empty where there are none."""
+    if not more:
+        return []
+    lines = [
+        "        set secondary-IP enable",
+        "        config secondaryip",
+    ]
+    for number, address in enumerate(more, start=1):
+        mask = _prefix_to_mask(address.prefix_length)
+        lines += [
+            f"            edit {number}",
+            f"                set ip {address.ip} {mask}",
+            "            next",
+        ]
+    lines.append("        end")
+    return lines
 
-    Consolidates the three near-identical addr -> ip -> mask SVI sites
-    and — unlike the prior inline ``try/except Exception: mask = ""``
-    idiom — lets a :class:`RenderError` from an out-of-range prefix
-    PROPAGATE rather than silently emitting an empty netmask (run3
-    ``fortigate-render-swallowed-rendererror``).  Valid prefixes (every
-    real config) are unaffected.
+
+def _ipv6_lines(iface: CanonicalInterface) -> list[str]:
+    """The lines of an interface's edit for IPv6: its ``config ipv6``
+    table, and a comment line for what the table does not take.
+
+    FortiOS states an interface's IPv6 in that table (Fortinet, "IPv6
+    quick start"; the CLI reference, ``config system interface``).  Up to
+    0.8.1 the address and the mode were written in the edit itself, which
+    holds no such setting.
+
+    ``ip6-address`` is one address and each other is an entry of ``config
+    ip6-extra-addr``, which takes one only where there is an
+    ``ip6-address`` and the mode is ``static`` (Fortinet, "How to
+    configure a secondary IPv6 address on an interface").  So the first
+    is an address that is not link-local, where there is one; a DHCPv6
+    client beside such an address is said and not written, as the IPv4
+    client is; and a link-local address beside a DHCPv6 client is said:
+    the FortiGate makes one of its own.  ``set secondary-IP enable``
+    turns the further addresses of both families on, and is written here
+    where no further IPv4 address wrote it.
     """
-    return addr.ip, _prefix_to_mask(addr.prefix_length)
+    where = f"interface {iface.name}"
+    addresses = list(dict.fromkeys(
+        f"{a.ip}/{a.prefix_length}" for a in iface.ipv6_addresses if a.ip
+    ))
+    link_local = [text for text in addresses if _is_link_local_v6(text)]
+    routed = [text for text in addresses if not _is_link_local_v6(text)]
+    said: list[str] = []
+    table: list[str] = []
+    client = iface.dhcp_client_v6
+    if client == "dhcp6" and not routed:
+        table.append("set ip6-mode dhcp")
+        if link_local:
+            said.append(review(
+                f"the link-local address {', '.join(link_local)} is not "
+                f"written beside `set ip6-mode dhcp`, which takes no "
+                f"address of the config; the FortiGate makes a link-local "
+                f"address of its own",
+                where,
+            ))
+        link_local = []
+    elif client == "dhcp6":
+        said.append(review(
+            client_beside_an_address("set ip6-mode dhcp"), where,
+        ))
+    elif client == "slaac":
+        table.append("set autoconf enable")
+    elif client:
+        said.append(review(
+            f"dhcp_client_v6={client} has no FortiOS equivalent", where,
+        ))
+    first, *more = [*routed, *link_local] or [""]
+    if first:
+        table.append(f"set ip6-address {first}")
+    if more:
+        table.append("config ip6-extra-addr")
+        for text in more:
+            table += [f"    edit {text}", "    next"]
+        table.append("end")
+    lines = [f"        # review: {text}" for text in said]
+    if more and sum(1 for a in iface.ipv4_addresses if a.ip) < 2:
+        lines.append("        set secondary-IP enable")
+    if table:
+        lines.append("        config ipv6")
+        lines += [f"            {line}" for line in table]
+        lines.append("        end")
+    return lines
 
 
 def _has_private_ipv4(iface: CanonicalInterface) -> bool:
@@ -667,7 +746,8 @@ def _build_vlan_children(
     For every canonical VLAN, synthesise a FortiOS-style child
     entry that the renderer emits inside ``config system interface``
     as ``edit "vlan<id>" / set type vlan / set vlanid <id> / set
-    interface "<parent>" / set ip <addr> <mask>``.
+    interface "<parent>" / set ip <addr> <mask>``, with each further
+    address in ``config secondaryip``.
 
     Resolution rules:
 
@@ -708,7 +788,7 @@ def _build_vlan_children(
     that has asked them; left out, each is asked here.
 
     Returns a list of dicts with keys ``name``, ``vlanid``,
-    ``parent``, ``ip``, ``mask`` -- empty list when *tree.vlans* is
+    ``parent``, ``addresses`` -- empty list when *tree.vlans* is
     empty.  Caller filters out names that already appear in
     *deduped_ifaces* (intra-vendor round-trip pre-emits them).
     """
@@ -752,32 +832,30 @@ def _build_vlan_children(
 
     children = []
     for vlan in tree.vlans:
-        ip = ""
-        mask = ""
-        if vlan.ipv4_addresses:
-            ip, mask = _svi_ip_mask(vlan.ipv4_addresses[0])
-        else:
+        # An address with a virtual gateway alone has no ``ip``, and is
+        # no address FortiOS can be told.
+        addresses = [a for a in vlan.ipv4_addresses if a.ip]
+        if not vlan.ipv4_addresses:
             # Step 2a: Cisco/FortiGate-native exact-name lookup
             # (kept as fast-path for clarity even though the vlan-id
             # walk below would also catch these).
             for cand_name in (f"Vlan{vlan.id}", f"vlan{vlan.id}"):
                 cand = iface_by_name.get(cand_name)
                 if cand and cand.ipv4_addresses:
-                    ip, mask = _svi_ip_mask(cand.ipv4_addresses[0])
+                    addresses = [a for a in cand.ipv4_addresses if a.ip]
                     break
             # Step 2b: walk by resolved vlan_id for foreign SVI
             # iface shapes (OPNsense ``vlan0.<id>`` etc.).
-            if not ip:
+            if not addresses:
                 cand = iface_by_vlan_id.get(vlan.id)
                 if cand and cand.ipv4_addresses:
-                    ip, mask = _svi_ip_mask(cand.ipv4_addresses[0])
+                    addresses = [a for a in cand.ipv4_addresses if a.ip]
 
         children.append({
             "name": f"vlan{vlan.id}",
             "vlanid": vlan.id,
             "parent": carriers.get(vlan.id, parent_name),
-            "ip": ip,
-            "mask": mask,
+            "addresses": addresses,
         })
     return children
 
@@ -866,6 +944,7 @@ def _iface_is_empty_stub(iface: CanonicalInterface) -> bool:
         or iface.lag_member_of
         or iface.vrf
         or iface.dhcp_client
+        or iface.dhcp_client_v6
         or (not iface.enabled)        # explicit shutdown is meaningful
     )
 
@@ -1375,21 +1454,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         client_beside_an_address("set mode dhcp"),
                         f"interface {iface.name}",
                     ))
-                # Additional interface IPs → FortiOS ``config secondaryip``
-                # table (whole-subnet reachability that used to vanish —
-                # promotion #3).
-                secondaries = real_addrs[1:]
-                if secondaries:
-                    out.append("        set secondary-IP enable")
-                    out.append("        config secondaryip")
-                    for i, sec in enumerate(secondaries, start=1):
-                        sec_mask = _prefix_to_mask(sec.prefix_length)
-                        out.append(f"            edit {i}")
-                        out.append(
-                            f"                set ip {sec.ip} {sec_mask}"
-                        )
-                        out.append("            next")
-                    out.append("        end")
+                out += _more_ipv4_lines(real_addrs[1:])
             elif iface.dhcp_client:
                 # Finding 20 (``user_smoke_findings.md``): foreign
                 # DHCP-client interfaces (OPNsense ``<ipaddr>dhcp
@@ -1407,29 +1472,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 # explicit ``set ip`` as the dominant source so this
                 # is the safe-deploy choice.
                 out.append("        set mode dhcp")
-            # GAP-EVPN-3: IPv6 addresses.  FortiOS uses CIDR
-            # natively (``set ip6-address <addr>/<prefix>``); only
-            # one v6 address per interface fits the FortiOS schema.
-            if iface.ipv6_addresses:
-                v6 = iface.ipv6_addresses[0]
-                out.append(
-                    f"        set ip6-address {v6.ip}/{v6.prefix_length}"
-                )
-            # IPv6 dynamic-address mode.  FortiOS accepts ``set
-            # ip6-mode {static|dhcp|delegated|pppoe}``; only the
-            # ``dhcp`` form maps cleanly from the canonical
-            # ``dhcp_client_v6 == "dhcp6"`` value.  SLAAC has no
-            # explicit FortiOS keyword (the autoconfig is the
-            # kernel default when no static address is present);
-            # other values drop to a comment.
-            if iface.dhcp_client_v6 == "dhcp6":
-                out.append("        set ip6-mode dhcp")
-            elif iface.dhcp_client_v6 not in ("", "dhcp6", "slaac"):
-                out.append("        ! review: " + review(
-                    f"dhcp_client_v6={iface.dhcp_client_v6} has no FortiOS "
-                    f"equivalent",
-                    f"interface {iface.name}",
-                ))
             # One MTU here: the IP MTU where the tree states no
             # payload.
             mtu = one_mtu_written(iface)
@@ -1443,6 +1485,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out.append("        set status up")
             else:
                 out.append("        set status down")
+            # After the settings of the edit, as an export prints it.
+            out += _ipv6_lines(iface)
             # VRRP groups (Wave B) — nested ``config vrrp / edit N ...
             # next / end`` block lives INSIDE the interface edit, after
             # the per-iface settings and BEFORE the closing ``next``.
@@ -1554,9 +1598,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 )
             else:
                 out.append(_no_parent_line(child["vlanid"], child["name"]))
-            if child.get("ip") and child.get("mask"):
-                out.append(f'        set ip {child["ip"]} {child["mask"]}')
+            if child["addresses"]:
+                first, *more = child["addresses"]
+                mask = _prefix_to_mask(first.prefix_length)
+                out.append(f"        set ip {first.ip} {mask}")
                 out.append("        set mode static")
+                out += _more_ipv4_lines(more)
             out.append("    next")
         out.append("end")
 
