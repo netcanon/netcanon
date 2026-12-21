@@ -1231,6 +1231,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Three lines stand where their platform takes them.**  Each was
+  written in a form, or in a place, the platform does not have, and
+  each codec's own parser read it back, so that no round trip showed
+  it.  A VLAN interface or a sub-interface on AOS-CX was given an `mtu`
+  line, which HPE's command reference has for a port alone: its size is
+  written as `ip mtu` now, and nowhere else (HPE: "only allowed when
+  routing is enabled on the interface").  A VLAN interface with no IPv4
+  address had the `mtu` line and no `ip mtu`, so it would have kept an
+  IP MTU of 1500 and dropped the jumbo packets the source sent.  A Junos
+  IRB unit made for a VLAN's own address was given a `vlan-id`, a
+  statement Juniper's pages on IRB interfaces do not have; the VLAN's
+  `l3-interface` binds the two and was there already.  And a FortiGate's
+  own SNMPv3 key was written back as `"ENC <blob>"`, one quoted value,
+  where the device prints and takes two words.  ⚠️ Translate again a
+  config onto AOS-CX whose VLAN interfaces or sub-interfaces state an
+  MTU, and one between two FortiGates that has SNMPv3 users.
 - **An OS10 VRRP group is read to its end, and its interval is
   carried.**  The first line of a `vrrp-group` the parser did not know
   ended the group, and what stood after it was read by nobody: a group

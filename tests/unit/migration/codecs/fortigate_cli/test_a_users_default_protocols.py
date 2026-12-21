@@ -129,9 +129,7 @@ def test_fortios_writes_the_users_level_and_protocols() -> None:
     assert "set security-level auth-priv" in out
     assert "set auth-proto sha" in out
     assert "set priv-proto aes" in out
-    assert "set auth-pwd ENC fakeEncodedAuth==" in out or (
-        'set auth-pwd "ENC fakeEncodedAuth=="' in out
-    )
+    assert "set auth-pwd ENC fakeEncodedAuth==" in out
 
 
 def test_the_users_hosts_are_written_at_its_level() -> None:

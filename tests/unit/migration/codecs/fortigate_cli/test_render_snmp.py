@@ -115,9 +115,9 @@ def test_fortigate_renders_snmp_v3_user_auth_priv() -> None:
     assert '    edit "monitor"' in out
     assert "        set security-level auth-priv" in out
     assert "        set auth-proto sha256" in out
-    assert '        set auth-pwd "ENC opaque-auth-blob"' in out
+    assert "        set auth-pwd ENC opaque-auth-blob" in out
     assert "        set priv-proto aes256" in out
-    assert '        set priv-pwd "ENC opaque-priv-blob"' in out
+    assert "        set priv-pwd ENC opaque-priv-blob" in out
 
 
 def test_fortigate_renders_snmp_v3_user_no_priv() -> None:

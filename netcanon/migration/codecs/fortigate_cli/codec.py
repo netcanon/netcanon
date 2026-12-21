@@ -489,7 +489,7 @@ class FortiGateCLICodec(CodecBase):
             LossyPath(
                 path="/snmp/v3-user/auth-passphrase",
                 reason=(
-                    "`set auth-pwd \"ENC <v>\"` claims the value is encrypted "
+                    "`set auth-pwd ENC <v>` claims the value is encrypted "
                     "under this FortiGate's key, true only of a value this "
                     "device produced, so a key belonging to another agent is "
                     "REFUSED on render (review comment, no `edit` block) "

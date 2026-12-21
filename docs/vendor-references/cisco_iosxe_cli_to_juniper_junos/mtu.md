@@ -245,6 +245,16 @@ that the config does not state (`IP_MTU_THAT_IS_NOT_STATED` in
   interface. This value should be less than or equal to the overall MTU
   for the interface." ... "Specifies the IP MTU in bytes. Range: 68 to
   9198. Default: 1500."
+- **H7** -- HPE Aruba Networking, *AOS-CX 10.18 command reference*, `ip
+  mtu`:
+  <https://arubanetworking.hpe.com/techdocs/AOS-CX/10.18.xxxx/HTML/CLI_4100/interface-commands/ip-mtu.html>.
+  Read in a search result, 2026-12-21, with the pages of the 10.15 and
+  10.16 *Fundamentals* guides: the command is taken in the context of a
+  port, a sub-interface and a VLAN interface, and is "only allowed when
+  routing is enabled on the interface".  The page of `mtu` (H1) gives
+  the context of a port alone, 46 to 9198 bytes.  What an `interface
+  lag N` takes, and whether a loopback takes either, is not
+  established.
 - **J1** (above): "Increasing the protocol MTU size requires the media
   MTU to be equal to or greater than the protocol MTU and encapsulation
   overhead."  **J2** (above): "Default: INET, INET6, and ISO families:
@@ -281,6 +291,9 @@ that the config does not state (`IP_MTU_THAT_IS_NOT_STATED` in
 - AOS-CX writes `ip mtu` wherever the IP MTU it would otherwise have,
   1500, is not what the tree says -- for an interface whose tree says
   "the payload" under a payload above 1500, `ip mtu` with the payload.
+  A VLAN interface and a sub-interface have no `mtu` line (H7): their
+  payload is written as `ip mtu`, with an IPv4 address or without one,
+  and reads back as the IP MTU.
 - The IPv6 MTU is a field of its own (below).
 - AOS-S, whose IP MTU is the switch's, and the IOS-XE NETCONF codec,
   which carries no IP MTU between OpenConfig and the tree, declare the

@@ -31,6 +31,10 @@ and the symmetric-IRB L3 VNI of a VRF.
   sends jumbo IP packets on is written `ip mtu` here.  ⚠️ Up to 0.7.7
   `ip mtu` was not read: a VLAN interface's `ip mtu 9198` was an IP
   MTU of 1500 on every target.  See the [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md).
+  A VLAN interface and a sub-interface are written `ip mtu` alone:
+  HPE's command reference has `mtu` for a port.  ⚠️ Up to 0.8.1 both
+  were given an `mtu` line too, and one with no IPv4 address had that
+  line only.
   A VLAN interface (`interface vlan N`) and a loopback are up unless
   they say `shutdown`; a port, a LAG, a sub-interface of either,
   `interface mgmt` and `interface vxlan` are down unless they say

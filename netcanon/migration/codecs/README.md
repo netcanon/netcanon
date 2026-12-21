@@ -1478,7 +1478,9 @@ the policy locally:
   are **`ip_mtu_read(codec, stated, payload, ipv4=)`**, for a
   parser (`None` where the stated IP MTU is the payload, the
   default where none is stated under a larger payload), and
-  **`ip_mtu_written(codec, iface)`**, for a renderer.  A platform
+  **`ip_mtu_written(codec, iface)`**, for a renderer (with
+  `stands_for_the_payload=True` for an interface on which the IP MTU
+  is the one MTU the target takes).  A platform
   with one MTU writes **`one_mtu_written(iface)`**: the IP MTU
   where the tree states no payload, and the IPv6 MTU where it
   states neither.  A parser reads an IPv6 MTU of its own through

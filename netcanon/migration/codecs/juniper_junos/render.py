@@ -909,9 +909,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 unit, vlan.ipv4_addresses, [], tree.anycast_gateway_mac,
                 vlan.id, in_a_vni,
             ))
-            out.append(
-                f"set interfaces irb unit {vlan.id} vlan-id {vlan.id}"
-            )
+            # The VLAN is the unit's by its ``l3-interface`` line.  No
+            # ``vlan-id`` on the unit: Juniper's pages on IRB interfaces
+            # state none, and no configuration of the platform read here
+            # has one.
             out.append(
                 f"set vlans {_quote_if_needed(vlan_key)} l3-interface "
                 f"irb.{vlan.id}"

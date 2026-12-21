@@ -993,10 +993,15 @@ def _render_interface(
         block.append("    shutdown")
     if iface.description:
         block.append(f"    description {iface.description}")
-    if iface.mtu is not None:
+    kind = _port_names.classify_port_name(iface.name).kind
+    # ``mtu`` is a port's: the Ethernet payload its frames carry.  HPE's
+    # command reference gives it in the context of a port alone, and
+    # ``ip mtu`` for a VLAN interface and a sub-interface too, so those
+    # two state the size of their packets there and nowhere else.
+    ip_mtu_alone = kind == "svi" or _port_names.is_a_sub_interface(iface.name)
+    if iface.mtu is not None and not ip_mtu_alone:
         block.append(f"    mtu {iface.mtu}")
 
-    kind = _port_names.classify_port_name(iface.name).kind
     # A name the classifier cannot read (``unknown``) is a port all the
     # same when the tree says it switches: a name left under its source
     # spelling, or one the operator chose in the port map.  Left out
@@ -1089,7 +1094,9 @@ def _render_interface(
         # The IP MTU is a setting of its own on AOS-CX, 1500 unless
         # a line says otherwise, so a raised ``mtu`` is written with
         # an ``ip mtu`` for the packets it is raised for.
-        ip_mtu = ip_mtu_written("aruba_aoscx", iface)
+        ip_mtu = ip_mtu_written(
+            "aruba_aoscx", iface, stands_for_the_payload=ip_mtu_alone,
+        )
         if ip_mtu is not None:
             block.append(f"    ip mtu {ip_mtu}")
         if iface.name in carriers and (iface.ipv4_addresses or iface.ipv6_addresses):

@@ -266,6 +266,34 @@ def _esc(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def _usm_key(value: str, source_vendor: str, stated: str) -> str:
+    """The words after ``set auth-pwd`` or ``set priv-pwd`` for the key
+    *value* of an SNMPv3 user this renderer writes.
+
+    A FortiGate prints its own encrypted key as two words, ``ENC`` and
+    the blob, as it prints every secret, and that is what it takes
+    back.  Between quotes the two would be one value, a passphrase that
+    begins with ``ENC``, which no manager of the user has.  A passphrase
+    as it was typed is one quoted value, for FortiOS to encrypt.
+
+    Args:
+        value: The user's ``auth_passphrase`` or ``priv_passphrase``.
+        source_vendor: ``CanonicalIntent.source_vendor``.
+        stated: The user's ``auth_kind`` or ``priv_kind``.
+
+    Returns:
+        ``ENC <blob>``, or the passphrase between quotes.
+    """
+    key = value
+    if not value.startswith("ENC "):
+        if classify_usm_key(value, source_vendor, stated) == PLAINTEXT:
+            return _quoted(value)
+        key = f"ENC {value}"
+    # A blob is one word.  What is not one stays between quotes, where
+    # it can add no word to the line.
+    return key if re.fullmatch(r"ENC [^\s\"'\\]+", key) else _quoted(key)
+
+
 def _quoted(value: str) -> str:
     """*value* between FortiOS's quotes."""
     return f'"{_esc(value)}"'
@@ -1635,7 +1663,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if tree.snmp.v3_users:
             out.append("config system snmp user")
             for u in tree.snmp.v3_users:
-                # ⚠️ `set auth-pwd "ENC <v>"` CLAIMS the value is encrypted
+                # ⚠️ `set auth-pwd ENC <v>` CLAIMS the value is encrypted
                 # under THIS FortiGate's key -- true only of a value this
                 # device produced.  The render added that prefix to whatever it
                 # was handed, so another agent's key was installed as if
@@ -1718,38 +1746,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     fg_auth = _SNMPV3_AUTH[u.auth_protocol.lower()]
                     out.append(f"        set auth-proto {fg_auth}")
                     if u.auth_passphrase:
-                        # Preserve operator-supplied hash verbatim.
-                        # Source-joined ``ENC <hash>`` round-trips as-is;
-                        # cross-vendor hashes get an ENC prefix.
-                        # Only claim FortiOS encryption when the value
-                        # really is this device's blob; a portable passphrase
-                        # goes in bare for FortiOS to encrypt on save.
-                        val = u.auth_passphrase
-                        if val.startswith("ENC ") or classify_usm_key(
-                            val, tree.source_vendor, u.auth_kind,
-                        ) == PLAINTEXT:
-                            out.append(
-                                f'        set auth-pwd "{_esc(val)}"'
-                            )
-                        else:
-                            out.append(
-                                f'        set auth-pwd "ENC {_esc(val)}"'
-                            )
+                        key = _usm_key(
+                            u.auth_passphrase, tree.source_vendor, u.auth_kind,
+                        )
+                        out.append(f"        set auth-pwd {key}")
                 if u.priv_protocol:
                     fg_priv = _SNMPV3_PRIV[fit.protocol]
                     out.append(f"        set priv-proto {fg_priv}")
                     if u.priv_passphrase:
-                        val = u.priv_passphrase
-                        if val.startswith("ENC ") or classify_usm_key(
-                            val, tree.source_vendor, u.priv_kind,
-                        ) == PLAINTEXT:
-                            out.append(
-                                f'        set priv-pwd "{_esc(val)}"'
-                            )
-                        else:
-                            out.append(
-                                f'        set priv-pwd "ENC {_esc(val)}"'
-                            )
+                        key = _usm_key(
+                            u.priv_passphrase, tree.source_vendor, u.priv_kind,
+                        )
+                        out.append(f"        set priv-pwd {key}")
                 # The hosts the user sends notifications to, at its own
                 # level (:func:`.snmp_notify.notify_line`).
                 line, said = notify_line(

@@ -1282,7 +1282,9 @@ def ip_mtu_read(
     return default
 
 
-def ip_mtu_written(codec: str, iface: CanonicalInterface) -> int | None:
+def ip_mtu_written(
+    codec: str, iface: CanonicalInterface, *, stands_for_the_payload: bool = False,
+) -> int | None:
     """The IP MTU *codec*'s renderer writes for *iface*, or ``None``
     for no line: the inverse of :func:`ip_mtu_read`.  On a platform
     whose unstated IP MTU is a fixed default, an interface that
@@ -1292,6 +1294,11 @@ def ip_mtu_written(codec: str, iface: CanonicalInterface) -> int | None:
     Args:
         codec: The registry name of the codec whose config is written.
         iface: The interface.
+        stands_for_the_payload: Whether the IP MTU is the one MTU the
+            target takes on such an interface (an AOS-CX VLAN
+            interface).  The payload is then written as the IP MTU of
+            an interface with no IPv4 address too, as it is in no other
+            line.
 
     Returns:
         The number the target's IP-MTU line states, or ``None``.
@@ -1300,7 +1307,7 @@ def ip_mtu_written(codec: str, iface: CanonicalInterface) -> int | None:
     if default is None:
         return iface.ip_mtu
     wanted = iface.ip_mtu
-    if wanted is None and carries_ipv4(iface):
+    if wanted is None and (stands_for_the_payload or carries_ipv4(iface)):
         wanted = iface.mtu
     return None if wanted is None or wanted == default else wanted
 
