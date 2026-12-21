@@ -2431,6 +2431,11 @@ that have shipped:
   Renovate on the forge (`renovate.json`), with the cooldown
   Dependabot had.  See [`SECURITY.md`](SECURITY.md) §
   "Supply-Chain Integrity".
+- **v0.8.2 — an account keeps the limits the source gives it** — an
+  account below an administrator on the source is not written as one on
+  the target.  A release of that fix alone, on 0.8.1's code.  See
+  [`SECURITY.md`](SECURITY.md) § "Accounts translated by 0.8.1 or
+  earlier".
 
 What's queued:
 - Opportunistic grammar-diversity fixtures (FortiGate multi-VDOM,

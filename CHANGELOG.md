@@ -26,36 +26,13 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
-### Changed
+## [0.8.2] - 2026-12-21
 
-- **The demo bundle pins product v0.8.1.**  A demo tag's pipeline on
-  GitLab verifies the pinned product image on GitLab's own registry,
-  which holds no release before 0.8.0, so the old pin (v0.7.7) would
-  stop it at its first check.  Nothing is deployed by the pin.
+A release of one fix, on 0.8.1's code: accounts that came out with more
+rights than the source gives them.  Which configs, and how to check a
+device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
 
-- **The README has no GitLab release badge.**  A demo tag makes a
-  GitLab Release of its own, and the badge shows the newest Release,
-  so it would show a demo bundle's tag as the project's release.  The
-  PyPI badge beside it shows the product's version.
-
-- **The Python base image's line stays in a shape the release gate
-  reads.**  When a base-image update reaches the gate, it reads the
-  `PYTHON_IMAGE` line of `.gitlab-ci.yml` and the lines above it, up to
-  `variables:`, and it refuses what it cannot read there.  A comment
-  holding a character outside printable ASCII is enough, and the update
-  then waits.  A test now holds the line and those lines to one shape,
-  so such an edit fails in CI instead.
-
-### Fixed
-
-- **A GitLab demo release uploads its bundle.**  GitLab runs every
-  entry of a job's script in one shell.  The bundle's self-check went
-  into `bundle/` to verify its signature, and the upload that came next
-  started there and looked for `bundle/bundle/demo.env`.  So
-  `demo-v0.1.11` published its two images, signed, but no bundle and no
-  release.  The self-check now runs in a subshell.  A test fails a job
-  whose script changes directory in any entry but its last, outside a
-  subshell begun on that line.
+### Security
 
 - **An account the source limits is no administrator of the target.**
   Every target writes an account at privilege level 15 as its own
@@ -84,7 +61,8 @@ timestamp if your timezone matters for an audit.
   - Cisco IOS-XE (CLI): `autocommand`, `view`, `access-class`,
     `one-time` or `aaa attribute list` on another `username` line of the
     account, and a later line with a lower `privilege`.
-  - FortiOS: `set guest-auth enable`.
+  - FortiOS: `set guest-auth enable`, up to 0.7.7.  0.8.0 and 0.8.1 left
+    such an account out, since no target takes its password.
   - AOS-S: a user of `Level-15` where the config has an `aaa
     authorization group` rule for that group.  What such a rule does
     there is in no page of HPE's that was found; it is read as a limit.
@@ -119,11 +97,43 @@ timestamp if your timezone matters for an audit.
   `unsupported` on FortiOS, VyOS and IOS-XE NETCONF, which leave the
   account out, and `lossy` on the others.  IOS XR, Junos, RouterOS and
   OPNsense wrote it at 1 and called the level `supported`.
+
 - **An OS10 `role netadmin` with no `priv-lvl` is read at 15**, the level
   Dell's User Guide gives it, as `sysadmin` and `secadmin` were.  It was
   read at 1, so an OS10 config came back with `role netadmin priv-lvl 1`.
   Onto another platform it is an account below an administrator, with
   the row that says so, as `secadmin` is.
+
+### Changed
+
+- **The demo bundle pins product v0.8.1.**  A demo tag's pipeline on
+  GitLab verifies the pinned product image on GitLab's own registry,
+  which holds no release before 0.8.0, so the old pin (v0.7.7) would
+  stop it at its first check.  Nothing is deployed by the pin.
+
+- **The README has no GitLab release badge.**  A demo tag makes a
+  GitLab Release of its own, and the badge shows the newest Release,
+  so it would show a demo bundle's tag as the project's release.  The
+  PyPI badge beside it shows the product's version.
+
+- **The Python base image's line stays in a shape the release gate
+  reads.**  When a base-image update reaches the gate, it reads the
+  `PYTHON_IMAGE` line of `.gitlab-ci.yml` and the lines above it, up to
+  `variables:`, and it refuses what it cannot read there.  A comment
+  holding a character outside printable ASCII is enough, and the update
+  then waits.  A test now holds the line and those lines to one shape,
+  so such an edit fails in CI instead.
+
+### Fixed
+
+- **A GitLab demo release uploads its bundle.**  GitLab runs every
+  entry of a job's script in one shell.  The bundle's self-check went
+  into `bundle/` to verify its signature, and the upload that came next
+  started there and looked for `bundle/bundle/demo.env`.  So
+  `demo-v0.1.11` published its two images, signed, but no bundle and no
+  release.  The self-check now runs in a subshell.  A test fails a job
+  whose script changes directory in any entry but its last, outside a
+  subshell begun on that line.
 
 ## [0.8.1] - 2026-11-24
 
