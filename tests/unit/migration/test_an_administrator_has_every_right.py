@@ -178,6 +178,14 @@ LIMITS: dict[str, Limit] = {
         f"hostname s1\nuser {_NAME} group auditors password plaintext {_TYPED}\n",
         "auditors", "administrators",
     ),
+    "junos-a-later-class": Limit(
+        "juniper_junos",
+        "set system host-name r1\n"
+        f"set system login user {_NAME} class super-user\n"
+        f"set system login user {_NAME} class read-only\n"
+        f'set system login user {_NAME} authentication encrypted-password "{_SHA512}"\n',
+        f"set system login user {_NAME} class read-only\n",
+    ),
     "junos-a-class-of-its-own": Limit(
         "juniper_junos",
         "set system host-name r1\n"

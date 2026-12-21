@@ -5196,6 +5196,7 @@ timestamp if your timezone matters for an audit.
     came out as a login user with full access.  A set-form line with a
     quoted wildcard (`allow 'show *'`), as the operator groups have, also
     lost every line after it, and is read now.
+  - Junos: a `class` set after `class super-user`.
 
   Two accounts renamed to one name keep the higher privilege level with
   the role beside it, where the first role stated was kept.
