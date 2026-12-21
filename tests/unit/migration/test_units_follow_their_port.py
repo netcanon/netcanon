@@ -895,13 +895,19 @@ class TestWhatIsAUnit:
     def test_a_reference_to_unit_0_is_the_port(self) -> None:
         """Junos writes ``ge-0/0/2.0`` where it means the interface.
         It has no interface of its own in the tree, and onto another
-        vendor it is the port -- not a sub-interface numbered 0."""
+        vendor it is the port -- not a sub-interface numbered 0.  The
+        group gives a decrement, since EOS tracks an interface by one
+        (``track <object> interface <name> line-protocol``)."""
         junos, eos = get_codec("juniper_junos"), get_codec("arista_eos")
-        tree = junos.parse(_JUNOS_OTHER_UNITS)
+        tracked = "track interface ge-0/0/2.0"
+        assert _JUNOS_OTHER_UNITS.count(tracked) == 1
+        config = _JUNOS_OTHER_UNITS.replace(tracked, f"{tracked} priority-cost 20")
+        tree = junos.parse(config)
         assert "ge-0/0/2.0" not in {iface.name for iface in tree.interfaces}
-        job = run_plan_with_overrides(junos, eos, _JUNOS_OTHER_UNITS, port_rename_map={})
+        job = run_plan_with_overrides(junos, eos, config, port_rename_map={})
         assert job.port_renames["ge-0/0/2.0"] == job.port_renames["ge-0/0/2"] == "Ethernet2"
-        assert "vrrp 1 track Ethernet2" in job.rendered
+        assert "track TRACK1 interface Ethernet2 line-protocol" in job.rendered
+        assert "vrrp 1 tracked-object TRACK1 decrement 20" in job.rendered
         assert "Ethernet2.0" not in job.rendered
 
     def test_between_junos_configs_it_follows(self) -> None:

@@ -1122,8 +1122,10 @@ class TestRowsForStatementsLeftOut:
     #: default of a switch that does not and states a gateway, and the
     #: IOS-XE gateway of a device that routes, its route to the default
     #: beside a gateway of one that does not, and its gateway beside a
-    #: route to the default of a config that does not say; each is
-    #: said with the same word and a reason of its own.
+    #: route to the default of a config that does not say, and an
+    #: OPNsense SNMP service that is not enabled, and one beside the
+    #: service the firewall runs, answer no one; each is said with the
+    #: same word and a reason of its own.
     _WORD = {
         "disabled-subnet": "disabled", "disabled-route": "disabled", "distance-255": "disabled",
         "unpolled": "disabled", "disabled-user": "disabled", "disabled-gateway": "disabled",
@@ -1134,6 +1136,7 @@ class TestRowsForStatementsLeftOut:
         "routing-gateway": "disabled", "gateway-default": "disabled",
         "router-gateway": "disabled", "host-default": "disabled",
         "unstated-gateway": "disabled", "disabled-user-part": "disabled",
+        "snmp-disabled": "disabled", "snmp-replaced": "disabled",
     }
 
     def test_the_kinds(self) -> None:
@@ -1144,7 +1147,8 @@ class TestRowsForStatementsLeftOut:
             "disabled-vrrp", "disabled-vxlan",
             "distance-255", "gateway-default", "host-default", "inactive",
             "incomplete", "preconfigure", "profile-off", "router-gateway",
-            "routing-gateway", "shutdown", "snmp-off", "snmpv3-off",
+            "routing-gateway", "shutdown", "snmp-disabled", "snmp-off",
+            "snmp-replaced", "snmpv3-off",
             "unapplied", "unpolled", "unstated-gateway",
             "untagged", "vrrp-ipv4-off", "vrrp-off",
         ]
