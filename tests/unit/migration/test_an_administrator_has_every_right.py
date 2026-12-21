@@ -67,9 +67,50 @@ class Limit(NamedTuple):
     instead: str = ""
 
 
+def _vyos_set(*lines: str) -> str:
+    return "".join(f"{line}\n" for line in (
+        "set system host-name r1",
+        *lines,
+        f"set system login user {_NAME} authentication encrypted-password '{_SHA512}'",
+    ))
+
+
+def _vyos_braces(*lines: str) -> str:
+    return (
+        "system {\n    host-name r1\n    login {\n"
+        f"        user {_NAME} {{\n"
+        "            authentication {\n"
+        f"                encrypted-password {_SHA512}\n"
+        "            }\n"
+        + "".join(f"            {line}\n" for line in lines)
+        + "        }\n    }\n}\n"
+    )
+
+
 _IOSXE = f"hostname r1\n!\nusername {_NAME} privilege 15 password 0 {_TYPED}\n"
 
 LIMITS: dict[str, Limit] = {
+    # ``level`` of VyOS up to 1.2, and the operators of the rolling release.
+    "vyos-level": Limit(
+        "vyos", _vyos_set(f"set system login user {_NAME} level 'operator'"),
+        "'operator'", "'admin'",
+    ),
+    "vyos-level-braces": Limit(
+        "vyos", _vyos_braces("level operator"), "level operator", "level admin",
+    ),
+    "vyos-operator-group": Limit(
+        "vyos",
+        _vyos_set(
+            "set system login operator-group zqg command-policy allow 'show *'",
+            f"set system login user {_NAME} operator group zqg",
+        ),
+        f"set system login user {_NAME} operator group zqg\n",
+    ),
+    "vyos-operator-group-braces": Limit(
+        "vyos",
+        _vyos_braces("operator {", "    group zqg", "}"),
+        "            operator {\n                group zqg\n            }\n",
+    ),
     # A role below every right, at the level of an administrator.
     "os10-secadmin": Limit(
         "dell_os10",
@@ -399,6 +440,23 @@ class TestWhatIsNoLimit:
     def test_the_account_is_an_administrator(self, codec, config) -> None:
         users = {u.name: u for u in get_codec(codec).parse(config).local_users}
         assert users[_NAME].privilege_level == 15
+
+
+def test_a_quoted_wildcard_of_a_set_form_is_no_comment() -> None:
+    """``allow 'show *'`` is written as two blocks, one of which begins
+    with the asterisk a comment's line begins with; skipped as one, its
+    block was never closed and every line after it was lost."""
+    config = (
+        "set system login operator-group zqg command-policy allow 'show *'\n"
+        "set system login operator-group zqg command-policy allow '/* x'\n"
+        f"set system login user {_NAME} authentication encrypted-password '{_SHA512}'\n"
+        "set system host-name r1\n"
+        "set interfaces ethernet eth0 address '192.0.2.1/24'\n"
+    )
+    tree = get_codec("vyos").parse(config)
+    assert [u.name for u in tree.local_users] == [_NAME]
+    assert tree.hostname == "r1"
+    assert [i.name for i in tree.interfaces] == ["eth0"]
 
 
 class TestTheReaderSees:

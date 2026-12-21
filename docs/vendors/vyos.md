@@ -306,8 +306,13 @@ translatable with caveats:
   sections not translated.  ⚠️ Up to 0.8.1 the map was dropped with
   nothing said.
 - **`/local-users/user/privilege-level`** — VyOS login users have no
-  numeric privilege in the common case; the codec reads every login
-  user as privilege 15 with no role.  The `encrypted-password` hash
+  numeric privilege; the codec reads one as privilege 15 with no role,
+  unless the config says it is an operator.  `level operator` (up to
+  1.2, a shell with the operational commands only) and `operator group
+  <g>` (the rolling release since 2025, what the group's
+  `command-policy` allows) are read at privilege 1: the account is
+  another target's read-only one, and onto VyOS it is a review comment
+  in the account's place.  The `encrypted-password` hash
   (a crypt string) is carried to a target that takes its algorithm
   (Junos, EOS); onto IOS-XE, NX-OS and AOS-CX the user is a `review:`
   comment and the job is `partial`: set the password there.

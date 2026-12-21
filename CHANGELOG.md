@@ -5192,6 +5192,10 @@ timestamp if your timezone matters for an audit.
   - Arista EOS: `privilege 15` in a role other than `network-admin`, or
     in none where commands are authorized by the local roles (`aaa
     authorization commands ... local`).
+  - VyOS: `level operator` and `operator group`, which onto VyOS itself
+    came out as a login user with full access.  A set-form line with a
+    quoted wildcard (`allow 'show *'`), as the operator groups have, also
+    lost every line after it, and is read now.
 
   Two accounts renamed to one name keep the higher privilege level with
   the role beside it, where the first role stated was kept.

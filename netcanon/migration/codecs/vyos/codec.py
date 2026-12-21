@@ -442,9 +442,10 @@ class VyOSCodec(CodecBase):
                 path="/local-users/user/privilege-level",
                 reason=(
                     "VyOS `system login user` accounts have no numeric "
-                    "privilege level in the common case (configured users "
-                    "have full operator/admin access); the codec reads every "
-                    "login user as privilege 15 with no role.  The "
+                    "privilege level (configured users have full access); "
+                    "the codec reads a login user as privilege 15 with no "
+                    "role, and as privilege 1 where the config says it is an "
+                    "operator (`level operator`, `operator group <g>`).  The "
                     "`encrypted-password` hash round-trips verbatim "
                     "same-vendor; cross-vendor migration requires re-keying."
                 ),
