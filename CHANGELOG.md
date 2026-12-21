@@ -1095,24 +1095,6 @@ timestamp if your timezone matters for an audit.
   taken out; and by the cross-codec SNMP tests, which now read a
   NETCONF output too.
 
-- **The demo bundle pins product v0.8.1.**  A demo tag's pipeline on
-  GitLab verifies the pinned product image on GitLab's own registry,
-  which holds no release before 0.8.0, so the old pin (v0.7.7) would
-  stop it at its first check.  Nothing is deployed by the pin.
-
-- **The README has no GitLab release badge.**  A demo tag makes a
-  GitLab Release of its own, and the badge shows the newest Release,
-  so it would show a demo bundle's tag as the project's release.  The
-  PyPI badge beside it shows the product's version.
-
-- **The Python base image's line stays in a shape the release gate
-  reads.**  When a base-image update reaches the gate, it reads the
-  `PYTHON_IMAGE` line of `.gitlab-ci.yml` and the lines above it, up to
-  `variables:`, and it refuses what it cannot read there.  A comment
-  holding a character outside printable ASCII is enough, and the update
-  then waits.  A test now holds the line and those lines to one shape,
-  so such an edit fails in CI instead.
-
 - **What is established of a lease that does not end, onto
   OPNsense.**  OPNsense's DHCP page checks a lease only to be a
   number of at least 60 seconds, the maximum to be higher than the
@@ -1641,36 +1623,6 @@ timestamp if your timezone matters for an audit.
   DHCPv6 client.  A client beside a static IPv6 address, which was left
   out with no word there and on OPNsense, is a `review:` comment on
   both, as the IPv4 one is.
-- **An account at a privilege level from 2 to 14 is given the role of
-  one at level 1.**  Onto RouterOS an account from level
-  10 to 14 was put in `group=write`, which changes the configuration;
-  onto Junos one from 5 to 14 was given `class operator`, which clears,
-  restarts and traces.  On the source the number gives no such right:
-  Cisco's guides have two levels by default, 1 and 15, and another holds
-  what a `privilege exec level ...` line moves to it, which is not
-  translated; Dell's say 2 to 14 of OS10 are not configured; and on EOS
-  the role decides.  Such an account is written with the role below an
-  administrator: `group=read`, `class read-only`.  RouterOS's `read`
-  changes no configuration, but MikroTik gives it more than looking: its
-  user can restart the router and see the passwords and keys of the
-  config (see its vendor page).  A user of the
-  RouterOS group `write` holds the group's rights, stays in it on
-  RouterOS and is given `class operator` on Junos, as before.  Onto OS10
-  such an account was `role netoperator priv-lvl <n>`, a level Dell's
-  User Guide does not have the switch take for that role; it is written
-  at `priv-lvl 1`, and a level a config of OS10 states as it stands.
-  ⚠️ Look at the accounts of a config translated onto RouterOS or Junos
-  before.  A new path, `/local-users/user/privilege-level/from-2-to-14`,
-  is in a job's validation result when the config has such an account:
-  `supported` on EOS and IOS-XE, which are written the number,
-  `unsupported` on FortiOS, VyOS and IOS-XE NETCONF, which leave the
-  account out, and `lossy` on the others.  IOS XR, Junos, RouterOS and
-  OPNsense wrote it at 1 and called the level `supported`.
-- **An OS10 `role netadmin` with no `priv-lvl` is read at 15**, the level
-  Dell's User Guide gives it, as `sysadmin` and `secadmin` were.  It was
-  read at 1, so an OS10 config came back with `role netadmin priv-lvl 1`.
-  Onto another platform it is an account below an administrator, with
-  the row that says so, as `secadmin` is.
 - **An interface's IPv6 is written where FortiOS keeps it, every address
   of it.**  FortiOS states an interface's IPv6 in the `config ipv6`
   table of its edit (Fortinet, "IPv6 quick start"), and the renderer
@@ -5311,15 +5263,6 @@ timestamp if your timezone matters for an audit.
   for the page to settle and for the link to be visible before it
   measures it.
 
-- **A GitLab demo release uploads its bundle.**  GitLab runs every
-  entry of a job's script in one shell.  The bundle's self-check went
-  into `bundle/` to verify its signature, and the upload that came next
-  started there and looked for `bundle/bundle/demo.env`.  So
-  `demo-v0.1.11` published its two images, signed, but no bundle and no
-  release.  The self-check now runs in a subshell.  A test fails a job
-  whose script changes directory in any entry but its last, outside a
-  subshell begun on that line.
-
 - **A shut VLAN interface does not arrive up on AOS-S, and the 0.8.0
   notes were wrong to say it did.**  Their known limitation was written
   before the AOS-S renderer began, in the same release, to leave such
@@ -5711,43 +5654,6 @@ timestamp if your timezone matters for an audit.
 
 ### Security
 
-- **An account the source limits is no administrator of the target.**
-  Every target writes an account at privilege level 15 as its own
-  administrator, and up to 0.8.1 nine parsers gave that level to an
-  account the config holds to less.  It came out as an administrator of
-  every other platform, in a job that said `completed`.  Now it is
-  written with the rights of an account below one, or left out where no
-  target can be told the limit, and the job says so in a row or a
-  comment line; a true administrator is written as before.  If you
-  loaded a translation of such a config, check the accounts it made.
-  The forms, by the platform of the config:
-  - Dell OS10: `role secadmin`, and `role netadmin` or `netoperator`
-    with `priv-lvl 15`.
-  - Arista EOS: `privilege 15` in a role other than `network-admin`, or
-    in none where commands are authorized by the local roles (`aaa
-    authorization commands ... local`).
-  - VyOS: `level operator` and `operator group`, which onto VyOS itself
-    came out as a login user with full access.  A set-form line with a
-    quoted wildcard (`allow 'show *'`), as the operator groups have, also
-    lost every line after it, and is read now.
-  - Junos: a `class` set after `class super-user`.
-  - RouterOS: a user of a shipped group the config takes a right from
-    (`/user group set full policy=...,!write`).
-  - OPNsense: "Deny config write" (`user-config-readonly`), on the
-    account or on a group it is in.
-  - Cisco IOS-XE (CLI): `autocommand`, `view`, `access-class`,
-    `one-time` or `aaa attribute list` on another `username` line of the
-    account, and a later line with a lower `privilege`.
-  - FortiOS: `set guest-auth enable`.
-  - AOS-S: a user of `Level-15` where the config has an `aaa
-    authorization group` rule for that group.  What such a rule does
-    there is in no page of HPE's that was found; it is read as a limit.
-
-  Two accounts renamed to one name keep the higher privilege level with
-  the role beside it, where the first role stated was kept.
-  `tests/unit/migration/test_an_administrator_has_every_right.py` writes
-  each form, and the same config without the limit, for every target.
-
 - **A crash on a config is logged without its message.**  A codec
   that crashed on a config could raise an exception whose message
   quoted the line it was reading, and the pipeline, the sanitiser
@@ -5924,6 +5830,115 @@ Each codec is searched in a process held to `--memory` megabytes, and
   shown as a short digest now.  The values were already in the
   committed inputs, which are public or sanitised, so nothing was
   exposed that the repository did not already hold.
+
+## [0.8.2] - 2026-12-21
+
+A release of one fix, on 0.8.1's code: accounts that came out with more
+rights than the source gives them.  Which configs, and how to check a
+device: `SECURITY.md`, "Accounts translated by 0.8.1 or earlier".
+
+### Security
+
+- **An account the source limits is no administrator of the target.**
+  Every target writes an account at privilege level 15 as its own
+  administrator, and up to 0.8.1 nine parsers gave that level to an
+  account the config holds to less.  It came out as an administrator of
+  every other platform, in a job that said `completed`.  Now it is
+  written with the rights of an account below one, or left out where no
+  target can be told the limit, and the job says so in a row or a
+  review line; a true administrator is written as before.  If you
+  loaded a translation of such a config, check the accounts it made.
+  The forms, by the platform of the config:
+  - Dell OS10: `role secadmin`, and `role netadmin` or `netoperator`
+    with `priv-lvl 15`.
+  - Arista EOS: `privilege 15` in a role other than `network-admin`, or
+    in none where commands are authorized by the local roles (`aaa
+    authorization commands ... local`).
+  - VyOS: `level operator` and `operator group`, which onto VyOS itself
+    came out as a login user with full access.  A set-form line with a
+    quoted wildcard (`allow 'show *'`), as the operator groups have, also
+    lost every line after it, and is read now.
+  - Junos: a `class` set after `class super-user`.
+  - RouterOS: a user of a shipped group the config takes a right from
+    (`/user group set full policy=...,!write`).
+  - OPNsense: "Deny config write" (`user-config-readonly`), on the
+    account or on a group it is in.
+  - Cisco IOS-XE (CLI): `autocommand`, `view`, `access-class`,
+    `one-time` or `aaa attribute list` on another `username` line of the
+    account, and a later line with a lower `privilege`.
+  - FortiOS: `set guest-auth enable`, up to 0.7.7.  0.8.0 and 0.8.1 left
+    such an account out, since no target takes its password.
+  - AOS-S: a user of `Level-15` where the config has an `aaa
+    authorization group` rule for that group.  What such a rule does
+    there is in no page of HPE's that was found; it is read as a limit.
+
+  Two accounts renamed to one name keep the higher privilege level with
+  the role beside it, where the first role stated was kept.
+  `tests/unit/migration/test_an_administrator_has_every_right.py` writes
+  each form, and the same config without the limit, for every target.
+
+- **An account at a privilege level from 2 to 14 is given the role of
+  one at level 1.**  Onto RouterOS an account from level
+  10 to 14 was put in `group=write`, which changes the configuration;
+  onto Junos one from 5 to 14 was given `class operator`, which clears,
+  restarts and traces.  On the source the number gives no such right:
+  Cisco's guides have two levels by default, 1 and 15, and another holds
+  what a `privilege exec level ...` line moves to it, which is not
+  translated; Dell's say 2 to 14 of OS10 are not configured; and on EOS
+  the role decides.  Such an account is written with the role below an
+  administrator: `group=read`, `class read-only`.  RouterOS's `read`
+  changes no configuration, but MikroTik gives it more than looking: its
+  user can restart the router and see the passwords and keys of the
+  config (see its vendor page).  A user of the
+  RouterOS group `write` holds the group's rights, stays in it on
+  RouterOS and is given `class operator` on Junos, as before.  Onto OS10
+  such an account was `role netoperator priv-lvl <n>`, a level Dell's
+  User Guide does not have the switch take for that role; it is written
+  at `priv-lvl 1`, and a level a config of OS10 states as it stands.
+  ⚠️ Look at the accounts of a config translated onto RouterOS or Junos
+  before.  A new path, `/local-users/user/privilege-level/from-2-to-14`,
+  is in a job's validation result when the config has such an account:
+  `supported` on EOS and IOS-XE, which are written the number,
+  `unsupported` on FortiOS, VyOS and IOS-XE NETCONF, which leave the
+  account out, and `lossy` on the others.  IOS XR, Junos, RouterOS and
+  OPNsense wrote it at 1 and called the level `supported`.
+
+- **An OS10 `role netadmin` with no `priv-lvl` is read at 15**, the level
+  Dell's User Guide gives it, as `sysadmin` and `secadmin` were.  It was
+  read at 1, so an OS10 config came back with `role netadmin priv-lvl 1`.
+  Onto another platform it is an account below an administrator, with
+  the row that says so, as `secadmin` is.
+
+### Changed
+
+- **The demo bundle pins product v0.8.1.**  A demo tag's pipeline on
+  GitLab verifies the pinned product image on GitLab's own registry,
+  which holds no release before 0.8.0, so the old pin (v0.7.7) would
+  stop it at its first check.  Nothing is deployed by the pin.
+
+- **The README has no GitLab release badge.**  A demo tag makes a
+  GitLab Release of its own, and the badge shows the newest Release,
+  so it would show a demo bundle's tag as the project's release.  The
+  PyPI badge beside it shows the product's version.
+
+- **The Python base image's line stays in a shape the release gate
+  reads.**  When a base-image update reaches the gate, it reads the
+  `PYTHON_IMAGE` line of `.gitlab-ci.yml` and the lines above it, up to
+  `variables:`, and it refuses what it cannot read there.  A comment
+  holding a character outside printable ASCII is enough, and the update
+  then waits.  A test now holds the line and those lines to one shape,
+  so such an edit fails in CI instead.
+
+### Fixed
+
+- **A GitLab demo release uploads its bundle.**  GitLab runs every
+  entry of a job's script in one shell.  The bundle's self-check went
+  into `bundle/` to verify its signature, and the upload that came next
+  started there and looked for `bundle/bundle/demo.env`.  So
+  `demo-v0.1.11` published its two images, signed, but no bundle and no
+  release.  The self-check now runs in a subshell.  A test fails a job
+  whose script changes directory in any entry but its last, outside a
+  subshell begun on that line.
 
 ## [0.8.1] - 2026-11-24
 

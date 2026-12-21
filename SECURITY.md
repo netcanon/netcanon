@@ -6,6 +6,51 @@ a security-relevant change is made to the codebase.
 
 ---
 
+## Accounts translated by 0.8.1 or earlier
+
+**Check the user accounts of any device you loaded a translated config
+on.  Some have more rights than the source gives them.  Fixed in 0.8.2.**
+
+- **Affected:** every release from 0.1.1 to 0.8.1, by every way it was
+  installed.  The forms below were run through each of them.
+- **How to check:** list the local users of the target and compare each
+  one's rights with the source's, also those you finished by hand from a
+  comment in the output.  An administrator is `privilege 15` (IOS-XE),
+  `role network-admin` (EOS, NX-OS), `group root-lr` (IOS XR), `group
+  administrators` (AOS-CX), `manager` (AOS-S), `role sysadmin` (OS10),
+  `class super-user` (Junos), `group=full` (RouterOS), `super_admin`
+  (FortiOS), the group `admins` (OPNsense), and any login user (VyOS).
+  Look for `class operator` (Junos) and `group=write` (RouterOS) too.
+- **What to do:** lower or delete an account that has more than it had on
+  the source.  Upgrade to 0.8.2 before you translate again.  There is no
+  Windows installer of 0.8.2 yet: run the desktop app from source, as the
+  README says, or use the web app.  The source device was never changed.
+- **Full administrator.**  An account the source gives its top privilege
+  level, or an administrators' group, and limits in another way lost the
+  limit.  It was written as a full administrator of another platform, and
+  the job said `completed`.  The limits, by source:
+  - Cisco IOS-XE: `autocommand`, `view`, `access-class`, `one-time`,
+    `aaa attribute list`, or a later line with a lower `privilege`.
+  - Arista EOS: `privilege 15` with a role other than `network-admin`,
+    or with none where `aaa authorization commands` asks the local roles.
+  - Junos: a `class` set after `class super-user`.
+  - RouterOS: a shipped group with a right taken out.
+  - OPNsense: "Deny config write".
+  - VyOS, from 0.1.7: `level operator` or an operator group, onto VyOS
+    too.
+  - Dell OS10, from 0.7.5: `secadmin`, and `netadmin` or `netoperator` at
+    level 15.
+  - FortiOS, up to 0.7.7: `guest-auth`.
+  - AOS-S, 0.8.0 and 0.8.1: a command rule on the group `Level-15`.
+- **Onto VyOS, 0.1.7 to 0.7.7:** every account became a login user, who
+  has full access, whatever its level.
+- **Some rights too many.**  Onto RouterOS, an account at a level from
+  10 to 14 was put in the group `write`, which can change the
+  configuration.  Onto Junos, one from 5 to 14 (up to 0.7.7, from 1 to
+  14) was given the class `operator`, which can clear, restart and trace.
+
+---
+
 ## Reporting a Vulnerability
 
 **Do not open public issues for security vulnerabilities.**

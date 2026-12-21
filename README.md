@@ -7,6 +7,12 @@
 [![Live demo](https://img.shields.io/badge/live_demo-demo.netcanon.net-2ea44f)](https://demo.netcanon.net)
 [![Website](https://img.shields.io/badge/website-netcanon.net-2ea44f)](https://netcanon.net)
 
+> ⚠️ **If you loaded a config that Netcanon 0.8.1 or earlier translated,
+> check its user accounts.**  Some accounts that were limited on the
+> source came out as full administrators, and the job did not say so.
+> Fixed in 0.8.2.  Which configs, and how to check:
+> [`SECURITY.md`](SECURITY.md#accounts-translated-by-081-or-earlier).
+
 **Multi-vendor network config translator with a verifiable cross-vendor audit.**
 
 **Built for switches and routers.**  Translates running-config across
@@ -317,7 +323,7 @@ workflow including what gets redacted).
 
 ### Desktop (Windows)
 
-The Windows MSI for 0.8.0 is pending: it waits for a Windows release
+There is no Windows MSI of 0.8.0 or later yet: it waits for a Windows release
 runner.  Until then, run the desktop shell from source:
 
 ```bash
