@@ -552,10 +552,10 @@ per_field_expectation:
       review comment naming the account and no user entry. Before that change
       the value was written behind `password 0`, the NX-OS cleartext marker,
       so the account either carried the source's stored secret as its literal
-      password or could not authenticate at all. 2 further accounts with no
-      stored secret also vanish: the NX-OS render writes a review comment
-      naming each, in place of the account, since an account written with no
-      password could log in with none. Recorded `unsupported` rather than
+      password or could not authenticate at all. 2 further accounts are ones a
+      remote server checks (`set remote-auth enable`, with no password of
+      their own), and vanish too: the NX-OS render writes a review comment
+      naming each and its user group, in place of the account. Recorded `unsupported` rather than
       `lossy` because the record vanishes entirely (#436), for every sub-field
       at once and a `lossy` warning would understate a target with no local
       accounts. It is a property of the source's secret form, not a gap in the

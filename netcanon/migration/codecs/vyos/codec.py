@@ -60,6 +60,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
@@ -595,6 +596,7 @@ class VyOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            *REMOTE_LOGIN_NOT_WRITTEN,
             UnsupportedPath(
                 path=CLIENTS_NONE,
                 reason=(

@@ -97,6 +97,8 @@ _SENSITIVE_REDACTED = frozenset({
     ("CanonicalLocalUser", "hashed_password"),
     # localuserN; once filed as passed through, as the SNMPv3 user's.
     ("CanonicalLocalUser", "name"),
+    # usergroupN: the group a remote server's users are in.
+    ("CanonicalRemoteLogin", "group"),
     ("CanonicalIntent", "anycast_gateway_mac"),
     ("CanonicalVRRPGroup", "authentication"),
     ("CanonicalVRRPGroup", "virtual_ips"),

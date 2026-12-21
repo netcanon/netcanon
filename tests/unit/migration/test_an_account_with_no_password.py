@@ -438,7 +438,9 @@ class TestTheCheckFails:
 def test_every_committed_input_onto_every_target() -> None:
     """Every committed input that holds an account with no password,
     onto every public codec, through the pipeline: the job's output and
-    its warnings are read as above."""
+    its warnings are read as above.  An account whose login a remote
+    server checks is said as that, with a password or without
+    (``test_a_remote_login_is_not_a_local_account.py``)."""
     found: list[str] = []
     asked: Counter[str] = Counter()
     sources: set[str] = set()
@@ -448,7 +450,10 @@ def test_every_committed_input_onto_every_target() -> None:
             users = get_codec(source).parse(raw).local_users
         except Exception:  # a capture the parser refuses
             continue
-        names = {u.name for u in users if holds_no_secret(u.hashed_password)}
+        names = {
+            u.name for u in users
+            if holds_no_secret(u.hashed_password) and u.remote_login is None
+        }
         # A name another account of the input holds with a password is
         # not one this can read for.
         names -= {u.name for u in users if not holds_no_secret(u.hashed_password)}
@@ -470,7 +475,7 @@ def test_every_committed_input_onto_every_target() -> None:
     # The inputs that hold such accounts, by source codec: one that no
     # longer reaches here leaves a guard that reads nothing.
     assert sources >= {
-        "arista_eos", "aruba_aoss", "fortigate_cli", "juniper_junos",
+        "arista_eos", "aruba_aoss", "juniper_junos",
         "mikrotik_routeros", "opnsense", "vyos",
     }, sources
     assert asked["read"] > 0 and asked["not rendered"] == 0, asked

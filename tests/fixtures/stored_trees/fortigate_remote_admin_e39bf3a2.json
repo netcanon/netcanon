@@ -1,0 +1,35 @@
+{
+  "anycast_gateway_mac": "",
+  "apply_groups": [],
+  "dhcp_servers": [],
+  "dns_servers": [],
+  "domain": "",
+  "dropped_tier3_sections": [],
+  "evpn_type5_routes": [],
+  "group_content": {},
+  "hostname": "fw1",
+  "interfaces": [],
+  "lags": [],
+  "local_users": [
+    {
+      "hashed_password": "fortios:ENC fakeBackupBlob==",
+      "name": "zqremote",
+      "privilege_level": 15,
+      "role": "super_admin"
+    }
+  ],
+  "ntp_servers": [],
+  "radius_servers": [],
+  "raw_sections": {},
+  "roles_defined": [],
+  "routing_instances": [],
+  "snmp": null,
+  "source_format": "cli-fortigate",
+  "source_vendor": "fortigate",
+  "source_version": "",
+  "static_routes": [],
+  "syslog_servers": [],
+  "timezone": "",
+  "vlans": [],
+  "vxlan_vnis": []
+}

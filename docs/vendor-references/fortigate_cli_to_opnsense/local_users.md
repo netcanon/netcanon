@@ -5,6 +5,8 @@ neither hash format is portable to the other end.  Cross-vendor
 migration of admin accounts requires re-setting passwords on the
 target.
 
+> **Update 2026-12-21 — an account whose login a remote server checks.**  A FortiOS admin with `set remote-auth enable` is one its `remote-group`'s servers let in, and a password on it is a backup.  It is a review line on this target whatever its password: `user "<name>" -- review: a remote server (RADIUS) checks its login, through the user group "<group>"; ...; the account is left out, since OPNsense would be given a local one: set up remote login for it on the device`, with one job warning naming it.  Up to this change the line gave its password as the reason: a form OPNsense cannot take, or none.  `/local-users/user/remote-login` is `unsupported`.
+
 ## FortiGate FortiOS
 
 Source: [FortiGate / FortiOS 7.4 Administration Guide — `config system

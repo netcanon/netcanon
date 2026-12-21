@@ -1089,6 +1089,18 @@ its number, and the job is `partial`.  It is the same shape as the
 credential gates: the boundary makes the safe side the default, and a
 target opts in by writing the list.
 
+**An account a remote server checks is not a local one**
+(`netcanon/migration/_logins.py`).  A FortiOS administrator with `set
+remote-auth enable` may hold a password, and it is a backup: the tree
+says who checks the login (`CanonicalLocalUser.remote_login`), and
+every renderer of local users asks that field before it asks for the
+password.  None writes the account; each writes the review line the
+module makes, the job has a warning for it
+(`CodecBase.render_warnings`) and is `partial`.  FortiOS writes the
+account's own statements below the line, as comments
+(`gives_remote_login_lines`), since the user group they name is not
+translated.
+
 **A time zone by its name** (`netcanon/migration/_time_zones.py`).
 The tree holds a zone as the tz database names it, or `""`.  Some
 codecs read it from their own grammar and write it back in it, and the

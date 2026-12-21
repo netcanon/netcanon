@@ -52,6 +52,7 @@ import re
 
 from ..._bonds import bond_word
 from ..._comments import comment
+from ..._logins import format_remote_login_comment
 from ..._one_value import breaks_its_quotes, left_out, one_value_tree, splits
 from ..._roles import below_admin, format_below_admin_comment
 from ..._said import review, review_line
@@ -703,6 +704,11 @@ def _render_login(users: list, source_vendor: str = "") -> list[str]:
         return []
     out = ["    login {"]
     for u in sorted(users, key=lambda x: x.name):
+        if u.remote_login is not None:
+            out.append("        " + format_remote_login_comment(
+                u, "slash", "VyOS",
+            ))
+            continue
         if holds_no_secret(u.hashed_password):
             out.append("        " + format_empty_hash_comment(
                 u.name, comment_syntax="slash", target_label="VyOS",

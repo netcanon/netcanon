@@ -82,6 +82,7 @@ from ..._derived_values import (
 from ..._derived_values import (
     review_comment as derived_review_comment,
 )
+from ..._logins import format_remote_login_comment
 from ..._one_value import ADDRESSES, one_value_tree
 from ..._roles import own_role, role_defined_line, same_platform
 from ..._said import review, review_line
@@ -215,6 +216,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # An account the source gives no password is a review line,
         # not a ``class`` line with no ``authentication``: what Junos
         # lets such an account do is not established here.
+        if user.remote_login is not None:
+            out.append(format_remote_login_comment(user, "hash", "Junos"))
+            continue
         if holds_no_secret(user.hashed_password):
             out.append(format_empty_hash_comment(
                 user.name, comment_syntax="hash", target_label="Junos",

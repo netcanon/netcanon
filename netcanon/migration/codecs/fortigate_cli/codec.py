@@ -37,6 +37,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
+from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES
@@ -184,6 +185,8 @@ class FortiGateCLICodec(CodecBase):
     writes_vlan_parent: ClassVar[bool] = True
     #: See ``CodecBase.writes_radius_servers``.
     writes_radius_servers: ClassVar[bool] = True
+
+    gives_remote_login_lines = True
 
     def writes_snmp_clients_of(self, clients: list[str]) -> bool:
         """See ``CodecBase.writes_snmp_clients_of``: a community record's
@@ -610,6 +613,7 @@ class FortiGateCLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            *REMOTE_LOGIN_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/vrrp-groups/group/track-decrements",
                 reason=(

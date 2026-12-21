@@ -52,6 +52,7 @@ from ..._derived_values import (
 from ..._derived_values import (
     review_comment as derived_review_comment,
 )
+from ..._logins import format_remote_login_comment
 from ..._naming import sanitise_hostname
 from ..._one_value import (
     ADDRESSES,
@@ -341,6 +342,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # a review line too: ``nopassword`` is Cisco's "No password is
     # required for this user to log in".
     for u in tree.local_users:
+        if u.remote_login is not None:
+            out.append(format_remote_login_comment(
+                u, "exclamation", "Cisco IOS-XE",
+            ))
+            continue
         if holds_no_secret(u.hashed_password):
             out.append(format_empty_hash_comment(
                 u.name, comment_syntax="exclamation",

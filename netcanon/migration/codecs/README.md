@@ -907,6 +907,19 @@ the policy locally:
   `NONE`); a renderer that writes none need do nothing, since it is
   never handed such a community.
 
+* **`netcanon/migration/_logins.py`** — an account whose login a
+  remote server checks (a FortiOS admin with `set remote-auth enable`,
+  `CanonicalLocalUser.remote_login`).  Public API:
+  `format_remote_login_comment(user, comment_syntax, target_label)`
+  (the review line in the account's place), `why_not_local(user)` (its
+  reason, for a renderer with a comment of its own: AOS-S),
+  `remote_login_warnings(users, target_label)` (the job's warnings;
+  the default `CodecBase.render_warnings` calls it) and
+  `REMOTE_LOGIN_NOT_WRITTEN` (the `UnsupportedPath` every codec
+  declares, spread with `*`).  A renderer of local users asks
+  `user.remote_login is not None` BEFORE it asks for the password,
+  which is a backup, and writes the line and no account.
+
 * **`netcanon/migration/_time_zones.py`** — a time zone by its name in
   the tz database.  Public API: `zone_name(written)` (the tree's name,
   or `None` for a value of another shape), `junos_zone(written)` and

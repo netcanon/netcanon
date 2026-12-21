@@ -83,6 +83,9 @@ _CLASS_CONTAINERS: dict[str, tuple[str, ...]] = {
     "CanonicalSNMPv3User": ("/snmp/v3-user/",),
     "CanonicalLAG": ("/lags/lag/",),
     "CanonicalLocalUser": ("/local-users/user/",),
+    # One leaf for the whole record (/local-users/user/remote-login):
+    # its fields are exempt below.
+    "CanonicalRemoteLogin": (),
     "CanonicalRADIUSServer": ("/radius-servers/server/",),
     "CanonicalVxlan": ("/vxlan-vnis/",),
     "CanonicalRoutingInstance": ("/routing-instances/instance/",),
@@ -187,6 +190,9 @@ _WALK_EXEMPT: dict[tuple[str, str], tuple[str, str]] = {
     ("CanonicalSNMPv3User", "name"): ("DISCRIMINATOR_TRAVELS", "/snmp/v3-user anchor keyed by it"),
     ("CanonicalSNMPCommunity", "community"): ("DISCRIMINATOR_TRAVELS", "/snmp/community anchor, one a community"),
     ("CanonicalSNMPTrapHost", "address"): ("DISCRIMINATOR_TRAVELS", "/snmp/trap-host anchor, one a host"),
+    ("CanonicalRemoteLogin", "group"): ("DISCRIMINATOR_TRAVELS", "/local-users/user/remote-login, one an account"),
+    ("CanonicalRemoteLogin", "any_member"): ("DISCRIMINATOR_TRAVELS", "/local-users/user/remote-login, one an account"),
+    ("CanonicalRemoteLogin", "server_kind"): ("METADATA", "read from the source's server blocks; said in a comment"),
     ("CanonicalSNMPTrapHost", "security_level"): ("DISCRIMINATOR_TRAVELS", "level of /snmp/trap-host/v3-user"),
     ("CanonicalStaticRoute", "destination"): ("DISCRIMINATOR_TRAVELS", "/routing/static-route anchor is the dest"),
     # ── Envelope-covered sub-leaves: anchor walked; loss caught by the offline

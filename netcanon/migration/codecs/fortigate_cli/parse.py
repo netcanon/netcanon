@@ -81,7 +81,7 @@ import logging
 import re
 import shlex
 from collections.abc import Collection, Iterator
-from typing import ClassVar, NamedTuple
+from typing import ClassVar, Literal, NamedTuple
 
 from ..._bonds import ACTIVE_BACKUP, hash_not_read_row
 from ..._radius_secrets import FORTIOS_ENVELOPE
@@ -96,6 +96,7 @@ from ...canonical.intent import (
     CanonicalLAG,
     CanonicalLocalUser,
     CanonicalRADIUSServer,
+    CanonicalRemoteLogin,
     CanonicalSNMP,
     CanonicalSNMPTrapHost,
     CanonicalStaticRoute,
@@ -1986,6 +1987,10 @@ def _apply_system_admin(
                                        exports; we use as fallback if
                                        `password` isn't present)
         set accprofile "<profile>"   - admin profile; super_admin = 15
+        set remote-auth enable       - a remote server checks the login,
+                                       through ``set remote-group``; the
+                                       password is a backup.  Read into
+                                       ``remote_login``
         set trusthost<N> <net> <mask>- IP allowlist (not modelled)
 
     FortiOS encrypts passwords with an internal-key scheme; the ``ENC``
@@ -2019,7 +2024,137 @@ def _apply_system_admin(
             # here was written back as `set accprofile` of a profile
             # FortiOS does not have (netcanon/migration/_roles.py).
             role=accprofile,
+            remote_login=_remote_login(edit),
         ))
+
+
+def _enabled(edit: _EditBlock, setting: str) -> bool:
+    """Whether *edit* states ``set <setting> enable``."""
+    words = edit.settings.get(setting)
+    return bool(words) and words[0].lower() == "enable"
+
+
+def _remote_login(edit: _EditBlock) -> CanonicalRemoteLogin | None:
+    """How a remote server checks the login of the admin *edit* states;
+    ``None`` for a local one (``set remote-auth disable``, or no line).
+
+    What the servers are is asked when every block has been read
+    (:func:`_kinds_of_remote_logins`): the group is defined in another
+    block, printed after this one.
+    """
+    if not _enabled(edit, "remote-auth"):
+        return None
+    group = edit.settings.get("remote-group")
+    return CanonicalRemoteLogin(
+        group=group[0] if group else "",
+        any_member=_enabled(edit, "wildcard"),
+    )
+
+
+#: The settings of ``config system admin`` that are read
+#: (:func:`_apply_system_admin`), and ``trusthost<N>`` with them.
+_ADMIN_READ = frozenset({
+    "password", "old-password", "accprofile",
+    "remote-auth", "remote-group", "wildcard",
+})
+
+#: The settings that say how, when or where an administrator may log in:
+#: in the row of those not read each is named, and of the rest a few.
+_ADMIN_LIMITS = ("two-factor", "schedule", "peer-auth", "peer-group", "vdom")
+
+#: How a setting of FortiOS is named.  One that is not is counted, never
+#: shown: a row holds no text the config made up.
+_A_SETTING_RE = re.compile(r"[a-z][a-z0-9-]{0,40}\Z")
+
+
+def _admin_settings_row(blocks: list[_ConfigBlock]) -> list[str]:
+    """The row for the settings of an administrator nothing reads: each by
+    name, and on how many administrators.  Never a value.
+
+    ``set two-factor``, ``set schedule`` and the like limit a login, and
+    an account written without them is let in where the source's was not.
+    Left out of the row: a setting that is ``disable`` or empty and
+    ``vdom "root"``, which a full configuration states for every
+    administrator and which limit nothing; ``trusthost<N>``, an address
+    list; and ``gui-*``, how the administrator's own pages look.
+    """
+    on: dict[str, int] = {}
+    for block in blocks:
+        if block.config_path != "system admin":
+            continue
+        for edit in ticked(block.edits):
+            for setting, words in ticked(edit.settings.items()):
+                name = setting.lower()
+                if name in _ADMIN_READ or name.startswith((
+                    "gui-", "trusthost", "ip6-trusthost",
+                )):
+                    continue
+                if not any(words) or words[0].lower() == "disable":
+                    continue
+                if name == "vdom" and words == ["root"]:
+                    continue
+                on[name] = on.get(name, 0) + 1
+    if not on:
+        return []
+    others = [name for name in on if name not in _ADMIN_LIMITS]
+    said = [
+        *(f"set {name} ({on[name]})" for name in _ADMIN_LIMITS if name in on),
+    ]
+    if others:
+        said.append(a_few_named([
+            f"set {name} ({on[name]})" if _A_SETTING_RE.match(name)
+            else f"a setting of another form ({on[name]})"
+            for name in others
+        ]))
+    return [
+        f"config system admin: {', '.join(said)} -- settings of an "
+        f"administrator that are not translated, each with how many "
+        f"administrators state it"
+    ]
+
+
+#: The blocks that define an authentication server, and what each is.
+_SERVER_BLOCKS: dict[str, Literal["radius", "ldap", "tacacs+"]] = {
+    "user radius": "radius",
+    "user ldap": "ldap",
+    "user tacacs+": "tacacs+",
+}
+
+
+def _kinds_of_remote_logins(
+    blocks: list[_ConfigBlock], intent: CanonicalIntent,
+) -> None:
+    """Say of each account a remote server checks what its servers are,
+    where the config gives one answer.
+
+    A group's members are servers and local users by name (``config user
+    group``, ``set member``), and a name can be defined as more than one
+    of them.  So the kind is said only where the group has members and
+    each is defined as a server of that one kind and as nothing else.
+    """
+    if not any(user.remote_login for user in ticked(intent.local_users)):
+        return
+    kinds_of: dict[str, set[str]] = {}
+    members_of: dict[str, list[str]] = {}
+    for block in ticked(blocks):
+        if block.config_path == "user group":
+            for edit in ticked(block.edits):
+                members_of[edit.edit_id] = edit.settings.get("member", [])
+        elif block.config_path.startswith("user "):
+            kind = _SERVER_BLOCKS.get(block.config_path, "")
+            for edit in ticked(block.edits):
+                kinds_of.setdefault(edit.edit_id, set()).add(kind)
+    said: dict[str, str] = {}
+    for user in ticked(intent.local_users):
+        login = user.remote_login
+        if login is None:
+            continue
+        if login.group not in said:
+            kinds: set[str] = set()
+            for member in ticked(members_of.get(login.group, [])):
+                kinds |= kinds_of.get(member, {""})
+            said[login.group] = kinds.pop() if len(kinds) == 1 else ""
+        login.server_kind = said[login.group]
 
 
 #: The admin profile every FortiGate is made with and prints among its
@@ -2302,6 +2437,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     _link_lag_members(intent)
     _hardware_switch_members(blocks, intent)
     intent.roles_defined = _profiles_defined(blocks)
+    _kinds_of_remote_logins(blocks, intent)
     _a_vlan_on_a_port_is_a_sub_interface(blocks, intent)
     _a_vlan_on_a_vlan_is_two_tags(blocks, intent)
     # Read after every block: a pool of ``dns-service local`` or
@@ -2314,6 +2450,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     ])
     intent.dropped_tier3_sections.extend(_tags_with_no_form(blocks, intent))
     intent.dropped_tier3_sections.extend(_out_of_their_vrf(intent, in_a_vrf))
+    intent.dropped_tier3_sections.extend(_admin_settings_row(blocks))
     intent.dropped_tier3_sections.extend(_unread_block_rows(read))
 
     logger.debug(

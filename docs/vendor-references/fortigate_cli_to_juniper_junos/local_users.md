@@ -1,5 +1,7 @@
 # Local users + admin profiles: FortiGate FortiOS versus Juniper Junos
 
+> **Update 2026-12-21 — an account whose login a remote server checks.**  A FortiOS admin with `set remote-auth enable` is one its `remote-group`'s servers let in, and a password on it is a backup.  It is a review line on this target whatever its password: `user "<name>" -- review: a remote server (RADIUS) checks its login, through the user group "<group>"; ...; the account is left out, since Junos would be given a local one: set up remote login for it on the device`, with one job warning naming it.  Up to this change the line gave its password as the reason: a form Junos cannot take, or none.  `/local-users/user/remote-login` is `unsupported`.
+
 ## FortiGate FortiOS
 
 Source: [FortiGate / FortiOS Administration Guide — System administrators](https://docs.fortinet.com/document/fortigate/7.4.0/administration-guide/).

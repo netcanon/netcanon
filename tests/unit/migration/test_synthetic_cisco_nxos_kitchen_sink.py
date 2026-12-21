@@ -293,8 +293,9 @@ def test_local_users_keep_role_and_hash_with_its_type_marker(tree) -> None:
     # ``CanonicalLocalUser`` has no cleartext field at all — only
     # ``hashed_password`` — so there is no slot a digest could be
     # re-emitted through as a literal password.  Pinned so nobody adds one.
+    # ``remote_login`` says who checks the login, and holds no secret.
     assert set(tree.local_users[0].__class__.model_fields) == {
-        "name", "hashed_password", "privilege_level", "role",
+        "name", "hashed_password", "privilege_level", "role", "remote_login",
     }
 
 

@@ -415,7 +415,7 @@ class TestEveryWalkablePath:
 
     def test_the_checks_find_a_surface_declared_by_its_marker_alone(self):
         """Handed the defect -- local users declared by ``/local_users``
-        alone, as they were -- both checks name the four leaves."""
+        alone, as they were -- both checks name every leaf."""
         caps = CiscoIOSXECodec().capabilities
         marker_alone = caps.model_copy(
             update={"unsupported": [u for u in caps.unsupported if not u.path.startswith("/local-users/")]}
@@ -425,6 +425,7 @@ class TestEveryWalkablePath:
             "/local-users/user/hashed-password",
             "/local-users/user/name",
             "/local-users/user/privilege-level",
+            "/local-users/user/remote-login",
             "/local-users/user/role",
         ]
         assert _said_translated_but_dropped(marker_alone) == leaves

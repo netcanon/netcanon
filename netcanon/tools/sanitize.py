@@ -32,6 +32,8 @@ Field-typed rules (counter-per-session):
   ``ENC ...`` form preserved; Cisco type-7 hex preserved; every crypt(3)
   ``$id$`` and bcrypt ``$2y$`` shape preserved; AOS-CX ``AQB`` ciphertext
   preserved; a parser's tag such as ``arista:sha512:`` or ``5 `` kept)
+* ``CanonicalLocalUser.remote_login.group`` → ``usergroupN`` (the user
+  group whose servers check the account's login; an operator's own name)
 * each ``CanonicalSNMPCommunity.community`` → ``public_redacted_N``
 * ``CanonicalSNMP.contact`` → ``<contact redacted>`` (operator PII —
   email / name)
@@ -663,6 +665,17 @@ def sanitize_intent(  # noqa: C901
                 redacted=new_hash,
             ))
             user.hashed_password = new_hash
+        # The user group a remote server lets the account in through: a
+        # name the operator chose, as often as not the organisation's.
+        if user.remote_login is not None and user.remote_login.group:
+            new_group = table.redact_user_group_name(user.remote_login.group)
+            subs.append(Substitution(
+                category="user-group-name",
+                field=f"local_users[{i}].remote_login.group",
+                original=user.remote_login.group,
+                redacted=new_group,
+            ))
+            user.remote_login.group = new_group
 
     # ---- SNMP (community + v3 passphrases) ----
     if sanitized.snmp:
@@ -1209,6 +1222,7 @@ class _SubstitutionTable:
         # by name, the rename must apply consistently in both the
         # user definition AND the AAA reference.
         self._local_user_names: dict[str, str] = {}
+        self._user_group_names: dict[str, str] = {}
         self._snmpv3_user_names: dict[str, str] = {}
         self._vlan_names: dict[str, str] = {}
         # VRF / routing-instance names — operator-chosen labels that can encode
@@ -1563,6 +1577,15 @@ class _SubstitutionTable:
             n = len(self._local_user_names) + 1
             self._local_user_names[name] = f"localuser{n}"
         return self._local_user_names[name]
+
+    def redact_user_group_name(self, name: str) -> str:
+        """The placeholder of the user group *name*: ``usergroup1`` for
+        the first distinct name seen, the same name the same placeholder.
+        Numbered apart from the user names."""
+        if name not in self._user_group_names:
+            n = len(self._user_group_names) + 1
+            self._user_group_names[name] = f"usergroup{n}"
+        return self._user_group_names[name]
 
     def redact_snmpv3_user_name(self, name: str) -> str:
         """Cross-reference-stable SNMPv3 user-name redaction.

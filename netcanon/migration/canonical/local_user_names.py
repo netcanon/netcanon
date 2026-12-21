@@ -232,14 +232,19 @@ def _merge_user(dest: CanonicalLocalUser, src: CanonicalLocalUser) -> None:
       * Highest ``privilege_level`` wins (max of the two).
       * First non-empty ``role`` wins (dest preserved if set).
       * First non-empty ``hashed_password`` wins (hashes aren't
-        composable; dest preserved if set).
+        composable; dest preserved if set).  It comes with the
+        ``remote_login`` it belongs to: the backup password of an
+        account a remote server checks is not the password of a local
+        one.
     """
     if src.privilege_level > dest.privilege_level:
         dest.privilege_level = src.privilege_level
     if not dest.role and src.role:
         dest.role = src.role
-    if not dest.hashed_password and src.hashed_password:
+    if not dest.hashed_password:
         dest.hashed_password = src.hashed_password
+        if dest.remote_login is None:
+            dest.remote_login = src.remote_login
 
 
 def build_local_user_rename_transform(

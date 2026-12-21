@@ -74,6 +74,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLAG,
     CanonicalLocalUser,
     CanonicalRADIUSServer,
+    CanonicalRemoteLogin,
     CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
@@ -481,6 +482,16 @@ def users(at):
     digest = next((h for h in _HASHES if is_migratable(h, at.target)), _HASHES[0])
     return _tree(at, local_users=[CanonicalLocalUser(name="zzuser", privilege_level=15, role="admin",
                                                      hashed_password=digest)])
+
+
+@_probe("/local-users/user/remote-login")
+def users_remote_login(at):
+    # An account a remote server checks, with a backup password the
+    # target takes (FortiOS).
+    digest = next((h for h in _HASHES if is_migratable(h, at.target)), _HASHES[0])
+    return _tree(at, local_users=[CanonicalLocalUser(name="zzremote", privilege_level=15,
+                                                     hashed_password=digest,
+                                                     remote_login=CanonicalRemoteLogin(group="zzgroup"))])
 
 
 @_probe("/radius-servers/server/host", "/radius-servers/server/key")

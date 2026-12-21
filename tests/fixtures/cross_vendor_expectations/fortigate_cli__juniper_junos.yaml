@@ -646,7 +646,8 @@ per_field_expectation:
       setting passwords on the target. Both codecs preserve hashes verbatim
       with vendor tags so the loss surfaces in the validation report. No
       account arrives: 0 of 8 across the 4 cells that populate local users; 6
-      are refused for their FortiOS `ENC` secret and 2 hold no stored secret,
+      are refused for their FortiOS `ENC` secret and 2 are ones a remote
+      server checks (`set remote-auth enable`, with no password of their own),
       and each is a review comment in place of the account. Recorded
       `unsupported` rather than `lossy`: no account arrives on this corpus, so
       the record vanishes entirely (#436). Which account would arrive is

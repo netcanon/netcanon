@@ -42,6 +42,7 @@ from xml.parsers import expat
 
 from ..._bonds import bond_word
 from ..._comments import comment_text
+from ..._logins import format_remote_login_comment
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
@@ -208,6 +209,12 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         for user in intent.local_users:
             # An account the source gives no password is a review
             # comment, never a <user> with no <password>.
+            if user.remote_login is not None:
+                note = format_remote_login_comment(user, "xml", "OPNsense")
+                sys_el.append(ET.Comment(
+                    note.removeprefix("<!-- ").removesuffix(" -->")
+                ))
+                continue
             if holds_no_secret(user.hashed_password):
                 note = format_empty_hash_comment(
                     user.name, comment_syntax="xml",

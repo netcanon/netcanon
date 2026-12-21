@@ -583,10 +583,10 @@ per_field_expectation:
       the value was written into `encrypted-password`, a leaf that only holds
       a Linux crypt string, so the account either carried the source's stored
       secret as its literal password or could not authenticate at all. The 2
-      accounts with no stored secret, which up to 0.7.7 arrived, now vanish
-      too: the VyOS render writes a review comment naming each, in place of
-      the account, since an account written with no password could log in with
-      none. Recorded `unsupported` rather than `lossy`: no account arrives on
+      accounts a remote server checks (`set remote-auth enable`, with no
+      password of their own), which up to 0.7.7 arrived, vanish too: the
+      VyOS render writes a review comment naming each and its user group,
+      in place of the account. Recorded `unsupported` rather than `lossy`: no account arrives on
       this corpus, so the record vanishes entirely (#436). Which account would
       arrive is decided by its secret's form, so a source holding a secret
       this target can take would carry it. Before cutover, list the source
@@ -611,7 +611,7 @@ per_field_expectation:
       No secret is written in a form VyOS cannot consume. 6 accounts are
       refused for their secret (6 FortiOS `ENC` ciphertext) and vanish with
       it; that loss is recorded once, under `local_users[].name`. The 2
-      accounts with no stored secret do not arrive either (see
+      accounts a remote server checks do not arrive either (see
       `local_users[].name`), so there is no value to compare. Before #461 this
       key read preserved because the value was written into
       `encrypted-password`, a leaf that only holds a Linux crypt string; that

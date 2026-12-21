@@ -35,6 +35,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalIPv6Address,
     CanonicalLocalUser,
     CanonicalRADIUSServer,
+    CanonicalRemoteLogin,
     CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
@@ -340,6 +341,44 @@ class TestLocalUserNameRedaction:
         cats = {s.category for s in subs}
         assert "local-user-name" in cats
         assert "local-user-hash" in cats
+
+
+class TestUserGroupNameRedaction:
+    """The user group whose servers check an account's login (a FortiOS
+    ``remote-group``) is a name an operator chose, as often as not the
+    organisation's, and a FortiGate's output holds it."""
+
+    TEXT = (
+        'config system global\n    set hostname "fw1"\nend\n'
+        'config system admin\n    edit "alice"\n        set remote-auth enable\n'
+        '        set accprofile "super_admin"\n        set remote-group "zqacme-admins"\n'
+        "        set password ENC fakeBackupBlob==\n    next\nend\n"
+    )
+
+    def test_one_group_has_one_placeholder(self):
+        intent = CanonicalIntent(local_users=[
+            CanonicalLocalUser(name="a", remote_login=CanonicalRemoteLogin(group="zqacme")),
+            CanonicalLocalUser(name="b", remote_login=CanonicalRemoteLogin(group="zqother")),
+            CanonicalLocalUser(name="c", remote_login=CanonicalRemoteLogin(group="zqacme")),
+            CanonicalLocalUser(name="d", remote_login=CanonicalRemoteLogin()),
+            CanonicalLocalUser(name="e"),
+        ])
+        sanitized, subs = sanitize_intent(intent)
+        logins = [user.remote_login for user in sanitized.local_users]
+        assert [login and login.group for login in logins] == [
+            "usergroup1", "usergroup2", "usergroup1", "", None,
+        ]
+        assert [s.field for s in subs if s.category == "user-group-name"] == [
+            f"local_users[{i}].remote_login.group" for i in (0, 1, 2)
+        ]
+        assert intent.local_users[0].remote_login.group == "zqacme"
+
+    def test_the_output_names_the_placeholder(self):
+        result = sanitize_text(self.TEXT, "fortigate_cli")
+        assert "zqacme" not in result.sanitized_text
+        assert "alice" not in result.sanitized_text
+        assert "fakeBackupBlob" not in result.sanitized_text
+        assert '#     set remote-group "usergroup1"' in result.sanitized_text
 
 
 class TestSNMPv3UserNameRedaction:

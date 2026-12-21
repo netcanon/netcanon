@@ -400,6 +400,20 @@ same kind of field and has a row of the same kind:
 parser reads from `config system virtual-switch` and no renderer
 writes.
 
+### A field that says a record is not what it looks like
+
+`CanonicalLocalUser.remote_login` says that a remote server checks the
+account's login, and that the password beside it is a backup.  No
+renderer writes the field, but unlike a hint it changes what a target
+is given: every renderer that writes the record has to ask for it
+BEFORE it reads the rest, or the record is written as what it looks
+like (here a local account whose password is the backup).  So the path
+is declared unsupported by every codec, each renderer writes a
+`review:` line in the record's place, and the test walks every
+renderer of the record (`_USER_RENDERING_TARGETS`), not a list of the
+ones that were changed.  A pass that merges two records into one keeps
+the field from either.
+
 ### Switch-level globals stamped onto every record
 
 Some fields are conceptually switch-level (one per device) but the

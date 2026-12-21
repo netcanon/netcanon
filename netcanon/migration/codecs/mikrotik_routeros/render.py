@@ -53,6 +53,7 @@ import re
 from typing import Any
 
 from ..._bonds import bond_word
+from ..._logins import format_remote_login_comment
 from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
@@ -1333,6 +1334,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # added with none has a blank one ("If not specified, it is
             # left blank").  A RouterOS export holds no password, so
             # every user of one is here.
+            if user.remote_login is not None:
+                lines.append(format_remote_login_comment(
+                    user, "hash", "RouterOS",
+                ))
+                continue
             if holds_no_secret(user.hashed_password):
                 lines.append(format_empty_hash_comment(
                     user.name, comment_syntax="hash",

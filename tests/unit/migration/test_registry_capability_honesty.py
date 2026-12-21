@@ -79,6 +79,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalLAG,
     CanonicalLocalUser,
     CanonicalRADIUSServer,
+    CanonicalRemoteLogin,
     CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
@@ -284,7 +285,11 @@ def _maximal_intent() -> CanonicalIntent:
             balancing="round-robin")],
         local_users=[CanonicalLocalUser(
             name="admin", privilege_level=15, hashed_password="$9$h",
-            role="admin")],
+            role="admin"),
+            # An account whose login a remote server checks
+            # (/local-users/user/remote-login).
+            CanonicalLocalUser(
+                name="r", remote_login=CanonicalRemoteLogin(group="g"))],
         radius_servers=[CanonicalRADIUSServer(host="10.0.0.1", key="$9$r")],
         vxlan_vnis=[CanonicalVxlan(
             vlan_id=10, vni=10010, mcast_group="239.1.1.1",

@@ -49,6 +49,7 @@ from pydantic import ValidationError
 
 from ...models.migration import CapabilityMatrix
 from .._bonds import active_backup_warnings
+from .._logins import remote_login_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
@@ -239,6 +240,14 @@ class CodecBase(ABC):
     #: :meth:`render_warnings` says so under this name, and of each
     #: SNMPv3 user and RADIUS secret it cannot carry.
     local_user_target_label: ClassVar[str | None] = None
+
+    #: Whether :meth:`render` writes, in place of an account whose login
+    #: a remote server checks, the account's own lines as comments
+    #: (FortiOS, whose own statements they are).  Every renderer of local
+    #: users writes a review line for such an account and never the
+    #: account (:mod:`netcanon.migration._logins`); the default
+    #: :meth:`render_warnings` says which of the two is in the output.
+    gives_remote_login_lines: ClassVar[bool] = False
 
     #: Whether :meth:`render` writes RADIUS servers, each with its
     #: shared secret where
@@ -671,8 +680,11 @@ class CodecBase(ABC):
 
         Returns:
             One sentence a record, naming it and never a secret of it.
-            The default: one for each local user that holds no
-            password, where :attr:`local_user_target_label` is set
+            The default, where :attr:`local_user_target_label` is set:
+            one for each account whose login a remote server checks
+            (:func:`netcanon.migration._logins.remote_login_warnings`),
+            which none of the next three speaks of again; one for each
+            local user that holds no password
             (:func:`netcanon.migration._user_secrets.empty_hash_warnings`),
             and one for each account a target with no role below an
             administrator leaves out
@@ -689,9 +701,13 @@ class CodecBase(ABC):
         warnings: list[str] = []
         label = self.local_user_target_label
         if label:
-            users = getattr(tree, "local_users", None) or []
+            every = getattr(tree, "local_users", None) or []
+            users = [u for u in every if u.remote_login is None]
             warnings += (
-                empty_hash_warnings(users, label)
+                remote_login_warnings(
+                    every, label, lines_given=self.gives_remote_login_lines,
+                )
+                + empty_hash_warnings(users, label)
                 + unmigratable_hash_warnings(users, label, self.takes_password)
                 + below_admin_warnings(
                     users, getattr(tree, "source_vendor", ""), self.name, label,

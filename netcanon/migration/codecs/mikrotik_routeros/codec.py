@@ -72,6 +72,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import IPV6 as CLIENTS_IPV6
 from ..._snmp_clients import NONE as CLIENTS_NONE
 from ..._snmp_clients import SEVERAL as CLIENTS_SEVERAL
@@ -617,6 +618,7 @@ class MikroTikRouterOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            *REMOTE_LOGIN_NOT_WRITTEN,
             UnsupportedPath(
                 path=CLIENTS_SEVERAL,
                 reason=(

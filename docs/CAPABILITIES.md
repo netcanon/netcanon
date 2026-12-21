@@ -561,6 +561,7 @@ place for is a row of the sections not translated (see
 | `/nat` | Unsupported | NAT is Tier 3 — semantics are tightly coupled to interface zone designations. |
 | `/system/timezone` | Supported | `clock timezone <zone> <hours> [<minutes>]`, an offset from UTC, and `clock summer-time` for summer time, a rule of its own (Cisco, Catalyst 9300 System Management Configuration Guide, IOS XE 17.12.x: hours -23 to +23, west of UTC negative); no name of the tz database is taken.  An offset in whole hours, -12 to +14, with no `clock summer-time` in the config is read as the database's fixed zone of that offset (`EST -5 0` is `Etc/GMT+5`); its label is not carried.  An offset kept with a summer-time rule (which zone keeps that rule is not read from it), one with minutes or past those hours, and any other form, is a row and no zone; the last line is the zone.  Written after the hostname: UTC and a fixed offset under a label of `UTC` and the offset (`clock timezone UTC-5 -5 0`); any other name is a comment line that holds the job (§ C), since no summer-time rule is derived from a name here.  Not established: whether IOS-XE takes a sign and digits in the label.  ⚠️ Until 2026-12-06 the line was a row and nothing more, and a zone from another platform was in no IOS-XE output. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  IOS-XE writes a local account's privilege level and no role, from any source; a role the source names is not carried. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 #### `cisco_iosxe` (NETCONF / OpenConfig, bidirectional Phase 0.5 stub)
 
@@ -586,7 +587,7 @@ drift.
 | `/interfaces/interface/config/ip-mtu` | Unsupported (no IP MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/config/ipv6-mtu` | Unsupported (no IPv6 MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/{config/vrf,dhcp-client,dhcp-client-v6,lag-member-of}` | Unsupported (the interface is written without them, as without its switchport fields) |
-| `/local-users/user/{name,role,privilege-level,hashed-password}` | Unsupported (no `<system><aaa>` is written) |
+| `/local-users/user/{name,role,privilege-level,hashed-password,remote-login}` | Unsupported (no `<system><aaa>` is written) |
 | `/lags/lag/{name,mode,members,balancing}` | Unsupported |
 | `/dhcp-servers/pool/{range,more-ranges,interface,gateway,dns-servers,domain-name,lease-time}` | Unsupported |
 | `/system/{hostname,dns-server,ntp-server}` | Unsupported |
@@ -670,6 +671,7 @@ gotchas").
 | `/access-list/{extended,standard,ipv6}` | Unsupported | Tier 3 — auto-translating ACL semantics across vendors risks shipping subtly-permissive rules. |
 | `/system/timezone` | Supported | `clock timezone <name>`, a name of the tz database (Arista, "System Clock and Time Protocols"); the last such line is the zone.  A value of another shape (`PST`) is a row and no zone.  Whether EOS takes every name of the database is not established; such a name is written as it stands. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of EOS.  From another platform the account is given `role network-admin` at privilege 15 and `role network-operator` below it, chosen from the privilege level; the source's role is not carried.  An account in a role the source config defines is written under a `review:` line onto EOS, since what the role grants is not translated, and the job is `partial`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 #### `aruba_aoss` (bidirectional)
 
@@ -725,6 +727,7 @@ an address in a VLAN, on a loopback or on the OOBM port.  The job is
 | `/snmp/v3-user/group-access` | Lossy | AOS-S has four SNMPv3 groups and no way to add one (AOS-S 16.10 and 16.11 Management and Configuration Guide, "Group access levels"): `managerpriv` and `managerauth` read every object and write every object but `vacmContextTable`, `vacmAccessTable` and `vacmViewTreeFamilyTable`; `operatorauth` and `operatornoauth` read every object but the security MIB, the TFTP mode, the USM user table, the community table and those three tables, and write the `samplingProbe` MIB.  A user from another platform whose group reads and writes every object is put in the manager group of its level (`managerpriv` with privacy, `managerauth` without), with no line: no group of the switch writes the three tables.  One whose group reads every object is put in the operator group of its level, under a `;` comment line with `review:`, since no group reads every object and writes nothing; so is a user with no authentication, which only `operatornoauth` takes.  One whose group grants it no access, or whose grant the source states in no form the tree carries, is in no group, under a `review:` line: what the switch gives a user in no group is not in HPE's guide.  The job is `partial` wherever a line is written.  What AOS-S's own groups grant is not read, since none reads or writes every object: a user from AOS-S is said on a target that declares a grant. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — AOS-S is a campus L2/L3 codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  AOS-S has two accounts, `manager` and `operator`, and chooses between them by the privilege level (15 is `manager`) from any source; a role the source names is not carried. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 #### `juniper_junos` (bidirectional)
 
@@ -803,6 +806,7 @@ second next hop of the same preference.
 | `/routing/bgp` | Unsupported | BGP / IS-IS / OSPF / MPLS stanzas parse-and-ignore in v1; Junos routing-options grammar warrants a dedicated follow-up. |
 | `/firewall/filter` | Unsupported | Junos firewall filters (family / term / from / then) are Tier 3 — distinct from ACL models in other codecs. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  A login class is written as it stands only from a config of Junos.  From another platform the account is given `super-user` at privilege 15, `operator` from 5 to 14 and `read-only` below 5, chosen from the privilege level; the source's role is not carried.  An account in a login class the source config defines is written under a `review:` line onto Junos, since what the class grants is not translated, and the job is `partial`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 #### `fortigate_cli` (bidirectional) — L2/L3 layer only (firewall policy is Tier 3, never translated)
 
@@ -891,6 +895,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 | `/nat/rule` | Unsupported | FortiGate NAT lives inside firewall policy and address / VIP objects — not auto-translatable. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — FortiGate is a firewall codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  An admin profile is written as it stands only from a config of a FortiGate.  From another platform an account at privilege 15 is given `super_admin`, and one below it is a review comment, since FortiOS documents no built-in profile below super_admin (prof_admin can change the configuration); the source's role is not carried.  An account in an admin profile the source config defines (any but the factory `prof_admin` and `super_admin`) is written under a `review:` line onto a FortiGate, since what the profile grants is not translated, and the job is `partial`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day.  The admin's own lines follow it, each behind a `#`. |
 
 #### `mikrotik_routeros` (bidirectional)
 
@@ -973,6 +978,7 @@ made (`routes`, § H).
 | `/nat/rule` | Unsupported | NAT rules are Tier 3 — informational only. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | RouterOS VXLAN exists but is rare in canonical scope and not modelled in v1. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  RouterOS writes `group=full` at privilege 15, `group=write` from 10 to 14 and `group=read` below 10, chosen from the privilege level from any source, a RouterOS one included: a custom group is read as privilege 1 and written `read`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 #### `opnsense` (bidirectional) — L2/L3 layer only (firewall policy is Tier 3, never translated)
 
@@ -1020,6 +1026,7 @@ comment and a warning of the job (see
 | `/snmp/trap-host/inform` | Unsupported | A host sent v1/v2c informs is a `review:` comment, not a host, and the job is `partial`: no OPNsense form for one is written by the codec. |
 | `/vxlan-vnis/{vni,source-interface,source-address,udp-port}` | Unsupported | VXLAN not modelled — OPNsense is a firewall codec. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  OPNsense writes `<groupname>admins</groupname>` at privilege 15 and `users` below it, chosen from the privilege level from any source, an OPNsense one included: a custom group is not carried.  As a **source**, an account whose `<disabled>` is set is locked on the firewall, and is left out and listed (`disabled: system user`, naming no account); one whose `<expires>` holds a date is carried with no expiry, and a row says so. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 #### `cisco_nxos` (Cisco NX-OS, bidirectional, certified)
 
@@ -1046,6 +1053,7 @@ text").  The lossy / unsupported exceptions:
 | `/system/raw-sections/features` | Lossy | `feature <name>` lines are derived on render from the canonical-tree shape (any SVI → `feature interface-vlan`, etc).  Source features not motivated by a canonical surface (`feature scp-server`, `feature telnet`) are dropped; re-authorise on the target. |
 | `/local-users/user/privilege-level` | Lossy | NX-OS uses a named `role` (network-admin / network-operator / custom), not a numeric privilege.  network-admin / vdc-admin → 15, everything else → 1.  The named role round-trips losslessly same-vendor. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of NX-OS.  From another platform the account is given `role network-admin` at privilege 15 and `role network-operator` below it, chosen from the privilege level; the source's role is not carried.  An account in a role the source config defines is written under a `review:` line onto NX-OS, since what the role grants is not translated, and the job is `partial`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | The trailing `localizedkey` keyword is a CLAIM that the digest is already localised against this agent's engine ID, so it is both read and re-emitted per line: a key from another agent is refused (review comment, no `snmp-server user` line), a genuine passphrase renders WITHOUT the keyword and the Nexus localises it on commit, and a localised digest keeps its keyword.  NX-OS 10.x `localizedV2key` is normalised to the older `localizedkey` form on render.  Re-key SNMPv3 users on the target across OS-version boundaries. |
 | `/snmp/v3-user/engine-id` | Lossy | engineID emitted colon-decimal (`128:0:0:9:…`); cross-vendor sources typically use hex.  Preserved verbatim same-vendor; cross-vendor render may need re-keying. |
 | `/snmp/trap-host/v3-user` | Supported | A trap host sent SNMPv3 notifications as a user is `snmp-server host <address> traps version 3 {noauth \| auth \| priv} <user>` (Cisco, NX-OS system management guide), read back with its user and level (an `informs` line too), and written only beside an `snmp-server user` line of the same name in the output: otherwise it is a `!` comment line with `review:`, and the job is `partial`.  ⚠️ In 0.8.0 and 0.8.1 every `version 3` host line was a row, and before 0.8.0 it was read as a v2c host. |
@@ -1123,6 +1131,7 @@ banner is text").  The lossy / unsupported exceptions:
 | `/firewall` | Unsupported | IOS-XR firewall features are Tier-3 stateful surfaces (parity with IOS-XE). |
 | `/nat` | Unsupported | IOS-XR NAT (`nat64` / `cgnat`) is Tier-3. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of IOS XR.  From another platform the account is given `group root-lr` at privilege 15 and `group operator` below it, chosen from the privilege level; the source's role is not carried.  An account in a user group the source config defines is written under a `review:` line onto IOS XR, since what the group grants is not translated, and the job is `partial`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 #### `aruba_aoscx` (Aruba AOS-CX, bidirectional, certified)
 
@@ -1159,6 +1168,7 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | `/system/raw-sections/version-banner` | Lossy | The `!Version ArubaOS-CX <release>` banner + service footer lines (`ssh server`, `https-server`, `clock` other than `clock timezone`, `spanning-tree`, `system interface-group`) are discarded on parse and a synthesised banner is emitted on render; re-apply management-plane services on the target. |
 | `/local-users/user/privilege-level` | Lossy | Named `group` (administrators / operators / auditors / custom), not numeric: administrators → 15, everything else → 1.  The `password ciphertext` blob is AES-encrypted with the device key (portable same-device only); cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of AOS-CX.  From another platform the account is given `group administrators` at privilege 15 and `group operators` below it, chosen from the privilege level; the source's role is not carried.  An account in a user group the source config defines is written under a `review:` line onto AOS-CX, since what the group grants is not translated, and the job is `partial`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `auth-pass ciphertext <blob>` claims the value is encrypted under this device's key, true only of a key this switch produced, so a key belonging to another agent is refused (review comment, no `snmpv3 user` line).  A source passphrase is portable and renders through `auth-pass plaintext`, which the switch encrypts itself; the parser already accepts both keywords, so the recovered form round-trips. |
 | `/snmp/v3-user/auth-protocol` | Supported | AOS-CX's `auth` is `md5`, `sha` (SHA-1), or since 10.13 `sha224`, `sha256`, `sha384` or `sha512` ([`snmpv3 user`](https://arubanetworking.hpe.com/techdocs/AOS-CX/10.15/HTML/snmp_mib/Content/Chp_SNMP/SNMP_cmds/snm-use.htm), AOS-CX SNMP/MIB Guide), each written and read as the switch names it; an output from another platform is stamped 10.13.  ⚠️ Up to 0.8.1 every protocol but MD5 was written `sha`, a user keyed with another hash, which authenticates no manager. |
 | `/snmp/v3-user/priv-protocol` | Lossy | AOS-CX's `priv` is `des`, `aes` (AES-128), or since 10.13 `aes192` or `aes256` (the same page), each written as the switch names it.  It has no 3DES: a user of it is a `!` comment line with `review:` in place of the user, and the job is `partial`.  ⚠️ Up to 0.8.1 every AES was written `aes` and `3des` `des`, a weaker cipher.  At its default `snmpv3 security-level auth-privacy` the switch admits only a user with privacy (HPE, AOS-CX command reference, `snmpv3 security-level`), and the output does not change that level: a user with no privacy is written under a `review:` line and the job is `partial`.  A user with no authentication, or with a protocol and not its key (or a privacy key and no protocol), is a `review:` line in place of the user.  ⚠️ Up to 0.8.1 a user with no authentication was left out with no line, and one missing a key was written with an empty key slot, in jobs that said `completed`.  MD5 and SHA-1 give a key shorter than AES-192 or AES-256 takes, and SHA-224 one shorter than AES-256's, and the two methods of extending it in use (Cisco's and the AES draft's) do not decrypt each other's users; no HPE page found says which AOS-CX uses, so a user from another platform with such a pair is written under a `!` comment line that asks for a check on the device, and the job is not held. |
@@ -1206,6 +1216,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 | `/system/raw-sections/version-banner` | Lossy | The `// vyos-config-version` trailer is discarded on parse and a synthesised trailer is emitted on render.  The `service` / `system` management nodes no reader takes (SSH / syslog / DNS) are not translated: each is a row of the Tier-3 banner (§ B, "A node's path"); re-apply those services on the target. |
 | `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege in the common case; every login user is read as privilege 15 with no role.  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  VyOS states no role: every login user on VyOS 1.3 to 1.5 has full configuration access and sudo.  An account at privilege 15 is written without its role, and one below it is a review comment rather than an administrator. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 | `/lags/lag/mode` | Lossy | Bonding `mode 802.3ad`, and a bond with no `mode` (the default), → LACP `active`; `round-robin` / `xor-hash` / `broadcast` → a static aggregate; `active-backup` / `transmit-load-balance` / `adaptive-load-balance` → `active-backup`, a bond whose peer needs no aggregate.  How each spreads its traffic is kept as `/lags/lag/balancing` and each is written as it was.  A passive bundle is written with no `mode`. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | v3 USM auth/privacy keys carry one of two leaves under both `auth` and `privacy`: `encrypted-password` (localised against VyOS's own engine ID) or `plaintext-password` (VyOS hashes it on commit).  Both are parsed — `plaintext-password` was previously dropped on the floor, building the user with an empty key — and each is re-emitted through the leaf matching its recorded kind, so a passphrase is never relabelled as this agent's own localised key.  Round-trips verbatim same-vendor.  A passphrase from any source is written as `plaintext-password`, from which VyOS derives its own key on commit ([VyOS, SNMP](https://docs.vyos.io/en/latest/configuration/service/snmp.html)); a key another device localised or encrypted is refused with its user, a `review:` comment in its place.  VyOS refuses on commit a user without a group, an authentication password and a privacy password (vyos-1x `service_snmp.py`, 1.4 and current), and its documentation asks for a plaintext password of at least 8 characters: such a user is a `review:` comment in place of the user, and the job is `partial`.  ⚠️ Up to 0.8.1 every foreign user was refused, a passphrase included; a user with no authentication was left out with no line, and one with no privacy written without it, in jobs that said `completed`. |
 | `/snmp/v3-user/auth-protocol` | Lossy | VyOS's `auth type` is `md5` or `sha` (HMAC-SHA-96), each written as VyOS names it ([VyOS, SNMP](https://docs.vyos.io/en/latest/configuration/service/snmp.html)).  It has no SHA-2: a user of `sha224`, `sha256`, `sha384` or `sha512` is a `review:` comment in place of the user, and the job is `partial`.  ⚠️ Up to 0.8.1 every SHA-2 was written `sha`, a key derived with another hash, which authenticates no manager. |
@@ -1301,6 +1312,7 @@ text").  The lossy / unsupported exceptions:
 | `/nat` | Unsupported | OS10 does not host typical edge NAT. |
 | `/qos` | Unsupported | QoS / DCB is Tier-3 — too platform-specific to auto-translate. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of OS10.  From another platform the account is given `role sysadmin` at privilege 15 and `role netoperator` below it, chosen from the privilege level; the source's role is not carried.  An account in a role the source config defines is written under a `review:` line onto OS10, since what the role grants is not translated, and the job is `partial`. |
+| `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 
 
 ### B. Tier-3 sections detected banner
@@ -2066,6 +2078,17 @@ in rendered output find every such site.
      (`username <name> ssh-key <key>`) is not an account: the tree
      holds no key, and the line is a `username` row (up to 0.7.7 it
      was read as an account with no password).
+
+     An account whose login a remote server checks is a review line
+     whatever its password
+     ([`_logins.py`](../netcanon/migration/_logins.py)): a FortiOS
+     admin with `set remote-auth enable` may hold a password, which is
+     a backup for when the server cannot be reached, and a local
+     account with it would let that password in every day.  The line
+     says so, and never what the password is; onto a FortiGate the
+     admin's own lines follow it as comments, for when its user group
+     has been made.  Every codec declares
+     `/local-users/user/remote-login` `unsupported`.
   8. A role is a name that a device looks up among the roles it
      has (EOS, NX-OS and OS10 `role`, AOS-CX and IOS XR `group`,
      Junos `class`, FortiOS `accprofile`), so it crosses only
@@ -2411,7 +2434,8 @@ section G, for one that declares both.
 
 It can also be `partial` for what the target leaves out, or writes
 otherwise than the source states it, for a reason of its own: a
-local user that holds no password, an account past the one AOS-S
+local user that holds no password, one whose login a remote server
+checks, an account past the one AOS-S
 has for its role, a DHCP pool the target can be given no range for,
 a VLAN interface AOS-S cannot place.  The validation report is made
 from the tree before the renderer decides, so it does not list

@@ -55,6 +55,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
+from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
@@ -611,6 +612,7 @@ class DellOS10Codec(CodecBase):
             ),
         ],
         unsupported=[
+            *REMOTE_LOGIN_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/config/ipv6-mtu",
                 reason=(

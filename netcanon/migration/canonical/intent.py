@@ -1189,6 +1189,29 @@ class CanonicalVRRPGroup(BaseModel):
         return self
 
 
+class CanonicalRemoteLogin(BaseModel):
+    """How the source has a remote server check an account's login.
+
+    Read from a FortiOS admin (``set remote-auth enable``); no other
+    parser fills it.  :mod:`netcanon.migration._logins`.
+
+    Attributes:
+        group: The user group whose servers check the login (``set
+            remote-group``); empty where the source names none.
+        any_member: The one entry stands for every member of the group
+            (``set wildcard enable``), and its name is nobody's login.
+        server_kind: What the group's servers are, where the source's own
+            config gives one answer: every member of the group is a
+            server of that kind.  Empty where it does not (a group of
+            two kinds, a local user in it, a SAML server, a group the
+            config does not define).
+    """
+
+    group: str = ""
+    any_member: bool = False
+    server_kind: Literal["", "radius", "ldap", "tacacs+"] = ""
+
+
 class CanonicalLocalUser(BaseModel):
     """A local user account (Tier 2 — translate-with-review; password hash format is vendor-specific).
 
@@ -1205,12 +1228,19 @@ class CanonicalLocalUser(BaseModel):
         role: Role/group name in the vendor's native authorisation
             model (e.g. ``"manager"``, ``"operator"``, ``"admin"``,
             ``"super-user"``).
+        remote_login: Set where a remote server checks this account's
+            login; ``None`` for a local account.  ``hashed_password`` is
+            then a BACKUP, for when that server cannot be reached, and
+            never the account's everyday password: a renderer asks for
+            this field first, and writes no such account
+            (:mod:`netcanon.migration._logins`).
     """
 
     name: str
     privilege_level: int = 1
     hashed_password: str = ""
     role: str = ""
+    remote_login: CanonicalRemoteLogin | None = None
 
 
 class CanonicalRADIUSServer(BaseModel):

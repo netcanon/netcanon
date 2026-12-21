@@ -400,9 +400,45 @@ firewall translation is your primary need, see
   one.  Each is a `review:` line in the output and a warning of the job
 - Local admin / user accounts — `config system admin` with
   `set password ENC ...` form-preserving migration.  An admin with no
-  password of its own (one that authenticates through a remote
-  server) is a `review:` line on every target, FortiOS included: no
-  target writes an account with no password
+  password is a `review:` line on every target, FortiOS included: no
+  target writes an account with no password.  So is an admin whose
+  login a remote server checks (below), with a password or without.
+  The settings of an admin that are not read (`two-factor`,
+  `schedule`, `peer-auth` and the like) are a row of the job: their
+  names and how many admins state each, never a value
+
+### An admin a remote server checks
+
+```text
+config system admin
+    edit "ops1"
+        set remote-auth enable
+        set accprofile "super_admin"
+        set remote-group "net-admins"
+        set password ENC ...
+    next
+end
+```
+
+FortiOS has the servers of `net-admins` check this login.  A password
+on it is a backup, used when they cannot be reached (Fortinet, FortiOS
+Administration Guide, "Remote authentication for administrators"), and
+with `set wildcard enable` the one entry is every member of the group.
+Written as a local admin it would let the backup password in every
+day, so no target is written it:
+
+- onto another platform a `review:` line stands in its place;
+- onto a FortiGate the `review:` line is followed by the admin's own
+  lines, each behind a `#` and without its password.  Make the user
+  group first (`config user group` and its servers are not
+  translated), then add the admin from those lines.
+
+The job has a warning for each such admin and is `partial`, and the
+validation report lists `/local-users/user/remote-login`.  The line
+says RADIUS, LDAP or TACACS+ where every member of the group is a
+server of that one kind, and "a remote server" otherwise.  ⚠️ Up to
+0.8.1 such an admin with a password was written to a FortiGate as a
+plain local one, with the backup password, and nothing said so.
 
 ## L3 redundancy: VRRP (no anycast)
 

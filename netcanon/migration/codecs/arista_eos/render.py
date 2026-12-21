@@ -34,6 +34,7 @@ import re
 from typing import Any
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
+from ..._logins import format_remote_login_comment
 from ..._naming import sanitise_hostname
 from ..._one_value import ADDRESSES, left_out, one_value_tree, splits
 from ..._radius_secrets import (
@@ -569,6 +570,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # too.  It was written ``nopassword``: an account that logs
             # in with none, from the console and wherever remote login
             # without a password is allowed.
+            if user.remote_login is not None:
+                out.append(format_remote_login_comment(
+                    user, "exclamation", "Arista EOS",
+                ))
+                continue
             if holds_no_secret(user.hashed_password):
                 out.append(format_empty_hash_comment(
                     user.name, comment_syntax="exclamation",

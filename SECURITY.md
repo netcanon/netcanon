@@ -1228,6 +1228,20 @@ Guarded by `tests/unit/migration/test_an_account_with_no_password.py`,
 which reads every target's output for the account with a reader of
 the target's grammar of its own as well as with the target's parser.
 
+Nor is a backup password made the everyday one.  A FortiOS
+administrator with `set remote-auth enable` is let in by a remote
+server, and a password on it is for when that server cannot be
+reached.  The parser read the password alone, so from one FortiGate
+to another the account was written as a local one with it, in a job
+that said `completed`: whoever the server would have refused could log
+in with it.  The tree says the login is remote
+(`CanonicalLocalUser.remote_login`), every renderer of local users
+asks that before it asks for the password, and a review line stands in
+the account's place.  Onto a FortiGate its own lines are comments, not
+statements: the user group is not translated, and what FortiOS makes
+of an account whose group it refuses is not established.  Guarded by
+`tests/unit/migration/test_a_remote_login_is_not_a_local_account.py`.
+
 Nor is a secret written as a password unless the policy knows its
 form (`classify_hash`).  The Cisco parsers keep a secret's type
 number in front of it, and a type the policy did not know fell
@@ -1369,6 +1383,7 @@ on the canonical model:
 | Public IPv4 | RFC 5737 docs ranges |
 | Public / global IPv6 | RFC 3849 docs range (`2001:db8::`) — ULA / link-local / loopback / multicast / docs preserved |
 | Hashed passwords | Format-preserving fakes of the same kind (Junos `$9$`, FortiGate `ENC`, every crypt(3) `$id$`, bcrypt `$2y$`, AOS-CX `AQB` ciphertext, Cisco type-7 hex, Aruba SHA-1).  A parser's tag (`arista:sha512:`, `junos:`, `aoss_encrypted:`, `5 `) is kept and only the payload is faked, so a stored hash is never faked as a password as typed; text before a colon that no parser writes is faked with the rest |
+| The user group whose servers check an account's login (a FortiOS `remote-group`) | `usergroupN` |
 | SNMP communities, and the community a trap host is sent (the device's community's placeholder where it is one) | `public_redacted_N` |
 | SNMP contact / location (operator PII) | `<contact redacted>` / `<location redacted>` |
 | SNMPv3 user names (USM securityName), and the user a trap host is sent SNMPv3 notifications as (that user's placeholder) | `snmpv3userN` |

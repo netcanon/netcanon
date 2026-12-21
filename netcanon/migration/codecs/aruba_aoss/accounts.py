@@ -65,6 +65,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from ..._logins import remote_login_warnings, why_not_local
 from ..._one_value import breaks_its_quotes
 from ..._user_secrets import AOSS_ENCRYPTED, classify_hash, holds_no_secret, is_migratable
 from ...canonical.intent import CanonicalLocalUser
@@ -214,7 +215,10 @@ def aoss_accounts(users: Sequence[CanonicalLocalUser]) -> list[Account]:
     read: list[tuple[CanonicalLocalUser, str, str, str]] = []
     for user in users:
         alg, value = _split_aos_hash(user.hashed_password)
-        if alg == "__unmigratable__":
+        if user.remote_login is not None:
+            # Before its password is asked for: it is a backup.
+            why = why_not_local(user)
+        elif alg == "__unmigratable__":
             why = f"{value} hash from source vendor cannot be re-used on AOS-S"
         elif breaks_its_quotes(user.name) or breaks_its_quotes(value):
             why = (
@@ -314,7 +318,11 @@ def _held_warning(
     """The job's warning for an account held back because AOS-S cannot
     be given it as the source states it: a secret it does not take, a
     name or a value it does not read as one, no name.  Names the
-    account and the form of its secret, never the secret."""
+    account and the form of its secret, never the secret.  An account
+    whose login a remote server checks is said first, and nothing of its
+    secret but that there is one."""
+    if user.remote_login is not None:
+        return remote_login_warnings([user], "AOS-S")[0]
     if not user.name:
         return (
             f"A local user with no name ({role}) is not written for "

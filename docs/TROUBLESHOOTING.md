@@ -783,8 +783,7 @@ plain-text-password`, which asks for it; the OPNsense user manager).
 By design.  The source gave the account no password -- nothing, or a
 tag with nothing after it.  It may be an EOS or IOS-XE `nopassword`
 account, an account that authenticates only through RADIUS or
-TACACS+ (a Junos `remote` template, a FortiOS remote administrator),
-an OPNsense `<user>` with no `<password>`, a VyOS user with no
+TACACS+ (a Junos `remote` template), an OPNsense `<user>` with no `<password>`, a VyOS user with no
 `authentication`, an AOS-S `password manager` line printed without
 `include-credentials`, or any user of a RouterOS export, which prints
 no passwords.  Written as it stands, it would be an account that may
@@ -796,6 +795,22 @@ the account, and the job has a warning for it.
 
 **Action:** add the user on the device with a password, or set it up
 for remote login the way the target does that.
+
+### "A user came out as a comment that says a remote server checks its login"
+
+By design.  The source is a FortiGate, and the admin has `set
+remote-auth enable`: a RADIUS, LDAP or TACACS+ server checks its
+login, and a password it holds is a backup for when that server cannot
+be reached.  Written as a local account, the backup password would let
+it in every day, so no target writes it.  The line names the user
+group where the source does, and says whether the source holds such a
+password, never what it is.
+
+**Action:** set the server and its group up on the target, then add
+the account as one the server checks.  Onto a FortiGate the admin's
+own lines stand below the comment, each behind a `#`: make the group,
+take the `#` off, and give the admin a backup password of its own if
+it is to have one.
 
 ### "My user's role is not the one the source names"
 

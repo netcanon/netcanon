@@ -114,6 +114,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...limits import ticked
 from .._helpers import Uniques, address_key, mtu_read, mtu_written
@@ -586,6 +587,7 @@ class CiscoIOSXECodec(CodecBase):
             ),
         ],
         unsupported=[
+            *REMOTE_LOGIN_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/config/ipv6-mtu",
                 reason=(

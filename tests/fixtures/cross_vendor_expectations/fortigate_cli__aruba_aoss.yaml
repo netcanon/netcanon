@@ -350,8 +350,9 @@ per_field_expectation:
       `/local-users/user/privilege-level` is lossy on aruba_aoss
       (`docs/vendors/aruba_aoss.md`).
       Measured over the committed inputs: 8 accounts on 4 cells, none
-      arrives -- 6 hold a secret AOS-S cannot take, and 2 have no
-      password read from the source.  Trust-host / IP-based access
+      arrives -- 6 hold a secret AOS-S cannot take, and 2 are ones a
+      remote server checks (`set remote-auth enable`, with no password
+      of their own).  Trust-host / IP-based access
       controls (FortiOS ``set trusthost1``) are FortiGate-specific and
       not modelled in canonical, so they drop entirely on Aruba render.
     references: [local_users]

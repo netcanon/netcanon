@@ -122,6 +122,7 @@ _SAID_ELSEWHERE = (
     # A credential the target cannot carry, and an account.
     "hash from source vendor cannot be re-used on",
     "no password for this account",
+    "checks its login",
     "USM key",
     "shared secret",
     "below an administrator",

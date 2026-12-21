@@ -56,6 +56,7 @@ import re
 from typing import Any
 
 from ..._bonds import ACTIVE_BACKUP
+from ..._logins import format_remote_login_comment
 from ..._one_value import ADDRESSES, left_out, one_value_tree, splits
 from ..._radius_secrets import (
     FORTIOS_ENVELOPE,
@@ -93,6 +94,7 @@ from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
     CanonicalLAG,
+    CanonicalLocalUser,
 )
 from ...canonical.transforms import is_every_vlan
 from .._helpers import (
@@ -171,6 +173,39 @@ def snmpv3_protocols_lacked(user) -> list[str]:
     """Each protocol of an SNMPv3 *user* FortiOS has no value for
     (:func:`netcanon.migration._usm_keys.protocols_lacked`)."""
     return protocols_lacked(user, _SNMPV3_AUTH, _SNMPV3_PRIV)
+
+
+def _accprofile(user: CanonicalLocalUser, source_vendor: str) -> str:
+    """The admin profile *user* is given: ``super_admin`` for an
+    administrator, a FortiGate's own profile below that, or ``""``."""
+    if user.privilege_level >= 15:
+        return "super_admin"
+    return own_role(user, source_vendor, "fortigate_cli")
+
+
+def _remote_admin(user: CanonicalLocalUser, source_vendor: str) -> list[str]:
+    """The lines written for an admin whose login a remote server checks:
+    a review line, and the admin's own statements, each a comment.
+
+    None of them holds a password: the review line says that the source
+    has one, a backup, and that it is not written.
+    """
+    login = user.remote_login
+    lines = [f'edit "{_esc(user.name)}"', "    set remote-auth enable"]
+    profile = _accprofile(user, source_vendor)
+    if profile:
+        lines.append(f'    set accprofile "{_esc(profile)}"')
+    if login.any_member:
+        lines.append("    set wildcard enable")
+    if login.group:
+        lines.append(f'    set remote-group "{_esc(login.group)}"')
+    lines.append("next")
+    return [
+        "    " + format_remote_login_comment(
+            user, "hash", "FortiOS", lines_follow=True,
+        ),
+        *(f"    # {line}" for line in lines),
+    ]
 
 
 def _esc(value: str) -> str:
@@ -1720,6 +1755,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append("config system admin")
         defined = frozenset(tree.roles_defined)
         for user in tree.local_users:
+            # An admin whose login a remote server checks is a comment,
+            # its own lines included.  The group they name is not in this
+            # output: written live, the ``set remote-group`` line fails,
+            # and whether FortiOS then keeps the account as a local one,
+            # the backup password its everyday one, is not established
+            # (:mod:`netcanon.migration._logins`).
+            if user.remote_login is not None:
+                out.extend(_remote_admin(user, tree.source_vendor))
+                continue
             # An admin the source gives no password is a review line: an
             # admin with no ``set password`` has a blank one.
             if holds_no_secret(user.hashed_password):
@@ -1806,10 +1850,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     out.append(f'        set password "{_esc(payload)}"')
             # An administrator is super_admin; any other account here
             # names a profile of a FortiGate (below_admin, above).
-            accprofile = (
-                "super_admin" if user.privilege_level >= 15
-                else own_role(user, tree.source_vendor, "fortigate_cli")
-            )
+            accprofile = _accprofile(user, tree.source_vendor)
             out.append(f'        set accprofile "{_esc(accprofile)}"')
             out.append("    next")
         out.append("end")

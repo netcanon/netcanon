@@ -33,6 +33,7 @@ import ipaddress
 import re
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
+from ..._logins import format_remote_login_comment
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role, role_defined_line
 from ..._said import review, review_line
@@ -520,6 +521,8 @@ def _render_local_user(user, source_vendor: str = "") -> str:
     # altered.  Policy: :mod:`netcanon.migration._one_value`.
     # An account the source gives no password is a review line,
     # never the account without one.
+    if user.remote_login is not None:
+        return format_remote_login_comment(user, "exclamation", "Cisco NX-OS")
     if holds_no_secret(user.hashed_password):
         return format_empty_hash_comment(
             user.name, comment_syntax="exclamation", target_label="Cisco NX-OS",

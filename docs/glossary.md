@@ -39,6 +39,14 @@ by concern and listed alphabetically within each section.
   onto the source's own platform write a `review:` line above an
   account in such a role, since no output defines it.  Empty for a
   tree stored before the field existed.
+- **remote_login** — `CanonicalRemoteLogin | None` on
+  `CanonicalLocalUser`: what the source states of an account whose
+  login a remote server checks (a FortiOS admin with `set remote-auth
+  enable`): the user group, whether the entry is any member of it, and
+  the kind of server where the config settles it.  The password on such
+  an account is a backup.  No target is written the account: a
+  `review:` line stands in its place and the job is `partial`.  `None`
+  for a local account, and for a tree stored before the field existed.
 - **Ship-before-wire** — design pattern in which the canonical schema
   gains a field before any codec parses or renders it. Lets UI and
   pipeline plumbing advance independently of vendor-support breadth.

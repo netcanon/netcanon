@@ -328,10 +328,10 @@ per_field_expectation:
       comment naming the account, in place of the account. Up to 0.7.7 such an
       account was written as `/user add` with no `password=`, which RouterOS
       gives a blank password; a refused secret now drops the whole account, as
-      on every other target. The 2 accounts with no stored secret, which up to
-      0.7.7 arrived, now vanish too: the RouterOS render writes a review
-      comment naming each, in place of the account, since an account written
-      with no password could log in with none. Recorded `unsupported` rather
+      on every other target. The 2 accounts a remote server checks (`set
+      remote-auth enable`, with no password of their own), which up to 0.7.7
+      arrived, vanish too: the RouterOS render writes a review comment naming
+      each and its user group, in place of the account. Recorded `unsupported` rather
       than `lossy`: no account arrives on this corpus, so the record vanishes
       entirely (#436). Which account would arrive is decided by its secret's
       form, so a source holding a secret this target can take would carry it.

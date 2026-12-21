@@ -1206,6 +1206,41 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **API: a FortiOS administrator whose login a remote server checks is
+  not written as a local one.**  Such an administrator (`set
+  remote-auth enable`, with `set remote-group`) can hold a password as
+  a backup, for when the server cannot be reached (Fortinet, FortiOS
+  Administration Guide, "Remote authentication for administrators").
+  The parser read the password and nothing of the rest, so from one
+  FortiGate to another the output held a plain local administrator
+  whose everyday password was the backup one, in a job that said
+  `completed`; one with no password was a `review:` line that said "no
+  password" and not why.  `CanonicalLocalUser` gains `remote_login`
+  (`CanonicalRemoteLogin`: the group, whether the entry stands for any
+  member of it, and what the servers are -- RADIUS, LDAP or TACACS+ --
+  where the config gives one answer).  **Behaviour change:** no target
+  is written such an account, its source's own platform included.  A
+  `review:` line in its place says who checks the login and that a
+  backup password is not written, the job has a warning for it and is
+  `partial`, and the path `/local-users/user/remote-login` is
+  `unsupported` on every codec.  A FortiGate is given the
+  administrator's own lines too, each behind a `#`: `config user
+  group` is not translated, so the group they name is not in the
+  output, and what FortiOS makes of an account whose group it refuses
+  is not established.  A rename that makes one account of two keeps a
+  password with the login it belongs to.  The sanitiser replaces the
+  group's name (`usergroupN`).  The field is empty by default, a tree
+  stored without it loads with none, code of an earlier release that
+  reads a tree with it ignores the key, and no API answer or stored
+  job holds a tree (the OpenAPI document is unchanged); a caller of
+  the Python library sees the field.  Not read: a Junos `remote`
+  template account, which holds no password and is said as that.
+- **The settings of a FortiOS administrator that nothing reads are a
+  row.**  `set two-factor`, `set schedule`, `set peer-auth`, a `set
+  vdom` other than `root` and the like limit a login, and an account
+  written without them is let in where the source's was not; nothing
+  said so.  One row of `dropped_tier3_sections` now names each such
+  setting with how many administrators state it, and never a value.
 - **A FortiGate port is said to be a hardware-switch member only
   where the config lists it as one.**  The advisory that a port "is
   a hardware-switch (L2 fabric) member" whose new name "does NOT
