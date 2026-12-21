@@ -348,8 +348,8 @@ class TestShipBeforeWireUnsupportedDeclarations:
     # ``supported`` or ``lossy`` instead.  Paths NOT listed for a
     # codec must remain ``unsupported``.
     _WIRED_UP_BY_CODEC: dict[str, set[str]] = {
-        # Wave B + C — see commit feat(cisco_iosxe_cli): wire VRRP
-        # groups + SD-Access anycast-gateway.  IPv6 anycast remains
+        # Wave B + C — VRRP groups and the anycast gateway (its MAC is
+        # the interface's ``mac-address``, lossy).  IPv6 anycast remains
         # ``unsupported`` (no fixture coverage).  Per-VRF static
         # routes graduated to ``supported`` in v0.2.0 — ``ip route
         # vrf <NAME> <dest> <mask> <gw>`` round-trips through parse +

@@ -221,14 +221,17 @@ per_field_expectation:
   # -- VLANs.  Whole-record disposition: nothing under `vlans` drifts. --
 
   vlans:
-    disposition: good
-    note: >
-      Preserved on all 13 cells -- id, name, tagged and untagged port lists,
-      and the L3 address carried on the VLAN record itself (the SVI-on-VLAN
-      shape), which the IOS-XE render mounts onto a synthesized `interface
-      Vlan<N>`.  The target matrix declares the VLAN `description` and the
-      VLAN-record anycast companions lossy, but no fixture on this pair
-      populates them, so no cell reaches those paths.
+    disposition: lossy
+    reason: >
+      Preserved but for one anycast gateway -- id, name, tagged and untagged
+      port lists, and the L3 address carried on the VLAN record itself (the
+      SVI-on-VLAN shape).  An anycast gateway is written as the interface's
+      `mac-address`, and read back as one where the VLAN has a VNI and no
+      HSRP or VRRP group makes a gateway of its own on the interface.  One
+      cell holds an SVI with both `fabric forwarding mode anycast-gateway`
+      and an HSRP group: both are written, and the MAC is read back as the
+      interface's own.  The target matrix declares the VLAN `description`
+      lossy as well, but no fixture on this pair populates it.
     references: [nxos-iosxecli-surface]
 
   static_routes:
@@ -446,9 +449,12 @@ per_field_expectation:
     note: "Junos-only companion to `apply_groups`."
 
   anycast_gateway_mac:
-    disposition: good
-    note: >
-      The chassis-wide distributed-anycast-gateway MAC round-trips: NX-OS
-      `fabric forwarding anycast-gateway-mac <mac>` maps onto the IOS-XE
-      SD-Access equivalent, preserved on all 7 cells that populate it.
+    disposition: lossy
+    reason: >
+      NX-OS `fabric forwarding anycast-gateway-mac <mac>` is written on
+      IOS-XE as the `mac-address` of each VLAN interface that is an anycast
+      gateway, and the first of them is read back as the switch's.  IOS-XE
+      has no line for a MAC of the whole switch, so a switch that states the
+      MAC and has no such interface loses it: 3 of the 7 cells that populate
+      the field, and nothing on the target would use it there.
     references: [nxos-iosxecli-surface]

@@ -329,9 +329,9 @@ translatable with caveats:
   0.8.1 the address itself was written there (`source-interface
   10.255.0.1`)
 
-## L3 redundancy: VRRP + SD-Access anycast-gateway
+## L3 redundancy: VRRP + distributed anycast gateway
 
-**New in v0.2.0** (Waves B + C — VRRP and SD-Access anycast-gateway
+**New in v0.2.0** (Waves B + C — VRRP and anycast-gateway
 wire-up) on `cisco_iosxe_cli`.  The NETCONF codec reads and writes
 VRRP (next section) and no anycast gateway.
 
@@ -497,33 +497,48 @@ and `shutdown` were read as the interface's -- its description
 replaced and the interface down on every target -- in a job that
 said nothing of it.
 
-### SD-Access anycast-gateway
+### Distributed anycast gateway
 
-Catalyst 9000 fabric-mode anycast: per-SVI marker plus a chassis-wide
-MAC declaration.
+A Catalyst 9000 has no line that says "this is an anycast gateway".
+Every switch of the fabric gives the VLAN interface the same address
+and the same `mac-address` (Cisco, *BGP EVPN VXLAN Configuration
+Guide*, IOS XE 17, "Configuring EVPN VXLAN Integrated Routing and
+Bridging"; for SD-Access, *LISP VXLAN Fabric Configuration Guide*, IOS
+XE 17.9, "Configuring Fabric Edge Node"):
 
 ```text
-fabric forwarding anycast-gateway-mac 0001.c73a.0000
+vlan configuration 100
+ member evpn-instance 1 vni 10100
 !
 interface Vlan100
+ mac-address 0001.c73a.0000
  ip address 10.1.100.1 255.255.255.0
- fabric forwarding mode anycast-gateway
 !
 ```
 
-Canonical mapping:
-
-- Top-level `fabric forwarding anycast-gateway-mac AABB.CCDD.EEFF`
-  lands on `CanonicalIntent.anycast_gateway_mac` (converted from
-  Cisco's dotted-triplet to canonical colon-hex; renders back to
-  dotted-triplet).
-- Per-SVI `fabric forwarding mode anycast-gateway` mirrors the
-  primary IP as the anycast: `virtual_gateway_address = ip` on every
-  IPv4 address record.  Order-independent (works whether the marker
-  precedes or follows `ip address`).
-- The discriminator gate is structural — a plain SVI with no
-  `fabric forwarding mode anycast-gateway` line parses with
-  `virtual_gateway_address=""`.
+- **Read.**  An interface with a `mac-address` and an IPv4 address is
+  taken for an anycast gateway where it is the VLAN interface of a VLAN
+  that has a VNI, or has a `lisp mobility <name>` line, and no VRRP or
+  HSRP group.  Its address is then the gateway's too
+  (`virtual_gateway_address = ip`).  The first such MAC is the switch's
+  (`anycast_gateway_mac`); an interface with another keeps its own
+  (`virtual_gateway_mac`).  A `mac-address` on any other interface is
+  not translated, and a row of the sections not translated names the
+  interfaces, never the MAC.
+- **Written.**  `mac-address`, before the address, on each interface
+  whose own address is the gateway (from NX-OS, or an EOS `ip address
+  virtual`).  A `! review:` line says so where the source states no
+  MAC, states a second one for the interface, or where the VLAN has no
+  VNI in the config: without a VXLAN fabric, HSRP or VRRP is what gives
+  several switches one gateway.
+- The other way Cisco gives, `default-gateway advertise` under `l2vpn
+  evpn` with each switch keeping its own MAC, is not read or written.
+- ⚠️ Up to 0.8.1 the output had the NX-OS lines, `fabric forwarding
+  anycast-gateway-mac <mac>` for the switch and `fabric forwarding mode
+  anycast-gateway` on the interface.  No Cisco guide of a Catalyst has
+  them.  In a config made with 0.8.1 or older, put `mac-address <mac>`
+  on each of those interfaces instead.  The parser still reads the old
+  lines.
 
 ### Known limitations
 
@@ -542,10 +557,9 @@ Canonical mapping:
   interfaces share one (above); every other target's matrix says it
   is not written.  Up to 0.8.1 the value was dropped, and nothing said
   so.
-- **IPv6 SD-Access anycast is unsupported.**  IPv4 SD-Access anycast
-  is fully wired; IPv6 (`fabric forwarding ipv6 mode
-  anycast-gateway`) is rare in production captures and stays
-  declared `unsupported` until demand arrives.
+- **An IPv6 anycast gateway is unsupported.**  The IPv6 address of a
+  VLAN interface is read and written; that it is a gateway shared by
+  every switch is not.
 - **VRRP and HSRP are written; CARP is not.**  A VRRP group is
   written as `vrrp` lines and an HSRP group (an IOS-XE `standby`
   group, an NX-OS `hsrp` block) as `standby <group> ...` lines.  An
@@ -573,11 +587,12 @@ Canonical mapping:
   where a group holds it, as well as where a group needs it (a group
   above 255, or an IPv6 address).  Up to 0.8.1 a version 2 that no
   group needed was not kept, and a row said so.
-- **A virtual gateway beside the SVI's own address.**  IOS-XE
-  SD-Access has no form for a gateway address that differs from the
+- **A virtual gateway beside the SVI's own address.**  An IOS-XE
+  anycast gateway is the interface's own address: there is no form for
+  a gateway address that differs from the
   SVI's own (the Junos and Arista VARP shape).  Where the gateway is
   on an interface record, the render writes a `! review:` line and
-  no SD-Access marker.  From Junos (`virtual-gateway-address` on an
+  no `mac-address`.  From Junos (`virtual-gateway-address` on an
   `irb` unit, which the parser puts on its VLAN) no line of the
   output says so: the job lists
   `/vlans/vlan/ipv4/address/virtual-gateway-address` among its lossy
@@ -592,7 +607,8 @@ Canonical mapping:
   — VRRP canonical model + the modern-AF lossy rationale.
 - [`../v0.2.0-planning/02-anycast-gateway/`](../v0.2.0-planning/02-anycast-gateway/)
   — anycast-gateway canonical model; see `01-canonical-model.md`
-  § "NX-OS shape" for the IP-mirror semantic shared with SD-Access.
+  § "NX-OS shape" for the IP-mirror semantic.  Its IOS-XE grammar is
+  NX-OS's, and is what this codec wrote up to 0.8.1.
 
 ## Lossy paths
 

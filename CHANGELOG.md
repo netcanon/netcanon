@@ -1265,6 +1265,24 @@ timestamp if your timezone matters for an audit.
   blocks out of an EOS config, keeps them; and a MAC-VRF of Junos that
   no VLAN is called after is a `! review:` line on EOS, where it was
   left out with no word.
+- **An anycast gateway of a Catalyst is read, and written as one.**
+  Cisco's Catalyst 9000 guides make a distributed anycast gateway by the
+  same address and the same `mac-address` on the VLAN interface of every
+  switch (IOS XE 17, "BGP EVPN VXLAN Configuration Guide" and "LISP
+  VXLAN Fabric Configuration Guide").  The codec wrote NX-OS's lines
+  instead, `fabric forwarding anycast-gateway-mac` and `fabric
+  forwarding mode anycast-gateway`, which are in no Catalyst guide, and
+  read no `mac-address`: a Catalyst's gateway was a plain address on
+  every target, and nothing said so.  A gateway that is the interface's
+  own address is now written with ` mac-address <mac>`.  A
+  `! review:` line says what the source does not state: a MAC, a second
+  MAC, or a VNI for the VLAN, without which Cisco describes HSRP or VRRP
+  and not this.  An interface that states a `mac-address` is read as a
+  gateway where its VLAN has a VNI or it has a `lisp mobility` line, it
+  has an IPv4 address, and it has no VRRP or HSRP group; the others are
+  one row, which names a few of them and no MAC.  The switch's MAC has
+  no line of its own on IOS-XE, so `/anycast-gateway-mac` is `lossy`
+  there.  The old lines are still read.
 - **A VRF's route targets onto EOS are written in the VRF's form.**
   Under `router bgp`, EOS takes `route-target both <rt>` in a VLAN's
   block, and in a VRF's an import and an export line that each name the

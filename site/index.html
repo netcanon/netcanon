@@ -485,9 +485,10 @@ end</code></pre>
         <td>CLI parser infers IANA type from name prefix (GigabitEthernet &rarr; ethernetCsmacd, Loopback &rarr;
         softwareLoopback) but cannot detect all IANA types.</td></tr>
     <tr><td><code>&hellip;/interface/ipv4/address/virtual-gateway-address</code></td><td class="warn">lossy</td>
-        <td>SD-Access anycast-gateway (<code>virtual_gateway_address == the interface primary IP</code>) round-trips via
-        <code>fabric forwarding mode anycast-gateway</code>, but a SEPARATE cross-vendor VARP virtual IP (the Arista/Junos
-        shape, <code>virtual_gateway_address != the interface IP</code>) has no IOS-XE equivalent and drops on render
+        <td>An anycast gateway that is the interface's own address (<code>virtual_gateway_address == the interface
+        primary IP</code>) is written as the interface's <code>mac-address</code>, the same on every switch, and read
+        back where the interface's VLAN has a VNI or the interface a <code>lisp mobility</code> line; a SEPARATE
+        cross-vendor VARP virtual IP (the Arista/Junos shape, <code>virtual_gateway_address != the interface IP</code>) has no IOS-XE equivalent and drops on render
         (review comment only). Demoted from supported to <strong>lossy</strong> so the separate-VIP loss surfaces instead
         of reporting <code>severity:ok</code> (silent-loss guard).</td></tr>
     <tr><td><code>/firewall</code></td><td class="unsup">unsupported</td>

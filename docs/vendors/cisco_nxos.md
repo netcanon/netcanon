@@ -243,9 +243,10 @@ Canonical mapping:
   `CanonicalIntent.anycast_gateway_mac` (dotted-triplet ↔ canonical
   colon-hex).
 - Per-SVI `fabric forwarding mode anycast-gateway` mirrors the
-  primary IP as the anycast (`virtual_gateway_address = ip`).  This
-  is the same IP-mirror semantic shared with the IOS-XE SD-Access
-  codec.
+  primary IP as the anycast (`virtual_gateway_address = ip`).  The
+  IOS-XE CLI codec holds its anycast gateway the same way, and writes
+  it as the interface's `mac-address`: a Catalyst has no `fabric
+  forwarding` lines.
 
 **IPv6 anycast is unsupported** — IPv4 DAG is fully wired; the IPv6
 companion parses-and-ignores in v1 (parity with the IOS-XE codec's

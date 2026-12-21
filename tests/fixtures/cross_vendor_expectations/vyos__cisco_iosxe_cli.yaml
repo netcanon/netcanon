@@ -683,8 +683,8 @@ per_field_expectation:
     note: >
       Source-side gap: vyos declares `/anycast-gateway-mac` unsupported, so
       the fabric-wide MAC never enters the canonical tree from this source;
-      measured empty on all 13 cells.  cisco_iosxe_cli declares it SUPPORTED
-      (it rides the chassis-wide `fabric forwarding` surface), so an IOS-XE
+      measured empty on all 13 cells.  cisco_iosxe_cli declares it lossy
+      (it is the `mac-address` of each gateway's interface), so an IOS-XE
       anycast gateway is something to build after the migration rather than
       something the migration loses.
     references: [vyos-iosxe-cli-surface]

@@ -313,20 +313,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append(f"ip domain name {tree.domain}")
         out.append("!")
 
-    # --- SD-Access anycast-gateway system-wide MAC ---
-    # ``fabric forwarding anycast-gateway-mac <MAC>`` declares the
-    # chassis-wide MAC every SD-Access SVI shares as its virtual L2
-    # next-hop.  IOS-XE / NX-OS use dotted-triplet wire form
-    # (``aabb.ccdd.eeff``); we convert from canonical colon-hex.  Per-
-    # SVI ``fabric forwarding mode anycast-gateway`` lines are emitted
-    # inside the interface stanza below — both surfaces are needed for
-    # the SD-Access fabric to function.
-    if tree.anycast_gateway_mac:
-        dotted = _mac_to_dotted_triplet(tree.anycast_gateway_mac)
-        if dotted:
-            out.append(f"fabric forwarding anycast-gateway-mac {dotted}")
-            out.append("!")
-
     # --- local users ---
     # Cisco form: `username X privilege N secret <type> <hash>`.
     # Canonical ``hashed_password`` preserves whatever opaque hash the
@@ -564,10 +550,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         for n in v.untagged_ports:
             vlan_referenced_names.add(n)
 
+    # The VLAN interfaces of the Layer 2 VNIs, where an anycast gateway is.
+    in_a_vni = {f"vlan{vx.vlan_id}" for vx in tree.vxlan_vnis}
+
     for iface in ordered_ifaces:
         body: list[str] = []
         if iface.description:
             body.append(f" description {iface.description}")
+        body.extend(_anycast_gateway_lines(
+            iface, tree.anycast_gateway_mac, iface.name.lower() in in_a_vni,
+        ))
         if iface.vrf:
             body.append(f" vrf forwarding {iface.vrf}")
         # IPv4 addresses — Cisco needs dotted-decimal masks.  IOS-XE
@@ -597,29 +589,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             mask = _prefix_to_mask(addr.prefix_length, vendor="cisco_iosxe_cli")
             suffix = " secondary" if idx > 0 else ""
             body.append(f" ip address {addr.ip} {mask}{suffix}")
-        # SD-Access anycast-gateway per-SVI marker.  When any IPv4
-        # address on this interface carries a ``virtual_gateway_address``
-        # equal to the primary IP (the NX-OS / IOS-XE SD-Access mirror
-        # shape — the primary IP IS the anycast gateway), emit the
-        # ``fabric forwarding mode anycast-gateway`` line that marks
-        # the SVI as a fabric edge.  Idempotent: only emitted ONCE per
-        # interface even if multiple addresses carry the flag.  Cross-
-        # vendor sources (Junos / Arista VARP) populate
-        # ``virtual_gateway_address`` with a SEPARATE virtual IP — those
-        # don't trigger the SD-Access marker; that grammar (per-address
-        # virtual_gateway_address ≠ ip) has no IOS-XE equivalent and is
-        # surfaced via review comment instead.
-        emitted_anycast_mode = False
+        # An address that IS the anycast gateway is told by the
+        # interface's ``mac-address`` above
+        # (:func:`_anycast_gateway_lines`).  A gateway address beside
+        # the interface's own (Junos, Arista VARP) has no form here.
         for addr in iface.ipv4_addresses:
             if (addr.virtual_gateway_address
-                    and addr.virtual_gateway_address == addr.ip
-                    and not emitted_anycast_mode):
-                body.append(" fabric forwarding mode anycast-gateway")
-                emitted_anycast_mode = True
-            elif (addr.virtual_gateway_address
                     and addr.virtual_gateway_address != addr.ip):
                 # Cross-vendor anycast shape (Junos / Arista VARP) —
-                # separate virtual IP.  No IOS-XE SD-Access equivalent;
+                # separate virtual IP.  No IOS-XE equivalent;
                 # surface as a review comment so the operator can
                 # decide whether to flip to VRRP or to mirror the
                 # virtual IP onto the primary.  Emitted once per such
@@ -627,8 +605,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 body.append(" ! review: " + review(
                     f"virtual_gateway_address="
                     f"{addr.virtual_gateway_address!r} differs from "
-                    f"primary IP {addr.ip!r}; IOS-XE SD-Access only "
-                    f"supports primary-IP-as-anycast (NX-OS shape)",
+                    f"primary IP {addr.ip!r}; an IOS-XE anycast gateway "
+                    f"is the interface's own address, the same on every "
+                    f"switch",
                     f"interface {iface.name}",
                 ))
         # GAP-EVPN-3: IPv6 addresses — IOS-XE uses CIDR natively
@@ -1485,6 +1464,64 @@ def _standby_lines(group: Any, where: str = "") -> list[str]:
         lines.append(" ! review: " + review(
             f"HSRP group {gid} has no virtual address and no other "
             f"statement to write, so it is not written",
+            where,
+        ))
+    return lines
+
+
+def _anycast_gateway_lines(
+    iface: CanonicalInterface, switch_mac: str, in_a_vni: bool,
+) -> list[str]:
+    """What makes *iface* a distributed anycast gateway on IOS-XE,
+    where its own address is one: ``mac-address <mac>``.
+
+    A Catalyst has no mode for it.  Cisco's guides give the VLAN
+    interface the same address and the same MAC on every switch ("BGP
+    EVPN VXLAN Configuration Guide", IOS XE 17, "Configuring EVPN VXLAN
+    Integrated Routing and Bridging"; "LISP VXLAN Fabric Configuration
+    Guide", IOS XE 17.9, "Configuring Fabric Edge Node").  ``fabric
+    forwarding`` is NX-OS's, and was written here up to 0.8.1.
+
+    Args:
+        iface: The interface.
+        switch_mac: The MAC of every gateway of the source device that
+            states none of its own (``anycast_gateway_mac``).
+        in_a_vni: Whether *iface* is the VLAN interface of a VLAN the
+            config gives a VNI.
+
+    Returns:
+        The line; a ``! review:`` line where the source states no MAC, a
+        second MAC, or no VNI for the interface's VLAN; nothing for an
+        interface that is no such gateway.
+    """
+    macs = dict.fromkeys(
+        _mac_to_dotted_triplet(addr.virtual_gateway_mac or switch_mac)
+        for addr in iface.ipv4_addresses
+        if addr.ip and addr.virtual_gateway_address == addr.ip
+    )
+    if not macs:
+        return []
+    stated = [mac for mac in macs if mac]
+    lines = [f" mac-address {mac}" for mac in stated[:1]]
+    where = f"interface {iface.name}"
+    if not stated:
+        lines.append(" ! review: " + review(
+            "this address is an anycast gateway, the same on every switch, "
+            "and the source states no MAC for it; IOS-XE asks for the same "
+            "`mac-address <mac>` here on every switch",
+            where,
+        ))
+    elif len(stated) > 1:
+        lines.append(" ! review: " + review(
+            "the source states another MAC for a further gateway address of "
+            "this interface; `mac-address` holds one",
+            where,
+        ))
+    if not in_a_vni:
+        lines.append(" ! review: " + review(
+            "Cisco describes one address and one `mac-address` on several "
+            "switches for a VXLAN fabric, and no VLAN of this interface has a "
+            "VNI here; without a fabric, use HSRP or VRRP between the switches",
             where,
         ))
     return lines

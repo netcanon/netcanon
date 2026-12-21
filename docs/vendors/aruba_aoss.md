@@ -331,7 +331,7 @@ multiple `CanonicalVRRPGroup` records on the SVI.
   groups manually if redundancy is needed on every address.
 - **No anycast-gateway grammar.**  AOS-S is a campus L2/L3 codec
   with no equivalent of Arista VARP / Junos virtual-gateway-address /
-  Cisco SD-Access fabric forwarding.  All anycast canonical paths
+  NX-OS fabric forwarding.  All anycast canonical paths
   are declared `unsupported` and parse-and-ignore.
 - **No CARP, no HSRP.**  Only IETF VRRP.  A group of another
   protocol is not written, and a `; review:` line in the VLAN says

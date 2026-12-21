@@ -624,10 +624,10 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: good
     note: >
-      Both matrices declare `/anycast-gateway-mac` supported -- IOS-XE
-      SD-Access and the NX-OS `fabric forwarding anycast-gateway-mac <mac>`
-      form map onto each other -- but no committed fixture on this pair
-      populates it (0 of 15 cells), so this rests on the two declarations
+      NX-OS declares `/anycast-gateway-mac` supported, and the IOS-XE
+      parser reads the `mac-address` of the first anycast gateway's interface
+      as it -- but no committed fixture on this pair
+      populates it (0 of 15 cells), so this rests on the declaration
       rather than on an observed round-trip.  Stated plainly rather than left
       implicit.
     references: [iosxecli-nxos-surface]

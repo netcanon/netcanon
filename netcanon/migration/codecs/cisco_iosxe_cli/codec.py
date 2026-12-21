@@ -98,9 +98,14 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "The MAC of a virtual gateway is written only with the gateway the "
         "codec writes, an anycast gateway that is the interface's own "
-        "address (see `ipv4/address/virtual-gateway-address`): the MAC of "
-        "any other virtual gateway is dropped with it.",
-        ("/interfaces/interface/ipv4/address/virtual-gateway-mac",),
+        "address (see `ipv4/address/virtual-gateway-address`), as the "
+        "`mac-address` of that interface: the MAC of any other virtual "
+        "gateway is dropped with it.  IOS-XE has no line for a MAC of the "
+        "whole switch, so one that no such interface uses is not written.",
+        (
+            "/interfaces/interface/ipv4/address/virtual-gateway-mac",
+            "/anycast-gateway-mac",
+        ),
     ),
     (
         "IOS-XE writes VRRP (`vrrp`) and HSRP (`standby`): a group of "
@@ -237,14 +242,10 @@ class CiscoIOSXECLICodec(CodecBase):
             # ``standby`` lines are read and written through ``_hsrp.py``.
             # /interfaces/interface/vrrp-groups/group: written only in some cases, see _DROPPED.
             # NB: ``/interfaces/interface/ipv4/address/virtual-gateway-address``
-            # is declared LOSSY below — SD-Access anycast only round-trips the
-            # primary-IP-as-gateway shape (vga == ip); a separate cross-vendor
-            # VARP VIP (vga != ip) drops on render.
-            # Wave C (v0.2.0) — top-level ``fabric forwarding
-            # anycast-gateway-mac <MAC>`` declares the chassis-wide
-            # anycast MAC.  Round-trips between Cisco dotted-triplet
-            # wire form and canonical colon-hex.
-            "/anycast-gateway-mac",
+            # is declared LOSSY below — an anycast gateway is written only
+            # where it is the interface's own address (vga == ip); a separate
+            # cross-vendor VARP VIP (vga != ip) drops on render.
+            # /anycast-gateway-mac: written only in some cases, see _DROPPED.
             # VXLAN-EVPN (promotion #16) — L2 VLAN↔VNI + VTEP source +
             # per-VNI multicast group.  Parse intercepts ``interface nve1``
             # (mirrors cisco_nxos) and correlates the ``vlan configuration N
@@ -306,8 +307,8 @@ class CiscoIOSXECLICodec(CodecBase):
                     "VLAN-SVI mount render gap: the synthesized `interface "
                     "Vlan<N>` (synthesize_svis_from_vlan_l3) carries only "
                     "ip+prefix_length, so an anycast virtual-gateway IP on a "
-                    "VLAN-record address is stripped before the anycast-mode "
-                    "emit fires — even the vga==ip SD-Access partial that "
+                    "VLAN-record address is stripped before its `mac-address` "
+                    "is written — even the vga==ip gateway that "
                     "round-trips on the interface mount. The secondary-IP flag "
                     "DOES survive (positional ` secondary` token) so it stays "
                     "supported. Declared lossy (blind-audit f92e97a T0-2)."
@@ -318,9 +319,8 @@ class CiscoIOSXECLICodec(CodecBase):
                 path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
                 reason=(
                     "VLAN-SVI mount render gap: the synthesized SVI carries "
-                    "only ip+prefix_length, and IOS-XE has no per-SVI virtual-"
-                    "MAC line (the chassis-wide anycast MAC rides "
-                    "/anycast-gateway-mac). Declared lossy "
+                    "only ip+prefix_length, so a gateway MAC on a VLAN-record "
+                    "address is not written. Declared lossy "
                     "(blind-audit f92e97a T0-2)."
                 ),
                 severity="warn",
@@ -328,9 +328,11 @@ class CiscoIOSXECLICodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/ipv4/address/virtual-gateway-address",
                 reason=(
-                    "SD-Access anycast (virtual_gateway_address == the "
-                    "interface's primary IP) round-trips via `fabric "
-                    "forwarding mode anycast-gateway`, but a SEPARATE "
+                    "An anycast gateway that is the interface's own address "
+                    "(virtual_gateway_address == the interface IP) is written "
+                    "as the interface's `mac-address`, the same on every "
+                    "switch, and read back where the interface's VLAN has a "
+                    "VNI or the interface a `lisp mobility` line; a SEPARATE "
                     "cross-vendor VARP virtual IP (virtual_gateway_address "
                     "!= the interface IP, the Arista/Junos shape) has no "
                     "IOS-XE equivalent and drops on render (emitted as a "
@@ -589,10 +591,10 @@ class CiscoIOSXECLICodec(CodecBase):
                 path="/interfaces/interface/ipv6/address/virtual-gateway-address",
                 reason=(
                     "IPv6 anycast-gateway virtual IP companion parses-"
-                    "and-ignores in v1.  IOS-XE SD-Access IPv6 anycast "
+                    "and-ignores in v1.  IOS-XE IPv6 anycast "
                     "is rare in production captures (the corpus has "
                     "zero fixtures exercising it); wire-up deferred "
-                    "until demand arrives.  IPv4 SD-Access anycast IS "
+                    "until demand arrives.  IPv4 anycast IS "
                     "supported (see ``/interfaces/interface/ipv4/"
                     "address/virtual-gateway-address`` in the "
                     "``supported`` list)."

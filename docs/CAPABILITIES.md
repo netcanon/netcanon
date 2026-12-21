@@ -420,14 +420,15 @@ lossy where vendors disagree on representation.
   a router-group election.  Wired as `supported` on Junos
   (`virtual-gateway-address`), Arista EOS (VARP `ip address
   virtual`, and `ip virtual-router address` beside an own
-  address), and Cisco IOS-XE CLI (SD-Access `fabric forwarding
-  mode anycast-gateway`, IPv4 only).  IPv6 anycast on IOS-XE
+  address), and Cisco IOS-XE CLI (the interface's `mac-address`,
+  the same on every switch of a fabric; IPv4 only).  IPv6 anycast on IOS-XE
   remains `unsupported` (parses-and-ignores; no fixture coverage
   today).  See
   [`v0.2.0-planning/02-anycast-gateway/`](v0.2.0-planning/02-anycast-gateway/)
 * `anycast_gateway_mac` (v0.2.0 Wave C — chassis-wide system MAC
-  for Arista `ip virtual-router mac-address`, Cisco SD-Access
-  `fabric forwarding anycast-gateway-mac`).  Junos `unsupported`
+  for Arista `ip virtual-router mac-address`, NX-OS
+  `fabric forwarding anycast-gateway-mac`; IOS-XE writes it on each
+  interface that is an anycast gateway, as `mac-address`).  Junos `unsupported`
   by design (per-IRB-unit MAC overrides flow through the per-
   address `virtual_gateway_mac` field instead).
 * `apply_groups` + `group_content` (Junos-specific; preserved
@@ -537,10 +538,10 @@ place for is a row of the sections not translated (see
 |---|---|---|
 | `/dhcp-servers/pool/more-ranges` | Supported | Every run a pool hands out is read: its network less what it excludes, the device's own addresses and the addresses that answer for a router of the subnet.  The largest is the pool's range, and a pool's runs are written as the `ip dhcp excluded-address` lines around them.  A run that states one end, is not inside the network or shares an address with another range of the pool is not written; a `! review:` line says so.  ⚠️ Up to 0.8.1 a pool an exclusion cut in two was read as its larger run, and a row said the other. |
 | `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Parses the `vrrp <vrid> ip|ipv6|priority|preempt|description|authentication|track|timers` family inside `interface` stanzas, and the VRRPv3 block (`vrrp <vrid> address-family ipv4|ipv6`, its lines to `exit-vrrp`: `address`, `priority`, `preempt`, `description`, `timers advertise` in milliseconds, `track`; a family under `shutdown` is left out under a left-out row, and a preempt delay, the prefix length of an IPv6 address, an interval that is not whole seconds and any other line are said in a row); renders the classic single-line per-attribute form (broadest IOS-XE compatibility, 15.x onward).  ⚠️ Up to 0.8.1 the VRRPv3 block's lines were not read: each group came out with no address, and the block's `description` and `shutdown` were read as the interface's.  A `vrrp <vrid> track <object>` is read through the object it names: `track <object> interface <name> line-protocol` stands for that interface, which is what the group tracks in the tree, and a tracked interface is written back as such an object, numbered from 1, before the interfaces.  An object that tracks anything else (an IP SLA, a route, an interface's IP routing, a list) or that the config does not define is left out, and a row names the groups.  The decrement is held (`…/group/track-decrements`; 10 where a `vrrp <vrid> track` line states none, Cisco's default) and written; one outside 1 through 255 is named in a row, and the lines under an object (a delay) are not held.  ⚠️ Up to 0.8.1 the object's NUMBER was read as an interface's name, and written as one onto every target (`track interface 10` on Junos).  HSRP is read and written too: `standby [<group>]` with `ip <address> [secondary]`, `ipv6`, `priority`, `preempt`, `authentication text` or `authentication md5 key-string [0]`, and `mac-address`; every other `standby` statement (timers, track, a key chain, a type-7 key) is said in a row of the job, never with its value; `standby version 2` is read onto each group of the interface and written where a group holds it or needs it (a group above 255, an IPv6 address).  A CARP group is not written, a `! review:` line in its interface says so, and the redundancy has to be made again on the target.  A virtual MAC is written for an HSRP group only (`…/group/virtual-mac`, lossy).  ⚠️ Up to 0.7.7 no `standby` line was read, and nothing said so.  ⚠️ Up to 0.7.7 the group was declared supported. |
-| `/interfaces/interface/{ipv4,ipv6}/address/virtual-gateway-mac` | Lossy (IPv4) / Unsupported (IPv6) | The MAC of a virtual gateway is written only with the one gateway the codec writes, an SD-Access anycast gateway that is the interface's own address; the MAC of any other is dropped with it.  No IPv6 virtual gateway is written, so neither is its MAC. |
-| `/interfaces/interface/ipv4/address/virtual-gateway-address` | Lossy (Wave C) | SD-Access anycast-gateway (`virtual_gateway_address == the interface primary IP`) round-trips via `fabric forwarding mode anycast-gateway`, but a SEPARATE cross-vendor VARP virtual IP (the Arista/Junos shape, `virtual_gateway_address != the interface IP`) has no IOS-XE equivalent and drops on render (review comment only).  Demoted from supported to **lossy** so the separate-VIP loss surfaces instead of reporting `severity:ok` (silent-loss guard). |
-| `/anycast-gateway-mac` | Supported (Wave C) | Top-level `fabric forwarding anycast-gateway-mac <MAC>` round-trips between Cisco dotted-triplet wire form (`0001.c73a.0000`) and canonical colon-hex. |
-| `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | IPv6 SD-Access anycast parses-and-ignores in v1.  Corpus has zero fixtures exercising it; wire-up deferred until demand arrives.  IPv4 SD-Access anycast IS supported (row above). |
+| `/interfaces/interface/{ipv4,ipv6}/address/virtual-gateway-mac` | Lossy (IPv4) / Unsupported (IPv6) | The MAC of a virtual gateway is written only with the one gateway the codec writes, an anycast gateway that is the interface's own address, as the `mac-address` of that interface; the MAC of any other is dropped with it.  No IPv6 virtual gateway is written, so neither is its MAC. |
+| `/interfaces/interface/ipv4/address/virtual-gateway-address` | Lossy (Wave C) | An anycast gateway that is the interface's own address (`virtual_gateway_address == the interface primary IP`) is written as the interface's `mac-address`, the same on every switch, and read back where the interface's VLAN has a VNI or the interface a `lisp mobility` line; a SEPARATE cross-vendor VARP virtual IP (the Arista/Junos shape, `virtual_gateway_address != the interface IP`) has no IOS-XE equivalent and drops on render (review comment only).  Demoted from supported to **lossy** so the separate-VIP loss surfaces instead of reporting `severity:ok` (silent-loss guard). |
+| `/anycast-gateway-mac` | Lossy (Wave C) | IOS-XE has no line for a MAC of the whole switch: it is written as the `mac-address` (`0001.c73a.0000`) of each interface that is an anycast gateway, and one that no such interface uses is not written.  The MAC of the first such interface is read as the switch's.  ⚠️ Up to 0.8.1 it was written as `fabric forwarding anycast-gateway-mac <MAC>`, with `fabric forwarding mode anycast-gateway` on each interface: NX-OS lines, which no Cisco guide of a Catalyst has.  They are still read. |
+| `/interfaces/interface/ipv6/address/virtual-gateway-address` | Unsupported | IPv6 anycast parses-and-ignores in v1.  Corpus has zero fixtures exercising it; wire-up deferred until demand arrives.  An IPv4 anycast gateway IS written (row above). |
 | `/routing/static-route/vrf` | Supported (v0.2.0) | Per-VRF static routes: `ip route vrf <NAME> <dest> <mask> <gw>` round-trips through parse + render onto `CanonicalStaticRoute.vrf`.  Administrative-distance is harvested onto `metric` (and re-emitted) and a trailing `name <X>` onto `description`; only the `global` route-leak / `tag` / `track` tokens are not modelled and parse-and-ignore. |
 | `/interfaces/interface/config/type` | Lossy | CLI parser infers IANA type from name prefix (GigabitEthernet → ethernetCsmacd, Loopback → softwareLoopback) but cannot detect all IANA types. |
 | `/evpn-type5-routes/route` | Lossy | Per-prefix EVPN Type-5 records are a VRF property; no codec populates them today (lossy-by-default extension point). |
@@ -4698,7 +4699,8 @@ on `CanonicalIntent.anycast_gateway_mac`.
 |---|---|---|---|
 | Arista EOS (VARP) | `interface VlanN / ip address virtual X/M` (`secondary` trailer permitted) | `ip virtual-router mac-address MAC` | none (chassis-wide only) |
 | Juniper Junos | `set interfaces irb unit N family inet address X virtual-gateway-address Y` | none (per-unit only) | `set interfaces irb unit N virtual-gateway-v4-mac M` / `-v6-mac M` |
-| Cisco IOS-XE SD-Access | `interface VlanN / fabric forwarding mode anycast-gateway` (binds the SVI's primary IP) | `fabric forwarding anycast-gateway-mac MAC` | none |
+| Cisco NX-OS | `interface VlanN / fabric forwarding mode anycast-gateway` (binds the SVI's own addresses) | `fabric forwarding anycast-gateway-mac MAC` | none |
+| Cisco IOS-XE (VXLAN fabric) | none: the interface's own address, the same on every switch, with the interface's `mac-address` | none | `interface VlanN / mac-address MAC` |
 | Aruba AOS-S / FortiGate / MikroTik / OPNsense | **none native** (declare `unsupported`) | — | — |
 
 ### Cross-vendor migration consequences
@@ -4724,8 +4726,10 @@ into routinely:
   `fortigate_cli`, so the migrate-page Unsupported panel fires for
   every IRB unit carrying a virtual gateway address.  Operator must
   rebuild HA via VRRP on the FortiGate side.
-* **Arista VARP → IOS-XE.**  IPv4 translates via SD-Access
-  (`fabric forwarding mode anycast-gateway`); IPv6 VARP DROPS
+* **Arista VARP → IOS-XE.**  An IPv4 `ip address virtual` is written
+  as the interface's own address with the VARP MAC as its
+  `mac-address`; a gateway beside an own address is not, and a
+  `! review:` line says so; IPv6 VARP DROPS
   because `/interfaces/interface/ipv6/address/virtual-gateway-address`
   is `unsupported` on `cisco_iosxe_cli` (no fixture coverage today).
 * **HSRP → any other target.**  The NX-OS parser reads `hsrp N` and

@@ -1637,20 +1637,24 @@ class TestVRRPGroups:
 
 
 # ---------------------------------------------------------------------------
-# Wave C — SD-Access anycast-gateway
+# Anycast gateway, in the lines written up to 0.8.1
 # ---------------------------------------------------------------------------
 
 
 class TestAnycastGateway:
-    """IOS-XE SD-Access anycast-gateway (Catalyst 9000 fabric mode).
+    """The NX-OS lines this codec wrote for an anycast gateway up to
+    0.8.1, which are still read.
 
     Two surfaces:
-      * Top-level ``fabric forwarding anycast-gateway-mac <MAC>``
-        declares the chassis-wide anycast MAC (one per device).
+      * Top-level ``fabric forwarding anycast-gateway-mac <MAC>``, the
+        switch's anycast MAC (one per device).
       * Per-SVI ``fabric forwarding mode anycast-gateway`` marks the
-        SVI's primary IP as the anycast gateway.  Canonical mapping
-        mirrors the NX-OS / IOS-XE SD-Access shape: the primary IP IS
-        the virtual IP (``virtual_gateway_address == ip``).
+        SVI's own address as the anycast gateway, as from NX-OS
+        (``virtual_gateway_address == ip``).
+
+    No Cisco guide of a Catalyst has either.  What is written now is the
+    interface's ``mac-address``, and
+    ``codecs/cisco_iosxe_cli/test_an_anycast_gateways_mac.py`` holds it.
     """
 
     def test_top_level_anycast_mac_parses(self):
@@ -1664,35 +1668,21 @@ class TestAnycastGateway:
         tree = CiscoIOSXECLICodec().parse(raw)
         assert tree.anycast_gateway_mac == "00:01:c7:3a:00:00"
 
-    def test_top_level_anycast_mac_renders_dotted_triplet(self):
-        """Canonical colon-hex round-trips back to Cisco dotted-triplet
-        on render."""
+    def test_a_switchs_mac_has_no_line_of_its_own(self):
+        """A MAC that no gateway interface uses is not written: IOS-XE
+        has no line for one of the whole switch."""
         from netcanon.migration.canonical.intent import CanonicalIntent
         intent = CanonicalIntent(
             hostname="fabric-edge",
             anycast_gateway_mac="00:01:c7:3a:00:00",
         )
         rendered = CiscoIOSXECLICodec().render(intent)
-        assert (
-            "fabric forwarding anycast-gateway-mac 0001.c73a.0000"
-            in rendered
-        )
-
-    def test_top_level_anycast_mac_round_trips(self):
-        """Parse → render → re-parse keeps the canonical MAC value
-        intact across the dotted-triplet ↔ colon-hex conversion."""
-        codec = CiscoIOSXECLICodec()
-        first = codec.parse(
-            "fabric forwarding anycast-gateway-mac 0001.c73a.0000\n!\n"
-        )
-        rendered = codec.render(first)
-        second = codec.parse(rendered)
-        assert first.anycast_gateway_mac == second.anycast_gateway_mac
+        assert "fabric" not in rendered.replace("hostname fabric-edge", "")
+        assert "0001.c73a.0000" not in rendered
 
     def test_per_svi_mode_mirrors_primary_ip(self):
         """``fabric forwarding mode anycast-gateway`` inside an SVI
-        sets ``virtual_gateway_address = ip`` on every IPv4 address
-        (NX-OS / IOS-XE SD-Access mirror semantic)."""
+        sets ``virtual_gateway_address = ip`` on every IPv4 address."""
         raw = (
             "interface Vlan100\n"
             " ip address 10.1.100.1 255.255.255.0\n"
@@ -1708,10 +1698,9 @@ class TestAnycastGateway:
         assert addr.virtual_gateway_address == "10.1.100.1"
 
     def test_anycast_mode_after_ip_address(self):
-        """Order doesn't matter — IOS-XE accepts ``fabric forwarding
-        mode anycast-gateway`` either before or after ``ip address``.
-        Parser must apply the flag at stanza-close time, not at line-
-        time."""
+        """Order doesn't matter: the marker is read before or after
+        ``ip address``.  Parser must apply the flag at stanza-close
+        time, not at line-time."""
         raw = (
             "interface Vlan100\n"
             " fabric forwarding mode anycast-gateway\n"
@@ -1737,27 +1726,41 @@ class TestAnycastGateway:
         svi = next(i for i in tree.interfaces if i.name == "Vlan100")
         assert svi.ipv4_addresses[0].virtual_gateway_address == ""
 
-    def test_anycast_mode_renders_marker(self):
-        """Per-SVI ``virtual_gateway_address == ip`` triggers the
-        ``fabric forwarding mode anycast-gateway`` line on render."""
+    def test_the_marker_is_not_written_again(self):
+        """The interface is written with its own ``mac-address`` in the
+        marker's place."""
         codec = CiscoIOSXECLICodec()
         tree = codec.parse(
+            "fabric forwarding anycast-gateway-mac 0001.c73a.0000\n"
+            "!\n"
             "interface Vlan100\n"
             " ip address 10.1.100.1 255.255.255.0\n"
             " fabric forwarding mode anycast-gateway\n"
             "!\n"
         )
         rendered = codec.render(tree)
-        assert " fabric forwarding mode anycast-gateway" in rendered
+        assert "fabric forwarding" not in rendered
+        assert " mac-address 0001.c73a.0000" in rendered
 
     def test_anycast_full_round_trip(self):
-        """Full SD-Access fabric edge config — top-level MAC + per-SVI
-        marker — round-trips through parse → render → re-parse with
-        canonical state preserved."""
+        """A config in the old lines, its VLANs in a VXLAN fabric, is
+        read, written in the new ones and read back the same."""
         raw = (
             "hostname fabric-edge\n"
             "!\n"
             "fabric forwarding anycast-gateway-mac 0001.c73a.0000\n"
+            "!\n"
+            "vlan configuration 100\n"
+            " member evpn-instance 100 vni 10100\n"
+            "vlan configuration 200\n"
+            " member evpn-instance 200 vni 10200\n"
+            "!\n"
+            "interface nve1\n"
+            " no ip address\n"
+            " source-interface Loopback0\n"
+            " host-reachability protocol bgp\n"
+            " member vni 10100 mcast-group 225.0.0.101\n"
+            " member vni 10200 mcast-group 225.0.0.102\n"
             "!\n"
             "interface Vlan100\n"
             " ip address 10.1.100.1 255.255.255.0\n"
@@ -1777,7 +1780,8 @@ class TestAnycastGateway:
             first.anycast_gateway_mac == second.anycast_gateway_mac
             == "00:01:c7:3a:00:00"
         )
-        # Both SVIs round-trip with mirror semantics intact.
+        assert "fabric forwarding" not in rendered
+        # Both SVIs round-trip, each its own gateway.
         for vid, vip in [(100, "10.1.100.1"), (200, "10.1.200.1")]:
             svi_a = next(
                 i for i in first.interfaces if i.name == f"Vlan{vid}"
@@ -1799,17 +1803,18 @@ class TestAnycastGateway:
         )
         assert tree.anycast_gateway_mac == "00:01:c7:3a:00:00"
 
-    def test_anycast_mode_emits_only_once_per_interface(self):
-        """Multiple IPv4 addresses on the same SVI (rare in SD-Access,
-        but possible) emit the ``fabric forwarding mode anycast-
-        gateway`` line ONCE — it's a per-interface marker, not per-
-        address."""
+    def test_an_interface_has_one_mac_address_line(self):
+        """Two gateway addresses on one interface are written with one
+        ``mac-address`` line: it is the interface's, not an
+        address's."""
         from netcanon.migration.canonical.intent import (
             CanonicalIntent,
             CanonicalInterface,
             CanonicalIPv4Address,
         )
-        intent = CanonicalIntent(hostname="sw")
+        intent = CanonicalIntent(
+            hostname="sw", anycast_gateway_mac="00:01:c7:3a:00:00",
+        )
         intent.interfaces.append(CanonicalInterface(
             name="Vlan100",
             interface_type="ianaift:l3ipvlan",
@@ -1825,17 +1830,14 @@ class TestAnycastGateway:
             ],
         ))
         rendered = CiscoIOSXECLICodec().render(intent)
-        # Marker appears once even though two addresses carry the flag.
-        assert rendered.count(
-            " fabric forwarding mode anycast-gateway"
-        ) == 1
+        assert rendered.count("\n mac-address ") == 1
 
     def test_anycast_capability_matrix_lists_supported_paths(self):
-        """Capability matrix declares the SD-Access anycast paths (Wave C):
-        the chassis MAC supported, the IPv4 virtual-gateway-address LOSSY
-        (Bucket-C stage 3 demotion — only the primary-IP-as-gateway shape
-        round-trips; a separate cross-vendor VARP VIP drops), and the IPv6
-        form unsupported."""
+        """Capability matrix declares the anycast paths: the switch's MAC
+        LOSSY (written only as the ``mac-address`` of an interface that is
+        a gateway), the IPv4 virtual-gateway-address LOSSY (only a gateway
+        that is the interface's own address is written; a separate
+        cross-vendor VARP VIP drops), and the IPv6 form unsupported."""
         codec = CiscoIOSXECLICodec()
         caps = codec.capabilities
         supported = set(caps.supported)
@@ -1843,9 +1845,10 @@ class TestAnycastGateway:
         unsupported = {u.path for u in caps.unsupported}
         # A VRRP group is written; an HSRP or CARP group is not.
         assert "/interfaces/interface/vrrp-groups/group" in lossy
-        # Demoted supported -> lossy (Bucket-C stage 3): SD-Access anycast
-        # round-trips only vga == primary-IP; a separate cross-vendor VARP
-        # VIP has no IOS-XE equivalent and drops on render.
+        # Demoted supported -> lossy (Bucket-C stage 3): an anycast
+        # gateway round-trips only as vga == primary-IP; a separate
+        # cross-vendor VARP VIP has no IOS-XE equivalent and drops on
+        # render.
         assert (
             "/interfaces/interface/ipv4/address/virtual-gateway-address"
             in lossy
@@ -1854,7 +1857,8 @@ class TestAnycastGateway:
             "/interfaces/interface/ipv4/address/virtual-gateway-address"
             not in supported
         )
-        assert "/anycast-gateway-mac" in supported
+        assert "/anycast-gateway-mac" in lossy
+        assert "/anycast-gateway-mac" not in supported
         # IPv6 anycast intentionally unsupported.
         assert (
             "/interfaces/interface/ipv6/address/virtual-gateway-address"
@@ -1867,9 +1871,9 @@ class TestAnycastGateway:
 
     def test_cross_vendor_virtual_ip_distinct_from_primary_emits_review(self):
         """When ``virtual_gateway_address`` differs from the primary
-        IP (Junos / Arista VARP cross-vendor shape), IOS-XE SD-Access
-        has no equivalent — the renderer must emit a ``! review:``
-        comment rather than silently dropping the discrepancy."""
+        IP (Junos / Arista VARP cross-vendor shape), IOS-XE has no
+        equivalent — the renderer must emit a ``! review:`` comment
+        rather than silently dropping the discrepancy."""
         from netcanon.migration.canonical.intent import (
             CanonicalIntent,
             CanonicalInterface,
@@ -1882,7 +1886,7 @@ class TestAnycastGateway:
             ipv4_addresses=[
                 CanonicalIPv4Address(
                     ip="10.1.100.1", prefix_length=24,
-                    # Distinct virtual IP — Junos-shape, not SD-Access.
+                    # Distinct virtual IP — Junos-shape.
                     virtual_gateway_address="10.1.100.254",
                 ),
             ],
@@ -1890,7 +1894,5 @@ class TestAnycastGateway:
         rendered = CiscoIOSXECLICodec().render(intent)
         assert "! review:" in rendered
         assert "virtual_gateway_address" in rendered
-        # And the SD-Access marker MUST NOT be emitted for this shape.
-        assert (
-            " fabric forwarding mode anycast-gateway" not in rendered
-        )
+        # And the interface MUST NOT be written as such a gateway.
+        assert "mac-address" not in rendered

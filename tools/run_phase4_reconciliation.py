@@ -583,11 +583,12 @@ def _target_anycast_declaration(target_codec: str, family: str) -> str | None:
     *family* = ``"ipv4"`` / ``"ipv6"``) at that level, else ``None`` (the
     codec supports that family's anycast, or its matrix can't be loaded).
 
-    Per-FAMILY because codecs differ by family: ``cisco_iosxe_cli`` renders
-    IPv4 SD-Access anycast (``supported``) but declares the IPv6 companion
-    ``unsupported`` — so an IPv4 anycast drift to ``cisco_iosxe_cli`` is a
-    real bug, while the same drift to ``opnsense`` / ``cisco_iosxe``
-    (NETCONF), which declare IPv4 anycast unsupported, is EXPECTED.
+    Per-FAMILY because codecs differ by family: ``cisco_iosxe_cli`` writes
+    an IPv4 anycast gateway that is the interface's own address and no
+    other (``lossy``), and no IPv6 one (``unsupported``).  A drift to
+    ``juniper_junos``, which declares neither, is a real bug; the same
+    drift to ``opnsense`` / ``cisco_iosxe`` (NETCONF), which declare IPv4
+    anycast unsupported, is EXPECTED.
 
     Reads the live codec ``_CAPS`` (the authoritative record of what each
     codec renders) rather than the coarser per-pair expectation YAML.  The

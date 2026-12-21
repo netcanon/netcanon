@@ -555,6 +555,6 @@ per_field_expectation:
     note: >
       Source-side gap: cisco_iosxr declares `/anycast-gateway-mac` unsupported,
       so the source never carries a fabric-wide anycast MAC.  cisco_iosxe_cli
-      declares it SUPPORTED — re-author it on the target if the new device
+      declares it lossy — re-author it on the target if the new device
       takes on a fabric role the IOS-XR router did not have.
     references: [iosxr-iosxecli-surface]

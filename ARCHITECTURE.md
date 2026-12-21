@@ -2650,7 +2650,7 @@ that have shipped:
   the new xpaths as `unsupported` first), then Waves B + C wired the
   VRRP / HSRP / CARP grammar across all 7 bidirectional codecs.
   Anycast-gateway wired on 3 codecs (Junos `virtual-gateway-address`,
-  Arista EOS VARP, Cisco IOS-XE SD-Access).  See
+  Arista EOS VARP, Cisco IOS-XE).  See
   [`docs/v0.2.0-planning/01-vrrp-canonical/IMPLEMENTED.md`](docs/v0.2.0-planning/01-vrrp-canonical/IMPLEMENTED.md)
   + [`docs/v0.2.0-planning/02-anycast-gateway/IMPLEMENTED.md`](docs/v0.2.0-planning/02-anycast-gateway/IMPLEMENTED.md).
 - **v0.1.2 — Security-hardening release** — defusedxml swap on the

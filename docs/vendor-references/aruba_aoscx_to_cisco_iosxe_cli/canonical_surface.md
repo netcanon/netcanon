@@ -202,9 +202,12 @@ onto a real Catalyst, that line would set the user's literal password to the
 AOS-CX ciphertext. The fidelity harness scores preservation, not target-syntax
 validity. Reset every migrated account before cutover.
 
-**3. `anycast_gateway_mac` is `good` but do not read it as "anycast works".**
-The chassis-wide MAC round-trips on all 5 populated cells while the per-SVI
-active-gateway address does **not**: `vlans[].ipv4_addresses` drifts on all 5
+**3. `anycast_gateway_mac` is lost with the gateway it serves.**
+IOS-XE has no MAC of the whole switch: the MAC of an anycast gateway is the
+`mac-address` of the interface, written only where the gateway is that
+interface's own address, and an AOS-CX active gateway beside an address of its
+own is not.  The per-SVI
+active-gateway address does **not** survive either: `vlans[].ipv4_addresses` drifts on all 5
 cells that populate it, always the same way — `virtual_gateway_address` goes
 from an address to empty while `ip` and `prefix_length` survive. The target
 declares this: `/vlans/vlan/ipv4/address/virtual-gateway-address` is a declared
@@ -212,7 +215,8 @@ declares this: `/vlans/vlan/ipv4/address/virtual-gateway-address` is a declared
 ip+prefix_length"*. The render is honest about it in-band — it emits a
 `! review:` comment naming the dropped virtual gateway next to the SVI — so
 grep the rendered config for `! review:` before cutover, and re-author HSRP,
-VRRP or `fabric forwarding mode anycast-gateway` on the target SVIs. This is the
+VRRP or, in a VXLAN fabric, the same address and `mac-address` on every
+switch's SVI. This is the
 field most likely to break first-hop reachability.
 
 **4. The SNMPv3 divergence runs the *other* way.** On the 2 cells that carry a

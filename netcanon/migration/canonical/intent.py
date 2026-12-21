@@ -104,7 +104,9 @@ class CanonicalIPv4Address(BaseModel):
             to this address.  Junos ``family inet address X/M
             virtual-gateway-address Y`` and Arista VARP
             (``ip address virtual Y/M``) populate this with ``Y``;
-            NX-OS DAG ``ip address X/M anycast`` mirrors the address
+            an NX-OS SVI under ``fabric forwarding mode
+            anycast-gateway`` and an IOS-XE one with the fabric's
+            ``mac-address`` mirror the address
             into this field (``X == virtual_gateway_address``).
             Empty string means no anycast companion.  Wired in v0.2.0
             (Wave B/C): Arista VARP, Cisco IOS-XE CLI, and Junos declare
@@ -1537,14 +1539,16 @@ class CanonicalIntent(BaseModel):
               00:1c:73:00:dc:01``
             * Cisco NX-OS DAG: ``fabric forwarding anycast-gateway-
               mac 0001.c73a.0000``
-            * Cisco IOS-XE SD-Access: same as NX-OS form
+            * Cisco IOS-XE: none for the switch; the ``mac-address``
+              of the first interface that is an anycast gateway is read
+              as it, and it is written on each such interface
             * Junos: no system-wide MAC; per-unit MAC overrides live
               on :attr:`CanonicalIPv4Address.virtual_gateway_mac`
               instead.
 
             Empty string = "use vendor default" (Arista:
             ``00:00:00:00:00:00`` implicit until operator sets one;
-            NX-OS / IOS-XE SD-Access: required by commit-time
+            NX-OS: required by commit-time
             validator before any SVI can use anycast).  Stored in
             colon-hex canonical form (``00:1c:73:00:dc:01``); per-
             vendor renderers re-emit in their native format (NX-OS

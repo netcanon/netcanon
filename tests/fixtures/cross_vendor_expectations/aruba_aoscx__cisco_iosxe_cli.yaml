@@ -302,8 +302,8 @@ per_field_expectation:
       ip+prefix_length".  It survives the port-name control run too, so it is a
       real model gap rather than a naming artifact.  This is the field most
       likely to break first-hop reachability on cutover: the SVI arrives with
-      its own address but no shared gateway.  Re-author HSRP, VRRP or
-      `fabric forwarding mode anycast-gateway` on the target SVIs.
+      its own address but no shared gateway.  Re-author HSRP, VRRP or, in a
+      VXLAN fabric, one address and one `mac-address` for every switch's SVI.
     references: [aoscx-iosxecli-surface]
 
   "vlans[].untagged_ports":
@@ -565,13 +565,14 @@ per_field_expectation:
     references: [aoscx-iosxecli-surface]
 
   anycast_gateway_mac:
-    disposition: good
-    note: >
-      Preserved on all 5 cells that populate it.  Do not read this as "anycast
-      gateway works end-to-end after migration": the chassis-wide MAC
-      round-trips while the per-SVI `virtual_gateway_address` does NOT
-      (`vlans[].ipv4_addresses` drifts on all 5 cells that populate it).  The
-      MAC survives; the gateway addressing it is supposed to serve does not.
+    disposition: lossy
+    reason: >
+      IOS-XE has no line for a MAC of the whole switch: the MAC of an anycast
+      gateway is the `mac-address` of the VLAN interface whose own address is
+      the gateway (cisco_iosxe_cli declares `/anycast-gateway-mac` lossy).  An
+      AOS-CX active gateway is an address beside the interface's own, which
+      has no form there, so the MAC goes with it on the 5 cells that populate
+      it.  The render's `! review:` line names the gateway.
     references: [aoscx-iosxecli-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

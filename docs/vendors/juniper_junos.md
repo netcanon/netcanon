@@ -393,7 +393,7 @@ Canonical mapping:
 
 - **No system-wide anycast-gateway MAC.**  Junos models MAC per IRB
   unit / per family.  `CanonicalIntent.anycast_gateway_mac`
-  (Arista's `ip virtual-router mac-address` / Cisco's
+  (Arista's `ip virtual-router mac-address` / NX-OS's
   `fabric forwarding anycast-gateway-mac`) is silently dropped on
   render — operator must distribute the value across every IRB
   unit's per-address MAC on the receiving Junos side.  The

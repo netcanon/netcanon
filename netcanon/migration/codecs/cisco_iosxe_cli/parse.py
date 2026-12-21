@@ -23,12 +23,10 @@ Tunnel; a type and its number written apart, ``interface ethernet
 stanza + legacy one-liner), LAGs (``Port-channelN`` declarations +
 per-member ``channel-group N mode M`` lines), classic single-line
 **VRRP groups** (``vrrp N ip X / priority / preempt / description /
-timers / track / authentication``) on interface stanzas, and
-**SD-Access anycast-gateway** (top-level ``fabric forwarding
-anycast-gateway-mac MAC`` populating
-:attr:`CanonicalIntent.anycast_gateway_mac` + per-SVI
-``fabric forwarding mode anycast-gateway`` mirroring the primary
-IP into ``virtual_gateway_address``).
+timers / track / authentication``) on interface stanzas, and a
+**distributed anycast gateway**: the ``mac-address`` of a VLAN
+interface of a VXLAN fabric (:func:`_gateways_by_their_mac`), or the
+NX-OS lines this codec wrote up to 0.8.1.
 
 A line in column 0 that none of these readers takes, and that no Tier-3
 pattern names, is a row of ``dropped_tier3_sections``
@@ -324,12 +322,23 @@ _VRRP_AF_RE = re.compile(
     re.IGNORECASE,
 )
 
-# ── SD-Access anycast-gateway grammar ──
-# Top-level: ``fabric forwarding anycast-gateway-mac <MAC>`` declares
-# the chassis-wide anycast MAC.  Per-SVI: ``fabric forwarding mode
-# anycast-gateway`` (inside an ``interface VlanN`` stanza) marks the
-# primary IP as the anycast gateway.  See docs/v0.2.0-planning/
-# 02-anycast-gateway/02-per-vendor-grammar.md § "Cisco IOS-XE SD-Access".
+# ── Anycast-gateway grammar ──
+# A Catalyst has no line for "this is an anycast gateway": the VLAN
+# interface holds the same address and the same ``mac-address`` on every
+# switch of the fabric (Cisco, "BGP EVPN VXLAN Configuration Guide",
+# IOS XE 17, "Configuring EVPN VXLAN Integrated Routing and Bridging":
+# "you manually configure the same MAC address on the Layer 2 VNI VLAN
+# SVI on all the VTEPs"; "LISP VXLAN Fabric Configuration Guide", IOS XE
+# 17.9, "Configuring Fabric Edge Node", for the interface with a ``lisp
+# mobility`` line).
+_OWN_MAC_RE = re.compile(r"^\s+mac-address\s+(?P<mac>\S+)\s*$", re.IGNORECASE)
+_LISP_MOBILITY_RE = re.compile(
+    r"^\s+lisp\s+mobility\s+(?!liveness\b)\S", re.IGNORECASE,
+)
+# The NX-OS form, ``fabric forwarding anycast-gateway-mac <MAC>`` for the
+# switch and ``fabric forwarding mode anycast-gateway`` on the interface.
+# No Cisco guide of a Catalyst has either; this codec wrote both up to
+# 0.8.1, so a config it made is still read.
 _FABRIC_AG_MAC_RE = re.compile(
     r"^fabric[^\S\n]+forwarding[^\S\n]+anycast-gateway-mac[^\S\n]+(?P<mac>\S+)[^\S\n]*$",
     re.IGNORECASE | re.MULTILINE,
@@ -416,14 +425,17 @@ def _parse_iface_l3_markers(line: str, current: dict[str, Any]) -> bool:
     """Consume a routed-interface L3 marker line into *current*; return
     ``True`` if the line was handled.
 
-    Two markers live here (extracted from ``_on_line`` to keep it under
+    They live here (extracted from ``_on_line`` to keep it under
     the cyclomatic-complexity gate):
 
-    * ``fabric forwarding mode anycast-gateway`` — SD-Access per-SVI
-      marker.  Sets a flag; at stanza-close (``_build_canonical_interface``)
-      every primary IPv4 address gets ``virtual_gateway_address = ip`` to
-      mirror the NX-OS / IOS-XE SD-Access shape (the primary IP IS the
-      anycast IP).
+    * ``mac-address`` and ``lisp mobility <name>`` — what makes the
+      interface an anycast gateway, asked when the whole text has been
+      read (:func:`_gateways_by_their_mac`).
+    * ``fabric forwarding mode anycast-gateway`` — the NX-OS marker this
+      codec wrote up to 0.8.1.  Sets a flag; at stanza-close
+      (``_build_canonical_interface``) every IPv4 address gets
+      ``virtual_gateway_address = ip`` (the interface's own address IS
+      the anycast address).
     * ``encapsulation dot1Q <vlan> [second-dot1q <inner> | native]``
       (GAP 7) — the 802.1Q tags of a routed sub-interface (e.g.
       ``GigabitEthernet0/1.100``).  Stored on the dedicated
@@ -434,6 +446,15 @@ def _parse_iface_l3_markers(line: str, current: dict[str, Any]) -> bool:
     """
     if _FABRIC_AG_MODE_RE.match(line):
         current["fabric_forwarding_anycast"] = True
+        return True
+    own_mac = _OWN_MAC_RE.match(line)
+    if own_mac:
+        mac = _normalise_mac_to_colon_hex(own_mac.group("mac"))
+        if mac and len(line) - len(line.lstrip()) == current["body_indent"]:
+            current["own_mac"] = mac
+        return bool(mac)
+    if _LISP_MOBILITY_RE.match(line):
+        current["lisp_mobility"] = True
         return True
     statement = line.strip()
     if _is_tag_statement(statement):
@@ -1178,10 +1199,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # through any other codec drops these fields silently.
     _parse_globals(raw, intent)
 
-    # SD-Access anycast-gateway system-wide MAC.  ``fabric forwarding
-    # anycast-gateway-mac <MAC>`` at top-level declares the chassis-
-    # wide anycast MAC.  Per-SVI anycast-mode marker is handled
-    # inside :func:`_parse_interfaces`.
+    # The switch's anycast MAC in the NX-OS form this codec wrote up to
+    # 0.8.1; the interface's marker of that form is handled inside
+    # :func:`_parse_interfaces`.
     m = _anycast_mac_read(raw)
     if m:
         intent.anycast_gateway_mac = _normalise_mac_to_colon_hex(m.group("mac"))
@@ -1203,8 +1223,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
         "the port is written in no mode, and on most targets in no VLAN",
         "cisco_iosxe_cli",
     )
+    own_macs: dict[str, tuple[str, bool]] = {}
     intent.interfaces = _parse_interfaces(
         raw, standby_unread, unread_tunnel, decremented, vrrp_blocks, modes,
+        own_macs,
     )
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(
@@ -1218,16 +1240,6 @@ def parse_intent(raw: str) -> CanonicalIntent:
         left_out_rows(vrrp_blocks.left_out, rest="disabled-vrrp"),
     )
 
-    # VLANs (top-level `vlan N / name X` stanzas)
-    intent.vlans = _parse_vlans(raw)
-
-    # Synthesize VLAN records for any `interface Vlan<N>` SVIs that
-    # didn't have a matching top-level stanza.  Without this, VLAN-
-    # centric downstream codecs (Aruba, OPNsense) can't find the
-    # SVI's IP and silently drop it.  See translator-plans.txt
-    # "KNOWN DATA-LOSS BUGS / BUG 1".
-    _synthesize_vlans_from_svis(intent)
-
     # VXLAN-EVPN overlay (promotion #16).  ``interface nve1`` was
     # intercepted by _parse_interfaces (no generic CanonicalInterface);
     # its overlay body + the ``vlan configuration`` VLAN↔VNI bindings are
@@ -1237,6 +1249,21 @@ def parse_intent(raw: str) -> CanonicalIntent:
     for ri in intent.routing_instances:
         if ri.name in _l3vni_by_vrf:
             ri.l3_vni = _l3vni_by_vrf[ri.name]
+
+    # The interfaces a ``mac-address`` makes an anycast gateway: after the
+    # VLANs' VNIs, which say it, and before the VLAN records take the
+    # interfaces' addresses.
+    intent.dropped_tier3_sections.extend(_gateways_by_their_mac(intent, own_macs))
+
+    # VLANs (top-level `vlan N / name X` stanzas)
+    intent.vlans = _parse_vlans(raw)
+
+    # Synthesize VLAN records for any `interface Vlan<N>` SVIs that
+    # didn't have a matching top-level stanza.  Without this, VLAN-
+    # centric downstream codecs (Aruba, OPNsense) can't find the
+    # SVI's IP and silently drop it.  See translator-plans.txt
+    # "KNOWN DATA-LOSS BUGS / BUG 1".
+    _synthesize_vlans_from_svis(intent)
 
     # Static routes.  One the router does not install is left out,
     # and a row says so; so is one whose next hop is in another VRF
@@ -1345,6 +1372,57 @@ def parse_intent(raw: str) -> CanonicalIntent:
         given,
     )
     return intent
+
+
+def _gateways_by_their_mac(
+    intent: CanonicalIntent, own_macs: dict[str, tuple[str, bool]],
+) -> list[str]:
+    """Give each interface of *own_macs* that is a distributed anycast
+    gateway its ``virtual_gateway_address``, and say the others.
+
+    IOS-XE has no word for such a gateway.  Cisco's guides make one by
+    the same address and the same ``mac-address`` on every switch, on the
+    VLAN interface of a Layer 2 VNI (BGP EVPN) or on one with a ``lisp
+    mobility`` line (LISP).  So an interface that states a MAC is read as
+    one where its VLAN has a VNI here or it has that line, it has an IPv4
+    address, and no VRRP or HSRP group makes a gateway of its own there.
+
+    The MAC of the first is the switch's (``anycast_gateway_mac``) where
+    no NX-OS line has stated one; another MAC is the address's own.
+
+    Args:
+        intent: The tree, with its interfaces and its VNIs.
+        own_macs: By interface, the MAC it states and whether it has a
+            ``lisp mobility`` line.
+
+    Returns:
+        The row of ``dropped_tier3_sections`` that names the interfaces
+        whose MAC is not translated; none where every one is a gateway.
+    """
+    with_a_vni = {f"vlan{record.vlan_id}" for record in intent.vxlan_vnis}
+    others: list[str] = []
+    for iface in intent.interfaces:
+        if iface.name not in own_macs:
+            continue
+        mac, lisp = own_macs[iface.name]
+        in_a_fabric = lisp or iface.name.lower() in with_a_vni
+        if not (in_a_fabric and iface.ipv4_addresses) or iface.vrrp_groups:
+            others.append(iface.name)
+            continue
+        if not intent.anycast_gateway_mac:
+            intent.anycast_gateway_mac = mac
+        for address in iface.ipv4_addresses:
+            address.virtual_gateway_address = address.ip
+            if mac != intent.anycast_gateway_mac:
+                address.virtual_gateway_mac = mac
+    if not others:
+        return []
+    return [
+        f"mac-address: {a_few_named(others)} -- a MAC an interface states "
+        "is read only where it is that of an IPv4 anycast gateway: the VLAN "
+        "interface of a Layer 2 VNI, or one with a `lisp mobility` line; "
+        "not translated",
+    ]
 
 
 def _anycast_mac_read(raw: str) -> re.Match[str] | None:
@@ -1611,6 +1689,7 @@ def _parse_interfaces(  # noqa: C901
     decremented: dict[tuple[str, int], set[str]] | None = None,
     vrrp_blocks: _VrrpBlocks | None = None,
     modes: ModesNotHeld | None = None,
+    own_macs: dict[str, tuple[str, bool]] | None = None,
 ) -> list[CanonicalInterface]:
     """Extract interface stanzas from IOS config text.
 
@@ -1634,6 +1713,9 @@ def _parse_interfaces(  # noqa: C901
         modes: Given each ``switchport mode`` line, for the row the
             caller makes of a mode the tree does not hold
             (:class:`.._helpers.ModesNotHeld`).
+        own_macs: Given, by interface, the MAC its ``mac-address`` line
+            states and whether it has a ``lisp mobility`` line, for
+            :func:`_gateways_by_their_mac`.
     """
     if unread_tunnel is None:
         unread_tunnel = {}
@@ -1700,12 +1782,15 @@ def _parse_interfaces(  # noqa: C901
             "vrrp_groups": {},
             # HSRP groups, from the ``standby`` lines (``.._hsrp``).
             "hsrp": Groups(),
-            # SD-Access anycast-gateway flag.  ``fabric forwarding
-            # mode anycast-gateway`` inside this interface stanza
-            # sets the flag; at stanza-close time every primary IPv4
-            # address gets ``virtual_gateway_address = ip`` (the
-            # NX-OS / IOS-XE SD-Access mirror semantic).
+            # The NX-OS anycast-gateway marker this codec wrote up to
+            # 0.8.1: at stanza-close time every IPv4 address gets
+            # ``virtual_gateway_address = ip``.
             "fabric_forwarding_anycast": False,
+            # The interface's ``mac-address``, and whether it has a
+            # ``lisp mobility`` line: what makes it an anycast gateway
+            # (:func:`_gateways_by_their_mac`).
+            "own_mac": "",
+            "lisp_mobility": False,
             # The indent of the stanza's first body line: the
             # interface's own lines are there, a submode's deeper.
             "body_indent": None,
@@ -1950,7 +2035,7 @@ def _parse_interfaces(  # noqa: C901
         if _fhrp_line(line, current):
             return
 
-        # Routed-interface L3 markers: SD-Access anycast-gateway mode +
+        # Routed-interface L3 markers: an anycast gateway's lines and
         # the GAP-7 sub-interface 802.1Q tag.  Extracted to a helper to
         # keep _on_line under the cyclomatic-complexity gate.
         if _parse_iface_l3_markers(line, current):
@@ -1973,6 +2058,8 @@ def _parse_interfaces(  # noqa: C901
         if scratch.get("tunnel_mode_stated") and not scratch["tunnel_type"]:
             # Its last mode line states a mode the tree does not hold.
             unread_tunnel.setdefault("tunnel mode", []).append(scratch["name"])
+        if own_macs is not None and scratch["own_mac"]:
+            own_macs[scratch["name"]] = (scratch["own_mac"], scratch["lisp_mobility"])
         if decremented is not None:
             for gid, group in scratch["vrrp_groups"].items():
                 for number, value in group.get("decrements", {}).items():
@@ -2648,22 +2735,19 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
     """Convert the parse-time dict into a CanonicalInterface.
 
     Final-pass shaping happens here so anything stanza-wide that
-    influences per-address state (SD-Access anycast-gateway mode) is
-    applied AFTER every ``ip address`` line has been collected.  The
-    operator is free to write ``fabric forwarding mode anycast-gateway``
-    either before OR after ``ip address X``; the per-interface flag
-    decouples the two.
+    influences per-address state (the anycast-gateway marker this codec
+    wrote up to 0.8.1) is applied AFTER every ``ip address`` line has
+    been collected: the marker can stand before or after them.
 
     The record is made with no allowed list.  That list is the
     interface's, which another stanza of the same name can state, and
     :func:`_parse_interfaces` gives it when every stanza has been
     read (:class:`.._helpers.TrunksByName`).
     """
-    # IPv4 addresses — apply SD-Access anycast-gateway flag last so
-    # ordering on the wire doesn't matter.  Per IOS-XE SD-Access
-    # semantics the primary IP IS the anycast gateway, so we mirror
-    # the address into ``virtual_gateway_address``.  Mirrors the
-    # NX-OS DAG shape (see CanonicalIPv4Address docstring).
+    # IPv4 addresses — apply the anycast-gateway marker last so
+    # ordering on the wire doesn't matter.  The interface's own address
+    # IS the anycast gateway, so it is in ``virtual_gateway_address``
+    # too, as from NX-OS (see CanonicalIPv4Address docstring).
     fabric_anycast = raw.get("fabric_forwarding_anycast", False)
     ipv4_addrs: list[CanonicalIPv4Address] = []
     for a in raw.get("ipv4", []):
