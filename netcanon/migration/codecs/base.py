@@ -58,7 +58,11 @@ from .._logins import login_hosts_warnings, remote_login_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
-from .._roles import below_admin, below_admin_warnings
+from .._roles import (
+    below_admin,
+    below_admin_warnings,
+    with_admins_only_where_the_role_is_one,
+)
 from .._route_distances import fill_unstated_distances
 from .._routing_instances import one_record_per_name, with_one_record_per_name
 from .._snmp_clients import without_restricted_communities
@@ -645,6 +649,9 @@ class CodecBase(ABC):
                 tree = without_disabled_accounts(
                     tree, self.writes_disabled_user,
                 )
+                # Nor is an account its role limits written as another
+                # platform's administrator (`_roles`).
+                tree = with_admins_only_where_the_role_is_one(tree, self)
                 if self.vlans_have_only_a_name:
                     from .._vlan_labels import vlan_labels_as_names
 

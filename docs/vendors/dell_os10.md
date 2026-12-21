@@ -390,6 +390,11 @@ behind.  Never silent — each one is reported in the migration diff.
   config of OS10.  From another platform the account is given `role
   sysadmin` at privilege 15 and `role netoperator` below it, chosen
   from the privilege level; the source's role is not carried.
+  Onto another platform only `role sysadmin` is an administrator.  OS10
+  gives `secadmin` and `netadmin` privilege level 15 too, and neither
+  may change what is the other's: an account in one of them, or in any
+  other role at `priv-lvl 15`, is written at privilege 1, and a row
+  counts such accounts.
   An account in a role the source config defines is written under a
   `review:` line onto OS10, since what the role grants is not
   translated, and the job is `partial`.

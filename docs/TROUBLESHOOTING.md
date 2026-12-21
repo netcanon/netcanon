@@ -858,6 +858,13 @@ a FortiGate's factory `prof_admin` and `super_admin` are no such
 role).  `/local-users/user/role` is a lossy path, so the validation
 report of a job with local users says so.
 
+An account at privilege level 15 in a role that does not hold every
+right on its own platform (OS10 `secadmin`, EOS `privilege 15 role
+network-operator`, a role the config defines) is no administrator of
+another: it is written with the rights of an account below one, and a
+row of the sections not translated counts such accounts ("local users:
+... at privilege level 15 in a role that does not hold every right").
+
 **Action:** onto the source's own platform, make the role on the device
 before the account is loaded.  Onto another, where the account should
 have narrower or other rights than the built-in role gives it,
@@ -877,9 +884,9 @@ its place and a warning in the job:
     has full configuration access and sudo; it is left out: add it on
     the device with the rights it should have */
 
-It holds from a VyOS source too, whose users are all read at
-privilege 15 and so never meet it.  An account of a FortiGate keeps
-the admin profile it names.
+It holds from a VyOS source too: a login user is read at privilege 15,
+and one with `level operator` or an `operator group` at 1.  An account
+of a FortiGate keeps the admin profile it names.
 
 **Action:** on FortiOS, make an admin profile with the rights the
 account should have and add the account with it; on VyOS, decide

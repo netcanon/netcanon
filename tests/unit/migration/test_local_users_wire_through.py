@@ -105,7 +105,7 @@ class TestArubaLocalUsersParseRender:
 
     def test_render_emits_password_lines(self):
         intent = CanonicalIntent(
-            source_vendor="test", source_format="test",
+            source_vendor="aruba_aoss", source_format="test",
             local_users=[
                 CanonicalLocalUser(
                     name="admin",
@@ -375,7 +375,7 @@ end
 
     def test_render_emits_admin_block(self):
         intent = CanonicalIntent(
-            source_vendor="test", source_format="test",
+            source_vendor="fortigate", source_format="test",
             local_users=[CanonicalLocalUser(
                 name="admin",
                 privilege_level=15,

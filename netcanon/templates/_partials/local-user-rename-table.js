@@ -11,7 +11,7 @@
    *     no number parsing; just non-empty string.
    *   * Free-text input (type="text") rather than type="number".
    *   * Collision detection is informational only — the server
-   *     merges by best-effort (max privilege, first-wins role, first-
+   *     merges by best-effort (max privilege with its role, first-
    *     wins hash) and the operator is advised via warnings, not
    *     blocked from applying.
    *
@@ -190,7 +190,7 @@
             + targetHits[effective].filter(function(s) {
               return s !== src;
             }).join(', ')
-            + ' — server will merge on max privilege + first-wins role'
+            + ' — server will merge on max privilege, with its role'
           ) + '">⛔</span>';
       }
       tr.appendChild(warnCell);

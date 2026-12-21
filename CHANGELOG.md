@@ -5177,6 +5177,24 @@ timestamp if your timezone matters for an audit.
 
 ### Security
 
+- **An account the source limits is no administrator of the target.**
+  Every target writes an account at privilege level 15 as its own
+  administrator, and up to 0.8.1 nine parsers gave that level to an
+  account the config holds to less.  It came out as an administrator of
+  every other platform, in a job that said `completed`.  Now it is
+  written with the rights of an account below one, or left out where no
+  target can be told the limit, and the job says so in a row or a
+  comment line; a true administrator is written as before.  If you
+  loaded a translation of such a config, check the accounts it made.
+  The forms, by the platform of the config:
+  - Dell OS10: `role secadmin`, and `role netadmin` or `netoperator`
+    with `priv-lvl 15`.
+
+  Two accounts renamed to one name keep the higher privilege level with
+  the role beside it, where the first role stated was kept.
+  `tests/unit/migration/test_an_administrator_has_every_right.py` writes
+  each form, and the same config without the limit, for every target.
+
 - **A crash on a config is logged without its message.**  A codec
   that crashed on a config could raise an exception whose message
   quoted the line it was reading, and the pipeline, the sanitiser

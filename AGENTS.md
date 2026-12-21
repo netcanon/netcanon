@@ -547,6 +547,22 @@ tests use these exclusively — never CSS classes or element structure.  See
   reads every target's output as text, with what each target writes
   typed in the test (`BUILT_IN`) rather than asked of the codec; a new
   user-rendering codec goes there.
+  **And level 15 is a claim about the account, not a number on its
+  line.**  Every target writes it as an administrator, so what a config
+  says to limit an account has to reach the level, and nine parsers
+  missed such a word: VyOS `level operator`, OS10 `role netoperator
+  priv-lvl 15`, an IOS-XE `autocommand` on a line of its own.  Each came
+  out as an administrator of every other platform, in a job that said
+  `completed`.  A role crosses at level 15 only if it is in
+  `FULL_RIGHTS_ROLES` and the config does not define it; a limit that is
+  no role the parser reads as level 1, or leaves the account out with a
+  row where the tree has no form for it.  Where a vendor's page does not
+  say what a form does, read it as the limit, and say that it is a
+  reading.  The blind spot: each parser's tests gave it the forms the
+  parser knew, and a word it skipped was in none.  Guarded by
+  `tests/unit/migration/test_an_administrator_has_every_right.py`: each
+  limited form beside its unlimited twin, onto every target, so that the
+  mend cannot take a true administrator's rights either.
 - **Never** put a value of the tree into a comment that a terminator
   ends without breaking the terminator in it.  A review comment names
   what was left out, as the source holds the name, and a block comment

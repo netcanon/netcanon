@@ -670,7 +670,13 @@ the policy locally:
   administrator goes in `BELOW_ADMIN_WHY` and writes the review line
   and the warning in place of such an account.  A parser records
   the role its config names, or none -- never one made up from the
-  privilege level.  A new user-rendering codec goes in `BUILT_IN`
+  privilege level.  The roles of a new platform that hold every right
+  go in `FULL_RIGHTS_ROLES` (none is a row too): an account at
+  privilege 15 in any other role is level 1 on another platform.  And a
+  parser reads what else its config says to limit an account, or leaves
+  the account out with a row: each such form is an entry of `LIMITS` in
+  `tests/unit/migration/test_an_administrator_has_every_right.py`,
+  which writes it for every target.  A new user-rendering codec goes in `BUILT_IN`
   (and, if it keeps its own platform's role, `KEEPS_ITS_OWN`) in
   `tests/unit/migration/test_a_role_is_the_platforms_own.py`, which
   reads every target's output as text and fails for a foreign role

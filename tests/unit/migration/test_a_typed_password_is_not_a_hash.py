@@ -105,7 +105,7 @@ def _intent_with_a_typed_password():
     intent = get_codec("vyos").parse(fx.read_text(encoding="utf-8"))
     intent.local_users = [
         CanonicalLocalUser(
-            name=_NAME, privilege_level=15, hashed_password=_TYPED, role="admin",
+            name=_NAME, privilege_level=15, hashed_password=_TYPED,
         )
     ]
     return intent

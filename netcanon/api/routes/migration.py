@@ -40,8 +40,8 @@ Translation pipeline entries:
         → per-pane override endpoint for local-user name rewrites
           (introduced P2C4).  Dispatches to run_plan_with_overrides
           with only local_user_rename_map engaged.  Drop via None
-          value; collision merge keeps highest privilege_level +
-          first-wins role + first-wins hashed_password.
+          value; collision merge keeps highest privilege_level with
+          the role beside it + first-wins hashed_password.
 
     POST /api/v1/migration/plan/snmp
         → per-pane override endpoint for SNMP community-name
@@ -707,10 +707,10 @@ def plan_migration_local_users(
     Collision semantics: when two source names map to the same
     target name (or when an operator maps a user to a name that
     already exists in the tree), the user entries are merged on a
-    best-effort basis — highest privilege_level wins, first non-
-    empty role wins, first hashed_password wins (hashes aren't
-    composable).  Merge events emit warnings so the operator
-    notices.
+    best-effort basis — highest privilege_level wins with the role
+    beside it (at one level, the first non-empty role), first
+    hashed_password wins (hashes aren't composable).  Merge events
+    emit warnings so the operator notices.
 
     Explicitly NOT in scope:
         * Rewriting usernames inside Tier-3 raw_sections (ACL

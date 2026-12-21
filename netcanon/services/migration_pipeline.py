@@ -172,6 +172,7 @@ from ..migration._one_line import (
     secrets_left_out,
     text_only_each,
 )
+from ..migration._roles import with_admins_only_where_the_role_is_one
 from ..migration._said import said_while_rendering
 from ..migration._snmp_clients import restricted_communities_said
 from ..migration._tier3_detection import is_left_out_row, is_no_command_row
@@ -401,6 +402,10 @@ def run_plan(
         # unless the target writes it back disabled: before anything
         # below reads the tree (`netcanon.migration._disabled_accounts`).
         tree = without_disabled_accounts(tree, target.writes_disabled_user)
+        # An account whose role limits it is no administrator of another
+        # platform, whatever level is beside the role
+        # (`netcanon.migration._roles`).
+        tree = with_admins_only_where_the_role_is_one(tree, target)
         # Surface parser-detected Tier-3 stanza headers onto the job so
         # the migrate page's "Detected in source but not translated"
         # banner can render.  Notification-only — never read by render
@@ -696,7 +701,7 @@ def run_plan_with_overrides(  # noqa: C901
             override map for :class:`CanonicalLocalUser.name`.
             Same None-vs-{} sentinel semantics.  ``None`` values
             drop the user entirely.  Collisions merge on highest
-            privilege_level + first-wins role + first-wins hash.
+            privilege_level with the role beside it + first-wins hash.
         snmp_community_rename_map: Optional source_community →
             target_community override map for the string of each
             of :attr:`CanonicalSNMP.communities`.  ``None`` value

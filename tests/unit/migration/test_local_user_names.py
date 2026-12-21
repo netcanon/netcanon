@@ -131,10 +131,35 @@ class TestDropSemantics:
         assert [u.name for u in intent.local_users] == ["admin"]
 
 
+class TestTheRoleGoesWithTheLevel:
+    """A role says what its own level may do: beside the level of the
+    other account it would grant or take what neither account had."""
+
+    @pytest.mark.parametrize(
+        ("first", "second", "merged"),
+        [
+            (("a", 1, "read-only", "h1"), ("b", 15, "super-user", "h2"), (15, "super-user")),
+            (("a", 15, "super-user", "h1"), ("b", 1, "read-only", "h2"), (15, "super-user")),
+            # An administrator that names no role stays one.
+            (("a", 1, "read-only", "h1"), ("b", 15, "", "h2"), (15, "")),
+            (("a", 15, "", "h1"), ("b", 1, "read-only", "h2"), (15, "")),
+            # At one level, the first role there is.
+            (("a", 15, "", "h1"), ("b", 15, "super-user", "h2"), (15, "super-user")),
+            (("a", 1, "zq1", "h1"), ("b", 1, "zq2", "h2"), (1, "zq1")),
+        ],
+    )
+    def test_the_role_of_the_higher_level(self, first, second, merged) -> None:
+        intent = _tree_with_users(first, second)
+        translate_local_user_names(intent, rename_map={"a": "one", "b": "one"})
+        assert [(u.name, u.privilege_level, u.role) for u in intent.local_users] == [
+            ("one", *merged),
+        ]
+
+
 class TestCollisionMerge:
     def test_two_sources_same_target_merge(self):
         """Two source users mapped to same target → merge with
-        higher privilege level + first-wins role + first-wins hash."""
+        higher privilege level, the role beside it + first-wins hash."""
         intent = _tree_with_users(
             ("admin", 15, "manager", "hash_admin"),
             ("operator", 5, "readonly", "hash_operator"),

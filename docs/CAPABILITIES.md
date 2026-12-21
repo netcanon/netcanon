@@ -1225,7 +1225,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 | `/interfaces/interface/{tunnel-source-address,tunnel-destination}` | Supported | `source-address <address>` and `remote <address>` in an `interfaces tunnel tunN` stanza, beside `encapsulation gre` or `ipip` (VyOS, "Tunnel"), in both input forms.  A tunnel of another kind or of no kind in the tree, GRE or IP-IP over IPv6, an end that is not an address, or a tunnel under a name that is not `tunN` is a `/* review */` line in the stanza, and the job is `partial`.  Read from VyOS, a tunnel of another encapsulation (`gretap`, `ip6gre`, `sit`, ...) or of none is left out, and a setting that is not translated (`parameters`, `source-interface`) is named, each in a row.  ⚠️ Up to 0.8.1 no VyOS tunnel was read, and onto VyOS a tunnel was an `ethernet` stanza with neither its encapsulation nor its ends. |
 | `/interfaces/interface/tunnel-source-interface` | Unsupported | VyOS takes a tunnel's source as an address (`source-address`); its `source-interface` binds the tunnel to a device and is not read into this field.  A source taken from an interface (IOS-XE `tunnel source Loopback0`) is a `/* review */` line in the stanza. |
 | `/system/raw-sections/version-banner` | Lossy | The `// vyos-config-version` trailer is discarded on parse and a synthesised trailer is emitted on render.  The `service` / `system` management nodes no reader takes (SSH / syslog / DNS) are not translated: each is a row of the Tier-3 banner (§ B, "A node's path"); re-apply those services on the target. |
-| `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege in the common case; every login user is read as privilege 15 with no role.  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
+| `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege: one is read as privilege 15 with no role, and as privilege 1 where the config says it is an operator (`level operator`, `operator group <g>`).  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  VyOS states no role: every login user on VyOS 1.3 to 1.5 has full configuration access and sudo.  An account at privilege 15 is written without its role, and one below it is a review comment rather than an administrator. |
 | `/local-users/user/remote-login` | Unsupported | An account whose login a remote server checks (a FortiOS admin with `set remote-auth enable`) is a `review:` comment in the account's place, with a warning, and the job is `partial`: a password it holds is a backup, and a local account would let it in every day. |
 | `/local-users/user/allowed-from` (and `allowed-from/more-than-one`) | Unsupported | The networks an account may log in from (a FortiOS admin's `trusthost` lines, a RouterOS user's `address`) are not written, so the account made from it could log in from any host: the job has a warning for each, with how many there are, and is `partial`. |
@@ -2147,8 +2147,21 @@ in rendered output find every such site.
          (prof_admin can change the configuration); it is left
          out: add it on the device with the rights it should have
 
-     An account of a FortiGate keeps the profile it names.  The
-     parsers record the role their config names, or none: IOS-XE
+     An account of a FortiGate keeps the profile it names.
+     Level 15 crosses only with every right behind it.  Onto
+     another platform an account at 15 whose role does not hold
+     every right on its own (OS10 `secadmin`, EOS `privilege 15
+     role network-operator`, a role the config defines) is written
+     at level 1, and a row counts such accounts; the roles that do
+     are the table `FULL_RIGHTS_ROLES` of `_roles.py`.  What limits
+     an account and is no role is read by the parser: VyOS `level
+     operator` and `operator group`, a RouterOS group the config
+     takes a right from, OPNsense "Deny config write" and an AOS-S
+     group with a rule are level 1, and an IOS-XE account with an
+     `autocommand`, `view`, `access-class`, `one-time` or `aaa
+     attribute list` line and a FortiOS administrator with
+     `guest-auth` are left out, with a row.
+     The parsers record the role their config names, or none: IOS-XE
      CLI, VyOS and OPNsense record none (IOS-XE, RouterOS, OPNsense
      and VyOS used to make one up from the privilege level).
      Seven renderers used to write the source's role as it stood,
