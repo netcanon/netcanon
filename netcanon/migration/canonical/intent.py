@@ -1118,13 +1118,14 @@ class CanonicalVRRPGroup(BaseModel):
         advertisement_interval: Election heartbeat interval in
             seconds.  VRRPv2 default is 1; VRRPv3 supports
             sub-second values which we round to the nearest second.
-        authentication: Opaque authentication token in
-            ``<scheme>:<value>`` form (e.g. ``"plain:secret123"``,
-            ``"md5:hash"``, ``"carp-key:bytes"``).  Empty string =
-            no authentication.  Mirrors the hash-portability policy
-            in :mod:`netcanon.migration.canonical.local_user_names`:
-            same-vendor render passes through, cross-vendor render
-            surfaces a review comment rather than re-deriving.
+        authentication: The key the routers of the group share, as
+            ``<scheme>:<value>`` (e.g. ``"plain:secret123"``,
+            ``"md5:secret123"``, ``"carp-key:bytes"``).  Empty string =
+            no authentication.  The schemes are listed in
+            :mod:`netcanon.migration._vrrp_keys`, which says which of
+            them another platform can be given: a key as an operator
+            types it, never one in the form a device stores it
+            (``"junos:md5:$9$..."``).
         track_interfaces: Vendor-native interface names whose state
             decrements the priority on failure.  IOS-XE ``track``
             objects, Junos ``track interface``, Arista

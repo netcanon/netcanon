@@ -104,6 +104,7 @@ from ..._usm_keys import (
     user_usm_is_migratable,
     user_usm_kind,
 )
+from ..._vrrp_keys import stored_by_junos, typed_key, why_not_written
 from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalStaticRoute
 from ...canonical.port_names import UNIT_MAX_DIGITS, split_unit
 from ...canonical.transforms import (
@@ -1630,23 +1631,55 @@ def _emit_vrrp_groups_for_address(
             f"{prefix} vrrp-group {group.group_id}", group,
             f"interfaces {parent} unit {unit_num}",
         ))
-        if group.authentication and ":" in group.authentication:
-            scheme, _, value = group.authentication.partition(":")
-            if scheme:
-                out.append(
-                    f"{prefix} vrrp-group {group.group_id} "
-                    f"authentication-type {scheme}"
-                )
-            if value:
-                out.append(
-                    f"{prefix} vrrp-group {group.group_id} "
-                    f"authentication-key {_quote_if_needed(value)}"
-                )
+        out.extend(_vrrp_key_lines(
+            f"{prefix} vrrp-group {group.group_id}", group.authentication,
+            f"interfaces {parent} unit {unit_num}, vrrp-group {group.group_id}",
+        ))
         if group.description:
             out.append(
                 f"{prefix} vrrp-group {group.group_id} "
                 f"description {_quote_always(group.description)}"
             )
+
+
+#: The ``authentication-type`` of each scheme of a typed key, and the
+#: longest key Juniper gives for it ("authentication-key (Protocols
+#: VRRP)": "For simple authentication, from 1 through 8 characters
+#: long.  For Message Digest 5 (MD5) authentication, from 1 through 16").
+_VRRP_KEY_TYPES = {"plain": ("simple", 8), "md5": ("md5", 16)}
+
+
+def _vrrp_key_lines(stem: str, authentication: str, where: str) -> list[str]:
+    """The two statements of a group's key, or a comment that says why
+    there is none and never what the key is.
+
+    Args:
+        stem: The words before the statement, up to the group's id.
+        authentication: The group's key as the tree holds it.
+        where: The group, for the warnings.
+    """
+    if not authentication:
+        return []
+    held = stored_by_junos(authentication)
+    if held is None:
+        typed = typed_key(authentication)
+        if typed is None or typed[0] not in _VRRP_KEY_TYPES:
+            return ["# review: " + review(
+                why_not_written(authentication, "Junos"), where,
+            )]
+        kind, longest = _VRRP_KEY_TYPES[typed[0]]
+        if len(typed[1]) > longest:
+            return ["# review: " + review(
+                f"the source's authentication key is longer than the {longest} "
+                f"characters Junos takes for authentication-type {kind}, so the "
+                "group is written with none",
+                where,
+            )]
+        held = (kind, typed[1])
+    return [
+        f"{stem} authentication-type {held[0]}",
+        f"{stem} authentication-key {_quote_if_needed(held[1])}",
+    ]
 
 
 #: The IPv6 link-local addresses, which a ``vrrp-inet6-group`` states as

@@ -162,13 +162,14 @@ def test_a_group_of_both_families_is_an_entry_of_each_table() -> None:
     placed = _about_vrrp(text)
     assert [line for where, line in placed if where == "vrrp/edit 7"] == [
         "set vrip 198.51.100.254", "set priority 110",
-        'set authentication "key"', "set status enable",
+        "set status enable",
     ]
     assert [line for where, line in placed if where == "ipv6/vrrp6/edit 7"] == [
         f"set vrip6 {_ONE}", "set priority 110", "set status enable",
     ]
-    (said,) = _said(text)
-    assert "port2" in said
+    key, tracked = _said(text)
+    assert "no setting for a VRRP authentication key" in key
+    assert "port2" in tracked
 
 
 def test_an_ipv6_group_makes_no_ipv4_table() -> None:

@@ -1420,7 +1420,7 @@ on the canonical model:
 | A tunnel's source address and destination (public IPv4 / IPv6, or a host name) | RFC 5737 / RFC 3849 docs ranges; a host-name destination → `host-N.example.test`; a source interface is a port name and stays |
 | A VXLAN VTEP's source address and its flood-list peers (public IPv4 / IPv6) | RFC 5737 / RFC 3849 docs ranges, from the table the interface addresses use, so a VTEP keeps the address of the loopback that holds it; a source interface is a port name and stays.  Up to 0.8.1 an AOS-CX or VyOS source address was kept in the source-interface field and not redacted |
 | VLAN-SVI IPv4 addresses (public) | RFC 5737 docs ranges |
-| VRRP / CARP / HSRP authentication keys | `<scheme>:REDACTED-VRRP-AUTH-N` (scheme prefix preserved, secret value redacted) |
+| VRRP / CARP / HSRP authentication keys | `<scheme>:REDACTED-VRRP-AUTH-N` (scheme prefix preserved, secret value redacted; a key in the form Junos stores one keeps its type and its `$9$`) |
 | VRRP / CARP virtual IPs (public, v4 + v6) | RFC 5737 / RFC 3849 docs ranges |
 | Anycast / VARP virtual-gateway addresses (public, v4 + v6) | RFC 5737 / RFC 3849 docs ranges |
 | Anycast virtual-gateway MAC + VRRP virtual MAC + system anycast-gateway MAC (burned-in / operator-assigned) | RFC 7042 documentation MAC (`00:00:5e:00:53:NN`), separator style preserved; protocol-standard VRRP / HSRP / GLBP / CARP vMACs + multicast / broadcast preserved (identify nothing) |

@@ -1044,6 +1044,22 @@ def _vrrp_groups_aos_s_cannot_write_whole() -> CanonicalIntent:
     )
 
 
+def _a_vrrp_key_longer_than_junos_takes() -> CanonicalIntent:
+    """A key of twenty characters for a digest, which Cisco takes (up to
+    64) and Juniper does not (16)."""
+    return CanonicalIntent(
+        hostname="r1",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/1",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[CanonicalVRRPGroup(
+                group_id=1, mode="vrrp", virtual_ips=["192.0.2.1"],
+                authentication="md5:" + "k" * 20,
+            )],
+        )],
+    )
+
+
 def _ipv6_vrrp_groups_a_target_writes_part_of() -> CanonicalIntent:
     """An IPv6 VRRP group with two virtual addresses, and one with a
     link-local address alone.  FortiOS has one ``vrip6`` for a group and
@@ -1167,6 +1183,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     ),
     "VRRP groups EOS cannot write whole": _vrrp_groups_eos_cannot_write_whole,
     "VRRP groups AOS-S cannot write whole": _vrrp_groups_aos_s_cannot_write_whole,
+    "a VRRP key longer than Junos takes": _a_vrrp_key_longer_than_junos_takes,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
     "anycast gateways a switch cannot place": _anycast_gateways_a_switch_cannot_place,

@@ -730,6 +730,19 @@ the policy locally:
   target writes) do not hold; a renderer writes such a user as a
   review line, never with another hash or cipher in its place.
 
+* **`netcanon/migration/_vrrp_keys.py`** — which key of a VRRP or an
+  HSRP group another platform can be given.  Public API:
+  `typed_key(authentication)` (the scheme and the key of one held as it
+  is typed, or `None`), `stored_by_junos(authentication)`,
+  `key_of_junos(kind, value)`, `why_not_written(authentication,
+  target_label)`.  A codec that writes `CanonicalVRRPGroup.authentication`
+  writes what `typed_key` gives, in its vendor's own statement, and a
+  `review(...)` comment for anything else, never with the value; a
+  parser that meets a key in a form its device encodes leaves it out in
+  a row.  A new codec goes in `_WRITTEN`, `_NO_STATEMENT` or `_NO_GROUP`
+  in `tests/unit/migration/test_a_vrrp_key_is_carried_as_typed.py`,
+  which fails for one in none of them.
+
 * **`netcanon/migration/_one_value.py`** — a credential or an
   account's name is written as ONE value of the place it goes, or not
   at all.  Public API: `splits(value)` (not one word of a

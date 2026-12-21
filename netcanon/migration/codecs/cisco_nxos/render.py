@@ -52,6 +52,7 @@ from ..._usm_keys import (
     user_usm_is_migratable,
     user_usm_kind,
 )
+from ..._vrrp_keys import why_not_written
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalRoutingInstance,
@@ -1026,8 +1027,7 @@ def _render_interface(
                 block.append(
                     f"    ! hsrp {group.group_id} authentication -- review: "
                     + review(
-                        "the source's authentication is not a key NX-OS "
-                        "takes as typed, so the group is written with none",
+                        why_not_written(group.authentication, "NX-OS"),
                         f"interface {iface.name}, hsrp {group.group_id} "
                         f"authentication",
                     )

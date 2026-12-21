@@ -954,6 +954,22 @@ envelope-shaped prefix from an *unvouched* source classifies as
 `unknown` and is refused.  Refusing every value containing a colon
 would be a false-positive blast rather than a fix.
 
+**VRRP / HSRP key portability policy**
+(`netcanon/migration/_vrrp_keys.py`).  The fourth credential surface:
+the key the routers of a group share
+(`CanonicalVRRPGroup.authentication`).  The tree holds
+`<scheme>:<value>`, and a key crosses a vendor boundary only as an
+operator types it (`plain:`, `md5:`, `ah:`; `typed_key`).  A value in
+the form the source device stores one is not the key: Junos's `$9$...`
+is held as `junos:<type>:<value>` (`key_of_junos`), given back to Junos
+alone (`stored_by_junos`), and is a comment line everywhere else
+(`why_not_written`); an IOS-XE, NX-OS or EOS `key-string 7` is left out
+by its parser, in a row.  A refusal keeps the group and drops the key,
+as RADIUS keeps its server, and holds the job at `partial`: the routers
+of a group ignore each other where their keys differ.  A target with no
+statement for a key (AOS-S, FortiOS, OS10 in version 3 of VRRP) declares
+the path `unsupported`.
+
 **One value where one value goes** (`netcanon/migration/_one_value.py`).
 A renderer puts a value into its line as it stands, and most CLIs read
 a line a word at a time: a credential that holds white space is two

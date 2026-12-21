@@ -168,6 +168,15 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
 )
 
+#: The key of a VRRP group, which FortiOS has no setting for.
+_NO_VRRP_KEY = UnsupportedPath(
+    path="/interfaces/interface/vrrp-groups/group/authentication",
+    reason=(
+        "FortiOS has no setting for a VRRP authentication key: the group is "
+        "written without it, under a `# review:` line that shows no value."
+    ),
+)
+
 
 def _is_ipv4_network(text: str) -> bool:
     try:
@@ -616,6 +625,7 @@ class FortiGateCLICodec(CodecBase):
             ),
         ],
         unsupported=[
+            _NO_VRRP_KEY,
             *REMOTE_LOGIN_NOT_WRITTEN,
             LEVEL_BETWEEN_LEFT_OUT,
             UnsupportedPath(

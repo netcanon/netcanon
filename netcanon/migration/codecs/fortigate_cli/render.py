@@ -1508,7 +1508,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # After the settings of the edit too (:mod:`.vrrp`).
             out += [
                 f"        {line}"
-                for line in vrrp_lines(iface, _quoted, interval_times)
+                for line in vrrp_lines(iface, interval_times)
             ]
             out.append("    next")
 

@@ -1026,6 +1026,17 @@ def _render_interface(
                 f"vrrp-ipv6-group, which the renderer does not write",
                 f"interface {iface.name}, vrrp-group {group.group_id}",
             ))
+        if group.authentication:
+            # OS10 has ``authentication simple-text <key>``, in version 2
+            # of VRRP alone, which is a setting of the whole switch
+            # (Dell, "VRRP Version 2 and Version 3 in Dell Networking
+            # OS10 Switches").  The value is a secret: not shown.
+            block.append("  ! review: " + review(
+                "the group's authentication key is not written: OS10 takes "
+                "one (authentication simple-text) only while the switch runs "
+                "VRRP version 2",
+                f"interface {iface.name}, vrrp-group {group.group_id}",
+            ))
     return block
 
 

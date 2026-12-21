@@ -585,6 +585,15 @@ parse.
   (defaults to disable — FortiOS uses its NPU MAC instead of the
   IETF `00:00:5E:00:01:VRID`).  The canonical `virtual_mac`
   per-group override has no FortiOS equivalent.
+- **A VRRP key is not written.**  FortiOS has no setting for one
+  (Fortinet's [CLI reference](https://docs.fortinet.com/document/fortigate/7.0.0/cli-reference/10620/config-system-interface)
+  names none under `config vrrp`, and its Technical Tip
+  ["VRRP MD5 authentication is not possible"](https://community.fortinet.com/t5/FortiGate/Technical-Tip-VRRP-MD5-authentication-is-not-possible/ta-p/197577)
+  says so of MD5).  A group whose source has a key is written without
+  it, under a `# review:` line, and the job is `partial`: the group's
+  other routers must run without one too.  Declared `unsupported`
+  (`authentication`).  ⚠️ Up to 0.8.1 the key was written `set
+  authentication`, and such a line was read as a key.
 - **A tracked interface is not written.**  FortiOS VRRP watches
   the route to a destination address (`set vrdst`), not an
   interface, so a group that tracks an interface (an IOS-XE track
@@ -927,8 +936,8 @@ was a statement in no block.
   <password>` — a claim that it is a blob this FortiGate encrypted —
   so the account did not hold the password; translate such a config
   again.  Every value FortiOS takes in quotes -- an admin's name and
-  access profile, the SNMP community, an SNMPv3 user and its keys, a
-  VRRP key, an interface's name, a LAG's members, a VLAN's parent, a
+  access profile, the SNMP community, an SNMPv3 user and its keys,
+  an interface's name, a LAG's members, a VLAN's parent, a
   route's device, a DHCP pool's interface and domain, a RADIUS server,
   a description -- is written with FortiOS's escape for a `"` and a
   `\` (`\"`, `\\`), and the parser reads an `edit` name back through

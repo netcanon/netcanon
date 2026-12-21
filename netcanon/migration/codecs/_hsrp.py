@@ -281,6 +281,19 @@ def _read_preempt(group: _Group, rest: list[str]) -> str | None:
 
 
 def _read_authentication(group: _Group, rest: list[str]) -> str | None:
+    kind, group.authentication = read_key(rest)
+    return kind
+
+
+def read_key(rest: list[str]) -> tuple[str | None, str]:
+    """What the words after ``authentication`` hold, which are Cisco's for
+    HSRP and for VRRP alike.
+
+    Returns:
+        The kind of statement that is not read, for :meth:`Unread.add`,
+        or ``None``; and the key as the tree holds it, empty where there
+        is none.
+    """
     words = [w.lower() for w in rest[:3]]
     kind: str | None = "authentication"
     key = ""
@@ -293,8 +306,7 @@ def _read_authentication(group: _Group, rest: list[str]) -> str | None:
         kind = "authentication md5 key-chain"
     elif words[:2] == ["md5", "key-string"]:
         kind, key = _md5_key(rest[2:])
-    group.authentication = key
-    return kind
+    return kind, key
 
 
 def _md5_key(words: list[str]) -> tuple[str | None, str]:
@@ -336,21 +348,26 @@ class _Seen:
 
 
 class Unread:
-    """The HSRP statements the parser of a config did not read, by kind.
+    """The statements of groups the parser of a config did not read, by
+    kind.
 
     *keyword* is the word the platform writes them with (``standby``,
-    ``hsrp``).  A row is a kind of statement, a few of the places it is
-    in and how many more, and what is not translated: bounded by the
-    number of kinds, however many interfaces state it.
+    ``hsrp``; ``vrrp`` for the keys of IOS-XE's VRRP groups).  A row is a
+    kind of statement, a few of the places it is in and how many more,
+    and what is not translated: bounded by the number of kinds, however
+    many interfaces state it.
     """
 
     def __init__(self, keyword: str) -> None:
         self._keyword = keyword
         self._seen: dict[str, _Seen] = {}
 
-    def add(self, interface: str, groups: Groups) -> None:
-        """What *groups*, the groups of *interface*, did not read."""
-        for kind, gid in groups.kinds_left_out():
+    def add(
+        self, interface: str, unread: Sequence[tuple[str, int | None]],
+    ) -> None:
+        """The kinds of statement of *interface* that are not read, each
+        with its group (:meth:`Groups.kinds_left_out`)."""
+        for kind, gid in unread:
             seen = self._seen.setdefault(kind, _Seen())
             seen.count += 1
             if len(seen.shown) < NAMES_SHOWN:

@@ -1231,6 +1231,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VRRP or HSRP key is carried as it is typed, or left out and
+  said.**  The routers of a group ignore each other where their keys
+  differ, so a wrong key makes two masters.  Junos prints a key encoded
+  (`authentication-key "$9$..."`), and EOS, IOS-XE, NX-OS and RouterOS
+  were given that text as the key itself, in jobs that said
+  `completed`.  It is written back to Junos alone now; on any other
+  target the group is written without a key, under a comment line that
+  shows no value, and the job is `partial`.  Four more of the same
+  kind.  A plain key onto Junos was `authentication-type plain`, which
+  Junos does not have: it is `simple`, and a key longer than Junos takes
+  is said.  FortiOS has no setting for a VRRP key, and the codec wrote
+  and read `set authentication`.  RouterOS authenticates in version 2 of
+  VRRP alone and runs version 3 where nothing is said: `version=2` is
+  written with a key now.  And the IOS-XE parser read two of the forms
+  of `vrrp <group> authentication` and lost the others (`authentication
+  <key>`, `md5 key-string 0 <key>`, a key chain, a type-7 key, a
+  `timeout`) with nothing said.  Onto OS10, which takes a key in version
+  2 alone, a group with a key now holds the job at `partial`.  ⚠️
+  Translate again a config whose VRRP or HSRP groups have a key.
 - **An AOS-S VRRP group is written in the statements HPE's guide has,
   and one with no word of preemption preempts.**  HPE's AOS-S 16.11
   Multicast and Routing Guide has `[no] preempt-mode`, "Enabled by

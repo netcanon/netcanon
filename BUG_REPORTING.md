@@ -152,7 +152,7 @@ the same redacted value all 5 times).
 | A tunnel's source address and destination | Public IPv4 / IPv6 → docs ranges; a host-name destination → `host-N.example.test`; private IP and a source interface preserved |
 | A VXLAN VTEP's source address and flood-list peers | Public IPv4 / IPv6 → docs ranges, the same value the interface that holds the address gets; private IP and a source interface preserved |
 | VLAN-SVI IPv4 addresses (the VLAN interface's L3 config) | Public IPv4 → docs ranges; private preserved |
-| VRRP / CARP / HSRP authentication keys | `<scheme>:REDACTED-VRRP-AUTH-N` (scheme prefix preserved, secret value redacted) |
+| VRRP / CARP / HSRP authentication keys | `<scheme>:REDACTED-VRRP-AUTH-N` (scheme prefix preserved, secret value redacted; a key in the form Junos stores one keeps its type and its `$9$`) |
 | VRRP / CARP virtual IPs (v4 + v6) | Public → docs ranges; private / ULA preserved |
 | Static-route destination prefix + next-hop | Public IPv4 / IPv6 → docs ranges (prefix length preserved); default route + private aggregates preserved |
 | Route distinguishers + route-targets | Stable `64496:N` placeholders (RFC 5398 documentation ASN); cross-references between a VRF's RD and its route-targets survive.  `auto` is left alone — it is a keyword telling the device to derive the value, not operator data |

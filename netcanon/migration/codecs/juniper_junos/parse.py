@@ -146,6 +146,7 @@ from ..._tier3_detection import (
     unread_level_rows,
 )
 from ..._time_zones import junos_zone, unread_zone_row
+from ..._vrrp_keys import key_of_junos
 from ...canonical.intent import (
     DISCARD_HOP,
     CanonicalDHCPPool,
@@ -6113,8 +6114,8 @@ def _apply_vrrp_group_sub(
       a ``priority-cost <N>`` after it is the interface's entry in
       ``track_decrements``.
     * ``authentication-type <scheme>`` + ``authentication-key
-      <val>`` — combined into the canonical
-      ``<scheme>:<value>`` form.
+      <val>`` — combined into ``<scheme>:<value>``, which
+      :func:`_materialise_vrrp_group` makes the tree's.
 
     The caller hands this only a statement it reads whole
     (:func:`_a_vrrp_statement_read`); any other is named in a row.
@@ -6482,6 +6483,7 @@ def _materialise_vrrp_group(
     """Build a :class:`CanonicalVRRPGroup` from a parse-time scratch
     dict.  Defensive about missing keys (parse-tolerance).
     """
+    held = scratch.get("authentication", "")
     return CanonicalVRRPGroup(
         group_id=gid,
         mode=scratch.get("mode", "vrrp"),
@@ -6491,7 +6493,9 @@ def _materialise_vrrp_group(
         priority=scratch.get("priority", 100),
         preempt=scratch.get("preempt", True),
         advertisement_interval=scratch.get("advertisement_interval", 1),
-        authentication=scratch.get("authentication", ""),
+        # ``simple`` is ``plain`` in the tree, and a key in the form
+        # Junos stores one is marked as that.
+        authentication=key_of_junos(*held.split(":", 1)) if held else "",
         track_interfaces=list(scratch.get("track_interfaces", [])),
         track_decrements=dict(scratch.get("track_decrements", {})),
         description=scratch.get("description", ""),

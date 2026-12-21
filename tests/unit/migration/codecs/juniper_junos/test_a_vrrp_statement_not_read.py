@@ -124,7 +124,7 @@ class TestRead:
             group.description, group.authentication,
         ) == (
             ["192.0.2.1"], 200, False, 3, ["ge-0/0/2"],
-            "uplink to core", "md5:$9$fake$hash",
+            "uplink to core", "junos:md5:$9$fake$hash",
         )
 
     def test_a_priority_cost_is_held(self) -> None:

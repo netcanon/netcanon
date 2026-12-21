@@ -115,7 +115,7 @@ from .._helpers import (
     without_keyword_stanzas,
     without_unread_tags,
 )
-from .._hsrp import GROUP_STATEMENTS, Groups, Unread, group_number
+from .._hsrp import GROUP_STATEMENTS, Groups, Unread, group_number, read_key
 from .._input_shape import detect_input_shape
 from .._scanner import (
     Body,
@@ -278,14 +278,12 @@ _VRRP_DESCRIPTION_RE = re.compile(
     r"^\s+vrrp\s+(?P<group>\d+)\s+description\s+(?P<text>\S.*)$",
     re.IGNORECASE,
 )
-_VRRP_AUTH_MD5_RE = re.compile(
-    r"^\s+vrrp\s+(?P<group>\d+)\s+authentication\s+md5\s+"
-    r"key-string\s+(?P<key>\S+)\s*$",
-    re.IGNORECASE,
-)
-_VRRP_AUTH_TEXT_RE = re.compile(
-    r"^\s+vrrp\s+(?P<group>\d+)\s+authentication\s+text\s+"
-    r"(?P<key>\S+)\s*$",
+#: ``vrrp <group> authentication {<text> | text <text> | md5 {key-chain
+#: <name> | key-string [0 | 7] <key> [timeout <seconds>]}}`` (Cisco's
+#: First Hop Redundancy Protocols command reference), the words after
+#: ``authentication`` read as ``standby``'s are (``.._hsrp.read_key``).
+_VRRP_AUTH_RE = re.compile(
+    r"^\s+vrrp\s+(?P<group>\d+)\s+authentication\s+(?P<words>\S.*)$",
     re.IGNORECASE,
 )
 _VRRP_TRACK_RE = re.compile(
@@ -1216,6 +1214,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # row for each kind (``standby timers``, ``standby track``, ...).
     # So is a tunnel's end, mode or setting that is not read.
     standby_unread = Unread("standby")
+    vrrp_unread = Unread("vrrp")
     unread_tunnel: dict[str, list[str]] = {}
     decremented: dict[tuple[str, int], dict[str, int]] = {}
     vrrp_blocks = _VrrpBlocks()
@@ -1225,7 +1224,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
     own_macs: dict[str, tuple[str, bool]] = {}
     intent.interfaces = _parse_interfaces(
-        raw, standby_unread, unread_tunnel, decremented, vrrp_blocks, modes,
+        raw, standby_unread, vrrp_unread, unread_tunnel, decremented, vrrp_blocks, modes,
         own_macs,
     )
     intent.dropped_tier3_sections.extend(modes.rows())
@@ -1234,6 +1233,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
     intent.dropped_tier3_sections.extend(_one_native_per_port(intent.interfaces))
     intent.dropped_tier3_sections.extend(standby_unread.rows())
+    intent.dropped_tier3_sections.extend(vrrp_unread.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
     intent.dropped_tier3_sections.extend(vrrp_blocks.rows())
     intent.dropped_tier3_sections.extend(
@@ -1685,6 +1685,7 @@ def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], dict[str, int]]:
 def _parse_interfaces(  # noqa: C901
     raw: str,
     standby_unread: Unread | None = None,
+    vrrp_unread: Unread | None = None,
     unread_tunnel: dict[str, list[str]] | None = None,
     decremented: dict[tuple[str, int], set[str]] | None = None,
     vrrp_blocks: _VrrpBlocks | None = None,
@@ -1697,6 +1698,8 @@ def _parse_interfaces(  # noqa: C901
         raw: The config text.
         standby_unread: Given what each interface's ``standby`` lines
             did not read, for the rows the caller makes of it.
+        vrrp_unread: The same of its ``vrrp <group> authentication``
+            lines.
         unread_tunnel: Given, by statement (``tunnel source dynamic``,
             ``tunnel mode``, ``tunnel key``), the interfaces whose
             tunnel states an end, a mode or a setting that is not read,
@@ -1780,6 +1783,8 @@ def _parse_interfaces(  # noqa: C901
             # record.  Materialised into list[CanonicalVRRPGroup] at
             # :func:`_build_canonical_interface` time.
             "vrrp_groups": {},
+            # The kinds of ``authentication`` line not read, by group.
+            "vrrp_unread": [],
             # HSRP groups, from the ``standby`` lines (``.._hsrp``).
             "hsrp": Groups(),
             # The NX-OS anycast-gateway marker this codec wrote up to
@@ -2054,7 +2059,9 @@ def _parse_interfaces(  # noqa: C901
         _primaries_first(scratch)
         _shut_families_left_out(scratch)
         if standby_unread is not None:
-            standby_unread.add(scratch["name"], scratch["hsrp"])
+            standby_unread.add(scratch["name"], scratch["hsrp"].kinds_left_out())
+        if vrrp_unread is not None:
+            vrrp_unread.add(scratch["name"], scratch["vrrp_unread"])
         if scratch.get("tunnel_mode_stated") and not scratch["tunnel_type"]:
             # Its last mode line states a mode the tree does not hold.
             unread_tunnel.setdefault("tunnel mode", []).append(scratch["name"])
@@ -2273,15 +2280,12 @@ def _dispatch_vrrp_line(line: str, current: dict[str, Any]) -> bool:
         # Strip surrounding quotes (operator quoting convention).
         g["description"] = m.group("text").strip().strip('"')
         return True
-    m = _VRRP_AUTH_MD5_RE.match(line)
+    m = _VRRP_AUTH_RE.match(line)
     if m:
-        g = _group(int(m.group("group")))
-        g["authentication"] = f"md5:{m.group('key')}"
-        return True
-    m = _VRRP_AUTH_TEXT_RE.match(line)
-    if m:
-        g = _group(int(m.group("group")))
-        g["authentication"] = f"plain:{m.group('key')}"
+        gid = int(m.group("group"))
+        kind, _group(gid)["authentication"] = read_key(m.group("words").split())
+        if kind:
+            current["vrrp_unread"].append((kind, gid))
         return True
     m = _VRRP_TRACK_RE.match(line)
     if m:

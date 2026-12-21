@@ -469,6 +469,18 @@ Canonical mapping:
   `vrrp-inet6-group` and nothing said so, and the renderer wrote an
   IPv6 virtual IP as `virtual-inet6-address` in the IPv4 group, a line
   Juniper documents nowhere.
+- **A key as Junos prints it is not the key.**  Junos prints an
+  `authentication-key` encoded (`$9$...`).  That is written back to
+  Junos as it stands; any other platform would take it for the key
+  itself, so it is a comment line there, or a row, and the job is
+  `partial`: type the key on the target.  A key a config holds as typed
+  is carried.  Onto Junos a key is `authentication-type simple` or
+  `md5`, up to the 8 and the 16 characters Juniper gives for them
+  ([authentication-key](https://www.juniper.net/documentation/us/en/software/junos/cli-reference/topics/ref/statement/authentication-key-edit-interfaces-vrrp.html));
+  a longer one is a `# review:` line.  ⚠️ Up to 0.8.1 EOS, IOS-XE,
+  NX-OS and RouterOS were given the encoded form as the key, in jobs
+  that said `completed`, and a plain key from another platform was
+  `authentication-type plain`, which Junos does not have.
 - **No virtual MAC is written** for a VRRP group: a MAC the source
   set is dropped, and the group uses Junos's own (`lossy`).
 

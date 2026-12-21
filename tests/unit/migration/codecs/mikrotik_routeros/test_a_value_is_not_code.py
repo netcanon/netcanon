@@ -284,6 +284,12 @@ def _hostile_tree(kind: str) -> CanonicalIntent:
         for group in iface.vrrp_groups:
             group.mode = "vrrp"
             group.authentication = f"plain:{_HOSTILE}"
+        # A group with an IPv6 address is written without its key; the
+        # same group without one is written with it.
+        iface.vrrp_groups = iface.vrrp_groups + [
+            group.model_copy(update={"virtual_ipv6s": []})
+            for group in iface.vrrp_groups
+        ]
     # A source whose SNMPv3 grammar is RouterOS's own, so that a v3
     # user is written rather than refused for its key.
     tree.source_vendor = "mikrotik_routeros"

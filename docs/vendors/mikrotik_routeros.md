@@ -380,7 +380,7 @@ two-stage structure with a deterministic `vrrp<vrid>` pseudo-name.
 /interface vrrp
 add interface=ether1 name=vrrp10 vrid=10 priority=110 \
     preemption-mode=yes interval=3s \
-    authentication=ah password=hmackey
+    version=2 authentication=ah password=hmackey
 /ip address
 add address=10.0.10.254/24 interface=vrrp10
 ```
@@ -392,6 +392,18 @@ parent — the group lands here, NOT on the pseudo-name), `vrid`,
 discriminator — when `ipv6`, the cross-referenced `/ipv6 address`
 populates `virtual_ipv6s`), `authentication=simple|ah` +
 `password=<token>` (merged into `<scheme>:<token>` canonical form).
+
+A key is written with `version=2`: MikroTik gives authentication for
+version 2 of VRRP alone, and an instance is version 3 where nothing is
+said ([VRRP](https://help.mikrotik.com/docs/spaces/ROS/pages/81362945/VRRP)).
+A key for a digest (`md5`) is written `authentication=ah`, MikroTik's
+HMAC-MD5 and the only digest it has; whether another vendor's router
+that runs MD5 takes it is not established, so check the group.  A group
+with an IPv6 address, which version 2 does not have, and a key in the
+form another device stores it are written without a key, under a `#
+review:` line that holds the job `partial`.  ⚠️ Up to 0.8.1 no version
+was written, and a key RouterOS could not be given was dropped with
+nothing said.
 
 An instance of `disabled=yes` is held by the router and not run: it
 is left out with the addresses on it, and a row says so

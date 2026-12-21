@@ -467,7 +467,12 @@ tests use these exclusively — never CSS classes or element structure.  See
   secret and every target wrote the stored form into its
   literal-secret slot, in jobs that said `completed`.  And the
   FortiGate parser put EVERY `set secret` behind `fortios:`, so a
-  secret typed without `ENC` was refused everywhere.  What a value is
+  secret typed without `ENC` was refused everywhere.  A fourth surface,
+  the key of a VRRP or HSRP group, had neither gate nor envelope until
+  after 0.8.1: Junos's `$9$...` was written as the key itself onto four
+  targets (`netcanon/migration/_vrrp_keys.py`;
+  `tests/unit/migration/test_a_vrrp_key_is_carried_as_typed.py`).
+  What a value is
   is said by the grammar it was read from, which only its parser has:
   each parser envelopes its platform's stored form (`iosxe:`, `eos:`,
   `aoss:`, `fortios:`) and only that platform's renderer writes it

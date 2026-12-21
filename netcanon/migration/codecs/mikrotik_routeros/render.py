@@ -80,7 +80,8 @@ from ..._usm_keys import (
     user_usm_kind,
 )
 from ..._vlan_labels import vlan_labels
-from ...canonical.intent import CanonicalIntent, CanonicalLocalUser
+from ..._vrrp_keys import typed_key, why_not_written
+from ...canonical.intent import CanonicalIntent, CanonicalLocalUser, CanonicalVRRPGroup
 from ...canonical.transforms import is_every_vlan
 from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
@@ -1797,11 +1798,16 @@ def _render_vrrp(
             # group carries v6 VIPs so RouterOS picks the right family.
             if group.virtual_ipv6s:
                 parts.append("v3-protocol=ipv6")
-            # Authentication round-trip — accept the canonical
-            # ``<scheme>:<value>`` form and split back into
-            # RouterOS' ``authentication=`` + ``password=`` pair.
-            auth_kv = _routeros_auth_kv(group.authentication)
+            auth_kv = _routeros_auth_kv(group)
             parts.extend(auth_kv)
+            if group.authentication and not auth_kv:
+                vrrp_lines.append("# review: " + review(
+                    "RouterOS authenticates a group in version 2 of VRRP, which "
+                    "has no IPv6 address: the group is written with none"
+                    if typed_key(group.authentication)
+                    else why_not_written(group.authentication, "RouterOS"),
+                    f"interface {iface.name}, vrrp {group.group_id} authentication",
+                ))
             vrrp_lines.append(" ".join(parts))
 
             # /ip address VIP rows — prefer the prefix the group carried
@@ -1824,40 +1830,31 @@ def _render_vrrp(
     return vrrp_lines, v4_rows, v6_rows
 
 
-def _routeros_auth_kv(authentication: str) -> list[str]:
-    """Split canonical ``<scheme>:<value>`` auth back to RouterOS form.
+def _routeros_auth_kv(group: CanonicalVRRPGroup) -> list[str]:
+    """The words of *group*'s key, none where it has none RouterOS can
+    be given.
 
-    Accepted schemes:
+    * ``plain:<key>`` → ``authentication=simple password=<key>``
+    * ``ah:<key>`` and ``md5:<key>`` → ``authentication=ah
+      password=<key>``: MikroTik's ``ah`` is HMAC-MD5, and RouterOS has
+      no other digest.  Whether a router of another vendor that runs
+      MD5 takes it is not established.
 
-    * ``plain:<pwd>`` → ``authentication=simple password=<pwd>``
-    * ``ah:<key>`` → ``authentication=ah password=<key>``
-    * ``md5:<hash>`` → ``authentication=ah password=<hash>`` (RouterOS
-      doesn't expose a separate MD5 mode; AH is the closest native
-      cryptographic option, so we route md5-canonical there with the
-      hash carried as the AH key — operators get a working line that
-      can be re-keyed without re-deriving the round-trip parser path).
-    * Any other / empty value → no auth fields emitted.
-
-    Empty value (e.g. ``plain:``) emits no fields — matches the
-    parse-side behaviour that drops auth when the password is empty.
+    ``version=2`` goes with them: a VRRP interface is version 3 where
+    nothing says otherwise, and MikroTik gives authentication for
+    version 2 alone ("VRRP": "VRRPv2 supports three authentication
+    modes").  Version 2 has no IPv6, so a group with an IPv6 address
+    gets no key.
     """
-    if not authentication or ":" not in authentication:
+    typed = typed_key(group.authentication)
+    if typed is None or group.virtual_ipv6s:
         return []
-    scheme, _, password = authentication.partition(":")
-    scheme = scheme.lower()
-    if not password:
-        return []
-    if scheme == "plain":
-        return [
-            "authentication=simple",
-            f"password={_quote_if_needed(password)}",
-        ]
-    if scheme in ("ah", "md5"):
-        return [
-            "authentication=ah",
-            f"password={_quote_if_needed(password)}",
-        ]
-    return []
+    scheme, key = typed
+    return [
+        "version=2",
+        f"authentication={'simple' if scheme == 'plain' else 'ah'}",
+        f"password={_quote_if_needed(key)}",
+    ]
 
 
 def _a_free_name(name: str, taken: set[str]) -> str:

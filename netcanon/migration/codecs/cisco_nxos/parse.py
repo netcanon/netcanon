@@ -1826,7 +1826,7 @@ def _parse_interfaces(  # noqa: C901
     # previous loop.
     def _build(scratch: dict) -> CanonicalInterface:
         if hsrp_unread is not None:
-            hsrp_unread.add(scratch["name"], scratch["hsrp"])
+            hsrp_unread.add(scratch["name"], scratch["hsrp"].kinds_left_out())
         return trunks.made(scratch["trunk_key"], _build_canonical_interface(scratch))
 
     interfaces = scan_stanzas(

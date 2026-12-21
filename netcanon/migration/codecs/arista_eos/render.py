@@ -64,6 +64,7 @@ from ..._usm_keys import (
     user_usm_is_migratable,
     user_usm_kind,
 )
+from ..._vrrp_keys import why_not_written
 from ...canonical.intent import CanonicalIntent
 from ...limits import ticked
 from .._helpers import (
@@ -447,8 +448,7 @@ def _vrrp_key_line(group: Any, where: str) -> list[str]:
     if scheme not in ("md5", "plain"):
         return [
             f"   ! vrrp {gid} authentication -- review: " + review(
-                "the source's authentication value names no scheme, so it "
-                "could not be cleanly emitted",
+                why_not_written(group.authentication, "EOS"),
                 f"{where}, vrrp {gid} authentication",
             )
         ]

@@ -28,6 +28,12 @@ renderer wrote as an interface (``track interface <address>`` on Junos).
 A row says so.  ``vrgrp``, ``start-time``, ``vrdst-priority``,
 ``version``, ``accept-mode`` and ``vrrp-virtual-mac`` are not read.
 
+FortiOS has no setting for a key its groups share (Fortinet's CLI
+reference has none under ``config vrrp``, and its Technical Tip on VRRP
+says MD5 authentication is not possible), so a group is written without
+one and a comment line says so.  Up to 0.8.1 one was written as ``set
+authentication``, and read from there.
+
 ``adv-interval`` is a number of seconds, 1 to 255, up to FortiOS 7.4, and
 of milliseconds, 250 to 255000, from 7.6.0 (Fortinet, *New Features*
 7.6.0, "Configure the VRRP hello timer in milliseconds").  The tree holds
@@ -39,7 +45,7 @@ milliseconds for a config read from FortiOS 7.6 or later.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -70,6 +76,8 @@ class VrrpFound:
     left_out: list[tuple[str, list[str]]] = field(default_factory=list)
     #: The groups whose interval is no whole number of seconds.
     between: list[str] = field(default_factory=list)
+    #: The groups with a ``set authentication``.
+    keyed: list[str] = field(default_factory=list)
     #: The release the export states (``CanonicalIntent.source_version``).
     release: str = ""
 
@@ -113,6 +121,12 @@ class VrrpFound:
                 f"{a_few_named(self.between)}): an adv-interval that is no "
                 "whole number of seconds; the tree holds whole seconds, "
                 "and it is translated as the next one up"
+            )
+        if self.keyed:
+            rows.append(
+                f"config system interface / config vrrp (on "
+                f"{a_few_named(self.keyed)}): set authentication, a setting "
+                "FortiOS does not have there; not translated"
             )
         return rows
 
@@ -164,7 +178,9 @@ def _group(
         found.left_out.append(("disabled-vrrp", ["interface", *at.split(" ")]))
         return None
     preempt = entry.settings.get("preempt")
-    group = CanonicalVRRPGroup(
+    if entry.settings.get("authentication"):
+        found.keyed.append(at)
+    return CanonicalVRRPGroup(
         group_id=vrid,
         mode="vrrp",
         virtual_ips=addresses,
@@ -175,10 +191,6 @@ def _group(
         preempt=preempt[0].lower() == "enable" if preempt else True,
         advertisement_interval=found.seconds(entry.settings.get("adv-interval"), at),
     )
-    secret = entry.settings.get("authentication")
-    if secret:
-        group.authentication = f"plain:{secret[0]}"
-    return group
 
 
 def _entries(tables: list, path: str) -> Iterator[_EditBlock]:
@@ -279,9 +291,19 @@ def _tracking_lines(group: CanonicalVRRPGroup, where: str) -> list[str]:
     )]
 
 
-def vrrp_lines(
-    iface: CanonicalInterface, quoted: Callable[[str], str], times: int = 1,
-) -> list[str]:
+def _no_key_lines(group: CanonicalVRRPGroup, at: str) -> list[str]:
+    """The comment line of a group whose key is not written: where it
+    is, never what it is."""
+    if not group.authentication:
+        return []
+    return ["    # review: " + review(
+        "FortiOS has no setting for a VRRP authentication key: the group is "
+        "written with none, and its other routers must use none either",
+        at,
+    )]
+
+
+def vrrp_lines(iface: CanonicalInterface, times: int = 1) -> list[str]:
     """The ``config vrrp`` table of an interface's edit, with no
     indentation of its own; empty where it has no group for it.
 
@@ -292,7 +314,6 @@ def vrrp_lines(
 
     Args:
         iface: The interface.
-        quoted: Writes a value between FortiOS's quotes.
         times: What an interval in seconds is multiplied by.
     """
     where = f"interface {iface.name}"
@@ -319,8 +340,7 @@ def vrrp_lines(
                     f"{where}, vrrp {group.group_id}",
                 ))
         entry += _settings_lines(group, times)
-        if group.authentication.startswith("plain:"):
-            entry.append(f"    set authentication {quoted(group.authentication[6:])}")
+        entry += _no_key_lines(group, f"{where}, vrrp {group.group_id}")
         entry += _tracking_lines(group, where)
         entry += ["    set status enable", "next"]
         lines += [f"    {line}" for line in entry]
@@ -377,12 +397,7 @@ def vrrp6_lines(
         if not group.virtual_ips:
             # Said once for a group of both families, in ``config vrrp``.
             entry += _tracking_lines(group, where)
-            if group.authentication:
-                entry.append("    # review: " + review(
-                    "config vrrp6 is written with no authentication; the "
-                    "source states one",
-                    at,
-                ))
+            entry += _no_key_lines(group, at)
         entry += ["    set status enable", "next"]
         lines += [f"    {line}" for line in entry]
     return (

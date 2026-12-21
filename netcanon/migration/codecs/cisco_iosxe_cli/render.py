@@ -89,6 +89,7 @@ from ..._usm_keys import (
     user_usm_is_migratable,
     user_usm_kind,
 )
+from ..._vrrp_keys import typed_key, why_not_written
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -854,9 +855,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 body.append(
                     f" vrrp {gid} description {group.description}"
                 )
-            if group.authentication.startswith(("md5:", "plain:")) and splits(
-                group.authentication.split(":", 1)[1]
-            ):
+            scheme, key = typed_key(group.authentication) or ("", "")
+            if splits(key):
                 # The key is one word (`text`: "up to eight alphanumeric
                 # characters"); the group is kept without it.
                 body.append(
@@ -864,24 +864,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"vrrp {gid} authentication", "Cisco IOS-XE",
                     )
                 )
-            elif group.authentication.startswith("md5:"):
-                body.append(
-                    f" vrrp {gid} authentication md5 key-string "
-                    f"{group.authentication[4:]}"
-                )
-            elif group.authentication.startswith("plain:"):
-                body.append(
-                    f" vrrp {gid} authentication text "
-                    f"{group.authentication[6:]}"
-                )
-            elif group.authentication and ":" not in group.authentication:
-                # Untagged blob — emit a review comment rather than
-                # guessing the scheme.
-                # The blob is a secret: the line says where, never what.
+            elif scheme == "md5":
+                body.append(f" vrrp {gid} authentication md5 key-string {key}")
+            elif scheme == "plain":
+                body.append(f" vrrp {gid} authentication text {key}")
+            elif group.authentication:
+                # The value is a secret: the line says where, never what.
                 body.append(
                     f" ! vrrp {gid} authentication -- review: " + review(
-                        "the source's authentication value names no "
-                        "scheme, so it could not be cleanly emitted",
+                        why_not_written(group.authentication, "IOS-XE"),
                         f"interface {iface.name}, vrrp {gid} authentication",
                     )
                 )
@@ -1434,8 +1425,7 @@ def _standby_lines(group: Any, where: str = "") -> list[str]:
         # The value is a secret: the line says where, never what.
         lines.append(
             f" ! standby {gid} authentication -- review: " + review(
-                "the source's authentication is not a key IOS-XE takes as "
-                "typed, so the group is written with none",
+                why_not_written(group.authentication, "IOS-XE"),
                 f"{where}, standby {gid} authentication" if where
                 else f"standby {gid} authentication",
             )

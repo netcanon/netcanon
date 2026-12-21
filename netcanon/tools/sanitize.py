@@ -159,6 +159,7 @@ from ..migration._derived_values import is_derivation_keyword
 from ..migration._disabled_accounts import without_disabled_accounts
 from ..migration._one_line import one_line_each, secrets_left_out, text_only_each
 from ..migration._routing_instances import vlan_instances
+from ..migration._vrrp_keys import key_of_junos, stored_by_junos
 from ..migration.canonical.intent import CanonicalIntent
 from ..migration.codecs.base import ParseError
 from ..migration.codecs.registry import get_codec
@@ -1544,14 +1545,19 @@ class _SubstitutionTable:
         verbatim: every renderer slices a scheme-width prefix
         (``plain:`` → ``[6:]``, ``md5:`` → ``[4:]``, ``carp-key:`` →
         ``[9:]``) and branches on ``startswith``, so the prefix MUST
-        survive intact or the rendered output becomes malformed.
+        survive intact or the rendered output becomes malformed.  A key
+        in the form Junos stores one (``junos:md5:$9$...``) keeps the
+        type beside it and the ``$9$`` too, which say what form it is in.
 
         Per-occurrence counter (like :meth:`redact_secret`) — VRRP auth
         is not cross-referenced, so the value need not be stable across
         groups.
         """
-        scheme, sep, _secret = value.partition(":")
         placeholder = self.redact_secret("VRRP-AUTH")
+        stored = stored_by_junos(value)
+        if stored:
+            return key_of_junos(stored[0], f"$9${placeholder}")
+        scheme, sep, _secret = value.partition(":")
         return f"{scheme}{sep}{placeholder}" if sep else placeholder
 
     def redact_vlan_name(self, name: str) -> str:

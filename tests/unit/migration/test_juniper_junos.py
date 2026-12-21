@@ -1889,8 +1889,9 @@ class TestVRRPGroups:
         intent = JunosCodec().parse(raw)
         iface = next(i for i in intent.interfaces if i.name == "ge-0/0/0")
         g = iface.vrrp_groups[0]
-        # Canonical form is ``<scheme>:<value>`` per the schema.
-        assert g.authentication == "simple:secret123"
+        # ``<scheme>:<value>``; Juniper's ``simple`` is the tree's
+        # ``plain``, as every other codec has it.
+        assert g.authentication == "plain:secret123"
 
     def test_parse_multiple_groups_on_same_address(self):
         raw = (

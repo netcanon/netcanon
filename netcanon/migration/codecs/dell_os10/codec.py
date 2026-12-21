@@ -567,14 +567,6 @@ class DellOS10Codec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
-                path="/interfaces/interface/vrrp-groups/group/authentication",
-                reason=(
-                    "VRRP authentication is not modelled in v1; the group "
-                    "renders without it."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
                 reason=(
                     "OS10 expresses IPv6 VRRP through a SEPARATE "
@@ -618,6 +610,15 @@ class DellOS10Codec(CodecBase):
             ),
         ],
         unsupported=[
+            UnsupportedPath(
+                path="/interfaces/interface/vrrp-groups/group/authentication",
+                reason=(
+                    "A VRRP group is written without its key, under a "
+                    "`! review:` line that shows no value: OS10 takes one "
+                    "(`authentication simple-text`) only while the switch "
+                    "runs VRRP version 2."
+                ),
+            ),
             *REMOTE_LOGIN_NOT_WRITTEN,
             *ALLOWED_FROM_NOT_WRITTEN,
             UnsupportedPath(

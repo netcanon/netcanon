@@ -415,9 +415,16 @@ netadmin priv-lvl 1`.
 - **`…/vrrp-groups/group/mode`** — a cross-family source (HSRP, CARP)
   is re-expressed as real VRRP.  The virtual-IP intent survives; the
   wire protocol changes.
-- **`…/advertisement-interval`**, **`…/authentication`**,
-  **`…/virtual-mac`**, **`…/description`** — not modelled in v1; the
-  group renders without them and the target applies its defaults.
+- **`…/advertisement-interval`**, **`…/virtual-mac`**,
+  **`…/description`** — not modelled in v1; the group renders without
+  them and the target applies its defaults.
+- **`…/authentication`** — OS10 takes a key (`authentication
+  simple-text <key>`) only while the switch runs VRRP version 2, a
+  setting of the whole switch
+  ([Dell KB 000135285](https://www.dell.com/support/kbdoc/en-us/000135285/vrrp-version-2-and-version-3-in-dell-emc-networking-os10-switches)).
+  The group is written without it, under a `! review:` line that holds
+  the job `partial`; none is read either.  ⚠️ Up to 0.8.1 nothing in
+  the output said so.
 - **`…/virtual-ipv6s`** — OS10 expresses IPv6 VRRP through a separate
   `vrrp-ipv6-group` stanza that v1 does not render, so IPv6 virtual
   addresses are not written, under a `! review:` line in the group

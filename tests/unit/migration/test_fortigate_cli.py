@@ -997,9 +997,10 @@ end
         tree = FortiGateCLICodec().parse(raw)
         assert tree.interfaces[0].vrrp_groups == []
 
-    def test_advertisement_interval_and_authentication_parsed(self):
-        """``set adv-interval N`` → ``advertisement_interval``;
-        ``set authentication T`` → ``authentication="plain:T"``."""
+    def test_advertisement_interval_is_read_and_authentication_is_a_row(self):
+        """``set adv-interval N`` → ``advertisement_interval``.  FortiOS
+        has no ``set authentication`` for a group: up to 0.8.1 this codec
+        wrote one, and read it as the group's key."""
         raw = """\
 config system interface
     edit "port1"
@@ -1016,7 +1017,10 @@ end
         tree = FortiGateCLICodec().parse(raw)
         group = tree.interfaces[0].vrrp_groups[0]
         assert group.advertisement_interval == 5
-        assert group.authentication == "plain:secretpass"
+        assert group.authentication == ""
+        (row,) = tree.dropped_tier3_sections
+        assert "set authentication" in row
+        assert "secretpass" not in row
 
     def test_vrdst_is_no_tracked_interface(self):
         """FortiOS ``set vrdst <address> ...`` names destinations whose

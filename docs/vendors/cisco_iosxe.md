@@ -416,9 +416,12 @@ interface GigabitEthernet0/2
 
 Sub-commands handled: `vrrp N ip X` / `vrrp N ipv6 X` (VRRPv3),
 `priority`, `preempt` (+ `no` form), `description`, `timers advertise
-<S>`, `authentication text <key>` (→ `plain:<key>`),
-`authentication md5 key-string <key>` (→ `md5:<key>`), `track <obj>
-decrement <D>`.  A VRRP group tracks an OBJECT, which a global
+<S>`, `authentication [text] <key>` (→ `plain:<key>`),
+`authentication md5 key-string [0] <key>` (→ `md5:<key>`), `track <obj>
+decrement <D>`.  A key chain, a key the device printed encrypted
+(`key-string 7`) and a key's `timeout` are said in a row, never with a
+value (⚠️ up to 0.8.1 nothing said so, and `authentication <key>` was
+not read).  A VRRP group tracks an OBJECT, which a global
 `track` line defines ([Cisco: "VRRPv3 Object
 Tracking"](https://www.cisco.com/en/US/docs/ios-xml/ios/ipapp_fhrp/configuration/15-s/fhrp-vrrpv3-obj-trk.html));
 an object that tracks an interface's line protocol stands for
