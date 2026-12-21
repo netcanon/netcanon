@@ -437,7 +437,9 @@ the codec onto each other codec does after the parse, on the trees the
 source's parser makes, which a target's own parser may never hand its
 renderer.  Each codec is searched in a process held to a memory
 cap, and a unit that needs more is reported rather than ending the
-run.  It takes minutes and is run by hand; each handler it found is pinned in the
+run.  It takes minutes and is run by hand, in parts where a codec's inputs
+are too long for one run (`--part 1/8`; each part says which list of
+readings it is of, and how many of them it made); each handler it found is pinned in the
 test module with a text of its own.  So is each record that was given
 many lines (the addresses of one interface, looked through before each
 was added) and each piece of work after the parse that was found doing

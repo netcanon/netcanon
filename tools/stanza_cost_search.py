@@ -246,6 +246,19 @@ while it reads a unit is started again past that unit, which is
 reported the same way.  The cap is a job object of the process's own on
 Windows, and ``RLIMIT_DATA`` elsewhere.
 
+A search can be made in parts (``--part 2/8``), for a codec whose
+captures take longer than a run may.  A part goes through every reading
+the whole search makes, in the same order, and makes each eighth of
+them, so the parts together make each reading once.  Each run says how
+many readings the whole search has, how many of them it made, and the
+list they are: a digest of its settings and of every reading it went
+through.  Parts that say the same list, one of each number, are the
+whole search, and a change of a capture, or of a setting, between two of
+them is another list.  ``--count`` makes no reading and says the same,
+which takes seconds: it is the list of the whole search to hold the
+parts to, and how much there is to time.  (The list does not say which
+parser was timed: run the parts on one commit.)
+
 It also does not look at what a config expands TO.  A port or VLAN
 range (``1-4094``) is a few bytes that parse to thousands of entries;
 that cost is the size of what was asked for, and is not reported here
@@ -268,6 +281,8 @@ Operator usage
     python tools/stanza_cost_search.py --stage render
     python tools/stanza_cost_search.py --stage plan --codec aruba_aoss --onto juniper_junos
     python tools/stanza_cost_search.py --memory 900 --workers 2
+    python tools/stanza_cost_search.py --codec fortigate_cli --kinds all --count
+    python tools/stanza_cost_search.py --codec fortigate_cli --kinds all --part 1/8
 
 Prints one line per codec and one per flagged unit (each also as
 ``found:`` when it is found); exits 1 if any unit was flagged.  It takes minutes: it parses every unit of every
@@ -290,6 +305,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import hashlib
 import json
 import logging
 import multiprocessing
@@ -389,7 +405,8 @@ _SECTION = re.compile(r"/[A-Za-z]")
 #: in a unit, before the search gives up on the codec.
 _MOST_RESTARTS = 20
 #: What one codec's search is told (:func:`_one_codec`).
-_Job = tuple[str, int, int, float, float, str, bool, str, tuple[str, ...], str]
+#: Its last is which part of the search, of how many (:class:`Share`).
+_Job = tuple[str, int, int, float, float, str, bool, str, tuple[str, ...], str, tuple[int, int]]
 
 
 @dataclass(frozen=True)
@@ -1410,14 +1427,55 @@ def _judged(
         raise OutOfMemory(count or small, size) from None
 
 
+class Share:
+    """Which readings one part of a codec's search makes, and what all
+    of them are.
+
+    A search goes through its readings in one order.  Part *k* of *n*
+    makes the *k*-th of every *n*, so the parts of one list make each
+    reading once between them; part 0 makes none (``--count``).
+
+    Args:
+        job: The codec's search; its last is ``(part, parts)``.
+
+    Attributes:
+        every: How many readings it has gone through.
+        made: How many of them are this part's.
+    """
+
+    def __init__(self, job: _Job) -> None:
+        self.part, self.parts = job[-1]
+        self.every = 0
+        self.made = 0
+        self._list = hashlib.sha256(repr(job[:-1]).encode())
+
+    def takes(self, here: Finding) -> bool:
+        """Whether *here*, the next reading of the search, is this
+        part's to make."""
+        self._list.update(f"\n{here.codec}|{here.key}|{here.unit}".encode())
+        mine = self.every % self.parts == self.part - 1
+        self.every += 1
+        self.made += mine
+        return mine
+
+    def said(self) -> str:
+        """How many readings, and which list: the same list for every
+        part of one search, whatever part it is."""
+        of = f"part {self.part} of {self.parts}, " if self.parts > 1 else ""
+        return f"; {of}{self.made} of {self.every} reading(s) made, list {self._list.hexdigest()[:16]}"
+
+
 def _judge(
     read: Callable[[str], object], make: Callable[[int], str], here: Finding,
     small: int, floor: float, steep: float, longest: float,
-    skip: frozenset[str], progress: Callable[[Finding], None] | None,
+    skip: frozenset[str], progress: Callable[[Finding], None] | None, share: Share | None = None,
 ) -> Finding | None:
     """*here* with its readings where they grow faster than the
     count, or where it ran out of memory; ``None`` where neither, or
-    where it is in *skip*.  *progress* is told of it first."""
+    where it is in *skip* or not *share*'s to read.  *progress* is told
+    of it first."""
+    if share is not None and not share.takes(here):
+        return None
     if here.key in skip:
         return None
     if progress is not None:
@@ -1441,6 +1499,7 @@ def search(
     longest: float = 6.0,
     skip: frozenset[str] = frozenset(),
     progress: Callable[[Finding], None] | None = None,
+    share: Share | None = None,
 ) -> Iterator[Finding]:
     """Every unit of *texts* whose reading grows faster than its count,
     or needs more memory than the process may hold.
@@ -1460,6 +1519,8 @@ def search(
             of four times the count: the unit is reported on the two.
         skip: The keys (:attr:`Finding.key`) of units not to read.
         progress: Told of each unit before it is read.
+        share: Which of the units to read, when a part of them is
+            asked for.
     """
     seen: set[str] = set()
     for name, text in texts:
@@ -1479,7 +1540,7 @@ def search(
                     read, lambda count, lines=lines, span=span, variant=variant: written_again(
                         lines, span, count, variant,
                     ),
-                    here, small, floor, steep, longest, skip, progress,
+                    here, small, floor, steep, longest, skip, progress, share,
                 )
                 if found is not None:
                     yield found
@@ -1502,6 +1563,7 @@ def search_pairs(
     apart: bool = False,
     across: bool = False,
     with_a_line: bool = False,
+    share: Share | None = None,
 ) -> Iterator[Finding]:
     """Every pair of kinds of line of *texts* whose reading, written
     together, grows faster than their count (:func:`pairs_of_kinds`).
@@ -1592,7 +1654,7 @@ def search_pairs(
                     ),
                     seconds=(0.0, 0.0, None), with_line=second[0] + 1,
                 )
-                found = _judge(read, make, here, small, floor, steep, longest, skip, progress)
+                found = _judge(read, make, here, small, floor, steep, longest, skip, progress, share)
                 if found is not None:
                     yield found
 
@@ -1603,10 +1665,11 @@ def _one_codec(
     progress: Callable[[Finding], None] | None = None,
     told: Callable[[Finding], None] | None = None,
 ) -> tuple[str, int, list[Finding], str]:
-    name, small, pair_small, floor, steep, which, with_translations, stage, onto, order = job
+    name, small, pair_small, floor, steep, which, with_translations, stage, onto, order, _part = job
     from netcanon.migration.codecs.registry import get_codec
 
     codec = get_codec(name)
+    share = Share(job)
     reads: list[tuple[str, Callable[[str], object]]]
     if stage == "plan":
         reads = [(f"{name} onto {target}", Planned(name, target)) for target in onto]
@@ -1629,7 +1692,7 @@ def _one_codec(
         for label, read in reads:
             for finding in search(
                 read, texts, codec=label, small=small, floor=floor, steep=steep, skip=skip,
-                progress=progress,
+                progress=progress, share=share,
             ):
                 found.append(finding)
                 if told is not None:
@@ -1639,7 +1702,7 @@ def _one_codec(
     ) -> dict[str, int]:
         return _pairs_grown(
             reads, texts, found, told, small=pair_small, floor=floor, steep=steep, skip=skip, progress=progress,
-            inside=inside, apart=apart, across=across, with_a_line=with_a_line, order=order,
+            inside=inside, apart=apart, across=across, with_a_line=with_a_line, order=order, share=share,
         )
 
     if which in ("two", "both", "all"):
@@ -1677,7 +1740,7 @@ def _one_codec(
             f"{beside.get('unpaired', 0)} kind(s) past the {_MOST_WITH_A_LINE} that hold the most units not paired"
         )
         said += _not_in_turn(beside)
-    return name, own, found, said
+    return name, own, found, said + share.said()
 
 
 def _pairs_grown(
@@ -1696,6 +1759,7 @@ def _pairs_grown(
     across: bool,
     with_a_line: bool,
     order: str,
+    share: Share,
 ) -> dict[str, int]:
     """One way of pairing kinds (:func:`search_pairs`) searched with
     each of *reads*: what it finds is added to *found* and *told*.
@@ -1710,7 +1774,7 @@ def _pairs_grown(
         for finding in search_pairs(
             read, texts, codec=label, small=small, floor=floor, steep=steep, tally=tally,
             skip=skip, progress=progress, inside=inside, apart=apart, across=across,
-            with_a_line=with_a_line, order=order,
+            with_a_line=with_a_line, order=order, share=share,
         ):
             found.append(finding)
             if told is not None:
@@ -1805,6 +1869,18 @@ def _run(
                 waiting.append((job, skip | {here.key}))
 
 
+def _part(text: str) -> tuple[int, int]:
+    """``2/8`` as ``(2, 8)``.
+
+    Raises:
+        argparse.ArgumentTypeError: It is not a part of that many.
+    """
+    stated = re.fullmatch(r"([0-9]{1,4})/([0-9]{1,4})", text)
+    if stated is None or not 1 <= int(stated[1]) <= int(stated[2]):
+        raise argparse.ArgumentTypeError(f"{text!r} is no part: write 1/8 to 8/8 for the parts of eight")
+    return int(stated[1]), int(stated[2])
+
+
 def main(argv: list[str] | None = None) -> int:
     from netcanon.migration.codecs.registry import list_public_codecs
 
@@ -1848,6 +1924,15 @@ def main(argv: list[str] | None = None) -> int:
         "--onto", action="append",
         help="with --stage plan, a codec the jobs are onto (default: every public codec)",
     )
+    some = parser.add_mutually_exclusive_group()
+    some.add_argument(
+        "--part", type=_part, default=(1, 1), metavar="K/N",
+        help="make every Nth reading of each codec's search, from the Kth (default: every reading)",
+    )
+    some.add_argument(
+        "--count", dest="part", action="store_const", const=(0, 1),
+        help="make no reading: say how many each codec's search has, and which list they are",
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument(
         "--memory", type=int, default=600,
@@ -1867,7 +1952,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs: list[_Job] = [
         (
             name, args.small, args.pair_small, args.floor, args.steep, args.kinds, args.translated,
-            args.stage, onto, args.order,
+            args.stage, onto, args.order, args.part,
         )
         for name in names
     ]

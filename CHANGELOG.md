@@ -64,6 +64,19 @@ timestamp if your timezone matters for an audit.
   the migrate page's plan endpoint gives for that paste, whole, in a job
   that says `completed` (`TestTheReadmeExample`); they agree today.
 
+- **The stanza cost search can be made in parts.**  A codec with long
+  committed inputs (FortiOS has by far the most lines) takes longer than
+  one run may.  Asked with `--part 2/8`, `tools/stanza_cost_search.py`
+  makes every eighth reading of the search, from the second, so that the
+  eight parts make each reading once between them; asked with `--count`,
+  it makes none and says how many there are.  Every run says how many
+  readings the whole search has, how many of them it made, and which
+  list they are, a digest of the settings and of every reading in its
+  order: parts that say one list are the whole search, and an input
+  changed between two of them is another list.
+  `tests/unit/tools/test_stanza_cost_search.py` holds the parts of each
+  way of growing a text to the readings of the whole.
+
 - **The stanza cost search writes two records in two sections in
   turn.**  A handler that looks, for each interface of a config in
   braces, through the VLANs made before it is reached only when the

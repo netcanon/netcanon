@@ -13,6 +13,7 @@ is not -- and the same for two kinds of line grown together.
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -2145,14 +2146,14 @@ class TestATranslationItTimes:
             return iter(())
 
         monkeypatch.setattr(tool, "search", search)
-        job = ("arista_eos", 400, 400, 0.08, 6.5, "one", False, "plan", ("juniper_junos", "vyos"), "run")
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "one", False, "plan", ("juniper_junos", "vyos"), "run", (1, 1))
         name, _own, found, said = tool._one_codec(job)
         assert (name, found) == ("arista_eos", [])
         assert searched == [
             ("arista_eos onto juniper_junos", "arista_eos", "juniper_junos"),
             ("arista_eos onto vyos", "arista_eos", "vyos"),
         ]
-        assert said == ", a job onto 2 codec(s) timed after the parse"
+        assert said == ", a job onto 2 codec(s) timed after the parse" + tool.Share(job).said()
 
     def test_the_order_reaches_each_search_of_two_kinds(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Each of them, the records in two sections included."""
@@ -2168,7 +2169,7 @@ class TestATranslationItTimes:
 
         monkeypatch.setattr(tool, "search", lambda *_args, **_kwargs: iter(()))
         monkeypatch.setattr(tool, "search_pairs", search_pairs)
-        job = ("arista_eos", 400, 400, 0.08, 6.5, "all", False, "parse", (), "turn")
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "all", False, "parse", (), "turn", (1, 1))
         _name, _own, _found, said = tool._one_codec(job)
         assert asked == [
             (False, False, False, False, "turn"),
@@ -2180,7 +2181,9 @@ class TestATranslationItTimes:
         assert said.count("not written in turn") == 1
         assert ", 2 not written in turn (a RouterOS section line with a command, or none)" in said
         assert "in one run" not in said
-        assert said.endswith(f"past the {tool._MOST_WITH_A_LINE} that hold the most units not paired")
+        assert said.endswith(
+            f"past the {tool._MOST_WITH_A_LINE} that hold the most units not paired" + tool.Share(job).said()
+        )
 
     def test_the_stanzas_apart_alone_are_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
         asked: list[tuple[bool, bool, str]] = []
@@ -2195,13 +2198,13 @@ class TestATranslationItTimes:
 
         monkeypatch.setattr(tool, "search", search)
         monkeypatch.setattr(tool, "search_pairs", search_pairs)
-        job = ("arista_eos", 400, 400, 0.08, 6.5, "apart", False, "parse", (), "run")
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "apart", False, "parse", (), "run", (1, 1))
         _name, _own, _found, said = tool._one_codec(job)
         assert asked == [(False, True, "run")]
         assert said == (
             f"; 3 pair(s) of top-level stanzas apart grown together, "
             f"2 kind(s) of stanza past the first {tool._MOST_APART} not paired"
-        )
+        ) + tool.Share(job).said()
 
     def test_the_records_in_two_sections_alone_are_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
         asked: list[tuple[bool, bool, bool, str]] = []
@@ -2216,13 +2219,13 @@ class TestATranslationItTimes:
 
         monkeypatch.setattr(tool, "search", search)
         monkeypatch.setattr(tool, "search_pairs", search_pairs)
-        job = ("arista_eos", 400, 400, 0.08, 6.5, "across", False, "parse", (), "turn")
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "across", False, "parse", (), "turn", (1, 1))
         _name, _own, _found, said = tool._one_codec(job)
         assert asked == [(False, False, True, "turn")]
         assert said == (
             f"; 4 pair(s) of records in two sections grown together, "
             f"1 section(s) past the {tool._MOST_ACROSS} that hold the most records not paired"
-        )
+        ) + tool.Share(job).said()
 
     def test_a_line_beside_a_kind_alone_is_searched_and_said(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """In the order asked for, and with the pairs it did not write in
@@ -2241,14 +2244,14 @@ class TestATranslationItTimes:
 
         monkeypatch.setattr(tool, "search", search)
         monkeypatch.setattr(tool, "search_pairs", search_pairs)
-        job = ("arista_eos", 400, 400, 0.08, 6.5, "lines", False, "parse", (), "turn")
+        job = ("arista_eos", 400, 400, 0.08, 6.5, "lines", False, "parse", (), "turn", (1, 1))
         _name, _own, _found, said = tool._one_codec(job)
         assert asked == [(False, False, False, True, "turn")]
         assert said == (
             f"; 5 pair(s) with a top-level line grown together, "
             f"3 kind(s) past the {tool._MOST_WITH_A_LINE} that hold the most units not paired"
             ", 1 not written in turn (a RouterOS section line with a command, or none)"
-        )
+        ) + tool.Share(job).said()
 
     def test_a_unit_written_in_turn_with_its_section_lines(self) -> None:
         lines = ["/a", "x 1", "/b", "y 1", "z", ""]
@@ -2273,6 +2276,129 @@ class TestATranslationItTimes:
         with pytest.raises(SystemExit):
             tool.main(["--stage", "plan", "--onto", "junos"])
         assert "not a public codec: junos" in capsys.readouterr().err
+
+
+class TestAPartOfASearch:
+    """The parts of a search make each reading of the whole one once,
+    and say so in a way that shows it: the same list, and how many of it
+    each made.  Every reading here is of a text kept by a stand-in for
+    the parse, which takes no time by the tool's clock: nothing is slow,
+    and each reading of the search is two texts."""
+
+    TEXTS = [
+        ("a.cfg", SAMPLE),
+        ("b.cfg", (
+            "vlan 10\n   name users\nvlan 20\n   name voice\nsnmp-server view all\nsnmp-server user one\n"
+            "router bgp 65001\n   neighbor 192.0.2.1\n      description one\n   vrf A\n      rd 1:1\n"
+            "router ospf 1\n   area 0\n      stub\n   area 1\n      nssa\n"
+        )),
+    ]
+    PARTS = 3
+
+    @pytest.fixture(autouse=True)
+    def _one_small_codec(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(tool, "captures", lambda: {"arista_eos": self.TEXTS})
+        monkeypatch.setattr(tool, "time", _CountedClock(1.0))
+
+    @staticmethod
+    def _job(part: tuple[int, int], kinds: str = "all", small: int = 2) -> tuple:
+        return ("arista_eos", small, small, 0.08, 6.5, kinds, False, "parse", (), "both", part)
+
+    def _read(
+        self, monkeypatch: pytest.MonkeyPatch, job: tuple, skip: frozenset[str] = frozenset(),
+    ) -> tuple[list[str], str]:
+        """The texts *job* reads, in their order, and what it says."""
+        texts: list[str] = []
+        monkeypatch.setattr(type(get_codec("arista_eos")), "parse", lambda _codec, text: texts.append(text))
+        _name, own, found, said = tool._one_codec(job, skip)
+        assert (own, found) == (len(self.TEXTS), [])
+        return texts, said
+
+    @staticmethod
+    def _counts(said: str) -> tuple[int, int, str]:
+        """How many readings it made, of how many, and which list."""
+        stated = re.search(r"([0-9]+) of ([0-9]+) reading\(s\) made, list ([0-9a-f]{16})$", said)
+        assert stated is not None, said
+        return int(stated[1]), int(stated[2]), stated[3]
+
+    @pytest.mark.parametrize("kinds", ["one", "two", "inside", "apart", "across", "lines", "all"])
+    def test_the_parts_make_each_reading_of_the_whole_once(
+        self, monkeypatch: pytest.MonkeyPatch, kinds: str,
+    ) -> None:
+        whole, said = self._read(monkeypatch, self._job((1, 1), kinds))
+        made, every, listed = self._counts(said)
+        assert made == every and len(whole) == 2 * every
+        assert re.search(r"part [0-9]+ of", said) is None
+        parts = [
+            self._read(monkeypatch, self._job((k, self.PARTS), kinds)) for k in range(1, self.PARTS + 1)
+        ]
+        assert sorted(text for texts, _said in parts for text in texts) == sorted(whole)
+        counted = [self._counts(said) for _texts, said in parts]
+        assert [2 * made for made, _every, _list in counted] == [len(texts) for texts, _said in parts]
+        assert sum(made for made, _every, _list in counted) == every
+        assert {(of, which) for _made, of, which in counted} == {(every, listed)}
+        assert [f"; part {k} of {self.PARTS}, " in said for k, (_texts, said) in enumerate(parts, 1)] == [True] * 3
+
+    def test_each_part_has_readings_of_every_way(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A part is every second reading, not half of the texts: no part
+        is left with one kind of reading, or with none."""
+        for k in (1, 2):
+            for kinds in ("one", "two", "inside", "apart", "across", "lines"):
+                texts, _said = self._read(monkeypatch, self._job((k, 2), kinds))
+                assert texts, f"part {k} of 2 makes no reading of the kind {kinds!r}"
+
+    def test_a_count_reads_nothing_and_says_the_list(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _whole, said = self._read(monkeypatch, self._job((1, 1)))
+        _made, every, listed = self._counts(said)
+        texts, said = self._read(monkeypatch, self._job((0, 1)))
+        assert texts == []
+        assert self._counts(said) == (0, every, listed)
+
+    def test_a_unit_passed_over_is_of_the_list(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """A process that ended in a unit is started again past it: the
+        list it says is still the list of the search."""
+        whole, said = self._read(monkeypatch, self._job((1, 1)))
+        again, said_again = self._read(monkeypatch, self._job((1, 1)), frozenset({"a.cfg|1|0|A"}))
+        assert said_again == said
+        assert len(again) == len(whole) - 2
+
+    def test_another_setting_or_another_capture_is_another_list(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def listed(job: tuple) -> str:
+            return self._counts(self._read(monkeypatch, job)[1])[2]
+
+        first = listed(self._job((0, 1)))
+        assert listed(self._job((0, 1), small=4)) != first
+        assert listed(self._job((0, 1), kinds="both")) != first
+        other = [self.TEXTS[0], ("b.cfg", self.TEXTS[1][1].replace("name voice", "name guest"))]
+        monkeypatch.setattr(tool, "captures", lambda: {"arista_eos": other})
+        assert listed(self._job((0, 1))) != first
+
+    @pytest.mark.parametrize(("argv", "part"), [
+        ([], (1, 1)),
+        (["--part", "2/8"], (2, 8)),
+        (["--part", "8/8"], (8, 8)),
+        (["--count"], (0, 1)),
+    ])
+    def test_the_part_asked_for_is_the_jobs(
+        self, monkeypatch: pytest.MonkeyPatch, argv: list[str], part: tuple[int, int],
+    ) -> None:
+        asked: list[tuple] = []
+
+        def run(jobs, _workers, _megabytes):  # type: ignore[no-untyped-def]
+            asked.extend(jobs)
+            return iter(())
+
+        monkeypatch.setattr(tool, "_run", run)
+        assert tool.main(["--codec", "vyos", "--codec", "arista_eos", *argv]) == 0
+        assert [(job[0], job[-1]) for job in asked] == [("vyos", part), ("arista_eos", part)]
+
+    @pytest.mark.parametrize("argv", [
+        ["--part", "0/8"], ["--part", "9/8"], ["--part", "1/0"], ["--part", "2"], ["--part", "-1/8"],
+        ["--part", "a/b"], ["--part", "1/8", "--count"],
+    ])
+    def test_what_is_no_part_is_refused(self, argv: list[str]) -> None:
+        with pytest.raises(SystemExit):
+            tool.main(["--codec", "vyos", *argv])
 
 
 class TestAUnitThatNeedsTooMuchMemory:
@@ -2359,7 +2485,7 @@ class TestAProcessThatEndsInAUnit:
     """A process can end in a unit rather than raise; it is started
     again past that unit, which is reported."""
 
-    JOB = ("fake", 500, 1000, 0.08, 6.5, "one", False, "parse", (), "run")
+    JOB = ("fake", 500, 1000, 0.08, 6.5, "one", False, "parse", (), "run", (1, 1))
 
     def test_it_is_started_again_past_the_unit(self) -> None:
         from tests.unit.tools import _ends_in_a_unit
