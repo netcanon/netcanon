@@ -334,13 +334,12 @@ per_field_expectation:
       AOS-CX SVI `interface vlan 101` renders as an `<interfaces>` entry with
       `<ipaddr>10.12.101.2</ipaddr><subnet>24</subnet>` and only the
       VLAN-record copy of it disappears.  The subnet is still in the config; it
-      changed mounts.  opnsense declares `/vlans/vlan/ipv4/address/ip` lossy
-      for exactly this reason ("Renders VLAN SVI / management L3 only from a
-      sibling interface stanza").
+      changed mounts: an OPNsense `<vlan>` holds no address, so the parser
+      reads it on the interface.
       What genuinely vanishes is the anycast companion: 15 of 15
       `virtual_gateway_address` values at the VLAN mount are gone, and
       opnsense declares `/vlans/vlan/ipv4/address/virtual-gateway-address` and
-      `.../virtual-gateway-mac` lossy. Recorded `lossy` because `unsupported`
+      `.../virtual-gateway-mac` unsupported. Recorded `lossy` because `unsupported`
       would tell an operator the SVI subnet does not migrate, which is false
       and is the more damaging error. Read this key together with
       `anycast_gateway_mac`: the address arrives, the gateway does not.

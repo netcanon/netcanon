@@ -529,17 +529,15 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      Junos folds ``irb.<unit>`` L3 (`set vlans <name> l3-interface
-      irb.N` + `set interfaces irb unit N family inet address X/N`)
-      onto ``CanonicalVlan.ipv4_addresses`` with no sibling ``Vlan<N>``
-      interface.  RouterOS carries a VLAN's L3 on a ``/interface vlan``
-      that REQUIRES ``interface=<parent>`` (the physical/bridge
-      parent); the canonical VLAN record carries no parent, so RouterOS
-      render cannot emit a valid ``/interface vlan`` + ``/ip address``
-      pair and the SVI address drops.  (SVI-model targets — Arista,
-      IOS-XE — DO reconstruct ``interface Vlan<N>`` from the same
-      canonical, since that SVI needs no parent;
-      ``synthesize_svis_from_vlan_l3``.)
+      Junos keeps the address of `irb.<unit>` (`set vlans <name> l3-interface
+      irb.N` and `set interfaces irb unit N family inet address X/N`) on the
+      VLAN record, and makes an interface only for a unit that states more.
+      The render gives the VLAN a `/interface vlan` and an `/ip address` line
+      on it (up to 0.8.2 the line was in no output where the unit had no
+      interface record). Read back, the RouterOS parser puts the address on
+      that interface record, not on the VLAN, so the VLAN record comes back
+      without it. Recorded `lossy` for the record the address sits on, not for
+      the output.
     references: [junos-vlans-statement, junos-bridging-overview, mikrotik-vlan]
 
   # ── Tier 1 — static routes ──

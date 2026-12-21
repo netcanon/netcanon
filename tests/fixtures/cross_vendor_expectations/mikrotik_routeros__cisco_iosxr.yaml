@@ -310,10 +310,10 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      Same reading as `vlans[].name`: no independent signal.  Both matrices
-      declare `/vlans/vlan/ipv4/address/ip` lossy in their own right (IOS-XR
-      renders an SVI only from a sibling interface stanza, never from the VLAN
-      record), but no committed RouterOS cell carries an L3 address on the
+      Same reading as `vlans[].name`: no independent signal.  IOS-XR declares
+      `/vlans/vlan/ipv4/address/ip` lossy in its own right (it has no VLAN
+      interface, and gives an address held on a VLAN record in a review line),
+      but no committed RouterOS cell carries an L3 address on the
       VLAN record itself — RouterOS mounts it on the VLAN interface, which
       round-trips as an interface and is covered by
       `interfaces[].ipv4_addresses`.  The parent-list drop is declared once, at

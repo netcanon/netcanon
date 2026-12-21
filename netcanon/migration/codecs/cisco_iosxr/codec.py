@@ -357,44 +357,40 @@ class CiscoIOSXRCodec(CodecBase):
             LossyPath(
                 path="/vlans/vlan/ipv4/address/ip",
                 reason=(
-                    "Renders VLAN SVI / management L3 only from a sibling "
-                    "interface stanza; an L3 address carried on the VLAN record "
-                    "itself (the Junos irb / Aruba SVI-on-VLAN shape, folded onto "
-                    "CanonicalVlan.ipv4_addresses) is dropped on render because "
-                    "this codec does not synthesize an SVI from the VLAN record. "
-                    "Declared lossy so validate_against surfaces the loss instead "
-                    "of reporting severity:ok (blind-audit 3ec11f3 T0-2)."
+                    "IOS XR has no VLAN interface: it routes a VLAN on a BVI, in "
+                    "a bridge domain with the VLAN's ports, and neither is made "
+                    "here.  An interface the source config states for the VLAN "
+                    "keeps its own stanza, with the address.  An address with no "
+                    "such interface is given in a comment line, and the job is "
+                    "`partial`."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/vlans/vlan/ipv4/address/secondary-ip",
                 reason=(
-                    "VLAN-SVI mount, subsumed by the whole-SVI-L3 drop (see "
-                    "/vlans/vlan/ipv4/address/ip): this codec renders no SVI "
-                    "from the VLAN record, so a secondary IP carried there is "
-                    "dropped with it. Declared lossy so validate_against "
-                    "surfaces the loss (blind-audit f92e97a T0-2)."
+                    "As /vlans/vlan/ipv4/address/ip: a VLAN's further address "
+                    "with no interface in the source config is given in a "
+                    "comment line, for a BVI to be added by hand."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-address",
                 reason=(
-                    "VLAN-SVI mount, subsumed by the whole-SVI-L3 drop (see "
-                    "/vlans/vlan/ipv4/address/ip): the anycast virtual-gateway "
-                    "IP carried on the VLAN record drops with the unrendered "
-                    "SVI. Declared lossy (blind-audit f92e97a T0-2)."
+                    "The shared gateway address of a VLAN with no interface in "
+                    "the source config is not written: on IOS XR it goes on the "
+                    "VLAN's BVI, which is not made here (see "
+                    "/vlans/vlan/ipv4/address/ip)."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
                 reason=(
-                    "VLAN-SVI mount, subsumed by the whole-SVI-L3 drop (see "
-                    "/vlans/vlan/ipv4/address/ip): the anycast virtual-gateway "
-                    "MAC carried on the VLAN record drops with the unrendered "
-                    "SVI. Declared lossy (blind-audit f92e97a T0-2)."
+                    "The MAC of a VLAN's shared gateway address is not written: "
+                    "on IOS XR it goes on the VLAN's BVI, which is not made here "
+                    "(see /vlans/vlan/ipv4/address/ip)."
                 ),
                 severity="warn",
             ),

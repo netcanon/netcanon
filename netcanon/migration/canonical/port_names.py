@@ -2002,6 +2002,7 @@ def translate_port_names(  # noqa: C901
     taken = TakenWithDrops()
     if user_dropped:
         warnings.extend(_parents_gone(intent, user_dropped, stated_ports))
+        _leave_their_vlans(intent, user_dropped)
         _strip_dropped_ports(intent, user_dropped, taken)
 
     # Resolve every name BEFORE anything is rewritten, in the order the
@@ -2378,6 +2379,42 @@ def _strip_dropped_ports(
             vx.source_interface = ""
             if vx.source_address in held:
                 vx.source_address = ""
+
+
+def _leave_their_vlans(intent: CanonicalIntent, dropped: set[str]) -> None:
+    """Take the addresses of each VLAN interface an operator dropped off
+    the VLAN's own record (in place).
+
+    A VLAN holds the addresses of its interface as well
+    (:func:`~netcanon.migration.canonical.transforms.project_svi_to_vlan`),
+    and a target writes a VLAN's address from there where the tree has
+    no interface for it: the interface an entry dropped came back with
+    its address, and the job was held for an entry the output did not
+    show.  Read before :func:`_strip_dropped_ports` takes the
+    interfaces out.
+
+    Not for a name the TARGET has no form for: nobody decided that
+    one, and a target that states a VLAN's address in the VLAN (AOS-S)
+    still writes it.
+    """
+    from .transforms import vlan_of_interface
+
+    off: dict[int, set[tuple[str, int]]] = {}
+    for iface in intent.interfaces:
+        if iface.name in dropped:
+            vlan_id = vlan_of_interface(iface.name)
+            if vlan_id is not None:
+                off.setdefault(vlan_id, set()).update(
+                    (a.ip, a.prefix_length) for a in iface.ipv4_addresses
+                )
+    if not off:
+        return
+    for vlan in intent.vlans:
+        gone = off.get(vlan.id)
+        if gone:
+            vlan.ipv4_addresses = [
+                a for a in vlan.ipv4_addresses if (a.ip, a.prefix_length) not in gone
+            ]
 
 
 def _route_goes(

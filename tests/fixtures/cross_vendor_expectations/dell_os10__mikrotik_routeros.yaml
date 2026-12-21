@@ -428,15 +428,12 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Renders VLAN SVI / management L3 only from a sibling
-      interface stanza; an L3 address carried on the VLAN record
-      itself (the Junos irb / Aruba SVI-on-VLAN shape, folded onto
-      CanonicalVlan.ipv4_addresses) is dropped on render because this
-      codec does not synthesize an SVI from the VLAN record. Declared
-      lossy so validate_against surfaces the loss instead of reporting
-      severity:ok (blind-audit 3ec11f3 T0-2). Measured over 1 cell:
-      drifted on 1, preserved on 0, both sides empty on 0.
+      The OS10 parser keeps an `interface vlan<N>` address on the VLAN record
+      as well as on the interface. The address reaches the output: the render
+      writes an `/ip address` line on the VLAN's interface. Read back, the
+      RouterOS parser puts it on that interface record, not on the VLAN, so
+      the VLAN record comes back without it. Recorded `lossy` for the record
+      the address sits on, not for the output.
     references: [os10-routeros-surface]
 
   vlans[].name:

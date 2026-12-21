@@ -115,7 +115,10 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "No IPv4 virtual gateway is written "
         "(`ipv4/address/virtual-gateway-address` is unsupported), so "
         "neither is the MAC that goes with one.",
-        ("/interfaces/interface/ipv4/address/virtual-gateway-mac",),
+        (
+            "/interfaces/interface/ipv4/address/virtual-gateway-mac",
+            "/vlans/vlan/ipv4/address/virtual-gateway-mac",
+        ),
     ),
     (
         "No IPv6 virtual gateway is written "
@@ -298,6 +301,10 @@ class MikroTikRouterOSCodec(CodecBase):
             "/interfaces/interface/config/enabled",
             "/interfaces/interface/ipv4/address/ip",
             "/interfaces/interface/ipv4/address/prefix-length",
+            # A VLAN's address, on the VLAN's interface: one is made for
+            # a VLAN that has none (``with_vlan_interfaces``).
+            "/vlans/vlan/ipv4/address/ip",
+            "/vlans/vlan/ipv4/address/secondary-ip",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
             # ``/ip dhcp-client``; one on a GRE or IPIP tunnel is a
@@ -440,50 +447,6 @@ class MikroTikRouterOSCodec(CodecBase):
                     "RouterOS `/interface vrrp` carries no description / "
                     "comment field on the group; the group renders but the "
                     "operator description is dropped."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/ip",
-                reason=(
-                    "Renders VLAN SVI / management L3 only from a sibling "
-                    "interface stanza; an L3 address carried on the VLAN record "
-                    "itself (the Junos irb / Aruba SVI-on-VLAN shape, folded onto "
-                    "CanonicalVlan.ipv4_addresses) is dropped on render because "
-                    "this codec does not synthesize an SVI from the VLAN record. "
-                    "Declared lossy so validate_against surfaces the loss instead "
-                    "of reporting severity:ok (blind-audit 3ec11f3 T0-2)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/secondary-ip",
-                reason=(
-                    "VLAN-SVI mount, subsumed by the whole-SVI-L3 drop (see "
-                    "/vlans/vlan/ipv4/address/ip): this codec renders no SVI "
-                    "from the VLAN record, so a secondary IP carried there is "
-                    "dropped with it. Declared lossy so validate_against "
-                    "surfaces the loss (blind-audit f92e97a T0-2)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/virtual-gateway-address",
-                reason=(
-                    "VLAN-SVI mount, subsumed by the whole-SVI-L3 drop (see "
-                    "/vlans/vlan/ipv4/address/ip): the anycast virtual-gateway "
-                    "IP carried on the VLAN record drops with the unrendered "
-                    "SVI. Declared lossy (blind-audit f92e97a T0-2)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
-                reason=(
-                    "VLAN-SVI mount, subsumed by the whole-SVI-L3 drop (see "
-                    "/vlans/vlan/ipv4/address/ip): the anycast virtual-gateway "
-                    "MAC carried on the VLAN record drops with the unrendered "
-                    "SVI. Declared lossy (blind-audit f92e97a T0-2)."
                 ),
                 severity="warn",
             ),
@@ -813,6 +776,14 @@ class MikroTikRouterOSCodec(CodecBase):
                     "No anycast gateway is written for RouterOS: the "
                     "interface's own address is, and the virtual gateway "
                     "beside it is not.  The codec writes a VRRP group (`/interface vrrp`) of a source."
+                ),
+            ),
+            UnsupportedPath(
+                path="/vlans/vlan/ipv4/address/virtual-gateway-address",
+                reason=(
+                    "No anycast gateway is written for RouterOS: the "
+                    "VLAN's own address is, on the VLAN's interface, and the "
+                    "virtual gateway beside it is not."
                 ),
             ),
             UnsupportedPath(

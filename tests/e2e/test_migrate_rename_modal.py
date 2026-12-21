@@ -1746,23 +1746,21 @@ _ET = "et-0/0/48"
 
 
 class TestRenameModalAnEntryTheOutputDoesNotShow:
-    """EOS writes a VLAN interface for its VLAN.  An entry that drops
+    """EOS writes a VLAN interface for its VLAN.  An entry that renames
     ``Vlan10`` changed the tree and the output kept the interface with
     its address, in a job that said ``completed``.  The job reads its
     output back now: the strip and the row say the entry is not shown,
     and an entry the output shows settles it."""
 
-    def test_the_row_says_so_and_keeping_the_name_settles_it(
+    def test_the_row_says_so_and_dropping_it_settles_it(
         self, page: Page, live_server_url: str,
     ):
         _open_modal_on(
             page, live_server_url, "cisco_iosxe_cli", "arista_eos", _IOS_WITH_AN_SVI,
         )
         _unfold(page, "other")
-        link = page.locator(_tid("migrate-rename-drop-Vlan10"))
-        link.click()
-        expect(link).to_have_text("un-drop")
-        assert _apply(page)["port_rename_map"] == {"Vlan10": None}
+        page.locator(_tid("migrate-rename-override-Vlan10")).fill("Vlan20")
+        assert _apply(page)["port_rename_map"] == {"Vlan10": "Vlan20"}
         assert "status: partial" in _status_line(page)
         assert "entry(ies) of port_rename_map are not what the output shows" in _banner(page)
         expect(page.locator(_tid("migrate-output"))).to_contain_text("10.10.0.1")
@@ -1774,24 +1772,26 @@ class TestRenameModalAnEntryTheOutputDoesNotShow:
         assert "Remove each entry the output does not show" in (
             page.locator(_tid("migrate-rename-names-how")).inner_text()
         )
-        _unfold(page, "other")
+        # A name the job renamed is among the VLAN interfaces.
+        _unfold(page, "svi")
         expect(page.locator(_tid("migrate-rename-row-Vlan10"))).to_have_class(
             re.compile(r"\bhas-block\b"),
         )
         marker = page.locator(_tid("migrate-rename-unshown-Vlan10"))
         assert marker.inner_text() == "⛔"
         assert marker.get_attribute("title") == (
-            "The output does not show this entry: dropped, and its address is "
-            "on Vlan10 in the output — remove it, or make the change where "
-            "the target takes the interface from"
+            "The output does not show this entry: renamed Vlan20, and its "
+            "address is on Vlan10, Vlan20 in the output — remove it, or make "
+            "the change where the target takes the interface from"
         )
 
-        # Un-dropped and kept: an entry the output shows.
+        # Dropped, its address goes with it, and the output shows that.
+        link = page.locator(_tid("migrate-rename-drop-Vlan10"))
         link.click()
-        expect(link).to_have_text("keep verbatim")
-        link.click()
-        assert _apply(page)["port_rename_map"] == {"Vlan10": "Vlan10"}
+        expect(link).to_have_text("un-drop")
+        assert _apply(page)["port_rename_map"] == {"Vlan10": None}
         assert "status: completed" in _status_line(page)
+        expect(page.locator(_tid("migrate-output"))).not_to_contain_text("10.10.0.1")
         expect(page.locator(_tid("migrate-rename-names-unshown"))).to_have_count(0)
         expect(page.locator(_tid("migrate-rename-unshown-Vlan10"))).to_have_count(0)
 

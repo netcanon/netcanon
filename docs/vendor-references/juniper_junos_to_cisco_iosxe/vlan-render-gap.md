@@ -36,14 +36,14 @@ on this codec, but the actual emit path is narrow.
 
 ## Synthesised SVI interfaces
 
-When the Junos source carries `set interfaces irb unit 100`, the
-parser creates a `CanonicalInterface` with `name="irb.100"` (or
-similar; the rename mesh handles the cross-vendor naming).  This
-interface DOES survive the cisco_iosxe render's interface walk.
+When the Junos source binds `irb.100` to a VLAN, the render writes a
+`Vlan100` interface with its address: from the interface record the
+parser makes for a unit that states more than an address, and from the
+VLAN record for one that states nothing else (up to 0.8.2 the address
+of such a unit was in no output).
 A downstream OpenConfig consumer would see the SVI interface but
 NOT the `<vlans><vlan id=100>` declaration that should accompany
-it.  The consumer can't correlate the `irb.100` interface to a
-VLAN id because the VLAN declaration is missing.
+it.  Only the number in the interface's name says which VLAN it is.
 
 ## Disposition
 
@@ -55,7 +55,7 @@ VLAN id because the VLAN declaration is missing.
 | `vlans[].description` | unsupported | render-side gap |
 | `vlans[].tagged_ports` | unsupported | render-side gap |
 | `vlans[].untagged_ports` | unsupported | render-side gap |
-| `vlans[].ipv4_addresses` | unsupported | render-side gap (SVI absorption stays in source canonical but doesn't emit on Cisco render — except via the synthesised interface) |
+| `vlans[].ipv4_addresses` | unsupported | the address is written on the `Vlan<N>` interface; the VLAN record that held it is not written |
 | `interfaces[].switchport_mode` | unsupported | render-side gap (no `switched-vlan` augment) |
 | `interfaces[].access_vlan` | unsupported | render-side gap |
 | `interfaces[].trunk_allowed_vlans` | unsupported | render-side gap |

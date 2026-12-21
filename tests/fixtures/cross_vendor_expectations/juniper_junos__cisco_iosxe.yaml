@@ -255,17 +255,17 @@ per_field_expectation:
     references: [oc-interfaces]
 
   "interfaces[].name":
-    disposition: good
-    note: >
-      Junos's media-prefix name (`ge-0/0/0`, `xe-0/0/0`, `et-0/0/48`)
-      -> OpenConfig `<interface><name>` text verbatim, after the
-      port-rename mesh translates Junos shape to Cisco speed-encoded
-      form (`GigabitEthernet1/0/1`, `TenGigE1/0/1`, `HundredGigE1/0/49`).
-      Without the rename mesh, the literal Junos name reaches the
-      wire and a real Cisco device would reject it on edit-config.
-      LAG (`ae<N>` -> `Port-channel<N>`), loopback (`lo0` ->
-      `Loopback0`), and IRB (`irb.<N>` -> `Vlan<N>`) all route
-      through the rename mesh.
+    disposition: lossy
+    reason: >
+      Junos's media-prefix name (`ge-0/0/0`, `xe-0/0/0`, `et-0/0/48`) is
+      written as OpenConfig `<interface><name>` text after the port names are
+      translated to Cisco's (`GigabitEthernet1/0/1`, `TenGigE1/0/1`,
+      `HundredGigE1/0/49`); `ae<N>`, `lo0` and `irb.<N>` become
+      `Port-channel<N>`, `Loopback0` and `Vlan<N>`. What the round trip
+      measures on this key is an addition, not a loss: a VLAN that holds an
+      address and has no interface of its own on the source gets a `Vlan<N>`
+      interface, which is read back as an interface record (1 cell). No source
+      record is lost.
     references: [oc-interfaces, junos-iface-naming]
 
   "interfaces[].description":
@@ -449,13 +449,11 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: unsupported
     reason: >
-      SVI L3 addressing absorbs into intent.vlans[].ipv4_addresses
-      on Junos parse from `set interfaces irb unit N family inet
-      address X/N` + `set vlans <name> l3-interface irb.N`.  The
-      synthesised CanonicalInterface (name="irb.N") survives the
-      cisco_iosxe interface walk so the L3 data reaches the wire,
-      but the VLAN-association context drops with the rest of
-      intent.vlans.
+      Junos keeps the address of `irb.<unit>` on the VLAN record. The render
+      writes it on the VLAN's `Vlan<N>` interface (up to 0.8.2 it was in no
+      output where the unit had no interface record of its own). The
+      cisco_iosxe codec reads and writes no VLAN record, so the record and its
+      copy of the address do not come back; the address is on the interface.
     references: [oc-vlan]
 
   static_routes:

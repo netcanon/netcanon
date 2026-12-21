@@ -21,7 +21,9 @@ The output is read twice: as text, by a reader written here for each
 target's grammar (the header the target writes, and the address lines
 under it), and with the target's own parser.  Each check is handed the
 defect it is for and has to fail.  Not reached: the targets that state a
-VLAN's address some other way, or declare the path lossy.  The address's
+VLAN's address some other way.  RouterOS, OPNsense and IOS-XE over NETCONF
+are `test_a_vlans_address_is_on_its_interface.py`'s, which names the ones
+that write it nowhere.  The address's
 gateway is `test_a_vlan_records_gateway_is_written.py`'s.
 """
 

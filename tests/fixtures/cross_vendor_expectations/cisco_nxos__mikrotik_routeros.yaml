@@ -299,12 +299,11 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: lossy
     reason: >
-      The L3 address carried on the VLAN record itself — the SVI-on-VLAN
-      shape — empties on 14 records.  Matrix: this codec "renders VLAN SVI /
-      management L3 only from a sibling interface stanza".  The address is NOT
-      lost from the migration: it survives on the sibling `interfaces[]`
-      record for the same SVI.  What is lost is the VLAN-record mount of it,
-      so a consumer that reads addressing off `intent.vlans` sees nothing.
+      The copy of the address on the VLAN record comes back empty on 14
+      records. The address is NOT lost from the migration: the render writes
+      it on the VLAN's interface, and the RouterOS parser reads it back on
+      that interface record, not on the VLAN. A consumer that reads addressing
+      off `intent.vlans` sees nothing.
     references: [nxos-routeros-surface]
 
   "vlans[].tagged_ports":

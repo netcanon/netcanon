@@ -27,8 +27,10 @@ back from every tree.
 
 What is read back is compared after the projections that fold one form
 of a fact into another (``project_switchport_to_vlan`` and the rest),
-and with three equivalences written out in ``_read_back``: an L3 address
+and with four equivalences written out in ``_read_back``: an L3 address
 a platform keeps on its VLAN (Junos ``irb``) is the interface's address;
+the address of a VLAN interface that has the VLAN record's own name (an
+OPNsense device) is the VLAN's;
 a platform with one MTU writes an IP MTU as the MTU; and a VNI floods by
 a multicast group or by a list of peers, which are two probes.  The
 probes for a VRRP group build a CARP group for OPNsense, which writes
@@ -735,6 +737,11 @@ def _read_back(codec, text: str) -> set[str]:
     for path in list(walked):
         if path.startswith("/vlans/vlan/ipv4/address/"):
             walked.add(f"{_I}/ipv4/address/" + path.rsplit("/", 1)[1])
+    # And the other way: a VLAN interface that has its VLAN record's own
+    # name (an OPNsense device) holds that VLAN's address.
+    vlan_names = {v.name for v in back.vlans}
+    if any(i.name in vlan_names and i.ipv4_addresses for i in back.interfaces):
+        walked.add("/vlans/vlan/ipv4/address/ip")
     # A platform with one MTU writes an IP MTU as the MTU.
     if any(i.mtu == 1477 for i in back.interfaces):
         walked.add(f"{_I}/config/ip-mtu")
@@ -929,6 +936,13 @@ OWNER_EXCEPTIONS: dict[tuple[str, str], str] = {
         "AOS-S has no VRF, and writes a management port that lands on `oobm` in "
         "the out-of-band context, which keeps it apart as its management VRF "
         "did (declared lossy)."
+    ),
+    ("cisco_iosxe", "/vlans/vlan/ipv4/address/ip"): (
+        "The OpenConfig output defines no VLAN, and has the interface of a VLAN "
+        "with an address (`Vlan10`) with that address."
+    ),
+    ("cisco_iosxe", "/vlans/vlan/ipv4/address/secondary-ip"): (
+        "On the VLAN's interface, as the first address is."
     ),
 }
 

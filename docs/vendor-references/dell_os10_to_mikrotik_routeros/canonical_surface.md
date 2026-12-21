@@ -1,5 +1,8 @@
 # Dell OS10 → RouterOS: measured canonical surface
 
+<!-- a-vlans-address -->
+> **Update 2026-12-21 — RouterOS writes an address held on a VLAN record.**  This page was measured when the mikrotik_routeros renderer wrote an address only from an interface record and its matrix declared `/vlans/vlan/ipv4/address/ip` lossy.  Where a VLAN carries an address and no interface stands for it, the render writes a `/interface vlan` and an `/ip address` line on it, and the matrix declares the path supported.  No measurement of this pair moved: the interface the source states holds the address as well.  Sentences below that quote the old declaration describe the render before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/dell_os10__mikrotik_routeros.yaml`.
+
 <!-- os10-management-plane -->
 > **Update 2026-11-12 — OS10 reads and writes its management plane.**  This page was measured when the dell_os10 parser read no `ip domain-name`, `ip name-server`, `ntp server` or `logging server` line and its renderer wrote none.  It now reads each in its bare form and writes it (an NTP or syslog server as a host name or an address, at most three name servers, a value the form does not take left out under a `! review:` line), and the four keys are measured again: `domain` unsupported (none of the 10 cells states one); `dns_servers` good (preserved on 3, both sides empty on 7 of 10 cells); `ntp_servers` good (preserved on 3, both sides empty on 7 of 10 cells); `syslog_servers` unsupported (dropped on 2, both sides empty on 8 of 10 cells).  The sections below for these keys keep the measurement of their date; `tests/fixtures/cross_vendor_expectations/dell_os10__mikrotik_routeros.yaml` holds the current one.
 

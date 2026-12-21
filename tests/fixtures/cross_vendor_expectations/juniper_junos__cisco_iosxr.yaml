@@ -290,11 +290,10 @@ per_field_expectation:
       Same construction as `vlans[].name`: the list-level loss is recorded
       once, on `vlans[].id`.  Worth knowing separately that IOS-XR declares
       `/vlans/vlan/ipv4/address/ip` and its secondary / virtual-gateway
-      siblings LOSSY in their own right — it renders an SVI only from a
-      sibling interface stanza, never from the VLAN record — so an L3 address
-      carried on a Junos `irb`-on-VLAN shape has two independent reasons not
-      to arrive.  No committed cell on this pair populates a VLAN-mounted
-      address, so that declaration is untested here.
+      siblings LOSSY in their own right: it routes a VLAN on a BVI, in a
+      bridge domain, and the render makes neither.  The address of an `irb`
+      unit is given in a `! review:` line, one for each VLAN that holds one,
+      and the job is `partial`.
     references: [junos-iosxr-surface]
 
   "vlans[].untagged_ports":

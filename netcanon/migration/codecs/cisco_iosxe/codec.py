@@ -117,6 +117,7 @@ from ....models.migration import (
 from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
 from ..._roles import LEVEL_BETWEEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
+from ...canonical.transforms import with_vlan_interfaces
 from ...limits import ticked
 from .._helpers import Uniques, address_key, mtu_read, mtu_written
 from ..base import CodecBase, ParseError, RenderError
@@ -257,12 +258,12 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "The OpenConfig render writes no `<vlans>` subtree: every VLAN "
-        "is dropped, with its description, members and address.",
+        "is dropped, with its description and members.  Its address is "
+        "written on its interface.",
         (
             "/vlans/vlan/description",
             "/vlans/vlan/tagged-ports",
             "/vlans/vlan/untagged-ports",
-            "/vlans/vlan/ipv4/address/ip",
         ),
     ),
     (
@@ -462,6 +463,10 @@ class CiscoIOSXECodec(CodecBase):
             "/interfaces/interface/dot1q-vlan",
             "/interfaces/interface/ipv4/address/ip",
             "/interfaces/interface/ipv4/address/prefix-length",
+            # A VLAN's address, on ``Vlan<N>``: one is made for a VLAN
+            # that has none (``with_vlan_interfaces``).
+            "/vlans/vlan/ipv4/address/ip",
+            "/vlans/vlan/ipv4/address/secondary-ip",
             "/interfaces/interface/ipv6/address/ip",         # GAP-EVPN-3
             "/interfaces/interface/ipv6/address/prefix-length",  # GAP-EVPN-3
             # SNMP, in the native model (:mod:`.snmp`): `community-config`
@@ -694,36 +699,21 @@ class CiscoIOSXECodec(CodecBase):
                     "a group is written without it, under a review comment."
                 ),
             ),
-            # VLAN-SVI L3 sub-fields (blind-audit f92e97a T0-2).  This
-            # OpenConfig/NETCONF stub renders no VLAN-record L3 at all (the
-            # whole /vlans subtree is unsupported), so any L3 sub-field carried
-            # on a VLAN record is dropped wholesale -> block (not the lossy
-            # render-gap of the SVI-synthesising codecs).
-            UnsupportedPath(
-                path="/vlans/vlan/ipv4/address/secondary-ip",
-                reason=(
-                    "VLAN-SVI mount: the stub renders no VLAN L3, so a "
-                    "secondary IP on a VLAN record is dropped entirely. "
-                    "Declared unsupported (blind-audit f92e97a T0-2)."
-                ),
-            ),
+            # A VLAN's address is written on its interface (`Vlan<N>`,
+            # made for a VLAN that has none); a gateway beside it is not.
             UnsupportedPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-address",
                 reason=(
-                    "VLAN-SVI mount: the stub renders no VLAN L3 and models no "
-                    "anycast-gateway augment (cf. the unsupported interface-"
-                    "mount twin), so an anycast virtual-gateway IP on a VLAN "
-                    "record is dropped. Declared unsupported "
-                    "(blind-audit f92e97a T0-2)."
+                    "No anycast gateway is written in OpenConfig (see the "
+                    "interface path): the VLAN's own address is, on "
+                    "`Vlan<N>`, and the virtual gateway beside it is not."
                 ),
             ),
             UnsupportedPath(
                 path="/vlans/vlan/ipv4/address/virtual-gateway-mac",
                 reason=(
-                    "VLAN-SVI mount: the stub renders no VLAN L3 and no "
-                    "virtual-MAC augment, so a per-address virtual-gateway MAC "
-                    "on a VLAN record is dropped. Declared unsupported "
-                    "(blind-audit f92e97a T0-2)."
+                    "No anycast gateway is written in OpenConfig, so "
+                    "neither is the MAC that goes with one."
                 ),
             ),
             # ── L2 switchport surface (ENG-01 completion, v0.4.0 self-audit).
@@ -811,17 +801,15 @@ class CiscoIOSXECodec(CodecBase):
             UnsupportedPath(
                 path="/vlans/vlan/id",
                 reason=(
-                    "Phase 0.5 stub render does not walk intent.vlans "
-                    "or emit a top-level `<vlans>` subtree.  "
-                    "Synthesised SVI interfaces "
-                    "(intent.interfaces[name='VlanN']) DO survive via "
-                    "the interfaces walk, but the accompanying VLAN "
-                    "declaration does not."
+                    "The OpenConfig output has no `<vlans>` subtree, so no "
+                    "VLAN is defined in it.  The interface of a VLAN that "
+                    "has an address, `Vlan<N>`, is written: define the "
+                    "VLAN itself on the device."
                 ),
             ),
             UnsupportedPath(
                 path="/vlans/vlan/name",
-                reason="Same render-side wire-up gap as /vlans/vlan/id.",
+                reason="No VLAN is defined in the output: see /vlans/vlan/id.",
             ),
             UnsupportedPath(
                 path="/routing/static-route",
@@ -1239,7 +1227,9 @@ class CiscoIOSXECodec(CodecBase):
         # element: OpenConfig has no interface of that name.
         ports: dict[str, ET.Element] = {}
         units: list[tuple[str, int, Any]] = []
-        for iface in intent.interfaces:
+        # A VLAN's address is its interface's.  Up to 0.8.2 a Junos VLAN
+        # whose routed interface is an ``irb`` unit had no element here.
+        for iface in with_vlan_interfaces(intent).interfaces:
             unit = _unit_of(iface.name)
             if unit is not None:
                 units.append((*unit, iface))

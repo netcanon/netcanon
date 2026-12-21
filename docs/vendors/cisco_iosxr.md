@@ -191,12 +191,14 @@ translatable with caveats:
   `encapsulation dot1q` tag of a sub-interface that carries it.  A
   VLAN no sub-interface carries is not written, and no VLAN's name,
   description or port lists are.
-- **`/vlans/vlan/ipv4/address/*`** — IOS XR has no VLAN interface,
-  and the codec makes no BVI: an address the tree keeps on a VLAN (a
-  Junos `irb` unit) is not written.  From Junos the path is listed and
-  the job can stay `completed`; from IOS-XE or EOS the `Vlan<N>`
-  interface's name has no IOS XR form, so it is dropped and the job
-  is `partial`.  Make the gateway again on a BVI by hand.
+- **`/vlans/vlan/ipv4/address/*`** — IOS XR has no VLAN interface:
+  it routes a VLAN on a `BVI`, in a bridge domain with the VLAN's
+  ports, and the codec makes neither.  An address the tree keeps on a
+  VLAN (a Junos `irb` unit, a `Vlan<N>` of IOS-XE or EOS, whose name
+  has no IOS XR form) is on no interface of the output: a
+  `! review:` line gives it with its VLAN, and the job is `partial`.
+  Make the gateway again on a BVI by hand.  ⚠️ Up to 0.8.2 there was
+  no such line, and from Junos the job could stay `completed`.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes no DHCP client, IPv4 or IPv6: the interface is
   written without one.

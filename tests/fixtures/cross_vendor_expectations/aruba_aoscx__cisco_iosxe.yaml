@@ -309,10 +309,10 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       18 of the 30 VLAN records carry an SVI address; the VLAN-mounted copy is
-      dropped with the record on all 7 cells.  cisco_iosxe declares the VLAN
-      L3 sub-paths (`.../secondary-ip`, `.../virtual-gateway-address`,
-      `.../virtual-gateway-mac`) unsupported under a "VLAN-SVI mount" reason —
-      the stub renders no VLAN L3 at all.
+      dropped with the record on all 7 cells.  cisco_iosxe writes a VLAN's
+      address on its `Vlan<N>` interface and declares the two anycast gateway
+      sub-paths (`.../virtual-gateway-address`, `.../virtual-gateway-mac`)
+      unsupported.
       Do not conclude SVI addressing is lost outright: the same addresses also
       ride the synthesised `vlan <id>` INTERFACE records, which survive with
       IP and prefix intact (see `interfaces[].ipv4_addresses`).  What is lost

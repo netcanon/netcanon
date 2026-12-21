@@ -603,6 +603,8 @@ drift.
 | `/system/{hostname,dns-server,ntp-server}` | Unsupported |
 | `/system/timezone` | Supported (the native `/native/clock/timezone`: `zone`, `hours` -23 to 23 and `minutes` 0 to 59, Cisco-IOS-XE-native for IOS-XE 17.12; `summer-time` beside it is a rule of its own.  Read as the CLI codec reads `clock timezone`: an offset in whole hours, -12 to +14, with no `summer-time` beside it is the database's fixed zone of that offset, the label not read; an offset kept with a summer-time rule, one no name holds, the obsolete `offset` leaf and any other form is a row and no zone, and `summer-time` is a row of its own.  Written as the CLI codec writes the line, under a label of `UTC` and the offset (`<zone>UTC-5</zone><hours>-5</hours><minutes>0</minutes>`); any other name is an XML comment that holds the job (§ C).  Not established: whether IOS-XE takes a sign and digits in the label.  ⚠️ Up to 0.8.1 the zone was a row, and a zone from another platform was in no output) |
 | `/vlans/vlan/{id,name}` | Unsupported |
+| `/vlans/vlan/ipv4/address/{ip,secondary-ip}` | Supported (a VLAN's address, on `Vlan<N>`: one is made for a VLAN whose address the source keeps on the VLAN alone, as Junos keeps an `irb` unit's; up to 0.8.2 unsupported, and such an address was in no element) |
+| `/vlans/vlan/ipv4/address/{virtual-gateway-address,virtual-gateway-mac}` | Unsupported (no anycast gateway is written in OpenConfig; the VLAN's own address is) |
 | `/routing/static-route` | Unsupported |
 | `/routing/static-route/vrf` | Unsupported (ship-before-wire v0.2.0; schema present but stub renders only interfaces and v1/v2c SNMP) |
 | `/snmp/{community,community/read-write,community/more-than-one,location,contact,trap-host,trap-host/community}` | Supported (native `community-config`, `location`, `contact`, and a `host-config` `ip-community` entry; up to 0.8.1 unsupported) |
@@ -992,6 +994,8 @@ made (`routes`, § H).
 | `/vlans/vlan/id` | Lossy | RouterOS has no VLAN apart from an `/interface vlan` on a parent.  A VLAN on a bridge is read back as a VLAN; one another platform carries on a port or a LAG is written as an `/interface vlan` on it, which the parser reads back as a routed sub-interface of the port (its tag the VLAN's id), with no VLAN record. |
 | `/vlans/vlan/name` | Lossy | A RouterOS VLAN is an interface (`/interface vlan`), and its name is that interface's (`vlan10`), which other lines refer to.  Another platform's VLAN name is written as the interface's `comment=` where the interface states no description of its own, and in a `# review:` line above it where it does; the parser reads the comment as the VLAN's description. |
 | `/vlans/vlan/description` | Lossy | RouterOS has one label for a VLAN, the `comment=` of its `/interface vlan`.  The parser reads it as the description of the VLAN and of its interface; the render writes the interface's own description there, and otherwise the VLAN's label (its name where the source chose one, else its description).  A label the interface's own description displaces is written in a `# review:` line, and a VLAN description beside a name of its own is lost.  Onto IOS-XE CLI, NX-OS, EOS, AOS-S, Junos and OS10 the comment is written as the VLAN's name (see "Cross-paradigm exceptions"). |
+| `/vlans/vlan/ipv4/address/{ip,secondary-ip}` | Supported | A VLAN's address, on the VLAN's own `/interface vlan`: a source that keeps it on the VLAN alone (a Junos `irb` unit a VLAN binds) gets the interface `vlan<N>` made for it.  ⚠️ Up to 0.8.2 lossy: such an address was in no line. |
+| `/vlans/vlan/ipv4/address/{virtual-gateway-address,virtual-gateway-mac}` | Unsupported | No anycast gateway is written: the VLAN's own address is, and the virtual gateway beside it is not. |
 | `/filter/rule` | Unsupported | Firewall filter rules are Tier 3 (informational) and not auto-rendered. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | `authentication-password=` takes the operator's passphrase and RouterOS derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `add name=` line).  A source passphrase is portable and is emitted unchanged. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from RouterOS itself. |
@@ -1044,6 +1048,8 @@ comment and a warning of the job (see
 | `/vlans/vlan/id` | Lossy | OPNsense has no VLAN apart from a VLAN device on a parent (`<vlan>` with `<if>` and `<tag>`).  A VLAN on a bridge, or on a zone's key (`<if>lan</if>`, written where the config has no port), is read back as a VLAN; one another platform carries on a port or a LAG is written as a VLAN device on it, which the parser reads back as a routed sub-interface of the port (its tag the VLAN's id), with no VLAN record. |
 | `/vlans/vlan/name` | Lossy | An OPNsense `<vlan>` has no name of its own: the parser names a VLAN after its device (`<vlanif>`), and the render writes another vendor's VLAN name as the `<descr>` where the VLAN has no description, and drops it where it has one.  The `<descr>` is the VLAN's description (`/vlans/vlan/description`, lossy). |
 | `/vlans/vlan/description` | Lossy | A `<vlan>`'s `<descr>`.  It goes with the VLAN: where the VLAN is read back as a sub-interface of its port (`/vlans/vlan/id`), the `<descr>` is the sub-interface's description. |
+| `/vlans/vlan/ipv4/address/ip` | Supported | A VLAN's address, in the zone of the VLAN's device: a source that keeps it on the VLAN alone (a Junos `irb` unit a VLAN binds) gets a device `vlan0.<N>` made for it.  ⚠️ Up to 0.8.2 lossy: such an address was in no element. |
+| `/vlans/vlan/ipv4/address/{secondary-ip,virtual-gateway-address,virtual-gateway-mac}` | Unsupported | A zone holds one IPv4 address, and no anycast gateway is written: a VLAN's first address is written, and every other one and the virtual gateway are not. |
 | `/dhcp-servers/pool` | Lossy | A pool is keyed by the zone of its interface.  A pool whose interface is no interface of the output serves nothing there; one that names no interface (an IOS-XE pool that serves clients a relay forwards, a Junos pool whose server group binds no interface) is written under `<lan>`, a zone the output has only if an interface is called that.  Read back, such a pool is left out.  The report lists this path for every pool written onto OPNsense, a bound one included.  As a **source**, a pool is on the device its zone is assigned to, with the subnet of the zone's own address as its network (none where the zone has no static address), and a pool whose zone `<interfaces>` does not have is left out and listed.  A zone with no `<enable>` is not served, and is left out and listed (`disabled: dhcpd <zone>`); `<enable>0</enable>` is served, since OPNsense asks only whether the element is there.  A pool's lease is written as the zone's `<defaultleasetime>`, and a lease over a day (OPNsense's own `max-lease-time`) as its `<maxleasetime>` as well, under a `review:` comment: OPNsense's DHCP page will not save a maximum that is not higher than the default.  As a source, a zone's lease is the one it hands out: its default (OPNsense's own is two hours) no longer than its maximum (a day); a maximum longer than that is listed.  ⚠️ Up to 0.8.1 a zone that states no default lease was read as a day, and a lease over a day was written so that OPNsense handed out a day. |
 | `/dhcp-servers/pool/more-ranges` | Unsupported | One run of a pool's addresses is written, its largest (`start_ip` to `end_ip`); the runs the pool hands out beside it are left out, and the job is `partial` for them.  An OPNsense zone takes one range, so the parser has none to fill. |
 | `/interfaces/interface/dot1q-vlan` | Supported | A routed sub-interface of another vendor (`encapsulation dot1Q 200` under `GigabitEthernet0/0/1.100`, Junos `unit 100 vlan-id 200`) is written as OPNsense's own VLAN device on its port, `<vlan>` with `<if>igb1</if>`, `<tag>200</tag>` and `<vlanif>igb1.100</vlanif>`: the tag is the sub-interface's own, not the number in its name, and its zone assigns the device (one that holds a description and nothing else is the device alone, its `<descr>` the description: a zone would assign and enable it).  The parser reads a VLAN device by its parent: on a port or a LAGG it is a sub-interface of it (read back as one, and, from an OPNsense config, sent onto another vendor where its parent goes, named by its tag); on a bridge, a zone's key (`lan`, `opt3`), or a name that says it is a VLAN interface, a loopback or a tunnel, a VLAN interface and a VLAN; on another VLAN device, a sub-interface of two tags or nothing (`/interfaces/interface/dot1q-inner-vlan`).  Zones are not typed, so a parent that is none of those is a port whatever its name.  OPNsense's VLAN form refuses a device name with a dot in it when the VLAN is saved (a `<!-- review: -->` comment says so).  A sub-interface that an entry names with no port in it (`wan10`) rides on the parent chosen for every VLAN, under a review comment.  OPNsense keeps one VLAN device for a tag on a parent: where the output has a tag twice on one, the second `<vlan>` holds a review comment that names the first.  A sub-interface of two tags is written with both (`/interfaces/interface/dot1q-inner-vlan`). |
@@ -1150,6 +1156,7 @@ banner is text").  The lossy / unsupported exceptions:
 | `/snmp/trap-host/trap-only-community` | Unsupported | A trap host whose community is none of the device's is a comment line: whether IOS XR, as Cisco documents of IOS, makes a host line's community that is no `snmp-server community` a community of its own is not established. |
 | `/snmp/trap-host/inform` | Supported | A host sent v1/v2c informs, which it acknowledges and the device sends again until it does, is `snmp-server host <address> informs version 2c <community> udp-port 162`, read and written so.  Up to 0.8.1 an inform line was read as a trap host. |
 | `/vlans/vlan/{id,name,description,tagged-ports,untagged-ports}` | Lossy (warn) | IOS-XR has no VLAN database: a VLAN is written only as the `encapsulation dot1q` tag of a sub-interface that carries it.  A VLAN no sub-interface carries is not written, and no VLAN's name, description or port lists are.  From IOS XR the parser makes a VLAN record, with a name, of each sub-interface's tag. |
+| `/vlans/vlan/ipv4/address/{ip,secondary-ip,virtual-gateway-address,virtual-gateway-mac}` | Lossy (warn) | IOS XR routes a VLAN on a `BVI`, in a bridge domain with the VLAN's ports, and the codec makes neither: the address is in a `! review:` line, and the job is `partial` (§ C).  ⚠️ Up to 0.8.2 no line said it. |
 | `/interfaces/interface/{dhcp-client,dhcp-client-v6}` | Lossy (warn) | The codec reads and writes no DHCP client, IPv4 or IPv6: the interface is written without one. |
 | Fields of records the codec does not write: `/dhcp-servers/pool/*`, `/interfaces/interface/vrrp-groups/group/*`, `/vxlan-vnis/{vlan-id,mcast-group,flood-list}`, `…/{ipv4,ipv6}/address/virtual-gateway-mac` | Unsupported | No DHCP pool, VRRP group, VNI or virtual gateway is written, so no field of one is.  Each field is declared on its own (`_NOT_RENDERED`). |
 | `/system/timezone` | Supported | `clock timezone <zone> <region>`, the form of IOS XR 7.x: the region a name of the tz database (`clock timezone IST Asia/Calcutta`; Cisco, System Management Command Reference for the NCS 5500 and for Cisco 8000) and the zone the name the router shows; and `clock timezone <zone> <hours> [<minutes>]`, which Cisco documents for 32-bit IOS XR with `clock summer-time` beside it.  The last such line is the zone: a region read as a name, an offset as on IOS-XE (the database's fixed zone of an offset in whole hours, -12 to +14, where the config states no `clock summer-time`).  The label is not read.  A region that is not such a name, an offset no name of the database is or one kept with a summer-time rule, and any other form, is a row and no zone.  Written after the hostname in the IOS XR 7.x form, under a label of its own: `UTC` and the offset for UTC and a fixed offset (`clock timezone UTC-5 Etc/GMT+5`), and the name's last part for any other (`clock timezone Berlin Europe/Berlin`).  Not established: what the router shows the label for, and whether it takes every name of the database.  ⚠️ Up to 0.8.1 the line was a row and nothing more, and a zone from another platform was in no IOS XR output. |
@@ -2475,6 +2482,22 @@ in rendered output find every such site.
   aggregate as theirs (`mode=balance-xor`, `mode xor-hash`,
   `loadbalance`, `set lacp-mode static`).
 
+* **A VLAN's address onto IOS XR**
+  ([`netcanon/migration/codecs/cisco_iosxr/render.py`](../netcanon/migration/codecs/cisco_iosxr/render.py)).
+  IOS XR has no VLAN interface: it routes a VLAN on a `BVI`, which
+  belongs to a bridge domain with the VLAN's ports, and the codec
+  makes neither.  For each VLAN whose address no interface of the
+  output has, the output has a line of the form
+
+      ! review: vlan 10: 192.0.2.1/24 is on no interface of this
+      output: IOS XR routes a VLAN on a BVI, in a bridge domain with
+      the VLAN's ports, and neither is made here; add both by hand
+
+  (on one line), and the job is `partial`.  An entry of
+  `port_rename_map` that drops the VLAN's interface (`{"Vlan10":
+  null}`) takes the address with it, and the line.  ⚠️ Up to 0.8.2
+  no line said so.
+
 ### C1. A value of several lines (a job warning)
 
 No target is given a value of more than one line, whatever the field.
@@ -2674,7 +2697,10 @@ are on the job as data:
   interface from something the entry does not change: EOS, OS10,
   IOS-XE and NX-OS write a VLAN interface for its VLAN, AOS-S
   writes a VLAN's address in the `vlan` stanza by its id, and
-  RouterOS takes a VLAN interface's VLAN id from its name.  Found
+  RouterOS takes a VLAN interface's VLAN id from its name.  An
+  entry that DROPS a VLAN interface takes its addresses off the
+  VLAN with it, and is what the output shows; up to 0.8.2 the
+  interface came back.  Found
   by the addresses, so an interface with no address of its own is
   not followed.  With devices declared or none.
 
@@ -2705,8 +2731,8 @@ classify port name ...`) are the ones it always carried.
   gives that port (`{"et-0/0/48": "qsfpplus1-1"}`), or `null`;
 * an entry the output does not show — not another entry: remove
   it, or make the change where the target takes the interface
-  from.  A VLAN interface moves or goes with its VLAN
-  (`vlan_rename_map`, the VLANs pane).
+  from.  A VLAN interface moves with its VLAN (`vlan_rename_map`,
+  the VLANs pane).
 
 A value is a name or `null`.  A blank one — `""`, only white
 space, or only characters that draw nothing (control and format

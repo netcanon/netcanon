@@ -322,6 +322,14 @@ XML element mapping:
   its `<descr>` the sub-interface's description, and there is no
   VLAN record (`/vlans/vlan/id` and `/vlans/vlan/description` are
   lossy).  ⚠️ Up to 0.7.7 every device was read back as a VLAN.
+- **A VLAN's address with no interface of its own gets a zone.**
+  Junos folds the address of an `irb` unit a VLAN binds with
+  `l3-interface` onto the VLAN.  As a target, OPNsense writes a VLAN
+  device `vlan0.<N>` for the VLAN and a zone on it with the address:
+  the first one, since a zone holds one IPv4 address.  ⚠️ Up to 0.8.2
+  there was no such zone and the address was in no element; the job
+  listed `/vlans/vlan/ipv4/address/ip` as lossy and could stay
+  `completed`.
 - **A sub-interface of another vendor is a VLAN device.**  IOS-XE
   `GigabitEthernet0/0/1.100` with `encapsulation dot1Q 200`, a Junos
   `unit 100 vlan-id 200`: OPNsense has no sub-interface of its own,

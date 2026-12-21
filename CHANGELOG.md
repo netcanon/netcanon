@@ -1244,6 +1244,25 @@ timestamp if your timezone matters for an audit.
   ⚠️ Translate again a config with an interface of two or more IPv4
   addresses, and look at each such interface you have configured from
   an earlier output.
+- **The address of a VLAN is written onto RouterOS, OPNsense and IOS-XE
+  over NETCONF, and said onto IOS XR.**  A Junos `irb` unit a VLAN
+  binds, that states nothing but its address, is kept as the address of
+  the VLAN.  The switch targets made the VLAN's interface from it; up
+  to 0.8.2 these four did not, and the address was in no output, in a
+  job that said `completed` where the VLAN had no switch port.
+  RouterOS is written a `/interface vlan` and an `/ip address` line,
+  OPNsense a zone on the VLAN's device, and IOS-XE over NETCONF a
+  `Vlan<N>` interface.  IOS XR has no VLAN interface: it routes a VLAN
+  on a BVI, in a bridge domain with the VLAN's ports.  Neither is made;
+  each such address is in a `! review:` line, and the job is `partial`.
+  ⚠️ Translate again a Junos config onto one of the four whose VLANs
+  have addresses.
+- **A VLAN interface you drop stays dropped.**  An entry of the port map
+  that drops a VLAN's interface (`{"Vlan10": null}`) took the interface
+  out, and the VLAN kept its address: up to 0.8.2 the switch targets
+  wrote the interface again from it, address and all, in a job that
+  said `completed`.  The address goes with the interface now.  The
+  VLAN itself is kept: drop it with an entry of the VLAN map.
 - **A link-local IPv6 address is written in the form each platform has
   for it.**  NX-OS states one in a line of its own (`ipv6 link-local
   fe80::1`), IOS XR and AOS-S with the word `link-local` and no prefix
@@ -2460,7 +2479,7 @@ timestamp if your timezone matters for an audit.
   what the output has instead), with or without devices declared;
   the job is `partial` and its message says to remove the entry or
   make the change where the target takes the interface from (a VLAN
-  interface moves or goes with its VLAN: `vlan_rename_map`).  The
+  interface moves with its VLAN: `vlan_rename_map`).  The
   rename modal draws it on the row and in the strip.  An interface
   that holds no address of its own is not followed (Known
   limitations).

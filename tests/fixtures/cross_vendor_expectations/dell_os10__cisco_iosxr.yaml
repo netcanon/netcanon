@@ -422,15 +422,12 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Renders VLAN SVI / management L3 only from a sibling
-      interface stanza; an L3 address carried on the VLAN record
-      itself (the Junos irb / Aruba SVI-on-VLAN shape, folded onto
-      CanonicalVlan.ipv4_addresses) is dropped on render because this
-      codec does not synthesize an SVI from the VLAN record. Declared
-      lossy so validate_against surfaces the loss instead of reporting
-      severity:ok (blind-audit 3ec11f3 T0-2). Measured over 1 cell:
-      drifted on 1, preserved on 0, both sides empty on 0.
+      IOS XR has no VLAN interface: it routes a VLAN on a BVI, in a bridge
+      domain with the VLAN's ports, and the render makes neither. The
+      interface the source states keeps its own stanza with the address; an
+      address held on a VLAN record alone is given in a `! review:` line (up
+      to 0.8.2 it was in no output). The VLAN record itself is written in no
+      line, so its copy of the address does not come back.
     references: [os10-iosxr-surface]
 
   vlans[].name:

@@ -288,9 +288,7 @@ per_field_expectation:
       Source-side gap, and doubly so: vyos declares
       `/vlans/vlan/ipv4/address/{secondary-ip,virtual-gateway-address,virtual-gateway-mac}`
       unsupported and produces no VLAN record at all, so the address list is
-      never reached.  opnsense declares `/vlans/vlan/ipv4/address/ip` LOSSY
-      — it renders SVI L3 only from a sibling interface stanza, not from the
-      VLAN record — which would matter for an Aruba/Junos-shaped source.
+      never reached.
       The corresponding addressing here lives in
       `interfaces[].ipv4_addresses`, which is `good`.
     references: [vyos-opnsense-surface]

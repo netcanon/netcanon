@@ -325,7 +325,9 @@ def test_the_ip_mtu_is_sent_as_the_source_sends_it(
 ) -> None:
     if (sid, target) in _NO_SUCH_INTERFACE:
         job = _job(source, target, text)
-        assert address not in (job.rendered or "")
+        # IOS XR names the address in a comment line; no command has it.
+        commands = [line for line in (job.rendered or "").splitlines() if not line.lstrip().startswith("!")]
+        assert not [line for line in commands if address in line]
         assert _not_placed(job, source, text, address)
         return
     problem = _problem(source, text, address, sends, payload, target)

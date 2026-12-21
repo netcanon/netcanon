@@ -2374,7 +2374,7 @@
       + (open.unshown
         ? 'Remove each entry the output does not show, or make the '
           + 'change where the target takes the interface from: a VLAN '
-          + 'interface moves or goes with its VLAN (VLANs). ' : '')
+          + 'interface moves with its VLAN (VLANs). ' : '')
       + then;
     el.appendChild(how);
   }

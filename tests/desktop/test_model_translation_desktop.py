@@ -573,7 +573,7 @@ class TestModelTranslationServedByEmbeddedServer:
             assert needed in migrate_page, needed
 
     def test_an_entry_the_output_does_not_show(self, tmp_path: Path) -> None:
-        """Through the embedded server, an entry that drops a VLAN
+        """Through the embedded server, an entry that renames a VLAN
         interface EOS writes for its VLAN holds the job, and the page
         has what draws it."""
         app = create_app(_settings(tmp_path))
@@ -584,9 +584,9 @@ class TestModelTranslationServedByEmbeddedServer:
                 "hostname r1\nvlan 10\n!\ninterface Vlan10\n"
                 " ip address 10.10.0.1 255.255.255.0\n!\n"
             ),
-            "port_rename_map": {"Vlan10": None},
+            "port_rename_map": {"Vlan10": "Vlan20"},
         }
-        kept = {**body, "port_rename_map": {"Vlan10": "Vlan10"}}
+        kept = {**body, "port_rename_map": {"Vlan10": None}}
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),

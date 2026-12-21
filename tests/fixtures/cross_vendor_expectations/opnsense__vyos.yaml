@@ -373,9 +373,8 @@ per_field_expectation:
     note: >
       Nothing to lose on this pair, measured: all 10 source VLAN records
       carry an empty address list, because OPNsense mounts L3 on the
-      `vlan0.<vid>` interface record rather than on the VLAN record.
-      opnsense does declare `/vlans/vlan/ipv4/address/ip` LOSSY on its own
-      side, but no committed cell reaches that path.  The corresponding
+      `vlan0.<vid>` interface record rather than on the VLAN record.  The
+      corresponding
       addressing lives in `interfaces[].ipv4_addresses`, which is `good`
       and preserved on 22 of 30 records.
       The VLAN record's own disappearance is claimed once at `vlans[].id`.

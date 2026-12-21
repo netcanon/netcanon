@@ -207,6 +207,14 @@ _RENDERED_TOP_LEVEL_FIELDS: frozenset[str] = frozenset({
 #: time zone (``clock.py``), an offset from UTC.
 _RENDERED_SYSTEM: frozenset[str] = frozenset({"/system/timezone"})
 
+#: The paths of a VLAN's record the render writes on an interface: the
+#: addresses of a VLAN are on its ``Vlan<N>``.  The VLAN itself is
+#: defined nowhere in the output.
+_RENDERED_ON_AN_INTERFACE: frozenset[str] = frozenset({
+    "/vlans/vlan/ipv4/address/ip",
+    "/vlans/vlan/ipv4/address/secondary-ip",
+})
+
 #: The SNMP leaves the render writes (``snmp.py``): every other leaf of
 #: ``/snmp`` -- an SNMPv3 user, a host sent SNMPv3 notifications, a
 #: community only a host is sent -- is dropped.
@@ -386,14 +394,15 @@ def _said_translated_but_dropped(caps: CapabilityMatrix) -> list[str]:
 
 def _outside_an_interface_not_unsupported(caps: CapabilityMatrix) -> list[str]:
     """Every walkable path outside an interface's record, the SNMP
-    leaves and the time zone the render writes that *caps* does not
-    classify ``unsupported``.  The render writes no other record, so nothing
-    else survives, even in part."""
+    leaves, the time zone and the addresses of a VLAN the render writes
+    that *caps* does not classify ``unsupported``.  The render writes no
+    other record, so nothing else survives, even in part."""
     return sorted(
         p for p in _WALKABLE
         if not p.startswith("/interfaces/")
         and p not in _RENDERED_SNMP
         and p not in _RENDERED_SYSTEM
+        and p not in _RENDERED_ON_AN_INTERFACE
         and caps.classify(p) != "unsupported"
     )
 
@@ -522,6 +531,7 @@ class TestGranularXpathDeclarations:
         caps = CiscoIOSXECodec().capabilities
         assert _RENDERED_SNMP <= _WALKABLE
         assert _RENDERED_SYSTEM <= _WALKABLE
+        assert _RENDERED_ON_AN_INTERFACE <= _WALKABLE
         assert caps.classify("/system/timezone") == "supported"
         for xp in sorted(_RENDERED_SNMP):
             assert caps.classify(xp) == "supported", (xp, caps.classify(xp))

@@ -342,10 +342,10 @@ per_field_expectation:
       SVI's addresses, and the SVI keeps them — `10.10.10.1/24` round-trips
       cleanly under `interfaces[].ipv4_addresses`, which is `good` on its own
       measurement.  No IPv4 address is lost anywhere on this pair.
-      cisco_iosxe declares the three `/vlans/vlan/ipv4/address/*` L3
-      sub-paths (secondary-ip, virtual-gateway-address, virtual-gateway-mac)
-      unsupported and vyos declares the identical three unsupported, but no
-      committed cell reaches any of them.
+      cisco_iosxe declares two `/vlans/vlan/ipv4/address/*` sub-paths
+      (virtual-gateway-address, virtual-gateway-mac) unsupported, and vyos
+      declares those two and secondary-ip unsupported, but no committed cell
+      reaches any of them.
     references: [iosxe-vyos-surface]
 
   "vlans[].untagged_ports":

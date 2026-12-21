@@ -429,9 +429,8 @@ per_field_expectation:
       Drifts to `[]` on every VLAN record that carries an SVI address (14
       record-occurrences).  The OPNsense render mounts L3 on the INTERFACE
       record (`<vlan10><if>Vlan10</if><ipaddr>192.168.10.1</ipaddr>`) and
-      never back onto the `<vlans>` entry, which is why the matrix declares
-      `/vlans/vlan/ipv4/address/ip` lossy.  On this corpus the address itself
-      still survives on the sibling `interfaces[]` `Vlan<N>` record (measured:
+      never back onto the `<vlans>` entry, which holds no address.  The
+      address itself still survives on the sibling `interfaces[]` `Vlan<N>` record (measured:
       `Vlan10` `192.168.10.1` preserved on the akarneliuk cell while the
       VLAN-mounted copy dropped), so this is a canonical-shape change rather
       than a reachability loss — `interfaces[].ipv4_addresses` is the row that

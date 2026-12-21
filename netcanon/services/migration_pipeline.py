@@ -1849,7 +1849,9 @@ def _entries_not_shown(
     that writes an interface from something the entry does not change
     writes it all the same: EOS, OS10 and RouterOS write a VLAN
     interface from the VLAN, so a renamed one is written under both
-    names and a dropped one comes back; AOS-S writes a VLAN's address
+    names and a dropped one came back (an entry that drops one takes
+    its addresses off the VLAN now, ``port_names._leave_their_vlans``);
+    AOS-S writes a VLAN's address
     in its ``vlan`` stanza, by its id, and the output did not change
     by a byte; EOS and NX-OS wrote a VXLAN source line that still
     named a dropped loopback.  Each such job said ``completed``.
@@ -2381,7 +2383,7 @@ def _names_message(
             f"that interface from something the entry does not change, "
             f"such as its VLAN.  Remove such an entry, or make the change "
             f"where the target takes the interface from: a VLAN interface "
-            f"moves or goes with its VLAN (vlan_rename_map)."
+            f"moves with its VLAN (vlan_rename_map)."
         )
     # What a pair of declared devices would decide, and what it would not.
     for_devices = devices_known and (

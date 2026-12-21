@@ -1054,25 +1054,28 @@ translate it again from `show running-config` as the device prints it.
   up to 4,294,967,293, the highest Cisco's `interface` command
   reference gives; one numbered above that goes by its 802.1Q tag,
   and one with no tag is listed in the job, which is `partial`.
-- **A VLAN's address with no interface of its own gets one, once**
-  (CLI codec).  A source can hold a VLAN's address on the VLAN
+- **A VLAN's address with no interface of its own gets one, once.**
+  A source can hold a VLAN's address on the VLAN
   itself: Junos folds the address of an `irb` unit that a VLAN binds
   with `l3-interface` onto the VLAN.  As a target, IOS-XE writes
-  `interface Vlan<N>` for it.  An interface of the VLAN the source
+  `interface Vlan<N>` for it, and the NETCONF codec an `<interface>`
+  of that name (⚠️ up to 0.8.2 it wrote none, and the address was in
+  no element).  An interface of the VLAN the source
   already has is found in any spelling, so an AOS-CX `interface vlan
   101` that reaches the renderer untranslated no longer gets an
   `interface Vlan101` beside it (the API and the demo translate the
   name, and were not affected).
-- **Renaming or dropping `Vlan<N>` in the rename modal is not
+- **Renaming `Vlan<N>` in the rename modal is not
   always shown by the output** (CLI codec).  A translation from
   IOS-XE to IOS-XE lists each VLAN interface under *Other names in
   the config*.  For some the output writes `interface Vlan<id>`
   from the VLAN itself: renamed, the interface is then written under
-  the new name and the old one again; dropped, it comes back.  The
-  job records the entry and says nothing.  Read the output after
-  such an entry; renumbering or dropping the VLAN on the VLANs pane
-  takes its interface with it.  See
-  [`../CAPABILITIES.md`](../CAPABILITIES.md) § F.
+  the new name and the old one again.  The job lists the entry in
+  `unshown_entries` and is `partial`; renumbering the VLAN on the
+  VLANs pane takes its interface with it.  Dropped, the interface is
+  gone from the output and its VLAN stays; ⚠️ up to 0.8.2 it came
+  back, and the job listed the entry.  See
+  [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 - **A trunk's allowed list means what it says.**  A trunk with no
   `switchport trunk allowed vlan` line is read as a trunk of EVERY
   VLAN — the IOS-XE default — and reaches another vendor as that

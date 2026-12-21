@@ -355,10 +355,8 @@ per_field_expectation:
       Source-side gap, measured rather than assumed: VyOS mounts L3 on the
       interface record — including on the `eth1.100` style sub-interface —
       never on a VLAN record, and no VLAN record exists here to carry an
-      address.  `mikrotik_routeros` declares `/vlans/vlan/ipv4/address/ip`
-      LOSSY (it renders an SVI only from a sibling interface stanza), and
-      `vyos` declares the secondary-IP and virtual-gateway companions
-      unsupported.  The corresponding addressing lives in
+      address.  `vyos` declares the secondary-IP and virtual-gateway
+      companions unsupported.  The corresponding addressing lives in
       `interfaces[].ipv4_addresses`, which is `good`.
     references: [vyos-mikrotik-surface]
 

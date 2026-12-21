@@ -302,9 +302,9 @@ per_field_expectation:
       the drift shape — the VLAN-record mount empties on all 18 populated
       records, which looks like a total drop until you follow the address.
       All 18 are re-homed INTACT onto the sibling `vlan N` interface record,
-      so the prefix leaves the config nowhere; it changes mount point, exactly
-      as the target's own `/vlans/vlan/ipv4/address/ip` lossy declaration
-      describes.  What IS lost is the anycast companion: 15 of the 18 carry a
+      so the prefix leaves the config nowhere; it changes mount point: the
+      RouterOS parser puts an address on the interface, never on the VLAN.
+      What IS lost is the anycast companion: 15 of the 18 carry a
       `virtual_gateway_address` and none survives.  Two caveats for the
       cutover: the surviving mount is the one whose interface name the render
       never creates (see `interfaces[].name`), and the shared gateway address

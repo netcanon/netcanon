@@ -306,7 +306,7 @@ def _svi_ip_survived(reparsed: CanonicalIntent) -> bool:
     # VLAN record (SVI-model targets re-fold via project_svi_to_vlan) OR an
     # interface (FortiGate renders it on a routed VLAN sub-interface).  Either
     # means the L3 reached the target — no reachability loss.  A genuine
-    # dropper (iosxr/opnsense/mikrotik) leaves it on neither.
+    # dropper leaves it on neither.
     on_vlan = any(a.ip == "10.11.0.1" for v in reparsed.vlans for a in v.ipv4_addresses)
     on_iface = any(
         a.ip == "10.11.0.1" for i in reparsed.interfaces for a in i.ipv4_addresses
@@ -326,6 +326,7 @@ class _Case:
         intent: Callable[[], CanonicalIntent],
         identity_kept: Callable[[CanonicalIntent], bool],
         subdetail_survived: Callable[[CanonicalIntent], bool],
+        kept_by_every_codec: bool = False,
     ) -> None:
         self.id = case_id
         self.leaf = leaf
@@ -333,6 +334,9 @@ class _Case:
         self.intent = intent
         self.identity_kept = identity_kept
         self.subdetail_survived = subdetail_survived
+        #: No codec that keeps the record drops the sub-detail any more:
+        #: the case stays, so that one that starts to is found.
+        self.kept_by_every_codec = kept_by_every_codec
 
 
 _CASES = [
@@ -413,9 +417,9 @@ _CASES = [
     ),
     # -- VLAN SVI / management L3 (blind-audit 3ec11f3 T0-2): the VLAN-record
     # IP was unwalked, so a codec that drops it on render reported severity:ok.
-    # Now walked (/vlans/vlan/ipv4/address/ip) + declared lossy on the droppers
-    # (iosxr/opnsense/mikrotik); SVI-model targets preserve it, nxos and aoscx
-    # by writing a VLAN interface for it (synthesize_svis_from_vlan_l3). --
+    # Now walked (/vlans/vlan/ipv4/address/ip), and every target that keeps the
+    # VLAN writes its address, on a VLAN interface made for it where the tree
+    # has none (synthesize_svis_from_vlan_l3); IOS XR and VyOS keep neither. --
     _Case(
         case_id="vlan-svi-ipv4",
         leaf="/vlans/vlan/ipv4/address/ip",
@@ -423,6 +427,7 @@ _CASES = [
         intent=_svi_intent,
         identity_kept=_svi_vlan_kept,
         subdetail_survived=_svi_ip_survived,
+        kept_by_every_codec=True,
     ),
 ]
 
@@ -480,19 +485,37 @@ def test_dropped_list_subdetail_is_declared(name: str, case: _Case):
 def test_some_codec_demonstrates_each_case(case: _Case):
     """Guard the guard: for every probe at least one codec must actually
     keep the identity leaf yet drop the sub-detail, else the case is
-    vacuous (its intent never triggers the assertion path anywhere)."""
+    vacuous (its intent never triggers the assertion path anywhere).
+
+    A case marked ``kept_by_every_codec`` is held to that instead: some
+    codec keeps the record, and none that does drops the sub-detail."""
     triggered = False
+    kept_somewhere = False
     for name in _CODEC_NAMES:
         codec = get_codec(name)
         caps = codec.capabilities
         if case.identity in {u.path for u in caps.unsupported}:
             continue
         reparsed = codec.parse(codec.render(case.intent()))
+        kept_somewhere = kept_somewhere or case.identity_kept(reparsed)
         if case.identity_kept(reparsed) and not case.subdetail_survived(reparsed):
             triggered = True
             break
+    if case.kept_by_every_codec:
+        assert kept_somewhere
+        assert not triggered, f"{name} drops {case.leaf}: take the mark off the case"
+        return
     assert triggered, (
         f"case {case.id!r} never finds a codec that keeps {case.identity} "
         f"while dropping {case.leaf} — the probe is vacuous; revisit the "
         f"targeted intent."
     )
+
+
+def test_the_vlan_address_probe_sees_a_vlan_without_one():
+    """The case no codec demonstrates any more, handed the defect it is
+    for: the VLAN kept, its address on nothing."""
+    tree = _svi_intent()
+    assert _svi_vlan_kept(tree) and _svi_ip_survived(tree)
+    tree.vlans[0].ipv4_addresses = []
+    assert _svi_vlan_kept(tree) and not _svi_ip_survived(tree)

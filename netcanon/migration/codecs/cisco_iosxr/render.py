@@ -57,6 +57,7 @@ from ..._user_secrets import (
     is_migratable,
 )
 from ...canonical.intent import CanonicalIntent, CanonicalRoutingInstance
+from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _prefix_to_mask,
     ip_mtu_written,
@@ -194,6 +195,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     for iface in _sort_interfaces_iosxr(tree.interfaces):
         lines.extend(_render_interface(iface, lag_mode_by_name, tree.source_vendor))
+    lines.extend(_vlan_address_reviews(tree))
 
     # ── Static routes (default VRF + per-VRF) ──
     lines.extend(_render_router_static(tree.static_routes))
@@ -347,6 +349,29 @@ def _render_bgp_rd(instances: list[CanonicalRoutingInstance]) -> list[str]:
         block.append(" !")
     block.append("!")
     return block
+
+
+def _vlan_address_reviews(tree: CanonicalIntent) -> list[str]:
+    """A review line for each VLAN whose address is on no interface of
+    *tree* (a Junos `irb` unit a VLAN binds, folded onto the VLAN; a
+    ``Vlan10`` IOS XR has no name for).
+
+    IOS XR has no VLAN interface.  It routes a VLAN on a BVI, which is
+    the routed interface of a bridge domain that holds the VLAN's
+    ports, and this codec makes neither: the address is written
+    nowhere.  Up to 0.8.2 no line said so, and a job whose VLAN had no
+    switch port was ``completed``.
+    """
+    return [
+        "! review: " + review(
+            f"{svi.name}: "
+            f"{', '.join(f'{a.ip}/{a.prefix_length}' for a in svi.ipv4_addresses)} "
+            f"is on no interface of this output: IOS XR routes a VLAN on a "
+            f"BVI, in a bridge domain with the VLAN's ports, and neither is "
+            f"made here; add both by hand"
+        )
+        for svi in synthesize_svis_from_vlan_l3(tree, "vlan {}".format)
+    ]
 
 
 #: The largest administrative distance IOS XR takes on a static route.

@@ -896,9 +896,24 @@ def project_svi_to_vlan(intent: CanonicalIntent) -> None:
                 existing_pairs.add(pair)
 
 
+#: The type of a VLAN's routed interface.
+_A_VLAN_INTERFACE = "ianaift:l3ipvlan"
+
+#: The types an interface that holds a VLAN's address has.  A NETCONF
+#: config states the second for its ``Vlan<N>``.
+_VLAN_INTERFACE_TYPES = frozenset({_A_VLAN_INTERFACE, "ianaift:l2vlan"})
+
 #: A VLAN interface however a codec spells it: ``Vlan10`` (IOS-XE,
 #: NX-OS, EOS), ``vlan10`` (OS10) and ``vlan 10`` (AOS-CX).
 _AN_SVI_OF_ANY_SPELLING = re.compile(r"^vlan ?(\d+)$", re.IGNORECASE)
+
+
+def vlan_of_interface(name: str) -> int | None:
+    """The VLAN an interface called *name* is the routed interface of, in
+    any codec's spelling (``Vlan10``, ``vlan10``, ``vlan 10``); ``None``
+    where the name says none."""
+    m = _AN_SVI_OF_ANY_SPELLING.match(name)
+    return int(m.group(1)) if m else None
 
 
 def synthesize_svis_from_vlan_l3(
@@ -951,6 +966,9 @@ def synthesize_svis_from_vlan_l3(
     :func:`run_plan`, the cross-mesh runner) every name of the
     source is written as it stands, this one included, and a
     ``Vlan10`` written beside it was one address on two interfaces.
+    A VLAN interface under a name that says no VLAN (OPNsense's
+    ``vlan0.10``, or one an entry of the port map gave) is recognised
+    by an address of the VLAN that it has.
 
     Args:
         intent: The tree to read; it is not changed.
@@ -966,14 +984,20 @@ def synthesize_svis_from_vlan_l3(
     from .intent import CanonicalInterface, CanonicalIPv4Address
 
     existing_svi_ids: set[int] = set()
+    # The addresses of the VLAN interfaces whose name says no VLAN.
+    held: set[tuple[str, int]] = set()
     for iface in intent.interfaces:
-        m = _AN_SVI_OF_ANY_SPELLING.match(iface.name)
-        if m:
-            existing_svi_ids.add(int(m.group(1)))
+        vlan_id = vlan_of_interface(iface.name)
+        if vlan_id is not None:
+            existing_svi_ids.add(vlan_id)
+        elif iface.interface_type in _VLAN_INTERFACE_TYPES:
+            held.update((a.ip, a.prefix_length) for a in iface.ipv4_addresses)
 
     synth: list[CanonicalInterface] = []
     for vlan in intent.vlans:
         if vlan.id in existing_svi_ids or not vlan.ipv4_addresses:
+            continue
+        if any((a.ip, a.prefix_length) in held for a in vlan.ipv4_addresses):
             continue
         seen: set[tuple[str, int]] = set()
         addrs: list[CanonicalIPv4Address] = []
@@ -997,3 +1021,32 @@ def synthesize_svis_from_vlan_l3(
             )
         )
     return synth
+
+
+def with_vlan_interfaces(
+    intent: CanonicalIntent, name: Callable[[int], str] | None = None,
+) -> CanonicalIntent:
+    """*intent* with a routed interface for every VLAN that has an
+    address and no interface of its own.
+
+    For a renderer that writes a VLAN's address from the interface's
+    record alone and in more than one place (RouterOS: the VLAN
+    interface, then ``/ip address``).  The records are those of
+    :func:`synthesize_svis_from_vlan_l3`, typed as a VLAN's interface.
+
+    Args:
+        intent: The tree to read; it is not changed.
+        name: How the target spells the interface of a VLAN id;
+            ``None`` is ``Vlan<N>``.
+
+    Returns:
+        *intent* itself where no VLAN needs one, and otherwise a tree
+        that shares every record with it and has the made ones last.
+    """
+    made = [
+        svi.model_copy(update={"interface_type": _A_VLAN_INTERFACE})
+        for svi in synthesize_svis_from_vlan_l3(intent, name)
+    ]
+    if not made:
+        return intent
+    return intent.model_copy(update={"interfaces": [*intent.interfaces, *made]})

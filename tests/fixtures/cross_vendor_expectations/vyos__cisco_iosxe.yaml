@@ -353,11 +353,10 @@ per_field_expectation:
       never on a VLAN record, and 0 of 13 cells produce a VLAN record at all.
       The matching addressing lives in `interfaces[].ipv4_addresses`, which is
       `good`.
-      Both codecs additionally declare all three VLAN-address augment leaves
-      unsupported (`/vlans/vlan/ipv4/address/secondary-ip`,
-      `.../virtual-gateway-address`, `.../virtual-gateway-mac`), so even the
-      augments would not carry — but that is moot for a source that emits no
-      VLAN record.
+      Both codecs additionally declare the two anycast-gateway leaves
+      unsupported (`/vlans/vlan/ipv4/address/virtual-gateway-address`,
+      `.../virtual-gateway-mac`), so those would not carry — but that is moot
+      for a source that emits no VLAN record.
     references: [vyos-iosxe-surface]
 
   "vlans[].untagged_ports":

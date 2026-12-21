@@ -1133,6 +1133,10 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   ⚠️ Until then an IRB unit's MTU was lost where it was folded; up
   to 0.8.1 so were its VRRP groups and a DHCP client (`family inet
   dhcp`), Junos to Junos included; translate such a config again.
+  Every target that has a VLAN interface writes one from it; IOS XR has
+  none, and gets the address in a `! review:` line.  ⚠️ Up to 0.8.2 the
+  address was in no output onto RouterOS, OPNsense, IOS XR and IOS-XE
+  over NETCONF.
 - **An IRB unit goes by its VLAN's number.**  Junos lets you number a
   unit as you like, and the VLAN is the one that names it: with `set
   vlans tenant vlan-id 101` and `set vlans tenant l3-interface irb.5`,

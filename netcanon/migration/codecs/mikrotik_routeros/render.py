@@ -82,7 +82,7 @@ from ..._usm_keys import (
 from ..._vlan_labels import vlan_labels
 from ..._vrrp_keys import typed_key, why_not_written
 from ...canonical.intent import CanonicalIntent, CanonicalLocalUser, CanonicalVRRPGroup
-from ...canonical.transforms import is_every_vlan
+from ...canonical.transforms import is_every_vlan, with_vlan_interfaces
 from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
     TRAP_ONLY_ROUTEROS,
@@ -423,6 +423,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             "(legacy dict shapes are not supported by this codec).",
             yang_path="/",
         )
+
+    # A VLAN's address is written on the VLAN's interface, a record of
+    # its own.  Up to 0.8.2 a Junos VLAN whose routed interface is an
+    # ``irb`` unit was written with no address.
+    tree = with_vlan_interfaces(tree, "vlan{}".format)
 
     lines: list[str] = []
 

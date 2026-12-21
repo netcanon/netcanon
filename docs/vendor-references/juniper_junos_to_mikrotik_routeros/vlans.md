@@ -92,9 +92,10 @@ record.  SVI addressing happens by adding `/ip address` to the
   rendered config may under-populate port lists in the inverse
   direction.
 * `vlans[].ipv4_addresses` (SVI absorption): Junos's `irb.<unit>`
-  binding -> RouterOS `/interface vlan` + `/ip address`.  Round-trip
-  good when the canonical `vlan_id` matches and the L3 interface
-  name follows the `vlan<id>` convention.
+  binding -> RouterOS `/interface vlan` + `/ip address`, also where the
+  unit states nothing but its address (up to 0.8.2 that address was in
+  no output).  Read back, the address is on the VLAN's interface
+  record, not on the VLAN.
 * `interfaces[].switchport_mode`, `access_vlan`, `trunk_allowed_vlans`,
   `trunk_native_vlan`: Junos's per-interface `family ethernet-
   switching` block round-trips through the canonical port-list /

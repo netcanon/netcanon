@@ -1125,8 +1125,8 @@ class MigrationJob(BaseModel):
             "entry does not change, such as its VLAN.  The job is "
             "partial while it is not empty.  To settle one, remove the "
             "entry, or make the change where the target takes the "
-            "interface from (a VLAN interface moves or goes with its "
-            "VLAN: vlan_rename_map).  Escape a name before showing it."
+            "interface from (a VLAN interface moves with its VLAN: "
+            "vlan_rename_map).  Escape a name before showing it."
         ),
     )
 

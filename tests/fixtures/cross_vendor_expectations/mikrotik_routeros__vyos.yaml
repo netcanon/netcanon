@@ -352,8 +352,7 @@ per_field_expectation:
       canonical VLAN address list is never populated from this source.  The
       matching addressing lives in `interfaces[].ipv4_addresses`, which is
       `good` and preserved on 13 of 13 records.
-      `mikrotik_routeros` does declare `/vlans/vlan/ipv4/address/ip` lossy
-      and vyos declares the secondary-IP and virtual-gateway variants
+      vyos declares the secondary-IP and virtual-gateway variants
       unsupported, but no committed cell reaches any of those paths.  The
       VLAN records' disappearance is booked once, on `vlans[].id`.
     references: [mikrotik-vyos-surface]

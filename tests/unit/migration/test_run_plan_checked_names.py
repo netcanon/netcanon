@@ -1837,9 +1837,12 @@ class TestAnAossVlanInterface:
     def test_listed_where_the_target_has_no_name_for_it(self, target_name: str) -> None:
         """IOS XR and VyOS write no VLAN's interface: the name is
         dropped, not written as the source has it, and the job is
-        held for it."""
+        held for it.  IOS XR gives the address in a comment line."""
         job = _checked("aruba_aoss", target_name, _AOSS_VLAN_ADDRESS, force=True)
-        assert "Vlan20" not in job.rendered and "10.0.20.1" not in job.rendered
+        assert "Vlan20" not in job.rendered
+        assert [
+            line[:27] for line in job.rendered.splitlines() if "10.0.20.1" in line
+        ] == (["! review: vlan 20: 10.0.20."] if target_name == "cisco_iosxr" else [])
         assert job.unresolved_ports == ["Vlan20"] and job.untranslated_ports == []
         assert job.status == PARTIAL and NOT_SETTLED in job.error
 

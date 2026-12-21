@@ -1539,11 +1539,13 @@ has instead.  The job read its output back with the target's own
 parser and found an interface you dropped still carrying its
 address, or one you renamed under its old name as well, or under
 another: the target writes it from something the entry does not
-change, most often a VLAN interface written for its VLAN.  Another
+change, most often a VLAN interface renamed and still written for
+its VLAN.  Another
 entry does not settle it.  Remove the entry, or make the change
-where the target takes the interface from: renumber or drop the
+where the target takes the interface from: renumber the
 VLAN (`vlan_rename_map`, the VLANs pane), which takes its
-interface with it.
+interface with it.  A VLAN interface an entry DROPS is gone from
+the output; up to 0.8.2 it came back, and the entry was listed.
 
 The message can also say **"N port(s) are not looked up by their
 hardware in the output"** — on a RouterOS target only, with both

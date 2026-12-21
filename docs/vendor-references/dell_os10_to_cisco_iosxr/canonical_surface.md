@@ -1,5 +1,8 @@
 # Dell OS10 → Cisco IOS-XR: measured canonical surface
 
+<!-- a-vlans-address -->
+> **Update 2026-12-21 — IOS XR gives an address held on a VLAN record.**  This page was measured when the cisco_iosxr renderer left out an address held on a VLAN record without a word and its matrix declared `/vlans/vlan/ipv4/address/ip` lossy.  Where a VLAN carries an address and no interface stands for it, the render gives the address in a `! review:` line, since IOS XR routes a VLAN on a BVI, which the codec does not make.  The path is still lossy.  No measurement of this pair moved: the interface the source states holds the address as well.  Sentences below that quote the old declaration describe the render before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/dell_os10__cisco_iosxr.yaml`.
+
 <!-- iosxr-snmp -->
 > **Update 2026-12-05 — IOS XR reads and writes SNMP.**  This page was measured when cisco_iosxr declared SNMP out of its v1 scope: its parser read no `snmp-server` line and its renderer wrote none, so the whole `snmp` object was dropped on this pair.  It now writes each community `RO` or `RW`, the location, the contact and each v1/v2c trap host as `snmp-server host <address> traps version 2c <community> udp-port 162`; a host sent SNMPv3 notifications, one with no community and one whose community is none of the device's are comment lines, and no SNMPv3 user is written.  On this pair's committed cells the communities, location and contact now arrive, and the trap host of one cell; a host sent SNMPv3 notifications is a comment line, and the SNMPv3 users do not arrive.  What the page says below of SNMP describes the codec before that change.
 

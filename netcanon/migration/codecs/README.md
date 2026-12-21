@@ -1168,15 +1168,28 @@ the policy locally:
   — the other direction: an interface for each VLAN that holds an
   address on its record and has no interface of its own in the tree
   (the Junos parser folds an `irb` unit's address onto the VLAN it
-  binds, and keeps no interface for the unit).  Called by the four
-  renderers that state a VLAN's address only on a VLAN interface:
-  `arista_eos`, `cisco_iosxe_cli`, `cisco_nxos` and `aruba_aoscx`,
-  each naming the interface its own way.  An interface of the VLAN is
-  recognised in any spelling (`Vlan10`, `vlan10`, `vlan 10`), so a
+  binds, and keeps no interface for the unit).  Called by the
+  renderers that state a VLAN's address only on a VLAN interface
+  (`arista_eos`, `cisco_iosxe_cli`, `cisco_nxos` and `aruba_aoscx`,
+  each naming the interface its own way), and by `cisco_iosxr`, which
+  has no VLAN interface and writes a `! review:` line for each.  An
+  interface of the VLAN is recognised in any spelling (`Vlan10`,
+  `vlan10`, `vlan 10`), and one typed `ianaift:l3ipvlan` under a name
+  that says no VLAN by an address of the VLAN it holds, so a
   tree another codec parsed gets no second one, and the addresses
   after the first are marked `is_secondary`.
   `tests/unit/migration/test_a_vlan_records_address_is_written.py`
-  reads each of the four outputs as text and with its parser.
+  reads the first four outputs as text and with their parsers.
+* **`netcanon/migration/canonical/transforms.py::with_vlan_interfaces`**
+  — the same interfaces, in a tree: for a renderer that writes a VLAN
+  interface from its record in more than one place
+  (`mikrotik_routeros`: `/interface vlan`, then `/ip address`;
+  `opnsense`: the zone, then the device; `cisco_iosxe`).  The tree it
+  is given is not changed, and is returned as it is where no VLAN
+  needs one.
+  `tests/unit/migration/test_a_vlans_address_is_on_its_interface.py`
+  reads the three outputs, and names the targets that write such an
+  address nowhere.
 
 * **`netcanon/migration/canonical/transforms.py::ports_with_sub_interfaces`**
   — the interfaces another is a sub-interface of by its name

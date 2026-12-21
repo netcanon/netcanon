@@ -196,16 +196,16 @@ ONE_ADDRESS = {"opnsense"}
 
 #: The cells whose output has NEITHER address, which is not this
 #: module's matter: AOS-S has no routed port and no name for these
-#: three; and an address that is on a VLAN's record alone is written by
-#: the targets that make an interface of it, and declared a loss by the
-#: others.  Compared for equality, so that a cell mended leaves the set.
+#: three; IOS XR and VyOS have no VLAN interface without a port or a
+#: bridge that the source does not name
+#: (``test_a_vlans_address_is_on_its_interface.py``).  Compared for
+#: equality, so that a cell mended leaves the set.
 IN_NO_LINE = {
     ("nx-os", "aruba_aoss"), ("aos-cx", "aruba_aoss"), ("os10", "aruba_aoss"),
-    ("aos-s, a VLAN", "cisco_iosxr"), ("aos-s, a VLAN", "vyos"),
     *(
         (source, target)
-        for source in ("junos, a VLAN", "junos, a VLAN, stated")
-        for target in ("cisco_iosxe", "cisco_iosxr", "mikrotik_routeros", "opnsense", "vyos")
+        for source in ("aos-s, a VLAN", "junos, a VLAN", "junos, a VLAN, stated")
+        for target in ("cisco_iosxr", "vyos")
     ),
 }
 

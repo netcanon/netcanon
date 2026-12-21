@@ -294,9 +294,9 @@ per_field_expectation:
       Same structural situation as `vlans[].name`; the loss belongs to
       `vlans[].id`.  Independently moot on this pair: no committed OPNsense
       cell carries an L3 address on the VLAN record itself — SVI addressing
-      lives on the `vlan0.N` interface record, which survives.  Both matrices
-      additionally declare `/vlans/vlan/ipv4/address/ip` lossy, so a source
-      that DID mount L3 on the VLAN record would lose it.
+      lives on the `vlan0.N` interface record, which survives.  IOS-XR
+      declares `/vlans/vlan/ipv4/address/ip` lossy: it has no VLAN interface,
+      and gives an address held on a VLAN record in a review line.
     references: [opnsense-iosxr-surface]
 
   "vlans[].untagged_ports":

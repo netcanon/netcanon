@@ -575,13 +575,13 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      Junos's ``set vlans NAME l3-interface irb.100`` plus ``set
-      interfaces irb unit 100 family inet address X/N`` lands on
-      ``CanonicalVlan.ipv4_addresses`` via SVI absorption.  OPNsense's
-      pattern is to put the address on the zone consuming the VLAN
-      sub-interface (``<opt2>``), not on the VLAN itself.  The
-      canonical model carries the SVI address but the OPNsense render
-      path doesn't synthesise the corresponding zone — operator-curated.
+      Junos keeps the address of `irb.<unit>` on the VLAN record. The render
+      writes a zone whose `<if>` is the VLAN's `<vlan>` device and puts the
+      address on it (up to 0.8.2 the address was in no output where the unit
+      had no interface record of its own). Read back, the OPNsense parser puts
+      the address on that interface record, not on the VLAN (an OPNsense
+      `<vlan>` holds no address), so the VLAN record comes back without it.
+      Recorded `lossy` for the record the address sits on, not for the output.
     references: [junos-vlans-statement, opnsense-interfaces]
 
   # ── Tier 1 — static routes ──

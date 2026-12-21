@@ -308,9 +308,8 @@ per_field_expectation:
       record carries only an id, so an SVI-on-VLAN address is never
       populated from an IOS-XR source.  On this platform L3 lives on the
       routed sub-interface (`interfaces[].ipv4_addresses`, which is `good`),
-      not on a VLAN record.  Both matrices additionally declare
-      `/vlans/vlan/ipv4/address/ip` LOSSY, so nothing would survive there
-      even if the source did populate it.
+      not on a VLAN record.  OPNsense would write an address held on one on
+      the zone of the VLAN's device.
     references: [iosxr-opnsense-surface]
 
   "vlans[].untagged_ports":

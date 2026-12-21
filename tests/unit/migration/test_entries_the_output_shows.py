@@ -8,7 +8,9 @@ NX-OS write a VLAN interface for its VLAN, so a renamed one came out
 under both names and a dropped one kept its address; AOS-S writes a
 VLAN's address in the VLAN's stanza, by id; RouterOS took the VLAN id of
 a VLAN interface from its new name, and moved the address onto that
-VLAN.  Each such job said ``completed``.
+VLAN.  Each such job said ``completed``.  A dropped VLAN interface now
+takes its addresses off its VLAN's record, so a drop is what the output
+shows on every target; a renamed one is still listed.
 
 The check reads the OUTPUT back with the target's own parser and finds
 each entry's interface by the addresses it held alone in the source
@@ -24,6 +26,7 @@ from __future__ import annotations
 import pytest
 
 from netcanon.definitions import LIBRARY_DIR
+from netcanon.migration.canonical import port_names
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.device_models import inventory_from_profile
 from netcanon.migration.target_profiles import load_profiles_dir
@@ -84,21 +87,22 @@ def _job(source: str, target: str, text: str, entries: dict[str, str | None]):
     )
 
 
+def _read(job):
+    return get_codec(job.target_codec).parse(job.rendered)
+
+
 #: (source, target, text, entries, the source name held, words of what
 #: the output has instead).
 _HELD = [
     ("arista_eos", "arista_eos", _EOS, {"Vlan10": "Vlan20"}, "Vlan10", "on Vlan10, Vlan20"),
-    ("arista_eos", "arista_eos", _EOS, {"Vlan10": None}, "Vlan10", "dropped, and its address is on Vlan10"),
     ("cisco_iosxe_cli", "cisco_iosxe_cli", _IOS, {"Vlan10": "Vlan20"}, "Vlan10", "on Vlan10, Vlan20"),
-    ("cisco_iosxe_cli", "arista_eos", _IOS, {"Vlan10": None}, "Vlan10", "dropped"),
     ("cisco_iosxe_cli", "aruba_aoss", _IOS, {"Vlan10": "Vlan20"}, "Vlan10", "renamed Vlan20"),
     ("cisco_iosxe_cli", "dell_os10", _IOS, {"Vlan10": "vlan20"}, "Vlan10", "on vlan10, vlan20"),
     # RouterOS took VLAN 20 from the new name and put the address on it.
-    ("cisco_iosxe_cli", "mikrotik_routeros", _IOS, {"Vlan10": "vlan20"}, "Vlan10", "under its old name"),
+    ("cisco_iosxe_cli", "mikrotik_routeros", _IOS, {"Vlan10": "vlan20"}, "Vlan10", "on vlan10, vlan20"),
     ("cisco_iosxe_cli", "mikrotik_routeros", _IOS, {"Vlan10": "mgmt"}, "Vlan10", "under its old name"),
     # AOS-S writes the address in the VLAN's stanza, by its id.
     ("aruba_aoss", "aruba_aoss", _AOSS, {"Vlan10": "Vlan20"}, "Vlan10", "renamed Vlan20"),
-    ("aruba_aoss", "aruba_aoss", _AOSS, {"Vlan10": None}, "Vlan10", "dropped"),
 ]
 
 
@@ -184,6 +188,41 @@ def test_a_dropped_vlan_interface_routeros_writes_for_its_vlan_is_shown() -> Non
     job = _job("cisco_iosxe_cli", "mikrotik_routeros", _IOS, {"Vlan10": None})
     assert "10.10.0.1" not in job.rendered
     assert job.unshown_entries == {}
+
+
+@pytest.mark.parametrize("target", list_public_codecs())
+@pytest.mark.parametrize(
+    ("source", "text"),
+    [("arista_eos", _EOS), ("cisco_iosxe_cli", _IOS), ("aruba_aoss", _AOSS)],
+)
+def test_a_dropped_vlan_interface_is_gone_from_every_output(source, text, target) -> None:
+    """The VLAN holds its interface's address too, and a target writes
+    a VLAN's address from there: the drop takes it off the VLAN."""
+    assert "10.10.0.1" in text, "the input states no address for Vlan10"
+    job = _job(source, target, text, {"Vlan10": None})
+    assert "10.10.0.1" not in job.rendered
+    assert job.port_drops == ["Vlan10"]
+    assert job.unshown_entries == {}
+
+
+def test_a_drop_leaves_another_vlan_its_address() -> None:
+    """Two VLANs of two VRFs can have one address."""
+    text = _EOS + "vlan 20\n!\ninterface Vlan20\n   vrf CUST\n   ip address 10.10.0.1/24\n!\n"
+    job = _job("arista_eos", "arista_eos", text, {"Vlan10": None})
+    assert job.rendered.count("10.10.0.1/24") == 1
+    held = {v.id: [a.ip for a in v.ipv4_addresses] for v in _read(job).vlans}
+    assert held == {10: [], 20: ["10.10.0.1"]}
+
+
+def test_without_the_step_a_dropped_vlan_interface_comes_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(port_names, "_leave_their_vlans", lambda intent, dropped: None)
+    job = _job("arista_eos", "arista_eos", _EOS, {"Vlan10": None})
+    assert job.status is MigrationJobStatus.partial
+    assert job.unshown_entries == {
+        "Vlan10": "dropped, and its address is on Vlan10 in the output",
+    }
 
 
 def test_a_dropped_loopback_is_shown() -> None:

@@ -715,15 +715,24 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   for the LAN keeps it.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
 - **Renaming or dropping a VLAN interface in the rename modal is
-  not shown by the output.**  A translation from RouterOS to
+  not all the output shows.**  A translation from RouterOS to
   RouterOS lists each under *Other names in the config*.  RouterOS
-  output writes a VLAN interface from the VLAN itself: renamed, the
+  output writes a VLAN interface from the VLAN itself.  Renamed, the
   interface is written under the new name — with the number in that
-  name as its `vlan-id` — and the old one again; dropped, it comes
-  back; and one with a name of its own (`clustervlan100`) can come
-  back as `vlan<id>`.  The job records the entry and says nothing.
+  name as its `vlan-id` — and the old one again; the job lists the
+  entry in `unshown_entries` and is `partial`.  Dropped, its address
+  is gone, and the `/interface vlan` line stays, since it is the
+  VLAN.  One with a name of its own (`clustervlan100`) comes
+  back as `vlan<id>`, and renamed, its address line names an
+  interface the output does not define, which no line says.
   Edit the output.  See
-  [`../CAPABILITIES.md`](../CAPABILITIES.md) § F.
+  [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
+- **A VLAN's address with no interface of its own gets one.**  Junos
+  folds the address of an `irb` unit a VLAN binds with `l3-interface`
+  onto the VLAN.  As a target, RouterOS writes it on the VLAN's own
+  `/interface vlan`, named `vlan<N>`.  ⚠️ Up to 0.8.2 the VLAN was
+  written and its address was in no line; the job listed
+  `/vlans/vlan/ipv4/address/ip` as lossy and could stay `completed`.
 - **Renamed ports** — operators commonly rename `ether2` to
   meaningful names like "Access Point" or "PROD - PVE3"; the
   parser captures both `name` and `default-name`, and the renderer

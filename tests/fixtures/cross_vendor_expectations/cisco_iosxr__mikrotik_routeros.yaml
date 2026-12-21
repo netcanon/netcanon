@@ -317,10 +317,9 @@ per_field_expectation:
       IOS-XR codec synthesises VLAN records from `encapsulation dot1q` tags and
       never mounts L3 on them — the addressing lives on the sub-interface
       record, which round-trips (`interfaces[].ipv4_addresses`).  Empty on all
-      12 cells.  Worth knowing if a future source does populate it: BOTH
-      matrices declare `/vlans/vlan/ipv4/address/ip` lossy, and the RouterOS
-      reason is that it "renders VLAN SVI / management L3 only from a sibling
-      interface stanza", so a VLAN-mounted address would be dropped.
+      12 cells.  Worth knowing if a future source does populate it: the
+      RouterOS render writes an address held on a VLAN record on the VLAN's
+      interface.
     references: [iosxr-routeros-surface]
 
   "vlans[].untagged_ports":

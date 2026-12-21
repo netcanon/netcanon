@@ -420,13 +420,11 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      OPNsense's L3 face of a VLAN tag is the zone owning the
-      ``<vlanif>`` device, not a first-class SVI on the VLAN itself.
-      The OPNsense parser does not currently populate
-      ``CanonicalVlan.ipv4_addresses``; the RouterOS target therefore
-      emits no ``/ip address add interface=vlan<N>`` line on the
-      cross-pair.  Lands when OPNsense parse wire-up surfaces zone-
-      side L3 addresses into the canonical SVI list.
+      OPNsense puts a VLAN's address on the zone that owns the `<vlanif>`
+      device, and the OPNsense parser keeps it on that interface record, so no
+      VLAN record of this pair holds one. The render writes the interface's
+      own `/ip address` line. The RouterOS parser does not put an address on a
+      VLAN record either: one there would come back on the interface.
     references: [opnsense-vlans]
 
   static_routes:

@@ -60,6 +60,7 @@ from ..._user_secrets import (
     is_migratable,
 )
 from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalSNMP
+from ...canonical.transforms import with_vlan_interfaces
 from .._helpers import (
     client_beside_an_address,
     inform_host_why,
@@ -170,6 +171,10 @@ def _render_snmp(root: ET.Element, snmp: CanonicalSNMP) -> None:
 
 def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     """Render from the canonical intent shape."""
+    # A VLAN's address is a zone's, on the VLAN's device.  Up to 0.8.2
+    # a Junos VLAN whose routed interface is an ``irb`` unit had no
+    # zone, and its address was in no element.
+    intent = with_vlan_interfaces(intent, "vlan0.{}".format)
     root = ET.Element("opnsense")
 
     # System — attach hostname/domain/users under a single <system>
