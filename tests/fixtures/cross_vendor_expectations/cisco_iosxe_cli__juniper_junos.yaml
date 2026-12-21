@@ -404,15 +404,14 @@ per_field_expectation:
       ``set interfaces X unit 0 family inet dhcp``.
 
   interfaces[].vrf:
-    disposition: unsupported
-    reason: >
-      Cisco IOS-XE codec capability matrix lists
-      ``/routing-instances/instance`` under unsupported with
-      rationale "VRF declarations and per-interface ``vrf
-      forwarding`` parse-and-ignore in v1; canonical schema
-      exists, wire-up deferred."  Junos source side has the path
-      supported (GAP 6) but Cisco-side parse is empty, so the
-      cross-pair migration silently drops the VRF binding.
+    disposition: good
+    note: >
+      ``vrf forwarding X`` is ``set routing-instances X interface
+      <name>.<unit>``: Junos states the binding in the instance, and
+      it reads back onto the interface.  A committed input that is a
+      part of a config binds six sub-interfaces to a VRF it does not
+      define; the VRF is written as an instance all the same.  Up to
+      0.8.1 it had no line, and the six were in the global table.
     references: [cisco-vrf-cli, cisco-vrf-lite-cg, junos-instance-type]
 
   interfaces[].dot1q_inner_vlan:
@@ -675,50 +674,47 @@ per_field_expectation:
   # ── Tier 2 (ship-before-wire) — VRF / routing-instance ──
 
   routing_instances:
-    disposition: good
-    note: >
-      Cisco IOS-XE CLI ``vrf definition <name>`` blocks (with
-      ``rd``, ``address-family ipv4``, ``route-target import/export``,
-      ``description``) parse into ``CanonicalIntent.routing_instances``
-      via ``cisco_iosxe_cli.parse._parse_routing_instances``.  Junos
-      codec renders ``set routing-instances <name> instance-type vrf``
-      with matching ``route-distinguisher`` / ``vrf-target`` /
-      ``description`` statements (GAP 6).  Wave 10β re-flip: the
-      original "Cisco parse-and-ignore in v1" rationale is stale —
-      both the user_contrib_cat9300 capture (Mgmt-vrf) and the
-      cisco_iosxe_cli kitchen_sink (Mgmt-vrf + CUSTOMER-A with
-      route-distinguisher 65000:1 / 65000:100 + multi-RT lists)
-      round-trip cleanly across every populated sub-field.  The
-      ``cisco_iosxe_cli`` capability matrix still lists
-      ``/routing-instances/instance`` under unsupported (an
-      independent stale claim worth a follow-up codec audit), but
-      the Phase-1 mechanical drift JSON proves both ends now
-      preserve the canonical record.
+    disposition: lossy
+    reason: >
+      Every VRF the source defines comes through, with the route
+      distinguisher, the route targets and the L3 VNI it states. A VRF in no
+      VPN is a Junos `virtual-router`, though, not a `vrf`, so its record
+      differs on the way back (see routing_instances[].instance_type). A VRF
+      an interface is in and the config defines nowhere
+      (ntc_carrier_interfaces) is an instance in the output too, where Junos
+      names a VRF's interfaces: read back, that is one record more than the
+      source states.
     references: [cisco-vrf-cli, cisco-vrf-lite-cg, junos-instance-type]
+
+  routing_instances[].instance_type:
+    disposition: lossy
+    reason: >
+      Junos has two types for a VRF.  One of IOS-XE with no route
+      distinguisher, no route target and no VNI of its own is written
+      `instance-type virtual-router`, which needs none of them; any
+      other is written `vrf`, for which Juniper requires a
+      distinguisher and a target.  Read back, the first has a type
+      the source's did not.  Up to 0.8.1 every one was written `vrf`.
 
   routing_instances[].name:
     disposition: good
-    note: "Same as routing_instances — Wave 10β re-flip; round-trips cleanly."
-
-  routing_instances[].instance_type:
-    disposition: good
-    note: "Same as routing_instances — Wave 10β re-flip; round-trips cleanly."
+    note: "Comes through as the source states it."
 
   routing_instances[].route_distinguisher:
     disposition: good
-    note: "Same as routing_instances — Wave 10β re-flip; round-trips cleanly."
+    note: "Comes through as the source states it."
 
   routing_instances[].rt_imports:
     disposition: good
-    note: "Same as routing_instances — Wave 10β re-flip; round-trips cleanly."
+    note: "Comes through as the source states it."
 
   routing_instances[].rt_exports:
     disposition: good
-    note: "Same as routing_instances — Wave 10β re-flip; round-trips cleanly."
+    note: "Comes through as the source states it."
 
   routing_instances[].description:
     disposition: good
-    note: "Same as routing_instances — Wave 10β re-flip; round-trips cleanly."
+    note: "Comes through as the source states it."
 
   routing_instances[].l3_vni:
     disposition: good

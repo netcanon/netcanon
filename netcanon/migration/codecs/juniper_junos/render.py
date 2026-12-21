@@ -105,7 +105,12 @@ from ..._usm_keys import (
     user_usm_kind,
 )
 from ..._vrrp_keys import stored_by_junos, typed_key, why_not_written
-from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalStaticRoute
+from ...canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalRoutingInstance,
+    CanonicalStaticRoute,
+)
 from ...canonical.port_names import UNIT_MAX_DIGITS, split_unit
 from ...canonical.transforms import (
     TRUNK_ALLOWED_SPECIFICITY_BOUND,
@@ -131,6 +136,7 @@ from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
+    is_in_the_management_instance,
     logical_unit,
     media_mtu_counts_a_header,
     media_mtu_counts_a_tag,
@@ -491,8 +497,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # under [edit interfaces]").  Without that VRF binding (and
     # without any sub-units), an empty stub is pure noise in the
     # rendered config.  Issue #9 in user_smoke_findings.md.
+    # A management port of another platform's VRF is bound to no
+    # instance here (:func:`_bound_to_an_instance`).
+    as_the_source = same_platform(tree.source_vendor, "juniper_junos")
     iface_is_vrf_bound: dict[str, bool] = {
-        i.name: bool(i.vrf) for i in tree.interfaces
+        i.name: _bound_to_an_instance(i, as_the_source) for i in tree.interfaces
     }
     # Names that show up as the parent of an ``<name>.<unit>`` sub-
     # interface — e.g. ``irb`` is the parent of ``irb.100``.
@@ -969,15 +978,31 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # Build a map from vrf_name to interfaces that belong there
     # so we can emit ``set routing-instances <name> interface
     # <iface>`` lines.  Empty ``iface.vrf`` = global VRF, skip.
+    # A VRF that is used and declared by no record is an instance
+    # too (:func:`_instances`), and one of another platform with no
+    # MPLS or EVPN statement a ``virtual-router``
+    # (:func:`_instance_type`).
     ifaces_by_vrf: dict[str, list[str]] = {}
     for iface in tree.interfaces:
-        if iface.vrf:
+        if _bound_to_an_instance(iface, as_the_source):
             ifaces_by_vrf.setdefault(iface.vrf, []).append(iface.name)
-    for ri in tree.routing_instances:
+        elif iface.vrf:
+            out.append("# review: " + review(
+                f"interface {iface.name} is in VRF {iface.vrf} on the source, "
+                "and Junos takes its management port in no routing instance but "
+                "its own, mgmt_junos: the port is in the default instance here, "
+                "and `set system management-instance` moves it to that one, "
+                "where the routes of the VRF then have to be stated",
+                f"interface {iface.name}",
+            ))
+    for ri in _instances(tree, as_the_source):
+        instance_type = _instance_type(ri, as_the_source)
         out.append(
             f"set routing-instances {_quote_if_needed(ri.name)} "
-            f"instance-type {ri.instance_type}"
+            f"instance-type {instance_type}"
         )
+        if instance_type == "vrf" and not as_the_source:
+            out.extend(_what_a_vrf_lacks(ri))
         if ri.description:
             out.append(
                 f"set routing-instances {_quote_if_needed(ri.name)} "
@@ -1361,6 +1386,102 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _bound_to_an_instance(iface: CanonicalInterface, as_the_source: bool) -> bool:
+    """Whether *iface* is written as an interface of its VRF's
+    instance: one in no VRF is not, nor a management port of another
+    platform's VRF (:func:`.port_names.is_in_the_management_instance`).
+    """
+    return bool(iface.vrf) and (
+        as_the_source or not is_in_the_management_instance(iface.name)
+    )
+
+
+def _instances(
+    tree: CanonicalIntent, as_the_source: bool,
+) -> list[CanonicalRoutingInstance]:
+    """The routing instances to write: the ones *tree* declares, then
+    one for each VRF that is only used.
+
+    An interface names its VRF on every other platform (``vrf
+    forwarding <name>``); on Junos the instance names the interface.
+    A VRF no record declares -- a part of a config has the interface
+    and not the definition -- would have no line of its own, and the
+    interface would be in the global table with its addresses.  Up
+    to 0.8.1 it was, and nothing said so.
+
+    A static route's VRF is counted as an interface's is, but for a
+    config of Junos: there the route's line names the instance
+    already, and what the config does not say of it is not said.
+    """
+    declared = {ri.name for ri in tree.routing_instances}
+    used = dict.fromkeys(
+        iface.vrf for iface in tree.interfaces
+        if _bound_to_an_instance(iface, as_the_source)
+    )
+    if not as_the_source:
+        used.update(dict.fromkeys(r.vrf for r in tree.static_routes if r.vrf))
+    return [
+        *tree.routing_instances,
+        *(
+            CanonicalRoutingInstance(name=name)
+            for name in used if name not in declared
+        ),
+    ]
+
+
+def _instance_type(ri: CanonicalRoutingInstance, as_the_source: bool) -> str:
+    """The ``instance-type`` of *ri*.
+
+    A VRF of another platform is the tree's ``vrf`` whether or not it
+    takes part in an MPLS or EVPN VPN.  On Junos the two are two
+    types.  Of ``vrf`` Juniper says "You must configure the
+    interface, route-distinguisher, vrf-import, and vrf-export
+    statements for this type of routing instance", and of
+    ``virtual-router``, "You do not need to configure the
+    route-distinguisher, vrf-import, and vrf-export statements"
+    (instance-type statement).  So a VRF with no route
+    distinguisher, no route target and no VNI of its own is a
+    ``virtual-router``.  Up to 0.8.1 it was written ``vrf``, which
+    the page says a device does not take without them.
+
+    A config of Junos (*as_the_source*) keeps the type it states.
+    """
+    if as_the_source or ri.instance_type != "vrf":
+        return ri.instance_type
+    in_a_vpn = (
+        ri.route_distinguisher or ri.rt_imports or ri.rt_exports
+        or ri.l3_vni is not None
+    )
+    return "vrf" if in_a_vpn else "virtual-router"
+
+
+def _what_a_vrf_lacks(ri: CanonicalRoutingInstance) -> list[str]:
+    """A review line for each statement an ``instance-type vrf`` has
+    to have (:func:`_instance_type`) and *ri* has no value for.
+
+    ``vrf-target`` stands for the two policies: with it alone Junos
+    makes them itself (Juniper, vrf-target statement).  A
+    distinguisher or a target the source derives itself is a value
+    here, and has its own line where Junos cannot derive it.
+    """
+    where = f"routing-instances {ri.name}"
+    lines: list[str] = []
+    if not ri.route_distinguisher:
+        lines.append("# review: " + review(
+            f"routing instance {ri.name} is of type vrf, for which Junos "
+            "requires a route-distinguisher, and the source states none: "
+            "set one", where,
+        ))
+    if not (ri.rt_imports or ri.rt_exports):
+        lines.append("# review: " + review(
+            f"routing instance {ri.name} is of type vrf, for which Junos "
+            "requires a vrf-target or vrf-import and vrf-export "
+            "policies, and the source states no route target: set one",
+            where,
+        ))
+    return lines
 
 
 def _static_route_lines(routes: list[CanonicalStaticRoute]) -> list[str]:

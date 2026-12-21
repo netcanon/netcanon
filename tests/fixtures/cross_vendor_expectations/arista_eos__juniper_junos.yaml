@@ -345,8 +345,13 @@ per_field_expectation:
   # ── Tier 2 (ship-before-wire) — VRF / routing-instance ──
 
   routing_instances:
-    disposition: good
-    note: "Arista 'vrf instance X' + 'ip routing vrf X' maps to Junos 'set routing-instances X instance-type vrf'."
+    disposition: lossy
+    reason: >
+      EOS `vrf instance X` and `ip routing vrf X` are `set routing-instances
+      X`. Every VRF the source defines comes through, with the route
+      distinguisher, the route targets and the L3 VNI it states. A VRF in no
+      VPN is a Junos `virtual-router`, though, not a `vrf`, so its record
+      differs on the way back (see routing_instances[].instance_type).
     references: [arista-evpn-cg, junos-evpn-irb-example]
 
   routing_instances[].name:
@@ -354,7 +359,14 @@ per_field_expectation:
 
   routing_instances[].instance_type:
     disposition: lossy
-    reason: "Arista has no per-VRF instance-type discriminator (always 'vrf'); Junos models 'vrf', 'virtual-router', 'mac-vrf', 'l2vpn'. Arista source -> Junos always renders as instance-type=vrf. Junos source with non-vrf instance-type drops the discriminator on Arista render."
+    reason: >
+      Junos has two types for a VRF.  One of EOS with no route
+      distinguisher, no route target and no VNI of its own is written
+      `instance-type virtual-router`, which needs none of them; any
+      other is written `vrf`, for which Juniper requires a
+      distinguisher and a target.  Read back, the first has a type
+      the source's did not.  Up to 0.8.1 every one was written `vrf`.
+      A MAC-VRF (`router bgp / vlan N`) keeps `mac-vrf`.
 
   routing_instances[].route_distinguisher:
     disposition: good

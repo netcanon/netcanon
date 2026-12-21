@@ -276,10 +276,27 @@ per_field_expectation:
     references: [os10-junos-surface]
 
   routing_instances:
-    disposition: good
-    note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
-      this surface.
+    disposition: lossy
+    reason: >
+      Every VRF the source defines comes through, with the route
+      distinguisher, the route targets and the L3 VNI it states. A VRF in no
+      VPN is a Junos `virtual-router`, though, not a `vrf`, so its record
+      differs on the way back (see routing_instances[].instance_type). A VRF
+      an interface is in and the config defines nowhere (azlocal_tor1,
+      azlocal_tor2) is an instance in the output too, where Junos names a
+      VRF's interfaces: read back, that is one record more than the source
+      states.
+    references: [os10-junos-surface]
+
+  routing_instances[].instance_type:
+    disposition: lossy
+    reason: >
+      Junos has two types for a VRF.  One of OS10 with no route
+      distinguisher, no route target and no VNI of its own is written
+      `instance-type virtual-router`, which needs none of them; any
+      other is written `vrf`, for which Juniper requires a
+      distinguisher and a target.  Read back, the first has a type
+      the source's did not.  Up to 0.8.1 every one was written `vrf`.
     references: [os10-junos-surface]
 
   routing_instances[].description:

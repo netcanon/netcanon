@@ -579,16 +579,18 @@ per_field_expectation:
     disposition: good
     note: >
       NX-OS `vrf context <X>` maps to `set routing-instances <X> instance-type
-      vrf`; preserved on all 12 cells that populate it.
+      ...`; preserved on all 12 cells that populate it.
     references: [nxos-junos-surface]
 
   "routing_instances[].instance_type":
-    disposition: good
-    note: >
-      Preserved on all 12 populated cells.  The NX-OS matrix declares
-      `/routing-instances/instance/instance-type` lossy on its own side, but
-      measured against this target it round-trips -- Junos models the
-      discriminator natively.
+    disposition: lossy
+    reason: >
+      Junos has two types for a VRF.  One of NX-OS with no route
+      distinguisher, no route target and no VNI of its own is written
+      `instance-type virtual-router`, which needs none of them; any
+      other is written `vrf`, for which Juniper requires a
+      distinguisher and a target.  Read back, the first has a type
+      the source's did not.  Up to 0.8.1 every one was written `vrf`.
     references: [nxos-junos-surface]
 
   "routing_instances[].route_distinguisher":

@@ -703,16 +703,24 @@ per_field_expectation:
     disposition: good
     note: >
       The VRF identity survives.  One cell (`kitchen_sink.conf`) populates a
-      routing instance and the record round-trips WHOLE — name `BLUE`,
-      instance-type `vrf`, record count 1 -> 1, and every field on the record
-      compares equal, not just the name.  vyos declares
+      routing instance and the record arrives — name `BLUE`, record count
+      1 -> 1, and every field but its type (next entry).  vyos declares
       `/routing-instances/instance/name` supported and juniper_junos declares
       `/routing-instances/instance` supported.
-      Notable because vyos declares `/routing-instances/instance/instance-type`
-      and `/routing-instances/instance/table` LOSSY on its own side; the
-      corpus's only instance is a plain `vrf`, so those discriminators are
-      untested here.  One cell is thin coverage and this file does not claim
-      more.
+      vyos declares `/routing-instances/instance/table` LOSSY on its own
+      side, which is untested here.  One cell is thin coverage and this file
+      does not claim more.
+    references: [vyos-junos-surface]
+
+  "routing_instances[].instance_type":
+    disposition: lossy
+    reason: >
+      Junos has two types for a VRF.  One of VyOS with no route
+      distinguisher, no route target and no VNI of its own is written
+      `instance-type virtual-router`, which needs none of them; any
+      other is written `vrf`, for which Juniper requires a
+      distinguisher and a target.  Read back, the first has a type
+      the source's did not.  Up to 0.8.1 every one was written `vrf`.
     references: [vyos-junos-surface]
 
   "routing_instances[].description":

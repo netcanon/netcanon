@@ -1350,6 +1350,28 @@ timestamp if your timezone matters for an audit.
   platform derives, is read back; it was read as nothing.  The rows
   change no output.  Not reached: a statement under one the reader does
   take, such as `routing-options rib <table> multipath` in an instance.
+- **An interface of a VRF the config does not define is in that VRF
+  on Junos, and a VRF outside any VPN is a `virtual-router`.**
+  Other platforms name the VRF on the interface; on Junos the
+  instance names the interface, and an instance was written only for
+  a VRF the source defines.  So the interfaces of a VRF that is only
+  used -- part of a config, `vrf forwarding X` with no `vrf
+  definition X` -- were in no instance, their addresses in the
+  global table, in jobs that said `completed` with nothing to say of
+  it.  Such a VRF is an instance of the output now, and so is one
+  only a static route is in.  And every VRF was written
+  `instance-type vrf`, for which Juniper requires a route
+  distinguisher and import and export policies, whether or not the
+  source has them: one with no distinguisher, no route target and no
+  VNI of its own is written `instance-type virtual-router` now, which
+  needs none of them, and one that lacks some is written `vrf` under
+  a `# review:` line that says which, and the job is `partial`.  A
+  config of Junos keeps the type it states.  And a management port
+  in a VRF (`mgmt0` in `management`) was written as an interface of
+  that instance, where Junos takes `em0` and `fxp0` in none but its
+  own, `mgmt_junos`: it is in the default instance now, under a
+  `# review:` line.  ⚠️ Translate again a config onto Junos that has
+  a VRF.
 - **A jumbo size AOS-CX or EOS does not take is written as the largest
   it takes, and said.**  HPE gives AOS-CX 9198 bytes at most, for `mtu`
   and for `ip mtu`; Arista gives EOS 9214.  The usual jumbo size of

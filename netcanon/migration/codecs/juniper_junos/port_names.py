@@ -155,6 +155,25 @@ def media_mtu_counts_a_tag(device: str) -> bool:
     return classify_port_name(device).kind in ("physical", "lag")
 
 
+#: The management ports Junos has a routing instance for.
+_MANAGEMENT_INSTANCE_RE = re.compile(r"(?:fxp|em)0(?:\.0)?", re.IGNORECASE)
+
+
+def is_in_the_management_instance(name: str) -> bool:
+    """Whether the port *name* is one Junos puts in a routing instance
+    itself, and an operator in none.
+
+    ``set system management-instance`` moves the management port into
+    ``mgmt_junos``, a name Junos keeps for it, and "supports only the em0
+    and fxp0 interfaces" (Juniper, *Management Interface in a Dedicated
+    Instance*).  In an instance of another name the port is refused:
+    "Interface fxp0.0 not supported under routing-instances" (a commit
+    message as users of Juniper's forum give it).  Not ``me0``, which no
+    page was found to speak of.
+    """
+    return _MANAGEMENT_INSTANCE_RE.fullmatch(name) is not None
+
+
 def logical_unit(name: str) -> str:
     """The logical interface a statement that takes one names for the
     interface *name*: *name* itself where it is already a unit

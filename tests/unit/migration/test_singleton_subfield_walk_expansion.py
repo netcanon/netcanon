@@ -53,14 +53,16 @@ _EXPECTED: dict[str, dict[str, str]] = {
     _SR + "gateway": dict.fromkeys(
         ("cisco_iosxe",), "unsupported",
     ),
-    # instance-type: only Arista (mac-vrf/vrf branch) and Junos (explicit
-    # `instance-type`) round-trip the discriminator.  The CLI VRF renderers
-    # emit a plain `vrf <name>` (lossy); the codecs with no VRF model at all
-    # are unsupported.
+    # instance-type: only Arista (mac-vrf/vrf branch) round-trips every
+    # value.  Junos writes an explicit `instance-type`, and a `vrf` with no
+    # route distinguisher, no route target and no VNI of its own is written
+    # `virtual-router` there, since a Junos `vrf` cannot do without them
+    # (lossy).  The CLI VRF renderers emit a plain `vrf <name>` (lossy); the
+    # codecs with no VRF model at all are unsupported.
     _RI + "instance-type": (
         dict.fromkeys(
             ("aruba_aoscx", "cisco_iosxe_cli", "cisco_iosxr", "cisco_nxos",
-             "dell_os10", "vyos"),
+             "dell_os10", "juniper_junos", "vyos"),
             "lossy",
         )
         | dict.fromkeys(

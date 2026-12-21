@@ -533,14 +533,25 @@ per_field_expectation:
       instance-type nuance, not the name.
     references: [iosxr-junos-surface]
 
+  "routing_instances[].instance_type":
+    disposition: lossy
+    reason: >
+      Junos has two types for a VRF.  One of IOS XR with no route
+      distinguisher, no route target and no VNI of its own is written
+      `instance-type virtual-router`, which needs none of them; any
+      other is written `vrf`, for which Juniper requires a
+      distinguisher and a target.  Read back, the first has a type
+      the source's did not.  Up to 0.8.1 every one was written `vrf`.
+    references: [iosxr-junos-surface]
+
   "routing_instances[].description":
     disposition: good
     note: >
       Preserved on the single cell that sets a VRF description — both
       descriptions on that cell survive verbatim.  One cell is thin evidence
       and is stated as such rather than generalised; juniper_junos declares
-      `/routing-instances/instance` supported with no lossy child for
-      description.
+      `/routing-instances/instance` supported, and its description with
+      it.
     references: [iosxr-junos-surface]
 
   # -- Passthrough / vendor-specific ------------------------------------------

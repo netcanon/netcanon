@@ -514,7 +514,9 @@ Canonical mapping:
   written `class operator` from level 5: look at the accounts of a
   config translated onto Junos before.  `class operator` is given to a
   user of the RouterOS group `write` alone, which holds those rights.
-- **`/routing-instances/instance/instance-type`** — onto IOS-XE a
+- **`/routing-instances/instance/instance-type`** — onto Junos a VRF
+  of another platform is `virtual-router` or `vrf` by what it states
+  ("A VRF is a `virtual-router` ..." below).  Onto IOS-XE a
   routing instance is written as a `vrf definition` whatever its
   type (`virtual-router`, `mac-vrf`), and the type is not carried.
   Its static routes keep their VRF (`ip route vrf <name> ...`).
@@ -1010,6 +1012,29 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   (`encapsulation dot1Q 54` and the unit's address on the main
   interface), its description took the device's place, and a
   routing instance bound the port; translate such a config again.
+- **A VRF is a `virtual-router` unless it is in an MPLS or EVPN
+  VPN.**  Other platforms have one kind of VRF; Junos has two.
+  Juniper's `instance-type` page says of `vrf` that you must
+  configure its `route-distinguisher` and its import and export
+  policies (`vrf-target` makes them), and of `virtual-router` that
+  you need none of them.  So a VRF of another platform with no
+  route distinguisher, no route target and no VNI of its own is
+  written `instance-type virtual-router`; any other is written
+  `vrf`, and where the source states no distinguisher, or no route
+  target, a `# review:` line says which is missing and the job is
+  `partial`.  A config of Junos keeps the type it states.  A VRF an
+  interface or a static route is in and the config does not define
+  (part of a config) is written as an instance too.
+  ⚠️ A management port (`em0`, `fxp0`) in a VRF of another platform
+  is written in the default instance, under a `# review:` line:
+  Junos moves it to an instance of its own, `mgmt_junos`, by `set
+  system management-instance`, and takes it in no other.  Move the
+  static routes of that VRF to `mgmt_junos` too.
+  ⚠️ Up to 0.8.1 every VRF was written `instance-type vrf`, and an
+  interface of a VRF the config does not define had no line in any
+  instance: its addresses were in the global table, in jobs that
+  said `completed` with nothing to say of it.  Translate such a
+  config again.
 - **Loopbacks.**  Junos has one loopback interface, `lo0`: unit 0 is
   the loopback of the global routing table, and each routing
   instance takes a unit of its own.  A unit of `lo0` is the loopback

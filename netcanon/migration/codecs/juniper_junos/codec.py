@@ -98,6 +98,16 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/tunnel-type",),
     ),
     (
+        "Junos has two types for what another platform calls a VRF: `vrf`, "
+        "for which Juniper requires a route-distinguisher and import and "
+        "export policies, and `virtual-router`, which needs none of them.  A "
+        "VRF of another platform with no route distinguisher, no route "
+        "target and no VNI of its own is written `virtual-router`; any other "
+        "keeps its type, under a `# review:` line where it lacks a "
+        "distinguisher or a target.",
+        ("/routing-instances/instance/instance-type",),
+    ),
+    (
         "Junos states a gateway's MAC on its IRB unit and has none for the "
         "switch: the MAC a source sets once (`fabric forwarding "
         "anycast-gateway-mac` on NX-OS, `ip virtual-router mac-address` on "
@@ -290,6 +300,8 @@ class JunosCodec(CodecBase):
             "/vxlan-vnis/source-address",
             "/vxlan-vnis/udp-port",              # GAP-EVPN-2
             "/routing-instances/instance",       # GAP 6
+            # /routing-instances/instance/instance-type: written otherwise in
+            # some cases, see _DROPPED.
             "/dhcp-servers/pool",                # Cluster E.1-B
             # Every run of a pool is a range of its own (``r1`` the
             # largest, then ``r2`` and on), read back by its name.

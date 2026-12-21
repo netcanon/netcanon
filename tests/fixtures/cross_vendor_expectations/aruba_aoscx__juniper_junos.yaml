@@ -360,8 +360,19 @@ per_field_expectation:
       VRF names preserved on all 3 cells that populate them — `CSM` /
       `keepalive` on the CANU spine, `test` / `keepalive` on the netutils
       capture, `RED` / `BLUE` in the kitchen sink.  juniper_junos declares
-      `/routing-instances/instance` supported with no lossy or unsupported
-      children.
+      `/routing-instances/instance` supported; of its children only the
+      type is lossy (next entry).
+    references: [aoscx-junos-surface]
+
+  "routing_instances[].instance_type":
+    disposition: lossy
+    reason: >
+      Junos has two types for a VRF.  One of AOS-CX with no route
+      distinguisher, no route target and no VNI of its own is written
+      `instance-type virtual-router`, which needs none of them; any
+      other is written `vrf`, for which Juniper requires a
+      distinguisher and a target.  Read back, the first has a type
+      the source's did not.  Up to 0.8.1 every one was written `vrf`.
     references: [aoscx-junos-surface]
 
   "routing_instances[].description":
