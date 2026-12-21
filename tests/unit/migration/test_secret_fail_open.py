@@ -151,8 +151,9 @@ def test_recognised_crypt_forms_stay_migratable_where_the_target_can_take_them(
 def test_unconsumable_secret_is_refused(hashed, target) -> None:
     """A target that cannot consume the form must refuse it.
 
-    Refusal is what makes the codec emit a review comment telling the operator
-    to reset the password, instead of silently writing a broken or cleartext
+    Refusal is what makes the codec emit a review comment in place of the
+    account, telling the operator to add it on the device and set its
+    password there, instead of silently writing a broken or cleartext
     credential.
     """
     assert not is_migratable(hashed, target)

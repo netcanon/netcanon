@@ -207,7 +207,14 @@ def test_format_review_comment_hash_syntax() -> None:
     assert line.startswith('# user "netadmin" -- review:')
     assert '"netadmin"' in line
     assert "9 hash" in line
-    assert "reset" in line
+    # The comment stands in place of the account, which the target
+    # does not have: it says so, and does not send the operator to
+    # reset a password there.
+    assert line.endswith(
+        "the account is left out: add it on the device and set its "
+        "password there"
+    )
+    assert "reset" not in line
 
 
 def test_format_review_comment_semicolon_syntax() -> None:

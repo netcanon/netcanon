@@ -440,11 +440,17 @@ def format_review_comment(
     The body names the account in no target's own syntax::
 
         user "<name>" -- review: <alg> hash from source vendor cannot
-        be re-used on <target_label>; reset this user password manually
+        be re-used on <target_label>; the account is left out: add it
+        on the device and set its password there
 
     (It began with AOS-S's ``password manager user-name`` on every
     target, whatever the account's role.  AOS-S writes its own lines:
     :mod:`netcanon.migration.codecs.aruba_aoss.accounts`.)
+
+    It ended "reset this user password manually", which said the
+    account was on the target.  It is not: the comment stands IN
+    PLACE of the account, so the line says what the job's warning
+    says (:func:`unmigratable_hash_warnings`).
 
     ``comment_syntax`` selects the comment delimiter:
 
@@ -495,7 +501,8 @@ def format_review_comment(
     body = (
         f'user "{user_name}" {separator} review: '
         f"{algorithm} hash from source vendor cannot be re-used on "
-        f"{target_label}; reset this user password manually"
+        f"{target_label}; the account is left out: add it on the "
+        f"device and set its password there"
     )
     return comment(body, comment_syntax)
 

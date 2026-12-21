@@ -1936,7 +1936,8 @@ in rendered output find every such site.
   vendor-correct comment of the form:
 
       user "X" -- review: <alg> hash from source vendor cannot be
-      re-used on <target>; reset this user password manually
+      re-used on <target>; the account is left out: add it on the
+      device and set its password there
 
   (AOS-S writes its own lines, which name its own command.)
 

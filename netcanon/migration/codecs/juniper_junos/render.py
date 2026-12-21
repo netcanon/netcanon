@@ -229,8 +229,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # ``continue``-on-unmigratable pattern (cisco_iosxe_cli/
         # render.py line ~117): emit the review comment naming the
         # user and skip the rest of the user-emit body.  Operator
-        # gets an explicit "reset this password manually" signal
-        # without a security regression in the deployed config.
+        # gets an explicit "add it on the device and set its
+        # password there" signal without a security regression in
+        # the deployed config.
         # Finding #16 in user_smoke_findings.md.
         # Cross-vendor canonical sources tag md5crypt payloads in
         # several shapes (``md5crypt:$1$..``, ``5 $1$..``); the shared

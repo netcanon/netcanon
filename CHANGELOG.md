@@ -659,6 +659,22 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The comment line written in place of an account says the
+  account is left out.**  When a local user's password is a hash
+  the target cannot re-use, each target that writes local users,
+  AOS-S aside, writes one comment line where the account would
+  be, and the account itself is not written.  The line ended
+  "reset this user password
+  manually", which tells the operator to change a password on an
+  account the target does not have.  It now ends "the account is
+  left out: add it on the device and set its password there", the
+  words the line already used for a password held as typed and the
+  job's warning uses for both.  Only the comment's text changes: no
+  account is written or left out that was not before.  The shared
+  text is in `netcanon/migration/_user_secrets.py`; the RouterOS
+  test that pins it, `docs/CAPABILITIES.md` and six
+  vendor-reference pages that quote it are updated.
+
 - **The landing page's second hero tab is Aruba AOS-S onto Arista EOS,
   in place of FortiGate onto MikroTik.**  The scope rule says a
   firewall-primary codec is not a hero pane of the landing page; the

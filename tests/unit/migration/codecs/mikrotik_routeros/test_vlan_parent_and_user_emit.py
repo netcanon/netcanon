@@ -462,8 +462,9 @@ def test_mikrotik_unmigratable_hash_emits_review_comment():
 
     expected_comment = (
         '# user "root" -- review: bcrypt hash '
-        "from source vendor cannot be re-used on RouterOS; reset "
-        "this user password manually"
+        "from source vendor cannot be re-used on RouterOS; the "
+        "account is left out: add it on the device and set its "
+        "password there"
     )
     assert expected_comment in out, (
         f"expected review comment not found in render output:\n{out}"

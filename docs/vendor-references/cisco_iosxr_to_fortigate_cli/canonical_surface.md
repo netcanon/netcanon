@@ -236,7 +236,7 @@ across 14 user records:
   dropped. The renderer is explicit about it rather than silent — it emits a
   review comment in place of the password line, of the form
   `# user "<name>" -- review: <type> hash from source
-  vendor cannot be re-used on FortiOS; reset this user password manually` — and
+  vendor cannot be re-used on FortiOS; the account is left out: add it on the device and set its password there` — and
   the re-parse yields an empty `hashed_password`.
 - **3 of 14 keep their bytes but not their meaning.** IOS-XR **type-10** (crypt
   `$6$`, SHA-512) secrets are re-emitted behind a FortiOS `set password ENC`

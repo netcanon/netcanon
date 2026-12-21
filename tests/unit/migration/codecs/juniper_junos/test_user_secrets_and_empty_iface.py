@@ -103,8 +103,8 @@ def test_junos_unmigratable_hash_drops_user_declaration_entirely() -> None:
     line — that creates a passwordless account at Junos commit
     time, strictly worse than the source state.  Mirror Cisco
     IOS-XE's full-drop pattern: only the ``# user ".." -- review:``
-    comment line remains, signalling the operator to
-    reset the password manually.
+    comment line remains, telling the operator to add the
+    account on the device and set its password there.
     """
     intent = CanonicalIntent(
         hostname="opnsense-source",
