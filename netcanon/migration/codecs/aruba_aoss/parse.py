@@ -60,8 +60,8 @@ that only a VLAN's list or a ``trunk`` line names has a record like
 one with a stanza), LAG
 trunk membership, static routes / default-gateway, and **VRRP
 groups** (``vrrp vrid N`` sub-block inside ``vlan N`` stanza
-with virtual-ip-address / priority / preempt / enable /
-authentication mode plaintext-password).  VRRP groups attach to
+with owner / backup / virtual-ip-address / priority / preempt-mode /
+advertise-interval / enable).  VRRP groups attach to
 the synthesised ``VlanN`` :class:`CanonicalInterface` via the
 existing SVI-absorption path; an SVI is defensively synthesised
 when a VLAN has VRRP but no IP.
@@ -611,11 +611,19 @@ _IFACE_NAME_RE = re.compile(r"^name\s+(\S.*)", re.IGNORECASE)
 #         owner | backup
 #         virtual-ip-address 10.0.100.254
 #         priority 110
-#         preempt
+#         advertise-interval 3
+#         no preempt-mode
 #         enable
-#         authentication mode plaintext-password "X"
 #         exit
 #      exit
+#
+# The forms are those of HPE's AOS-S 16.11 Multicast and Routing Guide.
+# ``preempt-mode`` is on by default, so a group with no such line
+# preempts.  The guide has no VRRP authentication: ``show vrrp`` counts
+# as mismatched a packet whose "authentication type [is] not equal to 0
+# (zero, which is no authentication)".  Up to 0.8.1 the codec wrote and
+# read ``preempt``, took its absence for off, and wrote and read an
+# ``authentication mode plaintext-password`` line.
 #
 # Aruba AOS-S only mounts VRRP inside ``vlan N`` blocks (the VLAN
 # IS the SVI on this platform).  The canonical model attaches the
@@ -640,19 +648,12 @@ _VRRP_VIRTUAL_IP_RE = re.compile(
 _VRRP_PRIORITY_RE = re.compile(
     r"^priority\s+(\d+)\s*$", re.IGNORECASE,
 )
-# AOS-S grammar for plaintext VRRP authentication:
-#   authentication mode plaintext-password "X"
-# Captured verbatim; stored as ``"plain:X"`` per the
-# :class:`CanonicalVRRPGroup.authentication` opaque-token convention.
-# ``(\S.*)`` NOT ``"?([^"\n]+?)"?\s*$``: the lazy body + trailing ``\s*$``
-# backtrack O(n^2) on a space-padded line (the #337 ReDoS shape).  The value
-# is now captured verbatim (incl. any surrounding quotes) and the consumer
-# ``.strip().strip('"')``s it — behaviour-identical to the old inline quote/
-# whitespace trimming, but linear.
-_VRRP_AUTH_PLAINTEXT_RE = re.compile(
-    r'^authentication\s+mode\s+plaintext-password\s+(\S.*)$',
-    re.IGNORECASE,
+_VRRP_INTERVAL_RE = re.compile(
+    r"^advertise-interval\s+(\d{1,2})\s*$", re.IGNORECASE,
 )
+#: ``[no] preempt-mode``, and ``[no] preempt``, which this codec wrote up
+#: to 0.8.1 and no switch prints.
+_VRRP_PREEMPT_RE = re.compile(r"^(no\s+)?preempt(?:-mode)?\s*$", re.IGNORECASE)
 
 #: The switch's VRRP context, ``router vrrp``, or one of its statements
 #: given from the top on one line (``router vrrp ipv4 enable``, the form
@@ -1631,24 +1632,20 @@ def _parse_vrrp_group_stanza(
     Returns the parsed :class:`CanonicalVRRPGroup` and the index of
     the first line AFTER the sub-block's ``exit``.
 
-    Body grammar (AOS-S 16.10 "Basic configuration process" CLI ref):
+    Body grammar (HPE's AOS-S 16.11 Multicast and Routing Guide):
 
       * ``owner``                   — VIP owner → ``priority = 255``
         (RFC 5798 address-owner priority; now representable)
       * ``backup``                  — explicit backup role (no field)
-      * ``virtual-ip-address X``    — append to ``virtual_ips``
-        (legacy ``X <mask>`` two-token form tolerated; mask dropped)
+      * ``virtual-ip-address X``    — append to ``virtual_ips``, one
+        line an address (legacy ``X <mask>`` two-token form tolerated;
+        mask dropped)
       * ``priority N``              — integer 1-254
-      * ``preempt``                 — presence = enabled
+      * ``advertise-interval N``    — seconds, 1-40 (default 1)
+      * ``[no] preempt-mode``       — "Enabled by default", so a group
+        with no such line preempts
       * ``enable``                  — group is active (implicit on
                                        canonical; tracked but no field)
-      * ``authentication mode plaintext-password "X"``
-                                    — opaque, stored as ``"plain:X"``
-
-    Default ``preempt`` on AOS-S is False — operators must explicitly
-    add ``preempt`` to opt in.  This DIFFERS from the canonical
-    default of True (which matches Cisco/Arista); we override to
-    False on entry and the parser flips it when ``preempt`` appears.
 
     Given *body*, what the stanza states that the tree does not hold
     is put there under *where* (``vlan <id> vrrp vrid <n>``): each
@@ -1657,9 +1654,7 @@ def _parse_vrrp_group_stanza(
     that states neither.  Up to 0.8.1 every such line was skipped
     with nothing said, and a disabled group was translated as running.
     """
-    # AOS-S vendor-default for preempt is False (unlike Cisco's True);
-    # the canonical default is True so we override here.
-    group = CanonicalVRRPGroup(group_id=gid, mode="vrrp", preempt=False)
+    group = CanonicalVRRPGroup(group_id=gid, mode="vrrp", preempt=True)
     state = ""
     i = start
     while i < len(lines):
@@ -1710,13 +1705,15 @@ def _parse_vrrp_group_stanza(
             i += 1
             continue
 
-        if stripped.lower() == "preempt":
-            group.preempt = True
+        preempt = _VRRP_PREEMPT_RE.match(stripped)
+        if preempt:
+            group.preempt = not preempt.group(1)
             i += 1
             continue
 
-        if stripped.lower() == "no preempt":
-            group.preempt = False
+        interval = _VRRP_INTERVAL_RE.match(stripped)
+        if interval and 1 <= int(interval.group(1)) <= 40:
+            group.advertisement_interval = int(interval.group(1))
             i += 1
             continue
 
@@ -1729,15 +1726,7 @@ def _parse_vrrp_group_stanza(
             i += 1
             continue
 
-        auth = _VRRP_AUTH_PLAINTEXT_RE.match(stripped)
-        if auth:
-            secret = auth.group(1).strip().strip('"')
-            group.authentication = f"plain:{secret}"
-            i += 1
-            continue
-
-        # Any other body line (an advertisement interval, a tracked
-        # port or VLAN, a preempt delay, another kind of authentication)
+        # Any other body line (a tracked port or VLAN, a preempt delay)
         # states something the tree does not hold: said, by its
         # command word, and not translated.
         if body is not None:

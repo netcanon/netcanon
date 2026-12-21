@@ -327,7 +327,7 @@ class ArubaAOSSCodec(CodecBase):
             "/snmp/trap-host/trap-only-community",
             "/snmp/v3-user",
             # Wave B (v0.2.0) — classic VRRP wire-up.  AOS-S nests
-            # ``ip vrrp vrid N`` inside ``vlan N`` stanzas; canonical
+            # ``vrrp vrid N`` inside ``vlan N`` stanzas; canonical
             # attaches the group to the synthesised Vlan<N>
             # CanonicalInterface (see _svi_absorption.py).  Anycast
             # / HSRP / CARP paths remain unsupported below — AOS-S
@@ -392,27 +392,19 @@ class ArubaAOSSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/advertisement-interval",
                 reason=(
-                    "AOS-S VRRP has no per-group advertisement-interval stanza; "
-                    "the group renders but the election timer is dropped (the "
-                    "target falls back to its 1s default)."
-                ),
-                severity="warn",
-            ),
-            LossyPath(
-                path="/interfaces/interface/vrrp-groups/group/authentication",
-                reason=(
-                    "AOS-S VRRP renders only the plaintext-password auth "
-                    "scheme; an md5 / carp-key source scheme surfaces a review "
-                    "comment rather than the secret."
+                    "AOS-S takes an `advertise-interval` of 1 through 40 "
+                    "seconds.  A longer one is not written, the group keeps "
+                    "the default of 1, and a `; review:` line says so."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
                 reason=(
-                    "The renderer writes the IPv4 virtual-ip-address of a "
-                    "vrid only: IPv6 virtual addresses are not written, and "
-                    "a `; review:` line in the VLAN says so."
+                    "The renderer writes the IPv4 addresses of a vrid only: "
+                    "IPv6 virtual addresses are not written, nor is a group "
+                    "that has no other, and a `; review:` line in the VLAN "
+                    "says so."
                 ),
                 severity="warn",
             ),
@@ -612,23 +604,6 @@ class ArubaAOSSCodec(CodecBase):
                 ),
                 severity="warn",
             ),
-            # Wave B (v0.2.0) — VRRP virtual_ips lossy.  AOS-S
-            # ``virtual-ip-address`` accepts ONE address per vrid;
-            # cross-vendor migration FROM Cisco IOS-XE or Junos
-            # sources with multi-IP groups drops secondary virtuals
-            # with a review comment.  See render.py inside the VRRP
-            # emission block for the per-group comment form.
-            LossyPath(
-                path="/interfaces/interface/vrrp-groups/group/virtual-ips",
-                reason=(
-                    "AOS-S 'virtual-ip-address' accepts only ONE "
-                    "address per vrid; cross-vendor migration from "
-                    "Cisco IOS-XE secondaries or Junos virtual-"
-                    "address lists drops the tail with a review "
-                    "comment."
-                ),
-                severity="warn",
-            ),
             LossyPath(
                 path="/interfaces/interface/dot1q-vlan",
                 reason=(
@@ -660,6 +635,15 @@ class ArubaAOSSCodec(CodecBase):
         unsupported=[
             *REMOTE_LOGIN_NOT_WRITTEN,
             *ALLOWED_FROM_NOT_WRITTEN,
+            UnsupportedPath(
+                path="/interfaces/interface/vrrp-groups/group/authentication",
+                reason=(
+                    "AOS-S has no VRRP authentication (`show vrrp` counts a "
+                    "packet that carries any as mismatched): the group is "
+                    "written without its key, under a `; review:` line that "
+                    "shows no value."
+                ),
+            ),
             UnsupportedPath(
                 path="/interfaces/interface/config/ipv6-mtu",
                 reason=(

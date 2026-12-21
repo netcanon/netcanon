@@ -177,7 +177,7 @@ class TestAVlanInterfaceIsItsVlan:
         )
         out = _job("dell_os10", text).rendered
         body = _stanzas(out)["vlan 31"]
-        assert body[body.index("vrrp vrid 7") + 1] == "virtual-ip-address 192.0.2.254"
+        assert body[body.index("vrrp vrid 7") + 2] == "virtual-ip-address 192.0.2.254"
         (vlan_31,) = _read_back(out).interfaces
         assert (vlan_31.name, [g.virtual_ips for g in vlan_31.vrrp_groups]) == (
             "Vlan31", [["192.0.2.254"]],

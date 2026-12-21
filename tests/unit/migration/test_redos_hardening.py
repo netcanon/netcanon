@@ -31,7 +31,6 @@ from netcanon.migration.codecs.arista_eos.parse import (
     _VRRP_DESCRIPTION_RE as _ARISTA_VRRP_DESCRIPTION_RE,
 )
 from netcanon.migration.codecs.aruba_aoscx.parse import _VLAN_TRUNK_ALLOWED_RE
-from netcanon.migration.codecs.aruba_aoss.parse import _VRRP_AUTH_PLAINTEXT_RE
 from netcanon.migration.codecs.cisco_iosxe_cli.parse import (
     _STATIC_ROUTE_RE,
 )
@@ -120,7 +119,8 @@ def test_static_route_still_captures_and_keeps_trailing_tokens():
 
 # --- #337-follow-up siblings: the same lazy ``(.+?)\s*$`` shape survived in
 #     five more parse.py patterns (fortigate config/edit headers, arista + iosxe
-#     inline VRRP descriptions, aoss plaintext-password) -- all now ``(\S.*)$``.
+#     inline VRRP descriptions, an aoss VRRP password that is read no more)
+#     -- all now ``(\S.*)$``.
 
 
 def test_config_edit_headers_still_capture():
@@ -133,18 +133,6 @@ def test_vrrp_description_still_captures():
     # arista has no leading indent (``^vrrp``); iosxe requires it (``^\s+vrrp``).
     assert _ARISTA_VRRP_DESCRIPTION_RE.match("vrrp 5 description core gw  ").group(2).strip() == "core gw"
     assert _IOSXE_VRRP_DESCRIPTION_RE.match(" vrrp 5 description core gw  ").group("text").strip() == "core gw"
-
-
-def test_vrrp_plaintext_auth_still_captures():
-    # aoss captures the value verbatim (incl. any surrounding quotes); the
-    # consumer ``.strip().strip('"')``s it -- quoted / bare / trailing-space
-    # all normalise to the same token.
-    for line, want in [
-        ('authentication mode plaintext-password "secret"', "secret"),
-        ("authentication mode plaintext-password secret", "secret"),
-        ("authentication mode plaintext-password secret   ", "secret"),
-    ]:
-        assert _VRRP_AUTH_PLAINTEXT_RE.match(line).group(1).strip().strip('"') == want
 
 
 def test_dell_os10_value_patterns_still_capture():
@@ -188,7 +176,6 @@ def test_dell_os10_value_patterns_still_capture():
         (_EDIT_HEADER_RE, "edit a" + " " * _REPS + "!"),
         (_ARISTA_VRRP_DESCRIPTION_RE, "vrrp 1 description a" + " " * _REPS + "!"),
         (_IOSXE_VRRP_DESCRIPTION_RE, " vrrp 1 description a" + " " * _REPS + "!"),
-        (_VRRP_AUTH_PLAINTEXT_RE, "authentication mode plaintext-password a" + " " * _REPS + "!"),
         # dell_os10 — same value-then-padding-then-non-space shape.  These
         # are hardened by construction; the entries pin that they stay so.
         (_OS10_DESC_RE, " description a" + " " * _REPS + "!"),
@@ -200,7 +187,7 @@ def test_dell_os10_value_patterns_still_capture():
     ],
     ids=["vlan-trunk", "nxos-desc", "iosxe-desc", "static-route",
          "arista-desc", "fg-config-header", "fg-edit-header", "arista-vrrp-desc",
-         "iosxe-vrrp-desc", "aoss-plaintext-auth",
+         "iosxe-vrrp-desc",
          "os10-desc", "os10-trunk-allowed", "os10-vrrp-vaddr", "os10-ipv6-cidr"],
 )
 def test_attack_string_is_linear_time(rx, attack):

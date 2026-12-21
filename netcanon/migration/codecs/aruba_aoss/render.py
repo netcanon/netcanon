@@ -13,15 +13,14 @@ on the wire so device round-trips diff cleanly: hostname, DNS, SNTP,
 SNMP, RADIUS, local users, LAG trunks,
 VLAN stanzas (with absorbed SVI L3, a ``dhcp-server`` line in a VLAN
 that serves a pool, + nested **VRRP groups** — a
-global ``router vrrp / ipv4 enable / exit`` then ``vrrp vrid N / virtual-ip-address
-X / owner|priority / preempt / enable / exit`` inside the VLAN stanza),
+global ``router vrrp / ipv4 enable / exit`` then ``vrrp vrid N / owner|backup /
+virtual-ip-address X / priority / enable / exit`` inside the VLAN stanza),
 physical interface stanzas (none for a port that would say ``enable``
 alone and that a VLAN's list or a ``trunk`` line of the output gives
 back when it is read: the device prints none either), static routes /
 default-gateway, then the DHCP server's pools and ``dhcp-server
 enable`` (:mod:`.dhcp_pools`).
-Multi-VIP cross-vendor sources drop secondaries with ``; review:``
-comments (AOS-S supports one virtual IP per VRID).  Non-``vrrp``
+Non-``vrrp``
 modes (HSRP / CARP) emit review comments and skip.
 
 By HPE's own sentences an AOS-S port is in the default VLAN (VID 1)
@@ -813,6 +812,35 @@ def vlan_interface_warnings(tree: Any) -> list[str]:
     return list(prepare_vlan_interfaces(tree).warnings)
 
 
+def _vrrp_group_left_out(group: Any) -> str | None:
+    """Why no ``vrrp vrid`` stanza is written for *group*, or ``None``.
+
+    AOS-S runs IETF VRRP alone, numbers a virtual router 1 through 255,
+    and runs one only once it has an address ("The VR can be enabled
+    only after configuring the first virtual IP address", HPE's AOS-S
+    16.11 Multicast and Routing Guide).
+    """
+    if group.mode != "vrrp":
+        return (
+            f"vrrp_groups[{group.group_id}].mode={group.mode!r} "
+            f"has no AOS-S equivalent"
+        )
+    if not 1 <= group.group_id <= 255:
+        return (
+            f"VRRP group {group.group_id} is not written: AOS-S takes a "
+            f"vrid of 1 through 255"
+        )
+    if not group.virtual_ips:
+        what = (
+            "the renderer writes the IPv4 addresses of a vrid only, and "
+            "the group has none" if group.virtual_ipv6s
+            else "the source states no virtual address for it, and AOS-S "
+            "runs a vrid only once it has one"
+        )
+        return f"VRRP group {group.group_id} is not written: {what}"
+    return None
+
+
 def render_intent(tree: Any) -> str:  # noqa: C901
     """Render a :class:`CanonicalIntent` to AOS-S ``show running-
     config`` text.
@@ -1127,7 +1155,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # carries a classic-VRRP group.  Up to 0.8.1 the line was
     # ``router vrrp`` alone, and no group written here ran.
     if any(
-        g.mode == "vrrp"
+        _vrrp_group_left_out(g) is None
         for iface in tree.interfaces
         for g in iface.vrrp_groups
     ):
@@ -1276,74 +1304,72 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # the synthesised Vlan<N> interface).
             absorbed_iface_names.add(vrrp_source.name)
         if vrrp_source is not None:
+            own = {
+                a.ip for a in (*vlan.ipv4_addresses, *vrrp_source.ipv4_addresses)
+            }
             for group in vrrp_source.vrrp_groups:
-                if group.mode != "vrrp":
-                    # AOS-S supports classic VRRP only — no anycast,
-                    # no HSRP, no CARP grammar exists on the platform.
-                    # Surface a review comment so the operator knows
-                    # to translate manually.
-                    lines.append("   ; review: " + review(
-                        f"vrrp_groups[{group.group_id}].mode={group.mode!r} "
-                        f"has no AOS-S equivalent",
-                        f"vlan {vlan.id}",
-                    ))
+                left = _vrrp_group_left_out(group)
+                if left is not None:
+                    lines.append("   ; review: " + review(left, f"vlan {vlan.id}"))
                     continue
                 lines.append(
                     f"   vrrp vrid {group.group_id}"
                 )
-                if group.virtual_ips:
-                    # AOS-S accepts only ONE virtual-ip-address per
-                    # vrid; cross-vendor input with multiple IPs (Cisco
-                    # IOS-XE secondaries, Junos virtual-address [ ... ])
-                    # drops the tail with a review comment.  See
-                    # ``LossyPath`` declaration in codec.py.
-                    lines.append(
-                        f"      virtual-ip-address {group.virtual_ips[0]}"
-                    )
-                    for extra in group.virtual_ips[1:]:
-                        lines.append("      ; review: " + review(
-                            f"AOS-S supports only one virtual-ip-address "
-                            f"per vrid; secondary {extra} dropped",
-                            f"vlan {vlan.id}, vrrp vrid {group.group_id}",
-                        ))
+                # The owner of a group is the router one of whose own
+                # addresses the group backs up: its priority is 255 and
+                # is not stated.  AOS-S has it said, ``owner``, where
+                # another platform works it out from the address; any
+                # other router of the group is a ``backup``, the role
+                # the guide has set first.  What an AOS-S config itself
+                # calls ``owner`` stays that.
+                priority = group.priority
+                owner = any(vip in own for vip in group.virtual_ips) or (
+                    priority == 255 and tree.source_vendor == "aruba_aoss"
+                )
+                lines.append("      owner" if owner else "      backup")
+                if priority == 255 and not owner:
+                    priority = 254
+                    lines.append("      ; review: " + review(
+                        "the source gives this router the priority of the "
+                        "group's owner, 255, and AOS-S gives that only to a "
+                        "router that has the group's address: 254 is written",
+                        f"vlan {vlan.id}, vrrp vrid {group.group_id}",
+                    ))
+                # A line an address: "Additional IP addresses can be
+                # configured without disabling the VR".
+                for vip in group.virtual_ips:
+                    lines.append(f"      virtual-ip-address {vip}")
                 if group.virtual_ipv6s:
                     lines.append("      ; review: " + review(
                         f"the IPv6 virtual addresses of VRRP group "
                         f"{group.group_id} are not written: the renderer "
-                        f"writes the IPv4 address of a vrid only",
+                        f"writes the IPv4 addresses of a vrid only",
                         f"vlan {vlan.id}, vrrp vrid {group.group_id}",
                     ))
-                if group.priority == 255:
-                    # AOS-S has no ``priority 255`` line — priority 255 IS
-                    # the RFC 5798 address-owner role, expressed via the
-                    # ``owner`` keyword.  Inverse of the parse mapping, so a
-                    # native ``owner`` config round-trips to ``owner``.
-                    lines.append("      owner")
-                elif group.priority != 100:
-                    lines.append(f"      priority {group.priority}")
-                if group.preempt:
-                    lines.append("      preempt")
-                if group.authentication.startswith(
-                    "plain:"
-                ) and breaks_its_quotes(group.authentication[6:]):
-                    lines.append(
-                        "      ; " + left_out(
-                            "authentication mode plaintext-password", "AOS-S",
-                        )
-                    )
-                elif group.authentication.startswith("plain:"):
-                    lines.append(
-                        f'      authentication mode plaintext-password '
-                        f'"{group.authentication[6:]}"'
-                    )
-                elif group.authentication:
-                    # md5 / carp-key / unknown scheme — AOS-S doesn't
-                    # consume this format.  Surface as review, naming the
-                    # scheme and never the key.
-                    scheme = group.authentication.partition(":")[0]
+                if not owner and priority != 100:
+                    lines.append(f"      priority {priority}")
+                if not 1 <= group.advertisement_interval <= 40:
                     lines.append("      ; review: " + review(
-                        f"vrrp authentication ({scheme or 'no scheme'}) "
-                        f"cannot be cleanly emitted on AOS-S",
+                        "AOS-S takes an advertise-interval of 1 through 40 "
+                        "seconds, so the group keeps the default of 1; the "
+                        "routers of a group have to state the same one",
+                        f"vlan {vlan.id}, vrrp vrid {group.group_id}",
+                    ))
+                elif group.advertisement_interval != 1:
+                    lines.append(
+                        f"      advertise-interval {group.advertisement_interval}"
+                    )
+                # Preemption is on unless it is turned off.
+                if not group.preempt:
+                    lines.append("      no preempt-mode")
+                if group.authentication:
+                    # The key is a secret: the line says where, never
+                    # what.
+                    lines.append("      ; review: " + review(
+                        "AOS-S has no VRRP authentication and takes no "
+                        "packet that carries one: the group is written "
+                        "without the source's key, and its other routers "
+                        "have to run without one too",
                         f"vlan {vlan.id}, vrrp vrid {group.group_id}",
                     ))
                 # ``enable`` is the platform-mandatory activation

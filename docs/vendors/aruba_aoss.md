@@ -278,19 +278,46 @@ vlan 100
    name "Mgmt"
    ip address 10.0.100.1/24
    vrrp vrid 10
+      backup
       virtual-ip-address 10.0.100.254
+      virtual-ip-address 10.0.100.253
       priority 110
-      preempt
+      advertise-interval 3
+      no preempt-mode
       enable
-      authentication mode plaintext-password "SECRET"
       exit
    exit
 ```
 
-Sub-commands handled: `virtual-ip-address`, `priority`, `owner` /
-`backup`, `preempt` (+ absence ⇒ `preempt=False`), `enable` /
-`disable`, `authentication mode plaintext-password "<key>"` (→
-`plain:<key>`).  The last of `enable` and `disable` decides: a group
+The forms are those of HPE's AOS-S 16.11 Multicast and Routing Guide:
+
+- `owner` is the router whose own address the group backs up (priority
+  255 in the tree); every other router is a `backup`, with a `priority`
+  of 1 through 254 (100 where the group states none).
+- `virtual-ip-address` is a line an address: "Additional IP addresses
+  can be configured without disabling the VR".  A group is run only
+  once it has one, so a group with none is not written, under a
+  `; review:` line.
+- `advertise-interval` is 1 through 40 seconds, 1 by default.
+- `preempt-mode` is "Enabled by default": a group with no such line
+  preempts, and `no preempt-mode` is written where the source turns it
+  off.
+- There is no VRRP authentication.  `show vrrp` counts as mismatched a
+  packet whose authentication type is "not equal to 0 (zero, which is
+  no authentication)", so a group whose source has a key is written
+  without it, under a `; review:` line that shows no value, and the
+  group's other routers have to run without one too.
+
+⚠️ Up to 0.8.1 the codec wrote the first address of a group alone and
+said AOS-S takes no other; wrote `preempt`, which is not a command, and
+took a group with no such line for one that does not preempt; wrote a
+key as `authentication mode plaintext-password`, which is not one
+either; and wrote no interval, so a group whose other routers state one
+of more than a second did not talk to them.  Translate again a config
+onto AOS-S whose VRRP groups have a key, an interval or more than one
+address, and one from AOS-S that has VRRP groups.
+
+The last of `enable` and `disable` decides: a group
 left `disable`d is not in force on the switch, so it is left out and a
 left-out row of the job names it.  A group that states neither is
 translated, and a row says that whether the switch runs such a group
@@ -318,17 +345,11 @@ group of a switch that runs no VRRP was translated as running onto
 every target; and the renderer wrote `router vrrp` alone, so no
 group of an AOS-S output ran.  Both in jobs that said `completed`.
 
-Multiple `ip vrrp vrid` blocks in the same `vlan N` stanza produce
+Multiple `vrrp vrid` blocks in the same `vlan N` stanza produce
 multiple `CanonicalVRRPGroup` records on the SVI.
 
 ### Known limitations
 
-- **Single virtual-ip-address per vrid.**  AOS-S `virtual-ip-address`
-  accepts ONE address per group.  Cross-vendor migration from
-  multi-VIP sources (Cisco IOS-XE `vrrp 10 ip X secondary`, Junos
-  `virtual-address [ X Y Z ]`) emits the first VIP and drops the tail
-  with a `; review:` comment — operator must split into multiple
-  groups manually if redundancy is needed on every address.
 - **No anycast-gateway grammar.**  AOS-S is a campus L2/L3 codec
   with no equivalent of Arista VARP / Junos virtual-gateway-address /
   NX-OS fabric forwarding.  All anycast canonical paths
@@ -343,24 +364,19 @@ multiple `CanonicalVRRPGroup` records on the SVI.
   output said so, and the job could say `completed`.  No tracked interface
   and no virtual MAC is written for a group.  The capability matrix
   declares all three `lossy` (severity `warn`), so the job says so.
-- **What a group's stanza has no line for.**  No advertisement
-  interval (the group uses AOS-S's default of one second) and no
-  description: each is dropped.  An IPv6 virtual address is not
-  written either (the renderer writes an IPv4 `virtual-ip-address`),
-  and a `; review:` line in the VLAN says so.  Only a plaintext password
-  is written as the group's authentication; an MD5 or CARP key is a
-  `; review:` line, never the secret.  Each is declared `lossy`
-  (severity `warn`).
-- **AOS-S vendor default is `preempt=False`**, opposite to most
-  other vendors — the parser overrides the canonical default (True)
-  when the `preempt` token is absent from the source.
+- **What a group's stanza has no line for.**  No description, which is
+  dropped, and no authentication (above).  An advertisement interval of
+  more than 40 seconds is not written, and an IPv6 virtual address is
+  not either (the renderer writes the IPv4 addresses of a `vrrp vrid`,
+  not a `vrrp ipv6 vrid`): a `; review:` line in the VLAN says each.
 
 ### Cross-references
 
 - [`../v0.2.0-planning/01-vrrp-canonical/`](../v0.2.0-planning/01-vrrp-canonical/)
   — VRRP canonical model design (`CanonicalVRRPGroup`); see
-  `02-per-vendor-grammar.md` § "Aruba AOS-S" for the single-VIP
-  constraint rationale.
+  `02-per-vendor-grammar.md` § "Aruba AOS-S" for the first design,
+  whose single address a group and preemption off by default are not
+  what HPE's guide says.
 - [`../v0.2.0-planning/02-anycast-gateway/`](../v0.2.0-planning/02-anycast-gateway/)
   — anycast-gateway design (no AOS-S participation; declared
   unsupported across all three anycast canonical paths).

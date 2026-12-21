@@ -1,12 +1,11 @@
 """What an AOS-S VRRP group states and the tree does not hold is said.
 
 AOS-S nests a VRRP group in a VLAN (``vlan <id>`` then ``vrrp vrid
-<n>``).  The parser reads the group's virtual address, priority,
-``owner`` / ``backup``, preemption and plaintext authentication.  Up to
-0.8.1 every other line of the group's body (an advertisement interval,
-a preempt delay, a tracked port, another kind of authentication) was
-skipped with nothing said, and a group whose body ended ``disable`` was
-translated as running.
+<n>``).  The parser reads the group's virtual addresses, priority,
+``owner`` / ``backup``, preemption and advertisement interval.  Up to
+0.8.1 every other line of the group's body (a preempt delay, a tracked
+port, a line AOS-S does not have) was skipped with nothing said, and a
+group whose body ended ``disable`` was translated as running.
 
 Now:
 
@@ -72,7 +71,7 @@ vlan 20
       virtual-ip-address 198.51.100.7
       disable
       enable
-      advertise-interval 2
+      advertise-interval 41
       exit
    exit
 """
@@ -92,13 +91,12 @@ ROWS = [
     "disabled, so it backs up no address; not translated)",
     "disabled: vlan 20 vrrp vrid 4 (a VRRP instance the source holds "
     "disabled, so it backs up no address; not translated)",
-    "vrrp vrid ... advertise-interval: 2 group(s) (vlan 10 vrrp vrid 1, "
-    "vlan 20 vrrp vrid 5) state a line the tree does not hold; not "
-    "translated",
     "vrrp vrid ... preempt-delay-time: 1 group(s) (vlan 10 vrrp vrid 1) "
     "state a line the tree does not hold; not translated",
     "vrrp vrid ... authentication: 1 group(s) (vlan 10 vrrp vrid 1) state "
     "a line the tree does not hold; not translated",
+    "vrrp vrid ... advertise-interval: 1 group(s) (vlan 20 vrrp vrid 5) "
+    "state a line the tree does not hold; not translated",
     "vrrp vrid ... with no enable: 1 group(s) (vlan 10 vrrp vrid 3) state "
     "neither enable nor disable; whether the source runs such a group is "
     "not established, and each is translated as running",
@@ -153,7 +151,8 @@ class TestTheParser:
             "   vrrp vrid 1\n"
             "      virtual-ip-address 192.0.2.1\n"
             "      priority 120\n"
-            "      preempt\n"
+            "      advertise-interval 3\n"
+            "      no preempt-mode\n"
             "      enable\n"
             "      exit\n"
             "   exit\n"

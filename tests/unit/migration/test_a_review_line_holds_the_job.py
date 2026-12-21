@@ -1020,6 +1020,30 @@ def _vrrp_groups_eos_cannot_write_whole() -> CanonicalIntent:
     )
 
 
+def _vrrp_groups_aos_s_cannot_write_whole() -> CanonicalIntent:
+    """VRRP groups of a VLAN with what AOS-S does not take: the owner's
+    priority with an address that is not the VLAN's own, an interval
+    past 40 seconds, a key and an IPv6 address; and a group with no IPv4
+    address."""
+    return CanonicalIntent(
+        source_vendor="cisco_iosxe_cli", source_format="cli-iosxe-xe",
+        hostname="r1",
+        vlans=[CanonicalVlan(id=30, name="v30")],
+        interfaces=[CanonicalInterface(
+            name="Vlan30", interface_type="ianaift:l3ipvlan",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[
+                CanonicalVRRPGroup(
+                    group_id=1, mode="vrrp", virtual_ips=["192.0.2.1"],
+                    virtual_ipv6s=["2001:db8::1"], priority=255,
+                    advertisement_interval=60, authentication="md5:fakeKey",
+                ),
+                CanonicalVRRPGroup(group_id=2, mode="vrrp"),
+            ],
+        )],
+    )
+
+
 def _ipv6_vrrp_groups_a_target_writes_part_of() -> CanonicalIntent:
     """An IPv6 VRRP group with two virtual addresses, and one with a
     link-local address alone.  FortiOS has one ``vrip6`` for a group and
@@ -1142,6 +1166,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
         _ipv6_vrrp_groups_junos_cannot_write_whole
     ),
     "VRRP groups EOS cannot write whole": _vrrp_groups_eos_cannot_write_whole,
+    "VRRP groups AOS-S cannot write whole": _vrrp_groups_aos_s_cannot_write_whole,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
     "anycast gateways a switch cannot place": _anycast_gateways_a_switch_cannot_place,

@@ -1061,8 +1061,8 @@ class CanonicalVRRPGroup(BaseModel):
     * Juniper Junos ``set interfaces irb unit N family inet
       address X vrrp-group 10 virtual-address Y / priority 110 /
       preempt``.
-    * Aruba AOS-S ``vlan N / ip vrrp vrid 10 / virtual-ip-address
-      Y / priority 110 / preempt / enable``.
+    * Aruba AOS-S ``vlan N / vrrp vrid 10 / backup /
+      virtual-ip-address Y / priority 110 / enable``.
     * FortiGate ``config system interface / edit X / config vrrp /
       edit 10 / set vrip Y / set priority 110 / set preempt enable
       / next / end``.
@@ -1093,8 +1093,8 @@ class CanonicalVRRPGroup(BaseModel):
             primary first.  Most vendors permit one; IOS-XE and EOS
             state each further one as a ``secondary`` (``vrrp N ipv4
             X secondary``).  Junos accepts ``virtual-address
-            [ X Y Z ]``.  AOS-S takes one IP (codec must surface
-            ``Lossy`` if length > 1).
+            [ X Y Z ]``, and AOS-S a ``virtual-ip-address`` line
+            each.
         virtual_ipv6s: IPv6 virtual addresses for VRRPv3 / anycast-v6
             fallback.  Empty list = IPv4-only group (classic VRRPv2).
         virtual_mac: Optional MAC override for the virtual gateway.

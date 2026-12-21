@@ -1231,6 +1231,28 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-S VRRP group is written in the statements HPE's guide has,
+  and one with no word of preemption preempts.**  HPE's AOS-S 16.11
+  Multicast and Routing Guide has `[no] preempt-mode`, "Enabled by
+  default".  The codec had `preempt` for it, and took a group with no
+  such line for one that does not preempt.  So a config from AOS-S lost
+  its preemption on every target, and a group the source keeps from
+  preempting (every group of two committed OS10 configurations has `no
+  preempt`) preempted on AOS-S, in jobs that did not say so.  It wrote
+  the first address of a group alone, though a group takes one
+  `virtual-ip-address` line after another; no `advertise-interval`,
+  though the routers of a group drop each other's packets where theirs
+  differ; and a source's key as an `authentication` line AOS-S does not
+  have.  All addresses are written now, an interval of 1 to 40 seconds,
+  `no preempt-mode` where it is off, and `owner` or `backup` first, as
+  the guide sets the role.  A key is a `; review:` line that shows no
+  value and holds the job at `partial`, since the group's other routers
+  have to run without one too; so is a longer interval, a priority of
+  255 on a router that does not have the group's address (254 is
+  written), and a group with no IPv4 address, which AOS-S does not run
+  and which is not written.  The codec's own parser had read back all
+  it wrote; the new checks read the text by the guide.  ⚠️ Translate
+  again a config from or onto AOS-S that has VRRP groups.
 - **An EOS VRRP group is written in the statements EOS has.**  A group
   has one primary address on EOS, and "subsequent vrrp ipv4 commands
   reassign the virtual router's primary IP address" (Arista's user

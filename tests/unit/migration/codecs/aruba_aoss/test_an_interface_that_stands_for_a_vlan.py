@@ -201,7 +201,7 @@ class TestASubInterface:
         job = _job("cisco_iosxe_cli", text, {port: "2"})
         body = _stanzas(job.rendered)["vlan 200"]
         assert "ipv6 address 2001:db8:200::1/64" in body
-        assert body[body.index("vrrp vrid 5") + 1] == "virtual-ip-address 198.51.100.254"
+        assert body[body.index("vrrp vrid 5") + 2] == "virtual-ip-address 198.51.100.254"
         (vlan_200,) = [i for i in get_codec(AOSS).parse(job.rendered).interfaces if i.name == "Vlan200"]
         assert [g.virtual_ips for g in vlan_200.vrrp_groups] == [["198.51.100.254"]]
         assert [a.ip for a in vlan_200.ipv6_addresses] == ["2001:db8:200::1"]

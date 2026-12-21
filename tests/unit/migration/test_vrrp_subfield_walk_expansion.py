@@ -60,7 +60,7 @@ _EXPECTED: dict[str, dict[str, str]] = {
     },
     # OPNsense writes a CARP group with no `<password>`.
     _BASE + "authentication": dict.fromkeys(_NO_FHRP, "unsupported") | {
-        "aruba_aoss": "lossy", "cisco_iosxe": "unsupported", "dell_os10": "lossy",
+        "aruba_aoss": "unsupported", "cisco_iosxe": "unsupported", "dell_os10": "lossy",
         "opnsense": "lossy",
     },
     # FortiOS and Junos write an IPv6 virtual IP where the device does not

@@ -807,9 +807,9 @@ vlan 100
    name "MGMT"
    ip address 10.0.100.1 255.255.255.0
    vrrp vrid 10
+      backup
       virtual-ip-address 10.0.100.254
       priority 110
-      preempt
       enable
       exit
    exit
@@ -828,14 +828,16 @@ vlan 200
    name "USERS"
    ip address 10.0.200.1/24
    vrrp vrid 20
+      backup
       virtual-ip-address 10.0.200.254
       priority 110
-      preempt
       enable
       exit
    vrrp vrid 21
+      backup
       virtual-ip-address 10.0.200.253
       priority 90
+      no preempt-mode
       enable
       exit
    exit
@@ -861,10 +863,9 @@ class TestVRRPGroups:
         assert group.priority == 110
         assert group.preempt is True
 
-    def test_parse_preempt_off_when_not_listed(self):
-        """AOS-S vendor default is preempt=False (operators add the
-        ``preempt`` token to opt in).  Differs from the canonical
-        default which is True — parse must override."""
+    def test_parse_preempt_on_when_not_listed(self):
+        """``preempt-mode`` is "Enabled by default" on AOS-S, so a
+        group with no such line preempts."""
         raw = (
             'router vrrp\n'
             '   ipv4 enable\n'
@@ -879,7 +880,7 @@ class TestVRRPGroups:
         )
         tree = ArubaAOSSCodec().parse(raw)
         svi = next(i for i in tree.interfaces if i.name == "Vlan50")
-        assert svi.vrrp_groups[0].preempt is False
+        assert svi.vrrp_groups[0].preempt is True
 
     def test_parse_multiple_groups_in_same_vlan(self):
         """Two ``vrrp vrid`` blocks inside the same VLAN stanza
@@ -890,30 +891,10 @@ class TestVRRPGroups:
         assert len(svi.vrrp_groups) == 2
         ids = [g.group_id for g in svi.vrrp_groups]
         assert ids == [20, 21]
-        # Second group has no preempt token; default-off applies.
+        # The second group turns preemption off.
         second = svi.vrrp_groups[1]
         assert second.priority == 90
         assert second.preempt is False
-
-    def test_parse_authentication_plaintext_password(self):
-        """``authentication mode plaintext-password "X"`` lands as
-        ``"plain:X"`` on the canonical authentication field."""
-        raw = (
-            'router vrrp\n'
-            '   ipv4 enable\n'
-            '   exit\n'
-            'vlan 30\n'
-            '   ip address 10.0.30.1/24\n'
-            '   vrrp vrid 3\n'
-            '      virtual-ip-address 10.0.30.254\n'
-            '      authentication mode plaintext-password "SECRET"\n'
-            '      enable\n'
-            '      exit\n'
-            '   exit\n'
-        )
-        tree = ArubaAOSSCodec().parse(raw)
-        svi = next(i for i in tree.interfaces if i.name == "Vlan30")
-        assert svi.vrrp_groups[0].authentication == "plain:SECRET"
 
     def test_parse_default_priority_when_omitted(self):
         """Omitting ``priority`` keeps the canonical default of 100."""
@@ -980,7 +961,7 @@ class TestVRRPGroups:
         assert "   vrrp vrid 10" in out
         assert "      virtual-ip-address 10.0.100.254" in out
         assert "      priority 110" in out
-        assert "      preempt" in out
+        assert "preempt" not in out  # on by default
         assert "      enable" in out
         assert "      exit" in out
 
@@ -1006,7 +987,9 @@ class TestVRRPGroups:
         out = ArubaAOSSCodec().render(tree)
         assert "      priority" not in out
 
-    def test_render_emits_authentication_when_plain(self):
+    def test_render_writes_no_authentication(self):
+        """AOS-S has no VRRP authentication: the group is written
+        without the key, and a line says so and shows no value."""
         tree = CanonicalIntent(
             vlans=[CanonicalVlan(
                 id=30,
@@ -1025,13 +1008,13 @@ class TestVRRPGroups:
             )],
         )
         out = ArubaAOSSCodec().render(tree)
-        assert 'authentication mode plaintext-password "SECRET"' in out
+        assert "SECRET" not in out
+        assert "      virtual-ip-address 10.0.30.254" in out
+        assert "; review: AOS-S has no VRRP authentication" in out
 
-    def test_render_multi_virtual_ip_emits_lossy_review_comment(self):
-        """AOS-S accepts ONE virtual-ip-address per vrid.  Cross-
-        vendor input with multi-IP groups (Cisco IOS-XE secondaries,
-        Junos virtual-address [ ... ]) drops the tail with a
-        ``; review:`` comment."""
+    def test_render_writes_every_virtual_ip(self):
+        """A line an address: "Additional IP addresses can be
+        configured without disabling the VR" (HPE's guide)."""
         tree = CanonicalIntent(
             vlans=[CanonicalVlan(
                 id=40,
@@ -1051,18 +1034,15 @@ class TestVRRPGroups:
             )],
         )
         out = ArubaAOSSCodec().render(tree)
-        # First VIP is emitted.
-        assert "      virtual-ip-address 10.0.40.254" in out
-        # Tail VIPs become review comments.
-        assert "10.0.40.253 dropped" in out
-        assert "10.0.40.252 dropped" in out
-        # And NOT as additional non-comment virtual-ip-address lines.
-        active_vip_lines = [
-            line for line in out.splitlines()
+        assert [
+            line.strip() for line in out.splitlines()
             if "virtual-ip-address" in line
-            and not line.lstrip().startswith(";")
+        ] == [
+            "virtual-ip-address 10.0.40.254",
+            "virtual-ip-address 10.0.40.253",
+            "virtual-ip-address 10.0.40.252",
         ]
-        assert len(active_vip_lines) == 1
+        assert "review" not in out
 
     def test_render_anycast_mode_surfaces_review_comment(self):
         """AOS-S has NO anycast / HSRP / CARP grammar.  Groups with
@@ -1129,28 +1109,6 @@ class TestVRRPGroups:
         assert [g.virtual_ips for g in svi1.vrrp_groups] == [
             g.virtual_ips for g in svi2.vrrp_groups
         ]
-
-    def test_roundtrip_authentication_plaintext(self):
-        """Plaintext-password authentication round-trips through the
-        ``plain:`` opaque-token convention."""
-        codec = ArubaAOSSCodec()
-        raw = (
-            'router vrrp\n'
-            '   ipv4 enable\n'
-            '   exit\n'
-            'vlan 30\n'
-            '   ip address 10.0.30.1/24\n'
-            '   vrrp vrid 3\n'
-            '      virtual-ip-address 10.0.30.254\n'
-            '      authentication mode plaintext-password "SECRET"\n'
-            '      enable\n'
-            '      exit\n'
-            '   exit\n'
-        )
-        tree1 = codec.parse(raw)
-        tree2 = codec.parse(codec.render(tree1))
-        svi = next(i for i in tree2.interfaces if i.name == "Vlan30")
-        assert svi.vrrp_groups[0].authentication == "plain:SECRET"
 
     # ------------------- Real-grammar regressions (gap-hunt) -------------------
 
@@ -1259,11 +1217,9 @@ class TestVRRPGroups:
         )
         assert "/anycast-gateway-mac" in unsupported_paths
 
-    def test_capability_virtual_ips_declared_lossy(self):
-        """Single-IP-per-vrid restriction surfaces as a LossyPath
-        so the migration validator can warn cross-vendor users."""
-        lossy_paths = [lp.path for lp in ArubaAOSSCodec().capabilities.lossy]
-        assert (
-            "/interfaces/interface/vrrp-groups/group/virtual-ips"
-            in lossy_paths
-        )
+    def test_capability_virtual_ips_declared_supported(self):
+        """Every address of a group is written, and no key is."""
+        group = "/interfaces/interface/vrrp-groups/group"
+        classify = ArubaAOSSCodec().capabilities.classify
+        assert classify(f"{group}/virtual-ips") == "supported"
+        assert classify(f"{group}/authentication") == "unsupported"
