@@ -440,9 +440,19 @@ pypi:
 # Not `image`: at the top level GitLab reads that word as its keyword for
 # a default image, never as a job, and the whole file is then invalid
 # (tests/unit/test_release_leg.py, `_NOT_A_JOB_NAME`).
+#
+# Which floating tags it moves is decided here, once, right before the
+# build: `X.Y` if this is the highest X.Y.Z tag there is, `latest` if it is
+# the highest of all, compared as numbers.  So a fix released on an older
+# line moves that line's tag and leaves `latest` where it is.  The Docker
+# Hub copy takes the tags decided here, and the Docker Hub page is set only
+# by the release that moves `latest`.
 product-image:
   extends: [.docker, .product]
   stage: publish
+  # One release at a time decides and pushes: with two pipelines at once the
+  # older one's push could otherwise land last and take `latest` back.
+  resource_group: product-image
   needs:
     - job: build-dist
       artifacts: false
@@ -451,6 +461,8 @@ product-image:
       aud: sigstore
   before_script:
     - *install_signing_tools
+    - apk add --no-cache git
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
     # The docker-container driver is what records provenance (as
     # `provenance: true` does on the GitHub leg).  It is made on a
     # context that holds the TLS settings `.docker` gives: from the
@@ -462,14 +474,56 @@ product-image:
   script:
     - |
       set -eu
+      # The project's tags as they are now, not as the clone has them.  A
+      # list that cannot be read, or that does not hold the tag being built,
+      # stops the job before anything is pushed: it is never taken for "no
+      # higher tag".  A pre-release asks too, so that a release candidate
+      # shows that the question works before a stable tag needs the answer.
+      # UNVERIFIED: this call in this image (the gate asks the same remote).
+      there="$(git ls-remote --tags --refs origin)"
+      if ! printf '%s\n' "$there" | awk -v tag="refs/tags/${CI_COMMIT_TAG}" \
+          '$2 == tag { found = 1 } END { exit !found }'; then
+        echo "ERROR: ${CI_COMMIT_TAG} is not in the project's list of tags -- nothing is pushed"
+        exit 1
+      fi
+      # The highest vX.Y.Z tag whose name starts as given, by its numbers
+      # (0.10.0 is above 0.9.0).  A pre-release and a demo tag never count.
+      highest() {
+        printf '%s\n' "$there" | awk -v start="refs/tags/$1" '
+          $2 !~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ || index($2, start) != 1 { next }
+          {
+            split(substr($2, 12), n, ".")
+            above = n[1] + 0 > a || (n[1] + 0 == a && (n[2] + 0 > b || (n[2] + 0 == b && n[3] + 0 > c)))
+            if (name == "" || above) {
+              name = substr($2, 11); a = n[1] + 0; b = n[2] + 0; c = n[3] + 0
+            }
+          }
+          END { if (name == "") exit 1; print name }'
+      }
       version="${CI_COMMIT_TAG#v}"
       tags="-t ${CI_REGISTRY_IMAGE}:${version}"
+      moves_latest=no
       case "$version" in
-        *-*) ;;   # a pre-release moves no floating tag
-        *) minor="$(echo "$version" | cut -d. -f1-2)"
-           tags="$tags -t ${CI_REGISTRY_IMAGE}:${minor} -t ${CI_REGISTRY_IMAGE}:latest" ;;
+        *-*) echo "${CI_COMMIT_TAG} is a pre-release: it moves no floating tag" ;;
+        *)
+          minor="$(echo "$version" | cut -d. -f1-2)"
+          top_of_minor="$(highest "v${minor}.")"
+          top="$(highest v)"
+          if [ "$top_of_minor" = "$CI_COMMIT_TAG" ]; then
+            tags="$tags -t ${CI_REGISTRY_IMAGE}:${minor}"
+          else
+            echo "${minor} stays where it is: ${top_of_minor} is the highest ${minor} tag, published or not"
+          fi
+          if [ "$top" = "$CI_COMMIT_TAG" ]; then
+            tags="$tags -t ${CI_REGISTRY_IMAGE}:latest"
+            moves_latest=yes
+          else
+            echo "latest stays where it is: ${top} is the highest release tag, published or not"
+          fi ;;
       esac
       echo "$tags" > image-tags.txt
+      echo "MOVES_LATEST=${moves_latest}" > floating.env
+      cat image-tags.txt floating.env
     - |
       set -eu
       # shellcheck disable=SC2046
@@ -482,6 +536,7 @@ product-image:
       echo "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'
       cosign sign --yes "${CI_REGISTRY_IMAGE}@${DIGEST}"
       echo "IMAGE_DIGEST=${DIGEST}" > image.env
+      cat floating.env >> image.env
     - |
       set -eu
       . ./image.env
@@ -494,7 +549,8 @@ product-image:
         --certificate-identity "https://gitlab.com/netcanon/netcanon//.gitlab-ci.yml@refs/tags/${CI_COMMIT_TAG}" \
         --certificate-oidc-issuer https://gitlab.com
   artifacts:
-    # The tags, for the Docker Hub copy (image-dockerhub).
+    # The tags, for the Docker Hub copy (image-dockerhub); MOVES_LATEST, for
+    # the Docker Hub page (dockerhub-overview).
     paths: [sbom.spdx.json, image-tags.txt]
     reports:
       dotenv: image.env
@@ -509,9 +565,15 @@ product-image:
 # only when the project holds a Docker Hub token.  UNVERIFIED: that
 # `imagetools create` from one source copies the index as it is; the digest
 # check below fails the job if it does not.
+#
+# It takes the tags `product-image` decided and decides none of its own.  A
+# newer release may have moved a floating tag between the two jobs: the copy
+# follows the registry, so it leaves out a floating tag that is no longer
+# this image there, and never takes one back.
 image-dockerhub:
   extends: [.docker, .product]
   stage: publish
+  resource_group: product-image
   needs:
     - job: product-image
       artifacts: true
@@ -530,6 +592,14 @@ image-dockerhub:
       for ref in $(cat image-tags.txt); do
         [ "$ref" = "-t" ] && continue
         tag="${ref##*:}"
+        if [ "$tag" != "${CI_COMMIT_TAG#v}" ]; then
+          here="$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r '.digest')"
+          echo "$here" | grep -Eq '^sha256:[0-9a-f]{64}$'
+          if [ "$here" != "$IMAGE_DIGEST" ]; then
+            echo "${tag} is not copied: a newer release has moved it in the registry"
+            continue
+          fi
+        fi
         docker buildx imagetools create --tag "${DOCKERHUB_IMAGE}:${tag}" "${CI_REGISTRY_IMAGE}@${IMAGE_DIGEST}"
         copied="$(docker buildx imagetools inspect "${DOCKERHUB_IMAGE}:${tag}" --format '{{json .Manifest}}' | jq -r '.digest')"
         if [ "$copied" != "$IMAGE_DIGEST" ]; then
@@ -541,9 +611,12 @@ image-dockerhub:
 # The mirror's page: its short description (the tagline, pyproject.toml) and
 # its overview (docs/docker-hub-overview.md), set from this tag's tree by
 # tools/dockerhub_overview.py, so that what a docker.io user reads moves with
-# the release.  A stable tag only -- the one that moves `:latest` -- and only
-# after the copy above has succeeded.  It changes no image and runs after
+# the release.  A stable tag only, of those the one that moves `latest`
+# (MOVES_LATEST, decided by `product-image`), and only after the copy above
+# has succeeded.  It changes no image and runs after
 # everything is signed, so it reports rather than gates (`allow_failure`).
+# It has no `resource_group`: where two releases overlap here, the page can
+# be left with the older one's text.  No tag and no image can.
 # It runs only when the project holds both Docker Hub tokens: the copy's, so
 # that the job it needs is in the pipeline, and DOCKERHUB_DESCRIPTION_TOKEN,
 # the only one it reads (SECURITY.md, "Distribution channels").  No docker,
@@ -557,11 +630,21 @@ dockerhub-overview:
   needs:
     - job: image-dockerhub
       artifacts: false
+    # For MOVES_LATEST.
+    - job: product-image
+      artifacts: true
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/ && $DOCKERHUB_TOKEN && $DOCKERHUB_DESCRIPTION_TOKEN'
   allow_failure: true
   script:
-    - python -I tools/dockerhub_overview.py
+    - |
+      set -eu
+      case "${MOVES_LATEST:-}" in
+        yes) python -I tools/dockerhub_overview.py ;;
+        no) echo "the page stays as it is: ${CI_COMMIT_TAG} does not move latest" ;;
+        *) echo "ERROR: product-image did not say whether this release moves latest"
+           exit 1 ;;
+      esac
 
 product-assets:
   extends: .product

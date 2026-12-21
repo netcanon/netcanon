@@ -296,7 +296,7 @@ once this file is finally retired:
 
 * **Auto-sync Docker Hub repo description.**  Shipped on the
   GitLab.com leg: the `dockerhub-overview` job sets the short
-  description and the overview at each stable release
+  description and the overview at each release that moves `latest`
   (`tools/dockerhub_overview.py`; SECURITY.md "Distribution channels
   and what each provides").  It was pasted by hand at v0.1.0 and then
   went stale.

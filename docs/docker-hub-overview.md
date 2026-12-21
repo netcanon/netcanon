@@ -50,8 +50,9 @@ encrypts stored device credentials — is in the README's Install section:
 
 ## Tags
 
-- `latest` — the newest stable release
-- `X.Y` — the newest release of that minor line
+- `latest` — the stable release with the highest version; a later fix
+  to an older line does not move it
+- `X.Y` — the highest release of that minor line
 - `X.Y.Z` — one release; a pre-release (`X.Y.Z-rcN`) has its own tag
   and moves neither of the others
 

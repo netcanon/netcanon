@@ -1206,6 +1206,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A fix released on an older line leaves `latest` where it is.**  The
+  release pipeline gave every stable tag its minor tag and `latest`, so
+  a 0.8 fix released after 0.9.0 would have taken `latest` back to 0.8,
+  in this project's registry and on Docker Hub, and the Docker Hub page
+  with it.  No release has done so: every one so far was the highest.
+  `product-image` now asks the project for its tags right before it
+  builds and compares the `vX.Y.Z` ones as numbers: a release moves
+  `X.Y` if it is the highest of that line and `latest` if it is the
+  highest of all.  A list that cannot be read, or that lacks the tag
+  being built, stops the job before anything is pushed.  The Docker Hub
+  copy takes the tags decided there, the Docker Hub page is set only by
+  a release that moves `latest`, and two releases never run the image
+  jobs at the same time.  What counts is the tag, not whether it was
+  published: where the highest tag never was, an older line's fix does
+  not move `latest`, and the log names the tag it stays for.
+  `tests/unit/test_release_floating_tags.py` runs the pipeline's own
+  shell.
 - **An account a RouterOS router or a VyOS router holds disabled is not
   translated, and the job says so.**  `/user add ... disabled=yes` and
   `system login user <name> disable` lock an account: nobody logs in

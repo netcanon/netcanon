@@ -222,8 +222,8 @@ def job_problems(job: dict) -> list[str]:
         if f"&& {token}" not in rule:
             problems.append(f"runs without {token}")
     needs = [n if isinstance(n, str) else n.get("job") for n in job.get("needs", [])]
-    if needs != ["image-dockerhub"]:
-        problems.append("does not wait for the copy alone")
+    if needs != ["image-dockerhub", "product-image"]:
+        problems.append("does not wait for the copy and the decision")
     if job.get("allow_failure") is not True:
         problems.append("gates the release")
     script = "\n".join(job.get("script", []))
@@ -247,7 +247,7 @@ def test_the_job_runs_at_a_stable_tag_after_the_copy_and_reports() -> None:
          "not a stable tag only"),
         ({"rules": [{"if": "$CI_COMMIT_TAG =~ /^v[0-9]+\\.[0-9]+\\.[0-9]+$/ && $DOCKERHUB_TOKEN"}]},
          "runs without $DOCKERHUB_DESCRIPTION_TOKEN"),
-        ({"needs": [{"job": "product-image"}]}, "does not wait for the copy alone"),
+        ({"needs": [{"job": "product-image"}]}, "does not wait for the copy and the decision"),
         ({"allow_failure": False}, "gates the release"),
         ({"script": ["python -I tools/dockerhub_overview.py --dry-run"]}, "does not run the script"),
         ({"script": ["DOCKERHUB_DESCRIPTION_TOKEN=$DOCKERHUB_TOKEN python -I tools/dockerhub_overview.py"]},

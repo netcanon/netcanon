@@ -1848,8 +1848,21 @@ Hub token.  Operators who need the attested provenance chain pull
 from the signed registry for their version; operators who just want
 the image working can use either.
 
-The mirror's page is set from the repository too.  At a stable tag,
-after the copy, the `dockerhub-overview` job runs
+The floating tags move forward only.  Right before it builds, the
+`product-image` job asks the project for its tags as they are then and
+compares the `vX.Y.Z` ones as numbers: the release moves `X.Y` if it is
+the highest of that line and `latest` if it is the highest of all, so a
+fix released on an older line leaves `latest` where it is.  A list that
+cannot be read, or that does not hold the tag being built, stops the
+job before anything is pushed.  What counts is the tag, not whether it
+was published: if the highest tag never was, an older line's fix does
+not move `latest`, and the job's log names the tag it stays for.  The
+Docker Hub copy takes the tags decided there (and leaves out one that a
+newer release has moved in the registry since), and two releases never
+run those two jobs at the same time (`resource_group`).
+
+The mirror's page is set from the repository too.  At a stable tag
+that moves `latest`, after the copy, the `dockerhub-overview` job runs
 `tools/dockerhub_overview.py`, which sets the short description (the
 tagline in `pyproject.toml`) and the overview
 (`docs/docker-hub-overview.md`) and reads the public record back to
