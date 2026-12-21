@@ -166,10 +166,15 @@ per_field_expectation:
     references: [os10-aoscx-surface]
 
   interfaces[].mtu:
-    disposition: good
-    note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
-      this surface.
+    disposition: lossy
+    reason: >
+      AOS-CX takes 9198 bytes at most, for `mtu` and for `ip mtu` (HPE's
+      command reference).  A larger size is written as 9198 under a
+      `! review:` line that names the source's, and the job is `partial`.
+      Of the committed configurations a loopback alone has such a size (an
+      OS10 port's `mtu 9216` is a payload of 9194); it is written as 9198
+      with no such line, since a loopback is on no link.  A size of 9198 or less goes through as it is, on a port
+      as `mtu` and on a VLAN interface as `ip mtu`.
     references: [os10-aoscx-surface]
 
   interfaces[].name:

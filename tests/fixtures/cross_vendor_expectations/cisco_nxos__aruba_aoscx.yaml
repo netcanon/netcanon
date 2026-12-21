@@ -169,12 +169,15 @@ per_field_expectation:
     references: [nxos-aoscx-surface]
 
   "interfaces[].mtu":
-    disposition: good
-    note: >
-      Preserved on all 6 cells that populate it; a jumbo `mtu 9216` on an
-      NX-OS uplink re-emits as `mtu 9216` under the AOS-CX stanza.  AOS-CX
-      sizes MTU per-port like NX-OS does, so unlike the AOS-S target there is
-      no per-port-to-per-VLAN remodelling to do.
+    disposition: lossy
+    reason: >
+      AOS-CX takes 9198 bytes at most, for `mtu` and for `ip mtu` (HPE's
+      command reference).  A larger size is written as 9198 under a
+      `! review:` line that names the source's, and the job is `partial`.
+      The usual jumbo size of NX-OS, 9216, is such a size, on all 6 cells
+      that state one; up to 0.8.1 it was written as it stood, a line AOS-CX
+      refuses.  A size of 9198 or less goes through as it is, on a port as
+      `mtu` and on a VLAN interface as `ip mtu`.
     references: [nxos-aoscx-surface]
 
   "interfaces[].ipv4_addresses":

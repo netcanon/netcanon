@@ -4300,7 +4300,12 @@ matter; the matrix is honest about both.
   OS10 link MTU is a frame, taken as 22 bytes more.  So IOS-XE `mtu
   9000` is written Junos `mtu 9014`, and OS10 `mtu 9216` is IOS-XE
   `mtu 9194`.  A loopback, a tunnel, or a name the codec's classifier
-  does not read is copied as it stands.  The IP MTU (`ip mtu`,
+  does not read is copied as it stands.  AOS-CX takes 9198 bytes at
+  most and EOS 9214: a larger size is written as that, under a
+  `! review:` line that names the source's, and the job is `partial`.
+  ⚠️ Up to 0.8.1 the number was written as it stood, a line the switch
+  refuses.  On the other platforms the largest differs by model and is
+  not checked.  The IP MTU (`ip mtu`,
   `family inet mtu`) is another field (next).  The vendors' sentences are in
   [the vendor reference](vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md).
 * **An IP MTU of its own is carried where the target has one.**

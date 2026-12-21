@@ -162,12 +162,14 @@ per_field_expectation:
     references: [iosxr-aoscx-surface]
 
   "interfaces[].mtu":
-    disposition: good
-    note: >
-      Preserved on all 4 cells that set a non-default MTU; both sides declare
-      `/interfaces/interface/config/mtu` supported.  Worth stating explicitly
-      because MTU is the classic silent-revert on a migration and on this pair
-      it does not revert.
+    disposition: lossy
+    reason: >
+      AOS-CX takes 9198 bytes at most, for `mtu` and for `ip mtu` (HPE's
+      command reference).  A larger size is written as 9198 under a
+      `! review:` line that names the source's, and the job is `partial`.
+      An IOS XR `mtu 9216` counts the Ethernet header, so it is a payload
+      of 9202 and is written as 9198 (3 cells).  A size of
+      9198 or less goes through as it is.
     references: [iosxr-aoscx-surface]
 
   "interfaces[].ipv6_addresses":

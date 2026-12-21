@@ -172,8 +172,10 @@ per_field_expectation:
   interfaces[].mtu:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
-      this surface.
+      Preserved on every port and VLAN interface of the committed
+      configurations.  EOS takes 9214 at most, for the payload: a larger
+      size is written as 9214, under a `! review:` line that holds the job
+      at `partial` unless the interface is a loopback.
     references: [os10-eos-surface]
 
   interfaces[].name:

@@ -34,7 +34,10 @@ and the symmetric-IRB L3 VNI of a VRF.
   A VLAN interface and a sub-interface are written `ip mtu` alone:
   HPE's command reference has `mtu` for a port.  ⚠️ Up to 0.8.1 both
   were given an `mtu` line too, and one with no IPv4 address had that
-  line only.
+  line only.  A size over 9198, the most AOS-CX takes for either (the
+  9216 of an NX-OS port, say), is written as 9198 under a `! review:`
+  line that names the source's, and the job is `partial`; up to 0.8.1
+  it was written as it stood.
   A VLAN interface (`interface vlan N`) and a loopback are up unless
   they say `shutdown`; a port, a LAG, a sub-interface of either,
   `interface mgmt` and `interface vxlan` are down unless they say

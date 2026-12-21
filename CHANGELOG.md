@@ -1231,6 +1231,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A jumbo size AOS-CX or EOS does not take is written as the largest
+  it takes, and said.**  HPE gives AOS-CX 9198 bytes at most, for `mtu`
+  and for `ip mtu`; Arista gives EOS 9214.  The usual jumbo size of
+  NX-OS, 9216, was written onto both as it stood, and so were 9202 (a
+  Junos or IOS XR `mtu 9216`) and EOS's own 9214 onto AOS-CX: a line the
+  switch refuses, after which the interface has its default of 1500 and
+  every jumbo packet is lost, in jobs that could say `completed`.  The
+  largest is written now, under a `! review:` line that names the
+  source's size, and the job is `partial`: every device of a link needs
+  one size.  The other targets' largest differs from one model to the
+  next, and is not checked.  ⚠️ Translate again a config onto AOS-CX or
+  EOS whose interfaces state more than 9198 or 9214 bytes.
 - **Three lines stand where their platform takes them.**  Each was
   written in a form, or in a place, the platform does not have, and
   each codec's own parser read it back, so that no round trip showed

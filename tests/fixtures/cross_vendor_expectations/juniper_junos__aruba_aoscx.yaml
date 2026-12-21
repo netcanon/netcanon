@@ -173,13 +173,16 @@ per_field_expectation:
     references: [junos-aoscx-surface]
 
   "interfaces[].mtu":
-    disposition: good
-    note: >
-      Preserved on all 5 cells that populate it, including the inherited
-      `mtu 9000` the kitchen sink's apply-group contributes to `ge-0/0/0`.
-      Worth knowing precisely because MTU is the field most often lost to a
-      dropped record on other pairs; here the record survives, so the MTU
-      does.  The vSRX capture's `st0` units state `family inet mtu 1420`,
+    disposition: lossy
+    reason: >
+      AOS-CX takes 9198 bytes at most, for `mtu` and for `ip mtu` (HPE's
+      command reference).  A larger size is written as 9198 under a
+      `! review:` line that names the source's, and the job is `partial`.
+      A Junos `mtu 9216` counts the Ethernet header, so it is a payload of
+      9202 and is written as 9198 (3 cells).  A size of 9198
+      or less goes through as it is, the inherited `mtu 9000` the kitchen
+      sink's apply-group contributes to `ge-0/0/0` among them.  The vSRX
+      capture's `st0` units state `family inet mtu 1420`,
       which is an IP MTU (`ip_mtu`), not the unit's MTU: it is written
       `ip mtu 1420` and read back, so that cell has no `mtu` on either
       side.

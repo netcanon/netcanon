@@ -33,7 +33,10 @@ captures of one are welcome (see
   address dhcp` was not read or written: such an interface came out
   with no address, in a job that said nothing of it.  Beside a static
   address the client is a `! review:` line, and the job is `partial`;
-  EOS to EOS writes what was read
+  EOS to EOS writes what was read.  EOS takes an `mtu` of 9214 at most
+  (Arista's user manual): a larger size, the 9216 of an NX-OS port say,
+  is written as 9214 under a `! review:` line that names the source's,
+  and the job is `partial`.  ⚠️ Up to 0.8.1 it was written as it stood
 - VLANs — ID, name, tagged/untagged member lists
 - Static routes
 - LAGs (`Port-Channel<N>` reconciled with cross-vendor `ae<N>` /

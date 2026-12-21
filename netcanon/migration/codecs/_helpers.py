@@ -1185,6 +1185,60 @@ def mtu_written(codec: str, payload: int, *, tags: int = 0) -> int:
     return payload + counts.header + counts.per_tag * tags
 
 
+#: The largest MTU a target's statements take, by codec, with the
+#: platform's name, where the vendor gives one number for every switch
+#: that runs the system and it is below what other platforms' configs
+#: state (9216 is the usual one of NX-OS and OS10):
+#:
+#: * AOS-CX: 9198, for ``mtu`` and for ``ip mtu`` (HPE's command
+#:   reference: 46 to 9198 and 68 to 9198).
+#: * EOS: 9214 ("Values range from 68 to 9214", Arista's user manual).
+#:
+#: IOS-XE, IOS XR and Junos have a largest that differs from one
+#: platform or card to the next, so their codecs write the number as it
+#: is.  The vendors' sentences are in
+#: ``docs/vendor-references/cisco_iosxe_cli_to_juniper_junos/mtu.md``.
+LARGEST_MTU: dict[str, tuple[int, str]] = {
+    "arista_eos": (9214, "EOS"),
+    "aruba_aoscx": (9198, "AOS-CX"),
+}
+
+
+def mtu_that_fits(codec: str, mtu: int) -> int:
+    """*mtu*, or the largest *codec*'s platform takes where it is
+    larger (:data:`LARGEST_MTU`).  A renderer that writes less than the
+    tree has says so in a line (:func:`smaller_mtu_review`)."""
+    return min(mtu, LARGEST_MTU[codec][0])
+
+
+def smaller_mtu_review(codec: str, mtu: int, *, kind: str) -> str:
+    """The words of the review line of an interface whose MTU, *mtu*, is
+    more than *codec*'s platform takes; ``""`` where it takes it.
+
+    The largest the target takes is written, and not no line: with none
+    the interface has its default of 1500, and drops every jumbo packet
+    rather than those of the last few bytes.
+
+    Args:
+        codec: The registry name of the codec whose config is written.
+        mtu: The MTU the tree has for the interface.
+        kind: What the target's names read the interface as.  A
+            ``loopback`` gets no line: it is on no link, so its size
+            drops no packet.
+
+    Returns:
+        The words after ``review:``, or ``""``.
+    """
+    largest, platform = LARGEST_MTU[codec]
+    if mtu <= largest or kind == "loopback":
+        return ""
+    return (
+        f"the source's MTU is {mtu} bytes and {platform} takes {largest} at "
+        f"most by its manual, which is written: a larger packet does not get "
+        f"through whole -- set one size on every device of the link"
+    )
+
+
 #: The IP MTU of an interface whose config states none, on a platform
 #: where the IP MTU is a setting of its own with a fixed default --
 #: where raising ``mtu`` does not raise it.  ``CanonicalInterface.ip_mtu``

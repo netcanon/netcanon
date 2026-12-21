@@ -171,13 +171,15 @@ per_field_expectation:
     references: [arista-aoscx-surface]
 
   "interfaces[].mtu":
-    disposition: good
-    note: >
-      Preserved, but say plainly how thin the evidence is: exactly ONE cell
-      populates MTU at all (the kitchen-sink's `Ethernet1` at 9214) and it
-      round-trips unchanged.  `/interfaces/interface/config/mtu` is declared
-      supported on both sides.  Re-check jumbo-frame settings on uplinks
-      after cutover — one preserved value is not a guarantee across a fleet.
+    disposition: lossy
+    reason: >
+      AOS-CX takes 9198 bytes at most, for `mtu` and for `ip mtu` (HPE's
+      command reference).  A larger size is written as 9198 under a
+      `! review:` line that names the source's, and the job is `partial`.
+      EOS's own largest is 9214, which two cells state (the kitchen-sink's
+      `Ethernet1` and 30 interfaces of the 4.32 leaf switch): up to 0.8.1
+      it was written as it stood, a line AOS-CX refuses.  A size of 9198 or
+      less goes through as it is.
     references: [arista-aoscx-surface]
 
   "interfaces[].ipv6_addresses":

@@ -205,11 +205,14 @@ per_field_expectation:
     references: [iosxe-aoscx-surface]
 
   "interfaces[].mtu":
-    disposition: good
-    note: >
+    disposition: lossy
+    reason: >
       The NETCONF parser reads an interface's `<config><mtu>` onto the
-      canonical MTU (1500, 9000 and 9216 in the fixture), and AOS-CX
-      writes `mtu <N>`. GigabitEthernet0/0/0 and GigabitEthernet0/0/1
+      canonical MTU (1500, 9000 and 9216 in the fixture).
+      AOS-CX takes 9198 bytes at most, for `mtu` and for `ip mtu` (HPE's
+      command reference).  A larger size is written as 9198 under a
+      `! review:` line that names the source's, and the job is `partial`.
+      GigabitEthernet0/0/0 and GigabitEthernet0/0/1
       land on one name of this target (`1/1/1`), for which the job is
       `partial`, naming it in `fused_ports`; one of their two MTUs goes
       with that port, a loss of the interface and not of this field.

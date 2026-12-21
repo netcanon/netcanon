@@ -1140,6 +1140,20 @@ def _a_flood_peer_of_ipv6() -> CanonicalIntent:
     )
 
 
+def _an_mtu_past_a_targets_largest() -> CanonicalIntent:
+    """A port, a VLAN interface and a loopback of 9216 bytes: AOS-CX
+    takes 9198 and EOS 9214.  The committed inputs have ports alone."""
+    return CanonicalIntent(
+        hostname="s25",
+        vlans=[CanonicalVlan(id=30, name="v30")],
+        interfaces=[
+            CanonicalInterface(name="GigabitEthernet1/0/1", mtu=9216),
+            CanonicalInterface(name="Vlan30", mtu=9216),
+            CanonicalInterface(name="Loopback0", mtu=9216),
+        ],
+    )
+
+
 def _an_account_in_a_role_its_config_defines(codec: str) -> Callable[[], CanonicalIntent]:
     """The tree of a config of *codec* that defines the role of its
     account: onto its own platform the account names a role no output
@@ -1201,6 +1215,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     ),
     "two VRFs of one L3 VNI": _two_vrfs_of_one_l3_vni,
     "a flood peer of IPv6": _a_flood_peer_of_ipv6,
+    "an MTU past a target's largest": _an_mtu_past_a_targets_largest,
     **{
         f"an account in a role its {codec} config defines": (
             _an_account_in_a_role_its_config_defines(codec)

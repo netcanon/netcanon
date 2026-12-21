@@ -114,7 +114,9 @@ fragments, "..." joins two fragments of one passage.
 - **A1** -- Arista, *EOS User Manual*, Data Transfer:
   <https://www.arista.com/en/um-eos/eos-data-transfer>.
   "The mtu command configures the IPv4 and IPv6 Maximum Transmission
-  Unit (MTU) size" ... "The default MTU size is 1500 bytes."
+  Unit (MTU) size" ... "The default MTU size is 1500 bytes."  The
+  range of the command, read in search results of the same manual
+  2026-12-21: "Values range from 68 to 9214" (EOS 4.36 and 4.37).
 - **H1** -- HPE Aruba Networking, *AOS-CX 10.15 Fundamentals*, `mtu`:
   <https://arubanetworking.hpe.com/techdocs/AOS-CX/10.15/HTML/fundamentals_8400/Content/Chp_IfaceCfg/Iface_cmds/mtu-10.htm>.
   "The largest possible layer 1 frame will be 18 bytes larger than the
@@ -202,10 +204,17 @@ fragments, "..." joins two fragments of one passage.
   On Junos the tags counted are the ones the device's tagging
   statement names; a device that states none is counted by the tags
   its units carry (the renderer writes the statement its units need).
-- A jumbo value near a platform's maximum can pass it once converted
+- AOS-CX takes 9198 bytes at most, for `mtu` and `ip mtu` (H5, H7),
+  and EOS 9214 (A1): one number for every switch that runs the system.
+  A larger payload is written as that largest, under a `! review:` line
+  that names the source's size, and the job is `partial`
+  (`LARGEST_MTU` in `netcanon/migration/codecs/_helpers.py`).  A
+  loopback, which is on no link, has the largest and no such line.
+- On the other platforms the largest differs from one model or card to
+  the next, or was not looked up, and the number is written as it is.
+  A jumbo value near a platform's maximum can pass it once converted
   (IOS-XE `mtu 9216` is Junos `mtu 9230`, above the EX range of
-  9216).  The device refuses such a line when the config is
-  committed; nothing here checks a platform's range.
+  9216); the device refuses such a line when the config is committed.
 - The IP MTU (`ip mtu`, `family inet mtu`, `ipv4 mtu`) counts the same
   bytes on every platform; it is a field of its own, not this one
   (below).

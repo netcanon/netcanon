@@ -2723,7 +2723,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # jobs of the L3VPN PE and of the EVPN leaf with DHCPv6 are
     # `partial` for that before a name is checked (-2 a name shared
     # with a hardware port).
-    "juniper_junos": (4, 0, 7, 0, 0, 5, 0),
+    # And from (4, 0, 7, 0, 0, 5, 0): onto EOS an MTU past 9214 is
+    # written as 9214 under a review line, and the job of the QFX10002
+    # input, one of whose split ports states 9216, is
+    # `partial` for that before a name is checked (-1 several).
+    "juniper_junos": (4, 0, 7, 0, 0, 4, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -2945,8 +2949,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [42, 0, 36, 2, 22, 17, 0]
-        assert sum(by_reason) == 119
+        assert by_reason == [42, 0, 36, 2, 22, 16, 0]
+        assert sum(by_reason) == 118
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

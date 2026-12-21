@@ -87,8 +87,10 @@ from .._helpers import (
     a_mode_not_written,
     ip_mtu_written,
     mode_not_written_review,
+    mtu_that_fits,
     native_vlan_stated,
     same_vendor_version,
+    smaller_mtu_review,
     trunk_list_says,
     two_tags_left_out,
     vni_vlan_not_stated,
@@ -999,8 +1001,15 @@ def _render_interface(
     # ``ip mtu`` for a VLAN interface and a sub-interface too, so those
     # two state the size of their packets there and nowhere else.
     ip_mtu_alone = kind == "svi" or _port_names.is_a_sub_interface(iface.name)
+    # ``ip mtu`` of a routed interface says the size of its packets
+    # below; the larger of the two says what does not fit.
+    smaller = smaller_mtu_review(
+        "aruba_aoscx", max(iface.mtu or 0, iface.ip_mtu or 0), kind=kind,
+    )
+    if smaller:
+        block.append("    ! review: " + review(smaller, f"interface {iface.name}"))
     if iface.mtu is not None and not ip_mtu_alone:
-        block.append(f"    mtu {iface.mtu}")
+        block.append(f"    mtu {mtu_that_fits('aruba_aoscx', iface.mtu)}")
 
     # A name the classifier cannot read (``unknown``) is a port all the
     # same when the tree says it switches: a name left under its source
@@ -1098,7 +1107,7 @@ def _render_interface(
             "aruba_aoscx", iface, stands_for_the_payload=ip_mtu_alone,
         )
         if ip_mtu is not None:
-            block.append(f"    ip mtu {ip_mtu}")
+            block.append(f"    ip mtu {mtu_that_fits('aruba_aoscx', ip_mtu)}")
         if iface.name in carriers and (iface.ipv4_addresses or iface.ipv6_addresses):
             block.append(f"    ! {_carrier_review(iface)}")
         elif _port_names.classify_port_name(iface.name).kind == "mgmt":

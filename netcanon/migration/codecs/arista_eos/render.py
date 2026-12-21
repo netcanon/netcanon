@@ -75,11 +75,13 @@ from .._helpers import (
     kept_access_line,
     kept_trunk_lines,
     mode_not_written_review,
+    mtu_that_fits,
     native_vlan_stated,
     no_trap_community,
     no_vtep_source,
     one_mtu_written,
     second_host_line_doubted,
+    smaller_mtu_review,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     tunnel_of_no_kind,
@@ -94,6 +96,7 @@ from .._helpers import (
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
+from .port_names import classify_port_name
 
 # Arista-local emit-form vocabulary: maps the algorithm tokens
 # emitted by :func:`classify_hash` to the matching ``secret <N>``
@@ -1371,7 +1374,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # One MTU here: the IP MTU where the tree states no payload.
         mtu = one_mtu_written(iface)
         if mtu is not None:
-            out.append(f"   mtu {mtu}")
+            smaller = smaller_mtu_review(
+                "arista_eos", mtu, kind=classify_port_name(iface.name).kind,
+            )
+            if smaller:
+                out.append("   ! review: " + review(smaller, f"interface {iface.name}"))
+            out.append(f"   mtu {mtu_that_fits('arista_eos', mtu)}")
         if not iface.enabled:
             out.append("   shutdown")
         out.append("!")
