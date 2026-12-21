@@ -1636,8 +1636,9 @@ the policy locally:
   not state (group 0, priority 100, no preemption) are the module's,
   and so are the two policies a renderer has to agree with: a key the
   device printed encrypted (`key-string 7`) is not read, and the
-  version is not kept (a renderer writes version 2 where a group above
-  `V1_GROUP_MAX`, or an IPv6 address, needs it).
+  version is the interface's, held on each of its groups
+  (`hsrp_version`; a renderer writes version 2 where a group holds it,
+  or where a group above `V1_GROUP_MAX` or an IPv6 address needs it).
 
 * **`netcanon/migration/codecs/_vtep.py`** -- how the VNIs of a VTEP
   replicate broadcast, for the two Cisco grammars that say it under
