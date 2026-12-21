@@ -610,7 +610,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 if in_group:
                     cut_groups.add(tokens[1])
                 named_inactive.update(_groups_named(tokens[2:] if in_group else tokens))
-                continue
+                client = _client_of_an_option(tokens, len(under))
+                if client is None:
+                    continue
+                # The option is not in force; the client that states it is.
+                tokens = client
             # What a group gives to a path that is deactivated at the
             # top level is not in force either: read, it put an
             # address on a port under a row that said the port was
@@ -916,6 +920,18 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                     bundle[1], {"members": [], "mode": "static"},
                 )
                 found.once.add(entry["members"], member)
+            for key, family in (("dhcp_client", "inet"), ("dhcp_client_v6", "inet6")):
+                # A member that turns its client off does so in either
+                # spelling, whichever the range is written in.
+                if (
+                    attrs.get(key)
+                    and not member_state.get(key)
+                    and not any(
+                        held_back(*own, "unit", "0", "family", *client)
+                        for client in _DHCP_CLIENT if client[0] == family
+                    )
+                ):
+                    member_state[key] = attrs[key]
             for addr in attrs.get("ipv4", []):
                 if "/" in addr and not held_back(
                     *own, "unit", "0", "family", "inet", "address", addr,
@@ -1713,6 +1729,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_encapsulation_row(encapsulated),
         *_bundle_rows(found),
         *_tunnel_rows(found),
+        *_client_option_rows(found),
         *_vrrp6_rows(found),
         *_in_several_vlans_row(in_several),
         *_no_native_unit_row(no_native_unit),
@@ -2820,6 +2837,10 @@ class _Found:
         # by what it is, with the interfaces that state it, in the
         # order read (:func:`_tunnel_rows`).
         self.tunnel_unread: dict[str, dict[str, None]] = {}
+        # By family, the options of a DHCP client the tree has no form
+        # for, and the interfaces that state one, each in the order
+        # read (:func:`_client_option_rows`).
+        self.client_options: dict[str, tuple[dict[str, None], dict[str, None]]] = {}
         # Each kind of ``vrrp-group`` and ``vrrp-inet6-group``
         # statement not read, with the groups that state it, in the
         # order read (:func:`_vrrp6_rows`).
@@ -3484,12 +3505,7 @@ def _apply_interfaces(  # noqa: C901
     # Any other ``family`` payload on the dotted-unit form falls
     # through to parse-and-ignore (the regular sub-finding for IPv4
     # / IPv6 addresses on dotted-unit names is out of scope here).
-    if (
-        second == "family"
-        and len(tokens) == 4
-        and tokens[2] == "inet"
-        and tokens[3] == "dhcp"
-    ):
+    if second == "family" and _is_a_dhcp_client(tokens[2:]):
         # Resolve dotted-unit ``<name>.<unit>`` to the right state
         # bucket: unit 0 collapses onto the parent interface (matching
         # the ``unit 0 family inet dhcp`` branch above); units 1+ are
@@ -3508,14 +3524,14 @@ def _apply_interfaces(  # noqa: C901
                 # an empty ``ge-0/0/0.0`` interface into materialisation.
                 iface_state.pop(name, None)
                 # A line of unit 0, kept apart as every other is (below).
-                target_state.setdefault(_UNIT_0, {})["dhcp_client"] = True
-            else:
-                target_state = state
-            target_state["dhcp_client"] = True
-        else:
-            # No unit suffix — treat as bare interface (rare but
-            # possible for non-physical names).
-            state["dhcp_client"] = True
+                _read_dhcp_client(
+                    target_state.setdefault(_UNIT_0, {}), tokens[2:], parent, found,
+                )
+                _read_dhcp_client(target_state, tokens[2:], parent, found)
+                return
+        # A unit above 0, or no unit suffix — treat as bare interface
+        # (rare but possible for non-physical names).
+        _read_dhcp_client(state, tokens[2:], name, found)
         return
 
     # ``interfaces <name> unit <N> ...``
@@ -3649,33 +3665,14 @@ def _apply_interfaces(  # noqa: C901
                             _say_a_vrrp_statement(_VRRP6_UNREAD, found, at)
                 except ValueError:
                     pass
-        # ``unit <N> family inet dhcp`` — parser symmetry for the
-        # wave-6 render-side emit at 5edf800.  Junos models the DHCP
-        # client as a property of ``family inet`` (replacing the
-        # ``address`` clause); same-vendor round-trip and any
-        # cross-vendor flow that lands on Junos-set-input must
-        # recover ``iface.dhcp_client=True``.
-        if (
-            len(tokens) == 6
-            and tokens[3] == "family"
-            and tokens[4] == "inet"
-            and tokens[5] == "dhcp"
-        ):
-            target_state["dhcp_client"] = True
-        # ``unit <N> family inet6 dhcpv6-client ...``: the unit takes its
-        # IPv6 address from the network.  ``client-type autoconfig``
-        # takes it from a router's advertisements; any other, or a block
-        # whose ``client-type`` is on another line, from a DHCPv6 server.
-        if (
-            len(tokens) >= 6
-            and tokens[3] == "family"
-            and tokens[4] == "inet6"
-            and tokens[5] == "dhcpv6-client"
-        ):
-            if tokens[6:8] == ["client-type", "autoconfig"]:
-                target_state["dhcp_client_v6"] = "slaac"
-            else:
-                target_state.setdefault("dhcp_client_v6", "dhcp6")
+        # ``unit <N> family inet dhcp`` and ``family inet6
+        # dhcpv6-client``: Junos models a DHCP client as a property of
+        # the family, in the place of its ``address``.
+        if tokens[3] == "family" and _is_a_dhcp_client(tokens[4:]):
+            _read_dhcp_client(
+                target_state, tokens[4:],
+                name if unit_num == 0 else f"{name}.{unit_num}", found,
+            )
         # GAP-EVPN-3: ``unit <N> family inet6 address <ipv6>/<prefix>``.
         # Junos treats global / link-local uniformly here (unlike
         # Cisco / Arista which keyword-tag link-local); we infer the
@@ -3916,6 +3913,8 @@ def _apply_interface_range(
       member joins the bundle), and what is said of it
       (``802.3ad`` with another word, ``redundant-parent``)
     * ``interface-range <rname> unit 0 family inet address <ip>/<prefix>``
+    * ``interface-range <rname> unit 0 family inet dhcp`` and ``family
+      inet6 dhcpv6-client`` (each member is a client)
 
     Collected state gets applied to each member interface at
     materialisation time so the canonical tree looks identical
@@ -3991,6 +3990,9 @@ def _apply_interface_range(
         and tokens[5] == "address"
     ):
         state["attrs"].setdefault("ipv6", []).append(tokens[6])
+    # ``unit 0 family inet dhcp`` and ``family inet6 dhcpv6-client``.
+    if tokens[1:4] == ["unit", "0", "family"] and _is_a_dhcp_client(tokens[4:]):
+        _read_dhcp_client(state["attrs"], tokens[4:], f"interface-range {rname}", found)
     # Everything else parses-and-ignores.
 
 
@@ -4406,6 +4408,122 @@ def _read_tunnel_statement(
         label = "a tunnel statement of another kind -- not read"
     if found is not None:
         found.tunnel_unread.setdefault(label, {})[where] = None
+
+
+#: The statement of a unit's family that makes it a DHCP client.
+#: ``dhcp`` was ``dhcp-client`` on an SRX before 17.3R1 (Juniper, "dhcp
+#: (DHCP Client)": the name changed, "the functionality" did not), and a
+#: config that states it so is still read.
+_DHCP_CLIENT = (
+    ("inet", "dhcp"), ("inet", "dhcp-client"), ("inet6", "dhcpv6-client"),
+)
+
+#: The options of such a client the tree has no form for: those of
+#: Juniper's "DHCP Client" and "DHCPv6 Client" topics, and ``vendor-id``
+#: of the IPv6 client, which a committed config states.  A row names
+#: these, and any other word of the text as ``another``.
+_CLIENT_OPTIONS = frozenset({
+    "client-identifier", "force-discover", "interface-identifier",
+    "lease-time", "prefix-delegating", "rapid-commit", "req-option",
+    "retransmission-attempt", "retransmission-interval", "server-address",
+    "update-router-advertisement", "update-server", "use-ra-prefix",
+    "vendor-id",
+})
+
+
+#: How many words a line has, at most, up to the ``family`` of a DHCP
+#: client: ``groups <G> interfaces interface-range <R> unit <N>
+#: family``.
+_CLIENT_AT = 8
+
+
+def _is_a_dhcp_client(words: list[str]) -> bool:
+    """Whether *words*, a line from its family's name on, are of a DHCP
+    client's block."""
+    return tuple(words[:2]) in _DHCP_CLIENT
+
+
+def _client_of_an_option(line: list[str], deactivated: int) -> list[str] | None:
+    """The DHCP client's own statement, of a *line* whose first
+    *deactivated* words are deactivated, where they are an option of the
+    client and not the client; else ``None``.
+
+    ``dhcp { inactive: vendor-id X; }`` is a client with no option in
+    force: the block stands, and only its line in ``display set`` is
+    gone.
+    """
+    for at, word in enumerate(line[:_CLIENT_AT]):
+        if word == "family" and _is_a_dhcp_client(line[at + 1:]):
+            return line[:at + 3] if deactivated > at + 3 else None
+    return None
+
+
+def _read_dhcp_client(
+    state: dict[str, Any], words: list[str], where: str, found: _Found | None,
+) -> None:
+    """Read one line of a unit's DHCP client: the unit takes its address
+    from the network.
+
+    ``display set`` prints a block by its leaves, so a client with an
+    option has no line of its own and each option's line states it.  Up
+    to 0.8.1 the IPv4 client was read from the bare line alone, and a
+    port whose client had an option, or was spelled ``dhcp-client``, had
+    no address on any target and no row that said so.
+
+    IPv6: ``client-type autoconfig`` takes the address from a router's
+    advertisements; any other, or a block whose ``client-type`` is on
+    another line, from a DHCPv6 server.
+
+    Args:
+        state: The unit's bucket.
+        words: The line from its family's name on.
+        where: The interface, for the row.
+        found: The parse's own record, or ``None``.
+    """
+    family, options = words[0], words[2:]
+    if family == "inet":
+        state["dhcp_client"] = True
+    elif options[:2] == ["client-type", "autoconfig"]:
+        state["dhcp_client_v6"] = "slaac"
+    else:
+        state.setdefault("dhcp_client_v6", "dhcp6")
+    if not options or found is None:
+        return
+    option = options[0]
+    if family == "inet6":
+        # Three statements each IPv6 client has to make.  An address is
+        # what the tree's client asks for; a prefix it has no form for.
+        # And each platform makes an identifier of its own.
+        if option in ("client-type", "client-identifier"):
+            return
+        if option == "client-ia-type":
+            if options[1:2] != ["ia-pd"]:
+                return
+            option = "client-ia-type ia-pd"
+    if option not in _CLIENT_OPTIONS and option != "client-ia-type ia-pd":
+        option = "another"
+    stated, names = found.client_options.setdefault(family, ({}, {}))
+    stated[option] = None
+    names[where] = None
+
+
+def _client_option_rows(found: _Found) -> list[str]:
+    """A row of ``dropped_tier3_sections`` for each family whose DHCP
+    clients state an option the tree has no form for: a few interfaces
+    named, the rest counted, the options by name and no value."""
+    rows = []
+    for family, (stated, names) in sorted(found.client_options.items()):
+        listed = list(names)
+        shown = ", ".join(listed[:IN_SEVERAL_SHOWN])
+        rest = len(listed) - IN_SEVERAL_SHOWN
+        if rest > 0:
+            shown += f" and {rest} more"
+        rows.append(
+            f"interfaces {shown}: family {family} DHCP client options "
+            f"({', '.join(sorted(stated))}) -- the tree has no form for "
+            f"them, so the client is translated without them"
+        )
+    return rows
 
 
 def _tunnel_rows(found: _Found) -> list[str]:

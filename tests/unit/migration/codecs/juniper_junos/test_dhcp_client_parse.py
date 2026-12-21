@@ -10,7 +10,9 @@ back to ``dhcp_client=False`` and any cross-vendor flow that
 landed on Junos-set-input lost the flag too.
 
 These tests guard the four token shapes the renderer can emit
-plus the dotted-unit shorthand operators may paste in directly.
+plus the dotted-unit shorthand operators may paste in directly.  A
+client with options, and its other forms, are in
+``test_a_dhcp_client_and_its_options.py``.
 """
 
 from __future__ import annotations

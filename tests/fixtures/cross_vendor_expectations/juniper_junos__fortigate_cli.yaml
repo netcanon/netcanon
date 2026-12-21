@@ -445,13 +445,15 @@ per_field_expectation:
     references: [junos-lag-overview, fortios-lags]
 
   interfaces[].dhcp_client:
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
       Junos's ``set interfaces X unit 0 family inet dhcp`` parses
       to ``dhcp_client=True``; FortiGate render emits ``set mode
-      dhcp`` (replacing ``set ip``).  Marked lossy rather than good
-      because Junos's IPv6 DHCP / RA / SLAAC alternatives are not
-      modelled canonically and drop.
+      dhcp`` (replacing ``set ip``).  Preserved on the one input
+      that states it, ``fxp0`` of ``tsg8139_evpn_leaf_dhcpv6_junos232``.
+      The IPv6 client is a field of its own (``dhcp_client_v6``,
+      ``set ip6-mode dhcp``); the client's options have no form in
+      the tree and a row of the job names them.
     references: [junos-iface-fundamentals, fortios-interface-settings]
 
   interfaces[].vrf:

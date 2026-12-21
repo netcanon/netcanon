@@ -308,10 +308,18 @@ per_field_expectation:
     references: [junos-nxos-surface]
 
   "interfaces[].dhcp_client":
-    disposition: good
-    note: >
-      `family inet dhcp` on unit 0 maps to `ip address dhcp`; preserved on
-      11 of 11 cells.
+    disposition: lossy
+    reason: >
+      Drifts on the one cell that uses it: `fxp0` of
+      `tsg8139_evpn_leaf_dhcpv6_junos232` (`family inet dhcp vendor-id
+      ...`; up to 0.8.1 the Junos parser did not read a client that had an
+      option, and this row said good because no record held one).  The
+      NX-OS codec writes `ip address dhcp` on a physical Ethernet port,
+      mgmt0 or a VLAN interface, and its matrix declares
+      `/interfaces/interface/dhcp-client` lossy for the rest.  This
+      comparison translates no port name, so `fxp0` is none of those to
+      the renderer and gets a review line in place of the client.  In a
+      job, `fxp0` is `mgmt0`, and `ip address dhcp` is written there.
     references: [junos-nxos-surface]
 
   "interfaces[].dhcp_client_v6":
@@ -319,9 +327,9 @@ per_field_expectation:
     reason: >
       Drops on the one cell that uses it: `tsg8139_evpn_leaf_dhcpv6_junos232`
       carries `dhcp_client_v6="dhcp6"` on `fxp0` and the target returns `""`.
-      The NX-OS render emits no DHCPv6-client statement, so the out-of-band
-      management interface arrives with its IPv4 DHCP client intact (see
-      `interfaces[].dhcp_client`) but NO IPv6 address source.  On an
+      The NX-OS render emits no DHCPv6-client statement, so in a job the
+      out-of-band management interface, `mgmt0`, has its IPv4 DHCP client
+      (see `interfaces[].dhcp_client`) but NO IPv6 address source.  On an
       IPv6-managed OOB network the migrated device is unreachable until you
       configure `ipv6 address dhcp` (or a static address) by hand.
     references: [junos-nxos-surface]

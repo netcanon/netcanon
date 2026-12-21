@@ -1231,6 +1231,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos port whose DHCP client has an option keeps its client.**
+  `display set` prints a block by its leaves: a client with an option
+  has no `family inet dhcp` line of its own, and each option's line
+  states it (`family inet dhcp vendor-id <text>`).  The parser read the
+  bare line alone, so such a port had no address on any target, and no
+  row said so.  So had a client spelled `dhcp-client`, its name on an
+  SRX before 17.3R1 (Juniper, "dhcp (DHCP Client)"), and one that an
+  `interface-range` gives its members, IPv6 as well.  All are read now,
+  in set form, in the dotted-unit form and as the device prints them,
+  and a client whose only option is deactivated is still one.  The
+  options have no form in the tree, for either family, and a row names
+  them, a few ports and no value.  On the committed inputs one config
+  moves: the management port of an EVPN leaf is a DHCP client on the
+  eight targets that have a name for the port.  ⚠️ Translate again a
+  Junos config whose DHCP client has an option or is spelled
+  `dhcp-client`.
 - **An EOS VRF is no longer lost to a VLAN of the same name.**  EOS
   states the EVPN instance of a VLAN under `router bgp` / `vlan <id>`,
   which has no name of its own; the parser called it after the VLAN and

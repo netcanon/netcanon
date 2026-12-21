@@ -35,14 +35,21 @@ output is the EX / QFX form: a bundle's members are written under
   CIDR form; IPv4 + IPv6; per-unit and bare-interface forms.  A DHCP
   client (`family inet dhcp`) beside a static address, which another
   platform's interface can have, is a `# review:` line and the job is
-  `partial`; ⚠️ up to 0.8.1 it was left out with no word
+  `partial`; ⚠️ up to 0.8.1 it was left out with no word.  The client
+  is read with whatever options it has, under its older name
+  `dhcp-client` too, and from an `interface-range`; it is written with
+  no option, and a row names those left out (`vendor-id`,
+  `client-identifier`, `update-server`, ...) and no value.  ⚠️ Up to
+  0.8.1 only the bare line was read: a port whose client had an option
+  came out with no address, in jobs that said nothing of it
 - An interface that takes its IPv6 address from the network: `family
   inet6 dhcpv6-client` with the three statements Juniper calls
   mandatory, `client-type` (`stateful` from a DHCPv6 server,
   `autoconfig` from a router's advertisements), `client-ia-type ia-na`
   and `client-identifier duid-type duid-ll`.  The type is read; the
   block's other statements (`vendor-id`, `rapid-commit`, a delegated
-  prefix) are not.  Beside a static address it is a `# review:` line,
+  prefix) are not, and a row names them, as it does the IPv4 client's
+  options.  Beside a static address it is a `# review:` line,
   as the IPv4 client is.  ⚠️ Up to 0.8.1 the block was written with
   none of the three, which Junos does not commit, and an interface that
   takes its address from advertisements was written with no IPv6 at
