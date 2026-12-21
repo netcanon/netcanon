@@ -2613,7 +2613,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # SRv6 routers, `partial` for those alone before any name was
     # checked, pass the validation report and list their names (+2 a
     # name shared with a hardware port).
-    "cisco_iosxr": (15, 0, 11, 2, 0, 0, 0),
+    # And from (15, 0, 11, 2, 0, 0, 0): onto EOS the route-targets of a
+    # VRF of a source with no VXLAN are under a review line, since they
+    # may be those of an MPLS VPN.  The jobs of the two eBGP border
+    # routers and of the XRd SR and SRv6 routers are `partial` for that
+    # before a name is checked (-4 a name shared with a hardware port).
+    "cisco_iosxr": (11, 0, 11, 2, 0, 0, 0),
     # And from (0, 0, 11, 0, 0, 0): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-9).
@@ -2713,7 +2718,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # the EVPN leaf with DHCPv6, `partial` for those alone before any
     # name was checked, passes the validation report and lists its
     # names (+1 a name shared with a hardware port).
-    "juniper_junos": (6, 0, 7, 0, 0, 5, 0),
+    # And from (6, 0, 7, 0, 0, 5, 0): onto EOS the route-targets of a
+    # VRF of a source with no VXLAN are under a review line, and the
+    # jobs of the L3VPN PE and of the EVPN leaf with DHCPv6 are
+    # `partial` for that before a name is checked (-2 a name shared
+    # with a hardware port).
+    "juniper_junos": (4, 0, 7, 0, 0, 5, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -2935,8 +2945,8 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [48, 0, 36, 2, 22, 17, 0]
-        assert sum(by_reason) == 125
+        assert by_reason == [42, 0, 36, 2, 22, 17, 0]
+        assert sum(by_reason) == 119
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
