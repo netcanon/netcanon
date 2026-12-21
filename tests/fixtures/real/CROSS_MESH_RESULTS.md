@@ -3027,7 +3027,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": []... | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": []... | {"interfaces[0] {'name': 'GigabitEthernet1'}": {"dhcp_client": {"source": true, "target": false}, "interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'Loo... |
+| interfaces | DRIFT | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": []... | [{"name": "GigabitEthernet1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": []... | {"interfaces[0] {'name': 'GigabitEthernet1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'Loopback1'}": {"interface_type": {"source": "ianaift:... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden aacf6704>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 
 ### cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt → opnsense  (WARN 18/21)
@@ -8032,7 +8032,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
-| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix... | count drift: 9 → 8 (interfaces) |
+| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "target": ""}, "in... |
 
 ### mikrotik/routeros_diff_verbose_export.rsc → aruba_aoscx  (WARN 18/21)
 
@@ -8068,7 +8068,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 |---|---|---|---|---|
 | hostname | DRIFT | Quinta Router | Quinta_Router | hostname: 'Quinta Router' → 'Quinta_Router' |
 | timezone | DRIFT | Europe/Lisbon |  | timezone: 'Europe/Lisbon' → '' |
-| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.... | count drift: 9 → 8 (interfaces) |
+| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:other", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": "ianaift:other"}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "targ... |
 
 ### mikrotik/routeros_diff_verbose_export.rsc → cisco_iosxr  (WARN 17/21)
 
@@ -8107,7 +8107,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix... | count drift: 9 → 8 (interfaces) |
+| interfaces | DRIFT | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:bridge", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168... | [{"name": "downstream", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix... | {"interfaces[0] {'name': 'downstream'}": {"interface_type": {"source": "ianaift:bridge", "target": ""}}, "interfaces[1] {'name': 'ether1'}": {"default_name": {"source": "ether1", "target": ""}, "in... |
 
 ### mikrotik/routeros_diff_verbose_export.rsc → opnsense  (WARN 20/21)
 
@@ -8393,7 +8393,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | domain | DRIFT | localdomain |  | domain: 'localdomain' → '' |
-| interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | {"interfaces[1] {'name': 'mismatch1'}": {"dhcp_client": {"source": true, "target": false}, "dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | {"interfaces[1] {'name': 'mismatch1'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "test1", "privilege_level": 1, "h... | [] | all 5 local_users dropped |
 
 ### opnsense/opnsense_acl_test_config.xml → opnsense  (WARN 20/21)
@@ -8487,7 +8487,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | domain | DRIFT | internal |  | domain: 'internal' → '' |
-| interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | {"interfaces[1] {'name': 'mismatch1'}": {"dhcp_client": {"source": true, "target": false}, "dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | {"interfaces[1] {'name': 'mismatch1'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 
 ### opnsense/opnsense_core_default.xml → vyos  (WARN 19/21)
@@ -8780,7 +8780,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | domain | DRIFT | internal |  | domain: 'internal' → '' |
-| interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | {"interfaces[1] {'name': 'mismatch1'}": {"dhcp_client": {"source": true, "target": false}, "dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | [{"name": "mismatch0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "192.168.1.1", "prefix_... | {"interfaces[1] {'name': 'mismatch1'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
 | local_users | DRIFT | [{"name": "root", "privilege_level": 15, "hashed_password": "<hidden b0fa4286>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 
 ### opnsense/opnsense_paramiko_shell_capture.xml → vyos  (WARN 19/21)
@@ -8851,7 +8851,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.211.55.100", "prefix_leng... | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.211.55.100", "prefix_leng... | {"interfaces[1] {'name': 'em1'}": {"dhcp_client": {"source": true, "target": false}, "dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
+| interfaces | DRIFT | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.211.55.100", "prefix_leng... | [{"name": "em0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.211.55.100", "prefix_leng... | {"interfaces[1] {'name': 'em1'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}}} |
 
 ### opnsense/opnsense_service_test_config.xml → vyos  (WARN 19/21)
 
@@ -8943,7 +8943,7 @@ One section per non-OK real-capture cell (1152 total).  Sections are ordered by 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | domain | DRIFT | example.test |  | domain: 'example.test' → '' |
-| interfaces | DRIFT | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpor... | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpor... | {"interfaces[0] {'name': 'igc0'}": {"dhcp_client": {"source": true, "target": false}, "dhcp_client_v6": {"source": "dhcp6", "target": ""}}, "interfaces[2] {'name': 'lo0'}": {"interface_type": {"sou... |
+| interfaces | DRIFT | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpor... | [{"name": "igc0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpor... | {"interfaces[0] {'name': 'igc0'}": {"dhcp_client_v6": {"source": "dhcp6", "target": ""}}, "interfaces[2] {'name': 'lo0'}": {"interface_type": {"source": "", "target": "ianaift:bridge"}}} |
 | local_users | DRIFT | [{"name": "api", "privilege_level": 15, "hashed_password": "<hidden 4b006e40>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "root", "privilege_level": 15, "ha... | [] | all 2 local_users dropped |
 
 ### opnsense/user_contrib_supergate_opn25.xml → vyos  (WARN 19/21)
