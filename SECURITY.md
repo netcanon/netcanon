@@ -1785,11 +1785,10 @@ hardening.
   throw-away repository lacks to fail; a scan whose log does not say
   it finished fails; and a
   finding is printed as commit, file, line and detector, never the
-  matched text.  trufflehog does not report a line that carries its
-  ignore marker, so the marker is held to the two lines that need it:
-  the demo images in `deploy/demo.env.example`, whose names its GitLab
-  detector reads as a token, each a placeholder with no digest.  The
-  marker on any other line fails the test.
+  matched text.  No tracked file may carry an inline marker of
+  trufflehog's or gitleaks's: a line that has one is not reported, and
+  the release gate refuses the commit.  A line a detector takes for a
+  secret is written so that it does not match.
   A URI in a fixture that holds a user and a password is
   a finding even when the password is a placeholder: build such a
   string at run time.  The image moves when the gate's does, not on its
