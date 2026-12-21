@@ -536,7 +536,9 @@ def unread_level_rows(
     each given as its *labels* row: ``set`` and the path of its
     hierarchy level down to the first word no reader takes (``set
     protocols bgp``, ``set system services ssh``), never the name or
-    the value after it; or, for a statement one of the detector's
+    the value after it, and ``<name>`` for a VLAN's or a routing
+    instance's within it (``set routing-instances <name> protocols
+    bgp``); or, for a statement one of the detector's
     patterns takes, that pattern's row (:func:`junos_section_row`) --
     what a group the config applies gives such a level, which the
     detector, reading the text, does not see under ``set groups``.

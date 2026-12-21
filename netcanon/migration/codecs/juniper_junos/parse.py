@@ -40,6 +40,10 @@ A statement no reader takes is named too: one row a hierarchy level,
 ``set`` and its path down to the first word no reader takes (``set
 protocols bgp``, ``set system services ssh``), never a name or a value
 (:func:`_what_no_reader_takes`, ``_tier3_detection.unread_level_rows``).
+A statement of a VLAN or of a routing instance is one of these, with
+``<name>`` for the name it is under (``set routing-instances <name>
+protocols bgp``); and a VLAN with no number of its own is in a row by
+its name (:func:`_vlans_of_no_number_row`).
 A statement the Tier-3 detector's patterns take keeps the detector's
 row; one under a group the config applies, which the detector does not
 see, is given that row by the parser.  (A job onto Junos with no name
@@ -1742,6 +1746,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_client_option_rows(found),
         *_vrrp6_rows(found),
         *macs_not_read,
+        *_vlans_of_no_number_row(intent, found),
         *_in_several_vlans_row(in_several),
         *_no_native_unit_row(no_native_unit),
         *_older_native_rows(older_native),
@@ -2878,6 +2883,11 @@ class _Found:
         # The VNIs stated ahead of their VLAN's ``vlan-id``, by the
         # VLAN's name, for the same reason.
         self.vnis_of_no_vlan_yet: dict[str, dict[int, None]] = {}
+        # Every name a ``vlans`` line is under, in the order read, and
+        # those one of them gives a number
+        # (:func:`_vlans_of_no_number_row`).
+        self.vlans_named: dict[str, None] = {}
+        self.vlans_numbered: set[str] = set()
         # The static routes the tree has no form for, by kind, each
         # once by VRF, destination and (for a next hop left out by
         # its preference) its address
@@ -2940,6 +2950,11 @@ _TOP_LEVELS: frozenset[str] = frozenset({
     "multi-chassis", "poe", "switch-options", "version", "virtual-chassis", "vlans",
 })
 
+#: The levels whose next word is a name the operator chose, and what
+#: a path has in the name's place, in the tables and in a row.
+_NAMED_LEVELS = frozenset({"routing-instances", "vlans"})
+_A_NAME = "<name>"
+
 #: The paths of the statements a reader of this parser takes, with
 #: everything under them: :func:`_dispatch_set` and the handlers it
 #: calls, word for word (``version`` is read from the text,
@@ -2948,7 +2963,18 @@ _TOP_LEVELS: frozenset[str] = frozenset({
 #: a statement under the path has no row of this kind.
 _READ: frozenset[tuple[str, ...]] = frozenset({
     ("version",), ("groups",), ("apply-groups",),
-    ("interfaces",), ("vlans",), ("routing-instances",),
+    ("interfaces",),
+    ("vlans", _A_NAME, "vlan-id"), ("vlans", _A_NAME, "description"),
+    ("vlans", _A_NAME, "l3-interface"), ("vlans", _A_NAME, "vxlan", "vni"),
+    ("routing-instances", _A_NAME, "instance-type"),
+    ("routing-instances", _A_NAME, "route-distinguisher"),
+    ("routing-instances", _A_NAME, "description"),
+    ("routing-instances", _A_NAME, "vrf-target"),
+    ("routing-instances", _A_NAME, "interface"),
+    ("routing-instances", _A_NAME, "routing-options", "static", "route"),
+    ("routing-instances", _A_NAME, "routing-options", "static", "defaults"),
+    ("routing-instances", _A_NAME, "routing-options", "rib"),
+    ("routing-instances", _A_NAME, "protocols", "evpn", "ip-prefix-routes", "vni"),
     ("system", "host-name"), ("system", "time-zone"),
     ("system", "domain-name"), ("system", "name-server"),
     ("system", "services", "dhcp-local-server"), ("system", "services", "dhcp"),
@@ -2966,6 +2992,13 @@ _READ: frozenset[tuple[str, ...]] = frozenset({
 #: The paths of the levels a reader takes some of the statements of:
 #: those under :data:`_READ` and no others.
 _READ_IN_PART: frozenset[tuple[str, ...]] = frozenset({
+    ("vlans",), ("vlans", _A_NAME), ("vlans", _A_NAME, "vxlan"),
+    ("routing-instances",), ("routing-instances", _A_NAME),
+    ("routing-instances", _A_NAME, "routing-options"),
+    ("routing-instances", _A_NAME, "routing-options", "static"),
+    ("routing-instances", _A_NAME, "protocols"),
+    ("routing-instances", _A_NAME, "protocols", "evpn"),
+    ("routing-instances", _A_NAME, "protocols", "evpn", "ip-prefix-routes"),
     ("system",), ("system", "services"), ("system", "ntp"), ("system", "syslog"),
     ("system", "login"),
     ("access",), ("access", "address-assignment"),
@@ -2993,7 +3026,12 @@ def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:
     (``protocols bgp``, ``chassis aggregated-devices``), a keyword in
     the grammar -- never a name or a value after it.  A word that is
     not a keyword's shape (:data:`_A_KEYWORD_RE`) is not shown, and
-    the path stops above it.
+    the path stops above it.  The name of a VLAN or of a routing
+    instance is a word an operator chose, and stands in the path as
+    ``<name>`` (:data:`_NAMED_LEVELS`): one row says what forty
+    instances state.  An ``apply-groups`` under such a level names no
+    VLAN and no instance (:func:`_applied_below`), and is not judged
+    here.
 
     Returns:
         None when a reader takes the statement; an empty tuple when its
@@ -3003,6 +3041,13 @@ def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:
     """
     if tokens[0] not in _TOP_LEVELS:
         return ()
+    if tokens[0] in _NAMED_LEVELS and len(tokens) > 1:
+        if _applied_below(tokens) is not None:
+            return None
+        tokens = [tokens[0], _A_NAME, *tokens[2:]]
+        if tokens[2:4] == ["vrf-target", "auto"] and len(tokens) > 4:
+            # ``auto`` is read by itself, not with an ``import-as``.
+            return tuple(tokens[:4])
     # Walked as deep as the tables go, which is a few words.
     depth = 1
     while depth <= len(tokens):
@@ -4034,6 +4079,10 @@ def _apply_vlans(
     ``set vlans <NAME> vxlan vni <VNI>``  (GAP 6)
     ``set vlans <NAME> l3-interface irb.<vid>``  (Phase 4 rank-4)
 
+    Any other statement of a VLAN is a row (:data:`_READ`), and so is
+    a VLAN whose ``vlan-id`` is no number (``none``, ``all``) or is
+    not stated (:func:`_vlans_of_no_number_row`).
+
     A description is kept by the VLAN's name and given to its record
     when the whole config has been read (``_describe_vlans``): a
     set-form config may state it ahead of ``vlan-id``, which makes
@@ -4045,6 +4094,8 @@ def _apply_vlans(
     may omit them; we then build one-shot indices from ``intent.vlans`` so the
     lookup stays correct (just not amortised — fine for small test inputs).
     """
+    if tokens and found is not None:
+        found.vlans_named.setdefault(tokens[0])
     if len(tokens) < 3:
         return
     if vlan_by_id is None:
@@ -4063,6 +4114,8 @@ def _apply_vlans(
             vid = int(tokens[2])
         except ValueError:
             return
+        if found is not None:
+            found.vlans_numbered.add(vlan_name)
         existing = vlan_by_id.get(vid)
         if existing is None:
             new_vlan = CanonicalVlan(id=vid, name=vlan_name)
@@ -4894,6 +4947,38 @@ def _describe_vlans(intent: CanonicalIntent, descriptions: dict[str, str]) -> No
             vlan.description = descriptions[vlan.name]
 
 
+def _vlans_of_no_number_row(intent: CanonicalIntent, found: _Found) -> list[str]:
+    """One row of ``dropped_tier3_sections`` for the VLANs with no
+    number: ``vlan-id none`` or ``all``, a list or a range of them, or
+    no ``vlan-id`` at all.  The tree knows a VLAN by its number, so
+    such a VLAN is no record of it, nor are its description and its
+    VNI.  A few are named and the rest counted.  A VLAN that took its
+    number from the unit its ``l3-interface`` names is in the tree,
+    and is none of these.
+
+    Args:
+        intent: The tree, every line read.
+        found: What the lines stated, the names of the VLANs among it.
+
+    Returns:
+        ``[]`` or the one row.
+    """
+    if len(found.vlans_named) == len(found.vlans_numbered):
+        return []
+    held = {vlan.name for vlan in ticked(intent.vlans)}
+    names = [
+        name for name in ticked(found.vlans_named)
+        if name not in found.vlans_numbered and name not in held
+    ]
+    if not names:
+        return []
+    return [
+        f"vlans {a_few_named(names)}: no number in `vlan-id` -- the tree "
+        "knows a VLAN by its number, so the VLAN is not translated, nor "
+        "its description and its VNI",
+    ]
+
+
 def _vnis_of_later_vlans(
     intent: CanonicalIntent, vlan_by_name: dict[str, CanonicalVlan], found: _Found,
 ) -> None:
@@ -5157,6 +5242,8 @@ def _apply_routing_instances(
     * ``routing-instances <name> instance-type <type>``
     * ``routing-instances <name> route-distinguisher <rd>``
     * ``routing-instances <name> vrf-target target:<rt>``  (both import + export)
+    * ``routing-instances <name> vrf-target auto``  (both, as the
+      keyword the render writes back)
     * ``routing-instances <name> vrf-target import target:<rt>``
     * ``routing-instances <name> vrf-target export target:<rt>``
     * ``routing-instances <name> interface <iface>``
@@ -5164,8 +5251,10 @@ def _apply_routing_instances(
     * ``routing-instances <name> protocols evpn ip-prefix-routes vni <N>``
       — populates :attr:`CanonicalRoutingInstance.l3_vni`.
 
-    Everything else under routing-instances (protocols bgp, routing-
-    options, policies) parses-and-ignores today — future enrichment.
+    Everything else under routing-instances (``protocols bgp``, the
+    other ``routing-options``, ``vrf-import``, the VLANs of a virtual
+    switch) makes the instance and nothing more, and is a row
+    (:data:`_READ`, :func:`_what_no_reader_takes`).
     """
     if len(tokens) < 2:
         return
@@ -5235,8 +5324,12 @@ def _apply_routing_instances(
     if head == "vrf-target":
         # Three variants: ``target:...`` (both), ``import target:...``,
         # ``export target:...``.
-        if len(rest) >= 2 and rest[1].startswith("target:"):
-            rt = rest[1][len("target:"):]
+        # Junos derives the target of ``vrf-target auto`` itself: the
+        # keyword is what the render writes for a target another
+        # platform derives, and is read back as that.
+        derived = rest[1:] == ["auto"]
+        if derived or (len(rest) >= 2 and rest[1].startswith("target:")):
+            rt = "auto" if derived else rest[1][len("target:"):]
             once = (found or _Found(intent)).once
             once.add(ri.rt_imports, rt)
             once.add(ri.rt_exports, rt)
@@ -5308,7 +5401,7 @@ def _apply_routing_instances(
         except ValueError:
             pass
         return
-    # Other sub-paths (protocols bgp, policies) — parse-and-ignore.
+    # Every other sub-path is a row (:func:`_what_no_reader_takes`).
 
 
 def _apply_routing_options(

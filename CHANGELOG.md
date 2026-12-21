@@ -1317,6 +1317,22 @@ timestamp if your timezone matters for an audit.
   `member vni <n>`, with no EVPN instance.  The IOS-XE parser had left
   that VLAN's VNI out, on every target, and any VNI of a VLAN that the
   VTEP has no line for; it reads both now.
+- **What a Junos VLAN or routing instance states and nothing reads is
+  said.**  Of a VLAN the parser reads the number, the description, the
+  routed interface and the VNI; of a routing instance its type,
+  distinguisher, targets, interfaces, static routes, description and
+  Type-5 VNI.  Anything else there was in no output and no row: BGP and
+  IS-IS in an instance, `vrf-import` and `vrf-export` policies, the VLANs
+  of a virtual switch, a DHCP server in an instance, a port listed under
+  its VLAN (`set vlans <name> interface`).  Each kind is a row now, with
+  `<name>` where the operator's own name stands, `set routing-instances
+  <name> protocols bgp`.  A VLAN with no number (`vlan-id none`, `all`,
+  or none stated) was left out in silence too, with its description and
+  its VNI: one row names a few such VLANs and counts the rest.  And
+  `vrf-target auto`, the line written onto Junos for a target the source
+  platform derives, is read back; it was read as nothing.  The rows
+  change no output.  Not reached: a statement under one the reader does
+  take, such as `routing-options rib <table> multipath` in an instance.
 - **A jumbo size AOS-CX or EOS does not take is written as the largest
   it takes, and said.**  HPE gives AOS-CX 9198 bytes at most, for `mtu`
   and for `ip mtu`; Arista gives EOS 9214.  The usual jumbo size of

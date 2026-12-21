@@ -116,8 +116,9 @@ def test_a_vni_ahead_of_its_vlan_id_is_read() -> None:
         (101, 10101, "lo0"),
     ]
     # One VNI on both sides of its ``vlan-id`` is one statement, not an
-    # entry the device holds twice.
-    assert tree.dropped_tier3_sections == []
+    # entry the device holds twice.  The VLAN with no number is a row.
+    (row,) = tree.dropped_tier3_sections
+    assert row.startswith("vlans none: no number in `vlan-id`")
 
 
 def test_the_triplet_form_is_the_same_mac() -> None:

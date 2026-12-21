@@ -606,7 +606,14 @@ Every lossy path is severity `warn`.
   services ssh`, `set system root-authentication`, `set system
   syslog file`, `set system login class`, `set chassis
   aggregated-devices`, `set protocols lldp`, `set routing-options
-  autonomous-system`, `set snmp view`, `set poe interface`.  A group
+  autonomous-system`, `set snmp view`, `set poe interface`.  Under a
+  VLAN or a routing instance the row has `<name>` where your own name
+  stands, and says the kind once however many state it: `set
+  routing-instances <name> protocols bgp`, `... vrf-import`, `... vlans`
+  (the VLANs of a virtual switch or a MAC-VRF), `set vlans <name>
+  interface`.  A VLAN with no number of its own (`vlan-id none` or
+  `all`, or no `vlan-id`) is not translated, nor its description and
+  its VNI: one row names a few of them and counts the rest.  A group
   that is not applied gives none of these, and is one row of its
   own, `unapplied: groups <name>`.  An `apply-groups` below the top
   level gives its level what the group holds there; it is a row, `set
@@ -617,7 +624,8 @@ Every lossy path is severity `warn`.
   whose first word is no top-level statement) is counted in one row
   that shows none of its text, numbered as the text that was given
   numbers it.  What a level the parser reads holds that its reader
-  does not take (`storm-control` under a port's unit) has no row --
+  does not take (`storm-control` under a port's unit, `routing-options
+  rib <table> multipath` in an instance) has no row --
   except what a port states of its bundle (above, "LAGs", and the SRX
   chassis cluster) -- nor has a `delete` line, which is applied.  ⚠️ A
   Junos to Junos job that moves no name writes an applied group's

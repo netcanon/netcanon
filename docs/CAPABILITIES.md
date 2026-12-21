@@ -1684,7 +1684,13 @@ and true of the same sentence — they are not in the output:
   where no reader takes anything of a level at the top (`set
   protocols bgp`, not `set protocols`); a word of another shape -- a
   name, a number, a quoted string -- is not shown, and the row is the
-  path above it; never a value.  A statement one of the detector's
+  path above it; never a value.  A statement of a VLAN or of a routing
+  instance is under a name the operator chose, which the row has as
+  `<name>` (`set routing-instances <name> protocols bgp`, `set vlans
+  <name> interface`), one row for however many state it; and the VLANs
+  with no number (`vlan-id none`, `all`, or none stated), which are not
+  translated, are one row that names a few and counts the rest.  A
+  statement one of the detector's
   patterns below takes is that pattern's row (`set firewall filter
   <name>`), in an applied group as well; one row a path, and past the
   bound one row counts the paths not listed.  A group that is not
@@ -1714,7 +1720,8 @@ and true of the same sentence — they are not in the output:
   text was a config.  Its lines are numbered as the text that was
   given numbers them: a hierarchical text's by the line a statement's
   own words begin on.  What a level the parser reads holds that its
-  reader does not take (`storm-control` under a port's unit) has no
+  reader does not take (`storm-control` under a port's unit,
+  `routing-options rib <table> multipath` in an instance) has no
   row of this kind.  A `delete` line has none either: it is applied,
   and takes out what the lines before it stated (the statement and
   everything under it, by whole words), so a deleted statement is in

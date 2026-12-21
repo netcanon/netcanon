@@ -609,13 +609,14 @@ per_field_expectation:
   "routing_instances[].rt_imports":
     disposition: lossy
     reason: >
-      Same cause as `route_distinguisher`, with a different outcome per form.
-      Junos DOES have a bare `vrf-target auto`, so when imports and exports
-      match, the derivation intent survives.  When they diverge the renderer
-      must use `vrf-target import target:<community>`, which has no `auto`
-      alternative, and the keyword is dropped with a note.  Explicit RTs are
-      unaffected; one NX-OS capture mixes both in a single list and each
-      element is handled on its own.
+      Unlike `route_distinguisher`, Junos has the keyword: a bare
+      `vrf-target auto` is written where imports and exports match, and read
+      back, with an explicit target beside it or none.  Where the two lists
+      differ the renderer writes `vrf-target import target:<community>` and
+      `export`, which take no `auto`: the keyword is left out, a comment line
+      says so and the job is held.  One committed leaf has that form (it
+      imports `auto` and a target of another tenant, and exports `auto`);
+      the other inputs that state a target keep it.
     references: [nxos-junos-surface]
 
   "routing_instances[].rt_exports":

@@ -38,6 +38,13 @@ a read path taken off the parser's list, with every word at the top
 taken for a top-level statement and with the lines in no level left
 uncounted, and has to fail.
 
+A statement of a VLAN or of a routing instance is under a name an
+operator chose, and its row has ``<name>`` in the name's place (``set
+routing-instances <name> protocols bgp``): when these rows were first
+made both levels counted as read, and what their readers left out was
+in no output and no row.  A VLAN with no number (``vlan-id none``) is
+no record of the tree, and is in one row by its name.
+
 Not reached: a statement under a level a reader takes that the reader
 then does not take (``set interfaces ge-0/0/0 unit 0 family
 ethernet-switching storm-control ...``); a ``delete`` line, which the
@@ -76,8 +83,19 @@ READ = frozenset({
     ("groups",),
     ("apply-groups",),
     ("interfaces",),
-    ("vlans",),
-    ("routing-instances",),
+    ("vlans", "<name>", "vlan-id"),
+    ("vlans", "<name>", "description"),
+    ("vlans", "<name>", "l3-interface"),
+    ("vlans", "<name>", "vxlan", "vni"),
+    ("routing-instances", "<name>", "instance-type"),
+    ("routing-instances", "<name>", "route-distinguisher"),
+    ("routing-instances", "<name>", "description"),
+    ("routing-instances", "<name>", "vrf-target"),
+    ("routing-instances", "<name>", "interface"),
+    ("routing-instances", "<name>", "routing-options", "static", "route"),
+    ("routing-instances", "<name>", "routing-options", "static", "defaults"),
+    ("routing-instances", "<name>", "routing-options", "rib"),
+    ("routing-instances", "<name>", "protocols", "evpn", "ip-prefix-routes", "vni"),
     ("system", "host-name"),
     ("system", "time-zone"),
     ("system", "domain-name"),
@@ -377,8 +395,40 @@ A_LINE_EACH_READER_TAKES: dict[tuple[str, ...], tuple[str, str]] = {
     ("groups",): ("set groups fakeGroup system domain-name example.test", "domain"),
     ("apply-groups",): ("set apply-groups fakeGroup", "apply_groups"),
     ("interfaces",): ("set interfaces ge-0/0/1 description fakeUplink", "interfaces"),
-    ("vlans",): ("set vlans fakeVlan vlan-id 10", "vlans"),
-    ("routing-instances",): ("set routing-instances fakeVrf instance-type vrf", "routing_instances"),
+    ("vlans", "<name>", "vlan-id"): ("set vlans fakeVlan vlan-id 10", "vlans"),
+    ("vlans", "<name>", "description"): ("set vlans fakeVlan description fakeFloor", "vlans"),
+    ("vlans", "<name>", "l3-interface"): ("set vlans fakeVlan l3-interface irb.10", "vlans"),
+    ("vlans", "<name>", "vxlan", "vni"): ("set vlans fakeVlan vxlan vni 10010", "vxlan_vnis"),
+    ("routing-instances", "<name>", "instance-type"): (
+        "set routing-instances fakeVrf instance-type vrf", "routing_instances",
+    ),
+    ("routing-instances", "<name>", "route-distinguisher"): (
+        "set routing-instances fakeVrf route-distinguisher 192.0.2.2:7", "routing_instances",
+    ),
+    ("routing-instances", "<name>", "description"): (
+        "set routing-instances fakeVrf description fakeTenant", "routing_instances",
+    ),
+    ("routing-instances", "<name>", "vrf-target"): (
+        "set routing-instances fakeVrf vrf-target target:64500:7", "routing_instances",
+    ),
+    ("routing-instances", "<name>", "interface"): (
+        "set routing-instances fakeVrf interface ge-0/0/0.0", "interfaces",
+    ),
+    ("routing-instances", "<name>", "routing-options", "static", "route"): (
+        "set routing-instances fakeVrf routing-options static route 203.0.113.0/24 next-hop 192.0.2.1",
+        "static_routes",
+    ),
+    ("routing-instances", "<name>", "routing-options", "static", "defaults"): (
+        "set routing-instances fakeVrf routing-options static defaults preference 7", "static_routes",
+    ),
+    ("routing-instances", "<name>", "routing-options", "rib"): (
+        "set routing-instances fakeVrf routing-options rib fakeVrf.inet6.0 "
+        "static route ::/0 next-hop 2001:db8::1",
+        "static_routes",
+    ),
+    ("routing-instances", "<name>", "protocols", "evpn", "ip-prefix-routes", "vni"): (
+        "set routing-instances fakeVrf protocols evpn ip-prefix-routes vni 50007", "routing_instances",
+    ),
     ("system", "host-name"): ("set system host-name fakeBase", "hostname"),
     ("system", "time-zone"): ("set system time-zone Europe/Berlin", "timezone"),
     ("system", "domain-name"): ("set system domain-name example.org", "domain"),
@@ -426,16 +476,37 @@ A_LINE_EACH_READER_TAKES: dict[tuple[str, ...], tuple[str, str]] = {
     ),
     ("switch-options", "vxlan-port"): ("set switch-options vxlan-port 4790", "vxlan_vnis"),
 }
-#: What the VXLAN switch options are read into needs a VNI to be read
-#: onto: said with BASE for those two.
-_A_VNI = (
-    "set vlans fakeVxlan vlan-id 100",
-    "set vlans fakeVxlan vxlan vni 10100",
-)
+#: What a statement of a level needs beside it to be read onto: a VNI
+#: for the VXLAN switch options, a VLAN with its routed unit's address
+#: for what a VLAN states, an instance with a route for what an
+#: instance states.  Said with BASE for that level.
+_BESIDE: dict[str, tuple[str, ...]] = {
+    "switch-options": (
+        "set vlans fakeVxlan vlan-id 100",
+        "set vlans fakeVxlan vxlan vni 10100",
+    ),
+    "vlans": (
+        "set vlans fakeVlan vlan-id 10",
+        "set interfaces irb unit 10 family inet address 198.51.100.129/25",
+    ),
+    "routing-instances": (
+        "set routing-instances fakeVrf instance-type vrf",
+        "set routing-instances fakeVrf routing-options static route 203.0.113.0/24 next-hop 192.0.2.1",
+    ),
+}
 
 #: How many distinct rows of this kind the committed Junos inputs give
 #: together.  It moves when a path is read, or an input is added.
-COMMITTED_LEVEL_ROWS = 68
+COMMITTED_LEVEL_ROWS = 81
+
+
+def _under_a_name(words: list[str]) -> list[str]:
+    """*words* with the name of the VLAN or the routing instance they
+    are under, a word an operator chose, as ``<name>``; as they are
+    where the word there is ``apply-groups``, which names neither."""
+    if words[0] in ("vlans", "routing-instances") and len(words) > 1 and words[1] != "apply-groups":
+        return [words[0], "<name>", *words[2:]]
+    return words
 
 
 def _words(line: str) -> list[str]:
@@ -476,6 +547,7 @@ def _path(words: list[str]) -> tuple[str, ...] | None:
     keyword's shape left off."""
     if words[0] not in TOPS:
         return ()
+    words = _under_a_name(words)
     for depth in range(1, len(words) + 1):
         if tuple(words[:depth]) in READ:
             return None
@@ -769,6 +841,140 @@ def test_the_rows_are_bounded() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Under a name: a VLAN, a routing instance
+# ---------------------------------------------------------------------------
+
+#: Two VLANs and two instances, each stating what is read and what is
+#: not, and the rows of the second kind typed by hand: one for both
+#: names, in the order of the first line each is on.
+NAMED = "\n".join((
+    "set vlans fakeRed vlan-id 10",
+    "set vlans fakeRed description fakeFloor",
+    "set vlans fakeRed interface ge-0/0/1.0",
+    "set vlans fakeBlue vlan-id 20",
+    "set vlans fakeBlue interface ge-0/0/2.0",
+    "set vlans fakeBlue vxlan vni 10020",
+    "set vlans fakeBlue vxlan ingress-node-replication",
+    "set vlans fakeBlue forwarding-options filter input fakeFilter",
+    "set routing-instances fakeOne instance-type vrf",
+    "set routing-instances fakeOne protocols bgp group fakePeers neighbor 192.0.2.9",
+    "set routing-instances fakeOne vrf-table-label",
+    "set routing-instances fakeOne vrf-import fakePolicy",
+    "set routing-instances fakeTwo instance-type virtual-switch",
+    "set routing-instances fakeTwo protocols bgp group fakePeers neighbor 192.0.2.10",
+    "set routing-instances fakeTwo protocols evpn extended-vni-list all",
+    "set routing-instances fakeTwo protocols evpn ip-prefix-routes vni 50007",
+    "set routing-instances fakeTwo protocols evpn ip-prefix-routes advertise direct-nexthop",
+    "set routing-instances fakeTwo vlans fakeInner vlan-id 30",
+    "set routing-instances fakeTwo routing-options auto-export",
+    "set routing-instances fakeTwo routing-options static route 203.0.113.0/24 next-hop 192.0.2.1",
+    "",
+))
+NAMED_ROWS = [
+    "set vlans <name> interface",
+    "set vlans <name> vxlan ingress-node-replication",
+    "set vlans <name> forwarding-options",
+    "set routing-instances <name> protocols bgp",
+    "set routing-instances <name> vrf-table-label",
+    "set routing-instances <name> vrf-import",
+    "set routing-instances <name> protocols evpn extended-vni-list",
+    "set routing-instances <name> protocols evpn ip-prefix-routes advertise",
+    "set routing-instances <name> vlans",
+    "set routing-instances <name> routing-options auto-export",
+]
+
+
+def test_a_statement_under_a_name_is_a_row_with_no_name() -> None:
+    """NAMED's rows are the ones typed here: none has a VLAN's or an
+    instance's name in it, and two instances that state one kind of
+    thing give one row."""
+    tree = jp.read_intent(NAMED)[0]
+    assert tree.dropped_tier3_sections == NAMED_ROWS
+    assert not [row for row in tree.dropped_tier3_sections if "fake" in row]
+    _check_every_unread_statement_is_said(NAMED)
+    _without_what_rows_name(NAMED)
+    assert [(vlan.id, vlan.name) for vlan in tree.vlans] == [(10, "fakeRed"), (20, "fakeBlue")]
+    assert [instance.name for instance in tree.routing_instances] == ["fakeOne", "fakeTwo"]
+
+
+def test_a_level_read_whole_says_nothing_of_a_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The check sees the defect: with ``vlans`` and
+    ``routing-instances`` counted as read, as they were, NAMED has no
+    row at all."""
+    monkeypatch.setattr(jp, "_READ", jp._READ | {("vlans",), ("routing-instances",)})
+    assert jp.read_intent(NAMED)[0].dropped_tier3_sections == []
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(NAMED)
+
+
+#: A VLAN with no number, however it says so; what follows the name in
+#: the row.
+_NO_NUMBER = (
+    ": no number in `vlan-id` -- the tree knows a VLAN by its number, so the VLAN "
+    "is not translated, nor its description and its VNI"
+)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    ["vlan-id none", "vlan-id all", "vxlan vni 10030", "description fakeFloor", "interface ge-0/0/1.0"],
+)
+def test_a_vlan_with_no_number_is_said_by_its_name(statement: str) -> None:
+    tree = jp.read_intent(
+        "set vlans fakeRed vlan-id 10\n" f"set vlans fakeNone {statement}\n",
+    )[0]
+    assert [vlan.name for vlan in tree.vlans] == ["fakeRed"]
+    assert tree.vxlan_vnis == []
+    assert "vlans fakeNone" + _NO_NUMBER in tree.dropped_tier3_sections
+
+
+def test_a_vlan_that_has_a_number_is_in_no_such_row() -> None:
+    """Wherever the number is stated -- after the VLAN's other lines,
+    in a group -- and where the number is that of the routed unit the
+    VLAN names.  Two names of one number are one VLAN, and neither is
+    without its number."""
+    text = "\n".join((
+        "set vlans fakeRed description fakeFloor",
+        "set vlans fakeRed vlan-id 10",
+        "set groups fakeGroup vlans fakeBlue vlan-id 20",
+        "set apply-groups fakeGroup",
+        "set vlans fakeBlue vxlan vni 10020",
+        "set vlans fakeUnit l3-interface irb.30",
+        "set interfaces irb unit 30 family inet address 192.0.2.1/24",
+        "set vlans fakeSame vlan-id 40",
+        "set vlans fakeAgain vlan-id 40",
+        "",
+    ))
+    tree = jp.read_intent(text)[0]
+    assert {vlan.id for vlan in tree.vlans} == {10, 20, 30, 40}
+    assert tree.dropped_tier3_sections == []
+
+
+def test_many_vlans_with_no_number_are_one_row() -> None:
+    text = "".join(f"set vlans fakeV{n} vlan-id none\n" for n in range(500))
+    rows = jp.read_intent(text)[0].dropped_tier3_sections
+    assert len(rows) == 1
+    assert rows[0].startswith("vlans fakeV0, ") and rows[0].endswith(" more" + _NO_NUMBER)
+    assert len(rows[0]) < 400
+
+
+def test_a_target_junos_derives_is_read_and_written_back() -> None:
+    """``vrf-target auto``, which the render writes for a target
+    another platform derives, was read as nothing.  With an
+    ``import-as`` it is more than the tree holds: a row."""
+    text = "set routing-instances fakeVrf instance-type vrf\nset routing-instances fakeVrf vrf-target auto\n"
+    codec = get_codec("juniper_junos")
+    tree = codec.parse(text)
+    instance = tree.routing_instances[0]
+    assert (instance.rt_imports, instance.rt_exports) == (["auto"], ["auto"])
+    assert tree.dropped_tier3_sections == []
+    assert "set routing-instances fakeVrf vrf-target auto" in codec.render(tree).splitlines()
+    more = codec.parse(text.replace("auto\n", "auto import-as 64500 vni-list 10010\n"))
+    assert more.routing_instances[0].rt_imports == []
+    assert more.dropped_tier3_sections == ["set routing-instances <name> vrf-target auto"]
+
+
+# ---------------------------------------------------------------------------
 # What is read and what is not
 # ---------------------------------------------------------------------------
 
@@ -785,8 +991,8 @@ def test_each_path_that_is_read_moves_the_tree(path: tuple[str, ...]) -> None:
     """A statement under each path of READ moves the field of the tree it
     is read into, and is no row of this kind."""
     line, field = A_LINE_EACH_READER_TAKES[path]
-    assert tuple(_words(line[len("set "):])[: len(path)]) == path
-    base = [*BASE, *(_A_VNI if path[0] == "switch-options" else ())]
+    assert tuple(_under_a_name(_words(line[len("set "):]))[: len(path)]) == path
+    base = [*BASE, *_BESIDE.get(path[0], ())]
     with_it = list(dict.fromkeys([*base, line]))
     without = [other for other in with_it if other != line]
     tree = get_codec("juniper_junos").parse("\n".join(with_it) + "\n")
