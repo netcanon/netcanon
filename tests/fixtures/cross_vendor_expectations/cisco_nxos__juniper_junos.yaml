@@ -616,7 +616,9 @@ per_field_expectation:
       `export`, which take no `auto`: the keyword is left out, a comment line
       says so and the job is held.  One committed leaf has that form (it
       imports `auto` and a target of another tenant, and exports `auto`);
-      the other inputs that state a target keep it.
+      the other inputs that state a target keep it.  No committed input
+      states two targets a direction beside `auto`; of a VRF that does, one
+      is written and a `# review:` line names the others.
     references: [nxos-junos-surface]
 
   "routing_instances[].rt_exports":

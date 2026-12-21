@@ -119,6 +119,7 @@ from ...canonical.transforms import (
 from ...limits import charge
 from .._helpers import (
     V3_NO_ACCESS,
+    a_few_named,
     a_mode_not_written,
     client_beside_an_address,
     inform_host_not_written,
@@ -1027,63 +1028,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     f"set routing-instances {_quote_if_needed(ri.name)} "
                     f"route-distinguisher {ri.route_distinguisher}"
                 )
-        # vrf-target: collapse to the compact ``target:X`` form when
-        # import + export are identical; otherwise emit separate
-        # import/export lines.
-        if (
-            ri.rt_imports == ri.rt_exports and ri.rt_imports
-        ):
-            for rt in ri.rt_imports:
-                # (#482) `auto` is a STANDALONE alternative to
-                # `target:<community-id>` in Junos's vrf-target grammar,
-                # not a value substitutable into the community slot --
-                # `vrf-target target:auto` was a non-form.  Emitting the
-                # bare `vrf-target auto` preserves what the operator
-                # actually asked for ("derive it"), which is a better
-                # translation than dropping it.
-                if is_derivation_keyword(rt):
-                    out.append(
-                        f"set routing-instances {_quote_if_needed(ri.name)} "
-                        f"vrf-target auto"
-                    )
-                else:
-                    out.append(
-                        f"set routing-instances {_quote_if_needed(ri.name)} "
-                        f"vrf-target target:{rt}"
-                    )
-        else:
-            # (#482) The diverged branch has no `auto` escape: Junos's
-            # `vrf-target import` / `export` take a community
-            # (`target:<id>`), and the bare `auto` form exists only on
-            # the undifferentiated `vrf-target` statement above.  A
-            # derivation keyword that reaches here is dropped with a
-            # note rather than pasted into the community slot.
-            for rt in ri.rt_imports:
-                if is_derivation_keyword(rt):
-                    out.append(
-                        "# " + derived_review_comment(
-                            "route-target import", "Junos",
-                            where=f"routing-instances {ri.name}",
-                        )
-                    )
-                    continue
-                out.append(
-                    f"set routing-instances {_quote_if_needed(ri.name)} "
-                    f"vrf-target import target:{rt}"
-                )
-            for rt in ri.rt_exports:
-                if is_derivation_keyword(rt):
-                    out.append(
-                        "# " + derived_review_comment(
-                            "route-target export", "Junos",
-                            where=f"routing-instances {ri.name}",
-                        )
-                    )
-                    continue
-                out.append(
-                    f"set routing-instances {_quote_if_needed(ri.name)} "
-                    f"vrf-target export target:{rt}"
-                )
+        out.extend(_vrf_target_lines(ri))
         # Interface bindings: Junos routing-instances always
         # reference a UNIT (:func:`.port_names.logical_unit`).
         for iface_name in ifaces_by_vrf.get(ri.name, []):
@@ -1480,6 +1425,62 @@ def _what_a_vrf_lacks(ri: CanonicalRoutingInstance) -> list[str]:
             "requires a vrf-target or vrf-import and vrf-export "
             "policies, and the source states no route target: set one",
             where,
+        ))
+    return lines
+
+
+def _vrf_target_lines(ri: CanonicalRoutingInstance) -> list[str]:
+    """The ``vrf-target`` lines of *ri*.
+
+    The statement has one community for both directions, or one for
+    each (``import``, ``export``), where ``vrf-import`` takes a list of
+    policies; a second line of a kind takes the place of the first.
+    Up to 0.8.1 one was written for each target of a VRF that has
+    several, and the device kept the last.  One is written now: a target
+    the VRF both imports and exports, else its first; the others are
+    said in a review line.  Policies are not made up for them.
+
+    ``auto`` is an alternative to ``target:<community>`` and is written
+    where both directions have it: Junos has none for one direction, and
+    there a comment line says so (:func:`derived_review_comment`).
+    """
+    head = f"set routing-instances {_quote_if_needed(ri.name)} vrf-target"
+    stated = {
+        way: [rt for rt in targets if not is_derivation_keyword(rt)]
+        for way, targets in (("import", ri.rt_imports), ("export", ri.rt_exports))
+    }
+    exported = set(stated["export"])
+    shared = next((rt for rt in stated["import"] if rt in exported), None)
+    one = {way: shared or next(iter(targets), None) for way, targets in stated.items()}
+    imports, exports = (
+        [rt for rt in targets if is_derivation_keyword(rt) or rt == one[way]]
+        for way, targets in (("import", ri.rt_imports), ("export", ri.rt_exports))
+    )
+    lines: list[str] = []
+    if imports == exports:
+        for rt in imports:
+            lines.append(f"{head} auto" if is_derivation_keyword(rt) else f"{head} target:{rt}")
+    else:
+        for way, targets in (("import", imports), ("export", exports)):
+            for rt in targets:
+                lines.append(
+                    "# " + derived_review_comment(
+                        f"route-target {way}", "Junos", where=f"routing-instances {ri.name}",
+                    )
+                    if is_derivation_keyword(rt) else f"{head} {way} target:{rt}"
+                )
+    left_out = [
+        f"{way}s {a_few_named(others)}"
+        for way, targets in stated.items()
+        if (others := [rt for rt in targets if rt != one[way]])
+    ]
+    if left_out:
+        lines.append("# review: " + review(
+            f"routing instance {ri.name} also {' and '.join(left_out)}: a Junos "
+            "vrf-target has one route target a direction, so they are not "
+            "written: state every target of the instance in vrf-import and "
+            "vrf-export policies, which Junos uses in place of vrf-target",
+            f"routing-instances {ri.name}",
         ))
     return lines
 

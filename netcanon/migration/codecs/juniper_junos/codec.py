@@ -108,6 +108,17 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/routing-instances/instance/instance-type",),
     ),
     (
+        "A Junos `vrf-target` states one route target for both directions, "
+        "or one for `import` and one for `export`.  Of a VRF with more, one "
+        "is written -- a target the VRF both imports and exports, else its "
+        "first -- and a `# review:` line names the others, to be stated in "
+        "`vrf-import` and `vrf-export` policies.",
+        (
+            "/routing-instances/instance/rt-imports",
+            "/routing-instances/instance/rt-exports",
+        ),
+    ),
+    (
         "Junos states a gateway's MAC on its IRB unit and has none for the "
         "switch: the MAC a source sets once (`fabric forwarding "
         "anycast-gateway-mac` on NX-OS, `ip virtual-router mac-address` on "

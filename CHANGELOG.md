@@ -1343,6 +1343,16 @@ timestamp if your timezone matters for an audit.
   platform derives, is read back; it was read as nothing.  The rows
   change no output.  Not reached: a statement under one the reader does
   take, such as `routing-options rib <table> multipath` in an instance.
+- **A VRF with several route targets is written one `vrf-target` on
+  Junos, and the others are said.**  The statement has one target for
+  both directions, or one for each.  A line was written for every target
+  of the VRF, and Junos keeps the last, so an instance that imports from
+  three tenants imported from one, in jobs that said `completed`.  One is
+  written now, a target the VRF both imports and exports where it has
+  one, and a `# review:` line names the rest and says to state them all
+  in `vrf-import` and `vrf-export` policies; the job is `partial`.
+  ⚠️ Translate again a config onto Junos whose VRFs have more than one
+  route target a direction.
 - **An interface of a VRF the config does not define is in that VRF
   on Junos, and a VRF outside any VPN is a `virtual-router`.**
   Other platforms name the VRF on the interface; on Junos the

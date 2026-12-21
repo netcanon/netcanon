@@ -1035,6 +1035,21 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   instance: its addresses were in the global table, in jobs that
   said `completed` with nothing to say of it.  Translate such a
   config again.
+- **A VRF with several route targets needs policies on Junos.**
+  Juniper's syntax for `vrf-target` is one community, one `import` and
+  one `export` (`vrf-target { community; auto; import community; export
+  community; }`, CLI reference); `vrf-import` and `vrf-export` take a
+  list of policies, and a policy can name any number of targets.  So of a VRF with more than one target a
+  direction, one is written -- a target the VRF both imports and
+  exports, else its first -- and a `# review:` line names the others,
+  which holds the job `partial`.  State every target of the instance in
+  the two policies, the written one among them: Junos then takes the
+  policies in place of `vrf-target`.  (That a second `vrf-target` line
+  of a kind replaces the first is inferred from that syntax; no
+  sentence of Juniper's that says it was found.)
+  ⚠️ Up to 0.8.1 a line was written for each target, and Junos keeps the
+  last: the VRF took in and gave out the routes of one target, in jobs
+  that said `completed`.  Translate such a config again.
 - **Loopbacks.**  Junos has one loopback interface, `lo0`: unit 0 is
   the loopback of the global routing table, and each routing
   instance takes a unit of its own.  A unit of `lo0` is the loopback

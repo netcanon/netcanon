@@ -544,6 +544,24 @@ per_field_expectation:
       the source's did not.  Up to 0.8.1 every one was written `vrf`.
     references: [iosxr-junos-surface]
 
+  "routing_instances[].rt_imports":
+    disposition: lossy
+    reason: >
+      A Junos `vrf-target` has one route target for both directions, or one
+      for each, where an IOS XR `import route-target` block lists any number.
+      Of a VRF with several, one is written (one it both imports and exports,
+      else its first) and a `# review:` line names the others, to be stated
+      in `vrf-import` and `vrf-export` policies; the job is held.  Two VRFs
+      of each of the three VPNv4 PE inputs import and export two targets.
+      Up to 0.8.1 a line was written for each, of which Junos keeps the last.
+    references: [iosxr-junos-surface]
+
+  "routing_instances[].rt_exports":
+    disposition: lossy
+    reason: >
+      As `rt_imports`: the same six VRFs export two targets each.
+    references: [iosxr-junos-surface]
+
   "routing_instances[].description":
     disposition: good
     note: >
