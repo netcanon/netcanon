@@ -497,8 +497,8 @@ per_field_expectation:
   "routing_instances[].instance_type":
     disposition: lossy
     reason: >
-      Drifts on 3 cells / 8 instances: `mac-vrf` -> `vrf`.  Arista EVPN leaves
-      declare a per-VLAN MAC-VRF; NX-OS renders every routing instance as
+      Drifts on each cell whose source states an EVPN instance of a VLAN
+      (`router bgp` / `vlan <id>`): `mac-vrf` -> `vrf`.  NX-OS renders every routing instance as
       `vrf context <name>`, which has no MAC-VRF form, so the discriminator
       downgrades (`/routing-instances/instance/instance-type`, declared lossy
       by the target).  The instance name, RD, route-targets and L3 VNI all

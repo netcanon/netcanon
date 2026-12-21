@@ -158,6 +158,7 @@ from ..ip_transition import embedded_ipv4s
 from ..migration._derived_values import is_derivation_keyword
 from ..migration._disabled_accounts import without_disabled_accounts
 from ..migration._one_line import one_line_each, secrets_left_out, text_only_each
+from ..migration._routing_instances import vlan_instances
 from ..migration.canonical.intent import CanonicalIntent
 from ..migration.codecs.base import ParseError
 from ..migration.codecs.registry import get_codec
@@ -382,6 +383,10 @@ def sanitize_intent(  # noqa: C901
     sanitized.syslog_servers = _redact_ip_list(
         sanitized.syslog_servers, "syslog_servers", "ipv4-public", table, subs,
         redactor=table.redact_host)
+
+    # Which routing instances are a VLAN's, read before a name moves.
+    evpn_instances = vlan_instances(sanitized)
+    vlan_names = {vlan.name for vlan in sanitized.vlans if vlan.name}
 
     # ---- interfaces ----
     for i, iface in enumerate(sanitized.interfaces):
@@ -1029,15 +1034,24 @@ def sanitize_intent(  # noqa: C901
         sanitized.raw_sections = {}
 
     # ---- routing-instance descriptions + RD / route-targets ----
+    # A VLAN's EVPN instance keeps the name its VLAN has now, or the one
+    # made of the VLAN's id alone: a renderer finds the VLAN by it, and
+    # given a VRF's placeholder the ``vlan <id>`` block of an EOS
+    # ``router bgp`` was not in the output (up to 0.8.1).
+    of_a_vlan = {
+        id(ri): table.redact_vlan_name(ri.name) if ri.name in vlan_names else ri.name
+        for _, ri in evpn_instances
+    }
     for i, ri in enumerate(sanitized.routing_instances):
         if ri.name:
-            new_name = table.redact_vrf_name(ri.name)
-            subs.append(Substitution(
-                category="vrf-name",
-                field=f"routing_instances[{i}].name",
-                original=ri.name,
-                redacted=new_name,
-            ))
+            new_name = of_a_vlan.get(id(ri)) or table.redact_vrf_name(ri.name)
+            if new_name != ri.name:
+                subs.append(Substitution(
+                    category="vrf-name",
+                    field=f"routing_instances[{i}].name",
+                    original=ri.name,
+                    redacted=new_name,
+                ))
             ri.name = new_name
         if ri.description:
             subs.append(Substitution(

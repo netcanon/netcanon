@@ -1455,7 +1455,16 @@ lines are read in order, and a list holds the entries of both, each
 once.  Held by `tests/unit/migration/test_a_vrf_stated_twice.py`,
 which types each grammar's two stanzas, one combined stanza and what
 the device holds, and pins which parsers and renderers fail with
-each gate taken out.
+each gate taken out.  A name being one record's whatever its type, a
+VLAN's EVPN instance (`mac-vrf`; the `vlan <id>` block of an EOS
+`router bgp`, which has no name) must not take a VRF's: a parser finds
+it by its VLAN's id and names it when the config has been read
+(`name_vlan_instances`: after its VLAN, or `VLAN<id>` where another
+VLAN or a VRF is called so), a renderer reads the VLAN back
+(`vlan_of_an_instance`), and a pass that moves a VLAN or replaces its
+name asks which instances are a VLAN's (`vlan_instances`).  Held by
+`tests/unit/migration/test_a_vrf_and_a_vlan_of_one_name.py`, which
+reads each block of the committed EOS configs from their text.
 
 **An entry stated twice is one entry**
 (`netcanon/migration/_stated_twice.py`).  A config merged by hand, or

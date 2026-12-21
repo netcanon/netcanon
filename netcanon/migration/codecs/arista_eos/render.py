@@ -46,6 +46,7 @@ from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
 from ..._roles import role_defined_line, same_platform
+from ..._routing_instances import vlan_of_an_instance
 from ..._said import review
 from ..._user_secrets import (
     classify_hash,
@@ -1329,8 +1330,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     #         (instance_type == "vrf")
     #       * ``vlan <vid> / rd / route-target ...`` for per-VLAN
     #         EVPN MAC-VRF bindings (instance_type == "mac-vrf",
-    #         GAP-EVPN-1).  vid is reverse-looked-up from the
-    #         routing-instance name → CanonicalVlan.name match.
+    #         GAP-EVPN-1).  vid is read back from the instance's
+    #         name (``vlan_of_an_instance``).
     #     ASN defaults to a placeholder since CanonicalIntent
     #     doesn't model BGP config beyond what VRFs need;
     #     operators re-emit as needed.
@@ -1348,20 +1349,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         for ri in ris_with_bgp_meta:
             out.append("   !")
             if ri.instance_type == "mac-vrf":
-                # Reverse-lookup the VLAN id by name.  Fall back
-                # to parsing ``VLAN<N>`` synthetic-form (the
-                # parse path uses this when CanonicalVlan.name
-                # is empty).  If neither works, skip — render
-                # would emit an invalid ``vlan <name>`` line.
-                vid = vid_by_name.get(ri.name)
-                if vid is None and ri.name.startswith("VLAN"):
-                    try:
-                        vid = int(ri.name[len("VLAN"):])
-                    except ValueError:
-                        vid = None
+                vid = vlan_of_an_instance(ri.name, vid_by_name)
                 if vid is None:
-                    # Can't resolve back to a VID — skip the
-                    # block rather than emit nonsense.
+                    # Junos names a MAC-VRF as it likes, and one can
+                    # hold several VLANs.
+                    place = f"routing instance {ri.name}"
+                    out.append("   ! review: " + review(
+                        f"{place} is a MAC-VRF of the source, and no VLAN "
+                        f"of this config has its name; EOS states the rd and "
+                        f"the route targets of a MAC-VRF under `vlan <id>`, "
+                        f"so they are not written: add them under each VLAN "
+                        f"of it", place,
+                    ))
                     continue
                 out.append(f"   vlan {vid}")
             else:

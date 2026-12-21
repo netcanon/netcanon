@@ -92,6 +92,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
 
+from .._routing_instances import name_vlan_instances, vlan_instances
 from .transforms import (
     TRUNK_ALLOWED_SPECIFICITY_BOUND,
     is_every_vlan,
@@ -342,6 +343,9 @@ def translate_vlan_ids(  # noqa: C901
             f"vlan_rename: VLAN {missing} is present nowhere in the parsed "
             f"config (no stanza or interface reference); entry ignored"
         )
+
+    # Which VLAN each EVPN instance is of, before a name moves (Pass 4).
+    evpn_instances = vlan_instances(intent)
 
     # Build the post-rewrite vlans list.  We defer actually assigning
     # back onto intent.vlans until we've resolved all collisions,
@@ -638,6 +642,43 @@ def translate_vlan_ids(  # noqa: C901
                 vx.vlan_id = renames[vx.vlan_id]
             kept_vnis.append(vx)
         intent.vxlan_vnis = kept_vnis
+
+    # ------------------------------------------------------------------
+    # Pass 4 — a VLAN's EVPN instance goes with its VLAN.
+    # ------------------------------------------------------------------
+    # The ``vlan <id>`` block of an EOS ``router bgp`` is an instance that
+    # is called after its VLAN, or ``VLAN<id>``: left under that name, the
+    # instance of VLAN 100 was written for a VLAN 100 that is VLAN 200 now.
+    kept_instances = {
+        vid: ri for vid, ri in evpn_instances if vid not in renames and vid not in drops
+    }
+    gone: list[object] = []
+    for vid, instance in evpn_instances:
+        if vid in drops:
+            why = "which was dropped"
+        elif vid not in renames:
+            continue
+        elif renames[vid] in kept_instances:
+            why = f"merged into VLAN {renames[vid]}, which has an instance of its own"
+        else:
+            kept_instances[renames[vid]] = instance
+            continue
+        gone.append(instance)
+        result.warnings.append(
+            f"vlan_rename: EVPN instance {instance.name!r} is of VLAN {vid}, "
+            f"{why} — its route distinguisher and route targets removed"
+        )
+    if gone:
+        taken_out = {id(instance) for instance in gone}
+        intent.routing_instances = [
+            ri for ri in intent.routing_instances if id(ri) not in taken_out
+        ]
+    # Named again only where the name no longer says which VLAN: made of
+    # the old id, or of a VLAN that was merged into one of another name.
+    still_said = {id(ri) for vid, ri in vlan_instances(intent) if kept_instances.get(vid) is ri}
+    name_vlan_instances(
+        intent, {vid: ri for vid, ri in kept_instances.items() if id(ri) not in still_said},
+    )
 
     # (#4) A rename/drop invalidates verbatim vendor-provenance group bodies
     # (Junos apply-groups): re-emitting them resurrects the PRE-renumber VLAN

@@ -142,6 +142,19 @@ captures of one are welcome (see
   Up to 0.8.1 a VRF whose import and export targets were the same was
   written `route-target both <rt>`, which is no statement of a VRF's
   block: look for one in a config translated onto EOS before
+- The EVPN instance of a VLAN (`router bgp` / `vlan <id>`), as a
+  routing instance of type `mac-vrf`.  EOS gives it no name; it is
+  called after its VLAN, or `VLAN<id>` where the VLAN has no name or a
+  VRF or another VLAN has the same one.  Junos writes it as a
+  `mac-vrf` of that name; IOS-XE, IOS XR, NX-OS, AOS-CX, OS10 and VyOS
+  have no such type here and write a VRF of that name, which no
+  interface is in.  ⚠️ Up to 0.8.1 a VLAN and a VRF of one name were
+  one record: an EOS output lacked the VRF, and any other had it with
+  the VLAN's route targets among its own, in jobs that did not say so.
+  Translate a config that calls a VLAN after its VRF again.  Onto EOS,
+  a Junos `mac-vrf` that no VLAN is called after is a `! review:`
+  line: EOS states its route distinguisher and route targets under
+  each VLAN
 - Tunnel interfaces — `tunnel mode`, and the two ends in the forms
   Arista's AVD writes after it: `tunnel source interface <name>` or
   `tunnel source <address>`, then `tunnel destination <address>`.

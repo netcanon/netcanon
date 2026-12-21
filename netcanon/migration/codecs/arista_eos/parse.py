@@ -56,6 +56,7 @@ from collections.abc import Callable
 from typing import Any
 
 from ..._radius_secrets import EOS_ENVELOPE
+from ..._routing_instances import name_vlan_instances
 from ..._tier3_detection import (
     is_an_iosxe_cli_section_line,
     left_out_rows,
@@ -1352,8 +1353,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     #
     # Ordering (round-trip fix, 2026-06): the fold runs BEFORE
     # ``_parse_router_bgp`` so the EVPN MAC-VRF name derivation
-    # (``router bgp / vlan N`` -> CanonicalRoutingInstance keyed by the
-    # matching CanonicalVlan.name) sees the SAME vlan names on the
+    # (``router bgp / vlan N`` -> CanonicalRoutingInstance named after
+    # its CanonicalVlan) sees the SAME vlan names on the
     # source parse and the rendered-output re-parse.  Previously the
     # fold ran AFTER _parse_router_bgp, so a description-only SVI had no
     # VLAN record yet on the source parse (MAC-VRF fell back to the
@@ -1716,12 +1717,13 @@ def _parse_router_bgp(raw: str, intent: CanonicalIntent) -> None:
     and closes nothing either.  The section ends at a line in column 0
     that is not a ``!`` or a comment.
 
-    For ``vlan <N>``: the routing-instance is keyed by the
-    matching CanonicalVlan.name (the ``vlan <N> name <NAME>``
-    block earlier in the file).  ``instance_type="mac-vrf"`` to
-    discriminate from L3 VRF entries (``instance_type="vrf"``).
-    Junos render emits these with the same instance_type
-    propagated.
+    A ``vlan <N>`` block is a routing instance of its own, of type
+    ``mac-vrf``, found by its VLAN's id and never by a name: EOS gives
+    it none, and a VLAN is often called after its VRF.  It is named
+    when the last section has been read
+    (:func:`~netcanon.migration._routing_instances.name_vlan_instances`):
+    after its VLAN (the ``vlan <N>`` / ``name <NAME>`` stanza), or
+    ``VLAN<N>`` where that name is not this VLAN's alone.
     """
     in_bgp = False
     once = Uniques()
@@ -1737,8 +1739,10 @@ def _parse_router_bgp(raw: str, intent: CanonicalIntent) -> None:
     section_indent = 0
     # A ``vrf`` or ``vlan`` line finds its record by key.  Scanned for,
     # one line per VRF or VLAN cost the square of them.
-    instances = GrowingIndex(lambda: intent.routing_instances, lambda ri: ri.name)
-    vlans_by_id = GrowingIndex(lambda: intent.vlans, lambda vlan: vlan.id)
+    vrfs = GrowingIndex(
+        lambda: intent.routing_instances, lambda ri: (ri.instance_type, ri.name),
+    )
+    of_vlan: dict[int, CanonicalRoutingInstance] = {}
     for raw_line in ticked(lines):
         stripped = raw_line.strip()
         if not stripped:
@@ -1769,7 +1773,7 @@ def _parse_router_bgp(raw: str, intent: CanonicalIntent) -> None:
             current_ri = None
             if stripped.startswith("vrf "):
                 vrf_name = stripped.split(None, 1)[1].strip()
-                current_ri = instances.get(vrf_name)
+                current_ri = vrfs.get(("vrf", vrf_name))
                 if current_ri is None:
                     # ``router bgp X / vrf Y`` declares a VRF context
                     # even if no standalone ``vrf instance Y`` was
@@ -1777,49 +1781,24 @@ def _parse_router_bgp(raw: str, intent: CanonicalIntent) -> None:
                     # dropped.
                     current_ri = CanonicalRoutingInstance(name=vrf_name)
                     intent.routing_instances.append(current_ri)
-                # Defensive: a freshly-seen VRF context is L3, not
-                # MAC-VRF.  If a previous parse had marked it
-                # ``mac-vrf``, that's a re-declaration error and we
-                # leave the existing tag (don't silently flip).
                 continue
             # GAP-EVPN-1: ``vlan <N>`` opens a per-VLAN EVPN MAC-VRF
-            # binding block.  Look up the matching CanonicalVlan to
-            # derive the routing-instance name (vlan.name when set;
-            # ``VLAN<N>`` synthetic fallback otherwise).  The same
-            # synthetic-name convention lets render look up the
-            # source vlan_id back from the routing-instance name.
-            # Only at the section's own depth: deeper, ``vlan <N>`` is
-            # a line of a ``vlan-aware-bundle`` block, not a MAC-VRF.
+            # binding block.  Only at the section's own depth: deeper,
+            # ``vlan <N>`` is a line of a ``vlan-aware-bundle`` block,
+            # not a MAC-VRF.
             m_vlan = _VLAN_HEADER_RE.match(stripped)
             if m_vlan:
                 try:
                     vid = int(m_vlan.group(1))
                 except ValueError:
                     continue
-                vlan = vlans_by_id.get(vid)
-                ri_name = (vlan.name if vlan and vlan.name else f"VLAN{vid}")
-                existing = instances.get(ri_name)
-                if existing is None:
+                current_ri = of_vlan.get(vid)
+                if current_ri is None:
                     current_ri = CanonicalRoutingInstance(
-                        name=ri_name, instance_type="mac-vrf",
+                        name=f"VLAN{vid}", instance_type="mac-vrf",
                     )
+                    of_vlan[vid] = current_ri
                     intent.routing_instances.append(current_ri)
-                else:
-                    # Existing entry: tag it as mac-vrf if no other
-                    # parse path already populated as L3.  ``vrf``
-                    # context wins by precedence; if both are seen
-                    # (extremely unusual — same name as both an L3
-                    # VRF and a MAC-VRF binding), keep the first
-                    # type and merge RD/RTs.
-                    current_ri = existing
-                    if (
-                        existing.instance_type == "vrf"
-                        and not existing.route_distinguisher
-                        and not existing.rt_imports
-                        and not existing.rt_exports
-                    ):
-                        # Empty placeholder — safe to upgrade.
-                        existing.instance_type = "mac-vrf"
             # ``vlan-aware-bundle <name>`` and ``address-family ...``
             # open blocks this parser does not read; any other line is
             # a setting of the section's.
@@ -1842,6 +1821,7 @@ def _parse_router_bgp(raw: str, intent: CanonicalIntent) -> None:
         # ``redistribute learned`` / ``redistribute connected`` —
         # parse-and-ignore.  Future enrichment under
         # CanonicalRoutingInstance.redistribute_*.
+    name_vlan_instances(intent, of_vlan)
 
 
 def _is_tag_statement(statement: str) -> bool:

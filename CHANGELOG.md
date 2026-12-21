@@ -1231,6 +1231,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An EOS VRF is no longer lost to a VLAN of the same name.**  EOS
+  states the EVPN instance of a VLAN under `router bgp` / `vlan <id>`,
+  which has no name of its own; the parser called it after the VLAN and
+  looked it up among the VRFs by that name.  A VLAN is often called
+  after its VRF, and the two were then one record of the VLAN's type:
+  an EOS output had no `vrf instance` line for the VRF, and any other
+  had the VRF with the route targets of both, in a job that did not say
+  so.  Two VLANs of one name lost one of their two instances the same
+  way.  Each block is a record of its own now, found by its VLAN's id;
+  it is called after its VLAN where nothing else has that name, and
+  `VLAN<id>` where a VRF or another VLAN does.  In a config with such a
+  pair, look for its VRFs in an output of 0.8.1 or earlier, or
+  translate it again.  The instance also goes with its VLAN now where a
+  VLAN map gives the VLAN another id (it was written for the old one)
+  or drops it, which the job says; the sanitiser, which left such
+  blocks out of an EOS config, keeps them; and a MAC-VRF of Junos that
+  no VLAN is called after is a `! review:` line on EOS, where it was
+  left out with no word.
 - **A VRF's route targets onto EOS are written in the VRF's form.**
   Under `router bgp`, EOS takes `route-target both <rt>` in a VLAN's
   block, and in a VRF's an import and an export line that each name the

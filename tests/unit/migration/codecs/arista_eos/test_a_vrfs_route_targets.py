@@ -168,7 +168,7 @@ class TestWhatIsRead:
 #: output that have them.
 _WITH_TARGETS = (
     ("arista_eos", "arista_eos/batfish_eos_evpn_vlan_based_leaf.txt", {"vlan", "vrf"}),
-    ("arista_eos", "arista_eos/dtn_dcs_7050sx3_48yc8_eos4321.txt", {"vlan"}),
+    ("arista_eos", "arista_eos/dtn_dcs_7050sx3_48yc8_eos4321.txt", {"vlan", "vrf"}),
     ("juniper_junos", "junos/batfish_evpntype5_router1_junos2541.set", {"vrf"}),
     ("juniper_junos", "junos/batfish_l3vpn_pe1_junos2541.set", {"vrf"}),
     ("cisco_nxos", "cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt", {"vrf"}),

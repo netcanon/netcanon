@@ -22,14 +22,103 @@ holds each name once, and again before every render
 give two VRFs one name and a caller can hand a renderer any tree.  A
 record with no name is left as it is: nothing says which VRF it is.
 
-Guarded by ``tests/unit/migration/test_a_vrf_stated_twice.py``.
+So a name is one record's, whatever its type, and a VLAN's EVPN
+instance (type ``mac-vrf``: the ``vlan <id>`` block of an EOS ``router
+bgp``) needs one that no VRF has.  EOS gives it none of its own; it is
+called after its VLAN, and a VLAN is often called after its VRF.  Up to
+0.8.1 the two were then one record, of type ``mac-vrf``, with the VRF's
+route distinguisher and the route targets of both: the VRF was in no
+output, and nothing said so.  :func:`name_vlan_instances` gives the
+names and :func:`vlan_of_an_instance` reads the VLAN back from one.
+
+Guarded by ``tests/unit/migration/test_a_vrf_stated_twice.py`` and
+``test_a_vrf_and_a_vlan_of_one_name.py``.
 """
 
 from __future__ import annotations
 
+import re
+from collections import Counter
+from collections.abc import Mapping
 from typing import Any
 
 from .limits import ticked
+
+#: The name of a VLAN's EVPN instance that is not called after its VLAN:
+#: the VLAN's id.  Zeros before it keep it from a VRF or a VLAN that is
+#: called so.
+_BY_ITS_ID = re.compile(r"VLAN0*([1-9][0-9]{0,3})")
+
+
+def vlan_of_an_instance(name: str, vlan_by_name: Mapping[str, int]) -> int | None:
+    """The VLAN whose EVPN instance is called *name*
+    (:func:`name_vlan_instances`), or ``None`` where no VLAN of the
+    config has the name and it states no VLAN id.
+
+    Args:
+        name: The name of an instance of type ``mac-vrf``.
+        vlan_by_name: The id of each VLAN that has a name.
+    """
+    if name in vlan_by_name:
+        return vlan_by_name[name]
+    by_id = _BY_ITS_ID.fullmatch(name)
+    if by_id is None or int(by_id[1]) > 4094:
+        return None
+    return int(by_id[1])
+
+
+def vlan_instances(tree: Any) -> list[tuple[int, Any]]:
+    """The EVPN instance of each VLAN of *tree* that has one, with the
+    VLAN's id.
+
+    An instance an interface is in is not one: Junos calls a MAC-VRF
+    what it likes, puts interfaces in it, and one can hold several
+    VLANs, so a name it shares with a VLAN says nothing of the others.
+    """
+    vlan_by_name = {vlan.name: vlan.id for vlan in ticked(tree.vlans) if vlan.name}
+    has_members = {iface.vrf for iface in ticked(tree.interfaces)}
+    found = []
+    for record in ticked(tree.routing_instances):
+        if record.instance_type != "mac-vrf" or record.name in has_members:
+            continue
+        vid = vlan_of_an_instance(record.name, vlan_by_name)
+        if vid is not None:
+            found.append((vid, record))
+    return found
+
+
+def name_vlan_instances(tree: Any, of_vlan: Mapping[int, Any]) -> None:
+    """Give the EVPN instance of each VLAN of *of_vlan* its name: the
+    VLAN's, or ``VLAN<id>`` where the VLAN has none, where another VLAN
+    is called the same, or where a VRF is.
+
+    Args:
+        tree: The tree, whose VLANs, interfaces and routes are read.  A
+            VRF that only an interface or a route names is one too.
+            An interface is in none of *of_vlan*.
+        of_vlan: A record of ``tree.routing_instances`` by its VLAN's
+            id.  Its name is set; no other record is changed.
+    """
+    named: dict[int, str] = {}
+    for vlan in ticked(tree.vlans):
+        named.setdefault(vlan.id, vlan.name)
+    often = Counter(name for name in named.values() if name)
+    to_name = {id(record) for record in of_vlan.values()}
+    others = {
+        record.name for record in ticked(tree.routing_instances) if id(record) not in to_name
+    }
+    others.update(iface.vrf for iface in ticked(tree.interfaces))
+    others.update(route.vrf for route in ticked(tree.static_routes))
+    others.update(route.vrf for route in ticked(tree.evpn_type5_routes))
+    taken = others | set(often)
+    for vid, record in ticked(of_vlan.items()):
+        name = named.get(vid, "")
+        if not name or often[name] > 1 or name in others:
+            name = f"VLAN{vid}"
+            while name in taken:
+                name = f"VLAN0{name[4:]}"
+        taken.add(name)
+        record.name = name
 
 
 def _joined(first: list, then: list) -> list:

@@ -1047,7 +1047,11 @@ the policy locally:
   `CodecBase.render` before the codec's own render.  A new codec
   that reads VRFs adds a text of its grammar -- the VRF in two
   stanzas and in one, and what the device holds -- to `SOURCES` in
-  `tests/unit/migration/test_a_vrf_stated_twice.py`.
+  `tests/unit/migration/test_a_vrf_stated_twice.py`.  One that reads a
+  VLAN's EVPN instance keeps it by the VLAN's id and calls
+  `name_vlan_instances(tree, {vlan id: record})` when the config has
+  been read; one that writes it asks `vlan_of_an_instance(name,
+  {VLAN name: id})` for the VLAN.
 * **`netcanon/migration/_stated_twice.py`** — each entry of a list
   once.  Public API: `each_entry_once(record)`, and
   `each_entry_once_said(tree)`, which also adds the `stated twice:`
