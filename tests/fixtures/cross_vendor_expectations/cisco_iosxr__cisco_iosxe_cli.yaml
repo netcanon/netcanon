@@ -231,9 +231,10 @@ per_field_expectation:
       authentication, virtual-ipv6s and description — so the source intent
       never carries a VRRP group for this pair to lose, and no cell populates
       one.  Recorded `not_applicable` rather than `unsupported` because the
-      target is the capable side here: cisco_iosxe_cli declares
-      `/interfaces/interface/vrrp-groups/group` SUPPORTED and renders IETF
-      VRRP.  Re-authoring first-hop redundancy on the IOS-XE side will stick.
+      target is the capable side here: cisco_iosxe_cli renders IETF VRRP and
+      HSRP, and declares `/interfaces/interface/vrrp-groups/group` lossy only
+      for another protocol. Re-authoring first-hop redundancy on the IOS-XE
+      side will stick.
     references: [iosxr-iosxecli-surface]
 
   # -- VLANs -- present as IDs only, and that is a source-side gap -----------
@@ -290,10 +291,9 @@ per_field_expectation:
   "vlans[].description":
     disposition: not_applicable
     note: >
-      Not populated on any cell.  cisco_iosxr declares nothing for a VLAN
-      description and produces none; cisco_iosxe_cli declares
-      `/vlans/vlan/description` lossy, which would matter only for a source
-      that actually emits one.
+      Not populated on any cell. cisco_iosxr declares a VLAN description lossy
+      and produces none; cisco_iosxe_cli declares `/vlans/vlan/description`
+      lossy, which would matter only for a source that actually emits one.
     references: [iosxr-iosxecli-surface]
 
   # -- Routing ---------------------------------------------------------------

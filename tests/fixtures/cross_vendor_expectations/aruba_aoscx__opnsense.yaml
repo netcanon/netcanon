@@ -231,8 +231,7 @@ per_field_expectation:
       their `virtual_gateway_address` companion — the AOS-CX VSX active-gateway
       IP that hosts actually point at.  opnsense declares
       `/interfaces/interface/ipv4/address/virtual-gateway-address` unsupported
-      ("Anycast-gateway virtual IPv4 companion parses-and-ignores in v1;
-      wire-up scheduled for v0.2.0 Wave C") and
+      (no anycast gateway is written for OPNsense) and
       `/interfaces/interface/ipv4/address/secondary-ip` unsupported as well
       ("Render emits one IPv4 address per interface; is_secondary addresses are
       dropped — a whole-subnet reachability loss").
@@ -339,12 +338,12 @@ per_field_expectation:
       for exactly this reason ("Renders VLAN SVI / management L3 only from a
       sibling interface stanza").
       What genuinely vanishes is the anycast companion: 15 of 15
-      `virtual_gateway_address` values at the VLAN mount are gone, and opnsense
-      declares `/vlans/vlan/ipv4/address/virtual-gateway-address` and
-      `.../virtual-gateway-mac` unsupported.  Recorded `lossy` because
-      `unsupported` would tell an operator the SVI subnet does not migrate,
-      which is false and is the more damaging error.  Read this key together
-      with `anycast_gateway_mac`: the address arrives, the gateway does not.
+      `virtual_gateway_address` values at the VLAN mount are gone, and
+      opnsense declares `/vlans/vlan/ipv4/address/virtual-gateway-address` and
+      `.../virtual-gateway-mac` lossy. Recorded `lossy` because `unsupported`
+      would tell an operator the SVI subnet does not migrate, which is false
+      and is the more damaging error. Read this key together with
+      `anycast_gateway_mac`: the address arrives, the gateway does not.
     references: [aoscx-opnsense-surface]
 
   "vlans[].untagged_ports":
@@ -541,16 +540,14 @@ per_field_expectation:
       `lag 1` renders as `<laggs><lagg><laggif>lag 1</laggif>
       <members>1/1/1,1/1/2</members><proto>lacp</proto></lagg>`, and
       `interfaces[].lag_member_of` is identical on every member port.
-      Two caveats.  First, opnsense declares NOTHING supported under
-      `/lags/lag` — its only declaration is `/lags/lag/mode` lossy — yet the
-      surface round-trips perfectly; that is a target matrix under-declaration,
-      flagged and left for a codec change.  Second, that one lossy declaration
-      is real but UNEXERCISED by this corpus: "OPNsense `lagg` uses a single
-      `lacp` proto with no active/passive distinction, so a `passive` LACP
-      bundle re-parses as `active`".  Measured mode distribution across all 34
-      bundles is 33 `active` and 1 `static`, with zero mode drift — there is no
-      passive bundle here to lose.  A source fleet that uses passive LACP will
-      hit that, and this pair's `good` does not cover it.
+      Two caveats. First, opnsense declares `/lags/lag/mode` lossy. Second,
+      that declaration is real but UNEXERCISED by this corpus: "OPNsense
+      `lagg` uses a single `lacp` proto with no active/passive distinction, so
+      a `passive` LACP bundle re-parses as `active`". Measured mode
+      distribution across all 34 bundles is 33 `active` and 1 `static`, with
+      zero mode drift — there is no passive bundle here to lose. A source
+      fleet that uses passive LACP will hit that, and this pair's `good` does
+      not cover it.
     references: [aoscx-opnsense-surface]
 
   # -- Identity -------------------------------------------------------------
@@ -655,9 +652,8 @@ per_field_expectation:
     reason: >
       A total drop of a top-level scalar, measured on all 5 cells that populate
       it — the VSX active-gateway MAC arrives and comes back empty on every
-      one.  opnsense declares `/anycast-gateway-mac` unsupported ("System-wide
-      anycast-gateway MAC parses-and-ignores in v1; schema exists on
-      CanonicalIntent, wire-up scheduled for v0.2.0 Wave C").
+      one.  opnsense declares `/anycast-gateway-mac` unsupported: no anycast
+      gateway is written for OPNsense.
       Read this together with `vlans[].ipv4_addresses` and
       `interfaces[].ipv4_addresses`: BOTH halves of first-hop redundancy are
       gone — the fabric-wide MAC here and all 15 `virtual_gateway_address`

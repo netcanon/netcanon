@@ -337,11 +337,7 @@ per_field_expectation:
       + next-hop only".  A drop-detection heuristic that keys off "target
       side is empty" reads this as a total loss; the round-trip says
       otherwise, which is why this is `lossy` and not `unsupported`.
-      Note the source-side oddity: opnsense declares `/routing/static-route`
-      and all five of its child paths UNSUPPORTED, yet the parser plainly
-      emits routes (3 across the corpus) and they survive.  That is a source
-      matrix under-declaration, not a pair-specific fact, and is left for a
-      codec change rather than fixed here.
+      opnsense reads its static routes (3 across the corpus) and they survive.
     references: [opnsense-iosxr-surface]
 
   # -- Services -- the appliance plane that does not migrate -----------------
@@ -547,12 +543,12 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Not populated on any cell of this pair — an OPNsense firewall is not an
-      EVPN speaker and the opnsense matrix declares nothing for the field, so
-      the canonical list stays empty.  Recorded not_applicable (a source-side
-      gap) rather than unsupported, because the gap is on the source: for the
-      record, cisco_iosxr DOES declare `/evpn-type5-routes/route`
-      unsupported, so a source that actually emitted type-5 routes would lose
-      them outright.
+      EVPN speaker and opnsense declares the field unsupported, so the
+      canonical list stays empty. Recorded not_applicable (a source-side gap)
+      rather than unsupported, because the gap is on the source: for the
+      record, cisco_iosxr DOES declare `/evpn-type5-routes/route` unsupported,
+      so a source that actually emitted type-5 routes would lose them
+      outright.
     references: [opnsense-iosxr-surface]
 
   # -- VRFs -- the target's deep surface, unreachable from this source -------

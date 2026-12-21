@@ -185,15 +185,12 @@ per_field_expectation:
       per-interface MTU, so jumbo-frame configuration is dropped while the
       interface and its addressing survive intact.  Measured on all 4 cells
       that set it (`9216` x3, `9192` x1); the render contains no `mtu` line of
-      any kind.  Note the honest gap this exposes: cisco_iosxr declares
-      `/interfaces/interface/config/mtu` SUPPORTED and aruba_aoss declares it
-      NOWHERE — neither supported, lossy nor unsupported — while dropping it.
-      That is a target matrix under-declaration, not a pair-specific fact, and
-      is left for a codec change rather than fixed here (the sibling
-      cisco_nxos__aruba_aoss pair records the same field, same mechanism).
-      AOS-S sizes jumbo frames per-VLAN rather than per-port, so this cannot be
-      a mechanical copy — re-declare jumbo support on the VLANs that need it,
-      or core/transit traffic will silently fragment.
+      any kind. aruba_aoss declares `/interfaces/interface/config/mtu` lossy
+      for this (the sibling cisco_nxos__aruba_aoss pair records the same
+      field, same mechanism). AOS-S sizes jumbo frames per-VLAN rather than
+      per-port, so this cannot be a mechanical copy — re-declare jumbo support
+      on the VLANs that need it, or core/transit traffic will silently
+      fragment.
     references: [iosxr-aoss-surface]
 
   "interfaces[].ipv6_addresses":
@@ -266,10 +263,11 @@ per_field_expectation:
       authentication, virtual-ipv6s and description — so the source intent
       never carries a VRRP group for this pair to lose, and no committed cell
       populates one.  Worth stating because it points the other way:
-      aruba_aoss declares `/interfaces/interface/vrrp-groups/group` SUPPORTED
-      (Wave B wire-up, `ip vrrp vrid N` nested under `vlan N`), so first-hop
-      redundancy re-authored on the AOS-S side will stick.  It just cannot be
-      migrated from an IOS-XR source until the source parses VRRP.
+      aruba_aoss writes a VRRP group of a VLAN (`ip vrrp vrid N` nested under
+      `vlan N`; the path is lossy for another protocol and for a group outside
+      a VLAN), so first-hop redundancy re-authored on the AOS-S side will
+      stick. It just cannot be migrated from an IOS-XR source until the source
+      parses VRRP.
     references: [iosxr-aoss-surface]
 
   # -- VLANs -- a synthesised id-list, and the VLANs of the sub-interfaces --
@@ -565,9 +563,9 @@ per_field_expectation:
     note: >
       Source-side gap: cisco_iosxr declares `/evpn-type5-routes/route`
       unsupported and no committed cell populates it, so nothing reaches the
-      target.  aruba_aoss declares nothing for the field either — a campus
-      access switch is not an EVPN border-leaf — so there is no re-authoring
-      story on this pair.
+      target. aruba_aoss declares the field unsupported — a campus access
+      switch is not an EVPN border-leaf — so there is no re-authoring story on
+      this pair.
     references: [iosxr-aoss-surface]
 
   # -- VRF / routing-instances -- the largest single loss --------------------
@@ -636,9 +634,8 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Symmetric gap: both matrices declare `/anycast-gateway-mac` unsupported —
-      aruba_aoss notes it "parses-and-ignores in v1" with wire-up scheduled for
-      v0.2.0 Wave C, and cisco_iosxr declares it unsupported outright.  Not
-      populated on any of the 12 cells.  Consistent with the per-address
+      no anycast gateway is written for AOS-S or for IOS-XR.  Not populated on
+      any of the 12 cells.  Consistent with the per-address
       companions `/interfaces/interface/ipv4|ipv6/address/virtual-gateway-
       address`, which are also unsupported on both sides — the whole anycast
       surface is absent from this pair, not merely degraded.

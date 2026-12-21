@@ -338,8 +338,8 @@ per_field_expectation:
     note: >
       Source-side gap: the synthesised VLAN record has no description, and
       IOS-XR has no VLAN stanza to carry one. opnsense declares
-      `/vlans/vlan/description` supported — it is the `<vlan>`'s `<descr>` —
-      so a source that supplied one would keep it.
+      `/vlans/vlan/description` lossy — it is the `<vlan>`'s `<descr>`, and
+      goes with the VLAN.
     references: [iosxr-opnsense-surface]
 
   # -- Routing -- the dominant loss on this pair -----------------------------
@@ -370,9 +370,9 @@ per_field_expectation:
     note: >
       Source-side gap: cisco_iosxr declares `/dhcp-servers/pool` UNSUPPORTED
       and no committed cell populates it — an IOS-XR edge router relays DHCP
-      rather than serving it.  opnsense declares nothing at that path, so the
-      canonical field is simply never exercised on this pair.  An OPNsense
-      box will normally serve DHCP; that has to be authored on the target.
+      rather than serving it. The canonical field is never exercised on this
+      pair (opnsense declares `/dhcp-servers/pool` lossy). An OPNsense box
+      will normally serve DHCP; that has to be authored on the target.
     references: [iosxr-opnsense-surface]
 
   # -- SNMP -----------------------------------------------------------------
@@ -569,9 +569,9 @@ per_field_expectation:
     note: >
       Source-side gap: cisco_iosxr declares `/evpn-type5-routes/route`
       UNSUPPORTED, so even the L3VPN PE fixtures in this corpus never
-      populate the canonical field, and opnsense declares nothing at that
-      path.  An OPNsense firewall is not an EVPN border-leaf, so there is no
-      re-authoring path on the target either.
+      populate the canonical field, and opnsense declares
+      `/evpn-type5-routes/route` unsupported. An OPNsense firewall is not an
+      EVPN border-leaf, so there is no re-authoring path on the target either.
     references: [iosxr-opnsense-surface]
 
   # -- Routing instances -- the second whole-record drop ---------------------

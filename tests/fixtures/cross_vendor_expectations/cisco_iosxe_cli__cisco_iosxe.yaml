@@ -9,9 +9,9 @@
 # should round-trip near-100% because both wire formats project the
 # same operational state.  In practice this repository's `cisco_iosxe`
 # codec is a Phase-0.5 stub (declared `best_effort` certification, not
-# `certified`) whose parse/render only walks `<interfaces>` and IPv4 /
-# IPv6 addresses — many paths declared `supported` in its capability
-# matrix are aspirational.  Drift on this cross-pair is therefore
+# `certified`) whose parse/render walks `<interfaces>`, SNMP and the
+# time zone, and declares the rest `unsupported`.  Drift on this
+# cross-pair is therefore
 # overwhelmingly **codec wire-up gap**, not **model gap**.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
@@ -159,11 +159,10 @@ per_field_expectation:
   hostname:
     disposition: unsupported
     reason: >
-      The `cisco_iosxe` NETCONF codec declares `/system/hostname` as
-      supported in its capability matrix but its render path does not
-      emit any `<system>` XML — the codec is a Phase-0.5 stub that
-      walks `<interfaces>` only.  CLI source's hostname is dropped on
-      render.  When `<system>` rendering is wired this flips to good
+      The `cisco_iosxe` NETCONF codec declares `/system/hostname` unsupported:
+      its render path does not emit any `<system>` XML — the codec is a
+      Phase-0.5 stub that walks `<interfaces>` only. CLI source's hostname is
+      dropped on render. When `<system>` rendering is wired this flips to good
       (same vendor, same database, identical name on the wire).
     references: [oc-system, cisco-yang-blog]
 
@@ -653,11 +652,10 @@ per_field_expectation:
 #     format netconf-xml` is the device's own ground truth).
 #
 #   * The per-field disposition is low-medium-confidence because the
-#     `cisco_iosxe` codec in this repository is a Phase-0.5 stub.
-#     Many paths declared `supported` in its capability matrix
-#     (`/system/hostname`, `/snmp/community`, `/vlans/vlan/id`,
-#     `/routing/static-route`) are aspirational — the codec's
-#     parse/render only walks `<interfaces>` today.  Actually
+#     `cisco_iosxe` codec in this repository is a Phase-0.5 stub:
+#     its parse/render walks `<interfaces>`, SNMP and the time zone
+#     today, and its matrix declares `/system/hostname`,
+#     `/vlans/vlan/id` and `/routing/static-route` `unsupported`.  Actually
 #     measuring per-field round-trip on a real device would require
 #     the NETCONF codec to be substantially more complete than it is.
 #
@@ -673,14 +671,6 @@ per_field_expectation:
 # enumerated above with a concrete disposition).
 #
 # Surprises uncovered authoring this pair:
-#
-#   * The `cisco_iosxe` codec's capability matrix declares far more
-#     paths as `supported` than the codec's render path actually
-#     emits.  The matrix is aspirational scoping rather than a
-#     truthful description of current behaviour.  A future hardening
-#     pass might introduce a runtime guard that asserts every
-#     `supported` path is actually walked by the codec's iter_xpaths
-#     output on a representative tree.
 #
 #   * Same-vendor v3 SNMP USM passphrase round-trip is materially
 #     different from the cross-vendor case.  In cross-vendor pairs

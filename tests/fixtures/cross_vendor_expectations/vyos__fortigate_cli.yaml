@@ -369,8 +369,8 @@ per_field_expectation:
       child-interface names.  There is no source value here that could
       degrade.  The record-level appearance is accounted for once, under
       `vlans[].id`; recording it again here would double-count one signal.
-      Both codecs declare `/vlans/vlan/name` supported at the exact path,
-      which is what this `good` rests on.
+      Only the FortiGate side declares a loss at `/vlans/vlan/name`, for a
+      name another platform keeps on its VLAN record, and vyos has none.
     references: [vyos-fortigate-surface]
 
   "vlans[].ipv4_addresses":
@@ -750,8 +750,7 @@ per_field_expectation:
       Symmetric gap: BOTH matrices declare `/anycast-gateway-mac`
       unsupported, so this is not a FortiGate limitation being reported as
       one.  vyos never puts a fabric-wide MAC into the canonical tree, and
-      fortigate_cli's declaration records that the field
-      "parses-and-ignores in v1" with wire-up scheduled for v0.2.0 Wave C.
+      fortigate_cli writes no anycast gateway.
       Measured empty on both sides of all 13 cells, so the gap is declared
       rather than observed.  A firewall/edge platform has no anycast-gateway
       fabric primitive to migrate onto in any case.

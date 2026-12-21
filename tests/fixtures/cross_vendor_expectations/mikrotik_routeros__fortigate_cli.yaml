@@ -201,8 +201,8 @@ per_field_expectation:
       trunk_allowed_vlans / trunk_native_vlan / voice_vlan
       (unsupported — FortiGate is L3-only beyond the hardware-switch
       sub-feature), lag_member_of (good — see lags), dhcp_client
-      (lossy — RouterOS ``/ip dhcp-client`` not yet parsed; FortiOS
-      ``set mode dhcp`` not yet rendered), vrf (unsupported — see
+      (good — RouterOS ``/ip dhcp-client`` is written as FortiOS
+      ``set mode dhcp``), vrf (unsupported — see
       routing_instances).
     references: [interfaces]
 

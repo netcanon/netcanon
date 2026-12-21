@@ -231,10 +231,10 @@ per_field_expectation:
       and description are all dropped at parse — so nothing reaches the
       target.  Measured: 0 differing of 155 records, because both sides are
       empty on all of them.
-      arista_eos declares `/interfaces/interface/vrrp-groups/group`
-      SUPPORTED, so re-authoring first-hop redundancy on the EOS side will
-      stick.  Recover it from the source config by hand; the migration will
-      not carry it.
+      arista_eos writes VRRP groups (`/interfaces/interface/vrrp-groups/group`
+      is lossy only for another protocol), so re-authoring first-hop
+      redundancy on the EOS side will stick. Recover it from the source config
+      by hand; the migration will not carry it.
     references: [iosxr-arista-surface]
 
   # -- VLANs -- a dot1q registry, not a campus VLAN database -----------------

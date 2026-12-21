@@ -591,11 +591,11 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on any cell of this pair; aruba_aoscx declares nothing at
-      all under `/evpn-type5-routes`, so the canonical list is never filled
-      from this source.  cisco_nxos declares a lossy child path because it
-      models type-5 announcements as a VRF property (`vrf context X / vni N`)
-      rather than as routes — relevant only for a source that emits them.
+      Not populated on any cell of this pair; aruba_aoscx declares
+      `/evpn-type5-routes/route` unsupported, so the canonical list is never
+      filled from this source. cisco_nxos declares a lossy child path because
+      it models type-5 announcements as a VRF property (`vrf context X / vni
+      N`) rather than as routes — relevant only for a source that emits them.
     references: [aoscx-nxos-surface]
 
   anycast_gateway_mac:

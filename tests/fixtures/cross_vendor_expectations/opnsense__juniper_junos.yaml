@@ -494,10 +494,7 @@ per_field_expectation:
       Junos render from the pool's start_ip / end_ip + canonical
       interface IP.  DNS list flattens from OPNsense's comma-
       separated string to Junos's per-line ``name-server``.  Lease
-      time scalar (seconds) round-trips.  Junos codec does not
-      currently advertise ``/dhcp/pool`` in its capability matrix;
-      cross-pair render is partial pending wire-up.  OPNsense parse
-      side IS healthy.
+      time scalar (seconds) round-trips.
     references: [opnsense-dhcp, junos-dhcp-server, junos-dhcp-local-server]
 
   # ── Tier 2 — SNMP ──

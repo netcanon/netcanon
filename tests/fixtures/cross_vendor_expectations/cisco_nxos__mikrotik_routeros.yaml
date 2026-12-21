@@ -590,8 +590,7 @@ per_field_expectation:
     reason: >
       Drops to empty on all 7 cells that populate it
       (`fabric forwarding anycast-gateway-mac <mac>` -> `''`).  Matrix:
-      "System-wide anycast-gateway MAC parses-and-ignores in v1" (schema
-      exists on CanonicalIntent; wire-up scheduled for v0.2.0 Wave C).  With
+      no anycast gateway is written for RouterOS.  With
       the per-address `virtual_gateway_address` companion also dropped (see
       `interfaces[].ipv4_addresses`), the distributed gateway is gone
       end-to-end: hosts keep their configured default-gateway IP, but no

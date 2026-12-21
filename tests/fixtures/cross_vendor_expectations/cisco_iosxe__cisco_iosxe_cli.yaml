@@ -532,12 +532,9 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       The NETCONF parser doesn't walk `<network-instances>`.
-      `intent.routing_instances` is empty after parse.  CLI codec
-      also lists `/routing-instances/instance` as `unsupported`, so
-      cross-pair drops VRF declarations entirely until both codecs
-      land VRF wire-up.  Highest-value same-vendor cross-format
-      wire-up opportunity (Catalyst customer environments use
-      VRF-Lite extensively).
+      `intent.routing_instances` is empty after parse.  The CLI codec
+      writes a VRF (`vrf definition`), so what this pair waits for is
+      the NETCONF parser.
     references: [oc-network-instance, iosxe-multivrf]
 
   # ── Tier 3 — informational only (never auto-rendered) ──

@@ -451,11 +451,11 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       OPNsense bcrypt (``$2y$``) hashes are NOT a valid Cisco hash type (Cisco
-      type-5 ``$1$``, type-8 ``$4$``, type-9 ``$9$``). The Cisco renderer
-      passes the bcrypt hash through verbatim into the ``secret`` line but the
-      device rejects it on apply; operators must reset passwords on the Cisco
-      target. Privilege number maps cleanly: OPNsense parser sets
-      privilege_level=15 for ``<groupname>admins</groupname>`` and 1
+      type-5 ``$1$``, type-8 ``$8$``, type-9 ``$9$``), so the Cisco renderer
+      leaves the account out and writes a review line in its place; operators
+      add it on the Cisco target and set its password there. Privilege number
+      maps cleanly: OPNsense parser sets privilege_level=15 for
+      ``<groupname>admins</groupname>`` and 1
       otherwise; Cisco render uses the same scale. ``role`` is lossy:
       OPNsense's free-form group name doesn't fit Cisco's privilege-only
       model. No account arrives: 0 of 14 across the 7 cells that populate
@@ -488,8 +488,7 @@ per_field_expectation:
       capability matrix lists ``/vxlan-vnis/vni`` as unsupported
       with rationale "VXLAN not modelled — OPNsense is a firewall
       codec."  Canonical list is always empty from this source.
-      Cisco target codec also lists ``/vxlan-vnis/vni`` as
-      unsupported pending Catalyst VXLAN demand.
+      The Cisco target codec writes ``/vxlan-vnis/vni``.
 
   evpn_type5_routes:
     disposition: not_applicable
@@ -568,8 +567,8 @@ per_field_expectation:
 #
 #   * Hash incompatibility is symmetric: bcrypt (`$2y$`) on OPNsense
 #     versus Cisco's recognised hash types means cross-pair always
-#     degrades.  Both codecs pass hashes through verbatim; the loss
-#     surfaces in the validation report.
+#     degrades: each renderer leaves the account out under a review
+#     line, and the job is `partial`.
 #
 #   * The router/firewall versus router/switch role mismatch
 #     manifests as ``not_applicable`` here (source has no data to

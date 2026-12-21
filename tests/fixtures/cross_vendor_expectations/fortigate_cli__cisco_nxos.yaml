@@ -312,11 +312,11 @@ per_field_expectation:
   "interfaces[].vrf":
     disposition: not_applicable
     note: >
-      Source-side absence: the fortigate_cli matrix declares no
-      `/interfaces/interface/config/vrf` path at all -- FortiOS `set vrf <id>`
+      Source-side absence: the fortigate_cli matrix declares
+      `/interfaces/interface/config/vrf` unsupported -- FortiOS `set vrf <id>`
       (a per-interface integer VRF) is not parsed into canonical -- so nothing
       ever reaches the NX-OS `vrf member <name>` render, which is declared
-      supported.  Never populated on any of the 4 cells.  See
+      supported. Never populated on any of the 4 cells. See
       `routing_instances` for the same gap at the instance level.
     references: [fg-nxos-surface]
 

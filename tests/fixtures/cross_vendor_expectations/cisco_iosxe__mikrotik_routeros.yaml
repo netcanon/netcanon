@@ -139,7 +139,7 @@ per_field_expectation:
       not extract <system><hostname>.  intent.hostname is always empty
       on this direction, so there is nothing for the MikroTik render
       to drop.  The CapabilityMatrix declares /system/hostname
-      "supported" aspirationally; flips to "good" once parse-side wire-
+      "unsupported"; flips to "good" once parse-side wire-
       up lands (RouterOS /system identity is a clean direct map).
     references: [oc-system, scope-summary]
 
@@ -360,16 +360,15 @@ per_field_expectation:
     references: [routeros-iface]
 
   vlans:
-    disposition: not_applicable
-    note: >
+    disposition: lossy
+    reason: >
       The cisco_iosxe parser does not walk <vlans>/<vlan> top-level
-      definitions or the per-interface switched-vlan augment.
-      intent.vlans is always empty on this direction.  RouterOS
-      render emits no VLAN-section content from the empty list.
-      Synthesised SVI interfaces (intent.interfaces[name="Vlan10"])
-      DO survive via the interfaces walk and emit as /interface vlan
-      records, but the top-level VLAN definitions that should
-      accompany them are absent.
+      definitions or the per-interface switched-vlan augment; it makes
+      one VLAN record of each `Vlan<N>` interface, named from the
+      interface's description.  RouterOS writes VLAN 10 of
+      `kitchen_sink.xml` as an /interface vlan record, and it comes
+      back named after that interface (`Vlan10`), the name in the
+      description and the address on the interface only.
     references: [oc-vlan, vlan-render-gap]
 
   static_routes:
@@ -378,7 +377,7 @@ per_field_expectation:
       The cisco_iosxe parser does not walk <network-instances> /
       <protocols><protocol identifier="STATIC">.
       intent.static_routes is always empty.  CapabilityMatrix
-      declares /routing/static-route "supported" aspirationally;
+      declares /routing/static-route "unsupported";
       flips to "good" once parse-side wire-up lands (RouterOS /ip
       route is a clean direct map for default-VRF routes).
     references: [oc-network-instance, scope-summary]

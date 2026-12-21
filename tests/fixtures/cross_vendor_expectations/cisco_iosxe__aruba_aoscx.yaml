@@ -272,11 +272,9 @@ per_field_expectation:
       contain a `Port-channel1` interface typed `ianaift:ieee8023adLag`, but
       the cisco_iosxe parser does not walk the `openconfig-if-aggregate`
       augment, so no member interface carries a bundle binding and
-      `intent.lags` stays empty — measured, not assumed.  Neither codec
-      declares anything at this path, so there is no declaration to lean on
-      either.  Nothing reaches the target; nothing is lost.  Re-create
-      LACP membership on the AOS-CX side by hand, and see `lags` for the
-      matching under-declaration note.
+      `intent.lags` stays empty — measured, not assumed. cisco_iosxe declares
+      `/lags` unsupported. Nothing reaches the target; nothing is lost.
+      Re-create LACP membership on the AOS-CX side by hand.
     references: [iosxe-aoscx-surface]
 
   "interfaces[].vrrp_groups":
@@ -530,11 +528,8 @@ per_field_expectation:
       members and no LACP mode, which is a silent trap: the rendered config
       looks complete and the bundle would carry no traffic.  Re-add members on
       the target by hand.
-      Worth recording separately: the cisco_iosxe matrix declares NOTHING for
-      `/lags/lag` — neither supported, lossy nor unsupported — while never
-      populating one.  That is a matrix under-declaration on the source codec,
-      not a fact about this pair, and belongs in a codec change rather than
-      here.
+      cisco_iosxe declares `/lags` and its paths unsupported, and never
+      populates one.
     references: [iosxe-aoscx-surface]
 
   # -- Identity -------------------------------------------------------------
@@ -619,10 +614,7 @@ per_field_expectation:
       Source-side gap: cisco_iosxe declares `/evpn-type5-routes/route`
       unsupported and no cell of this pair populates the field.  Recorded
       alongside it because a reader will otherwise wonder: aruba_aoscx
-      declares NOTHING at all for this surface — not supported, not lossy, not
-      unsupported.  That silence is a matrix under-declaration on the target
-      codec rather than a pair-specific fact, and it is left for a codec
-      change rather than papered over here.
+      declares `/evpn-type5-routes/route` unsupported.
     references: [iosxe-aoscx-surface]
 
   anycast_gateway_mac:

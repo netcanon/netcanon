@@ -296,10 +296,11 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Preserved on all 4 cells that populate VLANs.  Both matrices declare
-      `/vlans/vlan/id` supported, and the dot1q encapsulation ID survives as
-      `set vlanid <id>` on the sub-interface's VLAN interface.  This is the
-      only part of the VLAN record that round-trips intact.
+      Preserved on all 4 cells that populate VLANs. Both matrices declare
+      `/vlans/vlan/id` lossy, for VLANs these cells do not have, and the
+      dot1q encapsulation ID survives as `set vlanid <id>` on the
+      sub-interface's VLAN interface. This is the only part of the VLAN record
+      that round-trips intact.
     references: [iosxr-fortigate-surface]
 
   "vlans[].name":
@@ -617,9 +618,9 @@ per_field_expectation:
       Source-side gap: cisco_iosxr declares `/evpn-type5-routes/route`
       unsupported and no committed cell populates the field.  The IOS-XR L3VPN
       fixtures carry their customer prefixes as VRF static routes and BGP
-      policy, not as canonical type-5 records.  fortigate_cli declares nothing
-      under the field at all, so there is nothing to measure and nothing to
-      migrate.
+      policy, not as canonical type-5 records. fortigate_cli declares
+      `/evpn-type5-routes/route` unsupported: there is nothing to measure and
+      nothing to migrate.
     references: [iosxr-fortigate-surface]
 
   # -- VRFs -- the surface this device class is built around, and it is gone --
@@ -692,9 +693,8 @@ per_field_expectation:
       A symmetric gap, declared on both sides and measured empty on all 12
       cells.  cisco_iosxr declares `/anycast-gateway-mac` unsupported, so the
       fabric-wide MAC never enters the canonical tree from this source;
-      fortigate_cli declares the same path unsupported ("System-wide
-      anycast-gateway MAC parses-and-ignores in v1; schema exists on
-      CanonicalIntent, wire-up scheduled for v0.2.0 Wave C").
+      fortigate_cli declares the same path unsupported: no anycast gateway
+      is written for FortiOS.
       Recorded `unsupported` rather than `not_applicable` because re-authoring
       on the target would not stick: a FortiGate is a firewall/edge platform
       with no anycast-gateway fabric primitive, and the renderer would drop the

@@ -575,9 +575,8 @@ per_field_expectation:
     note: >
       Not populated on any of the 15 cells, including the kitchen-sink cell
       that is built to be maximal.  cisco_iosxe_cli declares a lossy child
-      path for it and aruba_aoscx declares nothing at all, so there is no
-      observation and no symmetric declaration to lean on — stated rather than
-      guessed at.
+      path for it and aruba_aoscx declares it unsupported; there is no
+      observation, so none is claimed.
     references: [iosxecli-aoscx-surface]
 
   anycast_gateway_mac:

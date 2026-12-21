@@ -286,15 +286,14 @@ per_field_expectation:
       round-trip.  The only occurrence of the string `vrrp` anywhere in
       the render is inside the `// vyos-config-version` component-version
       trailer (`vrrp@4`), not a config stanza.
-      `cisco_iosxe_cli` declares `/interfaces/interface/vrrp-groups/group`
-      SUPPORTED, so the source side is not the problem; `vyos` declares
-      the entire subtree unsupported — group, mode, priority, preempt,
-      advertisement-interval, authentication, virtual-IPv6 and
-      description — with the reason "VyOS VRRP / VRRPv3 is not modelled
-      by the codec; the group is dropped on migration."
-      Recorded `unsupported`, not `lossy`: the group vanishes rather than
-      degrading (#436).  Rebuild first-hop redundancy by hand, and treat
-      a migrated default gateway as unprotected until you have.
+      `cisco_iosxe_cli` reads VRRP and HSRP groups, so the source side is not
+      the problem; `vyos` declares the entire subtree unsupported — group,
+      mode, priority, preempt, advertisement-interval, authentication,
+      virtual-IPv6 and description — with the reason "VyOS VRRP / VRRPv3 is
+      not modelled by the codec; the group is dropped on migration." Recorded
+      `unsupported`, not `lossy`: the group vanishes rather than degrading
+      (#436). Rebuild first-hop redundancy by hand, and treat a migrated
+      default gateway as unprotected until you have.
     references: [iosxecli-vyos-surface]
 
   "interfaces[].dot1q_inner_vlan":
@@ -669,10 +668,9 @@ per_field_expectation:
       fixture — its overlay prefixes arrive as VRF and VXLAN state, not
       as canonical type-5 records.  `cisco_iosxe_cli` does declare
       `/evpn-type5-routes/route` lossy, so it models the concept; it just
-      never emits one from this corpus, and `vyos` declares nothing for
-      the path either way.  Nothing reaches the target, so there is no
-      round-trip to point at — this rests on the measurement and the
-      declarations.
+      never emits one from this corpus, and `vyos` declares it unsupported.
+      Nothing reaches the target, so there is no round-trip to point at — this
+      rests on the measurement and the declarations.
     references: [iosxecli-vyos-surface]
 
   # -- VRFs -- identity survives, the label and the plumbing do not ----------

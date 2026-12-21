@@ -648,9 +648,8 @@ per_field_expectation:
     reason: >
       A total drop of a top-level scalar, measured on all 5 cells that populate
       it — the VSX active-gateway MAC arrives and comes back empty.
-      fortigate_cli declares `/anycast-gateway-mac` unsupported ("System-wide
-      anycast-gateway MAC parses-and-ignores in v1; schema exists on
-      CanonicalIntent, wire-up scheduled for v0.2.0 Wave C").
+      fortigate_cli declares `/anycast-gateway-mac` unsupported: no anycast
+      gateway is written for FortiOS.
       Note the contrast with the arista_eos pair, where this same field is
       `good`: on that pair the fabric-wide MAC survives while the per-SVI
       gateway address does not.  Here BOTH halves are gone — the MAC here and

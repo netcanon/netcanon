@@ -186,11 +186,9 @@ per_field_expectation:
       that come back disagree, and all 50 are the same transition on a
       physical port —
       MTU `9198` arrives unset.  Every jumbo-framed uplink in the corpus silently
-      reverts to the target default.  Note the aruba_aoss matrix declares NOTHING
-      for `/interfaces/interface/config/mtu` — not supported, not lossy, not
-      unsupported — while dropping it on every record; that is a matrix
-      under-declaration recorded here and left for a codec change.  Re-apply
-      jumbo MTU on every uplink after cutover.
+      reverts to the target default. aruba_aoss declares
+      `/interfaces/interface/config/mtu` lossy for this. Re-apply jumbo MTU on
+      every uplink after cutover.
     references: [aoscx-aoss-surface]
 
   "interfaces[].ipv4_addresses":
@@ -259,9 +257,11 @@ per_field_expectation:
       a single VRRP group, so nothing reaches the target to degrade.  Recorded
       `unsupported` rather than `lossy` because a vanished record is not lossy
       (#436).  The good news is that the block is on the SOURCE side —
-      aruba_aoss declares `/interfaces/interface/vrrp-groups/group` SUPPORTED, so
-      re-authoring VRRP on the target will stick, and it is the natural
-      replacement for the anycast gateway this pair also loses.
+      aruba_aoss writes a VRRP group of a VLAN
+      (`/interfaces/interface/vrrp-groups/group` is lossy only for another
+      protocol and for a group outside a VLAN), so re-authoring VRRP on the
+      target will stick, and it is the natural replacement for the anycast
+      gateway this pair also loses.
     references: [aoscx-aoss-surface]
 
   # -- VLANs -- the campus surface that mostly survives ----------------------
@@ -599,16 +599,15 @@ per_field_expectation:
     reason: >
       A total drop on all 5 cells that set it — the fabric-wide MAC goes to empty
       (measured, e.g. an `02:00:0a:...`-shaped value -> ``).  aruba_aoss declares
-      `/anycast-gateway-mac` unsupported: "System-wide anycast-gateway MAC
-      parses-and-ignores in v1.  Schema exists on CanonicalIntent; wire-up
-      scheduled for v0.2.0 Wave C."  Recorded `unsupported` because the value
-      vanishes rather than degrades (#436).  Worth contrasting with the
+      `/anycast-gateway-mac` unsupported: no anycast gateway is written for
+      AOS-S.  Recorded `unsupported` because the value vanishes rather than
+      degrades (#436).  Worth contrasting with the
       `arista_eos` pair, where this MAC survives while the per-SVI gateway
       address does not: against AOS-S BOTH halves of the anycast gateway are
       lost, this key and the `virtual_gateway_address` under
-      `vlans[].ipv4_addresses`.  Plan a VRRP replacement — aruba_aoss declares
-      `/interfaces/interface/vrrp-groups/group` supported — rather than expecting
-      any part of the active-gateway design to carry over.
+      `vlans[].ipv4_addresses`. Plan a VRRP replacement — aruba_aoss writes a
+      VRRP group of a VLAN — rather than expecting any part of the
+      active-gateway design to carry over.
     references: [aoscx-aoss-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

@@ -1372,6 +1372,15 @@ timestamp if your timezone matters for an audit.
   own, `mgmt_junos`: it is in the default instance now, under a
   `# review:` line.  ⚠️ Translate again a config onto Junos that has
   a VRF.
+- **The reason a job gives for a dropped anycast gateway is no plan of an
+  old release.**  Onto FortiOS, OPNsense, AOS-S and RouterOS the job said
+  the gateway's "wire-up [is] scheduled for v0.2.0 Wave C", and
+  `cisco_iosxe` said the same of a static route's VRF.  0.2.0 is long out
+  and none of these is written.  The reasons now say what is: the
+  interface's own address, and not the virtual gateway beside it.  The
+  notes of the cross-vendor expectation files that quoted the old reasons
+  are corrected with them, and so are some forty that said a field is not
+  read or not written where it has been for some time.
 - **A jumbo size AOS-CX or EOS does not take is written as the largest
   it takes, and said.**  HPE gives AOS-CX 9198 bytes at most, for `mtu`
   and for `ip mtu`; Arista gives EOS 9214.  The usual jumbo size of

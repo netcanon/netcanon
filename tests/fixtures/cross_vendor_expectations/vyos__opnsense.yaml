@@ -619,10 +619,8 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Both matrices declare `/anycast-gateway-mac` unsupported — a symmetric
-      gap rather than an OPNsense limitation.  Both give the same reason: the
-      system-wide anycast-gateway MAC parses-and-ignores in v1, with the
-      schema present on `CanonicalIntent` and wire-up scheduled for v0.2.0
-      Wave C.  Measured trivially empty on all 13 cells, so this is declared
+      gap rather than an OPNsense limitation: no anycast gateway is written
+      for either.  Measured trivially empty on all 13 cells, so this is declared
       rather than observed.  Neither side of this migration carries a
       fabric-wide anycast gateway, and neither would express one today.
     references: [vyos-opnsense-surface]

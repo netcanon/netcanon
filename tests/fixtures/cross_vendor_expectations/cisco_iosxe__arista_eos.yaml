@@ -369,16 +369,14 @@ per_field_expectation:
     references: [oc-network-instance]
 
   vlans:
-    disposition: not_applicable
-    note: >
+    disposition: lossy
+    reason: >
       The NETCONF parser doesn't walk `<vlans>` (top-level OpenConfig
-      VLAN list).  intent.vlans is empty after parse regardless of
-      source XML content.  Arista target render walks intent.vlans
-      and emits `vlan N / name X` blocks; receives nothing here.
-      Flips to good once wired (canonical-stable surface: id / name /
-      description / port-membership; Arista has tighter name
-      character constraints than OpenConfig but most operator names
-      are well within both).
+      VLAN list); it makes one VLAN record of each `Vlan<N>` interface,
+      named from the interface's description.  Arista writes VLAN 10 of
+      `kitchen_sink.xml` as `vlan 10`, and its name, which holds white
+      space, as one word (`User VLAN 10 SVI` lands as
+      `User_VLAN_10_SVI`).  A name with no white space is preserved.
     references: [oc-vlan]
 
   static_routes:

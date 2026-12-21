@@ -344,9 +344,10 @@ per_field_expectation:
       they go away because the VLAN RECORD goes away, which is claimed once
       under `vlans[].id`.  This key measures what happens to the VALUE when
       the record survives, and no VLAN record survives on this pair for the
-      value to be degraded in.  fortigate_cli declares `/vlans/vlan/name`
-      supported and there is no name-specific loss to record here; recording
-      one would double-count the structural loss above.
+      value to be degraded in. fortigate_cli's own loss of `/vlans/vlan/name`
+      is one of its renderer's, not of its parser's, and there is no
+      name-specific loss to record here; recording one would double-count the
+      structural loss above.
     references: [fgt-vyos-surface]
 
   "vlans[].ipv4_addresses":

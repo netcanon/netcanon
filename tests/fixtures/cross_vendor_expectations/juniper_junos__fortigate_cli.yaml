@@ -606,11 +606,9 @@ per_field_expectation:
       written as the nearest it takes.  Each is a ``# review:``
       line and a warning of the job.
       Basic pools round-trip; advanced options (option 43 / 60 /
-      66 / 150) are not modelled canonically.  Junos's multi-range
-      ``range low/high`` form drops to the first range only on
-      FortiGate render (FortiGate supports multiple ranges via
-      ``config ip-range`` but the canonical model has a single
-      start/end pair).
+      66 / 150) are not modelled canonically.  Each ``range
+      low/high`` of a pool that has several is an entry of its
+      ``config ip-range``.
     references: [junos-dhcp-server, junos-dhcp-local-server, fortios-dhcp]
 
   # ── Tier 2 — SNMP ──
@@ -648,10 +646,10 @@ per_field_expectation:
       device's `set snmp community` entries.  A FortiOS community record
       answers queries from its hosts, so a record made for that name would
       let the targets query with a string the source only sent
-      (fortigate_cli declares `/snmp/trap-host/trap-only-community` lossy):
-      each target is a `review:` comment line, not a host.  A target in a
-      group named by one of the device's communities is a host of that
-      community's record (`config hosts / edit N / set ip "X
+      (fortigate_cli declares `/snmp/trap-host/trap-only-community`
+      unsupported): each target is a `review:` comment line, not a host. A
+      target in a group named by one of the device's communities is a host of
+      that community's record (`config hosts / edit N / set ip "X
       255.255.255.255"`). Junos trap-group versioning (`version v2`) drops;
       FortiGate defaults to v2c.
     references: [junos-snmp-overview, fortios-snmp-cli]

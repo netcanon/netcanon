@@ -267,9 +267,9 @@ per_field_expectation:
       The NETCONF parser reads an interface's `<config><mtu>` onto the
       canonical MTU (1500, 9000 and 9216 in the fixture), and AOS-S sets
       the frame size of a VLAN (`jumbo`) or of the whole switch, not of
-      a port: aruba_aoss declares `/interfaces/interface/config/mtu`
-      unsupported and writes no MTU. Re-check jumbo frames on the VLANs
-      after cutover.
+      a port: aruba_aoss declares `/interfaces/interface/config/mtu` lossy and
+      writes no MTU for a port. Re-check jumbo frames on the VLANs after
+      cutover.
     references: [oc-interfaces]
 
   "interfaces[].ipv4_addresses":
@@ -360,14 +360,16 @@ per_field_expectation:
     references: [oc-network-instance]
 
   vlans:
-    disposition: not_applicable
-    note: >
+    disposition: lossy
+    reason: >
       cisco_iosxe parser doesn't walk `<vlans>` /
-      `<network-instances><vlans>`.  intent.vlans is empty after
-      parse.  AOS-S target accepts the full canonical VLAN surface
-      (`/vlans/vlan/*` declared `supported`); flips to good once
-      the parser is wired (canonical-stable surface: id, name,
-      description, port membership, SVI absorption).
+      `<network-instances><vlans>`; it makes one VLAN record of each
+      `Vlan<N>` interface, named from the interface's description.
+      VLAN 10 of `kitchen_sink.xml` arrives with its name and its
+      address.  Two more VLANs come back beside it: VLAN 1, which
+      every AOS-S switch has, and VLAN 100, which is how AOS-S holds
+      the source's tagged sub-interface (`GigabitEthernet0/0/3.100`)
+      and its address.
     references: [oc-vlan, aoss-atmg]
 
   static_routes:
@@ -577,10 +579,8 @@ per_field_expectation:
 #   * The structural framing is high-confidence: the cisco_iosxe
 #     codec's parse() body is in-tree code that any reader can
 #     verify, and the conclusion that it walks `<interfaces>` only
-#     is verifiable by code inspection.  The matrix declarations
-#     for `<system>`, `<vlans>`, `<routing>` are aspirational —
-#     present so cross-codec mesh translations are friendly, but
-#     not backed by the parse implementation.
+#     is verifiable by code inspection.  The matrix declares
+#     `<system>`, `<vlans>` and routing `unsupported` to match.
 #
 #   * The interface canonical-core dispositions (good for name /
 #     description / enabled / ipv4 / ipv6 modulo link-local) are

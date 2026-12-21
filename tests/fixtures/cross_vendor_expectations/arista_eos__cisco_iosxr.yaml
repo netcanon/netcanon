@@ -274,12 +274,9 @@ per_field_expectation:
       This key also carries the structural loss for the whole `vlans[]` list —
       the five sibling keys below are `good` for that reason, not because
       their values survive.
-      Worth recording separately: cisco_iosxr declares `/vlans/vlan/id` and
-      `/vlans/vlan/name` SUPPORTED while dropping every VLAN in the corpus.
-      That is a target matrix under-declaration, not a pair-specific fact, and
-      is left for a codec change rather than fixed here.  This file follows
-      the measurement.
-      Re-model the L2 edge as IOS-XR dot1q sub-interfaces or L2VPN by hand.
+      cisco_iosxr declares `/vlans/vlan/id` and `/vlans/vlan/name` lossy for
+      this. Re-model the L2 edge as IOS-XR dot1q sub-interfaces or L2VPN by
+      hand.
     references: [arista-iosxr-surface]
 
   "vlans[].name":

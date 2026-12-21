@@ -564,12 +564,12 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Not populated on any cell of this pair, and aruba_aoscx declares
-      nothing at all for the surface — supported, lossy or unsupported — so
-      as a source it never emits type-5 routes.  A source-side gap rather
-      than an IOS-XR drop, though cisco_iosxr does declare
-      `/evpn-type5-routes/route` unsupported (its EVPN lives under top-level
-      `l2vpn` / `evpn` / `bridge group` stanzas with no canonical mapping in
-      v1), so nothing would survive even from a source that did emit them.
+      `/evpn-type5-routes/route` unsupported, so as a source it never emits
+      type-5 routes. A source-side gap rather than an IOS-XR drop, though
+      cisco_iosxr does declare `/evpn-type5-routes/route` unsupported (its
+      EVPN lives under top-level `l2vpn` / `evpn` / `bridge group` stanzas
+      with no canonical mapping in v1), so nothing would survive even from a
+      source that did emit them.
     references: [aoscx-iosxr-surface]
 
   # -- VRFs -----------------------------------------------------------------

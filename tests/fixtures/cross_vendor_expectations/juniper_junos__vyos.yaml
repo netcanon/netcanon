@@ -724,14 +724,13 @@ per_field_expectation:
       property (`CanonicalRoutingInstance.l3_vni`) rather than as
       canonical route records.  `evpn_type5` appears nowhere in the Junos
       parser, and the field measured empty on all 11 cells including the
-      two EVPN leaf fixtures.  vyos declares nothing for the path either
-      way.
-      Context, not a claim recorded anywhere as a loss: the `l3_vni` that
-      actually carries this information does empty on the VyOS side —
-      vyos declares `/routing-instances/instance/l3-vni` unsupported.
-      That lands on a sub-field with no key in this file, so it is
-      described in the reference doc and left uncounted here rather than
-      attached to a key it does not belong to.
+      two EVPN leaf fixtures. vyos declares the path unsupported. Context, not
+      a claim recorded anywhere as a loss: the `l3_vni` that actually carries
+      this information does empty on the VyOS side — vyos declares
+      `/routing-instances/instance/l3-vni` unsupported. That lands on a
+      sub-field with no key in this file, so it is described in the reference
+      doc and left uncounted here rather than attached to a key it does not
+      belong to.
     references: [junos-vyos-surface]
 
   # -- VRFs -- identity survives, the control plane does not -----------------

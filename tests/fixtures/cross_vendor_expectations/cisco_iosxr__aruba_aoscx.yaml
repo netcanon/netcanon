@@ -536,9 +536,7 @@ per_field_expectation:
       Source-side gap: cisco_iosxr declares `/evpn-type5-routes/route`
       unsupported (IOS-XR EVPN lives under the top-level `l2vpn` / `evpn`
       blocks, out of v1 scope), so the field is trivially empty on all 12
-      cells.  aruba_aoscx declares nothing for it either way, so there is no
-      target-side statement to rely on — worth flagging rather than reading the
-      silence as support.
+      cells. aruba_aoscx declares it unsupported.
     references: [iosxr-aoscx-surface]
 
   # -- VRF ------------------------------------------------------------------

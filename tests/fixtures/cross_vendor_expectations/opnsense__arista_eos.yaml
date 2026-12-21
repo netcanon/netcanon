@@ -17,9 +17,8 @@
 #     (Arista carried it, OPNsense couldn't render).
 #   * VRF / EVPN-VXLAN fabric: not_applicable here (OPNsense never
 #     carries them); was unsupported on the forward direction.
-#   * DHCP server pools: lossy here (OPNsense has them, Arista
-#     accepts them with codec wire-up gap); was lossy on the forward
-#     direction too.
+#   * DHCP server pools: lossy here (see `dhcp_servers`); was lossy
+#     on the forward direction too.
 #   * Hash formats: still lossy in both directions.
 
 meta:
@@ -536,20 +535,15 @@ per_field_expectation:
     references: [opnsense-users, arista-user-security]
 
   radius_servers:
-    disposition: unsupported
-    reason: >
-      The arista_eos codec has no RADIUS surface today —
-      ``netcanon/migration/codecs/arista_eos/parse.py`` and
-      ``render.py`` contain zero references to ``radius`` (case-
-      insensitive).  The canonical ``radius_servers`` list
-      populated by the OPNsense parser (``<authserver>`` blocks
-      with ``<host>`` / ``<radius_secret>`` / ``<radius_auth_port>``
-      / ``<radius_acct_port>``) is silently dropped on Arista
-      render.  Implementing the full EOS RADIUS render
-      (``radius-server host <ip> auth-port 1812 acct-port 1813
-      key <key>``) plus parse counterpart is a feature lift on
-      the codec backlog; until that lands, the field is unreach-
-      able on this direction.
+    disposition: good
+    note: >
+      An OPNsense ``<authserver>`` of type radius (``<host>``,
+      ``<radius_secret>``, ``<radius_auth_port>``,
+      ``<radius_acct_port>``) is written as an EOS ``radius-server
+      host <ip> auth-port <n> acct-port <n> key <secret>`` line.
+      OPNsense keeps the shared secret as it was typed, so it crosses
+      without re-keying.  One committed input states a server, the
+      synthetic kitchen sink, and it comes back whole.
     references: [opnsense-radius, arista-snmp-cg]
 
   # ── Tier 2 (ship-before-wire) — EVPN-VXLAN fabric schema ──
@@ -647,12 +641,6 @@ per_field_expectation:
 #   * The keyword-stable surface (hostname / domain / SNMP v1+v2c /
 #     RADIUS / interface IP / VLAN id / IPv6) is high-confidence
 #     and grounded in well-documented vendor wire forms.
-#
-#   * The wire-up gaps on the OPNsense side (no DNS / syslog
-#     / timezone parser branch wired into canonical; no
-#     <staticroutes> parse) push several Tier-1 fields into 'lossy'
-#     rather than 'good'.  Codec-implementation gaps, not vendor-
-#     modelling gaps.
 #
 #   * The role mismatch (firewall versus DC switch) drives most
 #     not_applicable categories.  Confident.

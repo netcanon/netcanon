@@ -215,14 +215,11 @@ per_field_expectation:
       all.  There is no MTU emit line anywhere in the renderer and no MTU
       regex anywhere in the parser, so ANY MTU on ANY source record will drop.
       Standing observation, left for a codec change rather than fixed here:
-      vyos declares `/interfaces/interface/config/mtu` SUPPORTED while
-      aruba_aoss declares NOTHING for that path — neither supported, lossy nor
-      unsupported — and drops it unconditionally.  That is a matrix
-      under-declaration, not a pair-specific fact.
-      Recorded `lossy` and not `unsupported` because the interface record, its
-      addressing and its admin state are unaffected; it is one attribute that
-      silently reverts to the target's default.  Re-apply jumbo framing on the
-      target by hand.
+      vyos declares `/interfaces/interface/config/mtu` supported; aruba_aoss
+      declares it lossy and writes none for a port. Recorded `lossy` and not
+      `unsupported` because the interface record, its addressing and its admin
+      state are unaffected; it is one attribute that silently reverts to the
+      target's default. Re-apply jumbo framing on the target by hand.
     references: [vyos-aoss-surface]
 
   "interfaces[].ipv6_addresses":
@@ -514,10 +511,8 @@ per_field_expectation:
       active/passive distinction, so a `passive` bundle re-parses as `active`.
       The single bundle in this corpus is already `active`, so that collapse
       is UNTESTED here.
-      Standing observation, left for a codec change: aruba_aoss declares
-      nothing for `/lags/lag/name` or `/lags/lag/members` — only
-      `/lags/lag/mode`, and only as lossy — while rendering and parsing the
-      `trunk` line.  A matrix under-declaration, not a pair-specific fact.
+      aruba_aoss declares `/lags/lag/name` and `/lags/lag/members` supported
+      and `/lags/lag/mode` lossy, and renders and parses the `trunk` line.
     references: [vyos-aoss-surface]
 
   # -- Identity -- where the credentials go ----------------------------------
@@ -699,11 +694,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Both matrices declare `/anycast-gateway-mac` unsupported — a symmetric
-      gap, and both give the same reason: the system-wide anycast-gateway MAC
-      parses-and-ignores in v1, with schema on `CanonicalIntent` and wire-up
-      scheduled for v0.2.0 Wave C.  Measured empty on all 13 cells, so this is
-      declared rather than observed.  aruba_aoss additionally has no
-      anycast-gateway / VARP grammar of its own (see the two unsupported
-      `virtual-gateway-address` paths), so this one will not become a target
-      capability just because the schema is wired.
+      gap: no anycast gateway is written for either (see the two unsupported
+      `virtual-gateway-address` paths).  Measured empty on all 13 cells, so
+      this is declared rather than observed.
     references: [vyos-aoss-surface]

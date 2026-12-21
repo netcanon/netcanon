@@ -16,14 +16,10 @@
 # is silently dropped by the cisco_iosxe target render — the codec
 # walks intent.interfaces only.
 #
-# Direction-specific framing: for fields the cisco_iosxe codec's
-# CapabilityMatrix declares `supported` but its render() never
-# emits (system, vlans, snmp, static-routes), the disposition here
-# is `unsupported` with reason citing the render-side wire-up gap.
-# The matrix declarations are aspirational — they exist so that
-# cross-codec mesh translations don't classify these paths as
-# `unsupported` on the target side, but the actual emit path is
-# narrow.  Honest classification beats matrix-deference.
+# Direction-specific framing: the cisco_iosxe render writes interfaces,
+# SNMP and the time zone.  A field it writes nothing of (hostname, DNS,
+# NTP, VLANs, static routes, ...) is `unsupported` here, as its
+# CapabilityMatrix declares the path.
 #
 # This is the mirror of cisco_iosxe__juniper_junos.yaml.  Forward
 # direction is dominated by parser-side gap on cisco_iosxe (-> skews
@@ -187,8 +183,7 @@ per_field_expectation:
       host-name X`.  The cisco_iosxe NETCONF render does NOT walk
       intent.hostname — _render_canonical() emits only the
       openconfig-interfaces subtree.  The CapabilityMatrix declares
-      /system/hostname `supported` but the declaration is
-      aspirational (cross-codec mesh friendliness); no `<system>`
+      /system/hostname `unsupported`: no `<system>`
       element appears in the output XML regardless of source
       content.  Flips to good once render-side wire-up lands.
     references: [oc-system, cisco-iosxe-prog-guide]
@@ -208,7 +203,7 @@ per_field_expectation:
       Junos source populates intent.dns_servers from
       `set system name-server X` (multiple).  cisco_iosxe render
       emits no `<system><dns>` element (render-side gap; matrix
-      declares /system/dns-server `supported` aspirationally).
+      declares /system/dns-server `unsupported`).
       Flips to good once wired.
     references: [oc-system]
 
@@ -474,7 +469,7 @@ per_field_expectation:
       `<interfaces>` subtree, so it never walks `<network-instances>` /
       `<protocols><protocol identifier=STATIC>` on emit and every route
       drops.  Render-side wire-up gap; the matrix declares
-      /routing/static-route `supported` aspirationally.
+      /routing/static-route `unsupported`.
     references: [oc-network-instance]
 
   # ── Tier 2 — auto-translate with review ──
@@ -771,10 +766,8 @@ per_field_expectation:
 #   * The structural framing is high-confidence: the cisco_iosxe
 #     codec's _render_canonical() is in-tree code that any reader
 #     can verify, and the conclusion that it walks intent.interfaces
-#     only is verifiable by code inspection.  The matrix declarations
-#     for `<system>`, `<vlans>`, `<routing>` are aspirational —
-#     present so cross-codec mesh translations are friendly, but
-#     not backed by the render implementation.
+#     only is verifiable by code inspection.  The matrix declares
+#     `<system>`, `<vlans>` and routing `unsupported` to match.
 #
 #   * The interface canonical-core dispositions (good for name /
 #     description / enabled / ipv4 / ipv6 modulo link-local; lossy

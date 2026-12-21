@@ -568,9 +568,8 @@ per_field_expectation:
     note: >
       Not populated on any cell of this pair, so nothing is observed.
       juniper_junos declares `/evpn-type5-routes/route` lossy and aruba_aoscx
-      declares nothing at all for the field — a source that emitted type-5
-      routes would be migrating into an undeclared surface, which is a
-      matrix gap worth closing in the codec rather than asserting here.
+      declares it unsupported: a source that emitted type-5 routes would lose
+      them.
     references: [junos-aoscx-surface]
 
   anycast_gateway_mac:
@@ -580,7 +579,10 @@ per_field_expectation:
       from the `mac` of an `irb` unit whose VLAN has a VNI, and no
       committed Junos config has one.  The gateways the cells do hold are
       `virtual-gateway-address`es, whose MAC is on the address — see
-      `interfaces[].ipv4_addresses`.
+      `interfaces[].ipv4_addresses`.  One cell reads back with a
+      switch-wide MAC the source has not: AOS-CX states a gateway's MAC
+      on the interface, and its parser takes the first it meets as the
+      switch's.
     references: [junos-aoscx-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

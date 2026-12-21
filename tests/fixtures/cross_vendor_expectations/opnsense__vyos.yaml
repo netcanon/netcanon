@@ -334,12 +334,11 @@ per_field_expectation:
       VLAN database; 802.1Q VLANs are modelled as `vif <vid>`
       sub-interfaces".  Measured: 10 VLAN records across the 2 populated
       cells become 0, and the rendered config contains no VLAN stanza of
-      any kind.  opnsense declares `/vlans/vlan/id` SUPPORTED, so the
-      source side is not the problem.
-      This key carries the record-level loss for the whole `vlans` list.
-      Recorded `unsupported` rather than `lossy` because the record
-      vanishes rather than degrading (#436).
-      What partly rescues this in practice, and is worth checking per
+      any kind. opnsense reads its VLAN devices, so the source side is not the
+      problem. This key carries the record-level loss for the whole `vlans`
+      list. Recorded `unsupported` rather than `lossy` because the record
+      vanishes rather than degrading (#436). What partly rescues this in
+      practice, and is worth checking per
       device: the routed sub-interface that carries the tag is a separate
       canonical record and DOES survive.  Each of the 10 VLANs has a
       `vlan0.<vid>` twin in `interfaces[]` (the OPNsense parser gives a
@@ -430,16 +429,10 @@ per_field_expectation:
       Recorded `lossy`, not `unsupported`: the route record is not
       vanishing, only its label.
       A drift-shape reading of this pair calls `static_routes` a TOTAL drop.
-      That is wrong, and the mistake is traceable: opnsense declares
-      `/routing/static-route` and its five sub-paths UNSUPPORTED, but that
-      declaration is about opnsense as a TARGET — its own matrix reason
-      says the parse harvests routes (the `<gateways>` default route plus
-      `<staticroutes>/<route>` entries, promotion #15) while its
-      `config.xml` renderer emits no `<staticroutes>` block.  As a SOURCE,
-      opnsense emits static routes just fine, and the round-trip proves it.
-      Read a declaration in the direction it was written.
-      No committed cell sets a route VRF, so the VRF of a route is not
-      measured on this pair.
+      That is wrong: the opnsense parser reads the `<gateways>` default route
+      and the `<staticroutes>/<route>` entries, and the round-trip shows them
+      on the target. No committed cell sets a route VRF, so the VRF of a route
+      is not measured on this pair.
     references: [opnsense-vyos-surface]
 
   dhcp_servers:
@@ -453,14 +446,13 @@ per_field_expectation:
       per-pool DNS servers, the lease time and the domain name.
       vyos declares `/dhcp-servers/pool` UNSUPPORTED and says so directly
       ("Render emits no DHCP server pool; intent.dhcp_servers are dropped
-      on migration").  opnsense declares nothing for the path but populates
-      it from the `<dhcpd>` block regardless.
-      Recorded `unsupported` rather than `lossy` because the pool record
-      vanishes rather than degrading (#436) — and because on an edge
-      firewall this is the loss the LAN notices first: nothing on the
-      inside gets an address after cutover.  VyOS has a perfectly good
-      `service dhcp-server`; it simply is not on the render path.
-      Re-author the pool on the target before the old box is turned off.
+      on migration"). opnsense populates it from the `<dhcpd>` block. Recorded
+      `unsupported` rather than `lossy` because the pool record vanishes
+      rather than degrading (#436) — and because on an edge firewall this is
+      the loss the LAN notices first: nothing on the inside gets an address
+      after cutover. VyOS has a perfectly good `service dhcp-server`; it
+      simply is not on the render path. Re-author the pool on the target
+      before the old box is turned off.
     references: [opnsense-vyos-surface]
 
   # -- SNMP -- four fields clean ---------------------------------------------

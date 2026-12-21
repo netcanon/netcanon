@@ -303,10 +303,10 @@ per_field_expectation:
   interfaces[].mtu:
     disposition: not_applicable
     note: >
-      The aruba_aoss codec parser does not extract MTU directives;
-      ``CanonicalInterface.mtu`` is always empty on Aruba parse so
-      Junos render emits no ``set interfaces <name> mtu`` line.
-      Codec-side wire-up gap (lossy by deferral on Aruba source).
+      AOS-S sets the frame size of a VLAN (``jumbo``) or of the whole
+      switch, not of a port, so ``CanonicalInterface.mtu`` is empty on
+      an AOS-S parse and there is no ``set interfaces <name> mtu`` line
+      to write.
 
   interfaces[].ipv4_addresses:
     disposition: good
@@ -772,7 +772,7 @@ per_field_expectation:
 # Deferred items (codec-side wire-up gaps surface as not_applicable
 # here; "lossy by deferral" descriptions in the topic markdowns):
 #
-#   * MTU / voice_vlan / domain / syslog / timezone — aruba_aoss
-#     codec parse path does not cover these directives today.
+#   * MTU — AOS-S sets a frame size for a VLAN or the whole switch,
+#     not for a port.
 #   * Per-VRF static routes — CanonicalStaticRoute.vrf exists; the
 #     gap is aruba_aoss has no per-VRF static-route parse/render.

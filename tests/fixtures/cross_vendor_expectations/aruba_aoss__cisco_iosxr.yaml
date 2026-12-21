@@ -254,16 +254,12 @@ per_field_expectation:
       compatible, which would badly understate losing an entire campus VLAN
       database.  This key also carries the record-level loss for every other
       `vlans[].*` sub-field on this pair.
-      Worth noting separately: cisco_iosxr declares `/vlans/vlan/id` and
-      `/vlans/vlan/name` SUPPORTED.  That declaration is annotated in the
-      codec as the PARSE-side path (XR-as-source synthesises a VLAN id-list
-      from sub-interface `encapsulation dot1q` tags); the render has no
-      emission for `intent.vlans` at all, its only VLAN grammar being
-      `encapsulation dot1q <n>` driven by `CanonicalInterface.dot1q_vlan`.
-      For a VLAN-database source there is therefore nowhere for the record to
-      go.  That is a target-side matrix over-declaration, not a pair-specific
-      fact, and is left for a codec change rather than fixed here.
-      Re-create VLANs as tagged sub-interfaces on the XR side by hand.
+      cisco_iosxr declares `/vlans/vlan/id` and `/vlans/vlan/name` lossy for
+      this: the render has no emission for `intent.vlans` at all, its only
+      VLAN grammar being `encapsulation dot1q <n>` driven by
+      `CanonicalInterface.dot1q_vlan`. For a VLAN-database source there is
+      therefore nowhere for the record to go. Re-create VLANs as tagged
+      sub-interfaces on the XR side by hand.
     references: [aoss-iosxr-surface]
 
   "vlans[].name":

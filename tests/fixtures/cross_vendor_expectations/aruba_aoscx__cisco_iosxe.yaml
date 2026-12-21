@@ -505,11 +505,8 @@ per_field_expectation:
       This is ONE finding with `interfaces[].lag_member_of`, not two: the
       OpenConfig stub models no link aggregation at all.  Do not read the two
       keys as corroborating each other.
-      Matrix note: cisco_iosxe declares NOTHING for `/lags/lag` — neither
-      supported, lossy nor unsupported — while dropping every LAG.  That is a
-      matrix under-declaration, a codec-level fact rather than a pair-specific
-      one, and is left for a codec change rather than fixed here.
-      Re-create the aggregates and re-bind their members downstream.
+      cisco_iosxe declares `/lags` and its paths unsupported. Re-create the
+      aggregates and re-bind their members downstream.
     references: [aoscx-iosxe-surface]
 
   # -- Identity -------------------------------------------------------------
@@ -522,9 +519,7 @@ per_field_expectation:
       the record — `admin` and `netops` do not arrive at all, so this is not a
       case of an account landing without a password.  Recorded `unsupported`
       because the record vanishes.
-      Matrix note: cisco_iosxe declares NOTHING for `/local-users/user` while
-      dropping every record — the same under-declaration shape as `/lags/lag`,
-      left for a codec change.
+      cisco_iosxe declares the paths under `/local-users/user` unsupported.
     references: [aoscx-iosxe-surface]
 
   "local_users[].role":
@@ -593,12 +588,13 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on any cell of this pair and aruba_aoscx declares nothing
-      at this path, so the source never emits it — a source-side gap rather
-      than a measured drop.  For completeness: cisco_iosxe declares
-      `/evpn-type5-routes/route` unsupported, since EVPN Type-5 advertisement
-      would need both VXLAN and VRF render wire-up, and both are deferred in
-      this stub.  Re-authoring on the target would not stick either.
+      Not populated on any cell of this pair and aruba_aoscx declares
+      `/evpn-type5-routes/route` unsupported, so the source never emits it — a
+      source-side gap rather than a measured drop. For completeness:
+      cisco_iosxe declares `/evpn-type5-routes/route` unsupported, since EVPN
+      Type-5 advertisement would need both VXLAN and VRF render wire-up, and
+      both are deferred in this stub. Re-authoring on the target would not
+      stick either.
     references: [aoscx-iosxe-surface]
 
   anycast_gateway_mac:

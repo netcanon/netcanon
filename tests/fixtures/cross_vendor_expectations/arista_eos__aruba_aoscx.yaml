@@ -399,20 +399,18 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      Drifts on the one cell that configures v3 users, and the shape is a
-      DOWNGRADE rather than a drop — which is why this is `lossy` while
-      `snmp.trap_hosts` is not.  Both users survive by name; what changes,
-      measured on the round-trip, is the auth protocol (a SHA-256 user
-      re-parses as SHA-1), the privacy cipher (AES-256 re-parses as AES-128)
-      and the VACM group binding (dropped to empty).  aruba_aoscx declares
-      `/snmp/v3-user/auth-protocol`, `/priv-protocol`, `/auth-passphrase`,
-      `/priv-passphrase`, `/group` and `/engine-id` lossy for exactly this.
-      Treat it as a security finding, not a cosmetic one: the migrated users
-      are cryptographically weaker than the source specified.  Re-create
-      SNMPv3 users on the target with the intended algorithms and verify
-      before decommissioning the source.
-      The rendered passphrase material is AOS-CX `ciphertext`-form and its
-      value is deliberately not quoted here.
+      Drifts on the one cell that configures v3 users. Both users survive by
+      name, each with its auth protocol and its privacy cipher (SHA-1 with
+      AES-256, SHA-256 with AES-128); what is lost, measured on the
+      round-trip, is the VACM group binding, for which AOS-CX has no form:
+      each user is written read-only under a `! snmpv3 user ... review:` line
+      that says so. A user whose privacy key is longer than its auth protocol
+      gives (AES-256 with SHA-1) has a second line, since how each side
+      extends the key is not established. aruba_aoscx declares
+      `/snmp/v3-user/group` and `/engine-id` lossy, and `/priv-protocol`,
+      `/auth-passphrase` and `/priv-passphrase` lossy for 3DES and for a key
+      that belongs to another device. Up to 0.8.1 the output named weaker
+      protocols than the source.
     references: [arista-aoscx-surface]
 
   radius_servers:
@@ -536,7 +534,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Not populated on any cell of this pair.  arista_eos declares a lossy
-      child path for it and aruba_aoscx declares nothing, so the canonical
+      child path for it and aruba_aoscx declares it unsupported; the canonical
       field stays empty end-to-end on this corpus and there is no observation
       to base a disposition on.
     references: [arista-aoscx-surface]

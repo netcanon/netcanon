@@ -461,10 +461,9 @@ per_field_expectation:
 #     docs are clear but Arista's Vxlan interface has no Aruba
 #     equivalent and drops (with the VXLAN banner).
 #
-#   * The MTU surface is a known wire-up gap on the aruba_aoss
-#     codec — Arista's ``mtu 9214`` jumbo-frame settings drop
-#     silently on render.  Lands when the Aruba codec gains MTU
-#     parse/render.
+#   * AOS-S sets a frame size for a VLAN (``jumbo``) or the whole
+#     switch, not for a port, so Arista's ``mtu 9214`` on a port is
+#     not written.
 #
 # Deferred items:
 #

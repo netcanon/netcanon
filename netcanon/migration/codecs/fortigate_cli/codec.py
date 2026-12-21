@@ -805,27 +805,24 @@ class FortiGateCLICodec(CodecBase):
             UnsupportedPath(
                 path="/interfaces/interface/ipv4/address/virtual-gateway-address",
                 reason=(
-                    "Anycast-gateway virtual IPv4 companion parses-and-"
-                    "ignores in v1.  Schema exists on "
-                    "CanonicalIPv4Address; wire-up scheduled for v0.2.0 "
-                    "Wave C (see docs/v0.2.0-planning/02-anycast-gateway/)."
+                    "No anycast gateway is written for FortiOS: the "
+                    "interface's own address is, and the virtual gateway "
+                    "beside it is not.  The codec writes a VRRP group (`config vrrp`) of a source."
                 ),
             ),
             UnsupportedPath(
                 path="/interfaces/interface/ipv6/address/virtual-gateway-address",
                 reason=(
-                    "IPv6 anycast-gateway virtual IP companion parses-"
-                    "and-ignores in v1.  Schema exists on "
-                    "CanonicalIPv6Address; wire-up scheduled for v0.2.0 "
-                    "Wave C."
+                    "No anycast gateway is written for FortiOS, IPv6 "
+                    "included (see the IPv4 path)."
                 ),
             ),
             UnsupportedPath(
                 path="/anycast-gateway-mac",
                 reason=(
-                    "System-wide anycast-gateway MAC parses-and-ignores "
-                    "in v1.  Schema exists on CanonicalIntent; wire-up "
-                    "scheduled for v0.2.0 Wave C."
+                    "No anycast gateway is written for FortiOS (see the "
+                    "virtual-gateway-address paths), so the MAC a source "
+                    "sets for all of its gateways is not either."
                 ),
             ),
             UnsupportedPath(

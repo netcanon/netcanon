@@ -312,8 +312,9 @@ per_field_expectation:
       is Cisco-only; only the legacy MD5 type-5 (``$1$...``) form
       lands on both.  Cross-vendor migration of user accounts
       therefore requires re-setting passwords on the target device
-      for sha512-hashed users.  Both codecs pass hashes through
-      verbatim; the loss surfaces in the validation report.
+      for sha512-hashed users: such an account is left out, a
+      ``! user ... review:`` line stands in its place, and the job
+      is ``partial``.
     references: [local_users]
 
   radius_servers:
@@ -371,13 +372,10 @@ per_field_expectation:
       Both codecs list ``/evpn-type5-routes/route`` under lossy with
       rationale that EVPN Type-5 is a VRF-property model
       (CanonicalRoutingInstance.l3_vni) rather than per-prefix
-      records; no codec populates the per-prefix list today.  The
-      l3_vni field on routing-instances DOES populate from Arista
-      (parsed from ``vxlan vrf <name> vni <N>``), but the Cisco
-      IOS-XE render path has no NVE block to emit it into, so the
-      l3_vni value silently drops on this direction along with the
-      rest of the VXLAN surface.  Effectively unsupported on the
-      cross-pair until Cisco-side NVE rendering lands.
+      records; no codec populates the per-prefix list today.  What
+      stands for these routes in the tree does arrive: the VRF's L3
+      VNI (``vxlan vrf <name> vni <N>``) is written as ``member vni
+      <N> vrf <name>`` under ``interface nve1``.
     references: [vxlan, vrf]
 
   routing_instances:
@@ -389,10 +387,7 @@ per_field_expectation:
       ``vrf definition`` blocks with the canonical RD + RT data
       via ``address-family ipv4 / route-target import|export``;
       per-interface ``vrf forwarding <name>`` lines also emit on
-      each interface stanza.  The capability-matrix asymmetry
-      (Cisco PARSE side lists /routing-instances/instance as
-      unsupported) is irrelevant on a one-way Arista -> Cisco
-      migration where only the render side runs.
+      each interface stanza.
 
       Lossy bits:
       (1) ``instance_type`` — Arista's EVPN MAC-VRF records
@@ -400,12 +395,7 @@ per_field_expectation:
       instance_type="mac-vrf"; Cisco IOS-XE has no MAC-VRF
       emission path so they re-parse as plain ``vrf`` instance-
       type.  Documented in mac_vrf.md.
-      (2) ``l3_vni`` — Arista's ``vxlan vrf <name> vni <N>`` lands
-      on CanonicalRoutingInstance.l3_vni at parse but the Cisco
-      IOS-XE render path has no NVE / l2vpn-evpn emission so the
-      L3 VNI value drops on round-trip alongside the rest of the
-      VXLAN surface (see ``vxlan_vnis`` for the parent decision).
-      (3) Arista's ``route-target import evpn 65001:100`` form
+      (2) Arista's ``route-target import evpn 65001:100`` form
       (with the EVPN keyword) gets stripped to a plain RT on
       Cisco re-emission.
       See ``tests/fixtures/real/phase4_findings_arista_eos.md``
@@ -474,8 +464,8 @@ per_field_expectation:
 #   * The interface-naming / hash-format surfaces are medium-
 #     confidence: vendor docs are clear on syntax but the Cisco
 #     render path under-specifies (defaults all Ethernet<N> to
-#     GigabitEthernet) and the sha512 -> Cisco-secret-5 emission
-#     produces a hash Cisco's parser will reject.
+#     GigabitEthernet), and an account with a sha512 hash is left
+#     out under a review line, since Cisco takes no `$6$`.
 #
 #   * The VRF surface round-trips well on this direction: Arista
 #     parses richly (vrf instance + router-bgp / vrf RD + RT),

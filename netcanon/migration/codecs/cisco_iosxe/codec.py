@@ -1046,10 +1046,8 @@ class CiscoIOSXECodec(CodecBase):
             UnsupportedPath(
                 path="/routing/static-route/vrf",
                 reason=(
-                    "Per-VRF static-route binding parses-and-ignores in "
-                    "v1.  Schema exists on CanonicalStaticRoute.vrf; "
-                    "wire-up scheduled for v0.2.0 (closes existing "
-                    "per-VRF static-route lossy declaration)."
+                    "No static route is written (see "
+                    "/routing/static-route), so the VRF of one is not."
                 ),
             ),
             # ── Every other walkable leaf the render drops (see

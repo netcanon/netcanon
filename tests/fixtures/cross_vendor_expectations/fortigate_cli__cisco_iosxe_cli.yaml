@@ -14,13 +14,11 @@
 #     servers).  FortiGate -> Cisco is good (FortiGate-source had at
 #     most three; Cisco accepts unbounded).
 #
-#   * dhcp_client: Cisco -> FortiGate is lossy (FortiGate render does
-#     not emit ``set mode dhcp``).  FortiGate -> Cisco is good (Cisco
-#     render emits ``ip address dhcp`` correctly).
+#   * dhcp_client: good in both directions (``set mode dhcp`` and
+#     ``ip address dhcp`` are each read and written).
 #
 #   * dhcp_servers: Cisco -> FortiGate is lossy with caveats (model
-#     divergence).  FortiGate -> Cisco is more lossy (Cisco IOS-XE
-#     codec capability matrix does not advertise DHCP render).
+#     divergence).  FortiGate -> Cisco is good (see its entry).
 #
 #   * Switching features: in both directions, unsupported, but for
 #     opposite reasons (Cisco -> FortiGate: target absent;
@@ -406,8 +404,8 @@ per_field_expectation:
 #   * Firewall / NAT / UTM surfaces are confidently unsupported
 #     (canonical schema gap; out of v1 scope).
 #
-#   * VRF is confidently unsupported (both codecs parse-and-ignore
-#     in v1; FortiGate's VDOM model is not a 1:1 analogue).
+#   * VRF is confidently unsupported (the FortiGate codec makes no VRF
+#     of ``set vrf <id>``; its VDOM model is not a 1:1 analogue).
 #
 # Deferred items (not researched in depth this pass):
 #

@@ -77,10 +77,8 @@ per_field_expectation:
       NX-OS `ip name-server <ip>` maps to `set system name-server <ip>`, which
       the Junos parser reads back.  No committed fixture on this pair
       populates the field, so this rests on the render/parse path rather than
-      an observed round-trip -- stated rather than left implicit.  The Junos
-      matrix does not ENUMERATE `/system/dns-server`; that is an enumeration
-      gap, not a declared unsupported, and `domain` + `ntp_servers` are both
-      observed preserved through the same un-enumerated path.
+      an observed round-trip -- stated rather than left implicit. Both
+      matrices declare `/system/dns-server` supported.
     references: [nxos-junos-surface]
 
   ntp_servers:

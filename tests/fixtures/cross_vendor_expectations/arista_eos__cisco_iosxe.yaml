@@ -13,14 +13,10 @@
 # VXLAN, EVPN MAC-VRF) lands on the canonical tree but is silently
 # dropped by the cisco_iosxe target render.
 #
-# Direction-specific framing: for fields the cisco_iosxe codec's
-# CapabilityMatrix declares `supported` but its render() never
-# emits (system, vlans, snmp, static-routes), the disposition here
-# is `unsupported` with reason citing the render-side wire-up gap.
-# The matrix declarations are aspirational — they exist so cross-
-# codec mesh translations don't classify these paths as
-# `unsupported` on the target side, but the actual emit path is
-# narrow.  Honest classification beats matrix-deference.
+# Direction-specific framing: the cisco_iosxe render writes interfaces,
+# SNMP and the time zone.  A field it writes nothing of (hostname, DNS,
+# NTP, VLANs, static routes, ...) is `unsupported` here, as its
+# CapabilityMatrix declares the path.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/arista_eos_to_cisco_iosxe/
@@ -141,9 +137,8 @@ per_field_expectation:
       Arista parser populates intent.hostname from `hostname <name>`.
       The cisco_iosxe NETCONF render does NOT walk intent.hostname —
       _render_canonical() emits only the openconfig-interfaces subtree.
-      The CapabilityMatrix declares /system/hostname `supported` but
-      the declaration is aspirational (cross-codec mesh friendliness);
-      no `<system>` element appears in the output XML regardless of
+      The CapabilityMatrix declares /system/hostname `unsupported`: no
+      `<system>` element appears in the output XML regardless of
       source content.  Flips to good once render-side wire-up lands.
     references: [oc-system, cisco-yang-blog]
 
@@ -391,19 +386,19 @@ per_field_expectation:
       DEST/N GW` (CIDR form).  cisco_iosxe render does not walk
       `<network-instances>` / `<protocols><protocol identifier=STATIC>`
       on emit.  Render-side wire-up gap; the matrix declares
-      /routing/static-route `supported` aspirationally.
+      /routing/static-route `unsupported`.
     references: [oc-network-instance]
 
   # ── Tier 2 — auto-translate with review ──
 
   dhcp_servers:
-    disposition: not_applicable
-    note: >
+    disposition: unsupported
+    reason: >
       The arista_eos parser reads EOS's DHCP server (``dhcp server``
       and its ``subnet`` blocks; of the committed inputs only the
       synthetic kitchen sink has one), but cisco_iosxe has no
-      first-class OpenConfig DHCP-server model and writes no pool, so
-      the field stays not_applicable bidirectionally.
+      first-class OpenConfig DHCP-server model and writes no pool:
+      every pool is dropped.
 
   # -- SNMP -----------------------------------------------------------------
   #

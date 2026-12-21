@@ -575,8 +575,8 @@ per_field_expectation:
     note: >
       Source-side gap rather than a symmetric one: cisco_iosxr declares
       `/evpn-type5-routes/route` unsupported and never populates the field,
-      while mikrotik_routeros declares nothing for it at all.  Not populated on
-      any of the 12 cells.
+      while mikrotik_routeros declares it unsupported. Not populated on any of
+      the 12 cells.
     references: [iosxr-routeros-surface]
 
   # -- Routing instances -- the headline loss -------------------------------
@@ -638,8 +638,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Symmetric gap: both matrices declare `/anycast-gateway-mac` unsupported —
-      it parses-and-ignores in v1 on both sides, with wire-up scheduled for
-      v0.2.0 Wave C.  Empty on all 12 cells, so this rests on the two
+      no anycast gateway is written on either side.  Empty on all 12 cells, so this rests on the two
       declarations rather than on an observed round-trip.  Recorded
       `unsupported` rather than `not_applicable` because the target could not
       hold it either.

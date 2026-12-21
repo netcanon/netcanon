@@ -17,8 +17,7 @@
 #      intent.snmp, intent.local_users, intent.radius_servers, intent.lags,
 #      intent.routing_instances, intent.static_routes are all empty
 #      after parse, regardless of input content.  This is a parse-
-#      side wire-up gap (the matrix declares many of these as
-#      `supported` aspirationally).
+#      side wire-up gap (the matrix declares these `unsupported`).
 #
 #   2. The OPNsense TARGET codec is a router/firewall: no switching
 #      fabric, no VLAN-centric port membership, no first-class SVI,
@@ -575,10 +574,8 @@ per_field_expectation:
 #   * The structural framing is high-confidence: the cisco_iosxe
 #     codec's parse() body is in-tree code that any reader can
 #     verify, and the conclusion that it walks `<interfaces>` only
-#     is verifiable by code inspection.  The matrix declarations
-#     for `<system>`, `<vlans>`, `<routing>`, `<snmp>` are
-#     aspirational — present so cross-codec mesh translations are
-#     friendly, but not backed by the parse implementation.
+#     is verifiable by code inspection.  The matrix declares
+#     `<system>`, `<vlans>` and routing `unsupported` to match.
 #
 #   * The interface canonical-core dispositions (good for name /
 #     description / enabled / ipv4 / ipv6 modulo link-local) are

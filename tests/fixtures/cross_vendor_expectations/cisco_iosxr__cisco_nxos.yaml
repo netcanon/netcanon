@@ -305,11 +305,11 @@ per_field_expectation:
     note: >
       Source-side gap.  cisco_iosxr declares `/interfaces/interface/
       switchport-mode` and `/access-vlan` unsupported — "IOS-XR is SP-routing
-      with no L2 switchport model" — and declares nothing at all for
-      `/vlans/vlan/untagged-ports`, so VLAN port membership cannot be
-      expressed by this source.  Verified empty on all 4 populated cells.
-      cisco_nxos declares `/vlans/vlan/untagged-ports` supported, so access
-      membership authored on the Nexus after cutover will hold.
+      with no L2 switchport model" — and `/vlans/vlan/untagged-ports` lossy,
+      so VLAN port membership cannot be expressed by this source. Verified
+      empty on all 4 populated cells. cisco_nxos declares
+      `/vlans/vlan/untagged-ports` supported, so access membership authored on
+      the Nexus after cutover will hold.
     references: [iosxr-nxos-surface]
 
   "vlans[].tagged_ports":
@@ -317,22 +317,21 @@ per_field_expectation:
     note: >
       Source-side gap, same shape as `vlans[].untagged_ports`: cisco_iosxr
       declares `/interfaces/interface/trunk-allowed-vlans` and
-      `/trunk-native-vlan` unsupported and declares nothing for
-      `/vlans/vlan/tagged-ports`.  Verified empty on all 4 populated cells.
-      cisco_nxos supports the path, so trunk membership is re-authorable on
-      the target.
+      `/trunk-native-vlan` unsupported and `/vlans/vlan/tagged-ports` lossy.
+      Verified empty on all 4 populated cells. cisco_nxos supports the path,
+      so trunk membership is re-authorable on the target.
     references: [iosxr-nxos-surface]
 
   "vlans[].description":
     disposition: not_applicable
     note: >
-      Source-side gap: cisco_iosxr declares nothing for
-      `/vlans/vlan/description` and a dot1q-harvested VLAN record carries no
-      description on any of the 4 populated cells.  Recorded
-      `not_applicable` rather than `unsupported` even though cisco_nxos
-      declares the path LOSSY ("Render emits the VLAN name but not a separate
-      description line") — that target-side loss is real but unreachable from
-      this source, so flagging it here would misattribute the constraint.
+      Source-side gap: cisco_iosxr declares `/vlans/vlan/description` lossy
+      and a dot1q-harvested VLAN record carries no description on any of the 4
+      populated cells. Recorded `not_applicable` rather than `unsupported`
+      even though cisco_nxos declares the path LOSSY ("Render emits the VLAN
+      name but not a separate description line") — that target-side loss is
+      real but unreachable from this source, so flagging it here would
+      misattribute the constraint.
     references: [iosxr-nxos-surface]
 
   # -- Routing --------------------------------------------------------------

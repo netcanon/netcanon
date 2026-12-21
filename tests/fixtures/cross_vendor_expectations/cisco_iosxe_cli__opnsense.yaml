@@ -684,13 +684,6 @@ per_field_expectation:
 #     and unambiguous.  hostname / domain / interface IPs / VLAN tags /
 #     SNMP v1/v2c / RADIUS round-trip cleanly.
 #
-#   * The wire-up gaps on the OPNsense side (no DNS / syslog /
-#     timezone / static-route render path; no /dhcp/pool advertised;
-#     no /lag/aggregate advertised) push several Tier-1 fields into
-#     'lossy' rather than 'good'.  These are codec-implementation
-#     gaps, not vendor-modelling gaps, and would close as wire-up
-#     lands.
-#
 #   * The router/firewall versus router/switch role mismatch is
 #     unambiguously 'unsupported': switching state, VRF, VXLAN,
 #     EVPN are firmly outside OPNsense's wheelhouse.  Confident.

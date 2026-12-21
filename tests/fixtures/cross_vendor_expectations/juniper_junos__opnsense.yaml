@@ -621,9 +621,7 @@ per_field_expectation:
       Lease time scalar (seconds) round-trips; DNS list flattens
       from list[str] to OPNsense comma-separated string.  Vendor-
       option fidelity (Junos ``dhcp-attributes`` hierarchy beyond
-      router/name-server/lease/domain) is unsupported.  juniper_junos
-      codec does not currently advertise ``/dhcp/pool`` in its
-      capability matrix; cross-pair render is partial.  A pool with
+      router/name-server/lease/domain) is unsupported.  A pool with
       no range is written a ``<range>`` of its network's hosts less
       the output's own addresses (the largest run, a zone taking
       one), since OPNsense writes a ``range`` line for every zone it

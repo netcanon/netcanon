@@ -369,11 +369,7 @@ per_field_expectation:
     disposition: good
     note: >
       `ip route <dest> <next-hop>` on the target; the prefix round-trips on
-      all 3 cells that carry routes.  Worth noting against the matrices: the
-      opnsense codec still declares the whole `/routing/static-route` family
-      unsupported, which the measurement contradicts — the parse wire-up
-      landed without the declaration being flipped, and this file follows the
-      measurement.
+      all 3 cells that carry routes.
     references: [opnsense-nxos-surface]
 
   "static_routes[].gateway":

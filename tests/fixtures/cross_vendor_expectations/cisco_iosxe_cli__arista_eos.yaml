@@ -320,10 +320,10 @@ per_field_expectation:
       policy-statement parsing lands.
 
   routing_instances:
-    disposition: unsupported
+    disposition: lossy
     reason: >
       Cisco IOS-XE CLI codec capability matrix lists
-      ``/routing-instances/instance`` as LOSSY (not unsupported):
+      ``/routing-instances/instance`` as lossy:
       ``vrf definition <name>`` blocks (``rd`` + ``address-family
       ipv4`` + ``route-target import/export``) parse into
       ``CanonicalIntent.routing_instances`` via
@@ -335,7 +335,9 @@ per_field_expectation:
       is not lossless: the IOS-XE parse ignores per-VRF
       ``address-family ipv6`` / EVPN ``l2vpn evpn`` sub-stanzas, and
       the Arista render has no ``vrf instance / description`` emit path
-      so a parsed VRF description is dropped.
+      so a parsed VRF description is dropped.  Of the committed
+      inputs with a VRF, two come back whole and the synthetic
+      kitchen sink loses its descriptions.
     references: [vrf]
 
   # ── Tier 3 — informational only (never auto-rendered) ──
@@ -405,10 +407,6 @@ per_field_expectation:
 #
 #   * Spanning-tree, BGP, OSPF, EIGRP are explicitly out of canonical
 #     scope on both vendors and confidently marked unsupported.
-#
-#   * DHCP server config is a known gap (Cisco parses, Arista codec
-#     does not advertise the path) and confidently marked lossy
-#     pending wire-up.
 #
 # Deferred items (not researched in depth this pass):
 #

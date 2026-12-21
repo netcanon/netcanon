@@ -210,8 +210,8 @@ per_field_expectation:
       switchport_mode / access_vlan / trunk_allowed_vlans /
       trunk_native_vlan / voice_vlan (unsupported — see vlans;
       FortiGate is L3-only beyond the hardware-switch sub-feature),
-      lag_member_of (good), dhcp_client (lossy — FortiGate render
-      does not yet emit ``set mode dhcp``), vrf (unsupported —
+      lag_member_of (good), dhcp_client (good — written as ``set
+      mode dhcp``), vrf (unsupported —
       see vxlan_evpn_unsupported).
     references: [interfaces, interfaces_fortios]
 
@@ -275,15 +275,14 @@ per_field_expectation:
   # ── Tier 2 — auto-translate with review ──
 
   dhcp_servers:
-    disposition: not_applicable
+    disposition: good
     note: >
-      The arista_eos codec does not advertise ``/dhcp/pool`` in its
-      supported set (DC leafs typically don't host DHCP servers;
-      DHCP is a relay-only role on Arista in DC deployments).
-      CanonicalIntent.dhcp_servers is therefore empty on this
-      direction — nothing to lose.  FortiGate target's ``config
-      system dhcp server`` interface-bound model simply emits
-      nothing on render.
+      A ``subnet`` of EOS's ``dhcp server`` is written as an entry of
+      ``config system dhcp server``, on the interface the arista_eos
+      parser takes the subnet to be served on.  One committed input
+      has pools, the synthetic kitchen sink, and they come back whole.
+      A pool served to relayed clients only names no interface, and
+      its entry has none: the output says so.
 
   snmp:
     disposition: lossy

@@ -268,13 +268,9 @@ per_field_expectation:
       no L2 switchport model (L2VPN is Tier-3)").
       Recorded `unsupported` rather than `lossy` because the record vanishes
       (#436).
-      Worth flagging separately: cisco_iosxr declares `/vlans/vlan/id` and
-      `/vlans/vlan/name` SUPPORTED and declares nothing unsupported under
-      `/vlans`, while dropping every VLAN.  That is an over-declaration in the
-      IOS-XR matrix, not a pair-specific fact; it is left for a codec change
-      rather than reasoned around here, and this disposition follows the
-      measurement.  Rebuild the L2 edge on XR terms (dot1q sub-interfaces, or
-      L2VPN bridge domains) — it will not migrate.
+      cisco_iosxr declares `/vlans/vlan/id` and `/vlans/vlan/name` lossy for
+      this. Rebuild the L2 edge on XR terms (dot1q sub-interfaces, or L2VPN
+      bridge domains) — it will not migrate.
     references: [nxos-iosxr-surface]
 
   "vlans[].name":
@@ -306,9 +302,8 @@ per_field_expectation:
     note: >
       Same reading as `vlans[].name`.  Access-port membership is not rewritten
       on this pair; it is carried away by the VLAN record drop that
-      `vlans[].id` claims.  Note cisco_iosxr declares nothing at all for
-      `/vlans/vlan/untagged-ports` while cisco_nxos declares it supported, so
-      there is no target-side path even in principle.
+      `vlans[].id` claims. cisco_iosxr declares `/vlans/vlan/untagged-ports`
+      lossy, and writes none.
     references: [nxos-iosxr-surface]
 
   "vlans[].tagged_ports":

@@ -560,9 +560,9 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on any cell of this pair.  aruba_aoscx declares nothing
-      for the field and no committed AOS-CX fixture is an EVPN border-leaf, so
-      the canonical field stays empty.  juniper_junos declares
+      Not populated on any cell of this pair. aruba_aoscx declares the field
+      unsupported and no committed AOS-CX fixture is an EVPN border-leaf, so
+      the canonical field stays empty. juniper_junos declares
       `/evpn-type5-routes/route` lossy — it models type-5 as a VRF property
       via `CanonicalRoutingInstance.l3_vni` — which would matter only for a
       source that actually emits type-5 routes.

@@ -558,8 +558,8 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on any cell of this pair.  aruba_aoscx declares nothing at
-      the path and never emits type-5 records; cisco_iosxe_cli declares
+      Not populated on any cell of this pair. aruba_aoscx declares the path
+      unsupported and never emits type-5 records; cisco_iosxe_cli declares
       `/evpn-type5-routes/route` lossy, which would matter only for a source
       that actually emits them.
     references: [aoscx-iosxecli-surface]

@@ -33,11 +33,9 @@
 #     `not_applicable` framing applies to the canonical schema gap,
 #     not a parse-or-render decision.
 #
-# The cisco_iosxe codec's `_CAPS.supported` declarations for
-# `/system/hostname`, `/system/dns-server`, `/snmp/community`, etc.
-# are aspirational (cross-codec mesh friendliness) but the actual
-# `_render_canonical()` body is interface-only.  Honest classification
-# beats matrix-deference.
+# The cisco_iosxe codec writes interfaces, SNMP and the time zone, and
+# its matrix declares the paths it writes nothing of
+# (`/system/hostname`, `/system/dns-server`, ...) `unsupported`.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/fortigate_cli_to_cisco_iosxe/
@@ -145,8 +143,8 @@ per_field_expectation:
       global / set hostname "<name>"`.  The cisco_iosxe NETCONF
       render does NOT walk `intent.hostname` — `_render_canonical()`
       emits only the openconfig-interfaces subtree.  The
-      CapabilityMatrix declares `/system/hostname` `supported` but the
-      declaration is aspirational; no `<system>` element appears in
+      CapabilityMatrix declares `/system/hostname` `unsupported`: no
+      `<system>` element appears in
       the output XML regardless of source content.  Flips to good
       once render-side wire-up lands (FortiOS hostname caps at 35
       chars; OpenConfig has no length constraint, so no truncation
@@ -159,7 +157,7 @@ per_field_expectation:
       FortiGate parser populates `intent.domain` from `config system
       dns / set domain "<fqdn>"`.  cisco_iosxe render emits no
       `<system><config><domain-name>` element (render-side wire-up
-      gap; matrix declares aspirationally).  Flips to good once
+      gap).  Flips to good once
       render is wired.
     references: [openconfig_yang_scope, oc_system]
 
@@ -395,7 +393,7 @@ per_field_expectation:
       cisco_iosxe render does not walk `<network-instances>` /
       `<protocols><protocol identifier=STATIC>` on emit.  Render-side
       wire-up gap; the matrix declares `/routing/static-route`
-      `supported` aspirationally.
+      `unsupported`.
     references: [openconfig_yang_scope, oc_network_instance]
 
   # ── Tier 2 — auto-translate with review ──

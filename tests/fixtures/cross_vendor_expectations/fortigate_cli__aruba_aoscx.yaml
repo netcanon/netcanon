@@ -353,9 +353,8 @@ per_field_expectation:
       box typically SERVES DHCP for its subnets while a campus AOS-CX switch
       relays it.  Re-home every scope onto a DHCP server (and configure relay
       on the switch) before cutover, or the migrated VLANs come up with no
-      address assignment.  As with `domain`, fortigate_cli declares nothing
-      for this path while clearly populating it — a source-side matrix
-      under-declaration worth a codec change.
+      address assignment. fortigate_cli reads the field and declares no loss
+      for it.
     references: [fgt-aoscx-surface]
 
   "snmp.communities":

@@ -575,8 +575,8 @@ per_field_expectation:
       cisco_nxos codec models EVPN Type-5 IP-prefix advertisement as a VRF
       property via `CanonicalRoutingInstance.l3_vni` rather than as standalone
       route records, so the surface is carried under `routing_instances` (the
-      target writes it as `vni <N>` / `routing` / `vrf <name>`) — not here.  aruba_aoscx declares nothing at all for
-      `/evpn-type5-routes`.
+      target writes it as `vni <N>` / `routing` / `vrf <name>`) — not here.
+      aruba_aoscx declares `/evpn-type5-routes/route` unsupported.
     references: [nxos-aoscx-surface]
 
   anycast_gateway_mac:

@@ -467,11 +467,7 @@ per_field_expectation:
       arguably worse than their being absent.
       Recorded `unsupported` rather than `lossy` because a vanished record is
       not lossy (#436).
-      Worth noting separately: the cisco_iosxe matrix declares NOTHING for
-      `/lags/lag` — neither supported, lossy nor unsupported — while dropping
-      LAGs entirely, so `classify()` has no path to warn on.  That is a matrix
-      under-declaration, a target-codec fact rather than a pair-specific one,
-      and is left for a codec change rather than fixed here.
+      cisco_iosxe declares `/lags` and its paths unsupported.
     references: [iosxr-iosxe-surface]
 
   # -- Identity -------------------------------------------------------------
@@ -485,17 +481,14 @@ per_field_expectation:
     reason: >
       The whole local user database drops on the 9 cells that populate it — 14
       accounts across the corpus, 0 survivors.  The rendered XML contains no
-      `user` element of any kind, and the cisco_iosxe matrix declares NOTHING
-      for local users (zero supported, zero lossy, zero unsupported paths)
-      while dropping them entirely — the same under-declaration shape as
-      `/lags/lag`, and recorded here for the same reason.
-      Recorded `unsupported`, not `lossy`: a migrated device arrives with an
-      EMPTY user database, not with accounts whose passwords need resetting.
-      On a router reached over the management plane it is being re-homed onto,
-      this is the finding most likely to cause an outage at cutover.  Create
-      accounts on the target before switching over.
-      This key carries the record-level loss for the whole `local_users[]` list
-      under the structural-only collapse.
+      `user` element of any kind, and cisco_iosxe declares the paths under
+      `/local-users/user` unsupported. Recorded `unsupported`, not `lossy`: a
+      migrated device arrives with an EMPTY user database, not with accounts
+      whose passwords need resetting. On a router reached over the management
+      plane it is being re-homed onto, this is the finding most likely to
+      cause an outage at cutover. Create accounts on the target before
+      switching over. This key carries the record-level loss for the whole
+      `local_users[]` list under the structural-only collapse.
     references: [iosxr-iosxe-surface]
 
   "local_users[].role":
@@ -643,7 +636,7 @@ per_field_expectation:
     reason: >
       Symmetric gap: both codecs declare `/anycast-gateway-mac` unsupported.
       IOS-XR has no VARP / distributed-anycast-gateway grammar, so the source
-      never emits a chassis-wide MAC, and the target parse-and-ignores it
-      pending v0.2.0 Wave C.  Not populated on any cell, so this rests on the
+      never emits a chassis-wide MAC, and the target writes no anycast
+      gateway.  Not populated on any cell, so this rests on the
       declarations rather than a round-trip.
     references: [iosxr-iosxe-surface]

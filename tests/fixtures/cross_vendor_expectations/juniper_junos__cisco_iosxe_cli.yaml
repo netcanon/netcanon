@@ -449,16 +449,12 @@ per_field_expectation:
       Cisco's ``ip address dhcp``.
 
   interfaces[].vrf:
-    disposition: lossy
-    reason: >
-      Junos source side has the path supported (GAP 6) — codec
-      parses ``set routing-instances X interface ge-0/0/0.0`` and
-      synthesises ``CanonicalInterface.vrf = X``.  Cisco IOS-XE
-      codec capability matrix lists ``/routing-instances/instance``
-      under unsupported, so cross-pair render emits no
-      ``vrf forwarding`` line.  Canonical intent intact, but the
-      Cisco target loses the binding.  Lands when GAP wire-up for
-      Cisco completes.
+    disposition: good
+    note: >
+      Junos lists the interface under its instance (``set
+      routing-instances X interface ge-0/0/0.0``); IOS-XE is written
+      ``vrf forwarding X`` on the interface.  Preserved on each
+      committed cell whose interfaces come back the same number.
     references: [junos-instance-type, cisco-vrf-cli]
 
   # ── Tier 1 — VLANs ──
@@ -591,9 +587,9 @@ per_field_expectation:
       device's `set snmp community` entries.  IOS inserts a host line's
       community that is no `snmp-server community` as a community of its
       own, which any host could query with (cisco_iosxe_cli declares
-      `/snmp/trap-host/trap-only-community` lossy): each target is a
-      `review:` comment line, not a host.  A target in a group named by one
-      of the device's communities is an `snmp-server host X version 2c
+      `/snmp/trap-host/trap-only-community` unsupported): each target is a
+      `review:` comment line, not a host. A target in a group named by one of
+      the device's communities is an `snmp-server host X version 2c
       <community>` line; the group's categories drop.
     references: [junos-snmp-overview, cisco-snmp-cg]
 
@@ -710,21 +706,14 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      Junos codec capability matrix lists
-      ``/routing-instances/instance`` under supported (GAP 6
-      wired).  Cisco IOS-XE codec capability matrix lists the same
-      path under unsupported with rationale "VRF declarations and
-      per-interface ``vrf forwarding`` parse-and-ignore in v1;
-      canonical schema exists, wire-up deferred."  Canonical
-      intent is intact (Junos populates the routing_instances
-      list); cross-pair render produces no ``vrf definition``
-      blocks on the Cisco target.  Lands when GAP wire-up for
-      Cisco completes.
+      Each instance is written as a ``vrf definition`` with its
+      description, its ``rd`` and its route targets, and reads back.
+      What does not come back is its type (see ``instance_type``),
+      which is what drifts on the committed cells that drift.
     references: [junos-instance-type, junos-l3vpn, cisco-vrf-cli, cisco-vrf-lite-cg]
 
   routing_instances[].name:
-    disposition: lossy
-    reason: "Same as routing_instances (Cisco render-side wire-up deferred)."
+    disposition: good
 
   routing_instances[].instance_type:
     disposition: lossy
@@ -735,29 +724,29 @@ per_field_expectation:
       with non-``vrf`` instance-type cannot be represented
       faithfully on Cisco; canonical preserves the string but
       cross-vendor render emits a comment for non-``vrf`` types.
-      Compounded by the underlying Cisco render-side wire-up gap.
     references: [junos-instance-type]
 
   routing_instances[].route_distinguisher:
-    disposition: lossy
-    reason: "Same as routing_instances (Cisco render-side wire-up deferred)."
+    disposition: good
 
   routing_instances[].rt_imports:
-    disposition: lossy
-    reason: >
-      Junos's ``vrf-target target:...`` shorthand (single-RT)
-      flattens to canonical rt_imports + rt_exports.  Asymmetric
-      import/export configured via Junos ``policy-statement`` is
-      not modelled.  Cisco render-side wire-up also deferred.
+    disposition: good
+    note: >
+      Junos's ``vrf-target target:...`` is one target both ways, and
+      ``vrf-target import`` / ``export`` one each way; IOS-XE is written
+      ``route-target import`` / ``export`` lines.  A policy the source
+      imports by (``vrf-import``) is not read: a source-side gap the
+      tree never holds.  IOS-XE has no line for a target a device
+      derives, so one is a ``review:`` comment; no committed Junos
+      input states one.
     references: [junos-instance-type]
 
   routing_instances[].rt_exports:
-    disposition: lossy
-    reason: "Same as rt_imports (policy-statement asymmetry; Cisco render-side wire-up deferred)."
+    disposition: good
+    note: "As rt_imports."
 
   routing_instances[].description:
-    disposition: lossy
-    reason: "Same as routing_instances (Cisco render-side wire-up deferred)."
+    disposition: good
 
   routing_instances[].l3_vni:
     disposition: good
@@ -828,15 +817,9 @@ per_field_expectation:
 #     high-confidence — vendor docs cite identical primitives, both
 #     codecs have established parse/render paths.
 #
-#   * VRF / routing-instances + EVPN-VXLAN are confidently lossy
-#     (Junos source populates the canonical fields; Cisco render-
-#     side wire-up is deferred per its capability matrix).  The
-#     dispositions are "lossy" rather than "unsupported" because
-#     the Junos source-side IS wired — the gap is purely on the
-#     Cisco target render path.  cisco_iosxe_cli__juniper_junos.yaml
-#     marks the same fields "unsupported" because Cisco source is
-#     parse-and-ignore in BOTH directions (no source-side parse
-#     exists yet).
+#   * A routing instance is a ``vrf definition`` on IOS-XE, with its
+#     name, distinguisher, targets and interfaces.  Its type is the
+#     loss: IOS-XE has one kind of VRF.
 #
 #   * Local user hash compatibility is well-documented across
 #     Junos's $1$/$5$/$6$/$sha1$ forms and Cisco's secret 0/5/8/9

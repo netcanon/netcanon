@@ -862,11 +862,6 @@ per_field_expectation:
 #     `routing_instances` upgrades to lossy (RD/RT structurally
 #     absent on RouterOS regardless).
 #
-#   * RouterOS-side `/system clock` and `/system logging` parsing —
-#     when wire-up lands, timezone and syslog populate canonical
-#     surface (lossy for syslog due to per-severity / per-facility
-#     filter loss).
-#
 #   * Per-VRF static routes — a route of another routing table is
 #     left out of the RouterOS source with a row: no VRF of a
 #     RouterOS config is read.

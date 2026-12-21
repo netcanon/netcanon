@@ -18,7 +18,7 @@
 #     are confidently unsupported on FortiGate.
 #   - Firewall / NAT / ZBF surfaces are confidently unsupported in
 #     both directions (canonical schema gap).
-#   - VRF is confidently unsupported (both codecs parse-and-ignore).
+#   - VRF is confidently unsupported (the FortiGate codec writes none).
 #   - DHCP is lossy with caveats (model divergence: pool-only vs
 #     interface-bound).
 
@@ -193,8 +193,8 @@ per_field_expectation:
       ``config secondaryip`` or ``config ip6-extra-addr``),
       switchport_mode / access_vlan / trunk_allowed_vlans /
       trunk_native_vlan / voice_vlan (unsupported — see switchport
-      below), lag_member_of (good), dhcp_client (lossy — FortiGate
-      render does not yet emit ``set mode dhcp``), vrf (unsupported —
+      below), lag_member_of (good), dhcp_client (good — written as
+      ``set mode dhcp``), vrf (unsupported —
       see routing_instances below).
     references: [interface_naming, ip_addressing, switchport, lags]
 
@@ -356,15 +356,13 @@ per_field_expectation:
   routing_instances:
     disposition: unsupported
     reason: >
-      Cisco IOS-XE codec capability matrix lists
-      ``/routing-instances/instance`` as unsupported (VRF
-      declarations parse-and-ignore in v1).  FortiGate side: VDOMs
+      The IOS-XE parser reads ``vrf definition`` blocks; the
+      FortiGate render writes no VRF.  VDOMs
       are a heavyweight multi-tenancy primitive that doesn't map
       1:1 to Cisco VRFs (VDOMs carry independent firewall policy
       tables, address objects, admin sessions); FortiOS 7.x
       per-interface integer VRF IDs are closer in spirit to Cisco
-      VRF-Lite but the FortiGate codec does not parse them in v1.
-      Cross-vendor migration of VRF intent is therefore deferred.
+      VRF-Lite, and have no name, distinguisher or route target.
     references: [vrf]
 
   # ── Tier 3 — informational only (never auto-rendered) ──
@@ -430,7 +428,7 @@ per_field_expectation:
 #   * Firewall / NAT / ACL / ZBF / UTM surfaces are confidently
 #     unsupported in both directions (canonical schema gap).
 #
-#   * VRF is confidently unsupported (both codecs parse-and-ignore;
+#   * VRF is confidently unsupported (the FortiGate codec writes none;
 #     FortiGate's VDOM model is not a 1:1 analogue).
 #
 #   * DHCP is medium-confidence lossy: model divergence (pool vs

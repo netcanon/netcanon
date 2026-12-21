@@ -347,10 +347,7 @@ per_field_expectation:
       Aruba AOS-S has no VRF concept (campus L2/L3 platform with
       a single global routing table).  CanonicalIntent.
       routing_instances and CanonicalInterface.vrf are always
-      empty on Aruba parse.  cisco_iosxe_cli also parse-and-
-      ignores VRFs (capability matrix unsupported), so the field
-      survives a Cisco re-parse only if the operator manually
-      adds the VRF stanzas post-migration.
+      empty on Aruba parse.
     references: [vrf_unsupported]
 
   # ── Tier 3 — informational only (never auto-rendered) ──

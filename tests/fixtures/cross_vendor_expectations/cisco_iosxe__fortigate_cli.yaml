@@ -18,11 +18,10 @@
 # rather than `lossy` (would imply data was dropped).  This mirrors
 # the cisco_iosxe__cisco_iosxe_cli pair's framing: when the source
 # wire format already lost the data before the codec saw it, the
-# loss is `not_applicable` on the cross-pair.  Honest classification
-# beats matrix-deference — the codec's `_CAPS.supported` declarations
-# for `/system/hostname`, `/system/dns-server`, `/snmp/community`,
-# etc. are aspirational (cross-codec mesh friendliness) but the
-# actual parser body never populates them.
+# loss is `not_applicable` on the cross-pair.  The codec's matrix
+# declares `/system/hostname`, `/system/dns-server` and the other paths
+# its parser never fills `unsupported` to match; SNMP and the time zone
+# it does read, from the native containers.
 #
 # Plus a firewall-target asymmetry: FortiGate's primary product
 # surface (firewall policy / NAT / VIP / UTM) has no canonical
@@ -133,8 +132,8 @@ per_field_expectation:
       ignores it.  Disposition is `not_applicable` (parser never
       produces) rather than `lossy` (would be data loss) — the input
       to the FortiGate render is structurally empty for this field.
-      The cisco_iosxe matrix declares `/system/hostname` `supported`
-      aspirationally; the actual parser body doesn't walk `<system>`.
+      The cisco_iosxe matrix declares `/system/hostname`
+      `unsupported`; the parser body doesn't walk `<system>`.
       Once the NETCONF parser wires `<system>` reading this flips to
       good (hostname round-trips bare-text on FortiOS `set hostname
       "X"` modulo the 35-char FortiOS cap).
@@ -344,10 +343,9 @@ per_field_expectation:
   "interfaces[].dhcp_client":
     disposition: not_applicable
     note: >
-      Parser doesn't walk the OpenConfig DHCP-client augment.  Flips
-      to lossy once wired — the FortiGate codec's render path does
-      not currently emit `set mode dhcp` from
-      `intent.interfaces[].dhcp_client`.
+      Parser doesn't walk the OpenConfig DHCP-client augment, so
+      there is no client to write.  The FortiGate render has a line
+      for one (`set mode dhcp`).
     references: [interface_fields]
 
   "interfaces[].vrf":
@@ -360,14 +358,16 @@ per_field_expectation:
     references: [vxlan_evpn_gap, oc_network_instance]
 
   vlans:
-    disposition: not_applicable
-    note: >
-      The cisco_iosxe parser doesn't walk `<network-instances><vlans>`.
-      `intent.vlans` is empty after parse regardless of source XML
-      content.  FortiGate render therefore emits no VLAN child
-      interfaces.  Flips to lossy once wired (FortiGate's child-
-      interface model requires synthesising one interface per
-      (parent, vlan-id) tuple; v1 render does not auto-synthesise).
+    disposition: lossy
+    reason: >
+      The cisco_iosxe parser doesn't walk `<network-instances><vlans>`;
+      it makes one VLAN record of each `Vlan<N>` interface, named from
+      the interface's description.  FortiOS writes VLAN 10 of
+      `kitchen_sink.xml` as the interface `Vlan10` with its address,
+      and that comes back as a VLAN named `Vlan10`, the name in the
+      description and the address on the interface only.  The tagged
+      sub-interface of the source (`GigabitEthernet0/0/3.100`) comes
+      back as a second VLAN, 100.
     references: [vlan_render_gap]
 
   static_routes:

@@ -142,8 +142,7 @@ per_field_expectation:
       set name=.  The cisco_iosxe NETCONF render does NOT walk
       intent.hostname — _render_canonical() emits only the
       openconfig-interfaces subtree.  The CapabilityMatrix declares
-      /system/hostname "supported" but the declaration is aspirational
-      (cross-codec mesh friendliness); no <system> element appears in
+      /system/hostname "unsupported": no <system> element appears in
       the output XML regardless of source content.  Flips to good once
       render-side wire-up lands.
     references: [oc-system, scope-summary]
@@ -165,7 +164,7 @@ per_field_expectation:
       MikroTik parser populates intent.dns_servers from /ip dns set
       servers=.  cisco_iosxe render emits no <system><dns> element
       (render-side wire-up gap; matrix declares /system/dns-server
-      "supported" aspirationally).  Flips to good once render is wired.
+      "unsupported").  Flips to good once render is wired.
     references: [oc-system, scope-summary]
 
   ntp_servers:
@@ -390,7 +389,7 @@ per_field_expectation:
       add dst-address= gateway= records.  cisco_iosxe render does not
       walk <network-instances> / <protocols><protocol identifier=
       "STATIC"> on emit.  Render-side wire-up gap; the matrix
-      declares /routing/static-route "supported" aspirationally.
+      declares /routing/static-route "unsupported".
       Flips to lossy once wired.  A route of another routing table
       (``routing-table=<vrf>``) and a route that discards
       (``blackhole``) are left out of the RouterOS source with a

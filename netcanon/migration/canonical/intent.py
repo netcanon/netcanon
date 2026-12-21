@@ -1571,11 +1571,9 @@ class CanonicalIntent(BaseModel):
             dotted-quad ``0001.c73a.0000``, etc).  Per-address
             overrides on
             :attr:`CanonicalIPv4Address.virtual_gateway_mac` take
-            precedence (Junos per-unit override pattern).  Ship-
-            before-wire: every codec's CapabilityMatrix lists
-            ``/anycast-gateway-mac`` as ``unsupported`` until the
-            per-codec wire-up lands (Wave C of the v0.2.0 plan
-            documented in ``docs/v0.2.0-planning/``).
+            precedence (Junos per-unit override pattern).  Each
+            codec's CapabilityMatrix says at
+            ``/anycast-gateway-mac`` whether it writes it.
         raw_sections: Tier 3 — informational-only stanzas
             (section-name → raw text).  Carried through for display
             but never auto-rendered.

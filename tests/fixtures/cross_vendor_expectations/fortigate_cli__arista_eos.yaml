@@ -203,8 +203,8 @@ per_field_expectation:
       VLAN model carries membership via parent identity;
       operator must reconstruct switchport state on Arista
       target), lag_member_of (good — see lags), dhcp_client
-      (lossy — FortiGate codec parse coverage of ``set mode dhcp``
-      may be inconsistent in v1), vrf (unsupported — see
+      (good — ``set mode dhcp`` is written as ``ip address
+      dhcp``), vrf (unsupported — see
       routing_instances; FortiGate codec does not parse ``set
       vrf <id>`` in v1).
       A second loss MECHANISM also applies and is why the observed

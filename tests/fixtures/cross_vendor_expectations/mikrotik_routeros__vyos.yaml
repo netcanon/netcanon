@@ -310,16 +310,14 @@ per_field_expectation:
       has no top-level VLAN database to render one into.  vyos declares
       `/vlans/vlan/id` unsupported and states exactly that: 802.1Q VLANs are
       modelled as `vif <vid>` sub-interfaces, which ARE supported.
-      `mikrotik_routeros` declares `/vlans/vlan/id` supported, so the source
-      side is not the problem.
-      Recorded `unsupported`, not `lossy`: a vanished record is not lossy
-      (#436), and `lossy` — which warns but stays compatible — would
-      understate a concept the target genuinely has no table for.
-      This key carries the record-level loss for the whole `vlans` list; the
-      five sibling keys below are about what happens to a VALUE when the
-      record survives, and are NOT a second count of this same
-      disappearance.
-      One related measurement, same mechanism and NOT independent
+      `mikrotik_routeros` reads a VLAN of a bridge, so the source side is not
+      the problem. Recorded `unsupported`, not `lossy`: a vanished record is
+      not lossy (#436), and `lossy` — which warns but stays compatible — would
+      understate a concept the target genuinely has no table for. This key
+      carries the record-level loss for the whole `vlans` list; the five
+      sibling keys below are about what happens to a VALUE when the record
+      survives, and are NOT a second count of this same disappearance. One
+      related measurement, same mechanism and NOT independent
       corroboration: the VLAN's L3 mount does survive, as an interface.
       `vlan100`, `clustervlan100` and the rest are all present in the
       46-record inventory with their addressing intact — but the render

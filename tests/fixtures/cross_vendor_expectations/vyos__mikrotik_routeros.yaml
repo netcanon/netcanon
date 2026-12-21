@@ -722,8 +722,7 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Symmetric gap: BOTH matrices declare `/anycast-gateway-mac`
-      unsupported (parses-and-ignores in v1 on either side; schema exists
-      on `CanonicalIntent`, wire-up scheduled for v0.2.0 Wave C), so the
+      unsupported (no anycast gateway is written on either side), so the
       fabric-wide MAC never enters the canonical tree from this source and
       the target could not hold it if it did.  Measured empty on all 13
       cells, so the gap is declared rather than observed.  Recorded

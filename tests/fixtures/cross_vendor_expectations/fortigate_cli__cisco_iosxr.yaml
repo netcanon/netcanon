@@ -563,10 +563,10 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Source-side gap: fortigate_cli declares nothing at all for the EVPN
-      surface and populates it on no cell — a branch firewall is not an EVPN
-      border leaf.  Recorded `not_applicable` rather than `unsupported`
-      because nothing reaches the target to be dropped.  For the reverse
+      Source-side gap: fortigate_cli declares `/evpn-type5-routes/route`
+      unsupported and populates it on no cell — a branch firewall is not an
+      EVPN border leaf. Recorded `not_applicable` rather than `unsupported`
+      because nothing reaches the target to be dropped. For the reverse
       direction it is worth knowing that cisco_iosxr declares
       `/evpn-type5-routes/route` unsupported: XR's EVPN lives under top-level
       `l2vpn` / `evpn` / `bridge group` stanzas with no canonical mapping in

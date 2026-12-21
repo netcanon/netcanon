@@ -374,9 +374,9 @@ per_field_expectation:
     note: >
       No VALUE is lost here.  cisco_iosxr declares no path under
       `/vlans/vlan/` beyond `id` and `name`, and emits no VLAN description
-      on any committed cell — measured empty on all 4 records.  vyos
-      declares nothing for `/vlans/vlan/description` either.
-      The record-level VLAN loss is claimed once, by `vlans[].id`.
+      on any committed cell — measured empty on all 4 records. vyos declares
+      `/vlans/vlan/description` unsupported. The record-level VLAN loss is
+      claimed once, by `vlans[].id`.
     references: [iosxr-vyos-surface]
 
   # -- Routing --------------------------------------------------------------
@@ -616,8 +616,8 @@ per_field_expectation:
       Source-side gap: cisco_iosxr declares `/evpn-type5-routes/route`
       unsupported, and no committed cell populates the field.  The IOS-XR
       L3VPN fixtures carry their customer prefixes as VRF static routes and
-      BGP policy, not as canonical type-5 records.  vyos declares nothing
-      for the path in either direction.
+      BGP policy, not as canonical type-5 records. vyos declares the path
+      unsupported.
     references: [iosxr-vyos-surface]
 
   # -- VRFs -- identity survives, the L3VPN plumbing does not ----------------

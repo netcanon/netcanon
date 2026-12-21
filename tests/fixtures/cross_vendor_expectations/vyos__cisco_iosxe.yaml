@@ -282,15 +282,15 @@ per_field_expectation:
       element of any kind.  The member interfaces themselves survive — as does
       `bond0` — which is the dangerous shape: the ports come up standalone
       rather than bundled, and `bond0` comes up as an unrelated interface.
-      vyos declares `/interfaces/interface/lag-member-of` supported; cisco_iosxe
-      declares nothing at that path and declares the whole-field marker `/lags`
-      unsupported.
+      vyos declares `/interfaces/interface/lag-member-of` supported;
+      cisco_iosxe declares it and the whole-field marker `/lags` unsupported.
       Recorded `unsupported` rather than `lossy` because the value never
       degrades, it vanishes, and the target has no grammar it lands in (#436).
-      This and `lags` are ONE mechanism, not two independent findings — neither
-      corroborates the other, and this entry exists because the attribute is
-      measured on the interface record, not because `lags` also drifts.
-      Re-create the port-channel and re-add members on the target by hand.
+      This and `lags` are ONE mechanism, not two independent findings —
+      neither corroborates the other, and this entry exists because the
+      attribute is measured on the interface record, not because `lags` also
+      drifts. Re-create the port-channel and re-add members on the target by
+      hand.
     references: [vyos-iosxe-surface]
 
   "interfaces[].vrrp_groups":
@@ -337,12 +337,12 @@ per_field_expectation:
       Source-side gap.  vyos emits no VLAN record on any of the 13 cells — the
       identity leaf `/vlans/vlan/id` is declared unsupported on the source side,
       so a name has no record to ride on and the field is never populated.
-      vyos declares nothing at `/vlans/vlan/name` in either direction.
-      Recorded `not_applicable` rather than `unsupported` because the loss
-      claim belongs to the identity leaf, where it is already recorded once.
-      For completeness: cisco_iosxe declares `/vlans/vlan/name` unsupported too
-      ("same render-side wire-up gap as /vlans/vlan/id"), so re-authoring VLAN
-      names through this codec would not stick either.
+      vyos declares `/vlans/vlan/name` unsupported. Recorded `not_applicable`
+      rather than `unsupported` because the loss claim belongs to the identity
+      leaf, where it is already recorded once. For completeness: cisco_iosxe
+      declares `/vlans/vlan/name` unsupported too ("same render-side wire-up
+      gap as /vlans/vlan/id"), so re-authoring VLAN names through this codec
+      would not stick either.
     references: [vyos-iosxe-surface]
 
   "vlans[].ipv4_addresses":
@@ -514,15 +514,9 @@ per_field_expectation:
       intent.lags or emit the openconfig-if-aggregate augment."
       Recorded `unsupported` rather than `lossy` because a vanished record is
       not lossy (#436).
-      Standing observation, not a pair-specific fact: cisco_iosxe declares the
-      whole-field markers `/lags` and `/local_users` unsupported but declares
-      NOTHING at the granular `/lags/lag/name`, `/lags/lag/members`,
-      `/local-users/user/name` paths the rest of the mesh keys on.  That, and
-      the underscore field-name aliases the same matrix carries alongside its
-      canonical xpaths, are matrix hygiene issues left for a codec change
-      rather than fixed here.
-      Coverage is one cell — stated plainly — with the declaration carrying the
-      rest of the weight.  Re-create port-channels and re-add members by hand.
+      Coverage is one cell — stated plainly — with the declaration carrying
+      the rest of the weight. Re-create port-channels and re-add members by
+      hand.
     references: [vyos-iosxe-surface]
 
   # -- Identity -- every account, on every cell ------------------------------
@@ -535,19 +529,15 @@ per_field_expectation:
       The rendered document contains zero occurrences of `username`.  This is
       not a subset rule as on some other pairs — it is total.
       vyos declares `/local-users/user/name`, `/role` and `/hashed-password`
-      supported; cisco_iosxe declares the whole-field marker `/local_users`
-      unsupported — "Phase 0.5 stub render does not walk intent.local_users or
-      emit `<system><aaa><authentication><users>`" — and declares nothing at
-      the granular `/local-users/user/*` paths.
-      Recorded `unsupported` rather than `lossy`: a vanished record is not
-      lossy (#436), and `lossy` — which warns but stays compatible — would
-      badly understate a migration that silently produces a device with no
-      accounts on it.
-      This key carries the record-level loss for the whole `local_users` list;
-      `role` and `hashed_password` are `good` and say why.
-      Before cutover, establish console or AAA access on the target
-      independently.  A device that arrives with no local account is how a
-      migration locks you out.
+      supported; cisco_iosxe declares the paths under `/local-users/user`
+      unsupported. Recorded `unsupported` rather than `lossy`: a vanished
+      record is not lossy (#436), and `lossy` — which warns but stays
+      compatible — would badly understate a migration that silently produces a
+      device with no accounts on it. This key carries the record-level loss
+      for the whole `local_users` list; `role` and `hashed_password` are
+      `good` and say why. Before cutover, establish console or AAA access on
+      the target independently. A device that arrives with no local account is
+      how a migration locks you out.
     references: [vyos-iosxe-surface]
 
   "local_users[].role":

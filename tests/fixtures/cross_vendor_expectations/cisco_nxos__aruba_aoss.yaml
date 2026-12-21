@@ -480,8 +480,8 @@ per_field_expectation:
     reason: >
       The chassis-wide distributed-anycast-gateway MAC blanks on all 7 cells
       that populate it.  The aruba_aoss matrix declares `/anycast-gateway-mac`
-      unsupported (schema exists on CanonicalIntent; wire-up scheduled for
-      v0.2.0 Wave C), consistent with the two per-address companions.  With
+      unsupported (no anycast gateway is written for AOS-S), consistent with
+      the two per-address companions.  With
       both the shared MAC and the per-SVI virtual address gone, nothing of the
       fabric's distributed default gateway reaches the target — hosts keep
       ARPing a MAC the new switch never claims until a replacement first-hop

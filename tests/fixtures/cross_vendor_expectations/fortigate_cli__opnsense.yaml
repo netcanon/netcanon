@@ -13,9 +13,7 @@
 #
 #   * hostname / domain — good (both vendors carry single-suffix
 #     domain on a separate field-of-its-own)
-#   * DNS / syslog / timezone — lossy on parser wire-up gaps
-#     (both codecs have <system>/<dnsserver>/<syslog>/
-#     <timezone> wire-up incomplete)
+#   * DNS / timezone — good; syslog — lossy (see its entry)
 #   * interfaces — IP/MTU/enable round-trip well; switching state
 #     unsupported on both ends (firewalls)
 #   * vlans — both vendors use 802.1Q child interfaces (NOT VLAN-
@@ -721,13 +719,6 @@ per_field_expectation:
 #     VLANs / static routes / SNMP / RADIUS / LAGs / local users / DHCP
 #     scopes).  Both codecs already round-trip the canonical fields on
 #     real-capture fixtures.
-#
-#   * The wire-up gaps on the OPNsense side (no DNS / syslog /
-#     timezone / static-route / DHCP pool render path; no
-#     /lag/aggregate advertised) push several Tier-1 / Tier-2 fields
-#     into 'lossy' rather than 'good'.  These are codec-implementation
-#     gaps, not vendor-modelling gaps, and would close as wire-up
-#     lands.
 #
 #   * The role match (firewall versus firewall) is the strongest in
 #     the cross-mesh, but the canonical-portable form does not carry

@@ -582,10 +582,9 @@ per_field_expectation:
     reason: >
       A total drop on all 5 cells that populate it: the fabric-wide MAC is
       present in the source and empty after the round-trip, every time.
-      mikrotik_routeros declares `/anycast-gateway-mac` unsupported —
-      "parses-and-ignores in v1", with wire-up scheduled for v0.2.0 Wave C —
-      while aruba_aoscx declares it supported, so this is a clean target-side
-      block.  Recorded `unsupported` rather than `lossy` per #436.  Read it
+      mikrotik_routeros declares `/anycast-gateway-mac` unsupported (no anycast
+      gateway is written for RouterOS) while aruba_aoscx declares it supported,
+      so this is a clean target-side block.  Recorded `unsupported` rather than `lossy` per #436.  Read it
       together with `vlans[].ipv4_addresses`: the shared MAC and the 15
       per-SVI virtual-gateway addresses it serves are BOTH lost on this pair,
       so anycast first-hop redundancy has to be rebuilt from scratch on the

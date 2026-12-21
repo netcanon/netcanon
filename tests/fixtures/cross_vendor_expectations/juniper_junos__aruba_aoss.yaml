@@ -321,10 +321,9 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       Junos's ``set interfaces <name> mtu N`` lands on
-      ``CanonicalInterface.mtu``; the aruba_aoss codec render path
-      does not emit MTU directives (no parse path on the codec
-      today).  Field drops on Aruba render.  Codec-side wire-up
-      gap.
+      ``CanonicalInterface.mtu``.  AOS-S sets the frame size of a VLAN
+      (``jumbo``) or of the whole switch, not of a port, so a port's
+      MTU is not written.
 
   interfaces[].ipv4_addresses:
     disposition: good
@@ -616,11 +615,7 @@ per_field_expectation:
       trunk-type level).  Static (no ``lacp`` block on Junos) ->
       Aruba ``trunk``.  Junos's chassis-wide ``aggregated-devices
       ethernet device-count`` has no Aruba parallel — drops on
-      render.  Note: the juniper_junos codec capability matrix
-      does not advertise ``/lags/lag`` under supported in v1, so
-      explicit ``CanonicalLAG`` records may not populate from
-      Junos parse — the ``CanonicalInterface.lag_member_of``
-      back-pointer is the surviving primitive on this direction.
+      render.
     references: [junos-lag-overview, junos-ae-example, aruba-lags]
 
   # ── Tier 2 — local users ──
@@ -853,11 +848,8 @@ per_field_expectation:
 #     `reason: "deferred"` per AGENTS.md guidance for unconfident
 #     fields.
 #
-#   * MTU / domain / syslog / timezone — aruba_aoss codec render
-#     path does not emit these directives today.  Marked
-#     `unsupported` rather than `lossy` because Junos source
-#     actively populates the canonical fields and Aruba cannot
-#     represent them at all on render.
+#   * MTU — AOS-S sets a frame size for a VLAN or the whole switch,
+#     not for a port, so a port's MTU is marked `unsupported`.
 #
 #   * Per-VRF static routes — aruba_aoss has no VRF / routing-instance
 #     concept, so per-VRF routes are structurally absent on the Aruba

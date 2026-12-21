@@ -146,8 +146,7 @@ per_field_expectation:
       _render_canonical() emits no `<system>` element regardless of
       what the canonical tree carries — render is `<interfaces>`-
       only.  Render-side wire-up gap; the matrix declares
-      `/system/hostname` under `supported` aspirationally but the
-      render path doesn't act on it.  Flips to good when render-
+      `/system/hostname` `unsupported`.  Flips to good when render-
       side wire-up lands.
     references: [oc-system, iosxe-prog-guide]
 
@@ -626,10 +625,8 @@ per_field_expectation:
 #     codec's _render_canonical() body is in-tree code that any
 #     reader can verify, and the conclusion that it emits
 #     `<interfaces>` only is verifiable by code inspection.  The
-#     matrix declarations for `<system>`, `<vlans>`, `<routing>`,
-#     `<snmp>` are aspirational — present so cross-codec mesh
-#     translations are friendly, but not backed by the render
-#     implementation.
+#     matrix declares `<system>`, `<vlans>` and routing
+#     `unsupported` to match.
 #
 #   * The interface canonical-core dispositions (good for name /
 #     description / enabled / ipv4 / ipv6 modulo link-local) are
