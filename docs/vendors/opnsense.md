@@ -72,6 +72,14 @@ Netcanon translates the shared-network-function subset.
   Up to 0.8.1 the codec wrote a `<snmpd>` block, which no OPNsense
   reads: "os-snmp removed, please use os-net-snmp instead" (OPNsense
   19.1.r1 release notes).
+  ⚠️ **Not checked on a firewall.**  The place of the plugin's settings,
+  the four names in it, and that the plugin has no setting for a trap
+  host come from secondary sources: a third party's note on where
+  OPNsense keeps its SNMP settings (the place and the names), and
+  OPNsense forum replies of 2019 and 2020 (the traps).  The plugin's own
+  model file was not read, nor an export of a firewall that runs it.
+  If the place is wrong, the firewall passes over the settings and SNMP
+  stays off: look at Services, Net-SNMP after an import.
   As a source, the settings of the service that runs are read: the
   plugin's where they are enabled, else those of a `<snmpd>` block
   that has `<enable>` (a config of a release before 19.1, whose

@@ -1295,10 +1295,14 @@ timestamp if your timezone matters for an audit.
   a firewall that imports it answers no SNMP query, in jobs that said
   `completed`.  It writes the settings of os-net-snmp now
   (`<OPNsense><netsnmp><general>`), under a comment that says the plugin
-  has to be installed.  That plugin has no setting for a host to send
-  traps to, so each trap host is a `review:` comment that names it and
-  the job is `partial`: `/snmp/trap-host` is `unsupported` there, and
-  the rename modal says so on its trap-host pane.
+  has to be installed.  By the sources found, that plugin has no setting
+  for a host to send traps to, so each trap host is a `review:` comment
+  that names it and the job is `partial`: `/snmp/trap-host` is
+  `unsupported` there, and the rename modal says so on its trap-host
+  pane.  ⚠️ The place, its four names and the missing trap setting come
+  from secondary sources and were not checked on a firewall
+  (`docs/vendors/opnsense.md` says which): look at Services, Net-SNMP
+  after an import.
 - **The SNMP community of an OPNsense service that is switched off
   reaches no target.**  The parser read `<snmpd>` whether or not it had
   the `<enable>` that says the service runs, and wrote its community on
