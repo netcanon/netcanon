@@ -49,7 +49,7 @@ from pydantic import ValidationError
 
 from ...models.migration import CapabilityMatrix
 from .._bonds import active_backup_warnings
-from .._logins import remote_login_warnings
+from .._logins import login_hosts_warnings, remote_login_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
 from .._radius_secrets import radius_secret_is_migratable, refused_secret_warning
@@ -248,6 +248,13 @@ class CodecBase(ABC):
     #: account (:mod:`netcanon.migration._logins`); the default
     #: :meth:`render_warnings` says which of the two is in the output.
     gives_remote_login_lines: ClassVar[bool] = False
+
+    #: Whether :meth:`render` writes from where an account may log in
+    #: (``CanonicalLocalUser.allowed_from``).  Where it does not, the
+    #: account would be let in from anywhere, and the default
+    #: :meth:`render_warnings` says each account it is so for
+    #: (:func:`netcanon.migration._logins.login_hosts_warnings`).
+    writes_login_hosts: ClassVar[bool] = False
 
     #: Whether :meth:`render` writes RADIUS servers, each with its
     #: shared secret where
@@ -684,7 +691,10 @@ class CodecBase(ABC):
             one for each account whose login a remote server checks
             (:func:`netcanon.migration._logins.remote_login_warnings`),
             which none of the next three speaks of again; one for each
-            local user that holds no password
+            account that may log in from some hosts only
+            (:func:`netcanon.migration._logins.login_hosts_warnings`),
+            unless :attr:`writes_login_hosts`; one for each local user
+            that holds no password
             (:func:`netcanon.migration._user_secrets.empty_hash_warnings`),
             and one for each account a target with no role below an
             administrator leaves out
@@ -707,6 +717,8 @@ class CodecBase(ABC):
                 remote_login_warnings(
                     every, label, lines_given=self.gives_remote_login_lines,
                 )
+                + ([] if self.writes_login_hosts
+                   else login_hosts_warnings(every, label))
                 + empty_hash_warnings(users, label)
                 + unmigratable_hash_warnings(users, label, self.takes_password)
                 + below_admin_warnings(

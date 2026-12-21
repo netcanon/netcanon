@@ -287,9 +287,11 @@ def _maximal_intent() -> CanonicalIntent:
             name="admin", privilege_level=15, hashed_password="$9$h",
             role="admin"),
             # An account whose login a remote server checks
-            # (/local-users/user/remote-login).
+            # (/local-users/user/remote-login), and that may log in from
+            # one network only (/local-users/user/allowed-from).
             CanonicalLocalUser(
-                name="r", remote_login=CanonicalRemoteLogin(group="g"))],
+                name="r", remote_login=CanonicalRemoteLogin(group="g"),
+                allowed_from=["10.9.9.0/24"])],
         radius_servers=[CanonicalRADIUSServer(host="10.0.0.1", key="$9$r")],
         vxlan_vnis=[CanonicalVxlan(
             vlan_id=10, vni=10010, mcast_group="239.1.1.1",

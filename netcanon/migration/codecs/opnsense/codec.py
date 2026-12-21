@@ -52,7 +52,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
-from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
+from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES, MORE_RANGES_NOT_WRITTEN
@@ -567,6 +567,7 @@ class OPNsenseCodec(CodecBase):
         ],
         unsupported=[
             *REMOTE_LOGIN_NOT_WRITTEN,
+            *ALLOWED_FROM_NOT_WRITTEN,
             UnsupportedPath(path=MORE_RANGES, reason=MORE_RANGES_NOT_WRITTEN),
             *CLIENTS_NOT_WRITTEN,
             UnsupportedPath(

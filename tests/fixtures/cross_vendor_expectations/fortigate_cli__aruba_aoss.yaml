@@ -353,8 +353,8 @@ per_field_expectation:
       arrives -- 6 hold a secret AOS-S cannot take, and 2 are ones a
       remote server checks (`set remote-auth enable`, with no password
       of their own).  Trust-host / IP-based access
-      controls (FortiOS ``set trusthost1``) are FortiGate-specific and
-      not modelled in canonical, so they drop entirely on Aruba render.
+      controls (FortiOS ``set trusthost1``) are read and not written:
+      the job has a warning for each account that has them.
     references: [local_users]
 
   radius_servers:

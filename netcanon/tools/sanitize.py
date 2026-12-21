@@ -34,6 +34,8 @@ Field-typed rules (counter-per-session):
   preserved; a parser's tag such as ``arista:sha512:`` or ``5 `` kept)
 * ``CanonicalLocalUser.remote_login.group`` → ``usergroupN`` (the user
   group whose servers check the account's login; an operator's own name)
+* ``CanonicalLocalUser.allowed_from`` (the networks the account may log
+  in from): a public one → docs ranges, its prefix length kept
 * each ``CanonicalSNMPCommunity.community`` → ``public_redacted_N``
 * ``CanonicalSNMP.contact`` → ``<contact redacted>`` (operator PII —
   email / name)
@@ -676,6 +678,11 @@ def sanitize_intent(  # noqa: C901
                 redacted=new_group,
             ))
             user.remote_login.group = new_group
+        # Where the account may log in from: an operator's own networks.
+        user.allowed_from = _redact_ip_list(
+            user.allowed_from, f"local_users[{i}].allowed_from",
+            "ipv4-public", table, subs, redactor=table.redact_cidr,
+        )
 
     # ---- SNMP (community + v3 passphrases) ----
     if sanitized.snmp:

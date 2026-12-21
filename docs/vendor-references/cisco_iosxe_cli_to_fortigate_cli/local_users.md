@@ -59,8 +59,9 @@ Notable FortiOS specifics:
 - **`config system accprofile`** elsewhere in the config defines
   which capabilities each profile grants.  Out of canonical scope.
 - **`set trusthost<N>`**.  Per-admin source-IP allowlist (multiple
-  hosts allowed via `trusthost1`, `trusthost2`, ...).  Not modelled
-  canonically.
+  hosts allowed via `trusthost1`, `trusthost2`, ...).  Read from a
+  FortiGate into `CanonicalLocalUser.allowed_from`; the IOS-XE parser
+  does not fill it.
 
 ## Cross-vendor mapping (Cisco -> FortiGate)
 

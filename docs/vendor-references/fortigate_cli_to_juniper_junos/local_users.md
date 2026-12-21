@@ -36,7 +36,9 @@ Notable FortiOS specifics:
 - **Hash form**: `password ENC <opaque-base64>` — FortiOS
   proprietary encryption; not cross-vendor portable.
 - **Trust hosts**: `set trusthost1` ... `set trusthost10` (per-source
-  ACL).  Not modelled canonically.
+  ACL).  Read into `CanonicalLocalUser.allowed_from`; the Junos
+  render writes no such limit, and the job has a warning for each
+  account that has one.
 
 The FortiGate codec maps `accprofile`:
 

@@ -64,7 +64,8 @@ Notable FortiOS specifics:
   encryption keyed to the device's master key.  Not interoperable
   with any other vendor's hash family.
 - **`set trusthost1` ... `set trusthost10`** — FortiOS-specific IP
-  source restrictions on admin sessions.  Not modelled in canonical.
+  source restrictions on admin sessions.  Read into
+  `CanonicalLocalUser.allowed_from`, which the EOS parser does not fill.
 
 ## Cross-vendor mapping (Arista -> FortiGate)
 
@@ -101,8 +102,8 @@ local_users[].role: str
   `fortios:`) so the loss surfaces in the validation report.  Modern
   EOS defaults to `secret sha512` so this bites every migration.
 - **trusthost / IP-source-restriction** — `unsupported`.  FortiOS
-  `set trusthost1` is FortiGate-specific and has no canonical
-  representation; on the FortiGate render side the field is empty
+  `set trusthost1` is FortiGate-specific; no other parser fills
+  the tree's field for it, so on the FortiGate render side it is empty
   for cross-vendor sources.  Operators wanting to emulate the
   network-restriction must use a separate firewall policy.
 

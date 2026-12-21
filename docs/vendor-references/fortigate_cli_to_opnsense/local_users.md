@@ -38,7 +38,7 @@ Notes:
   encrypted form.  The codec carries it through verbatim with a
   `fortios:` tag in canonical for intra-vendor round-trip.
 - `set trusthost1...trusthost10` enumerate IP-restricted access
-  controls (FortiGate-specific; not in canonical).
+  controls, read into `CanonicalLocalUser.allowed_from`.
 - Privilege mapping: super_admin -> canonical privilege 15; other
   profiles -> canonical privilege 1 with the profile name preserved
   in `role`.
@@ -112,5 +112,5 @@ FortiGate -> OPNsense:
   custom) preserves through canonical for intra-FortiGate round-trip
   but OPNsense render does not consume it (collapsed to group
   membership).
-- FortiGate `set trusthost1...trusthost10`: not modelled on
-  canonical; drops on parse.
+- FortiGate `set trusthost1...trusthost10`: read, and not written;
+  the job has a warning for each account that has them.

@@ -407,6 +407,19 @@ firewall translation is your primary need, see
   `schedule`, `peer-auth` and the like) are a row of the job: their
   names and how many admins state each, never a value
 
+### From where an admin may log in
+
+`set trusthost1 10.1.0.0 255.255.0.0` (up to ten, and ten more as `set
+ip6-trusthost<N>`) lets an admin in from those networks only.  They are
+read, and written back to a FortiGate in the same order, numbered from
+1.  Every address (`0.0.0.0 0.0.0.0`, `::/0`) is what FortiOS has for
+one nobody set, as a full configuration prints it, and is left out.  No
+other target is given the limit: the job has one warning for each such
+admin, with how many networks the source names, and is `partial`, and
+the validation report lists `/local-users/user/allowed-from`.  Set the
+limit on the device before the account is used: without it the account
+is let in from any host.
+
 ### An admin a remote server checks
 
 ```text

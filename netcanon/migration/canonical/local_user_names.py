@@ -236,6 +236,9 @@ def _merge_user(dest: CanonicalLocalUser, src: CanonicalLocalUser) -> None:
         ``remote_login`` it belongs to: the backup password of an
         account a remote server checks is not the password of a local
         one.
+      * First non-empty ``allowed_from`` wins: an account that may log
+        in from anywhere is limited by the one merged into it, never the
+        other way round.
     """
     if src.privilege_level > dest.privilege_level:
         dest.privilege_level = src.privilege_level
@@ -245,6 +248,8 @@ def _merge_user(dest: CanonicalLocalUser, src: CanonicalLocalUser) -> None:
         dest.hashed_password = src.hashed_password
         if dest.remote_login is None:
             dest.remote_login = src.remote_login
+    if not dest.allowed_from:
+        dest.allowed_from = src.allowed_from
 
 
 def build_local_user_rename_transform(

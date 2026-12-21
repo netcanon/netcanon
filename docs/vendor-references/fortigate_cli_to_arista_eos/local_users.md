@@ -39,8 +39,8 @@ Notable FortiOS specifics:
   encryption keyed to the device's master key.  Not interoperable
   with other vendors' hash families.
 - **`set trusthost1` ... `set trusthost10`** — FortiOS-specific IP
-  source-restriction on admin sessions (subnet form).  Not
-  modelled in canonical.
+  source-restriction on admin sessions (subnet form).  Read into
+  `CanonicalLocalUser.allowed_from`.
 
 ## Arista EOS
 
@@ -101,15 +101,13 @@ local_users[].role: str
   Both codecs preserve source-form hashes verbatim with vendor
   tags (`fortios:` / `arista_eos:`) so the loss surfaces in the
   validation report.
-- **trusthost / IP-source-restriction** — `not_applicable`.
-  FortiOS `set trusthost1` is FortiGate-specific and has no
-  canonical representation; Arista source has no equivalent
-  field.  Cross-vendor render emits no source-restriction; the
-  operator must reconstruct via `aaa authentication policy` or
+- **trusthost / IP-source-restriction** — `unsupported`.
+  FortiOS `set trusthost1` is read, and the Arista render writes no
+  source-restriction: the job has a warning for each account that
+  has one, with how many networks it names.  The operator must reconstruct via `aaa authentication policy` or
   control-plane ACLs on Arista.
 
 Disposition summary: **good** for username.  **Lossy** for
 privilege/role mapping (flattening), hashed_password (re-keying
-required, hash families incompatible).  **Not_applicable** for
-trusthost (FortiGate-specific extension; Arista source structurally
-absent).
+required, hash families incompatible).  **Unsupported** for
+trusthost (read, not written, and said).

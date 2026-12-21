@@ -1,11 +1,12 @@
-"""An account whose login the source has a remote server check.
+"""What a source says of an account's login, besides its password.
 
-FortiOS states such an administrator with ``set remote-auth enable`` and
-the user group it logs in through (``set remote-group``), whose members
-are RADIUS, LDAP or TACACS+ servers; with ``set wildcard enable`` the one
-entry is every member of that group.  A password on it is a BACKUP:
-Fortinet's administration guide ("Remote authentication for
-administrators") has it used when the server cannot be reached.
+**A remote server checks it.**  FortiOS states such an administrator
+with ``set remote-auth enable`` and the user group it logs in through
+(``set remote-group``), whose members are RADIUS, LDAP or TACACS+
+servers; with ``set wildcard enable`` the one entry is every member of
+that group.  A password on it is a BACKUP: Fortinet's administration
+guide ("Remote authentication for administrators") has it used when the
+server cannot be reached.
 
 The tree had the password and nothing of the rest, so up to this module
 the account was written to a FortiGate as a plain local one, in a job
@@ -34,6 +35,17 @@ password, and nothing else of it: not the value, nor its form.
 Junos has a template account for the users a server lets in (``login
 user remote``), which holds no password and is an account with none
 here; its parser does not fill the field.
+
+**It may come from some hosts only.**  FortiOS gives an administrator
+trusted hosts (``set trusthost1`` to ``10``, ``set ip6-trusthost1`` to
+``10``): networks it may log in from, and any host where each is the
+default, every address.  The tree holds them
+(``CanonicalLocalUser.allowed_from``) and a FortiGate is given them back.
+No other target is given the list, and what would be lost is a limit: an
+account written without it is let in from anywhere.  So the job says so
+for each account that has one (:func:`login_hosts_warnings`), written or
+not, with how many networks the source names and none of them, and is
+``partial``.
 """
 
 from __future__ import annotations
@@ -60,6 +72,24 @@ REMOTE_LOGIN_NOT_WRITTEN = (
             "account is a review comment, never a local account: the "
             "password the source holds for it is a backup, for when that "
             "server cannot be reached."
+        ),
+    ),
+)
+
+#: The path the validation report walks for an account that may log in
+#: from some hosts only.
+ALLOWED_FROM = "/local-users/user/allowed-from"
+
+#: The declaration of a codec that writes no such list.
+ALLOWED_FROM_NOT_WRITTEN = (
+    UnsupportedPath(
+        path=ALLOWED_FROM,
+        reason=(
+            "Not written: the source lets this account log in from some "
+            "networks only (a FortiOS admin's trusted hosts), and no such "
+            "limit is in the output, so an account made from it could log "
+            "in from any host.  The job names each such account and says "
+            "how many networks the source gives it."
         ),
     ),
 )
@@ -182,4 +212,26 @@ def remote_login_warnings(
         f"{why_not_local(user)}.  {todo[0].upper()}{todo[1:]}."
         for user in users
         if user.remote_login is not None
+    ]
+
+
+def login_hosts_warnings(users: Iterable[Any], target_label: str) -> list[str]:
+    """The job's warning for each of *users* that may log in from some
+    hosts only, for a target that is given no such limit.
+
+    Args:
+        users: The tree's ``local_users``.
+        target_label: The target's name in the sentence.
+
+    Returns:
+        One sentence an account, with how many networks the source gives
+        it and no address: those are in the source's own configuration.
+    """
+    return [
+        f'Local user "{user.name}" may log in from {len(user.allowed_from)} '
+        f"network{'' if len(user.allowed_from) == 1 else 's'} only at the "
+        f"source, and {target_label} is given no such limit: set it on the "
+        f"device before the account is used."
+        for user in users
+        if user.allowed_from
     ]

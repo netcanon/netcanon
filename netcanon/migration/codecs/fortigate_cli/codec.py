@@ -187,6 +187,7 @@ class FortiGateCLICodec(CodecBase):
     writes_radius_servers: ClassVar[bool] = True
 
     gives_remote_login_lines = True
+    writes_login_hosts = True
 
     def writes_snmp_clients_of(self, clients: list[str]) -> bool:
         """See ``CodecBase.writes_snmp_clients_of``: a community record's
@@ -333,6 +334,9 @@ class FortiGateCLICodec(CodecBase):
             # source).  Hashes carry the ``fortios:`` tag.
             "/local-users/user/name",
             "/local-users/user/hashed-password",
+            # The networks an admin may log in from: ``trusthost<N>``
+            # and ``ip6-trusthost<N>``.
+            "/local-users/user/allowed-from",
             # -- Wave B (v0.2.0) -- VRRP groups (FHRP) --
             # Nested ``config vrrp / edit N`` block inside ``config
             # system interface / edit X``.  Parses ``vrip``, ``vrip6``,

@@ -1099,7 +1099,10 @@ module makes, the job has a warning for it
 (`CodecBase.render_warnings`) and is `partial`.  FortiOS writes the
 account's own statements below the line, as comments
 (`gives_remote_login_lines`), since the user group they name is not
-translated.
+translated.  The same module says a limit that is lost: an account the
+source lets in from some networks only
+(`CanonicalLocalUser.allowed_from`) has a warning on a target that is
+given no such limit (`CodecBase.writes_login_hosts`).
 
 **A time zone by its name** (`netcanon/migration/_time_zones.py`).
 The tree holds a zone as the tz database names it, or `""`.  Some

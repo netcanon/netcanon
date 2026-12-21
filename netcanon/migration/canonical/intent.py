@@ -1234,6 +1234,11 @@ class CanonicalLocalUser(BaseModel):
             never the account's everyday password: a renderer asks for
             this field first, and writes no such account
             (:mod:`netcanon.migration._logins`).
+        allowed_from: The networks the account may log in from, each as
+            ``<address>/<prefix length>``; empty for any (a FortiOS
+            admin's ``trusthost<N>`` and ``ip6-trusthost<N>``; no other
+            parser fills it).  A target that writes no such list says so
+            in the job.
     """
 
     name: str
@@ -1241,6 +1246,7 @@ class CanonicalLocalUser(BaseModel):
     hashed_password: str = ""
     role: str = ""
     remote_login: CanonicalRemoteLogin | None = None
+    allowed_from: list[str] = Field(default_factory=list)
 
 
 class CanonicalRADIUSServer(BaseModel):

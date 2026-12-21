@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from .._logins import REMOTE_LOGIN
+from .._logins import ALLOWED_FROM, REMOTE_LOGIN
 from .._snmp_clients import paths_of as client_list_paths
 from .intent import CanonicalDHCPPool, CanonicalIntent
 from .transforms import ports_with_sub_interfaces
@@ -434,6 +434,8 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         yield "/local-users/user/privilege-level"
         if user.remote_login is not None:
             yield REMOTE_LOGIN
+        if user.allowed_from:
+            yield ALLOWED_FROM
     for _ in intent.radius_servers:
         yield "/radius-servers/server/host"
         yield "/radius-servers/server/key"

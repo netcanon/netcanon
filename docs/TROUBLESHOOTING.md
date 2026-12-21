@@ -812,6 +812,18 @@ own lines stand below the comment, each behind a `#`: make the group,
 take the `#` off, and give the admin a backup password of its own if
 it is to have one.
 
+### "Local user ... may log in from N networks only at the source"
+
+The source is a FortiGate, and the admin has trusted hosts (`set
+trusthost1` and on): it is let in from those networks only.  Only a
+FortiGate is given that limit, so on any other target an account made
+from it could log in from any host.  The warning says how many networks
+the source names; which they are is in the source's own configuration.
+
+**Action:** limit the login on the target before the account is used,
+its own way (an access list on the management lines, a management
+interface or VRF, a firewall rule for the device itself).
+
 ### "My user's role is not the one the source names"
 
 By design.  A role is a name that a device looks up among the roles it

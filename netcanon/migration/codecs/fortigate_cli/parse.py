@@ -1991,13 +1991,16 @@ def _apply_system_admin(
                                        through ``set remote-group``; the
                                        password is a backup.  Read into
                                        ``remote_login``
-        set trusthost<N> <net> <mask>- IP allowlist (not modelled)
+        set trusthost<N> <net> <mask>, set ip6-trusthost<N> <prefix>
+                                     - the networks it may log in from,
+                                       read into ``allowed_from``
 
     FortiOS encrypts passwords with an internal-key scheme; the ``ENC``
     prefix denotes this.  We preserve the ENC-prefixed hash verbatim
     under canonical ``hashed_password`` so a lossless round-trip back
     to a FortiGate target reconstructs the original command.
     """
+    unread_hosts = unlimited = 0
     for edit in ticked(block.edits):
         name = edit.edit_id
         pw_tokens = edit.settings.get("password") or edit.settings.get("old-password")
@@ -2016,6 +2019,13 @@ def _apply_system_admin(
         # super_admin is FortiOS's built-in full-access profile.
         # prof_admin / custom profiles are usually scoped.
         is_admin = accprofile.lower() == "super_admin"
+        allowed_from, unread = _trusted_hosts(edit)
+        unread_hosts += unread
+        if unread and not allowed_from:
+            # Every limit it has is one the tree cannot hold: written as
+            # an account it could log in from anywhere.
+            unlimited += 1
+            continue
         intent.local_users.append(CanonicalLocalUser(
             name=name,
             privilege_level=15 if is_admin else 1,
@@ -2025,7 +2035,56 @@ def _apply_system_admin(
             # FortiOS does not have (netcanon/migration/_roles.py).
             role=accprofile,
             remote_login=_remote_login(edit),
+            allowed_from=allowed_from,
         ))
+    if unread_hosts:
+        intent.dropped_tier3_sections.append(
+            f"config system admin: {unread_hosts} trusted hosts (set "
+            f"trusthost, set ip6-trusthost) that are no network are not read"
+            + (f"; {unlimited} administrators with no other are not "
+               f"translated, since without a limit each could log in from "
+               f"any host" if unlimited else "")
+        )
+
+
+#: The trusted hosts of an administrator: FortiOS has ten of each family.
+TRUSTED_HOSTS = tuple(
+    f"{family}{number}"
+    for family in ("trusthost", "ip6-trusthost") for number in range(1, 11)
+)
+
+
+def _trusted_hosts(edit: _EditBlock) -> tuple[list[str], int]:
+    """The networks the admin *edit* may log in from, IPv4 first, and how
+    many of its trusted hosts are no network.
+
+    ``0.0.0.0 0.0.0.0`` and ``::/0``, every address, are what FortiOS has
+    for a trusted host nobody set, and a full configuration prints each
+    of the ten: they are left out, so that an admin with no limit has an
+    empty list.  One that is no network is left out as well, which lets
+    in fewer hosts and not more while the admin has another.  A wildcard
+    mask (``0.0.0.255``), which :mod:`ipaddress` takes for the network's
+    own, is no mask FortiOS prints.
+    """
+    networks: list[str] = []
+    unread = 0
+    for setting in TRUSTED_HOSTS:
+        words = " ".join(edit.settings.get(setting) or []).split()
+        if not words:
+            continue
+        version = 6 if setting.startswith("ip6-") else 4
+        try:
+            network = ipaddress.ip_network("/".join(words), strict=False)
+        except ValueError:
+            unread += 1
+            continue
+        if network.version != version or (
+            len(words) == 2 and str(network.netmask) != words[1]
+        ):
+            unread += 1
+        elif network.prefixlen:
+            networks.append(str(network))
+    return networks, unread
 
 
 def _enabled(edit: _EditBlock, setting: str) -> bool:
@@ -2052,10 +2111,10 @@ def _remote_login(edit: _EditBlock) -> CanonicalRemoteLogin | None:
 
 
 #: The settings of ``config system admin`` that are read
-#: (:func:`_apply_system_admin`), and ``trusthost<N>`` with them.
+#: (:func:`_apply_system_admin`).
 _ADMIN_READ = frozenset({
     "password", "old-password", "accprofile",
-    "remote-auth", "remote-group", "wildcard",
+    "remote-auth", "remote-group", "wildcard", *TRUSTED_HOSTS,
 })
 
 #: The settings that say how, when or where an administrator may log in:
@@ -2075,8 +2134,8 @@ def _admin_settings_row(blocks: list[_ConfigBlock]) -> list[str]:
     an account written without them is let in where the source's was not.
     Left out of the row: a setting that is ``disable`` or empty and
     ``vdom "root"``, which a full configuration states for every
-    administrator and which limit nothing; ``trusthost<N>``, an address
-    list; and ``gui-*``, how the administrator's own pages look.
+    administrator and which limit nothing; and ``gui-*``, how the
+    administrator's own pages look.
     """
     on: dict[str, int] = {}
     for block in blocks:
@@ -2085,9 +2144,7 @@ def _admin_settings_row(blocks: list[_ConfigBlock]) -> list[str]:
         for edit in ticked(block.edits):
             for setting, words in ticked(edit.settings.items()):
                 name = setting.lower()
-                if name in _ADMIN_READ or name.startswith((
-                    "gui-", "trusthost", "ip6-trusthost",
-                )):
+                if name in _ADMIN_READ or name.startswith("gui-"):
                     continue
                 if not any(words) or words[0].lower() == "disable":
                     continue

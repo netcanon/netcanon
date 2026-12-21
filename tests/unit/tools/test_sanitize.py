@@ -373,6 +373,20 @@ class TestUserGroupNameRedaction:
         ]
         assert intent.local_users[0].remote_login.group == "zqacme"
 
+    def test_a_public_trusted_host_is_replaced(self):
+        """A network an operator logs in from is as often as not a public
+        address of its own; a private one is kept, as elsewhere."""
+        intent = CanonicalIntent(local_users=[CanonicalLocalUser(
+            name="a", allowed_from=["8.8.4.4/32", "10.9.8.0/24"],
+        )])
+        sanitized, subs = sanitize_intent(intent)
+        public, private = sanitized.local_users[0].allowed_from
+        assert public.endswith("/32") and "8.8.4.4" not in public
+        assert private == "10.9.8.0/24"
+        assert [s.field for s in subs if s.category == "ipv4-public"] == [
+            "local_users[0].allowed_from[0]",
+        ]
+
     def test_the_output_names_the_placeholder(self):
         result = sanitize_text(self.TEXT, "fortigate_cli")
         assert "zqacme" not in result.sanitized_text

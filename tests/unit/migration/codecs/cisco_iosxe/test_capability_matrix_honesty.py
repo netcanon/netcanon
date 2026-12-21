@@ -422,6 +422,7 @@ class TestEveryWalkablePath:
         )
         assert "/local_users" in {u.path for u in marker_alone.unsupported}
         leaves = [
+            "/local-users/user/allowed-from",
             "/local-users/user/hashed-password",
             "/local-users/user/name",
             "/local-users/user/privilege-level",

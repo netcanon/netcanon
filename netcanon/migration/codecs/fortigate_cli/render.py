@@ -183,6 +183,44 @@ def _accprofile(user: CanonicalLocalUser, source_vendor: str) -> str:
     return own_role(user, source_vendor, "fortigate_cli")
 
 
+def _trusted_host_lines(user: CanonicalLocalUser) -> list[str]:
+    """``set trusthost<N>`` and ``set ip6-trusthost<N>`` for the networks
+    *user* may log in from; none for any host.
+
+    Raises:
+        RenderError: Where an entry is no network, or a family has more
+            than the ten FortiOS holds.  The admin written without one
+            the tree states could log in from hosts it could not.
+    """
+    lines: list[str] = []
+    for version, family in ((4, "trusthost"), (6, "ip6-trusthost")):
+        number = 0
+        for entry in user.allowed_from:
+            try:
+                network = ipaddress.ip_network(entry, strict=False)
+            except ValueError as exc:
+                raise RenderError(
+                    "fortigate_cli: a local user's allowed_from holds an "
+                    "entry that is no network",
+                    yang_path="/local-users/user/allowed-from",
+                ) from exc
+            if network.version != version:
+                continue
+            number += 1
+            if number > 10:
+                raise RenderError(
+                    "fortigate_cli: a local user may log in from more than "
+                    "ten networks of one family, and FortiOS holds ten",
+                    yang_path="/local-users/user/allowed-from",
+                )
+            lines.append(
+                f"set {family}{number} "
+                + (str(network) if version == 6
+                   else f"{network.network_address} {network.netmask}")
+            )
+    return lines
+
+
 def _remote_admin(user: CanonicalLocalUser, source_vendor: str) -> list[str]:
     """The lines written for an admin whose login a remote server checks:
     a review line, and the admin's own statements, each a comment.
@@ -199,6 +237,7 @@ def _remote_admin(user: CanonicalLocalUser, source_vendor: str) -> list[str]:
         lines.append("    set wildcard enable")
     if login.group:
         lines.append(f'    set remote-group "{_esc(login.group)}"')
+    lines += [f"    {line}" for line in _trusted_host_lines(user)]
     lines.append("next")
     return [
         "    " + format_remote_login_comment(
@@ -1852,6 +1891,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # names a profile of a FortiGate (below_admin, above).
             accprofile = _accprofile(user, tree.source_vendor)
             out.append(f'        set accprofile "{_esc(accprofile)}"')
+            out.extend(f"        {line}" for line in _trusted_host_lines(user))
             out.append("    next")
         out.append("end")
 

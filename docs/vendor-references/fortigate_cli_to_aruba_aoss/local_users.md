@@ -35,7 +35,7 @@ class).  Custom profiles via `config system accprofile`.
 
 - **`set password ENC <opaque-base64>`** — internal-key encryption.
 - **`set trusthost1` ... `set trusthost10`** — IP-based access
-  controls; not modelled in canonical.
+  controls, read into `CanonicalLocalUser.allowed_from`.
 
 ## Aruba AOS-S
 
@@ -89,7 +89,8 @@ class CanonicalLocalUser(BaseModel):
   of the account.  Cross-vendor migration of admin accounts
   requires re-setting passwords on the target device.
 - **trusthost rules (`set trusthost1` ...)** — `unsupported`.
-  Not modelled in canonical; drop entirely on parse.  Aruba target
+  Read, and not written: the job has a warning for each account that
+  has them, with how many networks they name.  Aruba target
   has no equivalent IP-based access-restriction primitive in the
   user record (operators may emulate via management-VLAN ACLs).
 

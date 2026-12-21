@@ -47,6 +47,11 @@ by concern and listed alphabetically within each section.
   an account is a backup.  No target is written the account: a
   `review:` line stands in its place and the job is `partial`.  `None`
   for a local account, and for a tree stored before the field existed.
+- **allowed_from** — `list[str]` field on `CanonicalLocalUser`: the
+  networks the account may log in from (a FortiOS admin's
+  `trusthost<N>` lines), empty for any host.  A FortiGate is given
+  them back; on any other target the job says for each such account
+  that the limit is not in the output.
 - **Ship-before-wire** — design pattern in which the canonical schema
   gains a field before any codec parses or renders it. Lets UI and
   pipeline plumbing advance independently of vendor-support breadth.

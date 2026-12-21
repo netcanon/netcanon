@@ -916,7 +916,12 @@ the policy locally:
   `remote_login_warnings(users, target_label)` (the job's warnings;
   the default `CodecBase.render_warnings` calls it) and
   `REMOTE_LOGIN_NOT_WRITTEN` (the `UnsupportedPath` every codec
-  declares, spread with `*`).  A renderer of local users asks
+  declares, spread with `*`).  A codec that does not write from where an
+  account may log in (`CanonicalLocalUser.allowed_from`) declares
+  `ALLOWED_FROM_NOT_WRITTEN` too, and the default
+  `CodecBase.render_warnings` says each such account
+  (`login_hosts_warnings`); one that writes it sets
+  `writes_login_hosts = True` (FortiOS).  A renderer of local users asks
   `user.remote_login is not None` BEFORE it asks for the password,
   which is a backup, and writes the line and no account.
 

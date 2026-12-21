@@ -64,7 +64,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import BALANCING_NOT_WRITTEN
-from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
+from ..._logins import ALLOWED_FROM_NOT_WRITTEN, REMOTE_LOGIN_NOT_WRITTEN
 from ..._snmp_clients import is_network
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES
@@ -491,6 +491,7 @@ class JunosCodec(CodecBase):
         ],
         unsupported=[
             *REMOTE_LOGIN_NOT_WRITTEN,
+            *ALLOWED_FROM_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/tunnel-source-interface",
                 reason=(

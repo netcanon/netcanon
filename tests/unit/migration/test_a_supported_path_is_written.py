@@ -494,6 +494,15 @@ def users_remote_login(at):
                                                      remote_login=CanonicalRemoteLogin(group="zzgroup"))])
 
 
+@_probe("/local-users/user/allowed-from")
+def users_allowed_from(at):
+    # An account that may log in from one network only (FortiOS).
+    digest = next((h for h in _HASHES if is_migratable(h, at.target)), _HASHES[0])
+    return _tree(at, local_users=[CanonicalLocalUser(name="zzheld", privilege_level=15,
+                                                     hashed_password=digest,
+                                                     allowed_from=["10.9.9.0/24"])])
+
+
 @_probe("/radius-servers/server/host", "/radius-servers/server/key")
 def radius(at):
     return _tree(at, radius_servers=[CanonicalRADIUSServer(host="10.0.0.1", key="zzradkey1")])

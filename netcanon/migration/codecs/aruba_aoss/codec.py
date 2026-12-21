@@ -37,7 +37,11 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import BALANCING_NOT_WRITTEN, active_backup_warnings
-from ..._logins import REMOTE_LOGIN_NOT_WRITTEN
+from ..._logins import (
+    ALLOWED_FROM_NOT_WRITTEN,
+    REMOTE_LOGIN_NOT_WRITTEN,
+    login_hosts_warnings,
+)
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.intent import CanonicalIntent
 from .._dhcp_pools import MORE_RANGES
@@ -651,6 +655,7 @@ class ArubaAOSSCodec(CodecBase):
         ],
         unsupported=[
             *REMOTE_LOGIN_NOT_WRITTEN,
+            *ALLOWED_FROM_NOT_WRITTEN,
             UnsupportedPath(
                 path="/interfaces/interface/config/ipv6-mtu",
                 reason=(
@@ -860,8 +865,9 @@ class ArubaAOSSCodec(CodecBase):
     def render_warnings(self, tree: Any) -> list[str]:
         """A warning for each local user AOS-S is not given for a reason
         of its own: it holds one manager and one operator account
-        (:mod:`.accounts`); and one for each review line of the output's
-        DHCP server: a pool not written, a range or a lease written
+        (:mod:`.accounts`); one for each that may log in from some hosts
+        only, a limit AOS-S is not given; one for each review line of
+        the output's DHCP server: a pool not written, a range or a lease written
         otherwise than the source states it, an option AOS-S is not
         given, a pool no VLAN of the output serves
         (:mod:`.dhcp_pools`); and one for each sub-interface written as
@@ -876,6 +882,7 @@ class ArubaAOSSCodec(CodecBase):
         server AOS-S is not given (:mod:`.management_plane`)."""
         return [
             *account_warnings(getattr(tree, "local_users", None) or []),
+            *login_hosts_warnings(getattr(tree, "local_users", None) or [], "AOS-S"),
             *pool_warnings(tree),
             *vlan_interface_warnings(tree),
             *loopback_warnings(tree),
