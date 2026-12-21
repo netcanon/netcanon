@@ -272,13 +272,33 @@ def test_each_codec_says_what_it_has_room_for(name: str) -> None:
         assert codec.capabilities.classify(path) == wanted, path
 
 
-@pytest.mark.parametrize("target", sorted(_ROOM))
-@pytest.mark.parametrize("why", ["no password", "a foreign hash", "no right below an admin's"])
+#: The targets of :data:`_ROOM` that leave out an account of any
+#: privilege level below an administrator's (15), typed by hand.  The
+#: other, RouterOS, has a group for every level.
+_NO_RIGHT_BELOW_ADMIN = {"fortigate_cli"}
+
+
+@pytest.mark.parametrize("level", range(16))
+def test_which_targets_have_a_right_for_each_level(level: int) -> None:
+    """Measured, so that the cases below are all there are."""
+    written = set()
+    for target in _ROOM:
+        taken = next(s for s in _TAKEN if is_migratable(s, target))
+        tree = CanonicalIntent(local_users=[CanonicalLocalUser(
+            name="zqheld", privilege_level=level, hashed_password=taken,
+        )])
+        if _accounts(target, get_codec(target).render(tree), "zqheld"):
+            written.add(target)
+    assert written == set(_ROOM) - (_NO_RIGHT_BELOW_ADMIN if level < 15 else set())
+
+
+@pytest.mark.parametrize(("target", "why"), [
+    *((target, why) for target in sorted(_ROOM) for why in ("no password", "a foreign hash")),
+    *((target, "no right below an admin's") for target in sorted(_NO_RIGHT_BELOW_ADMIN)),
+])
 def test_an_account_left_out_is_said_to_lose_its_limit(target: str, why: str) -> None:
     """The target writes the limit, and not this account: the review line
     in its place says to add it on the device, and nothing of a limit."""
-    if why == "no right below an admin's" and target != "fortigate_cli":
-        pytest.skip("RouterOS has a group for every privilege level")
     foreign = next(s for s in _TAKEN if not is_migratable(s, target))
     taken = next(s for s in _TAKEN if is_migratable(s, target))
     secret = {"no password": "", "a foreign hash": foreign}.get(why, taken)
