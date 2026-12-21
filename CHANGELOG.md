@@ -5204,6 +5204,7 @@ timestamp if your timezone matters for an audit.
   - Cisco IOS-XE (CLI): `autocommand`, `view`, `access-class`,
     `one-time` or `aaa attribute list` on another `username` line of the
     account, and a later line with a lower `privilege`.
+  - FortiOS: `set guest-auth enable`.
 
   Two accounts renamed to one name keep the higher privilege level with
   the role beside it, where the first role stated was kept.

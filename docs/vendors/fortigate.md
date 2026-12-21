@@ -569,6 +569,9 @@ parse.
   comment, since FortiOS documents no built-in profile below
   super_admin (prof_admin can change the configuration); the source's
   role is not carried.
+  An administrator with `set guest-auth enable` may make guest accounts
+  and nothing else, whatever its profile.  No target is told that, a
+  FortiGate included, so it is left out, with a row that counts them.
   An account in an admin profile the source config defines (any but
   the factory `prof_admin` and `super_admin`) is written under a
   `review:` line onto a FortiGate, since what the profile grants is

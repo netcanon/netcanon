@@ -1987,6 +1987,9 @@ def _apply_system_admin(
                                        exports; we use as fallback if
                                        `password` isn't present)
         set accprofile "<profile>"   - admin profile; super_admin = 15
+        set guest-auth enable        - an administrator of guest accounts
+                                       and nothing else: left out, with a
+                                       row
         set remote-auth enable       - a remote server checks the login,
                                        through ``set remote-group``; the
                                        password is a backup.  Read into
@@ -2000,9 +2003,15 @@ def _apply_system_admin(
     under canonical ``hashed_password`` so a lossless round-trip back
     to a FortiGate target reconstructs the original command.
     """
-    unread_hosts = unlimited = 0
+    unread_hosts = unlimited = guests_only = 0
     for edit in ticked(block.edits):
         name = edit.edit_id
+        if _enabled(edit, "guest-auth"):
+            # The GUI's "Restrict admin to guest account provisioning
+            # only", whatever the profile: the tree has no form for it,
+            # and without it the account has all of its profile's rights.
+            guests_only += 1
+            continue
         pw_tokens = edit.settings.get("password") or edit.settings.get("old-password")
         hashed = ""
         if pw_tokens:
@@ -2037,6 +2046,12 @@ def _apply_system_admin(
             remote_login=_remote_login(edit),
             allowed_from=allowed_from,
         ))
+    if guests_only:
+        intent.dropped_tier3_sections.append(
+            f"config system admin: {guests_only} administrators of guest "
+            f"accounts only (set guest-auth enable) are not translated, since "
+            f"without that limit each would have every right of its profile"
+        )
     if unread_hosts:
         intent.dropped_tier3_sections.append(
             f"config system admin: {unread_hosts} trusted hosts (set "
@@ -2114,7 +2129,7 @@ def _remote_login(edit: _EditBlock) -> CanonicalRemoteLogin | None:
 #: (:func:`_apply_system_admin`).
 _ADMIN_READ = frozenset({
     "password", "old-password", "accprofile",
-    "remote-auth", "remote-group", "wildcard", *TRUSTED_HOSTS,
+    "remote-auth", "remote-group", "wildcard", "guest-auth", *TRUSTED_HOSTS,
 })
 
 #: The settings that say how, when or where an administrator may log in:

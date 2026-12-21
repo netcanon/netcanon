@@ -289,6 +289,13 @@ LIMITS: dict[str, Limit] = {
         "cisco_iosxe_cli", _IOSXE + f"username {_NAME} privilege 3\n",
         f"username {_NAME} privilege 3\n",
     ),
+    "fortios-guest-accounts-only": Limit(
+        "fortigate_cli",
+        'config system admin\n    edit "zqa"\n        set guest-auth enable\n'
+        '        set accprofile "super_admin"\n        set password ENC fakeEncodedHash==\n'
+        "    next\nend\n",
+        "guest-auth enable", "guest-auth disable",
+    ),
 }
 
 #: The limits the tree has no form for, whose account is left out where
@@ -300,6 +307,7 @@ LEFT_OUT_BY_THE_PARSER = {
     "iosxe-view": "view",
     "iosxe-one-time": "one-time",
     "iosxe-attribute-list": "aaa",
+    "fortios-guest-accounts-only": "guest-auth",
 }
 
 #: The limits that are a role beside level 15: the tree keeps both, and
