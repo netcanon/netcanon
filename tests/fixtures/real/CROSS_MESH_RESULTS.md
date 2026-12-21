@@ -20,9 +20,9 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | Source fixture | arista_eos | aruba_aoscx | aruba_aoss | cisco_iosxe | cisco_iosxe_cli | cisco_iosxr | cisco_nxos | dell_os10 | fortigate_cli | juniper_junos | mikrotik_routeros | opnsense | vyos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | arista_eos/batfish_duplicateprivate_eos4211.txt | OK 21/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 |
-| arista_eos/batfish_eos_evpn_vlan_based_leaf.txt | OK 21/21 | WARN 16/21 | WARN 15/21 | WARN 19/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
-| arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt | OK 21/21 | WARN 17/21 | WARN 15/21 | WARN 19/21 | WARN 18/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
-| arista_eos/dtn_dcs_7050sx3_48yc8_eos4321.txt | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 |
+| arista_eos/batfish_eos_evpn_vlan_based_leaf.txt | OK 21/21 | WARN 16/21 | WARN 15/21 | WARN 19/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
+| arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt | OK 21/21 | WARN 17/21 | WARN 15/21 | WARN 19/21 | WARN 18/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
+| arista_eos/dtn_dcs_7050sx3_48yc8_eos4321.txt | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 |
 | arista_eos/karneliuk_a_eos1_eos4260.txt | OK 21/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
 | arista_eos/ksator_dcs_7150s64_eos4224.txt | WARN 20/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 |
 | arista_eos/lwa_dcs_7060cx_32s_eos42014.txt | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 |
@@ -30,8 +30,8 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
 | aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg | WARN 17/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg | WARN 17/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
-| aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg | WARN 18/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 |
-| aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 |
+| aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg | WARN 18/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 |
+| aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 |
 | aruba_aoss/aruba_central_5memberstack_rendered.cfg | WARN 18/21 | WARN 16/21 | OK 21/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 |
 | aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 |
@@ -44,40 +44,40 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | cisco_iosxe/batfish_cisco_logging.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | OK 21/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_cisco_snmp.txt | OK 21/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxe/batfish_iosxe_basic_vrrp.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 |
-| cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
+| cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 20/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
 | cisco_iosxe/cml_saumur_iosxe1712_pvrstp.txt | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 |
-| cisco_iosxe/ntc_carrier_interfaces.txt | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 |
+| cisco_iosxe/ntc_carrier_interfaces.txt | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 |
 | cisco_iosxe/racc_cat8000v_iosxe179_netconf.txt | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 |
 | cisco_iosxe/racc_csr1000v_iosxe169_bgp_ospf.txt | WARN 19/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 |
 | cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
-| cisco_iosxe/user_contrib_cat9300_iosxe1712.txt | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 |
+| cisco_iosxe/user_contrib_cat9300_iosxe1712.txt | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 |
 | cisco_iosxr/batfish_ebgp_border01.txt | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 |
 | cisco_iosxr/batfish_ebgp_border02.txt | WARN 19/21 | WARN 19/21 | WARN 17/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 |
 | cisco_iosxr/batfish_ibgp_border01.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 |
 | cisco_iosxr/batfish_ibgp_rr.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 |
-| cisco_iosxr/batfish_vpnv4_pe1.txt | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 |
-| cisco_iosxr/batfish_vpnv4_pe2.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 |
-| cisco_iosxr/batfish_vpnv4_pe3.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 |
+| cisco_iosxr/batfish_vpnv4_pe1.txt | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 |
+| cisco_iosxr/batfish_vpnv4_pe2.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 |
+| cisco_iosxr/batfish_vpnv4_pe3.txt | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 |
 | cisco_iosxr/iosxr_design_cst_pa3_xr752.cfg | WARN 18/21 | WARN 18/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 |
 | cisco_iosxr/xrdtools_isis_r1.cfg | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
 | cisco_iosxr/xrdtools_sr_xrd1.cfg | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 |
 | cisco_iosxr/xrdtools_srv6_pe1.cfg | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 19/21 |
 | cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 19/21 | WARN 18/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 15/21 |
-| cisco_nxos/batfish_nxos_bgp_redist_d1.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 |
-| cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 |
+| cisco_nxos/batfish_nxos_bgp_redist_d1.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 18/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 |
+| cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 |
 | cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt | WARN 18/21 | WARN 15/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
 | cisco_nxos/batfish_nxos_evpn_l3vni_nx2.txt | WARN 18/21 | WARN 15/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
-| cisco_nxos/batfish_nxos_hsrp_nxos1.txt | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
-| cisco_nxos/batfish_nxos_hsrp_nxos2.txt | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
-| cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
+| cisco_nxos/batfish_nxos_hsrp_nxos1.txt | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| cisco_nxos/batfish_nxos_hsrp_nxos2.txt | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
 | cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt | WARN 19/21 | WARN 16/21 | WARN 15/21 | WARN 18/21 | WARN 16/21 | WARN 15/21 | OK 21/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
-| cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 |
+| cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 |
 | cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 18/21 | WARN 17/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 14/21 |
 | cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
-| dell_os10/azlocal_tor1.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
-| dell_os10/azlocal_tor2.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 18/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
-| dell_os10/azsupport_TOR1_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
-| dell_os10/azsupport_TOR2_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
+| dell_os10/azlocal_tor1.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
+| dell_os10/azlocal_tor2.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
+| dell_os10/azsupport_TOR1_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
+| dell_os10/azsupport_TOR2_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/canu_sw-leaf-bmc-001.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/dellgeos_S5212F-TOR1-Universal.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
@@ -127,18 +127,18 @@ One hand-authored fixture per codec exercising every field the codec's :class:`C
 | Source fixture | arista_eos | aruba_aoscx | aruba_aoss | cisco_iosxe | cisco_iosxe_cli | cisco_iosxr | cisco_nxos | dell_os10 | fortigate_cli | juniper_junos | mikrotik_routeros | opnsense | vyos |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | arista_eos/kitchen_sink.txt | WARN 20/21 | WARN 14/21 | WARN 16/21 | WARN 18/21 | WARN 15/21 | WARN 14/21 | WARN 14/21 | WARN 14/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 16/21 | WARN 13/21 |
-| aruba_aoscx/kitchen_sink.cfg | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 15/21 | WARN 14/21 |
+| aruba_aoscx/kitchen_sink.cfg | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 13/21 | WARN 16/21 | WARN 15/21 | WARN 14/21 |
 | aruba_aoss/kitchen_sink.cfg | WARN 17/21 | WARN 14/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 |
 | cisco_iosxe/kitchen_sink.xml | WARN 19/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 |
 | cisco_iosxe_cli/kitchen_sink.txt | WARN 15/21 | WARN 12/21 | WARN 14/21 | WARN 19/21 | OK 21/21 | WARN 14/21 | WARN 15/21 | WARN 13/21 | WARN 14/21 | WARN 16/21 | WARN 12/21 | WARN 13/21 | WARN 12/21 |
 | cisco_iosxr/kitchen_sink.cfg | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 20/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 |
-| cisco_nxos/kitchen_sink.cfg | WARN 16/21 | WARN 15/21 | WARN 14/21 | WARN 18/21 | WARN 17/21 | WARN 14/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 | WARN 13/21 |
-| dell_os10/kitchen_sink.cfg | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | OK 21/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 |
+| cisco_nxos/kitchen_sink.cfg | WARN 16/21 | WARN 15/21 | WARN 14/21 | WARN 18/21 | WARN 17/21 | WARN 14/21 | OK 21/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 15/21 | WARN 13/21 |
+| dell_os10/kitchen_sink.cfg | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | OK 21/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 |
 | fortigate_cli/kitchen_sink.conf | WARN 15/21 | WARN 15/21 | WARN 11/21 | WARN 18/21 | WARN 15/21 | WARN 14/21 | WARN 14/21 | WARN 15/21 | OK 21/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 15/21 |
 | juniper_junos/kitchen_sink.set | WARN 13/21 | WARN 12/21 | WARN 12/21 | WARN 16/21 | WARN 12/21 | WARN 12/21 | WARN 12/21 | WARN 13/21 | WARN 13/21 | WARN 20/21 | WARN 12/21 | WARN 12/21 | WARN 10/21 |
 | mikrotik_routeros/kitchen_sink.rsc | WARN 14/21 | WARN 14/21 | WARN 12/21 | WARN 18/21 | WARN 14/21 | WARN 13/21 | WARN 13/21 | WARN 13/21 | WARN 18/21 | WARN 14/21 | WARN 20/21 | WARN 17/21 | WARN 14/21 |
 | opnsense/kitchen_sink.xml | WARN 17/21 | WARN 15/21 | WARN 14/21 | WARN 20/21 | WARN 17/21 | WARN 14/21 | WARN 15/21 | WARN 15/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | WARN 20/21 | WARN 15/21 |
-| vyos/kitchen_sink.conf | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 19/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 18/21 | WARN 17/21 | OK 21/21 |
+| vyos/kitchen_sink.conf | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 19/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 18/21 | WARN 17/21 | OK 21/21 |
 
 ## Top drifted (source codec → target codec) pairs
 
@@ -147,9 +147,9 @@ Combined across both matrices.  Sums every WARN cell's ``fields_drifted`` count 
 | Rank | Source codec | Target codec | Σ drifted fields |
 |---:|---|---|---:|
 | 1 | cisco_nxos | vyos | 73 |
-| 2 | cisco_nxos | cisco_iosxr | 64 |
-| 3 | juniper_junos | vyos | 63 |
-| 4 | cisco_nxos | juniper_junos | 60 |
+| 2 | cisco_nxos | juniper_junos | 67 |
+| 3 | cisco_nxos | cisco_iosxr | 64 |
+| 4 | juniper_junos | vyos | 63 |
 | 5 | cisco_nxos | mikrotik_routeros | 60 |
 | 6 | cisco_nxos | aruba_aoscx | 59 |
 | 7 | cisco_nxos | fortigate_cli | 58 |
@@ -345,7 +345,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | routing_instances | UNSUPPORTED (by design) | [{"name": "MGMT", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "Tenant_A_OPZone", "instance_type": "vrf", "rou... | [] | all 10 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 00:dc:00:00:00:01 |  | anycast_gateway_mac: '00:dc:00:00:00:01' → '' |
 
-### arista_eos/batfish_eos_evpn_vlan_based_leaf.txt → juniper_junos  (WARN 17/21)
+### arista_eos/batfish_eos_evpn_vlan_based_leaf.txt → juniper_junos  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -353,6 +353,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 110, "name": "Tenant_A_OPZone_1", "description": "", "tagged_ports": ["<bundle of Ethernet3, Ethernet4>"], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.1.10.1", "prefix_length": 24, ... | [{"id": 110, "name": "Tenant_A_OPZone_1", "description": "", "tagged_ports": ["<bundle of Ethernet3, Ethernet4>"], "untagged_ports": [], "ipv4_addresses": [{"ip": "10.1.10.1", "prefix_length": 24, ... | {"vlans[0] {'id': 110, 'name': 'Tenant_A_OPZone_1'}": {"ipv4_addresses": {"source": [{"ip": "10.1.10.1", "prefix_length": 24, "is_secondary": false, "virtual_gateway_address": "10.1.10.1", "virtual... |
 | lags | DRIFT | [{"name": "Port-Channel3", "members": ["Ethernet3", "Ethernet4"], "mode": "active", "balancing": "hash"}, {"name": "Port-Channel5", "members": ["Ethernet5"], "mode": "active", "balancing": "hash"},... | [{"name": "ae3", "members": ["Ethernet3", "Ethernet4"], "mode": "active", "balancing": "hash"}, {"name": "ae5", "members": ["Ethernet5"], "mode": "active", "balancing": "hash"}, {"name": "ae6", "me... | {"lags[0] {'name': 'Port-Channel3'}": {"name": {"source": "Port-Channel3", "target": "ae3"}}, "lags[1] {'name': 'Port-Channel5'}": {"name": {"source": "Port-Channel5", "target": "ae5"}}, "lags[2] {... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 1, "hashed_password": "<hidden 016397fa>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [{"name": "admin", "privilege_level": 1, "hashed_password": "<hidden 8e35701e>", "role": "read-only", "remote_login": null, "allowed_from": [], "disabled": false}] | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden 016397fa>", "target": "<hidden 8e35701e>"}, "role": {"source": "network-admin", "target": "read-only"}}} |
+| routing_instances | DRIFT | [{"name": "MGMT", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "Tenant_A_OPZone", "instance_type": "vrf", "rou... | [{"name": "MGMT", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "Tenant_A_OPZone", "instance_type": ... | {"routing_instances[0] {'name': 'MGMT'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### arista_eos/batfish_eos_evpn_vlan_based_leaf.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -478,7 +479,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | routing_instances | UNSUPPORTED (by design) | [{"name": "MGMT", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "Tenant_A_APP_Zone", "instance_type": "vrf", "r... | [] | all 5 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 00:1c:73:00:dc:01 |  | anycast_gateway_mac: '00:1c:73:00:dc:01' → '' |
 
-### arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt → juniper_junos  (WARN 17/21)
+### arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt → juniper_junos  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -486,6 +487,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 110, "name": "Tenant_A_OP_Zone_1", "description": "", "tagged_ports": ["<bundle of Ethernet3, Ethernet4>", "<bundle of Ethernet6>", "<bundle of Ethernet7, Ethernet8>"], "untagged_ports": ["... | [{"id": 110, "name": "Tenant_A_OP_Zone_1", "description": "", "tagged_ports": ["<bundle of Ethernet3, Ethernet4>", "<bundle of Ethernet6>", "<bundle of Ethernet7, Ethernet8>"], "untagged_ports": ["... | {"vlans[9] {'id': 210, 'name': ''}": {"name": {"source": "", "target": "VLAN-210"}}, "vlans[10] {'id': 211, 'name': ''}": {"name": {"source": "", "target": "VLAN-211"}}} |
 | lags | DRIFT | [{"name": "Port-Channel10", "members": ["Ethernet10"], "mode": "active", "balancing": "hash"}, {"name": "Port-Channel11", "members": ["Ethernet11"], "mode": "active", "balancing": "hash"}, {"name":... | [{"name": "ae10", "members": ["Ethernet10"], "mode": "active", "balancing": "hash"}, {"name": "ae11", "members": ["Ethernet11"], "mode": "active", "balancing": "hash"}, {"name": "ae3", "members": [... | {"lags[0] {'name': 'Port-Channel10'}": {"name": {"source": "Port-Channel10", "target": "ae10"}}, "lags[1] {'name': 'Port-Channel11'}": {"name": {"source": "Port-Channel11", "target": "ae11"}}, "lag... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 1, "hashed_password": "<hidden bcd53d86>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [{"name": "admin", "privilege_level": 1, "hashed_password": "<hidden 35558a64>", "role": "read-only", "remote_login": null, "allowed_from": [], "disabled": false}] | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden bcd53d86>", "target": "<hidden 35558a64>"}, "role": {"source": "network-admin", "target": "read-only"}}} |
+| routing_instances | DRIFT | [{"name": "MGMT", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "Tenant_A_APP_Zone", "instance_type": "vrf", "r... | [{"name": "MGMT", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "Tenant_A_APP_Zone", "instance_type"... | {"routing_instances[0] {'name': 'MGMT'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### arista_eos/batfish_labval_dc1_leaf2a_eos4230.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -601,13 +603,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 2, "vlan_derived": false, "vni": 10002, "mcast_group": "", "flood_list": [], "source_interface": "Loopback1", "source_address": "10.2.1.67", "udp_port": 4789}, {"vlan_id": 3, "vlan_der... | [] | all 14 vxlan_vnis dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "MGMT", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "VLAN10", "instance_type": "mac-vrf", "route_di... | [] | all 29 routing_instances dropped |
 
-### arista_eos/dtn_dcs_7050sx3_48yc8_eos4321.txt → juniper_junos  (WARN 18/21)
+### arista_eos/dtn_dcs_7050sx3_48yc8_eos4321.txt → juniper_junos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "Ethernet1", "default_name": "", "description": "P2P_LINK_TO_R2-SITE1-WAN1_Ethernet6", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9214, "ip_mtu": null, "ipv6_mtu"... | [{"name": "Ethernet1", "default_name": "", "description": "P2P_LINK_TO_R2-SITE1-WAN1_Ethernet6", "enabled": true, "interface_type": "", "mtu": 9214, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresse... | count drift: 101 → 48 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["Ethernet49/1"], "ipv4_addresses": []}, {"id": 10, "name": "customer10", "description": "", "tagged_ports": ["Ethern... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": ["Ethernet49/1"], "ipv4_addresses": []}, {"id": 10, "name": "customer10", "description": "", "tagged_ports": ["... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 75a14be6>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "cvpadmin", "privil... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 84536e9a>", "role": "super-user", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "cvpadmin", "privilege... | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden 75a14be6>", "target": "<hidden 84536e9a>"}, "role": {"source": "network-admin", "target": "super-user"}}, "local_users[1... |
+| routing_instances | DRIFT | [{"name": "MGMT", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "VLAN10", "instance_type": "mac-vrf", "route_di... | [{"name": "MGMT", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "VLAN10", "instance_type": "mac-vrf"... | {"routing_instances[0] {'name': 'MGMT'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### arista_eos/dtn_dcs_7050sx3_48yc8_eos4321.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -1473,13 +1476,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 2 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
-### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → juniper_junos  (WARN 17/21)
+### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → juniper_junos  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.103.15.10", "prefix_len... | count drift: 22 → 15 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["<bundle of 1/1/31, 1/1/32>"], "untagged_ports": ["<bundle of 1/1/2>", "<bundle of 1/1/3, 1/1/4>", "<bundle of 1/1/5, 1/1/6>"], "ipv4_addr... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": [{"ip": "192.168.1.2", "prefix_length": 16, "is_secondary": false, "virtual_gateway_addre... | {"vlans[0] {'id': 1, 'name': ''}": {"ipv4_addresses": {"source": [{"ip": "192.168.1.2", "prefix_length": 16, "is_secondary": false, "virtual_gateway_address": "192.168.1.1", "virtual_gateway_mac": ... |
 | lags | DRIFT | [{"name": "lag 101", "members": ["1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 103", "members": ["1/1/3", "1/1/4"], "mode": "active", "balancing": "hash"}, {"name": "lag 201", "me... | [{"name": "ae101", "members": ["1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "ae103", "members": ["1/1/3", "1/1/4"], "mode": "active", "balancing": "hash"}, {"name": "ae201", "members"... | {"lags[0] {'name': 'lag 101'}": {"name": {"source": "lag 101", "target": "ae101"}}, "lags[1] {'name': 'lag 103'}": {"name": {"source": "lag 103", "target": "ae103"}}, "lags[2] {'name': 'lag 201'}":... |
+| routing_instances | DRIFT | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [{"name": "CSM", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "virtua... | {"routing_instances[0] {'name': 'CSM'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}, "routing_instances[1] {'name': 'keepalive'}": {"instance_type": {"source": "vrf", "target"... |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → mikrotik_routeros  (WARN 18/21)
@@ -1600,7 +1604,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [] | all 2 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
-### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → juniper_junos  (WARN 15/21)
+### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → juniper_junos  (WARN 14/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -1609,6 +1613,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "testuser", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'testuser', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_ki... |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/1"], "mode": "active", "balancing": "hash"}, {"name": "lag 10", "members": ["1/1/10"], "mode": "active", "balancing": "hash"}, {"name": "lag 11", "members": ["1/... | [{"name": "ae1", "members": ["1/1/1"], "mode": "active", "balancing": "hash"}, {"name": "ae10", "members": ["1/1/10"], "mode": "active", "balancing": "hash"}, {"name": "ae11", "members": ["1/1/11"]... | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "ae1"}}, "lags[1] {'name': 'lag 10'}": {"name": {"source": "lag 10", "target": "ae10"}}, "lags[2] {'name': 'lag 11'}": {"name": ... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden b7cdfc7b>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [{"name": "keepalive", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "virtu... | {"routing_instances[0] {'name': 'keepalive'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}, "routing_instances[1] {'name': 'test'}": {"instance_type": {"source": "vrf", "target... |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → mikrotik_routeros  (WARN 16/21)
@@ -2607,7 +2612,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 100, "vlan_derived": false, "vni": 100100, "mcast_group": "239.0.0.100", "flood_list": [], "source_interface": "Loopback2", "source_address": "10.168.100.101", "udp_port": 4789}, {"vla... | [] | all 2 vxlan_vnis dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "cml_demo", "instance_type": "vrf", "route_distinguisher": "200:1", "rt_imports": ["200:1"], "rt_exports": ["200:1"], "description": "", "l3_vni": 100200}, {"name": "management", "instanc... | [] | all 2 routing_instances dropped |
 
-### cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt → juniper_junos  (WARN 17/21)
+### cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt → juniper_junos  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -2615,6 +2620,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Servers", "description": "", "tagged_ports": [], "untagged_ports": ["... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "Servers", "description": "", "tagged_ports": [], "untagged_port... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | local_users | DRIFT | [{"name": "netadmin", "privilege_level": 15, "hashed_password": "<hidden adf0f29c>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 100, "vlan_derived": false, "vni": 100100, "mcast_group": "239.0.0.100", "flood_list": [], "source_interface": "Loopback2", "source_address": "10.168.100.101", "udp_port": 4789}, {"vla... | [{"vlan_id": 100, "vlan_derived": false, "vni": 100100, "mcast_group": "", "flood_list": [], "source_interface": "Loopback2", "source_address": "10.168.100.101", "udp_port": 4789}, {"vlan_id": 200,... | {"vxlan_vnis[0] {'vni': 100100, 'vlan_id': 100}": {"mcast_group": {"source": "239.0.0.100", "target": ""}}} |
+| routing_instances | DRIFT | [{"name": "cml_demo", "instance_type": "vrf", "route_distinguisher": "200:1", "rt_imports": ["200:1"], "rt_exports": ["200:1"], "description": "", "l3_vni": 100200}, {"name": "management", "instanc... | [{"name": "cml_demo", "instance_type": "vrf", "route_distinguisher": "200:1", "rt_imports": ["200:1"], "rt_exports": ["200:1"], "description": "", "l3_vni": 100200}, {"name": "management", "instanc... | {"routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt → mikrotik_routeros  (WARN 18/21)
 
@@ -2761,11 +2767,12 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv6_mtu": n... | [{"name": "GigabitEthernet2/0/4.2234", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:l3ipvlan", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses":... | count drift: 6 → 1 (interfaces) |
 | vlans | DRIFT | [] | [{"id": 2234, "name": "GigabitEthernet2/0/4.2234", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | 1 vlans appeared in target (parser bug?) |
 
-### cisco_iosxe/ntc_carrier_interfaces.txt → juniper_junos  (WARN 20/21)
+### cisco_iosxe/ntc_carrier_interfaces.txt → juniper_junos  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 1546, "ip_mtu": null, "ipv6_mtu": n... | [{"name": "GigabitEthernet2/0/4.22341020", "default_name": "", "description": "BLUE \| 800K", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": 1546, "ipv6_mtu": null, "ipv4_addresses":... | {"interfaces[0] {'name': 'GigabitEthernet2/0/4.22341020'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}, "ip_mtu": {"source": null, "target": 1546}, "mtu": {"source": 1546... |
+| routing_instances | DRIFT | [] | [{"name": "CLIENT_VOIP:1234", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | 1 routing_instances appeared in target (parser bug?) |
 
 ### cisco_iosxe/ntc_carrier_interfaces.txt → mikrotik_routeros  (WARN 19/21)
 
@@ -3118,7 +3125,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "monitor", "privilege_level": 5, "hashed_password": "<hidden 94cfc4e3>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "netadmin", "privilege_level": ... | [] | all 2 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "Mgmt-vrf", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### cisco_iosxe/user_contrib_cat9300_iosxe1712.txt → juniper_junos  (WARN 17/21)
+### cisco_iosxe/user_contrib_cat9300_iosxe1712.txt → juniper_junos  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -3126,6 +3133,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["FortyGigabitEthernet1/1/1"], "untagged_ports": ["<bundle of TenGigabitEthernet1/0/1, TenGigabitEthernet1/0/2, TenGigabitEthernet1/0/3, Te... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": ["FortyGigabitEthernet1/1/1"], "untagged_ports": ["<bundle of TenGigabitEthernet1/0/1, TenGigabitEthernet1/0/2, TenGigabitEthernet1/0... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}, "vlans[1] {'id': 10, 'name': ''}": {"name": {"source": "", "target": "VLAN-10"}}, "vlans[2] {'id': 100, 'name': ''}"... |
 | lags | DRIFT | [{"name": "Port-channel1", "members": ["TenGigabitEthernet1/0/1", "TenGigabitEthernet1/0/2", "TenGigabitEthernet1/0/3", "TenGigabitEthernet1/0/4"], "mode": "active", "balancing": "hash"}, {"name": ... | [{"name": "ae1", "members": ["TenGigabitEthernet1/0/1", "TenGigabitEthernet1/0/2", "TenGigabitEthernet1/0/3", "TenGigabitEthernet1/0/4"], "mode": "active", "balancing": "hash"}, {"name": "ae2", "me... | {"lags[0] {'name': 'Port-channel1'}": {"name": {"source": "Port-channel1", "target": "ae1"}}, "lags[1] {'name': 'Port-channel2'}": {"name": {"source": "Port-channel2", "target": "ae2"}}, "lags[2] {... |
 | local_users | DRIFT | [{"name": "monitor", "privilege_level": 5, "hashed_password": "<hidden 94cfc4e3>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "netadmin", "privilege_level": ... | [] | all 2 local_users dropped |
+| routing_instances | DRIFT | [{"name": "Mgmt-vrf", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "Mgmt-vrf", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'Mgmt-vrf'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_iosxe/user_contrib_cat9300_iosxe1712.txt → mikrotik_routeros  (WARN 18/21)
 
@@ -3619,13 +3627,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "cisco", "privilege_level": 15, "hashed_password": "<hidden 6f332cab>", "role": "root-lr", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "10.254.1.1:65101", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, ... | [] | all 3 routing_instances dropped |
 
-### cisco_iosxr/batfish_vpnv4_pe1.txt → juniper_junos  (WARN 18/21)
+### cisco_iosxr/batfish_vpnv4_pe1.txt → juniper_junos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0/0", "default_name": "", "description": "RR1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addre... | [{"name": "GigabitEthernet0/0/0/0", "default_name": "", "description": "RR1", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1.1... | {"interfaces[0] {'name': 'GigabitEthernet0/0/0/0'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'GigabitEthernet0/0/0/1'}": {"interface_type": {... |
 | static_routes | DRIFT | [{"destination": "11.0.0.0/8", "gateway": "11.1.1.2", "interface": "GigabitEthernet0/0/0/2", "metric": 0, "description": "", "vrf": "blue"}] | [{"destination": "11.0.0.0/8", "gateway": "11.1.1.2", "interface": "", "metric": 0, "description": "", "vrf": "blue"}] | {"static_routes[0] {'destination': '11.0.0.0/8'}": {"interface": {"source": "GigabitEthernet0/0/0/2", "target": ""}}} |
 | local_users | DRIFT | [{"name": "cisco", "privilege_level": 15, "hashed_password": "<hidden 6f332cab>", "role": "root-lr", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "10.254.1.1:65101", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, ... | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "10.254.1.1:65101", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, ... | {"routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_iosxr/batfish_vpnv4_pe1.txt → mikrotik_routeros  (WARN 17/21)
 
@@ -3716,12 +3725,13 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden db91e248>", "role": "root-lr", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "cisco", "privilege_level... | [] | all 2 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, {"name": "manage... | [] | all 3 routing_instances dropped |
 
-### cisco_iosxr/batfish_vpnv4_pe2.txt → juniper_junos  (WARN 19/21)
+### cisco_iosxr/batfish_vpnv4_pe2.txt → juniper_junos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0/0", "default_name": "", "description": "RR1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addre... | [{"name": "GigabitEthernet0/0/0/0", "default_name": "", "description": "RR1", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1.1... | {"interfaces[0] {'name': 'GigabitEthernet0/0/0/0'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'GigabitEthernet0/0/0/1'}": {"interface_type": {... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden db91e248>", "role": "root-lr", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "cisco", "privilege_level... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 7e394554>", "role": "super-user", "remote_login": null, "allowed_from": [], "disabled": false}] | count drift: 2 → 1 (local_users) |
+| routing_instances | DRIFT | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, {"name": "manage... | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, {"name": "manage... | {"routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_iosxr/batfish_vpnv4_pe2.txt → mikrotik_routeros  (WARN 18/21)
 
@@ -3810,12 +3820,13 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 0af7a4f5>", "role": "root-lr", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "cisco", "privilege_level... | [] | all 2 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "10.254.1.4:65101", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, ... | [] | all 3 routing_instances dropped |
 
-### cisco_iosxr/batfish_vpnv4_pe3.txt → juniper_junos  (WARN 19/21)
+### cisco_iosxr/batfish_vpnv4_pe3.txt → juniper_junos  (WARN 18/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "GigabitEthernet0/0/0/0", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresse... | [{"name": "GigabitEthernet0/0/0/0", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1.1.18... | {"interfaces[0] {'name': 'GigabitEthernet0/0/0/0'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'GigabitEthernet0/0/0/1'}": {"interface_type": {... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 0af7a4f5>", "role": "root-lr", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "cisco", "privilege_level... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden a40ea08e>", "role": "super-user", "remote_login": null, "allowed_from": [], "disabled": false}] | count drift: 2 → 1 (local_users) |
+| routing_instances | DRIFT | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "10.254.1.4:65101", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, ... | [{"name": "blue", "instance_type": "vrf", "route_distinguisher": "10.254.1.4:65101", "rt_imports": ["65101:1", "65101:3"], "rt_exports": ["65101:1", "65101:3"], "description": "", "l3_vni": null}, ... | {"routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_iosxr/batfish_vpnv4_pe3.txt → mikrotik_routeros  (WARN 18/21)
 
@@ -4359,7 +4370,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c5ca8a1b>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### cisco_nxos/batfish_nxos_bgp_redist_d1.txt → juniper_junos  (WARN 17/21)
+### cisco_nxos/batfish_nxos_bgp_redist_d1.txt → juniper_junos  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -4367,6 +4378,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "network-admin", "group_access": "read-write", "auth_protocol": "md5", "auth_passphrase"... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': 'network-admin', 'group_access': 'read-write', 'auth_protocol': 'md5', 'auth_passp... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c5ca8a1b>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_nxos/batfish_nxos_bgp_redist_d1.txt → mikrotik_routeros  (WARN 17/21)
 
@@ -4481,7 +4493,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | routing_instances | UNSUPPORTED (by design) | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 00:0b:11:11:22:22 |  | anycast_gateway_mac: '00:0b:11:11:22:22' → '' |
 
-### cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt → juniper_junos  (WARN 16/21)
+### cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -4489,6 +4501,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["Ethernet... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "VLAN-10", "description": "", "tagged_ports": [], "untagged_ports... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}, "vlans[1] {'id': 10, 'name': ''}": {"name": {"source": "", "target": "VLAN-10"}}, "vlans[2] {'id': 20, 'name': ''}":... |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", ... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind'... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden f37dee58>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 | anycast_gateway_mac | DRIFT | 00:0b:11:11:22:22 |  | anycast_gateway_mac: '00:0b:11:11:22:22' → '' |
 
 ### cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt → mikrotik_routeros  (WARN 16/21)
@@ -4622,7 +4635,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 777, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 777, "name": "VLAN-777", "description": "", "tagged_ports": [], "untagged_por... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}, "vlans[1] {'id': 777, 'name': ''}": {"name": {"source": "", "target": "VLAN-777"}}} |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "network-admin", "group_access": "read-write", "auth_protocol": "md5", "auth_passphrase"... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': 'network-admin', 'group_access': 'read-write', 'auth_protocol': 'md5', 'auth_passp... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 13e25010>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | DRIFT | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance... | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance_typ... | {"routing_instances[0] {'name': 'TENANT-777'}": {"route_distinguisher": {"source": "auto", "target": ""}}} |
+| routing_instances | DRIFT | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance... | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance_typ... | {"routing_instances[0] {'name': 'TENANT-777'}": {"route_distinguisher": {"source": "auto", "target": ""}}, "routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target... |
 | anycast_gateway_mac | DRIFT | 0a:0a:11:11:22:22 |  | anycast_gateway_mac: '0a:0a:11:11:22:22' → '' |
 
 ### cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt → mikrotik_routeros  (WARN 16/21)
@@ -4757,7 +4770,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 777, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 777, "name": "VLAN-777", "description": "", "tagged_ports": [], "untagged_por... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}, "vlans[1] {'id': 777, 'name': ''}": {"name": {"source": "", "target": "VLAN-777"}}} |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "network-admin", "group_access": "read-write", "auth_protocol": "md5", "auth_passphrase"... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': 'network-admin', 'group_access': 'read-write', 'auth_protocol': 'md5', 'auth_passp... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 1ddea0b1>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | DRIFT | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance... | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance_typ... | {"routing_instances[0] {'name': 'TENANT-777'}": {"route_distinguisher": {"source": "auto", "target": ""}}} |
+| routing_instances | DRIFT | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance... | [{"name": "TENANT-777", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100777}, {"name": "management", "instance_typ... | {"routing_instances[0] {'name': 'TENANT-777'}": {"route_distinguisher": {"source": "auto", "target": ""}}, "routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target... |
 | anycast_gateway_mac | DRIFT | 0a:0a:11:11:22:22 |  | anycast_gateway_mac: '0a:0a:11:11:22:22' → '' |
 
 ### cisco_nxos/batfish_nxos_evpn_l3vni_nx2.txt → mikrotik_routeros  (WARN 16/21)
@@ -4875,7 +4888,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d780cbc5>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### cisco_nxos/batfish_nxos_hsrp_nxos1.txt → juniper_junos  (WARN 16/21)
+### cisco_nxos/batfish_nxos_hsrp_nxos1.txt → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -4884,6 +4897,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", ... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind'... |
 | lags | DRIFT | [{"name": "port-channel1", "members": ["Ethernet1/1", "Ethernet1/2"], "mode": "active", "balancing": "hash"}] | [{"name": "ae1", "members": ["Ethernet1/1", "Ethernet1/2"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'port-channel1'}": {"name": {"source": "port-channel1", "target": "ae1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d780cbc5>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_nxos/batfish_nxos_hsrp_nxos1.txt → mikrotik_routeros  (WARN 17/21)
 
@@ -4994,7 +5008,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d780cbc5>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### cisco_nxos/batfish_nxos_hsrp_nxos2.txt → juniper_junos  (WARN 16/21)
+### cisco_nxos/batfish_nxos_hsrp_nxos2.txt → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -5003,6 +5017,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "", ... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_kind'... |
 | lags | DRIFT | [{"name": "port-channel1", "members": ["Ethernet1/1", "Ethernet1/2"], "mode": "active", "balancing": "hash"}] | [{"name": "ae1", "members": ["Ethernet1/1", "Ethernet1/2"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'port-channel1'}": {"name": {"source": "port-channel1", "target": "ae1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d780cbc5>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_nxos/batfish_nxos_hsrp_nxos2.txt → mikrotik_routeros  (WARN 17/21)
 
@@ -5108,7 +5123,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 4e97389e>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt → juniper_junos  (WARN 17/21)
+### cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt → juniper_junos  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -5116,6 +5131,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}] | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "network-admin", "group_access": "read-write", "auth_protocol": "md5", "auth_passphrase"... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': 'network-admin', 'group_access': 'read-write', 'auth_protocol': 'md5', 'auth_passp... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 4e97389e>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_nxos/batfish_nxos_n9kv_ebgp_r1.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -5243,7 +5259,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "Ethernet1/1", "default_name": "", "description": "x spine01", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9216, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | [{"name": "Ethernet1/1", "default_name": "", "description": "x spine01", "enabled": true, "interface_type": "", "mtu": 9216, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses"... | count drift: 72 → 14 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["<bundle of Ethernet1/6, Ethernet1/7>"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 15, "name": "oob_mgmt", "description": "", "t... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": ["<bundle of Ethernet1/6, Ethernet1/7>"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 15, "name": "oob_mgmt", "description": ... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}, "vlans[4] {'id': 999, 'name': ''}": {"name": {"source": "", "target": "VLAN-999"}}} |
 | lags | DRIFT | [{"name": "port-channel10", "members": ["Ethernet1/3"], "mode": "active", "balancing": "hash"}, {"name": "port-channel999", "members": ["Ethernet1/6", "Ethernet1/7"], "mode": "active", "balancing":... | [{"name": "ae10", "members": ["Ethernet1/3"], "mode": "active", "balancing": "hash"}, {"name": "ae999", "members": ["Ethernet1/6", "Ethernet1/7"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'port-channel10'}": {"name": {"source": "port-channel10", "target": "ae10"}}, "lags[1] {'name': 'port-channel999'}": {"name": {"source": "port-channel999", "target": "ae999"}}} |
-| routing_instances | DRIFT | [{"name": "PUBLIC", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 10000900}, {"name": "management", "instance_t... | [{"name": "PUBLIC", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 10000900}, {"name": "management", "instance_type"... | {"routing_instances[0] {'name': 'PUBLIC'}": {"route_distinguisher": {"source": "auto", "target": ""}}} |
+| routing_instances | DRIFT | [{"name": "PUBLIC", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 10000900}, {"name": "management", "instance_t... | [{"name": "PUBLIC", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 10000900}, {"name": "management", "instance_type"... | {"routing_instances[0] {'name': 'PUBLIC'}": {"route_distinguisher": {"source": "auto", "target": ""}}, "routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "... |
 
 ### cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -5350,13 +5366,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [{"community": "<hidden 6a934b45>", "read_write": true, "clients": null}, {"community": "<hidden 3a481513>", "read_write": false, "clients": null}], "location": "Network to Code - N... | {"communities": [{"community": "<hidden 6a934b45>", "read_write": false, "clients": null}, {"community": "<hidden 3a481513>", "read_write": false, "clients": null}], "location": "Network to Code - ... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["communities", "v3_users"]} |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt → juniper_junos  (WARN 18/21)
+### cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt → juniper_junos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "Ethernet1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip":... | [{"name": "Ethernet1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.10.10.5", "prefix... | count drift: 67 → 7 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "vlan100", "description": "", "tagged_ports": [], "untagged_ports": []... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 100, "name": "vlan100", "description": "", "tagged_ports": [], "untagged_port... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | snmp | DRIFT | {"communities": [{"community": "<hidden 6a934b45>", "read_write": true, "clients": null}, {"community": "<hidden 3a481513>", "read_write": false, "clients": null}], "location": "Network to Code - N... | {"communities": [{"community": "<hidden 6a934b45>", "read_write": true, "clients": null}, {"community": "<hidden 3a481513>", "read_write": false, "clients": null}], "location": "Network to Code - N... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
+| routing_instances | DRIFT | [{"name": "management", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -5485,7 +5502,7 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "VLAN10", "description": "", "tagged_ports": [], "untagged_ports": ["Et... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "VLAN10", "description": "", "tagged_ports": [], "untagged_ports"... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "admin", "group": "network-admin", "group_access": "read-write", "auth_protocol": "md5", "auth_passphrase"... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'admin', 'group': 'network-admin', 'group_access': 'read-write', 'auth_protocol': 'md5', 'auth_passp... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 03b62a6f>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | DRIFT | [{"name": "CUST1", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100100}, {"name": "management", "instance_type... | [{"name": "CUST1", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100100}, {"name": "management", "instance_type": "... | {"routing_instances[0] {'name': 'CUST1'}": {"route_distinguisher": {"source": "auto", "target": ""}}} |
+| routing_instances | DRIFT | [{"name": "CUST1", "instance_type": "vrf", "route_distinguisher": "auto", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100100}, {"name": "management", "instance_type... | [{"name": "CUST1", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": ["auto"], "rt_exports": ["auto"], "description": "", "l3_vni": 100100}, {"name": "management", "instance_type": "... | {"routing_instances[0] {'name': 'CUST1'}": {"route_distinguisher": {"source": "auto", "target": ""}}, "routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "v... |
 
 ### cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg → mikrotik_routeros  (WARN 16/21)
 
@@ -5678,13 +5695,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.0.0.1", "interface": "", "metric": 0, "description": "", "vrf": "management"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "iicadmin", "privilege_l... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 1a219f9c>", "role": "super_admin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "iicadmin", "privileg... | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden d29deb44>", "target": "<hidden 1a219f9c>"}, "role": {"source": "sysadmin", "target": "super_admin"}}, "local_users[1] {'... |
 
-### dell_os10/azlocal_tor1.txt → juniper_junos  (WARN 18/21)
+### dell_os10/azlocal_tor1.txt → juniper_junos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_ad... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'ethernet1/1/10'}": {"interface_type": {"source": "ianaif... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagge... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "iicadmin", "privilege_l... | [] | all 2 local_users dropped |
+| routing_instances | DRIFT | [] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | 1 routing_instances appeared in target (parser bug?) |
 
 ### dell_os10/azlocal_tor1.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -5785,13 +5803,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.0.0.1", "interface": "", "metric": 0, "description": "", "vrf": "management"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "iicadmin", "privilege_l... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 1a219f9c>", "role": "super_admin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "iicadmin", "privileg... | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden d29deb44>", "target": "<hidden 1a219f9c>"}, "role": {"source": "sysadmin", "target": "super_admin"}}, "local_users[1] {'... |
 
-### dell_os10/azlocal_tor2.txt → juniper_junos  (WARN 18/21)
+### dell_os10/azlocal_tor2.txt → juniper_junos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_ad... | [{"name": "ethernet1/1/1", "default_name": "", "description": "CUSTOMER.UPLINK", "enabled": true, "interface_type": "", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_ad... | {"interfaces[0] {'name': 'ethernet1/1/1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'ethernet1/1/10'}": {"interface_type": {"source": "ianaif... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagged_port... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/1"], "ipv4_addresses": []}, {"id": 700, "name": "oob-mgmt 10.0.0.0/24", "description": "", "tagge... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden d29deb44>", "role": "sysadmin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "iicadmin", "privilege_l... | [] | all 2 local_users dropped |
+| routing_instances | DRIFT | [] | [{"name": "management", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | 1 routing_instances appeared in target (parser bug?) |
 
 ### dell_os10/azlocal_tor2.txt → mikrotik_routeros  (WARN 16/21)
 
@@ -5885,13 +5904,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "description": "... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 101, "name": "vlan101", "description": "Edge_Transport_Management", "tagged_po... | count drift: 13 → 11 (vlans) |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "infra_bmc_mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### dell_os10/azsupport_TOR1_Sample.cfg → juniper_junos  (WARN 18/21)
+### dell_os10/azsupport_TOR1_Sample.cfg → juniper_junos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu":... | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses... | {"interfaces[0] {'name': 'ethernet1/1/1:1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'ethernet1/1/1:2'}": {"interface_type": {"source": "ian... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "description": "... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "descripti... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | lags | DRIFT | [{"name": "port-channel102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "port-channel50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "ba... | [{"name": "ae102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "ae50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'port-channel102'}": {"name": {"source": "port-channel102", "target": "ae102"}}, "lags[1] {'name': 'port-channel50'}": {"name": {"source": "port-channel50", "target": "ae50"}}} |
+| routing_instances | DRIFT | [{"name": "infra_bmc_mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "infra_bmc_mgmt", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'infra_bmc_mgmt'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### dell_os10/azsupport_TOR1_Sample.cfg → mikrotik_routeros  (WARN 19/21)
 
@@ -5980,13 +6000,14 @@ One section per non-OK real-capture cell (1153 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "description": "... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 101, "name": "vlan101", "description": "Edge_Transport_Management", "tagged_po... | count drift: 13 → 11 (vlans) |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "infra_bmc_mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### dell_os10/azsupport_TOR2_Sample.cfg → juniper_junos  (WARN 18/21)
+### dell_os10/azsupport_TOR2_Sample.cfg → juniper_junos  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu":... | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses... | {"interfaces[0] {'name': 'ethernet1/1/1:1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": ""}}, "interfaces[1] {'name': 'ethernet1/1/1:2'}": {"interface_type": {"source": "ian... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "description": "... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "descripti... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}}} |
 | lags | DRIFT | [{"name": "port-channel102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "port-channel50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "ba... | [{"name": "ae102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "ae50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'port-channel102'}": {"name": {"source": "port-channel102", "target": "ae102"}}, "lags[1] {'name': 'port-channel50'}": {"name": {"source": "port-channel50", "target": "ae50"}}} |
+| routing_instances | DRIFT | [{"name": "infra_bmc_mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "infra_bmc_mgmt", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'infra_bmc_mgmt'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### dell_os10/azsupport_TOR2_Sample.cfg → mikrotik_routeros  (WARN 19/21)
 
@@ -10199,7 +10220,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | routing_instances | UNSUPPORTED (by design) | [{"name": "BLUE", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "RED", "instance_type": "vrf", "route_distingui... | [] | all 2 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:14:14:01 |  | anycast_gateway_mac: '02:00:0a:14:14:01' → '' |
 
-### aruba_aoscx/kitchen_sink.cfg → juniper_junos  (WARN 14/21)
+### aruba_aoscx/kitchen_sink.cfg → juniper_junos  (WARN 13/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -10209,6 +10230,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/5", "1/1/6"], "mode": "active", "balancing": "hash"}, {"name": "lag 2", "members": [], "mode": "static", "balancing": "hash"}] | [{"name": "ae1", "members": ["1/1/5", "1/1/6"], "mode": "active", "balancing": "hash"}] | count drift: 2 → 1 (lags) |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden ba651dfe>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "netops", "privile... | [] | all 2 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 10, "vlan_derived": false, "vni": 10010, "mcast_group": "", "flood_list": [], "source_interface": "loopback 0", "source_address": "10.255.0.1", "udp_port": 4789}, {"vlan_id": 20, "vlan... | [{"vlan_id": 10, "vlan_derived": false, "vni": 10010, "mcast_group": "", "flood_list": [], "source_interface": "loopback", "source_address": "", "udp_port": 4789}, {"vlan_id": 20, "vlan_derived": f... | {"vxlan_vnis[0] {'vni': 10010, 'vlan_id': 10}": {"source_address": {"source": "10.255.0.1", "target": ""}, "source_interface": {"source": "loopback 0", "target": "loopback"}}, "vxlan_vnis[1] {'vni'... |
+| routing_instances | DRIFT | [{"name": "BLUE", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "RED", "instance_type": "vrf", "route_distingui... | [{"name": "BLUE", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "RED", "instance_type": "virtual-rou... | {"routing_instances[0] {'name': 'BLUE'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}, "routing_instances[1] {'name': 'RED'}": {"instance_type": {"source": "vrf", "target": "vi... |
 | anycast_gateway_mac | DRIFT | 02:00:0a:14:14:01 |  | anycast_gateway_mac: '02:00:0a:14:14:01' → '' |
 
 ### aruba_aoscx/kitchen_sink.cfg → mikrotik_routeros  (WARN 16/21)
@@ -10844,7 +10866,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | routing_instances | UNSUPPORTED (by design) | [{"name": "TENANT-A", "instance_type": "vrf", "route_distinguisher": "65001:100", "rt_imports": ["65001:100"], "rt_exports": ["65001:100"], "description": "tenant a routing instance", "l3_vni": 500... | [] | all 2 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 00:01:c7:3a:00:00 |  | anycast_gateway_mac: '00:01:c7:3a:00:00' → '' |
 
-### cisco_nxos/kitchen_sink.cfg → juniper_junos  (WARN 16/21)
+### cisco_nxos/kitchen_sink.cfg → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -10853,6 +10875,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | snmp | DRIFT | {"communities": [{"community": "<hidden 74786710>", "read_write": false, "clients": null}], "location": "DataCenter-1-RackB", "contact": "netops@example.net", "trap_hosts": [{"address": "192.0.2.50... | {"communities": [{"community": "<hidden 74786710>", "read_write": false, "clients": null}], "location": "DataCenter-1-RackB", "contact": "netops@example.net", "trap_hosts": [{"address": "192.0.2.50... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
 | lags | DRIFT | [{"name": "port-channel1", "members": ["Ethernet1/5", "Ethernet1/6"], "mode": "active", "balancing": "hash"}] | [{"name": "ae1", "members": ["Ethernet1/5", "Ethernet1/6"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'port-channel1'}": {"name": {"source": "port-channel1", "target": "ae1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden e688b3b3>", "role": "network-admin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "netops", "privileg... | [] | all 2 local_users dropped |
+| routing_instances | DRIFT | [{"name": "TENANT-A", "instance_type": "vrf", "route_distinguisher": "65001:100", "rt_imports": ["65001:100"], "rt_exports": ["65001:100"], "description": "tenant a routing instance", "l3_vni": 500... | [{"name": "TENANT-A", "instance_type": "vrf", "route_distinguisher": "65001:100", "rt_imports": ["65001:100"], "rt_exports": ["65001:100"], "description": "tenant a routing instance", "l3_vni": 500... | {"routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### cisco_nxos/kitchen_sink.cfg → mikrotik_routeros  (WARN 15/21)
 
@@ -10974,7 +10997,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 5d78f68c>", "role": "sysadmin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "netops", "privilege_lev... | [] | all 2 local_users dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "TENANT-A", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "management", "instance_type": "vrf", "rout... | [] | all 2 routing_instances dropped |
 
-### dell_os10/kitchen_sink.cfg → juniper_junos  (WARN 16/21)
+### dell_os10/kitchen_sink.cfg → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -10983,6 +11006,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | snmp | DRIFT | {"communities": [{"community": "<hidden ef674b53>", "read_write": false, "clients": null}], "location": "DataCenter-1-RackB", "contact": "netops@example.net", "trap_hosts": [{"address": "192.0.2.50... | {"communities": [{"community": "<hidden ef674b53>", "read_write": false, "clients": null}], "location": "DataCenter-1-RackB", "contact": "netops@example.net", "trap_hosts": [{"address": "192.0.2.50... | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
 | lags | DRIFT | [{"name": "port-channel100", "members": ["ethernet1/1/30", "ethernet1/1/31"], "mode": "active", "balancing": "hash"}, {"name": "port-channel200", "members": ["ethernet1/1/32"], "mode": "static", "b... | [{"name": "ae100", "members": ["ethernet1/1/30", "ethernet1/1/31"], "mode": "active", "balancing": "hash"}, {"name": "ae200", "members": ["ethernet1/1/32"], "mode": "static", "balancing": "hash"}] | {"lags[0] {'name': 'port-channel100'}": {"name": {"source": "port-channel100", "target": "ae100"}}, "lags[1] {'name': 'port-channel200'}": {"name": {"source": "port-channel200", "target": "ae200"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 5d78f68c>", "role": "sysadmin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "netops", "privilege_lev... | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 42e81e30>", "role": "super-user", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "netops", "privilege_l... | {"local_users[0] {'name': 'admin'}": {"hashed_password": {"source": "<hidden 5d78f68c>", "target": "<hidden 42e81e30>"}, "role": {"source": "sysadmin", "target": "super-user"}}, "local_users[1] {'n... |
+| routing_instances | DRIFT | [{"name": "TENANT-A", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "management", "instance_type": "vrf", "rout... | [{"name": "TENANT-A", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "management", "instance_type": "... | {"routing_instances[0] {'name': 'TENANT-A'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}, "routing_instances[1] {'name': 'management'}": {"instance_type": {"source": "vrf", "t... |
 
 ### dell_os10/kitchen_sink.cfg → mikrotik_routeros  (WARN 16/21)
 
@@ -11736,7 +11760,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 1912, "vlan_derived": true, "vni": 10100, "mcast_group": "", "flood_list": ["198.51.100.9"], "source_interface": "lo", "source_address": "10.255.0.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
 | routing_instances | UNSUPPORTED (by design) | [{"name": "BLUE", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### vyos/kitchen_sink.conf → juniper_junos  (WARN 16/21)
+### vyos/kitchen_sink.conf → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -11745,6 +11769,7 @@ One section per non-OK synthetic cell (160 total).  Sections are ordered by sour
 | lags | DRIFT | [{"name": "bond0", "members": ["eth4", "eth5"], "mode": "active", "balancing": "hash"}] | [{"name": "ae0", "members": ["eth4", "eth5"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'bond0'}": {"name": {"source": "bond0", "target": "ae0"}}} |
 | local_users | DRIFT | [{"name": "netops", "privilege_level": 15, "hashed_password": "<hidden 5bc6b511>", "role": "", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "vyos", "privilege_level": 15, ... | [{"name": "netops", "privilege_level": 15, "hashed_password": "<hidden 11e8c600>", "role": "super-user", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "vyos", "privilege_le... | {"local_users[0] {'name': 'netops'}": {"hashed_password": {"source": "<hidden 5bc6b511>", "target": "<hidden 11e8c600>"}, "role": {"source": "", "target": "super-user"}}, "local_users[1] {'name': '... |
 | vxlan_vnis | DRIFT | [{"vlan_id": 1912, "vlan_derived": true, "vni": 10100, "mcast_group": "", "flood_list": ["198.51.100.9"], "source_interface": "lo", "source_address": "10.255.0.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | DRIFT | [{"name": "BLUE", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "BLUE", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'BLUE'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
 ### vyos/kitchen_sink.conf → mikrotik_routeros  (WARN 18/21)
 

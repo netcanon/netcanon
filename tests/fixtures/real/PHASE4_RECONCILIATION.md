@@ -10,17 +10,17 @@ Intra-vendor self-pairs skipped (no Phase 3 YAML — by design, Phase 3 is cross
 
 | Variance class | Count | Severity |
 |---|---:|---|
-| ALIGNED | 8900 | ok |
+| ALIGNED | 8876 | ok |
 | CODEC_BUG | 2 | **high** |
-| EXPECTED_LOSSY | 4246 | ok |
-| EXPECTED_UNSUPPORTED | 2221 | ok |
-| METHODOLOGY_ISSUE_under | 1749 | low/medium |
+| EXPECTED_LOSSY | 4287 | ok |
+| EXPECTED_UNSUPPORTED | 2220 | ok |
+| METHODOLOGY_ISSUE_under | 1754 | low/medium |
 | METHODOLOGY_ISSUE_over | 13 | low |
-| STRUCTURAL_ONLY | 5884 | low |
-| TRIVIAL_EMPTY | 35652 | ok |
-| **Total field-cells classified** | **58667** | |
+| STRUCTURAL_ONLY | 5894 | low |
+| TRIVIAL_EMPTY | 35663 | ok |
+| **Total field-cells classified** | **58709** | |
 
-Severity roll-up: 2 high, 50 medium, 7596 low, 51019 ok.
+Severity roll-up: 2 high, 49 medium, 7612 low, 51046 ok.
 
 ## Per-cell matrix — CODEC_BUG counts
 
