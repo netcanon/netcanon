@@ -1,7 +1,7 @@
 {
-  "started_utc": "2026-12-19T18:28:44+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261219T181730Z.json",
-  "mesh_run_started_utc": "2026-12-19T18:17:00+00:00",
+  "started_utc": "2026-12-21T01:59:53+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261221T015948Z.json",
+  "mesh_run_started_utc": "2026-12-21T01:59:19+00:00",
   "cells_total": 1469,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
@@ -603,19 +603,19 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 8933,
+    "ALIGNED": 8935,
     "CODEC_BUG": 4,
     "EXPECTED_LOSSY": 4217,
     "EXPECTED_UNSUPPORTED": 2229,
-    "METHODOLOGY_ISSUE_under": 1753,
+    "METHODOLOGY_ISSUE_under": 1751,
     "METHODOLOGY_ISSUE_over": 18,
     "STRUCTURAL_ONLY": 5896,
     "TRIVIAL_EMPTY": 35617,
     "fields_total": 58667,
     "severity_high": 4,
     "severity_medium": 49,
-    "severity_low": 7618,
-    "severity_ok": 50996
+    "severity_low": 7616,
+    "severity_ok": 50998
   },
   "severity_matrix": {
     "arista_eos": {
@@ -801,6 +801,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -832,6 +833,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -863,6 +865,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               "... and 27 more"
@@ -904,6 +907,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -935,6 +939,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -966,6 +971,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               "... and 27 more"
@@ -1723,6 +1729,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -1754,6 +1761,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -1785,6 +1793,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               "... and 36 more"
@@ -1826,6 +1835,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -1857,6 +1867,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -1888,6 +1899,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               "... and 36 more"
@@ -3525,6 +3537,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -3575,6 +3588,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -3606,6 +3620,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               "... and 8 more"
@@ -3655,6 +3670,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -3705,6 +3721,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               {
@@ -3736,6 +3753,7 @@
                 "tunnel_destination": "",
                 "vrf": "",
                 "kind": "",
+                "hardware_switch_member": false,
                 "vrrp_groups": []
               },
               "... and 8 more"
