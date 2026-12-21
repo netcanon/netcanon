@@ -5199,6 +5199,8 @@ timestamp if your timezone matters for an audit.
   - Junos: a `class` set after `class super-user`.
   - RouterOS: a user of a shipped group the config takes a right from
     (`/user group set full policy=...,!write`).
+  - OPNsense: "Deny config write" (`user-config-readonly`), on the
+    account or on a group it is in.
 
   Two accounts renamed to one name keep the higher privilege level with
   the role beside it, where the first role stated was kept.

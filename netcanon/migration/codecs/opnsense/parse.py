@@ -371,6 +371,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 auth_port=auth_port,
                 acct_port=acct_port,
             ))
+        read_only = _users_of_read_only_groups(sys_el)
         for user_el in ticked(sys_el.findall("user")):
             if not _holds_something(user_el):
                 continue  # an empty element (a template's) states nothing
@@ -478,6 +479,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                     scope == "system"
                     or "page-all" in user_privs
                 )
+            # "Deny config write", on the account or on a group it is
+            # in, takes the changes back whatever else is granted: the
+            # way to a read-only administrator is "All pages" with it.
+            if _DENY_CONFIG_WRITE in user_privs or (
+                (user_el.findtext("uid") or "").strip() in read_only
+            ):
+                is_admin = False
             intent.local_users.append(CanonicalLocalUser(
                 name=name,
                 privilege_level=15 if is_admin else 1,
@@ -847,6 +855,29 @@ def _holds_something(element: ET.Element) -> bool:
     element.  An attribute alone is not counted: what an OPNsense model
     with no settings holds is the ``version`` of its schema."""
     return len(element) > 0 or bool((element.text or "").strip())
+
+
+#: The privilege that takes every change of the configuration back
+#: ("System: Deny config write"), whatever other privileges the account
+#: or its groups have -- root's too, users of OPNsense found
+#: (https://forum.opnsense.org/index.php?topic=22037.0,
+#: https://forum.opnsense.org/index.php?topic=10516.0).
+_DENY_CONFIG_WRITE = "user-config-readonly"
+
+
+def _users_of_read_only_groups(sys_el: ET.Element) -> frozenset[str]:
+    """The ``<uid>`` of each user a ``<group>`` with
+    :data:`_DENY_CONFIG_WRITE` lists as a ``<member>``: one element a
+    user, or one with the ids between commas."""
+    uids: set[str] = set()
+    for group_el in ticked(sys_el.findall("group")):
+        if any(
+            (priv.text or "").strip().lower() == _DENY_CONFIG_WRITE
+            for priv in ticked(group_el.findall("priv"))
+        ):
+            for member in ticked(group_el.findall("member")):
+                uids.update(uid.strip() for uid in (member.text or "").split(","))
+    return frozenset(uids - {""})
 
 
 def _set(element: ET.Element | None) -> bool:

@@ -239,7 +239,10 @@ XML element mapping:
   platform that defines it.  OPNsense writes
   `<groupname>admins</groupname>` at privilege 15 and `users` below
   it, chosen from the privilege level from any source, an OPNsense one
-  included: a custom group is not carried.
+  included: a custom group is not carried.  An account with the
+  privilege "System: Deny config write" (`user-config-readonly`), its
+  own or of a group it is in, is read at privilege 1 whatever else it
+  is granted: the privilege takes every change back.
 - **A VLAN's name is its device.**  An OPNsense `<vlan>` has no name
   of its own: the parser names a VLAN after its device (`<vlanif>`),
   and the renderer writes another vendor's VLAN name as the `<descr>`

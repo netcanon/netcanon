@@ -87,7 +87,20 @@ def _vyos_braces(*lines: str) -> str:
     )
 
 
+def _opnsense(user: str, system: str = "") -> str:
+    return (
+        "<opnsense><system><hostname>fw1</hostname>"
+        f"<user><name>{_NAME}</name><uid>2001</uid>{user}"
+        f"<password>{_BCRYPT}</password></user>{system}</system></opnsense>"
+    )
+
+
 _IOSXE = f"hostname r1\n!\nusername {_NAME} privilege 15 password 0 {_TYPED}\n"
+_GROUP = (
+    "<group><name>zqg</name><gid>2000</gid>{members}"
+    "<priv>page-all</priv><priv>user-config-readonly</priv></group>"
+)
+_DENY = "<priv>user-config-readonly</priv>"
 
 LIMITS: dict[str, Limit] = {
     # ``level`` of VyOS up to 1.2, and the operators of the rolling release.
@@ -225,6 +238,26 @@ LIMITS: dict[str, Limit] = {
         "/user group\nset full policy=local,ssh,read,test\n"
         f"/user\nadd group=full name={_NAME} password={_TYPED}\n",
         "read,test\n", "read,test,write,policy\n",
+    ),
+    # "Deny config write", on the account and on a group it is in.
+    "opnsense-deny-config-write": Limit(
+        "opnsense", _opnsense(f"<priv>page-all</priv>{_DENY}"), _DENY,
+    ),
+    "opnsense-deny-config-write-of-the-system-user": Limit(
+        "opnsense", _opnsense(f"<scope>system</scope>{_DENY}"), _DENY,
+    ),
+    "opnsense-deny-config-write-of-a-group": Limit(
+        "opnsense",
+        _opnsense(
+            "<priv>page-all</priv>",
+            _GROUP.format(members="<member>2000</member><member>2001</member>"),
+        ),
+        _DENY,
+    ),
+    "opnsense-deny-config-write-of-a-group-with-commas": Limit(
+        "opnsense",
+        _opnsense("<priv>page-all</priv>", _GROUP.format(members="<member>2000,2001</member>")),
+        _DENY,
     ),
 }
 
@@ -483,6 +516,15 @@ class TestWhatIsNoLimit:
              "aaa authorization commands all default group tacacs+\n"
              "aaa authorization policy local default-role zqr\n"
              "username zqa privilege 15 secret 0 Typed-pw1\n"),
+            # A group whose members are others.
+            ("opnsense", _opnsense(
+                "<priv>page-all</priv>", _GROUP.format(members="<member>20011</member>"),
+            )),
+            # A group that denies nothing.
+            ("opnsense", _opnsense(
+                "<priv>page-all</priv>",
+                _GROUP.format(members="<member>2001</member>").replace(_DENY, ""),
+            )),
         ],
     )
     def test_the_account_is_an_administrator(self, codec, config) -> None:
