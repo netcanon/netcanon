@@ -109,6 +109,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._roles import LEVEL_BETWEEN
 from ...limits import ticked
 from .._helpers import Uniques, address_key
 from ..base import CodecBase, ParseError, RenderError
@@ -188,6 +189,7 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/local-users/user/name",
             "/local-users/user/role",
             "/local-users/user/privilege-level",
+            LEVEL_BETWEEN,
             "/local-users/user/hashed-password",
         ),
     ),

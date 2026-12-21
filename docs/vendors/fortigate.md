@@ -348,7 +348,9 @@ parse.
   at privilege 15 is given `super_admin`, and one below it is a review
   comment, since FortiOS documents no built-in profile below
   super_admin (prof_admin can change the configuration); the source's
-  role is not carried.
+  role is not carried.  An account at a level from 2 to 14 is such a
+  comment, and `/local-users/user/privilege-level/from-2-to-14` is
+  `unsupported`.
   An administrator with `set guest-auth enable` may make guest accounts
   and nothing else, whatever its profile.  No target is told that, a
   FortiGate included, so it is left out, with a row that counts them.

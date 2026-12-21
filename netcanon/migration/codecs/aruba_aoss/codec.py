@@ -37,6 +37,7 @@ from ....models.migration import (
     UnsupportedPath,
 )
 from ..._bonds import active_backup_warnings
+from ..._roles import level_between_not_kept
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -300,6 +301,9 @@ class ArubaAOSSCodec(CodecBase):
             # /interfaces/interface/vrrp-groups/group: written only in some cases, see _DROPPED.
         ],
         lossy=[
+            level_between_not_kept(
+                "as the operator account"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

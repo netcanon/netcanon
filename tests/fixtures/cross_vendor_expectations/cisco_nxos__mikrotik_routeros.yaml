@@ -485,8 +485,7 @@ per_field_expectation:
       A local user's role is a name of the platform that defines it, and NX-OS
       and RouterOS are different platforms, so the role an NX-OS `username`
       line names is not carried.  RouterOS is given `group=full` at privilege
-      15, `group=write` from 10 to 14 and `group=read` below 10, chosen from
-      the privilege level.
+      15 and `group=read` below it, chosen from the privilege level.
     references: [nxos-routeros-surface]
 
   "local_users[].hashed_password":

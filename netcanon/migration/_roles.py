@@ -68,6 +68,27 @@ one: a platform that is not in the table has no full-rights role.
 What limits an account and is no role is the parser's to read, since
 nothing else sees it (VyOS ``level operator``, the ``autocommand`` of
 an IOS-XE ``username``, OPNsense's "Deny config write").
+
+A level between
+---------------
+A level from 2 to 14 gives an account no right to change anything.  On
+IOS-XE it holds what level 1 does until the config moves a command to it
+(``privilege exec level 5 ...``, a section the job lists as not
+translated), Dell calls 2 to 14 of OS10 not configured, and on EOS the
+role decides what a user may run.  Up to 0.8.1 the RouterOS output put
+such an account from level 10 in the group ``write``, which changes the
+configuration, and the Junos output one from level 5 in the class
+``operator``, which clears, restarts and traces.  So a target writes an
+account below an administrator in its role that only looks.
+
+One platform's level between IS a role: the RouterOS parser reads a user
+of the shipped group ``write`` at 10 (:func:`may_operate`).  RouterOS
+writes the group back, and Junos writes such a user as ``operator``,
+whose rights (clear, network, reset, trace, view) the group holds too.
+
+The walker yields :data:`LEVEL_BETWEEN` for an account at such a level,
+beside the path of the level itself: a target that keeps 15 and 1 and
+nothing between them says so for that account and for no other.
 """
 
 from __future__ import annotations
@@ -75,15 +96,20 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from ..models.migration import LossyPath, UnsupportedPath
 from ._comments import comment
 from ._user_secrets import holds_no_secret, is_migratable
 
 __all__ = [
     "BELOW_ADMIN_WHY",
     "FULL_RIGHTS_ROLES",
+    "LEVEL_BETWEEN",
+    "LEVEL_BETWEEN_LEFT_OUT",
     "below_admin",
     "below_admin_warnings",
     "format_below_admin_comment",
+    "level_between_not_kept",
+    "may_operate",
     "own_role",
     "same_platform",
     "with_admins_only_where_the_role_is_one",
@@ -91,6 +117,38 @@ __all__ = [
 
 #: The privilege level of an administrator, on every parser's scale.
 ADMIN = 15
+
+#: Walked beside ``/local-users/user/privilege-level`` for an account
+#: above level 1 and below an administrator.
+LEVEL_BETWEEN = "/local-users/user/privilege-level/from-2-to-14"
+
+#: The declaration of a target that has no role below an administrator.
+LEVEL_BETWEEN_LEFT_OUT = UnsupportedPath(
+    path=LEVEL_BETWEEN,
+    reason=(
+        "Not written: this target has no built-in role below an "
+        "administrator, so an account at a level from 2 to 14 is a review "
+        "comment, never an administrator."
+    ),
+)
+
+
+def level_between_not_kept(written: str) -> LossyPath:
+    """The declaration of a target that writes *written* for an account
+    at a level from 2 to 14 (:data:`LEVEL_BETWEEN`).
+
+    Args:
+        written: What the target writes, as a clause, with what it keeps.
+    """
+    return LossyPath(
+        path=LEVEL_BETWEEN,
+        reason=(
+            f"An account at a level from 2 to 14 is written {written}.  What "
+            "the source lets such a level do (`privilege exec level 5 ...`, a "
+            "role's rules) is not translated."
+        ),
+        severity="warn",
+    )
 
 #: For each target that has no built-in role below an administrator, why
 #: (a clause of the review line and of the warning).
@@ -221,6 +279,25 @@ def own_role(user, source_vendor: str, target_codec: str) -> str:
     if same_platform(source_vendor, target_codec):
         return user.role
     return ""
+
+
+def may_operate(user, source_vendor: str) -> bool:
+    """True where *user*'s level, above a look-only account's and below
+    an administrator's, is a role that may do more than look: a RouterOS
+    user of the shipped group ``write``, which its parser reads at 10.
+
+    Any other platform's level between is a number that gives no right
+    of its own ("A level between", above), and so is one of a tree with
+    no ``source_vendor``.
+
+    Args:
+        user: A local user of the tree.
+        source_vendor: The tree's ``source_vendor``.
+    """
+    return (
+        source_vendor == "mikrotik_routeros"
+        and 1 < user.privilege_level < ADMIN
+    )
 
 
 def below_admin(user, source_vendor: str, target_codec: str) -> bool:

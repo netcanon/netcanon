@@ -54,6 +54,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._roles import level_between_not_kept
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -219,6 +220,11 @@ class DellOS10Codec(CodecBase):
         # `tests/unit/migration/test_dell_os10.py::TestDeclaredLossesAreReal`,
         # rather than merely asserted here.
         lossy=[
+            level_between_not_kept(
+                "`role netoperator priv-lvl 1`, the highest level OS10 "
+                "takes for that role (one of an OS10 config is written as "
+                "it stands)"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

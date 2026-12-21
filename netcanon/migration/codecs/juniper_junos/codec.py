@@ -63,6 +63,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._roles import level_between_not_kept
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -248,15 +249,20 @@ class JunosCodec(CodecBase):
             "/interfaces/interface/ipv6/address/virtual-gateway-mac",
         ],
         lossy=[
+            level_between_not_kept(
+                "with `class read-only` (with `class operator` for a user "
+                "of the RouterOS group `write`)"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(
                     "A local user's role is a name of the platform that defines"
                     " it.  A login class is written as it stands only from a "
                     "config of Junos.  From another platform the account is "
-                    "given `super-user` at privilege 15, `operator` from 5 to "
-                    "14 and `read-only` below 5, chosen from the privilege "
-                    "level; the source's role is not carried."
+                    "given `super-user` at privilege 15 and `read-only` below "
+                    "it (`operator` for a user of the RouterOS group `write`), "
+                    "chosen from the privilege level; the source's role is not "
+                    "carried."
                 ),
                 severity="warn",
             ),

@@ -435,6 +435,13 @@ def users(at):
                                                      hashed_password=digest)])
 
 
+@_probe("/local-users/user/privilege-level/from-2-to-14")
+def users_at_a_level_between(at):
+    digest = next((h for h in _HASHES if is_migratable(h, at.target)), _HASHES[0])
+    return _tree(at, local_users=[CanonicalLocalUser(name="zzbetween", privilege_level=5,
+                                                     hashed_password=digest)])
+
+
 @_probe("/radius-servers/server/host", "/radius-servers/server/key")
 def radius(at):
     return _tree(at, radius_servers=[CanonicalRADIUSServer(host="10.0.0.1", key="zzradkey1")])

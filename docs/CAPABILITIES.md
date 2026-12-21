@@ -360,7 +360,7 @@ masquerading as drift.
 | `/interfaces/interface/config/mtu` | Lossy (the interface is written; its MTU is not) |
 | `/interfaces/interface/config/ip-mtu` | Unsupported (no IP MTU is carried between OpenConfig and the tree) |
 | `/interfaces/interface/{config/vrf,dhcp-client,dhcp-client-v6,lag-member-of}` | Unsupported (the interface is written without them, as without its switchport fields) |
-| `/local-users/user/{name,role,privilege-level,hashed-password}` | Unsupported (no `<system><aaa>` is written) |
+| `/local-users/user/{name,role,privilege-level,privilege-level/from-2-to-14,hashed-password}` | Unsupported (no `<system><aaa>` is written) |
 | `/lags/lag/{name,mode,members}` | Unsupported |
 | `/dhcp-servers/pool/{range,interface,gateway,dns-servers,domain-name,lease-time}` | Unsupported |
 | `/system/{hostname,dns-server,ntp-server}` | Unsupported |
@@ -472,6 +472,7 @@ text").
 | `/snmp/v3-user/auth-passphrase` | Lossy | `snmpv3 user "<n>" auth <proto> "<value>"` takes the operator's passphrase and AOS-S derives the localised USM key from it, so a value that is already another agent's key cannot be re-derived: the render refuses it (review comment, no `snmpv3 user` line, and the `snmpv3 group` binding drops with it) rather than deriving a key from a key.  A source passphrase is portable and is emitted unchanged. |
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from AOS-S itself; re-key the v3 user on the target. |
 | `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | VXLAN not modelled — AOS-S is a campus L2/L3 codec. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written as the operator account.  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  AOS-S has two accounts, `manager` and `operator`, and chooses between them by the privilege level (15 is `manager`) from any source; a role the source names is not carried. |
 
 #### `juniper_junos` (bidirectional)
@@ -535,7 +536,8 @@ second next hop of the same preference.
 | `/interfaces/interface/dot1q-native` | Supported | A routed device's `native-vlan-id N` names the unit of `vlan-id N` that takes its untagged frames; it is read onto that unit and written back with `flexible-vlan-tagging`, and reaches IOS-XE as `encapsulation dot1Q N native`.  A `native-vlan-id` that names no unit of one tag is not translated, with a row.  Every other target reports `/interfaces/interface/dot1q-native` unsupported, and the job is `partial`. |
 | `/routing/bgp` | Unsupported | BGP / IS-IS / OSPF / MPLS stanzas parse-and-ignore in v1; Junos routing-options grammar warrants a dedicated follow-up. |
 | `/firewall/filter` | Unsupported | Junos firewall filters (family / term / from / then) are Tier 3 — distinct from ACL models in other codecs. |
-| `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  A login class is written as it stands only from a config of Junos.  From another platform the account is given `super-user` at privilege 15, `operator` from 5 to 14 and `read-only` below 5, chosen from the privilege level; the source's role is not carried. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written with `class read-only` (with `class operator` for a user of the RouterOS group `write`).  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
+| `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  A login class is written as it stands only from a config of Junos.  From another platform the account is given `super-user` at privilege 15 and `read-only` below it (`operator` for a user of the RouterOS group `write`), chosen from the privilege level; the source's role is not carried. |
 
 #### `fortigate_cli` (bidirectional) — L2/L3 layer only (firewall policy is Tier 3, never translated)
 
@@ -605,6 +607,7 @@ warning of the job (see [`vendors/fortigate.md`](vendors/fortigate.md)
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — a foreign privacy key is refused with the user; a portable passphrase is emitted without the prefix. |
 | `/nat/rule` | Unsupported | FortiGate NAT lives inside firewall policy and address / VIP objects — not auto-translatable. |
 | `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | VXLAN not modelled — FortiGate is a firewall codec. |
+| `/local-users/user/privilege-level/from-2-to-14` | Unsupported | Not written: this target has no built-in role below an administrator, so an account at a level from 2 to 14 is a review comment, never an administrator. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  An admin profile is written as it stands only from a config of a FortiGate.  From another platform an account at privilege 15 is given `super_admin`, and one below it is a review comment, since FortiOS documents no built-in profile below super_admin (prof_admin can change the configuration); the source's role is not carried. |
 
 #### `mikrotik_routeros` (bidirectional)
@@ -675,7 +678,8 @@ made (`routes`, § H).
 | `/snmp/v3-user/priv-passphrase` | Lossy | Same as the auth key — refused with the user unless it is a portable passphrase or came from RouterOS itself. |
 | `/nat/rule` | Unsupported | NAT rules are Tier 3 — informational only. |
 | `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | RouterOS VXLAN exists but is rare in canonical scope and not modelled in v1. |
-| `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  RouterOS writes `group=full` at privilege 15, `group=write` from 10 to 14 and `group=read` below 10, chosen from the privilege level from any source, a RouterOS one included: a custom group is read as privilege 1 and written `read`. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written with `group=read` (a user of the RouterOS group `write` is read at level 10, and keeps the group).  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
+| `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  RouterOS writes `group=full` at privilege 15 and `group=read` below it, chosen from the privilege level.  Only a user a RouterOS config has in `group=write` is written there.  A custom group, or a shipped one the config takes a right from, is read as privilege 1 and written `read`, from a RouterOS config too. |
 
 #### `opnsense` (bidirectional) — L2/L3 layer only (firewall policy is Tier 3, never translated)
 
@@ -714,6 +718,7 @@ comment and a warning of the job (see
 | `/nat/outbound` | Unsupported | `<nat>` is Tier 3. |
 | `/snmp/v3-user` (and every field of one) | Unsupported | OPNsense's SNMPv3 lives in raw `snmpd.conf` — Tier 3.  No user is written, so neither is its passphrase or its engine ID. |
 | `/vxlan-vnis/{vni,source-interface,udp-port}` | Unsupported | VXLAN not modelled — OPNsense is a firewall codec. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written in the group `users`.  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  OPNsense writes `<groupname>admins</groupname>` at privilege 15 and `users` below it, chosen from the privilege level from any source, an OPNsense one included: a custom group is not carried. |
 
 #### `cisco_nxos` (Cisco NX-OS, bidirectional, certified)
@@ -740,6 +745,7 @@ text").  The lossy / unsupported exceptions:
 | `/system/raw-sections/vdc` | Lossy | `vdc <name> id N / limit-resource …` (N7K virtualisation) has no canonical primitive; the source block is discarded and a default single-VDC `vdc <hostname> id 1` wrapper is synthesised on render. |
 | `/system/raw-sections/features` | Lossy | `feature <name>` lines are derived on render from the canonical-tree shape (any SVI → `feature interface-vlan`, etc).  Source features not motivated by a canonical surface (`feature scp-server`, `feature telnet`) are dropped; re-authorise on the target. |
 | `/local-users/user/privilege-level` | Lossy | NX-OS uses a named `role` (network-admin / network-operator / custom), not a numeric privilege.  network-admin / vdc-admin → 15, everything else → 1.  The named role round-trips losslessly same-vendor. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written with `role network-operator`.  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of NX-OS.  From another platform the account is given `role network-admin` at privilege 15 and `role network-operator` below it, chosen from the privilege level; the source's role is not carried. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | The trailing `localizedkey` keyword is a CLAIM that the digest is already localised against this agent's engine ID, so it is both read and re-emitted per line: a key from another agent is refused (review comment, no `snmp-server user` line), a genuine passphrase renders WITHOUT the keyword and the Nexus localises it on commit, and a localised digest keeps its keyword.  NX-OS 10.x `localizedV2key` is normalised to the older `localizedkey` form on render.  Re-key SNMPv3 users on the target across OS-version boundaries. |
 | `/snmp/v3-user/engine-id` | Lossy | engineID emitted colon-decimal (`128:0:0:9:…`); cross-vendor sources typically use hex.  Preserved verbatim same-vendor; cross-vendor render may need re-keying. |
@@ -805,6 +811,7 @@ banner is text").  The lossy / unsupported exceptions:
 | `/access-list/{extended,ipv6}` | Unsupported | `ipv4 access-list NAME / N permit …` is Tier-3 — auto-translating ACL semantics risks subtly-permissive rules (parity with IOS-XE). |
 | `/firewall` | Unsupported | IOS-XR firewall features are Tier-3 stateful surfaces (parity with IOS-XE). |
 | `/nat` | Unsupported | IOS-XR NAT (`nat64` / `cgnat`) is Tier-3. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written with `group operator`.  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of IOS XR.  From another platform the account is given `group root-lr` at privilege 15 and `group operator` below it, chosen from the privilege level; the source's role is not carried. |
 
 #### `aruba_aoscx` (Aruba AOS-CX, bidirectional, certified)
@@ -833,6 +840,7 @@ undetected (see [`vendors/aruba_aoscx.md`](vendors/aruba_aoscx.md) §
 | `/interfaces/interface/config/type` | Lossy | No IANA ifType is declared; inferred from the name shape (`1/1/1` → ethernetCsmacd, `vlan N` → l3ipvlan, `lag N` → ieee8023adLag, `loopback N` → softwareLoopback, `mgmt` → ethernetCsmacd, `vxlan N` → tunnel).  Best-effort. |
 | `/system/raw-sections/version-banner` | Lossy | The `!Version ArubaOS-CX <release>` banner + service footer lines (`ssh server`, `https-server`, `clock`, `spanning-tree`, `system interface-group`) are discarded on parse and a synthesised banner is emitted on render; re-apply management-plane services on the target. |
 | `/local-users/user/privilege-level` | Lossy | Named `group` (administrators / operators / auditors / custom), not numeric: administrators → 15, everything else → 1.  The `password ciphertext` blob is AES-encrypted with the device key (portable same-device only); cross-vendor migration requires re-keying. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written with `group operators`.  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of AOS-CX.  From another platform the account is given `group administrators` at privilege 15 and `group operators` below it, chosen from the privilege level; the source's role is not carried. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | Two distinct losses.  (1) AOS-CX renders SHA-1 auth / AES-128 priv only, so a stronger source algorithm is DOWNGRADED — a crypto change, not a re-key.  (2) `auth-pass ciphertext <blob>` claims the value is encrypted under this device's key, true only of a key this switch produced, so a key belonging to another agent is refused (review comment, no `snmpv3 user` line).  A source passphrase is portable and renders through `auth-pass plaintext`, which the switch encrypts itself; the parser already accepts both keywords, so the recovered form round-trips. |
 | `/vxlan-vnis/source-interface` | Lossy | AOS-CX states the VTEP source as an IPv4 *address* (`interface vxlan 1 / source ip <X>`), not an interface name (NX-OS / Arista `source-interface loopbackN`).  Stored verbatim in the opaque `source_interface` field; a cross-vendor source carrying an interface *name* has no `source ip` form so the line is omitted on render (VLAN↔VNI bindings still emit).  Set the loopback→IP mapping on the target manually. |
@@ -867,6 +875,7 @@ curly-brace form.  The lossy / unsupported exceptions:
 | `/interfaces/interface/config/type` | Lossy | No IANA ifType; inferred from the name shape (`ethN` → ethernetCsmacd, `lo`/`dumN` → softwareLoopback, `bondN` → ieee8023adLag).  Best-effort. |
 | `/system/raw-sections/version-banner` | Lossy | The `// vyos-config-version` trailer + not-yet-modelled `service` / `system` management blocks (SSH / syslog / DNS) are discarded on parse and a synthesised trailer is emitted on render; re-apply those services on the target. |
 | `/local-users/user/privilege-level` | Lossy | `system login user` accounts have no numeric privilege: one is read as privilege 15 with no role, and as privilege 1 where the config says it is an operator (`level operator`, `operator group <g>`).  The `encrypted-password` hash round-trips verbatim same-vendor; cross-vendor migration requires re-keying. |
+| `/local-users/user/privilege-level/from-2-to-14` | Unsupported | Not written: this target has no built-in role below an administrator, so an account at a level from 2 to 14 is a review comment, never an administrator. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  VyOS states no role: every login user on VyOS 1.3 to 1.5 has full configuration access and sudo.  An account at privilege 15 is written without its role, and one below it is a review comment rather than an administrator. |
 | `/lags/lag/mode` | Lossy | Bonding `mode 802.3ad`, and a bond with no `mode` (the default), → LACP `active`; `round-robin` / `xor-hash` / `broadcast` → a static aggregate, written `mode xor-hash`; `active-backup` / `transmit-load-balance` / `adaptive-load-balance` → `active-backup`, a bond whose peer needs no aggregate, written `mode active-backup`.  A passive bundle is written with no `mode`.  The balancing algorithm is dropped — re-select it on the target. |
 | `/snmp/v3-user/auth-passphrase` | Lossy | v3 USM auth/privacy keys carry one of two leaves under both `auth` and `privacy`: `encrypted-password` (localised against VyOS's own engine ID) or `plaintext-password` (VyOS hashes it on commit).  Both are parsed — `plaintext-password` was previously dropped on the floor, building the user with an empty key — and each is re-emitted through the leaf matching its recorded kind, so a passphrase is never relabelled as this agent's own localised key.  Round-trips verbatim same-vendor; cross-vendor migration requires re-keying (vendor-specific salts), and a foreign key is never accepted INTO VyOS. |
@@ -954,6 +963,7 @@ text").  The lossy / unsupported exceptions:
 | `/firewall` | Unsupported | Tier-3. |
 | `/nat` | Unsupported | OS10 does not host typical edge NAT. |
 | `/qos` | Unsupported | QoS / DCB is Tier-3 — too platform-specific to auto-translate. |
+| `/local-users/user/privilege-level/from-2-to-14` | Lossy | An account at a level from 2 to 14 is written `role netoperator priv-lvl 1`, the highest level OS10 takes for that role (one of an OS10 config is written as it stands).  What the source lets such a level do (`privilege exec level 5 ...`, a role's rules) is not translated. |
 | `/local-users/user/role` | Lossy | A local user's role is a name of the platform that defines it.  It is written as it stands only from a config of OS10.  From another platform the account is given `role sysadmin` at privilege 15 and `role netoperator` below it, chosen from the privilege level; the source's role is not carried. |
 
 
@@ -1436,9 +1446,18 @@ in rendered output find every such site.
      administrator: EOS and NX-OS `network-admin` or
      `network-operator`, OS10 `sysadmin` or `netoperator`, AOS-CX
      `administrators` or `operators`, IOS XR `root-lr` or
-     `operator`, Junos `super-user`, `operator` (5 to 14) or
-     `read-only`.  AOS-S, IOS-XE, RouterOS and OPNsense choose from
-     the privilege level whatever the source, their own included.
+     `operator`, Junos `super-user` or `read-only`.  AOS-S, IOS-XE,
+     RouterOS and OPNsense choose from the privilege level whatever
+     the source, their own included.  A level from 2 to 14 is below
+     an administrator like level 1: it gives an account no right to
+     change anything by itself, and what a config moves to it
+     (IOS-XE `privilege exec level 5 ...`) is a section the job
+     lists as not translated.  EOS and IOS-XE are written the
+     number; every other target declares it at
+     `/local-users/user/privilege-level/from-2-to-14`.  The one such
+     level that is a role is RouterOS's: a user of the group `write`
+     is read at 10, stays in `write` on RouterOS, and is given
+     `operator` on Junos.
      VyOS has no role below an administrator (every login user has
      full configuration access and sudo), and FortiOS documents no
      built-in admin profile below `super_admin`, so there an

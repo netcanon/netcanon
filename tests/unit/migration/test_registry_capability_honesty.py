@@ -239,7 +239,10 @@ def _maximal_intent() -> CanonicalIntent:
             name="Port-Channel1", members=["Ethernet1"], mode="active")],
         local_users=[CanonicalLocalUser(
             name="admin", privilege_level=15, hashed_password="$9$h",
-            role="admin")],
+            role="admin"),
+            # An account at a level between
+            # (/local-users/user/privilege-level/from-2-to-14).
+            CanonicalLocalUser(name="r", privilege_level=5)],
         radius_servers=[CanonicalRADIUSServer(host="10.0.0.1", key="$9$r")],
         vxlan_vnis=[CanonicalVxlan(
             vlan_id=10, vni=10010, mcast_group="239.1.1.1",

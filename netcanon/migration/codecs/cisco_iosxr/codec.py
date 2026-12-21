@@ -62,6 +62,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._roles import level_between_not_kept
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -288,6 +289,9 @@ class CiscoIOSXRCodec(CodecBase):
             "/local-users/user/hashed-password",
         ],
         lossy=[
+            level_between_not_kept(
+                "with `group operator`"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

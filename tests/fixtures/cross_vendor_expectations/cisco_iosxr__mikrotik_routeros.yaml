@@ -481,11 +481,10 @@ per_field_expectation:
   "local_users[].role":
     disposition: lossy
     reason: >
-      A local user's role is a name of the platform that defines it, and IOS
-      XR and RouterOS are different platforms, so the group an IOS XR
-      `username` block names is not carried.  RouterOS is given `group=full`
-      at privilege 15, `group=write` from 10 to 14 and `group=read` below 10,
-      chosen from the privilege level.
+      A local user's role is a name of the platform that defines it, and IOS XR
+      and RouterOS are different platforms, so the group an IOS XR `username`
+      block names is not carried.  RouterOS is given `group=full` at privilege
+      15 and `group=read` below it, chosen from the privilege level.
     references: [iosxr-routeros-surface]
 
   "local_users[].hashed_password":

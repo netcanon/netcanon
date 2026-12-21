@@ -255,7 +255,12 @@ Canonical mapping:
 - **`/local-users/user/role`** — a local user's role is a name of the
   platform that defines it.  IOS-XE writes a local account's privilege
   level and no role, from any source; a role the source names is not
-  carried.
+  carried.  A level from 2 to 14 crosses as a level only onto IOS-XE
+  and EOS.  By default it gives an account what level 1 does, so every
+  other target writes the account with its role below an administrator,
+  and the lines that give the level its commands (`privilege exec level
+  5 ...`) are listed as not translated: give the account what it needs
+  on the target.
 - **An account held to less than its privilege level says** (CLI) —
   IOS-XE prints an account's options on `username` lines of their own.
   One with `autocommand` (it runs one command and is logged out),

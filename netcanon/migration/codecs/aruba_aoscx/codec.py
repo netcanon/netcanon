@@ -62,6 +62,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._roles import level_between_not_kept
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -273,6 +274,9 @@ class ArubaAOSCXCodec(CodecBase):
             "/vxlan-vnis/vni",
         ],
         lossy=[
+            level_between_not_kept(
+                "with `group operators`"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

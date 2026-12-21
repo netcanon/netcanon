@@ -51,6 +51,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._roles import level_between_not_kept
 from ...canonical.intent import CanonicalIntent
 from ..base import CodecBase
 from ..registry import register
@@ -291,6 +292,9 @@ class OPNsenseCodec(CodecBase):
             # intentionally NOT listed supported.
         ],
         lossy=[
+            level_between_not_kept(
+                "in the group `users`"
+            ),
             LossyPath(
                 path="/local-users/user/role",
                 reason=(

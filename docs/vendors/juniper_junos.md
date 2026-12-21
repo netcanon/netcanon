@@ -223,10 +223,17 @@ Canonical mapping:
 - **`/local-users/user/role`** — a local user's role is a name of the
   platform that defines it.  A login class is written as it stands
   only from a config of Junos.  From another platform the account is
-  given `super-user` at privilege 15, `operator` from 5 to 14 and
-  `read-only` below 5, chosen from the privilege level; the source's
-  role is not carried.  A user is in the last class the config sets,
-  and only `super-user` is read as privilege 15.
+  given `super-user` at privilege 15 and `read-only` below it, chosen
+  from the privilege level; the source's role is not carried.  A user
+  is in the last class the config sets, and only `super-user` is read
+  as privilege 15.
+- **`/local-users/user/privilege-level/from-2-to-14`** — an account at
+  a level between is written `class read-only`.  Another platform's
+  level 5 or 10 gives an account no right of its own, and `operator`
+  may clear, restart and trace.  ⚠️ Up to 0.8.1 such an account was
+  written `class operator` from level 5: look at the accounts of a
+  config translated onto Junos before.  `class operator` is given to a
+  user of the RouterOS group `write` alone, which holds those rights.
 - **`/routing-instances/instance/instance-type`** — onto IOS-XE a
   routing instance is written as a `vrf definition` whatever its
   type (`virtual-router`, `mac-vrf`), and the type is not carried.

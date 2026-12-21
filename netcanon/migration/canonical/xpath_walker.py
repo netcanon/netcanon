@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from .._roles import ADMIN, LEVEL_BETWEEN
 from .intent import CanonicalDHCPPool, CanonicalIntent
 from .transforms import ports_with_sub_interfaces
 
@@ -358,6 +359,8 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         if user.hashed_password:
             yield "/local-users/user/hashed-password"
         yield "/local-users/user/privilege-level"
+        if 1 < user.privilege_level < ADMIN:
+            yield LEVEL_BETWEEN
     for _ in intent.radius_servers:
         yield "/radius-servers/server/host"
         yield "/radius-servers/server/key"

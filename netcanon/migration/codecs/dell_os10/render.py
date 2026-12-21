@@ -360,7 +360,10 @@ def _render_local_user(user, source_vendor: str = "") -> str:
     ``role`` is written as it stands only from a tree read by the OS10
     parser, and otherwise derived from the privilege level (sysadmin
     >= 15, else netoperator): another platform's role is a role OS10
-    does not have (:mod:`netcanon.migration._roles`).
+    does not have (:mod:`netcanon.migration._roles`).  An account given
+    ``netoperator`` here is written at level 1 at most: Dell's User Guide
+    has the switch take no higher one for that role, and a level from 2
+    to 14 holds no command of its own on OS10.
 
     The secret goes through the shared :func:`is_migratable` gate first.
     A hash OS10 cannot consume DROPS the account and leaves a review
@@ -371,9 +374,12 @@ def _render_local_user(user, source_vendor: str = "") -> str:
     vendor-tagged secret such as ``junos:$6$…`` writes the bare crypt
     string OS10 actually accepts rather than the tag.
     """
-    role = own_role(user, source_vendor, "dell_os10") or (
-        "sysadmin" if user.privilege_level >= 15 else "netoperator"
-    )
+    role = own_role(user, source_vendor, "dell_os10")
+    level = user.privilege_level
+    if not role and level >= 15:
+        role = "sysadmin"
+    elif not role:
+        role, level = "netoperator", min(level, 1)
     # Name, password and role are one word each (OS10 documents them as
     # alphanumeric); the account is left out whole rather than altered.
     # Policy: :mod:`netcanon.migration._one_value`.
@@ -399,7 +405,7 @@ def _render_local_user(user, source_vendor: str = "") -> str:
         )
     return (
         f"username {user.name} password {payload} role {role} "
-        f"priv-lvl {user.privilege_level}"
+        f"priv-lvl {level}"
     )
 
 

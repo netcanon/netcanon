@@ -60,6 +60,7 @@ from ....models.migration import (
     LossyPath,
     UnsupportedPath,
 )
+from ..._roles import LEVEL_BETWEEN_LEFT_OUT
 from ...canonical.intent import CanonicalIntent
 from .._input_shape import detect_input_shape
 from ..base import CodecBase
@@ -511,6 +512,7 @@ class VyOSCodec(CodecBase):
             ),
         ],
         unsupported=[
+            LEVEL_BETWEEN_LEFT_OUT,
             UnsupportedPath(
                 path="/interfaces/interface/dot1q-native",
                 reason=(

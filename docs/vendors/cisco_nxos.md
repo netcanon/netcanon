@@ -190,6 +190,8 @@ identical IPv6-anycast deferral).
   config of NX-OS.  From another platform the account is given `role
   network-admin` at privilege 15 and `role network-operator` below it,
   chosen from the privilege level; the source's role is not carried.
+  An account at a level from 2 to 14 is a `network-operator` too,
+  declared at `/local-users/user/privilege-level/from-2-to-14`.
 - **SNMPv3 `auth-passphrase` / `engine-id`** — the 10.x
   `localizedV2key` digest normalises to the older `localizedkey`
   form, and engineIDs are colon-decimal; cross-vendor / cross-version

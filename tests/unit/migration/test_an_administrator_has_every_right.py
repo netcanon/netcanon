@@ -140,6 +140,11 @@ LIMITS: dict[str, Limit] = {
         f"hostname s1\n!\nusername {_NAME} password {_SHA512} role secadmin priv-lvl 15\n",
         "secadmin", "sysadmin",
     ),
+    "os10-netadmin": Limit(
+        "dell_os10",
+        f"hostname s1\n!\nusername {_NAME} password {_SHA512} role netadmin\n",
+        "netadmin", "sysadmin",
+    ),
     "os10-netadmin-15": Limit(
         "dell_os10",
         f"hostname s1\n!\nusername {_NAME} password {_SHA512} role netadmin priv-lvl 15\n",
@@ -323,6 +328,7 @@ LEFT_OUT_BY_THE_PARSER = {
 A_ROLE_BESIDE_THE_LEVEL = {
     "os10-secadmin": "secadmin",
     "os10-secadmin-15": "secadmin",
+    "os10-netadmin": "netadmin",
     "os10-netadmin-15": "netadmin",
     "os10-netoperator-15": "netoperator",
     "eos-network-operator": "network-operator",
