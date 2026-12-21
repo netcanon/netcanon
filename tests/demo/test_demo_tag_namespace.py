@@ -54,7 +54,8 @@ MALFORMED_DEMO_TAGS = [
 EVERY_TAG = {"approve", "gate"}
 PRODUCT_JOBS = {
     "build-dist", "pypi", "product-image", "image-dockerhub", "dockerhub-overview",
-    "product-assets", "release-product", "site-check", "scan-image",
+    "product-assets", "release-product", "site-check", "printed-commands",
+    "scan-image",
 }
 DEMO_JOBS = {"demo-images", "demo-bundle", "release-demo", "scan-demo-images"}
 
