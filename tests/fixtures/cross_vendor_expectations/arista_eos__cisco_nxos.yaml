@@ -56,7 +56,7 @@ per_field_expectation:
 
   hostname:
     disposition: good
-    note: "`hostname <name>` on both platforms; preserved on 6 of 6 cells."
+    note: "`hostname <name>` on both platforms; preserved on 8 of 8 cells."
     references: [eos-nxos-surface]
 
   domain:
@@ -68,12 +68,12 @@ per_field_expectation:
 
   dns_servers:
     disposition: good
-    note: "`ip name-server <ip>` on both; preserved on all 4 populated cells."
+    note: "`ip name-server <ip>` on both; preserved on 2 of 8 cells, and empty on both sides on the other 6."
     references: [eos-nxos-surface]
 
   ntp_servers:
     disposition: good
-    note: "`ntp server <ip>` on both; preserved on all 4 populated cells."
+    note: "`ntp server <ip>` on both; preserved on 2 of 8 cells, and empty on both sides on the other 6."
     references: [eos-nxos-surface]
 
   timezone:
@@ -127,7 +127,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 6 cells, but confined to ONE interface each time:
+      Drifts on all 8 cells, but confined to ONE interface each time:
       `Management1` goes `ianaift:ethernetCsmacd` -> `ianaift:other`.  NX-OS
       infers the IANA ifType from the name prefix (`Ethernet`, `loopback`,
       `Vlan`, `port-channel`, `nve`, `mgmt`) and Arista's `Management1`
@@ -417,7 +417,7 @@ per_field_expectation:
   "vxlan_vnis[].vni":
     disposition: good
     note: >
-      Preserved on all 4 populated cells.  NX-OS declares `/vxlan-vnis/vni`
+      Preserved on all 5 populated cells.  NX-OS declares `/vxlan-vnis/vni`
       lossy for a per-VNI flag below canonical granularity (`suppress-arp`;
       a VNI with no group and no peer list is written `ingress-replication
       protocol bgp`), but the VNI value itself does not drift on this
@@ -437,7 +437,7 @@ per_field_expectation:
   "vxlan_vnis[].udp_port":
     disposition: good
     note: >
-      Preserved on all 4 populated cells.  NX-OS declares
+      Preserved on all 5 populated cells.  NX-OS declares
       `/vxlan-vnis/udp-port` lossy -- the NVE render emits no `vxlan udp-port`
       override, so a non-default port (the legacy 8472) would drop -- but
       every fixture on this pair uses the IANA default 4789 and keeps it, so
@@ -463,7 +463,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on this pair (0 of 6 cells), and structurally so: BOTH
+      Not populated on this pair (0 of 8 cells), and structurally so: BOTH
       codecs model EVPN Type-5 IP-prefix advertisement as a VRF property via
       `CanonicalRoutingInstance.l3_vni` rather than as standalone route
       records, and both matrices declare `/evpn-type5-routes/route` lossy with
@@ -537,7 +537,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Tier 3 by design -- never auto-rendered -- and not populated on this
-      pair (0 of 6 cells).  The NX-OS target declares two raw-section surfaces
+      pair (0 of 8 cells).  The NX-OS target declares two raw-section surfaces
       lossy, `/system/raw-sections/vdc` (N7K virtualisation grammar with no
       canonical primitive) and `/system/raw-sections/features` (`feature`
       lines are derived on render from the canonical tree shape), but neither

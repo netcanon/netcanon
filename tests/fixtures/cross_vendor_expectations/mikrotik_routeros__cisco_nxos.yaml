@@ -374,7 +374,7 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Drifts on 2 of 5 cells, and the direction is a re-mount rather than a
+      Drifts on 1 of 5 cells, and the direction is a re-mount rather than a
       drop: the RouterOS-sourced VLAN record carries NO address (RouterOS
       holds SVI addressing on `/interface vlan` + `/ip address`, which
       canonicalises onto the INTERFACE record), while the NX-OS render emits

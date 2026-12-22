@@ -390,12 +390,12 @@ per_field_expectation:
 
   "snmp.location":
     disposition: good
-    note: "Preserved on all 11 populated cells as `snmp-server system-location`."
+    note: "Preserved on 2 of 13 cells, and empty on both sides on the other 11, as `snmp-server system-location`."
     references: [nxos-aoscx-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on all 11 populated cells as `snmp-server system-contact`."
+    note: "Preserved on 2 of 13 cells, and empty on both sides on the other 11, as `snmp-server system-contact`."
     references: [nxos-aoscx-surface]
 
   "snmp.trap_hosts":
@@ -541,9 +541,10 @@ per_field_expectation:
   "vxlan_vnis[].vlan_id":
     disposition: good
     note: >
-      The L2VNI VLAN-to-VNI binding is preserved on all 8 populated cells —
-      the nested `vni <N>` / `vlan <V>` pair round-trips — save the VLAN of
-      an L3 VNI (see `vxlan_vnis[].vni`).  This is the part of
+      The L2VNI VLAN-to-VNI binding is preserved on 4 of 13 cells. On 4
+      further cells the whole `vxlan_vnis` list drifted at once: VNI records
+      do not arrive (see `vxlan_vnis[].vni`). Where the binding is compared,
+      the nested `vni <N>` / `vlan <V>` pair round-trips.  This is the part of
       the fabric surface that migrates: the binding survives even where the
       replication underlay (`mcast_group`) and the VTEP source
       (`source_interface`) do not.

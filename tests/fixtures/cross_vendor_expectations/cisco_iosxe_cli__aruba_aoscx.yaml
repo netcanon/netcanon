@@ -91,7 +91,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Preserved verbatim on 14 of 15 cells.  The single drift is not a loss
+      Preserved verbatim on 13 of 14 cells.  The single drift is not a loss
       but an invention: `ntc_carrier_interfaces.txt` carries no `hostname`
       line at all, and `aruba_aoscx/render.py` falls back to
       `tree.hostname or "switch"`, so the canonical hostname moves from `''`
@@ -442,16 +442,16 @@ per_field_expectation:
   "snmp.v3_users":
     disposition: lossy
     reason: >
-      Drifts on 1 of the 2 populated cells, and the users survive — verified
-      by round-trip on `kitchen_sink.txt`: both keep their names and their
-      own protocols (`sha256` stays `sha256` and `aes256` `aes256`; `aes128`
-      reads back as `aes`, AOS-CX's name for AES-128), and the VACM `group`
-      binding drops to `''`, the AOS-CX `snmpv3 user` syntax carrying none.
-      aruba_aoscx declares `/snmp/v3-user/group` lossy for that, and
-      `/snmp/v3-user/priv-protocol` because it has no 3DES: a user of it is
-      a `review:` comment line in place of the user, and the job is
-      `partial` (no committed input has one).  Bind each user to its group
-      on the target.
+      Drifted on 1 committed cell that populates it, and the users survive —
+      verified by round-trip on `kitchen_sink.txt`: both keep their names and
+      their own protocols (`sha256` stays `sha256` and `aes256` `aes256`;
+      `aes128` reads back as `aes`, AOS-CX's name for AES-128), and the VACM
+      `group` binding drops to `''`, the AOS-CX `snmpv3 user` syntax carrying
+      none. aruba_aoscx declares `/snmp/v3-user/group` lossy for that, and
+      `/snmp/v3-user/priv-protocol` because it has no 3DES: a user of it is a
+      `review:` comment line in place of the user, and the job is `partial`
+      (no committed input has one).  Bind each user to its group on the
+      target.
     references: [iosxecli-aoscx-surface]
 
   radius_servers:
@@ -580,7 +580,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on any of the 15 cells, including the kitchen-sink cell
+      Not populated on any of the 14 cells, including the kitchen-sink cell
       that is built to be maximal.  cisco_iosxe_cli declares a lossy child
       path for it and aruba_aoscx declares it unsupported; there is no
       observation, so none is claimed.
@@ -604,7 +604,7 @@ per_field_expectation:
   raw_sections:
     disposition: not_applicable
     note: >
-      Not populated on any of the 15 cells — cisco_iosxe_cli makes no
+      Not populated on any of the 14 cells — cisco_iosxe_cli makes no
       declaration for raw sections and never emits one.  aruba_aoscx declares
       a lossy child path (`/system/raw-sections/version-banner`) for its own
       `!Version ArubaOS-CX` probe line, which matters only when AOS-CX is the

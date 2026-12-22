@@ -78,7 +78,7 @@ per_field_expectation:
 
   hostname:
     disposition: good
-    note: "`hostname <name>` on both platforms; preserved on 6 of 6 cells."
+    note: "`hostname <name>` on both platforms; preserved on 8 of 8 cells."
     references: [arista-aoscx-surface]
 
   domain:
@@ -163,7 +163,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 6 of 6 cells, zero drift rows.  Because the
+      Admin state preserved on 8 of 8 cells, zero drift rows.  Because the
       interface inventory does not shrink on this pair, a shutdown port
       arrives as a shutdown port rather than simply going missing.
     references: [arista-aoscx-surface]
@@ -214,7 +214,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 6 cells and on 169 record-cells in the aggregate — the
+      Drifts on all 8 cells and on 169 record-cells in the aggregate — the
       largest single drift population on the pair — with every record
       landing on `ianaift:other` (`ianaift:ethernetCsmacd` and
       `ianaift:ieee8023adLag` are the common sources).  aruba_aoscx declares
@@ -266,10 +266,10 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      Preserved on all 4 populated cells — EOS `vlan <id> / name <x>` maps
+      Preserved on all 5 populated cells — EOS `vlan <id> / name <x>` maps
       onto the AOS-CX `vlan <id> / name <x>` stanza unchanged.  Unlike the
-      reverse direction, where names drifted on 2 of 7 cells, nothing
-      normalises them here.
+      reverse direction, where AOS-CX names drift (see
+      `aruba_aoscx__arista_eos`), nothing normalises them here.
     references: [arista-aoscx-surface]
 
   "vlans[].description":
@@ -510,7 +510,7 @@ per_field_expectation:
   "vxlan_vnis[].vlan_id":
     disposition: good
     note: >
-      VNI-to-VLAN binding preserved on all 4 populated cells.  Read alongside
+      VNI-to-VLAN binding preserved on all 5 populated cells.  Read alongside
       the loss that surrounds it: `vxlan_vnis[].source_interface` drifts on
       19 record-cells (`Loopback1` -> empty) because AOS-CX states the VTEP
       source as an IPv4 address rather than an interface name, and

@@ -303,11 +303,14 @@ per_field_expectation:
     note: >
       Source-side gap.  IOS-XR carries SVI-style L3 on a sibling interface
       stanza (or a BVI), never on the VLAN record, so the canonical field is
-      empty on all 12 cells — cisco_iosxr even declares
+      empty on every VLAN record of the source — cisco_iosxr even declares
       `/vlans/vlan/ipv4/address/ip` LOSSY for the render direction, which is
       the mirror of the same fact.  Notable the other way: aruba_aoss declares
       that exact path SUPPORTED because AOS-S models the SVI as a property of
       the VLAN, so SVI addressing authored on the target round-trips there.
+      Measured over 12 cells: drifted on 4, preserved on 0, both sides empty
+      on 8; the 4 drifts are the whole `vlans` list, which gains a record on
+      the target (see `vlans[].id`).
     references: [iosxr-aoss-surface]
 
   "vlans[].untagged_ports":
@@ -333,11 +336,14 @@ per_field_expectation:
   "vlans[].description":
     disposition: not_applicable
     note: >
-      Source-side gap: not populated on any of the 12 cells, and cisco_iosxr
-      declares no VLAN description path.  For completeness the target would
-      degrade it anyway — aruba_aoss declares `/vlans/vlan/description` lossy
-      ("Render emits the VLAN name but not a separate description line") — but
-      that never fires from this source.
+      Source-side gap: cisco_iosxr declares no VLAN description path, so no
+      VLAN record of the source holds one. Measured over 12 cells: drifted on
+      4, preserved on 0, both sides empty on 8; the 4 drifts are the whole
+      `vlans` list, which gains a record on the target (see `vlans[].id`).
+      For completeness the target would degrade it anyway — aruba_aoss
+      declares `/vlans/vlan/description` lossy ("Render emits the VLAN name
+      but not a separate description line") — but that never fires from this
+      source.
     references: [iosxr-aoss-surface]
 
   # -- Routing --------------------------------------------------------------

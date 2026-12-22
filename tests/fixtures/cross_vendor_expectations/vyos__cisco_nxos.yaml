@@ -606,13 +606,13 @@ per_field_expectation:
   "vxlan_vnis[].vlan_id":
     disposition: good
     note: >
-      Preserved on all 3 cells — 10, 10 and 1912 — through the rendered
-      `vlan <id> / vn-segment <vni>` pair.  Clean on measurement even though
-      vyos declares `/vxlan-vnis/vlan-id` LOSSY on its own side (VyOS models
-      one VNI per netdev with no VLAN on the device, so the canonical
-      `vlan_id` is synthesised); the synthesised value is deterministic and
-      survives the NX-OS round-trip intact.  cisco_nxos declares no path for
-      it either way.
+      Preserved on 3 of 13 cells, and empty on both sides on the other 10 —
+      10, 10 and 1912 — through the rendered `vlan <id> / vn-segment <vni>`
+      pair.  Clean on measurement even though vyos declares
+      `/vxlan-vnis/vlan-id` LOSSY on its own side (VyOS models one VNI per
+      netdev with no VLAN on the device, so the canonical `vlan_id` is
+      synthesised); the synthesised value is deterministic and survives the
+      NX-OS round-trip intact.  cisco_nxos declares no path for it either way.
       This is the same binding that causes the target to gain a VLAN record —
       see `vlans[].id`, which is where that structural signal is claimed.
     references: [vyos-nxos-surface]

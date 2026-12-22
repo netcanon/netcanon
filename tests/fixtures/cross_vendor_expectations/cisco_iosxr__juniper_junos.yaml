@@ -288,23 +288,24 @@ per_field_expectation:
   static_routes:
     disposition: lossy
     reason: >
-      Drifts on 5 of the 6 cells that populate it.  juniper_junos declares
+      Drifts on 3 of the 6 cells that populate it.  juniper_junos declares
       `/routing/static-route/interface` unsupported ("render emits `next-hop
       <gateway>` only; a gateway-less / interface-only route is dropped") and
-      the corpus behaves exactly that way: `batfish_ibgp_border01` 1 -> 0
-      (`192.0.2.1/32` via `Null0`), `xrdtools_sr_xrd1` 1 -> 0 (`0.0.0.0/1` via
-      `Null0`), `kitchen_sink` 4 -> 3 (`192.0.2.0/24` via `Null0`),
-      `iosxr_design_cst_pa3_xr752` 12 -> 10 (an interface-only IPv6 route via
-      `BVI500`, plus one exact-duplicate route collapsing), and
-      `batfish_vpnv4_pe1` keeps its route but empties the `interface`
-      attribute.  The routes that vanish are discard/blackhole routes — the
-      security-relevant case, since traffic the source deliberately null-routed
-      is forwarded by the target.  Routes carrying a gateway survive with
-      destination, gateway and VRF intact, which is why this is `lossy` at the
-      list level rather than `unsupported`.  juniper_junos additionally
-      declares `/routing/static-route/description` lossy; no committed cell
-      sets one, so that is declared rather than observed.  No committed cell
-      sets a distance either, so that path is not observed on this pair.
+      the corpus shows the interface half of it: `batfish_vpnv4_pe1` and
+      `kitchen_sink` each keep a route that names a gateway and an interface,
+      gateway intact, and empty its `interface` attribute, and
+      `iosxr_design_cst_pa3_xr752` goes 11 -> 10 routes, its interface-only
+      IPv6 route via `BVI500` dropped. A route that discards (`Null0`) is a
+      path of its own (`/routing/static-route/discard`), written `discard`:
+      the `Null0` routes of `batfish_ibgp_border01`, `xrdtools_sr_xrd1` and
+      `kitchen_sink` no longer drift.  The route that vanishes is an
+      interface-only one: re-state it on the target by hand.  Routes carrying
+      a gateway survive with destination, gateway and VRF intact, which is why
+      this is `lossy` at the list level rather than `unsupported`.
+      juniper_junos additionally declares `/routing/static-route/description`
+      lossy; no committed cell sets one, so that is declared rather than
+      observed.  No committed cell sets a distance either, so that path is not
+      observed on this pair.
     references: [iosxr-junos-surface]
 
   # -- Services --------------------------------------------------------------

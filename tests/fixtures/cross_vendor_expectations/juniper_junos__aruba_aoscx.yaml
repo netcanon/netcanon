@@ -173,9 +173,11 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on all 11 cells.  The render emits explicit
-      `no shutdown` / `shutdown` per interface, so a port that was disabled
-      on Junos arrives disabled rather than silently absent.
+      Admin state preserved on 10 of 11 cells. On 1 further cell the whole
+      `interfaces` list drifted at once (the target holds one interface more;
+      see `interfaces[].name`).  The render emits explicit `no shutdown` /
+      `shutdown` per interface, so a port that was disabled on Junos arrives
+      disabled rather than silently absent.
     references: [junos-aoscx-surface]
 
   "interfaces[].mtu":
@@ -270,17 +272,19 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      Trivially empty on all 11 cells — no committed Junos fixture in this
-      corpus configures VRRP — so this rests on the matrices rather than on
-      an observed round-trip, and is stated that way.  aruba_aoscx declares
-      the whole `/interfaces/interface/vrrp-groups/group` subtree
-      unsupported (anchor, mode, priority, preempt,
-      advertisement-interval, authentication, virtual-ipv6s, description),
-      because AOS-CX expresses first-hop redundancy as VSX active-gateway
-      rather than VRRP.  juniper_junos models VRRP and declares only
-      `.../group/mode` lossy, so the gap is entirely target-side: a Junos
-      VRRP group would vanish whole rather than degrade.  Re-author FHRP on
-      the AOS-CX side from the source config by hand.
+      Measured over 11 cells: drifted on 1, preserved on 0, both sides empty
+      on 10; the drift is the whole `interfaces` list (the target holds one
+      interface more; see `interfaces[].name`). No committed Junos fixture in
+      this corpus configures VRRP, so this rests on the matrices rather than
+      on an observed round-trip, and is stated that way.  aruba_aoscx declares
+      the whole `/interfaces/interface/vrrp-groups/group` subtree unsupported
+      (anchor, mode, priority, preempt, advertisement-interval,
+      authentication, virtual-ipv6s, description), because AOS-CX expresses
+      first-hop redundancy as VSX active-gateway rather than VRRP.
+      juniper_junos models VRRP and declares only `.../group/mode` lossy, so
+      the gap is entirely target-side: a Junos VRRP group would vanish whole
+      rather than degrade.  Re-author FHRP on the AOS-CX side from the source
+      config by hand.
     references: [junos-aoscx-surface]
 
   # -- VLANs -- identity and membership survive -----------------------------
@@ -581,14 +585,14 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: not_applicable
     note: >
-      Empty on all 11 cells of the source: juniper_junos reads the field
-      from the `mac` of an `irb` unit whose VLAN has a VNI, and no
+      Measured over 11 cells: drifted on 1, preserved on 0, both sides empty
+      on 10. The source holds no value on any cell: juniper_junos reads the
+      field from the `mac` of an `irb` unit whose VLAN has a VNI, and no
       committed Junos config has one.  The gateways the cells do hold are
       `virtual-gateway-address`es, whose MAC is on the address — see
-      `interfaces[].ipv4_addresses`.  One cell reads back with a
-      switch-wide MAC the source has not: AOS-CX states a gateway's MAC
-      on the interface, and its parser takes the first it meets as the
-      switch's.
+      `interfaces[].ipv4_addresses`.  One cell reads back with a switch-wide
+      MAC the source has not: AOS-CX states a gateway's MAC on the interface,
+      and its parser takes the first it meets as the switch's.
     references: [junos-aoscx-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

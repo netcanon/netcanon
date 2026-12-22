@@ -590,11 +590,12 @@ per_field_expectation:
   "vxlan_vnis[].vlan_id":
     disposition: good
     note: >
-      Preserved on all 3 cells — the VNI-to-VLAN bindings 10->10, 10->10 and
-      10100->1912 all survive.  Notable because vyos declares
-      `/vxlan-vnis/vlan-id` LOSSY on its own side; the measurement is cleaner
-      than the declaration on this pair, and this `good` rests on the
-      measured round-trip rather than on that declaration.
+      Preserved on 3 of 13 cells, and empty on both sides on the other 10 —
+      the VNI-to-VLAN bindings 10->10, 10->10 and 10100->1912 all survive.
+      Notable because vyos declares `/vxlan-vnis/vlan-id` LOSSY on its own
+      side; the measurement is cleaner than the declaration on this pair, and
+      this `good` rests on the measured round-trip rather than on that
+      declaration.
     references: [vyos-iosxe-cli-surface]
 
   "vxlan_vnis[].mcast_group":

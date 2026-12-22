@@ -143,7 +143,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 6 populated cells.  Both matrices declare
+      Preserved on all 7 populated cells.  Both matrices declare
       `/interfaces/interface/config/description` supported and, because the
       record itself survives on this pair, the attribute survives with it.
     references: [aoss-iosxr-surface]

@@ -331,7 +331,9 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Same source-side gap: with `/vlans/vlan/id` unsupported on vyos there is
-      no record to hang a name on, and measured empty on all 13 cells.
+      no record to hang a name on. Measured over 13 cells: drifted on 1,
+      preserved on 0, both sides empty on 12; the drift is the whole `vlans`
+      list, which gains two records on the target (see `vlans[].id`).
       aruba_aoss declares `/vlans/vlan/name` supported.
     references: [vyos-aoss-surface]
 
@@ -355,7 +357,9 @@ per_field_expectation:
       surface unsupported — `/interfaces/interface/switchport-mode`,
       `/access-vlan`, `/trunk-allowed-vlans`, `/trunk-native-vlan`,
       `/voice-vlan` — and VLAN membership is rebuilt from exactly those, so
-      the canonical field is never populated.  Measured empty on all 13 cells.
+      the canonical field is never populated.  Measured over 13 cells: drifted
+      on 1, preserved on 0, both sides empty on 12; the drift is the whole
+      `vlans` list, which gains two records on the target (see `vlans[].id`).
       aruba_aoss declares `/vlans/vlan/untagged-ports` supported; access-port
       assignment is target-side work after the migration.
     references: [vyos-aoss-surface]

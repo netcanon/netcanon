@@ -135,10 +135,16 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on all 13 cells, SVIs included -- the primary address, its
-      prefix length and any secondaries survive.  This is where the pair beats
-      `cisco_nxos__arista_eos`, which loses SVI addressing on the fabric
-      leaves.
+      Preserved on 12 of 13 cells, SVIs included -- the primary address, its
+      prefix length and any secondaries survive. On the thirteenth
+      (`busterswt_spine_leaf_xk32_1_nxos9312.txt`) `Vlan600` keeps its
+      address, and the address no longer reads back as the anycast gateway it
+      is: cisco_iosxe_cli writes such a gateway as the interface's
+      `mac-address` and reads it back only where the interface's VLAN has a
+      VNI or the interface a `lisp mobility` line, and declares
+      `/interfaces/interface/ipv4/address/virtual-gateway-address` lossy.
+      This is where the pair beats `cisco_nxos__arista_eos`, which loses SVI
+      addressing on the fabric leaves.
     references: [nxos-iosxecli-surface]
 
   "interfaces[].ipv6_addresses":

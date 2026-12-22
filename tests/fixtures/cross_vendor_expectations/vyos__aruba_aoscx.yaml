@@ -403,17 +403,19 @@ per_field_expectation:
   "snmp.location":
     disposition: good
     note: >
-      Preserved on all 4 cells — `HOME` and `rack 4 / row B` both survive
-      `snmp-server system-location`, including the embedded spaces and
-      slash.  Both matrices declare `/snmp/location` supported.
+      Preserved on 2 of 13 cells, and empty on both sides on the other 11 —
+      `HOME` and `rack 4 / row B` both survive `snmp-server system-location`,
+      including the embedded spaces and slash.  Both matrices declare
+      `/snmp/location` supported.
     references: [vyos-aoscx-surface]
 
   "snmp.contact":
     disposition: good
     note: >
-      Preserved on all 4 cells — `netadmin@example.test` and
-      `netops@example.com` both survive `snmp-server system-contact`.  Both
-      matrices declare `/snmp/contact` supported.
+      Preserved on 2 of 13 cells, and empty on both sides on the other 11 —
+      `netadmin@example.test` and `netops@example.com` both survive
+      `snmp-server system-contact`.  Both matrices declare `/snmp/contact`
+      supported.
     references: [vyos-aoscx-surface]
 
   "snmp.trap_hosts":
@@ -564,19 +566,20 @@ per_field_expectation:
   "vxlan_vnis[].vlan_id":
     disposition: good
     note: >
-      Preserved on all 3 cells — VLAN IDs 10, 10 and 1912 round-trip through
-      the nested `vni <N> / vlan <V>` binding the AOS-CX render emits.
-      Notable because vyos declares `/vxlan-vnis/vlan-id` LOSSY on its own
-      side: VyOS models one VNI per `vxlan vxlanN` netdev with no VLAN on the
-      device, so the canonical `vlan_id` is synthesised from the VNI.  The
-      lossiness that declaration warns about is in the synthesis, not in the
-      cross-vendor carry, which is what this key measures and which is clean.
-      A sibling sub-field DOES drift and has no key in the audit's field
-      list, recorded in the reference doc so the measurement is not lost:
-      `udp_port` moves 8472 -> 4789 on 2 of the records, declared lossy by
-      aruba_aoscx.  `flood_list` emptied on all 3 until AOS-CX read and
-      wrote `vtep-peer`, and is carried on all 3 now.  Neither is claimed
-      by this key and neither is evidence for it.
+      Preserved on 3 of 13 cells, and empty on both sides on the other 10 —
+      VLAN IDs 10, 10 and 1912 round-trip through the nested `vni <N> / vlan
+      <V>` binding the AOS-CX render emits. Notable because vyos declares
+      `/vxlan-vnis/vlan-id` LOSSY on its own side: VyOS models one VNI per
+      `vxlan vxlanN` netdev with no VLAN on the device, so the canonical
+      `vlan_id` is synthesised from the VNI.  The lossiness that declaration
+      warns about is in the synthesis, not in the cross-vendor carry, which is
+      what this key measures and which is clean. A sibling sub-field DOES
+      drift and has no key in the audit's field list, recorded in the
+      reference doc so the measurement is not lost: `udp_port` moves 8472 ->
+      4789 on 2 of the records, declared lossy by aruba_aoscx.  `flood_list`
+      emptied on all 3 until AOS-CX read and wrote `vtep-peer`, and is carried
+      on all 3 now.  Neither is claimed by this key and neither is evidence
+      for it.
     references: [vyos-aoscx-surface]
 
   "vxlan_vnis[].mcast_group":

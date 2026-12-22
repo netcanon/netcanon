@@ -121,11 +121,15 @@ omitted, so the coverage gap is explicit.
     one of the sentences `tools/refresh_measured_counts.py` lists:
     `Measured over N cells: drifted on a, preserved on b, both sides
     empty on c`, `Preserved on P of N cells; no cell drifts`, `all N
-    cells are empty on both sides` and the others there.  The numbers
-    are counts of the reconciliation's cells for the pair and field,
-    and `tests/integration/test_cross_mesh_ci_guard.py` holds each
-    sentence to its run, a sentence such as "no cell drifts" or "the
-    whole list drifted" by what it says as well as by its numbers.
+    cells are empty on both sides`, `Drifts on D of N cells`, `Empty
+    on all N cells` and the others there.  The numbers are counts of
+    the reconciliation's cells for the pair and field ("all N cells"
+    is every cell of the pair), and
+    `tests/integration/test_cross_mesh_ci_guard.py` holds each
+    sentence to its run, a sentence such as "no cell drifts", "the
+    whole list drifted" or "drifts on" by what it says as well as by
+    its numbers.  A sentence that counts some of the cells ("on all 4
+    cells that carry an SNMP block") and a comment line are not read.
     Write them with `python tools/refresh_measured_counts.py --write`,
     and after a change that moves them run it again; a sentence it
     names as untrue whatever its numbers is rewritten by hand.  A count

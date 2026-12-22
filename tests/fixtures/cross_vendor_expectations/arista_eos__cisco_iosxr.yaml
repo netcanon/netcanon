@@ -74,7 +74,7 @@ per_field_expectation:
 
   hostname:
     disposition: good
-    note: "`hostname <name>` on both platforms; preserved on 6 of 6 cells."
+    note: "`hostname <name>` on both platforms; preserved on 8 of 8 cells."
     references: [arista-iosxr-surface]
 
   domain:
@@ -152,7 +152,7 @@ per_field_expectation:
 
   "interfaces[].enabled":
     disposition: good
-    note: "Admin state preserved on 6 of 6 cells; `shutdown` / no-shutdown crosses cleanly."
+    note: "Admin state preserved on 8 of 8 cells; `shutdown` / no-shutdown crosses cleanly."
     references: [arista-iosxr-surface]
 
   "interfaces[].mtu":
@@ -579,7 +579,7 @@ per_field_expectation:
   "routing_instances[].name":
     disposition: good
     note: >
-      VRF names preserved on all 4 cells that populate them, including a
+      VRF names preserved on all 5 cells that populate them, including a
       10-VRF EVPN leaf.  The target renders each as a plain `vrf <name>`
       block and re-parses it identically.
       Two adjacent degradations on the same records are recorded here rather

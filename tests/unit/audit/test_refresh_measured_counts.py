@@ -207,6 +207,101 @@ def test_on_the_other_leaves_no_cell_empty():
     assert moved == ["a_src__b_tgt interfaces[].mtu: (3, 8, 5) -> (4, 8, 4)"]
 
 
+def _entries(**notes: str) -> str:
+    return "per_field_expectation:\r\n" + "".join(
+        f'  "{field}":\r\n    disposition: good\r\n    note: >\r\n      {note}\r\n'
+        for field, note in notes.items()
+    )
+
+
+_ONE_COUNT = _entries(**{
+    "hostname": "Preserved on 6 of 8 cells.",
+    "snmp.contact": "Preserved on all 2 populated cells.",
+    "snmp.location": "Drifts on 2 of 8 cells.",
+    "snmp.v3_users": "Drifted on 2 committed cells that populate it.",
+    "dns_servers": "Empty on all 8 cells.",
+    "ntp_servers": "Not populated on this pair (0 of 8 cells).",
+})
+
+
+def test_a_sentence_of_one_count_takes_the_runs_numbers():
+    """And its noun, and the verb after it, agree with the number."""
+    live = _run(**{
+        "hostname": {"preserved": 7, "trivially_preserved": 2},
+        "snmp.contact": {"preserved": 3, "trivially_preserved": 6},
+        "snmp.location": {"drifted": 1, "preserved": 2, "trivially_preserved": 6},
+        "snmp.v3_users": {"drifted": 1, "trivially_preserved": 8},
+        "dns_servers": {"trivially_preserved": 9},
+        "ntp_servers": {"trivially_preserved": 9},
+    })
+    new, moved, false = _refresh(_ONE_COUNT, live)
+    assert false == []
+    assert len(moved) == 6
+    assert new == (
+        _ONE_COUNT.replace("6 of 8", "7 of 9")
+        .replace("all 2 populated", "all 3 populated")
+        .replace("Drifts on 2 of 8", "Drifts on 1 of 9")
+        .replace("2 committed cells that populate", "1 committed cell that populates")
+        .replace("all 8 cells", "all 9 cells")
+        .replace("(0 of 8 cells)", "(0 of 9 cells)")
+    )
+
+
+@pytest.mark.parametrize(
+    ("note", "counts"),
+    [
+        # "preserved" of a field preserved on none, "drifts" of one that
+        # drifts on none, and "all" of a field some cell does not share.
+        ("Preserved on 6 of 8 cells.", {"drifted": 8}),
+        ("Drifts on 2 of 8 cells.", {"preserved": 8}),
+        ("Preserved on all 8 cells.", {"drifted": 1, "preserved": 7}),
+        ("Drifts on all 8 cells.", {"drifted": 7, "trivially_preserved": 1}),
+        ("Empty on all 8 cells.", {"drifted": 1, "STRUCTURAL_ONLY": 1,
+                                   "trivially_preserved": 7}),
+        ("Preserved on all 2 populated cells.", {"drifted": 1, "preserved": 2,
+                                                 "trivially_preserved": 5}),
+        ("Drifted on 2 committed cells that populate it.",
+         {"drifted": 2, "preserved": 1, "trivially_preserved": 5}),
+    ],
+)
+def test_a_sentence_of_one_count_untrue_whatever_its_numbers_is_named(note, counts):
+    text = _entries(**{"interfaces[].mtu": note})
+    new, moved, false = _refresh(text, _run(**{"interfaces[].mtu": counts}))
+    assert (new, moved, len(false)) == (text, [], 1)
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Preserved on all 4 cells that carry an SNMP block.",
+        "Drifts on 2 of 5 cells which carry data for this field.",
+        "Empty on all 3 cells carrying access VLANs.",
+    ],
+)
+def test_a_count_of_some_cells_is_not_read(note):
+    text = _entries(**{"interfaces[].mtu": note})
+    live = _run(**{"interfaces[].mtu": {"drifted": 1, "preserved": 2,
+                                        "trivially_preserved": 9}})
+    assert _refresh(text, live) == (text, [], [])
+
+
+def test_a_comment_is_not_read_and_an_issue_number_is_no_comment():
+    text = _entries(
+        hostname="Kept since\r\n      #461 made it so.  Preserved on 6 of 8 cells."
+    )
+    text += "  # Preserved on 6 of 8 cells, as a comment.\r\n"
+    live = _run(hostname={"preserved": 7, "trivially_preserved": 2})
+    new, moved, false = _refresh(text, live)
+    assert false == []
+    assert new == text.replace("so.  Preserved on 6 of 8", "so.  Preserved on 7 of 9")
+
+
+def test_no_two_sentences_of_the_committed_yamls_overlap():
+    """The kinds keep apart: a sentence of one is never read as another."""
+    for path in sorted(tool._EXPECTATIONS_DIR.glob("*.yaml")):
+        tool._sentences(path.read_text(encoding="utf-8"))
+
+
 def test_a_field_the_run_has_no_cell_of_is_refused():
     live = _run(ntp_servers={"trivially_preserved": 6})
     with pytest.raises(ValueError, match=r"vlans\[\]\.name: the run has no cell"):

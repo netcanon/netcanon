@@ -851,16 +851,19 @@ def test_unevidenced_declaration_debt_does_not_grow_in_total(mesh_and_recon):
 # field, in one of a few fixed sentences: ``Measured over 8 cells:
 # drifted on 3, preserved on 2, both sides empty on 3``, ``Preserved on
 # 6 of 8 cells. On 2 further cells the whole `interfaces` list drifted at
-# once``, ``all 8 cells are empty on both sides`` and the others in
-# ``_COUNT_SENTENCES``.  Those are numbers in prose, and nothing in such a
-# sentence goes stale loudly: when this check was written, many of them no
-# longer described the run -- most on the OS10 pairs, whose inputs had
-# grown since they were measured -- and some were false whatever their
-# numbers, a field said to drift on no cell drifting on several, or a
-# drift said to be the whole list's being the field's own.  Each sentence
-# is held to this run's cells, by the disposition each records for the
-# field (``drifted``, ``preserved``, ``trivially_preserved``) and, for a
-# drift said to be the whole list's, by its variance (``STRUCTURAL_ONLY``).
+# once``, ``all 8 cells are empty on both sides``, ``Drifts on 2 of 8
+# cells`` and the others in ``_COUNT_SENTENCES``.  "All 8 cells" is every
+# cell of the pair, and "drifts" ("preserved") is untrue of a field that
+# drifts (is preserved) on none.  Those are numbers in prose, and nothing
+# in such a sentence goes stale loudly: when this check was written, many
+# of them no longer described the run -- most on the OS10 pairs, whose
+# inputs had grown since they were measured -- and some were false
+# whatever their numbers, a field said to drift on no cell drifting on
+# several, or a drift said to be the whole list's being the field's own.
+# Each sentence is held to this run's cells, by the disposition each
+# records for the field (``drifted``, ``preserved``,
+# ``trivially_preserved``) and, for a drift said to be the whole list's,
+# by its variance (``STRUCTURAL_ONLY``).
 # A count written in any other way is not read here.  The patterns and the
 # conditions are written out here rather than taken from
 # ``tools/refresh_measured_counts.py``, which writes the numbers: a check
@@ -868,6 +871,11 @@ def test_unevidenced_declaration_debt_does_not_grow_in_total(mesh_and_recon):
 # ---------------------------------------------------------------------------
 
 _EXPECTATIONS_DIR = _REPO_ROOT / "tests" / "fixtures" / "cross_vendor_expectations"
+
+# After "N cells" in a sentence that counts every cell of the pair: no
+# clause that picks some of them out ("on all 4 cells that carry an SNMP
+# block" counts some of them, and is not read).
+_EVERY = r"(?! (?:that|which|whose|carrying|with|where)\b)"
 
 # Read from an entry's text with each run of white space made one space.
 _COUNT_SENTENCES: dict[str, re.Pattern[str]] = {
@@ -881,7 +889,8 @@ _COUNT_SENTENCES: dict[str, re.Pattern[str]] = {
         r"\b[Ee]mpty on both sides of all (?P<n>\d+) cells?(?! that\b)"
     ),
     "all that populate it": re.compile(
-        r"\b[Pp]reserved on all (?P<p>\d+) cells? that populate it\b"
+        r"\b[Pp]reserved on all (?P<p>\d+) (?:(?:committed )?cells? that populate "
+        r"(?:it|them)|populated cells?)\b"
     ),
     "no cell drifts": re.compile(
         r"\b[Pp]reserved on (?P<p>\d+) of (?P<n>\d+) cells?; ?no cell drifts"
@@ -897,6 +906,38 @@ _COUNT_SENTENCES: dict[str, re.Pattern[str]] = {
     "the other": re.compile(
         r"\b[Pp]reserved on (?P<p>\d+) of (?P<n>\d+) cells?\. ?On the other "
         r"(?P<d>\d+) the whole `(?P<list>[^` ]+)` list drifted at once"
+    ),
+    # Not the three above, which say more.
+    "preserved on P of N": re.compile(
+        r"\b[Pp]reserved(?: verbatim| exactly)? on (?P<p>\d+) of (?P<n>\d+) cells?\b"
+        + _EVERY
+        + r"(?!; ?no cell drifts)(?!, and empty on both sides)"
+        r"(?!\. ?On (?:\d+ further|the other) )"
+    ),
+    "drifts on D of N": re.compile(
+        r"\b[Dd]rift(?:s|ed) on (?P<d>\d+) of (?P<n>\d+) cells?\b" + _EVERY
+    ),
+    "drifts on D of the populated": re.compile(
+        r"\b[Dd]rift(?:s|ed) on (?P<d>\d+) of (?:the )?(?P<m>\d+) (?:populated "
+        r"cells?|(?:committed )?cells? that populate it)\b(?!, preserved on \d)"
+    ),
+    "drifted on D of the populated, preserved on P": re.compile(
+        r"\b[Dd]rift(?:s|ed) on (?P<d>\d+) of (?:the )?(?P<m>\d+) (?:committed )?"
+        r"cells? that populate it, preserved on (?P<p>\d+)"
+    ),
+    "drifted on every populated": re.compile(
+        r"\b[Dd]rift(?:s|ed) on (?P<d>\d+) committed cells? that populates? it\b"
+    ),
+    "preserved on all": re.compile(
+        r"\b[Pp]reserved on all (?P<n>\d+) cells?\b" + _EVERY
+    ),
+    "drifts on all": re.compile(r"\b[Dd]rift(?:s|ed) on all (?P<n>\d+) cells?\b" + _EVERY),
+    "empty on all": re.compile(r"\b[Ee]mpty on all (?P<n>\d+) cells?\b" + _EVERY),
+    "not populated on any": re.compile(
+        r"\b[Nn]ot populated on any of the (?P<n>\d+) cells?\b"
+    ),
+    "not populated on this pair": re.compile(
+        r"\b[Nn]ot populated on this pair \(0 of (?P<n>\d+) cells?\)"
     ),
 }
 
@@ -917,6 +958,27 @@ def _true_of(kind: str, said: dict, field: str, run: tuple) -> bool:
         return d == 0 and num == {"p": p, "n": n}
     if kind == "empty on the other":
         return d == 0 and num == {"p": p, "n": n, "e": e}
+    # "Preserved" of a field preserved on no cell, and "drifts" of a field
+    # that drifts on none, are untrue whatever the numbers.
+    if kind == "preserved on P of N":
+        return p > 0 and num == {"p": p, "n": n}
+    if kind == "drifts on D of N":
+        return d > 0 and num == {"d": d, "n": n}
+    if kind == "drifts on D of the populated":
+        return d > 0 and num == {"d": d, "m": d + p}
+    if kind == "drifted on D of the populated, preserved on P":
+        return d > 0 and num == {"d": d, "m": d + p, "p": p}
+    if kind == "drifted on every populated":
+        return d > 0 and p == 0 and num == {"d": d}
+    # "All N cells" is every cell of the pair.
+    if kind == "preserved on all":
+        return p == n == num["n"]
+    if kind == "drifts on all":
+        return d == n == num["n"]
+    if kind in ("empty on all", "not populated on any", "not populated on this pair"):
+        return d == 0 and p == 0 and num["n"] == n
+    if kind not in ("further cells", "the other"):
+        raise AssertionError(f"no condition for the kind {kind!r}")
     # A drift of the whole list: every drifted cell is one, and the list
     # named is the one the field is in.
     if not (d > 0 and whole == d and field.startswith(said["list"] + "[]")):
@@ -1088,3 +1150,50 @@ def test_a_sentence_untrue_whatever_its_numbers_is_found(runs_and_docs):
         if len(found) == 2:
             break
     assert found == {"no cell drifts", "further cells"}, found
+
+
+#: A sentence of one count that is untrue of a run whatever its number,
+#: given the run's (cells, drifted, preserved): the sentence, or None.
+_UNTRUE_OF_ONE_COUNT = {
+    "preserved on all": lambda n, d, p: f"Preserved on all {n} cells." if d else None,
+    "drifts on all": lambda n, d, p: f"Drifts on all {n} cells." if p and not d else None,
+    "empty on all": lambda n, d, p: f"Empty on all {n} cells." if p else None,
+    "preserved on P of N": (
+        lambda n, d, p: f"Preserved on 0 of {n} cells." if d and not p else None
+    ),
+    "drifts on D of N": (
+        lambda n, d, p: f"Drifts on 0 of {n} cells." if p and not d else None
+    ),
+}
+
+
+def test_a_sentence_of_one_count_untrue_whatever_its_numbers_is_found(runs_and_docs):
+    """"All N cells" of a field some cell does not share, "preserved" of a
+    field preserved on none and "drifts" of one that drifts on none, each
+    with the run's own number of cells, are found."""
+    runs, docs = runs_and_docs
+    found = set()
+    for i, (name, source, target, doc) in enumerate(docs):
+        for field, entry in (doc.get("per_field_expectation") or {}).items():
+            if not isinstance(entry, dict):
+                continue
+            key = "note" if "note" in entry else "reason"
+            if not isinstance(entry.get(key), str):
+                continue
+            n, d, p, _, _ = runs.get((source, target, field), (0, 0, 0, 0, 0))
+            for kind, untrue in _UNTRUE_OF_ONE_COUNT.items():
+                said = untrue(n, d, p) if kind not in found else None
+                if said is None:
+                    continue
+                m = _COUNT_SENTENCES[kind].search(said)
+                assert m, (kind, said)
+                _, wrong = _counts_said_otherwise(
+                    runs, _bent(docs, i, field, key, f"{entry[key]} {said}"),
+                )
+                assert [w for w in wrong if w.startswith(f"  {name} {field}: {m.group(0)!r}")], (
+                    f"{said!r} of {name} {field} was not found"
+                )
+                found.add(kind)
+        if len(found) == len(_UNTRUE_OF_ONE_COUNT):
+            break
+    assert found == set(_UNTRUE_OF_ONE_COUNT), found

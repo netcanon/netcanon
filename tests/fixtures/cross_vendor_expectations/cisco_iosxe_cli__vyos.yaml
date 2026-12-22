@@ -74,7 +74,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Preserved exactly on 14 of 15 cells.  The single drift runs the
+      Preserved exactly on 13 of 14 cells.  The single drift runs the
       OPPOSITE direction from a loss and is worth stating precisely:
       `ntc_carrier_interfaces.txt` carries no `hostname` line at all, so
       the source parses to the empty string, and the VyOS render emits a
@@ -726,12 +726,12 @@ per_field_expectation:
 
   apply_groups:
     disposition: not_applicable
-    note: "Junos-specific canonical surface; neither codec in this pair populates it (measured empty on all 15 cells)."
+    note: "Junos-specific canonical surface; neither codec in this pair populates it (measured empty on all 14 cells)."
     references: [iosxecli-vyos-surface]
 
   group_content:
     disposition: not_applicable
-    note: "Junos-specific canonical surface; neither codec in this pair populates it (measured empty on all 15 cells)."
+    note: "Junos-specific canonical surface; neither codec in this pair populates it (measured empty on all 14 cells)."
     references: [iosxecli-vyos-surface]
 
   anycast_gateway_mac:
@@ -742,7 +742,7 @@ per_field_expectation:
       SUPPORTED — the source CAN emit it — while `vyos` declares it
       unsupported: "VyOS has no VARP / distributed-anycast-gateway
       grammar, so the chassis-wide anycast-gateway MAC is dropped on
-      render."  Measured empty on all 15 cells, so no committed fixture
+      render."  Measured empty on all 14 cells, so no committed fixture
       exercises the path and there is no round-trip to cite.
       Recording it `not_applicable` would misdescribe a real target gap
       as a source-side absence.  `vyos` declares the matching

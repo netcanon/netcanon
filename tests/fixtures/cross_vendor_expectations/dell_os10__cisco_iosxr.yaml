@@ -362,7 +362,7 @@ per_field_expectation:
   snmp.v3_users:
     disposition: unsupported
     reason: >
-      Drifted on 3 committed cells that populate it.  cisco_iosxr reads
+      Drifted on 1 committed cell that populates it.  cisco_iosxr reads
       and writes no SNMPv3 user (its matrix declares `/snmp/v3-user`
       unsupported), so a user does not reach the router, and a trap host
       sent SNMPv3 notifications is a comment line.  Re-create SNMPv3

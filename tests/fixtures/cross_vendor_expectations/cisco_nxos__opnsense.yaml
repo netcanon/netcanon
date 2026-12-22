@@ -355,9 +355,12 @@ per_field_expectation:
   "interfaces[].dhcp_client":
     disposition: good
     note: >
-      Preserved on 13 of 13 cells — though no fixture on this pair configures
-      a DHCP-client interface, so what is measured is the flag holding its
-      static default rather than a `<ipaddr>dhcp</ipaddr>` round-trip.
+      Preserved on 6 of 13 cells. On the other 7 the whole `interfaces` list
+      drifted at once (the target holds more interfaces than the source; the
+      reconciler files it on `interfaces[].switchport_mode`). No fixture on
+      this pair configures a DHCP-client interface, so what is measured is the
+      flag holding its static default rather than a `<ipaddr>dhcp</ipaddr>`
+      round-trip.
     references: [nxos-opnsense-surface]
 
   "interfaces[].tunnel_type":

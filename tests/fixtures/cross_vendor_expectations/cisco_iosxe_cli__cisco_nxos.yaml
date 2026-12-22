@@ -62,7 +62,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Preserved verbatim on 14 of 15 cells.  The 15th is the failure mode
+      Preserved verbatim on 13 of 14 cells.  The 14th is the failure mode
       worth knowing: when the IOS-XE source carries no `hostname` line at all,
       the NX-OS render substitutes a literal default (`cisco_nxos/render.py`:
       `hostname = tree.hostname or "switch"`), so the migrated device comes up
@@ -567,7 +567,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on this pair (0 of 15 cells).  Both codecs model EVPN
+      Not populated on this pair (0 of 14 cells).  Both codecs model EVPN
       Type-5 IP-prefix advertisement as a VRF property via
       `CanonicalRoutingInstance.l3_vni` rather than as standalone route
       records -- both matrices declare `/evpn-type5-routes/route` lossy with
@@ -602,7 +602,7 @@ per_field_expectation:
   raw_sections:
     disposition: not_applicable
     note: >
-      Not populated on this pair (0 of 15 cells) -- the cisco_iosxe_cli codec
+      Not populated on this pair (0 of 14 cells) -- the cisco_iosxe_cli codec
       never fills `intent.raw_sections`.  The NX-OS target declares two
       raw-section surfaces lossy, `vdc` (N7K virtualisation grammar with no
       canonical primitive) and `features` (derived on render from the

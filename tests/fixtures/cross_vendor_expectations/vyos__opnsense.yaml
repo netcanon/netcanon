@@ -537,11 +537,13 @@ per_field_expectation:
   "vxlan_vnis[].mcast_group":
     disposition: good
     note: >
-      Same reasoning as `vxlan_vnis[].vlan_id`, and the same single
-      mechanism: the multicast group never drifts independently of the VNI
-      record that carries it.  Trivially empty on all 13 cells in any case —
-      no committed vyos fixture configures a multicast underlay.  The
-      concept-level loss is recorded once, on `vxlan_vnis[].vni`.
+      Same reasoning as `vxlan_vnis[].vlan_id`, and the same single mechanism:
+      the multicast group never drifts independently of the VNI record that
+      carries it.  Measured over 13 cells: drifted on 3, preserved on 0, both
+      sides empty on 10; each drift is the VNI record itself not arriving (see
+      `vxlan_vnis[].vni`), and no committed vyos fixture configures a
+      multicast underlay.  The concept-level loss is recorded once, on
+      `vxlan_vnis[].vni`.
     references: [vyos-opnsense-surface]
 
   evpn_type5_routes:

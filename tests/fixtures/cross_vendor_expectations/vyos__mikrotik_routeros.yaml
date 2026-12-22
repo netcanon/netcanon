@@ -255,29 +255,30 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on 1 of 13 cells and 4 of the records that arrive — and the
-      direction is the OPPOSITE of a loss, which is the point worth
-      recording.  `vyos` populates `interface_type` on ZERO of its 56
-      records, so there is nothing for RouterOS to lose; the round-trip
-      INVENTS a type on four of them, all on `kitchen_sink.conf`.
-      One is the loopback `lo`, which holds an address and comes back
-      `ianaift:softwareLoopback`: RouterOS 7.14 and later has a `lo` of
-      its own, the render puts the addresses on it, and the re-parse types
-      an address on `lo` as a loopback's.  Up to 0.7.7 it came back
+      Drifts on 7 of 13 cells. On six of them the drift is the whole
+      `interfaces` list: an empty `lo` record that no longer arrives (see
+      below, and `interfaces[].name`). On the seventh, `kitchen_sink.conf`, 4
+      of the records that arrive drift — and the direction is the OPPOSITE of
+      a loss, which is the point worth recording. `vyos` populates
+      `interface_type` on ZERO of its 56 records, so there is nothing for
+      RouterOS to lose; the round-trip INVENTS a type on those four. One is
+      the loopback `lo`, which holds an address and comes back
+      `ianaift:softwareLoopback`: RouterOS 7.14 and later has a `lo` of its
+      own, the render puts the addresses on it, and the re-parse types an
+      address on `lo` as a loopback's.  Up to 0.7.7 it came back
       `ianaift:bridge`, on seven cells, from the empty-bridge line
-      (`/interface bridge add name=lo`) a router of 7.14 or later refuses;
-      the six empty `lo` records it was written for no longer arrive, and
-      are claimed on `interfaces[].name`.  The second record is `bond0`,
-      typed `ianaift:ieee8023adLag` off `/interface bonding`, which is
-      simply correct, and so are the last two, the dot-notation
-      sub-interfaces `eth1.100` and `eth1.200`, typed
-      `ianaift:ethernetCsmacd` like the port each is a unit of.
-      Both matrices already declare `/interfaces/interface/config/type`
-      LOSSY, and `mikrotik_routeros` states the mechanism: RouterOS does
-      not expose IANA ifType, so the codec infers it from the
-      interface-name prefix.  Recorded `lossy` and not `unsupported`
-      because the interface record, its addressing and its admin state are
-      untouched — this is a hint the source did not give, not lost
+      (`/interface bridge add name=lo`) a router of 7.14 or later refuses; the
+      six empty `lo` records it was written for no longer arrive, and are
+      claimed on `interfaces[].name`.  The second record is `bond0`, typed
+      `ianaift:ieee8023adLag` off `/interface bonding`, which is simply
+      correct, and so are the last two, the dot-notation sub-interfaces
+      `eth1.100` and `eth1.200`, typed `ianaift:ethernetCsmacd` like the port
+      each is a unit of. Both matrices already declare
+      `/interfaces/interface/config/type` LOSSY, and `mikrotik_routeros`
+      states the mechanism: RouterOS does not expose IANA ifType, so the codec
+      infers it from the interface-name prefix.  Recorded `lossy` and not
+      `unsupported` because the interface record, its addressing and its admin
+      state are untouched — this is a hint the source did not give, not lost
       forwarding state.
     references: [vyos-mikrotik-surface]
 

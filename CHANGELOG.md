@@ -1258,9 +1258,9 @@ timestamp if your timezone matters for an audit.
   whatever their numbers), and `python tools/refresh_measured_counts.py
   --write` writes the numbers again; a sentence untrue whatever its
   numbers is named and left for a person.  A count written in any
-  other way -- a cell count in a file's header comment, "all 4
-  populated cells" -- is checked by nothing, and many of those are
-  older than the inputs they count.
+  other way -- a cell count in a file's header comment, "the 3 cells
+  carrying access VLANs" -- is checked by nothing, and many of those
+  are older than the inputs they count.
 
 - **A pair's reference title and its header comment count no cells.**
   Each expectation YAML named its reference document "measured
@@ -1276,6 +1276,29 @@ timestamp if your timezone matters for an audit.
   reason or note changes.  `test_no_title_or_comment_counts_the_cells_of_one_run`
   (`tests/unit/audit/test_refresh_measured_counts.py`) fails for such
   a count written again.
+
+- **The notes' counts of one or two numbers are held to the run as
+  well.**  Ten more shapes of sentence are read and written: `Preserved
+  on 6 of 8 cells`, `Drifts on 2 of 8 cells`, `drifted on 2 of the 5
+  populated cells`, `Drifted on 1 committed cell that populates it`,
+  `Preserved on all 8 cells`, `Drifts on all 8 cells`, `Empty on all 8
+  cells` and two ways of saying a field is not populated on the pair;
+  and "preserved on all 2 populated cells" beside the form already
+  read.  62 of those sentences counted the inputs of an older run, and
+  27 were untrue whatever their numbers: "preserved on 7 of 7 cells"
+  of a field the target's whole `interfaces` list drifts on, "empty on
+  all 13 cells" of a VNI record that three cells lose, "preserved on
+  all 13 cells" of an interface address one cell loses, and a drift
+  counted on the reverse pair.  The numbers are measured again; those
+  27, and the prose beside 17 counts that moved, are rewritten by
+  hand.  A sentence that says a field drifts is untrue of a field that
+  drifts on no cell, and one that says it is preserved untrue of a
+  field preserved on none; "all 8 cells" is every cell of the pair, so
+  a sentence that picks some of them out ("on all 4 cells that carry
+  an SNMP block") is not read, and nor is a comment line.  The guard
+  is handed one of each shape with a number made wrong, and five that
+  are untrue whatever their numbers
+  (`test_a_sentence_of_one_count_untrue_whatever_its_numbers_is_found`).
 
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary

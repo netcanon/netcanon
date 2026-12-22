@@ -168,9 +168,11 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on all 5 cells.  Verified on the round-trip: a
-      port disabled on the RouterOS side renders as `shutdown` and re-parses
-      disabled, while enabled ports render `no shutdown`.
+      Admin state preserved on 4 of 5 cells. On 1 further cell the whole
+      `interfaces` list drifted at once (the target holds fewer interfaces;
+      see `interfaces[].name`).  Verified on the round-trip: a port disabled
+      on the RouterOS side renders as `shutdown` and re-parses disabled, while
+      enabled ports render `no shutdown`.
     references: [mikrotik-aoscx-surface]
 
   "interfaces[].mtu":
@@ -189,10 +191,12 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on all 5 cells — the strongest result on the pair.  This is
-      also where RouterOS VLAN L3 lands (an address on the `vlanN` interface
-      rather than on the VLAN record), so SVI addressing migrates through this
-      key rather than through `vlans[].ipv4_addresses`.
+      Preserved on 4 of 5 cells. On 1 further cell the whole `interfaces` list
+      drifted at once (the target holds fewer interfaces; see
+      `interfaces[].name`).  This is also where RouterOS VLAN L3 lands (an
+      address on the `vlanN` interface rather than on the VLAN record), so SVI
+      addressing migrates through this key rather than through
+      `vlans[].ipv4_addresses`.
     references: [mikrotik-aoscx-surface]
 
   "interfaces[].ipv6_addresses":
@@ -269,10 +273,11 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      Preserved on all 3 populated cells.  Notable because the SOURCE matrix
-      declares `/vlans/vlan/name` lossy in its own right: the declared
-      degradation does not materialise against this target on any committed
-      cell, and the measurement is what this file records.
+      Preserved on 2 of 5 cells, and empty on both sides on the other 3.
+      Notable because the SOURCE matrix declares `/vlans/vlan/name` lossy in
+      its own right: the declared degradation does not materialise against
+      this target on any committed cell, and the measurement is what this file
+      records.
     references: [mikrotik-aoscx-surface]
 
   "vlans[].ipv4_addresses":
@@ -280,11 +285,11 @@ per_field_expectation:
     note: >
       Empty on both sides of all 5 cells — a source-SHAPE gap rather than a
       declared one.  RouterOS expresses VLAN L3 as an address on the `vlanN`
-      interface, which lands on `interfaces[].ipv4_addresses` (preserved on
-      all 5 cells), leaving the VLAN record's own address list unpopulated.
-      aruba_aoscx writes an address held on a VLAN record as `interface vlan
-      <N>` (`synthesize_svis_from_vlan_l3`), but no committed cell of this
-      pair holds one, so there is no observation to record.
+      interface, which lands on `interfaces[].ipv4_addresses`, leaving the
+      VLAN record's own address list unpopulated. aruba_aoscx writes an
+      address held on a VLAN record as `interface vlan <N>`
+      (`synthesize_svis_from_vlan_l3`), but no committed cell of this pair
+      holds one, so there is no observation to record.
     references: [mikrotik-aoscx-surface]
 
   "vlans[].untagged_ports":
@@ -382,14 +387,15 @@ per_field_expectation:
   "snmp.location":
     disposition: good
     note: >
-      Preserved on all 3 populated cells, including a multi-word value —
-      `snmp-server system-location` is parsed with a greedy `(.+)$` capture,
-      so unlike `hostname` it does not truncate at the first space.
+      Preserved on 1 of 5 cells, and empty on both sides on the other 4,
+      including a multi-word value — `snmp-server system-location` is parsed
+      with a greedy `(.+)$` capture, so unlike `hostname` it does not truncate
+      at the first space.
     references: [mikrotik-aoscx-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on all 3 populated cells, rendered as `snmp-server system-contact`."
+    note: "Preserved on 1 of 5 cells, and empty on both sides on the other 4, rendered as `snmp-server system-contact`."
     references: [mikrotik-aoscx-surface]
 
   "snmp.trap_hosts":

@@ -33,6 +33,28 @@ changes, and nothing in the sentence says so, so
 ``tests/integration/test_cross_mesh_ci_guard.py`` compares them with its
 own run, and this script writes them again.
 
+It reads as well the sentences that give one count or two::
+
+    Preserved on 6 of 8 cells.          Drifts on 2 of 8 cells.
+    Preserved on all 8 cells.           Drifts on all 8 cells.
+    Preserved on all 5 populated cells (or "cells that populate it").
+    Drifts on 2 of the 5 populated cells (or "cells that populate it").
+    Drifted on 2 of 5 committed cells that populate it, preserved on 3.
+    Drifted on 2 committed cells that populate it.
+    Empty on all 8 cells.
+    Not populated on any of the 8 cells.
+    Not populated on this pair (0 of 8 cells).
+
+"All 8 cells" is every cell of the pair, and "populated" the cells on
+which the field is not empty on both sides.  A sentence that says the
+field drifts is untrue of a field that drifts on none, and one that
+says it is preserved untrue of a field preserved on none.  A count
+followed by a clause that picks some cells out ("on all 4 cells that
+carry an SNMP block", "on 2 of 5 cells that carry data for this
+field"), or a count of the cells that populate another field ("the 4
+cells that populate SNMP"), is none of these, and nothing reads it.
+Nor is a sentence in a comment line read: a comment holds no field.
+
 A sentence that the run shows to be false whatever its numbers -- "every
 cell is empty" of a field some cell is not empty on, "no cell drifts" of
 a field that drifts, "the whole list drifted" of a drift the reconciler
@@ -53,7 +75,8 @@ Usage (from the repo root)::
 
 It writes nothing but the expectation YAMLs, and in them only the digits
 of these sentences, and ``cell`` or ``cells`` after a number it writes
-(not where a plural verb follows, as in ``all 1 cells are``): the other
+(not where a plural verb follows, as in ``all 1 cells are``), and
+``populates`` or ``populate`` after that: the other
 words, the line breaks and the indentation stay as they
 were.  A count that moves from or to ``drifted on 0`` can make
 the rest of a reason wrong (it may name the cells that drifted), so read
@@ -98,6 +121,12 @@ class Run(NamedTuple):
     empty: int
     #: drifted cells the reconciler files as a drift of the whole list.
     structural: int
+
+
+#: After "N cells" in a sentence that counts every cell of the pair:
+#: no clause that picks some of them out ("on all 4 cells that carry an
+#: SNMP block" counts some of them).
+_EVERY = r"(?!\s+(?:that|which|whose|carrying|with|where)\b)"
 
 
 def _whole_list(run: Run, m: re.Match[str], field: str) -> bool:
@@ -154,7 +183,8 @@ SHAPES: tuple[Shape, ...] = (
     Shape(
         "all that populate it",
         re.compile(
-            r"[Pp]reserved\s+on\s+all\s+(?P<p>\d+)\s+cells?\s+that\s+populate\s+it\b"
+            r"[Pp]reserved\s+on\s+all\s+(?P<p>\d+)\s+(?:(?:committed\s+)?cells?\s+that"
+            r"\s+populate\s+(?:it|them)|populated\s+cells?)\b"
         ),
         ("p",),
         lambda r, m, f: (r.preserved,) if r.drifted == 0 < r.preserved else None,
@@ -202,6 +232,93 @@ SHAPES: tuple[Shape, ...] = (
             if _whole_list(r, m, f) and r.preserved + r.drifted == r.cells
             else None
         ),
+    ),
+    Shape(
+        "preserved on P of N",
+        re.compile(
+            r"[Pp]reserved(?:\s+verbatim|\s+exactly)?\s+on\s+(?P<p>\d+)\s+of"
+            r"\s+(?P<n>\d+)\s+(?P<n_word>cells?)\b" + _EVERY
+            # Not the three above, which say more.
+            + r"(?!;\s+no\s+cell\s+drifts)(?!,\s+and\s+empty\s+on\s+both\s+sides)"
+            r"(?!\.\s+On\s+(?:\d+\s+further|the\s+other)\s)"
+        ),
+        ("p", "n"),
+        lambda r, m, f: (r.preserved, r.cells) if r.preserved else None,
+    ),
+    Shape(
+        "drifts on D of N",
+        re.compile(
+            r"[Dd]rift(?:s|ed)\s+on\s+(?P<d>\d+)\s+of\s+(?P<n>\d+)\s+(?P<n_word>cells?)\b"
+            + _EVERY
+        ),
+        ("d", "n"),
+        lambda r, m, f: (r.drifted, r.cells) if r.drifted else None,
+    ),
+    Shape(
+        "drifts on D of the populated",
+        re.compile(
+            r"[Dd]rift(?:s|ed)\s+on\s+(?P<d>\d+)\s+of\s+(?:the\s+)?(?P<m>\d+)\s+"
+            r"(?:populated\s+cells?|(?:committed\s+)?cells?\s+that\s+populate\s+it)\b"
+            r"(?!,\s+preserved\s+on\s+\d)"
+        ),
+        ("d", "m"),
+        lambda r, m, f: (r.drifted, r.drifted + r.preserved) if r.drifted else None,
+    ),
+    Shape(
+        "drifted on D of the populated, preserved on P",
+        re.compile(
+            r"[Dd]rift(?:s|ed)\s+on\s+(?P<d>\d+)\s+of\s+(?:the\s+)?(?P<m>\d+)\s+"
+            r"(?:committed\s+)?cells?\s+that\s+populate\s+it,\s+preserved\s+on"
+            r"\s+(?P<p>\d+)"
+        ),
+        ("d", "m", "p"),
+        lambda r, m, f: (
+            (r.drifted, r.drifted + r.preserved, r.preserved) if r.drifted else None
+        ),
+    ),
+    Shape(
+        "drifted on every populated",
+        re.compile(
+            r"[Dd]rift(?:s|ed)\s+on\s+(?P<d>\d+)\s+committed\s+(?P<d_word>cells?)\s+that"
+            r"\s+(?P<d_verb>populates?)\s+it\b"
+        ),
+        ("d",),
+        lambda r, m, f: (r.drifted,) if r.drifted and not r.preserved else None,
+    ),
+    Shape(
+        "preserved on all",
+        re.compile(r"[Pp]reserved\s+on\s+all\s+(?P<n>\d+)\s+cells?\b" + _EVERY),
+        ("n",),
+        lambda r, m, f: (r.cells,) if r.preserved == r.cells else None,
+    ),
+    Shape(
+        "drifts on all",
+        re.compile(r"[Dd]rift(?:s|ed)\s+on\s+all\s+(?P<n>\d+)\s+cells?\b" + _EVERY),
+        ("n",),
+        lambda r, m, f: (r.cells,) if r.drifted == r.cells else None,
+    ),
+    Shape(
+        "empty on all",
+        re.compile(r"[Ee]mpty\s+on\s+all\s+(?P<n>\d+)\s+cells?\b" + _EVERY),
+        ("n",),
+        lambda r, m, f: (r.cells,) if r.drifted == r.preserved == 0 else None,
+    ),
+    Shape(
+        "not populated on any",
+        re.compile(
+            r"[Nn]ot\s+populated\s+on\s+any\s+of\s+the\s+(?P<n>\d+)\s+(?P<n_word>cells?)\b"
+        ),
+        ("n",),
+        lambda r, m, f: (r.cells,) if r.drifted == r.preserved == 0 else None,
+    ),
+    Shape(
+        "not populated on this pair",
+        re.compile(
+            r"[Nn]ot\s+populated\s+on\s+this\s+pair\s+\(0\s+of\s+(?P<n>\d+)\s+"
+            r"(?P<n_word>cells?)\)"
+        ),
+        ("n",),
+        lambda r, m, f: (r.cells,) if r.drifted == r.preserved == 0 else None,
     ),
 )
 
@@ -265,9 +382,24 @@ def run_numbers(c: Counter) -> Run:
     )
 
 
+def _in_a_comment(text: str, at: int) -> bool:
+    """Whether *at* is on a comment line of the YAML *text*.
+
+    A comment is ``#`` and a space; a line of a scalar may begin with an
+    issue's number (``#461 every ...``), and is no comment.
+    """
+    line = text[text.rfind("\n", 0, at) + 1:at].lstrip()
+    return line[:1] == "#" and line[1:2] in ("", " ", "\t")
+
+
 def _sentences(text: str) -> list[tuple[Shape, re.Match[str]]]:
     found = sorted(
-        ((shape, m) for shape in SHAPES for m in shape.pattern.finditer(text)),
+        (
+            (shape, m)
+            for shape in SHAPES
+            for m in shape.pattern.finditer(text)
+            if not _in_a_comment(text, m.start())
+        ),
         key=lambda sm: sm[1].start(),
     )
     for (_, a), (_, b) in itertools.pairwise(found):
@@ -328,11 +460,15 @@ def refresh_text(
             # The noun after a number agrees with it: "1 cell", "2 cells".
             if f"{g}_word" in m.re.groupindex:
                 edits[f"{g}_word"] = "cell" if v == 1 else "cells"
+            # And the verb after the noun: "1 cell that populates".
+            if f"{g}_verb" in m.re.groupindex:
+                verb = m.group(f"{g}_verb").removesuffix("s")
+                edits[f"{g}_verb"] = verb + "s" if v == 1 else verb
         if all(m.group(g) == str(v) for g, v in edits.items()):
             continue
         words = [
             f"{m.group(g)!r} -> {v!r}" for g, v in edits.items()
-            if g.endswith("_word") and m.group(g) != v
+            if g.endswith(("_word", "_verb")) and m.group(g) != v
         ]
         moved.append(
             f"{source}__{target} {field}: {said} -> {new}"

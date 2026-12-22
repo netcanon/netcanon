@@ -235,23 +235,28 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      Drifts on 1 of 5 cells, over 4 records, and the drift is a rename rather
-      than a dropped association: `bond1` -> `Bundle-Ether1` and `bond2` ->
-      `Bundle-Ether2`.  Membership itself survives — ether3/ether4 still point
-      at the first bundle and ether5/ether6 at the second — so the loss is the
-      operator-chosen bundle name, which is exactly what an operator greps for
-      when reading a config back.  Verified by round-trip rather than inferred:
-      see `lags` below, which is the same single finding measured from the
-      other side.  The two keys do NOT corroborate each other.
+      Drifts on 2 of 5 cells. On `user_contrib_crs310_ros7.rsc` the whole
+      `interfaces` list drifts (the target holds fewer interfaces; see
+      `interfaces[].name`). On `kitchen_sink.rsc` the drift is over 4 records,
+      and it is a rename rather than a dropped association: `bond1` ->
+      `Bundle-Ether1` and `bond2` -> `Bundle-Ether2`.  Membership itself
+      survives — ether3/ether4 still point at the first bundle and
+      ether5/ether6 at the second — so the loss is the operator-chosen bundle
+      name, which is exactly what an operator greps for when reading a config
+      back.  Verified by round-trip rather than inferred: see `lags` below,
+      which is the same single finding measured from the other side.  The two
+      keys do NOT corroborate each other.
     references: [mikrotik-iosxr-surface]
 
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
       A target-side drop, and a declaration-based call rather than an observed
-      one: no committed RouterOS cell carries a VRRP group, so this is
-      trivially empty on all 5 cells and the round-trip cannot demonstrate it.
-      The declarations are unambiguous.  mikrotik_routeros declares only LOSSY
+      one: no committed RouterOS cell carries a VRRP group, so the round-trip
+      cannot demonstrate it. Measured over 5 cells: drifted on 1, preserved on
+      0, both sides empty on 4; the drift is the whole `interfaces` list (the
+      target holds fewer interfaces; see `interfaces[].name`). The
+      declarations are unambiguous.  mikrotik_routeros declares only LOSSY
       paths under `/interfaces/interface/vrrp-groups/group/*` (mode,
       description), so as a source it CAN emit VRRP groups; cisco_iosxr
       declares the group anchor AND every child unsupported — mode, priority,

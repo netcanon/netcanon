@@ -145,7 +145,9 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 4 cells.  The FortiGate matrix declares
+      Preserved on 3 of 4 cells. On 1 further cell the whole `interfaces` list
+      drifted at once (the target holds one interface fewer; see
+      `interfaces[].name`). The FortiGate matrix declares
       `/interfaces/interface/config/description` lossy (the FortiOS alias is
       capped at 25 characters), but no fixture on this pair hits the cap, so
       declaring a loss here would over-claim.
@@ -183,8 +185,10 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on all 4 cells, including `/32` loopbacks and the SVI-style
-      addresses FortiGate carries on its VLAN child interfaces.  The
+      Preserved on 3 of 4 cells. On 1 further cell the whole `interfaces` list
+      drifted at once (the target holds one interface fewer; see
+      `interfaces[].name`). The addresses include `/32` loopbacks and the
+      SVI-style addresses FortiGate carries on its VLAN child interfaces.  The
       FortiOS dotted-mask form (`set ip 10.10.10.100 255.255.255.0`) converts
       to NX-OS CIDR and back without loss.
     references: [fg-nxos-surface]
@@ -203,10 +207,13 @@ per_field_expectation:
       Source-side absence: the fortigate_cli matrix declares
       `/interfaces/interface/switchport-mode` unsupported.  FortiOS is an
       L3-only firewall codec -- VLAN membership is carried by a child
-      interface's parent, never by switchport state -- so the field is empty
-      on all 4 cells.  NX-OS declares it SUPPORTED, so nothing is being lost
-      by the target; the operator simply has to build the switchport
-      configuration on the Nexus from scratch.
+      interface's parent, never by switchport state -- so no interface of the
+      source holds the field. Measured over 4 cells: drifted on 1, preserved
+      on 0, both sides empty on 3; the drift is the whole `interfaces` list
+      (the target holds one interface fewer; see `interfaces[].name`).  NX-OS
+      declares it SUPPORTED, so nothing is being lost by the target; the
+      operator simply has to build the switchport configuration on the Nexus
+      from scratch.
     references: [fg-nxos-surface]
 
   "interfaces[].access_vlan":
@@ -341,9 +348,11 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Preserved on all 3 populated cells.  FortiOS `set type vlan / set vlanid
-      <N>` child interfaces project onto the canonical VLAN list and re-parse
-      out of the NX-OS `vlan <id>` declarations with matching ids.
+      Empty on both sides of all 4 cells: no committed FortiGate configuration
+      of this pair yields a VLAN record, so what follows is the codecs'
+      mapping and not a measurement. FortiOS `set type vlan / set vlanid <N>`
+      child interfaces project onto the canonical VLAN list, and NX-OS writes
+      each as a `vlan <id>` declaration.
     references: [fg-nxos-surface]
 
   "vlans[].name":

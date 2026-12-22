@@ -69,7 +69,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Preserved on 14 of 15 cells.  The single drift is not a dropped value —
+      Preserved on 13 of 14 cells.  The single drift is not a dropped value —
       it is a fabricated one.  `ntc_carrier_interfaces.txt` carries no
       hostname, and the IOS-XR renderer substitutes a placeholder:
       `netcanon/migration/codecs/cisco_iosxr/render.py:93` reads
@@ -137,7 +137,7 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on all 11 populated cells.  Not one interface record vanishes
+      Preserved on all 10 populated cells.  Not one interface record vanishes
       across the corpus, so — unlike most pairs in this mesh — the sub-fields
       below carry no inherited structural drift and each stands on its own
       measurement.
@@ -154,7 +154,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Preserved on all 11 populated cells (139 records).  Admin state survives
+      Preserved on all 10 populated cells (139 records).  Admin state survives
       the round-trip: a shut port on IOS-XE arrives shut on IOS-XR.
     references: [iosxecli-iosxr-surface]
 
@@ -196,7 +196,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on 6 of the 11 populated cells, and the collapse is total in kind
+      Drifts on 6 of the 10 populated cells, and the collapse is total in kind
       rather than partial: every typed interface becomes `ianaift:other`.  On
       `kitchen_sink.txt`, 11 of 15 records change —
       `ianaift:ethernetCsmacd`, `ianaift:ieee8023adLag` and `ianaift:l3ipvlan`
@@ -554,7 +554,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: unsupported
     reason: >
-      Not populated on any of the 15 cells, so this rests on the matrices
+      Not populated on any of the 14 cells, so this rests on the matrices
       rather than an observed round-trip — stated rather than implied.  The
       target declares `/evpn-type5-routes/route` unsupported, reason "IOS-XR
       EVPN runs under top-level `l2vpn` + `evpn` + `bridge group` stanzas —
@@ -593,7 +593,7 @@ per_field_expectation:
   raw_sections:
     disposition: not_applicable
     note: >
-      Not populated on any of the 15 cells and neither codec declares a path
+      Not populated on any of the 14 cells and neither codec declares a path
       under raw sections.  No committed IOS-XE fixture carries an unparsed
       block that survives to render.
     references: [iosxecli-iosxr-surface]
@@ -611,7 +611,7 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: unsupported
     reason: >
-      Not populated on any of the 15 cells, so this rests on the matrices
+      Not populated on any of the 14 cells, so this rests on the matrices
       rather than an observed round-trip — stated rather than implied.  The
       source declares `/anycast-gateway-mac` supported; the target declares it
       unsupported, reason "IOS-XR has no VARP / distributed-anycast-gateway
