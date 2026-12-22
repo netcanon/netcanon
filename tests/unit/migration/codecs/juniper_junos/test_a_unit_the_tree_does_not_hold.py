@@ -46,6 +46,15 @@ REAL = Path(__file__).resolve().parents[4] / "fixtures" / "real" / "junos"
 _ROUTED_IP = "198.51.100.1"
 _ROUTED_TAG = 3200
 
+#: The targets whose output carries no sub-interface's tag: such a
+#: target holds the job instead, so the reader asks it for the routed
+#: unit's tag only where the job says ``completed``.  Every other
+#: target is asked whatever the job says, since a comment line about
+#: another statement (the VPLS instance) holds the job as well.
+#: Compared with what each target writes, in
+#: :func:`test_the_targets_that_write_no_tag`.
+_WRITES_NO_TAG = {"dell_os10"}
+
 #: A port under flexible-ethernet-services with a unit of each kind
 #: Juniper documents for it and a routed unit; a port of a
 #: cross-connect; a port of a VPLS circuit, in an instance; and a
@@ -145,14 +154,34 @@ def _problems(job: MigrationJob, target_name: str) -> list[str]:
         problems.append(f"{_ROUTED_IP} is on {[h.name for h in holders]}")
     elif (
         _ROUTED_TAG not in _tags(target_name, out, holders[0], job.rendered)
-        and job.status == MigrationJobStatus.completed
+        and (
+            target_name not in _WRITES_NO_TAG
+            or job.status == MigrationJobStatus.completed
+        )
     ):
-        # A target that writes no sub-interface's tag (AOS-CX,
-        # OS10) holds the job instead.
+        # A target that writes no sub-interface's tag holds the job
+        # instead (``_WRITES_NO_TAG``); any other has to write this one.
         problems.append(
-            f"{holders[0].name!r} does not carry {_ROUTED_TAG}, and the job is completed"
+            f"{holders[0].name!r} does not carry {_ROUTED_TAG}, and the job "
+            f"is {job.status.value}"
         )
     return problems
+
+
+def test_the_targets_that_write_no_tag() -> None:
+    """``_WRITES_NO_TAG`` is the targets whose output for ``_UNITS``
+    does not carry the routed unit's tag: a target that starts to
+    write one leaves the set, and one that stops joins it, before the
+    reader is allowed to ask it less."""
+    measured = set()
+    for target_name in list_public_codecs():
+        job = _job(_UNITS, target_name)
+        out = get_codec(target_name).parse(job.rendered)
+        holders = _holders(out, _ROUTED_IP)
+        assert len(holders) == 1, target_name
+        if _ROUTED_TAG not in _tags(target_name, out, holders[0], job.rendered):
+            measured.add(target_name)
+    assert measured == _WRITES_NO_TAG
 
 
 def _every_unit_as_before(state, *, unit_0):
