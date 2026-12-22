@@ -1690,6 +1690,22 @@ timestamp if your timezone matters for an audit.
   typed between double quotes come back with single ones, under a
   comment line.
 
+- **And the Junos notes onto OS10 say what the check measures.**  Twelve
+  reasons said only that the value does not survive the round trip.
+  Measured on the code now: every interface and every description comes
+  back, and the interfaces list grows by an `interface vlan<N>` stanza
+  for each VLAN, which is how OS10 makes one.  On the path the check
+  runs, which does not translate port names, a Junos name is written as
+  it stands and comes back as `other`, and none of 18 LAGs comes back as
+  a port-channel; with port names translated 16 do, two being given one
+  name.  Of 13 accounts, 8 come back with the same crypt; 4 that hold a
+  placeholder and 1 with no secret are left out with a comment line.
+  Each of 17 instances comes back as `ip vrf <name>`, without its route
+  distinguisher, route targets, L3 VNI or description.  No SNMPv3 user
+  is written: a Junos key is localised to its own device.  A
+  configuration group's content is read where it applies; the group
+  itself is not written.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
