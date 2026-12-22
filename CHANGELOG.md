@@ -1557,6 +1557,15 @@ timestamp if your timezone matters for an audit.
   every VLAN (177 entries), a LAG among them under its name with the
   space taken out.  The local accounts are still lost, 7 of 7.
 
+- **And the VyOS to AOS-S reference page says a `vif` is a VLAN.**
+  Since 2026-11-11 the AOS-S renderer writes a `vif` as the VLAN of its
+  tag, and the expectation notes say so; the reference page still said
+  the `vif`s come back as ordinary interfaces and no cell makes a VLAN
+  record.  A banner now says what the output holds, measured: `eth1.100`
+  comes back as VLAN 100 and `Vlan100`, without its description; the
+  disabled `eth1.200` is not written; and of 56 interface records 44
+  come back, 43 under their own name.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
