@@ -12,16 +12,18 @@
 # and NOT the L2 + services surface RouterOS carries as a matter of course.
 #
 # The dominant loss on this pair is NOT the interface-inventory shrink that
-# characterises the campus pairs.  The interface list is preserved 1:1 on every
-# cell (46 of 46 records; 2->2, 9->9, 7->7, 16->16, 12->12) and interface names
-# survive VERBATIM — `ether1`, `bridge1`, `bond1`, `vlan100` all come back out
-# of the IOS-XR render under those names, never rewritten into
-# `GigabitEthernet0/0/0/1` shape.  Every `interfaces[].*` value key below is
-# therefore `good` on measurement, with zero mismatches across all 46 records.
+# characterises the campus pairs.  The interface list is preserved 1:1 on four
+# cells (1->1, 9->9, 7->7, 12->12); on the fifth, seven ports whose names hold
+# a space come back as three records under their first words (16->12; 45
+# records in, 41 out -- see `interfaces[].name`).  A name with no space
+# survives VERBATIM — `ether1`, `bridge1`, `bond1`, `vlan100` all come back
+# out of the IOS-XR render under those names, never rewritten into
+# `GigabitEthernet0/0/0/1` shape.  Each `good` value key below has zero
+# mismatches on the records that come back under their own name.
 #
 # What is lost instead is WHOLE SUBSYSTEMS.  Three canonical subsystems that
 # RouterOS populates reach the IOS-XR render and produce no output line at all:
-# `vlans` (9 records -> 0), `dhcp_servers` (5 -> 0) and `radius_servers`
+# `vlans` (8 records -> 0), `dhcp_servers` (5 -> 0) and `radius_servers`
 # (2 -> 0).  Those are vanished records, not degraded
 # ones, so they are recorded `unsupported` (blocks) rather than `lossy`
 # (warns and stays compatible) per netcanon #436.
@@ -139,55 +141,64 @@ per_field_expectation:
 
   # -- Interfaces -- the surface that survives on this pair ------------------
   #
-  # Unlike the campus pairs, the interface list does NOT shrink here: 46 of 46
-  # records survive on all 5 cells and names are preserved verbatim.  The
-  # value keys below are `good` on direct per-record measurement (join on
-  # `name`, compare each sub-field, aggregate across all cells) rather than on
-  # a matrix declaration.  Only `interface_type` and `lag_member_of` drift.
+  # Unlike the campus pairs, the interface list shrinks only where a name
+  # holds a space: 45 records in, 41 out, and every name without a space
+  # comes back verbatim (see `interfaces[].name`).  The value keys below are
+  # `good` on direct per-record measurement (join on `name`, compare each
+  # sub-field, aggregate across all cells) rather than on a matrix
+  # declaration.  Besides `name`, only `interface_type` and `lag_member_of`
+  # drift.
 
   "interfaces[].name":
     disposition: lossy
     reason: >
-      A RouterOS interface name is free text, and a port an operator has
-      named can hold a space (`Access Point`, `CLUSTER - PVE3` on the
-      CRS310 capture); an IOS-XR interface name holds none.  This bare
-      round-trip does not run `translate_port_names`, so the name is
-      written as it stands -- `interface Access Point` -- and read back as
-      its first word: `Access`, and the three `CLUSTER - ...` ports as one
-      `CLUSTER`.  A name with no space round-trips verbatim: the IOS-XR
-      codec accepts and re-emits `ether1`, `bridge1`, `bond1`, `vlan100`,
-      `sfp-sfpplus1` unchanged rather than mapping them onto native
+      A RouterOS interface name is free text, and a port an operator has named
+      can hold a space (`Access Point`, `CLUSTER - PVE3` on the CRS310
+      capture); an IOS-XR interface name holds none.  This bare round-trip
+      does not run `translate_port_names`, so the name is written as it stands
+      -- `interface Access Point` -- and read back as its first word:
+      `Access`, and the three `CLUSTER - ...` ports as one `CLUSTER`. Seven
+      ports on that input hold a space, and come back as three records (16 in,
+      12 out; 45 and 41 over the corpus): two groups of three share a first
+      word, and the three records of each, equal in every field after the
+      trip, are read back as one.  A name with no space round-trips verbatim:
+      the IOS-XR codec accepts and re-emits `ether1`, `bridge1`, `bond1`,
+      `vlan100`, `sfp-sfpplus1` unchanged rather than mapping them onto native
       4-segment IOS-XR port names.  Note the separate
-      `CanonicalInterface.default_name` (the RouterOS factory port label)
-      IS dropped; it is not covered by this key and is recorded in the
-      reference doc rather than declared here.  Through
-      the pipeline the translator lists a name it cannot read -- every name
-      with a space among them -- as untranslated, and the job is `partial`
-      until a port-rename map entry decides it.
+      `CanonicalInterface.default_name` (the RouterOS factory port label) IS
+      dropped; it is not covered by this key and is recorded in the reference
+      doc rather than declared here.  Through the pipeline the translator
+      lists a name it cannot read -- every name with a space among them -- as
+      untranslated, and the job is `partial` until a port-rename map entry
+      decides it.
     references: [mikrotik-iosxr-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
       Both matrices declare `/interfaces/interface/config/description`
-      supported, and the round-trip agrees: 24 of 46 records carry a
-      description and all 24 match, with 0 mismatches and the remaining 22
-      empty on both sides.
+      supported, and the round-trip agrees: 24 of 45 records carry a
+      description, and all 24 come back under their own name and match, with 0
+      mismatches.  Of the other 21, the 14 that come back are empty on both
+      sides, and the 7 whose names hold a space carry none.
     references: [mikrotik-iosxr-surface]
 
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on all 46 records across all 5 cells, 0
-      mismatches.  A RouterOS `disabled=yes` port arrives shut on IOS-XR rather
-      than silently up.
+      Admin state preserved on all 38 records that come back under their own
+      name, 0 mismatches (the 7 whose names hold a space are booked on
+      `interfaces[].name`).  A RouterOS `disabled=yes` port arrives shut on
+      IOS-XR rather than silently up.
     references: [mikrotik-iosxr-surface]
 
   "interfaces[].mtu":
     disposition: good
     note: >
-      17 of 46 records carry a non-default MTU and all 17 match; the other 29
-      are empty on both sides.  0 mismatches.
+      23 of 45 records carry an MTU, and the other 22 are empty on both sides.
+      Of the 23, the 16 that come back under their own name all match; the
+      other 7 are the ports whose names hold a space, which come back as three
+      records, each with an MTU (see `interfaces[].name`).  0 mismatches.
     references: [mikrotik-iosxr-surface]
 
   "interfaces[].ipv6_addresses":
@@ -217,21 +228,23 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 5 cells and on all 46 records — a total, clean loss, and
-      both matrices already declare `/interfaces/interface/config/type` lossy.
-      The mechanism is in the target's own declared reason: the IOS-XR CLI
-      parser infers type from the NAME PREFIX (`GigabitEthernet` ->
-      ethernetCsmacd, `Loopback` -> softwareLoopback, `Bundle-Ether` ->
-      ieee8023adLag, `MgmtEth`, `tunnel-*`).  RouterOS names match none of
-      those, so 45 of 46 records land on `ianaift:other`: 27 from
-      ethernetCsmacd, 9 from l3ipvlan, 5 from bridge, 2 from ieee8023adLag and
-      2 from an already-empty type.  The 46th is the one to watch — a RouterOS
-      bridge named `loopback` is RE-TYPED to `ianaift:softwareLoopback`, not
-      merely downgraded.  The heuristic reads the operator's chosen name and
-      asserts a type the source never stated; it matches intent in that
-      instance, but a bridge named `tunnel-x` would mutate the same way with
-      less luck.  This drift is independent of every other interface key —
-      no record vanishes on this pair — so it corroborates nothing else.
+      Drifts on all 5 cells and on every record that comes back under its own
+      name, 38 of 45 — a total, clean loss, and both matrices already declare
+      `/interfaces/interface/config/type` lossy. The mechanism is in the
+      target's own declared reason: the IOS-XR CLI parser infers type from the
+      NAME PREFIX (`GigabitEthernet` -> ethernetCsmacd, `Loopback` ->
+      softwareLoopback, `Bundle-Ether` -> ieee8023adLag, `MgmtEth`,
+      `tunnel-*`).  RouterOS names match none of those, so 37 of those 38
+      records land on `ianaift:other`: 21 from ethernetCsmacd, 8 from
+      l3ipvlan, 5 from bridge, 2 from ieee8023adLag and 1 from an
+      already-empty type.  The 38th is the one to watch — a RouterOS bridge
+      named `loopback` is RE-TYPED to `ianaift:softwareLoopback`, not merely
+      downgraded.  The heuristic reads the operator's chosen name and asserts
+      a type the source never stated; it matches intent in that instance, but
+      a bridge named `tunnel-x` would mutate the same way with less luck.
+      This drift is independent of every other interface key — the seven
+      records that do not come back under their own name are booked on
+      `interfaces[].name` — so it corroborates nothing else.
     references: [mikrotik-iosxr-surface]
 
   "interfaces[].lag_member_of":
@@ -282,23 +295,27 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       A total drop, verified by round-trip rather than inferred from the drift
-      shape: all 9 CanonicalVLAN records across the 3 cells that populate them
-      are gone after the trip (1->0, 5->0, 3->0), and the rendered IOS-XR
-      config contains no VLAN table stanza at all.  IOS-XR is SP-routing with
-      no campus L2 model — the target matrix declares switchport-mode,
-      access-vlan, trunk-allowed-vlans, trunk-native-vlan and voice-vlan all
-      unsupported, and VLANs on XR are dot1q sub-interfaces rather than a VLAN
-      table.  Recorded `unsupported` rather than `lossy` because a vanished
-      record is not lossy (#436): `lossy` warns and stays compatible, which
-      would badly understate this.
+      shape: all 8 CanonicalVLAN records across the 2 cells that populate them
+      are gone after the trip (5->0, 3->0), and the rendered IOS-XR config
+      contains no VLAN table stanza at all.  A third cell gains one: RouterOS
+      reads a VLAN interface on a port as a tag of that interface (`gn-mgmt`,
+      tag 84 on `ether3`, on `routeros_diff_verbose_export.rsc`), the render
+      writes it `encapsulation dot1q 84`, and the IOS-XR parser reads a VLAN
+      84 back from that line, a VLAN record the source tree does not hold.
+      IOS-XR is SP-routing with no campus L2 model — the target matrix
+      declares switchport-mode, access-vlan, trunk-allowed-vlans,
+      trunk-native-vlan and voice-vlan all unsupported, and VLANs on XR are
+      dot1q sub-interfaces rather than a VLAN table.  Recorded `unsupported`
+      rather than `lossy` because a vanished record is not lossy (#436):
+      `lossy` warns and stays compatible, which would badly understate this.
       One trap for anyone verifying by eye: the L3 INTERFACE survives even
-      though the VLAN does not.  The render emits `interface vlan100` with
-      ` description Users VLAN`, so grepping the output for the VLAN's
+      though the VLAN does not.  The render emits `interface vlan100` with `
+      description Users VLAN`, so grepping the output for the VLAN's
       description finds a hit — but the CanonicalVLAN record carrying that id,
-      name and description has no counterpart.
-      This key also owns the structural-drift signal for the whole `vlans`
-      list: it is declared first so the reconciler attributes the record-level
-      loss here, once, instead of multiplying it across all six VLAN keys.
+      name and description has no counterpart. This key also owns the
+      structural-drift signal for the whole `vlans` list: it is declared first
+      so the reconciler attributes the record-level loss here, once, instead
+      of multiplying it across all six VLAN keys.
     references: [mikrotik-iosxr-surface]
 
   "vlans[].name":
@@ -622,11 +639,11 @@ per_field_expectation:
       Source-side gap, and the pair's sharpest irony.  cisco_iosxr carries the
       richest VRF surface in the mesh — it renders `vrf <name>` plus
       address-family and import/export route-targets cleanly, and declares
-      `/routing-instances/instance` merely LOSSY (over the
-      route-distinguisher derivation) rather than unsupported.  None of it
-      engages: mikrotik_routeros declares both `/routing-instances/instance`
-      and `/routing-instances/instance/instance-type` UNSUPPORTED, no committed
-      cell populates a routing instance, and 0 of 46 interface records carry a
+      `/routing-instances/instance` merely LOSSY (over the route-distinguisher
+      derivation) rather than unsupported.  None of it engages:
+      mikrotik_routeros declares both `/routing-instances/instance` and
+      `/routing-instances/instance/instance-type` UNSUPPORTED, no committed
+      cell populates a routing instance, and 0 of 45 interface records carry a
       `vrf`.  This pair does not exercise the target's VRF capability at all.
       A RouterOS source also cannot express a VRF-scoped static route
       (`/routing/static-route/vrf` is declared unsupported), so VRF structure

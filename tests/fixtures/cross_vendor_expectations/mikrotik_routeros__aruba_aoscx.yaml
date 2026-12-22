@@ -13,11 +13,13 @@
 # router-services surface RouterOS is built around.
 #
 # The dominant loss on this pair is that router-services cliff, not a
-# structural record drop. The interface list does NOT shrink (2->2, 7->7,
-# 9->9, 12->12, 16->16 across the five cells; 46 records, zero vanished), so
-# each `interfaces[].*` sub-key is judged on its own merits — six of the eight
-# are `good`. What is dropped whole is DHCP, DNS, NTP, RADIUS, SNMP trap hosts
-# and every local account.
+# structural record drop. The interface list keeps its count on four cells
+# (1->1, 7->7, 9->9, 12->12); on the fifth, seven ports whose names hold a
+# space come back as three records under their first words (16->12; 45
+# records in, 41 out, booked on `interfaces[].name`). Each `interfaces[].*`
+# sub-key is judged on its own merits — five of the nine are `good`. What is
+# dropped whole is DHCP, DNS, NTP, RADIUS, SNMP trap hosts and every local
+# account.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
 # a full `run_full_mesh.py` pass over the committed corpus, resolved through
@@ -125,29 +127,33 @@ per_field_expectation:
 
   # -- Interfaces -- the surface that mostly survives ------------------------
   #
-  # Unlike the sibling AOS-CX pairs, the interface record count is identical
-  # on every cell (46 records in, 46 out), so no sub-key inherits a record
-  # drop.  Exactly two keys drift, each with its own single cause.
+  # Unlike the sibling AOS-CX pairs, the interface record count holds on four
+  # cells of five.  On the fifth, seven ports whose names hold a space come
+  # back as three records (16 in, 12 out; 45 and 41 over the corpus), which
+  # is booked on `interfaces[].name`, and the other keys are not compared
+  # record by record on that cell.  Three keys drift, each with its own
+  # single cause: `name`, `interface_type` and `lag_member_of`.
 
   "interfaces[].name":
     disposition: lossy
     reason: >
-      A RouterOS interface name is free text, and a port an operator has
-      named can hold a space (`Access Point`, `CLUSTER - PVE3` on the
-      CRS310 capture); an AOS-CX interface name holds none.  This bare
-      round-trip does not run `translate_port_names`, so the name is
-      written as it stands -- `interface Access Point` -- and read back as
-      its first word: `Access`, and the three `CLUSTER - ...` ports as one
-      `CLUSTER`.  A name with no space round-trips verbatim, and no
-      interface record is dropped anywhere on this pair.  Read that as "the
-      canonical string survived intact", NOT as target-syntax validity: the
-      rendered config contains stanzas like `interface ether1` and
-      `interface bond1`, which are not configurable interface names on an
-      AOS-CX switch.  A port-rename map is a mandatory separate cutover
-      step.  Through
-      the pipeline the translator lists a name it cannot read -- every name
-      with a space among them -- as untranslated, and the job is `partial`
-      until a port-rename map entry decides it.
+      A RouterOS interface name is free text, and a port an operator has named
+      can hold a space (`Access Point`, `CLUSTER - PVE3` on the CRS310
+      capture); an AOS-CX interface name holds none.  This bare round-trip
+      does not run `translate_port_names`, so the name is written as it stands
+      -- `interface Access Point` -- and read back as its first word:
+      `Access`, and the three `CLUSTER - ...` ports as one `CLUSTER`. Seven
+      ports on that input hold a space, and come back as three records (16 in,
+      12 out; 45 and 41 over the corpus): two groups of three share a first
+      word, and the three records of each, equal in every field after the
+      trip, are read back as one.  A name with no space round-trips verbatim.
+      Read that as "the canonical string survived intact", NOT as
+      target-syntax validity: the rendered config contains stanzas like
+      `interface ether1` and `interface bond1`, which are not configurable
+      interface names on an AOS-CX switch.  A port-rename map is a mandatory
+      separate cutover step.  Through the pipeline the translator lists a name
+      it cannot read -- every name with a space among them -- as untranslated,
+      and the job is `partial` until a port-rename map entry decides it.
     references: [mikrotik-aoscx-surface]
 
   "interfaces[].description":
@@ -211,18 +217,21 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 5 cells, and on all 46 interface records.  The AOS-CX
-      matrix declares `/interfaces/interface/config/type` lossy and gives the
-      mechanism: AOS-CX carries no IANA ifType, so the codec infers it from
-      the interface-NAME shape (`1/1/1` -> ethernetCsmacd, `vlan N` ->
-      l3ipvlan, `lag N` -> ieee8023adLag, `loopback N` -> softwareLoopback).
-      RouterOS names match none of those shapes, so `ether1`, `bridge1`,
-      `vlan100`, `bond1` and `sfp-sfpplus1` all collapse to `ianaift:other` —
-      ethernetCsmacd, bridge, l3ipvlan and ieee8023adLag alike.  Records that
-      carried no source type gain `ianaift:other`, which is an invention
-      rather than a loss.  One cause, 46 records: this is NOT independent
-      evidence for any other interface key.  It resolves itself once the ports
-      are renamed to AOS-CX shapes.
+      Drifts on every cell: of the 38 records that come back under their own
+      name, 35 come back `ianaift:other` and 3 keep `ianaift:l3ipvlan`.  The
+      AOS-CX matrix declares `/interfaces/interface/config/type` lossy and
+      gives the mechanism: AOS-CX carries no IANA ifType, so the codec infers
+      it from the interface-NAME shape (`1/1/1` -> ethernetCsmacd, `vlan N` or
+      `vlanN` -> l3ipvlan, `lag N` -> ieee8023adLag, `loopback N` ->
+      softwareLoopback). RouterOS names match none of those shapes but
+      `vlanN`, so `ether1`, `bridge1`, `bond1` and `sfp-sfpplus1` all collapse
+      to `ianaift:other` — ethernetCsmacd, bridge, ieee8023adLag and the VLAN
+      interfaces named otherwise alike; only `vlan100`, `vlan200` and
+      `vlan300` on `kitchen_sink.rsc` keep l3ipvlan.  Records that carried no
+      source type gain `ianaift:other`, which is an invention rather than a
+      loss.  One cause, 35 records: this is NOT independent evidence for any
+      other interface key.  It resolves itself once the ports are renamed to
+      AOS-CX shapes.
     references: [mikrotik-aoscx-surface]
 
   "interfaces[].lag_member_of":

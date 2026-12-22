@@ -1459,6 +1459,19 @@ timestamp if your timezone matters for an audit.
   not all of them.  The notes of that source onto AOS-CX, NX-OS, OS10
   and VyOS say so now.
 
+- **And the interfaces and VLANs of RouterOS.**  The RouterOS inputs
+  hold 45 interface records, not 46, and 8 VLAN records, not 9: an
+  address held disabled makes no record of its own, and a VLAN interface
+  on a port is a tag of that interface (VLAN 84 on `ether3`), not a
+  VLAN.  A port name that an export breaks over two lines is read whole,
+  so seven ports whose names hold a space reach AOS-CX and IOS XR, which
+  read each back as its first word, and two groups of three that are
+  then equal in every field are read as one: 16 records in and 12 out on
+  that input, 45 and 41 in all.  23 records carry an MTU, not 17, since
+  an MTU of its own is a field of the tree, and AOS-CX keeps `vlan100` a
+  VLAN interface.  The notes of that source onto AOS-CX, IOS XR and VyOS
+  say so now.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
