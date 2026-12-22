@@ -117,7 +117,21 @@ omitted, so the coverage gap is explicit.
     to grab the page, summarise into
     `docs/vendor-references/<source>_to_<target>/<topic>.md`, and
     cite by `id` in the YAML.
-4.  Honest classification beats optimistic.  When you can't decide
+4.  A reason or a note may say what the committed inputs show, in
+    one of the sentences `tools/refresh_measured_counts.py` lists:
+    `Measured over N cells: drifted on a, preserved on b, both sides
+    empty on c`, `Preserved on P of N cells; no cell drifts`, `all N
+    cells are empty on both sides` and the others there.  The numbers
+    are counts of the reconciliation's cells for the pair and field,
+    and `tests/integration/test_cross_mesh_ci_guard.py` holds each
+    sentence to its run, a sentence such as "no cell drifts" or "the
+    whole list drifted" by what it says as well as by its numbers.
+    Write them with `python tools/refresh_measured_counts.py --write`,
+    and after a change that moves them run it again; a sentence it
+    names as untrue whatever its numbers is rewritten by hand.  A count
+    in other words is checked by nothing, so give one only where
+    nothing would ever need to change it.
+5.  Honest classification beats optimistic.  When you can't decide
     after ~5 minutes, mark `lossy` with `reason: "deferred to
     subsequent audit pass"` and move on — `meta.certainty` already
     flags incomplete pairs.

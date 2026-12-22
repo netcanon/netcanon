@@ -50,11 +50,11 @@ per_field_expectation:
     reason: >
       OPNsense renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 1 cells are empty on both sides, so this
+      CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. Measured
-      over 1 cell: drifted on 0, preserved on 0, both sides empty on
-      1.
+      over 10 cells: drifted on 0, preserved on 0, both sides empty on
+      10.
     references: [os10-opnsense-surface]
 
   apply_groups:
@@ -68,7 +68,7 @@ per_field_expectation:
   dhcp_servers:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -96,7 +96,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -113,7 +113,7 @@ per_field_expectation:
   hostname:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
@@ -156,7 +156,13 @@ per_field_expectation:
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells. On 9 further cells the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
@@ -168,7 +174,7 @@ per_field_expectation:
       ethernetCsmacd, vlan -> l3ipvlan, port-channel -> ieee8023adLag,
       loopback -> softwareLoopback, mgmt -> ethernetCsmacd). Inference is
       best-effort and will not recover every IANA type a cross-vendor source
-      carried. Measured over 1 cell: drifted on 1, preserved on 0, both sides
+      carried. Measured over 10 cells: drifted on 10, preserved on 0, both sides
       empty on 0. The OPNsense parser types a `<vlan>` device
       `ianaift:l3ipvlan`, so a VLAN interface the render writes as one comes
       back with that type; every other interface comes back untyped.
@@ -177,21 +183,39 @@ per_field_expectation:
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells. On 9 further cells the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 0 of 10 cells. On 9 further cells the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
   interfaces[].lag_member_of:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells. On 9 further cells the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
@@ -224,14 +248,14 @@ per_field_expectation:
       ordering but not exact election timing — VRRP priorities are
       advisory weights, CARP advskews are advertisement-interval
       offsets, so cross-protocol migration loses the timing semantics.
-      Measured over 1 cell: drifted on 1, preserved on 0, both sides
-      empty on 0.
+      Measured over 10 cells: drifted on 9, preserved on 0, both sides
+      empty on 1.
     references: [os10-opnsense-surface]
 
   lags:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 8 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
@@ -299,7 +323,7 @@ per_field_expectation:
   radius_servers:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -317,8 +341,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0. Sample drift: all 2 routing_instances dropped.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7. Sample drift: all 2 routing_instances dropped.
     references: [os10-opnsense-surface]
 
   routing_instances[].description:
@@ -326,16 +350,16 @@ per_field_expectation:
     reason: >
       The anchor renders but the value does not survive the round
       trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 1
-      cell: drifted on 1, preserved on 0, both sides empty on 0.
+      line; the VRF renders, its description does not. Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-opnsense-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-opnsense-surface]
 
   snmp.communities:
@@ -352,14 +376,14 @@ per_field_expectation:
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-opnsense-surface]
 
@@ -385,8 +409,8 @@ per_field_expectation:
       the codec writes none, since which protocols the plugin gives a
       user is not
       established; operators re-declare v3 users on the target after
-      migration. Measured over 1 cell: drifted on 1, preserved on 0,
-      both sides empty on 0.
+      migration. Measured over 10 cells: drifted on 1, preserved on 0,
+      both sides empty on 9.
     references: [os10-opnsense-surface]
 
   static_routes:
@@ -495,7 +519,7 @@ per_field_expectation:
       cannot exist on the target side at all. OPNsense binds a VLAN to
       a single parent sub-interface; multi-port tagged membership
       (switchport's VLAN-centric twin) is dropped on render. Measured
-      over 1 cell: drifted on 1, preserved on 0, both sides empty on
+      over 10 cells: drifted on 10, preserved on 0, both sides empty on
       0.
     references: [os10-opnsense-surface]
 
@@ -506,7 +530,7 @@ per_field_expectation:
       cannot exist on the target side at all. OPNsense binds a VLAN to
       a single parent sub-interface; multi-port untagged membership
       (switchport's VLAN-centric twin) is dropped on render. Measured
-      over 1 cell: drifted on 1, preserved on 0, both sides empty on
+      over 10 cells: drifted on 10, preserved on 0, both sides empty on
       0.
     references: [os10-opnsense-surface]
 
@@ -515,17 +539,17 @@ per_field_expectation:
     reason: >
       OPNsense renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 1 cells are empty on both sides, so this
+      CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. VXLAN not
-      modelled — OPNsense is a firewall codec. Measured over 1 cell:
-      drifted on 0, preserved on 0, both sides empty on 1.
+      modelled — OPNsense is a firewall codec. Measured over 10 cells:
+      drifted on 0, preserved on 0, both sides empty on 10.
     references: [os10-opnsense-surface]
 
   vxlan_vnis[].mcast_group:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -534,7 +558,7 @@ per_field_expectation:
   vxlan_vnis[].vlan_id:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -545,9 +569,9 @@ per_field_expectation:
     reason: >
       OPNsense renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 1 cells are empty on both sides, so this
+      CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. VXLAN not
-      modelled — OPNsense is a firewall codec. Measured over 1 cell:
-      drifted on 0, preserved on 0, both sides empty on 1.
+      modelled — OPNsense is a firewall codec. Measured over 10 cells:
+      drifted on 0, preserved on 0, both sides empty on 10.
     references: [os10-opnsense-surface]

@@ -158,7 +158,14 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 9 cells that populate it.  Both matrices declare
+      Preserved on 8 of 11 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit.  Both matrices
+      declare
       `/interfaces/interface/config/description` supported and the AOS-CX
       render emits a literal `description` line per interface.  Includes
       descriptions the Junos two-pass parse inherited from an apply-group.

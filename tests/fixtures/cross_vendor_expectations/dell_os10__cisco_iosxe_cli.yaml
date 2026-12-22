@@ -48,7 +48,7 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -65,7 +65,7 @@ per_field_expectation:
   dhcp_servers:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -93,7 +93,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -110,21 +110,21 @@ per_field_expectation:
   hostname:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   interfaces[].description:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
@@ -134,21 +134,21 @@ per_field_expectation:
       The anchor renders but the value does not survive the round
       trip. CLI parser infers interface type from the name prefix
       (GigabitEthernet → ethernetCsmacd, Loopback → softwareLoopback)
-      but cannot detect all IANA types. Measured over 1 cell: drifted
-      on 1, preserved on 0, both sides empty on 0.
+      but cannot detect all IANA types. Measured over 10 cells: drifted
+      on 8, preserved on 2, both sides empty on 0.
     references: [os10-iosxe-surface]
 
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
@@ -156,28 +156,28 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2.
     references: [os10-iosxe-surface]
 
   interfaces[].mtu:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   interfaces[].vrrp_groups:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
@@ -185,8 +185,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0. Sample drift: {"lags[0] {'name': 'port-
+      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2. Sample drift: {"lags[0] {'name': 'port-
       channel100'}": {'name': {'source': 'port-channel100', 'target':
       'Port-channel100'}}, "lags[1] {'name': 'port-channel200'}":
       {'name': {'source': 'port-channel200', 'target': 'P.
@@ -196,16 +196,16 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-iosxe-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 1, preserved on 2, both
+      sides empty on 7.
     references: [os10-iosxe-surface]
 
   local_users[].name:
@@ -241,7 +241,7 @@ per_field_expectation:
   radius_servers:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -258,7 +258,7 @@ per_field_expectation:
   routing_instances:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
@@ -273,35 +273,35 @@ per_field_expectation:
   routing_instances[].name:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
@@ -309,14 +309,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
+      sides empty on 9.
     references: [os10-iosxe-surface]
 
   static_routes:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 5 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
@@ -352,14 +352,14 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   vlans[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 8 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
@@ -379,21 +379,21 @@ per_field_expectation:
   vlans[].tagged_ports:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   vlans[].untagged_ports:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-surface]
 
   vxlan_vnis:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -402,7 +402,7 @@ per_field_expectation:
   vxlan_vnis[].mcast_group:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -411,7 +411,7 @@ per_field_expectation:
   vxlan_vnis[].vlan_id:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -420,7 +420,7 @@ per_field_expectation:
   vxlan_vnis[].vni:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.

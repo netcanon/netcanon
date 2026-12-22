@@ -272,7 +272,7 @@ per_field_expectation:
       (since 2026-11-20), and the juniper_junos renderer writes it in
       `set system time-zone`, a name of the tz database or GMT and an
       offset, read back by its parser.  Measured over 4 cells: drifted
-      on 0, preserved on 2, both sides empty on 2.
+      on 0, preserved on 4, both sides empty on 0.
     references: [fortios-cli-reference, junos-initial-config]
 
   syslog_servers:

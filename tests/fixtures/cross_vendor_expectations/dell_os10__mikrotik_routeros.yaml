@@ -50,11 +50,11 @@ per_field_expectation:
     reason: >
       RouterOS renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 1 cells are empty on both sides, so this
+      CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. Measured
-      over 1 cell: drifted on 0, preserved on 0, both sides empty on
-      1.
+      over 10 cells: drifted on 0, preserved on 0, both sides empty on
+      10.
     references: [os10-routeros-surface]
 
   apply_groups:
@@ -68,7 +68,7 @@ per_field_expectation:
   dhcp_servers:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -96,7 +96,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -113,7 +113,7 @@ per_field_expectation:
   hostname:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-routeros-surface]
 
@@ -121,7 +121,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-routeros-surface]
 
@@ -143,7 +143,7 @@ per_field_expectation:
       The anchor renders but the value does not survive the round
       trip. RouterOS does not expose IANA ifType; the codec infers it
       from the interface-name prefix (etherN → ethernetCsmacd, vlanN →
-      l3ipvlan). Measured over 1 cell: drifted on 1, preserved on 0,
+      l3ipvlan). Measured over 10 cells: drifted on 10, preserved on 0,
       both sides empty on 0.
     references: [os10-routeros-surface]
 
@@ -163,7 +163,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-routeros-surface]
 
@@ -171,7 +171,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-routeros-surface]
 
@@ -179,7 +179,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-routeros-surface]
 
@@ -199,14 +199,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-routeros-surface]
 
   lags:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 8 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-routeros-surface]
 
@@ -280,7 +280,7 @@ per_field_expectation:
   radius_servers:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -298,8 +298,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0. Sample drift: all 2 routing_instances dropped.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7. Sample drift: all 2 routing_instances dropped.
     references: [os10-routeros-surface]
 
   routing_instances[].description:
@@ -307,36 +307,36 @@ per_field_expectation:
     reason: >
       The anchor renders but the value does not survive the round
       trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 1
-      cell: drifted on 1, preserved on 0, both sides empty on 0.
+      line; the VRF renders, its description does not. Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-routeros-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-routeros-surface]
 
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-routeros-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-routeros-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-routeros-surface]
 
@@ -365,8 +365,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
+      sides empty on 9.
     references: [os10-routeros-surface]
 
   static_routes:
@@ -407,7 +407,7 @@ per_field_expectation:
       The anchor renders but the value does not survive the round trip.
       RouterOS exposes a single per-VLAN ``comment`` field, which the parser
       maps to the VLAN name; a separate description collides with it on render
-      and may be conflated with the name. Measured over 1 cell: drifted on 1,
+      and may be conflated with the name. Measured over 10 cells: drifted on 10,
       preserved on 0, both sides empty on 0.  This field also owns the change
       of the list's size: on the four dellgeos TORs every VLAN is written on
       the management port and read back as a routed sub-interface of it, with
@@ -443,8 +443,8 @@ per_field_expectation:
       trip. A RouterOS VLAN is an interface (/interface vlan), and its
       name is that interface's (vlan10); another platform's VLAN name
       is written as the interface's comment=, which the RouterOS
-      parser reads back as the VLAN's description. Measured over 1 cell:
-      drifted on 1, preserved on 0, both sides empty on 0.
+      parser reads back as the VLAN's description. Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-routeros-surface]
 
   vlans[].tagged_ports:
@@ -454,7 +454,7 @@ per_field_expectation:
       cannot exist on the target side at all. RouterOS binds a VLAN
       interface to a single parent; multi-port tagged membership
       (switchport's VLAN-centric twin) is dropped on render. Measured
-      over 1 cell: drifted on 1, preserved on 0, both sides empty on
+      over 10 cells: drifted on 10, preserved on 0, both sides empty on
       0.
     references: [os10-routeros-surface]
 
@@ -465,7 +465,7 @@ per_field_expectation:
       cannot exist on the target side at all. RouterOS binds a VLAN
       interface to a single parent; multi-port untagged membership
       (switchport's VLAN-centric twin) is dropped on render. Measured
-      over 1 cell: drifted on 1, preserved on 0, both sides empty on
+      over 10 cells: drifted on 10, preserved on 0, both sides empty on
       0.
     references: [os10-routeros-surface]
 
@@ -474,18 +474,18 @@ per_field_expectation:
     reason: >
       RouterOS renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 1 cells are empty on both sides, so this
+      CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. RouterOS
       VXLAN exists but is rare in canonical scope and not modelled in
-      v1. Measured over 1 cell: drifted on 0, preserved on 0, both
-      sides empty on 1.
+      v1. Measured over 10 cells: drifted on 0, preserved on 0, both
+      sides empty on 10.
     references: [os10-routeros-surface]
 
   vxlan_vnis[].mcast_group:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -494,7 +494,7 @@ per_field_expectation:
   vxlan_vnis[].vlan_id:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -505,10 +505,10 @@ per_field_expectation:
     reason: >
       RouterOS renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 1 cells are empty on both sides, so this
+      CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. RouterOS
       VXLAN exists but is rare in canonical scope and not modelled in
-      v1. Measured over 1 cell: drifted on 0, preserved on 0, both
-      sides empty on 1.
+      v1. Measured over 10 cells: drifted on 0, preserved on 0, both
+      sides empty on 10.
     references: [os10-routeros-surface]

@@ -298,28 +298,28 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 4 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [vyos-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 4 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [vyos-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 4 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [vyos-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 4 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 0 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [vyos-os10-surface]
 
@@ -327,8 +327,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 13 cells: drifted on 2, preserved on 2, both
-      sides empty on 9.
+      trip. Measured over 13 cells: drifted on 2, preserved on 0, both
+      sides empty on 11.
     references: [vyos-os10-surface]
 
   static_routes:

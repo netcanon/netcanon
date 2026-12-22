@@ -466,7 +466,7 @@ per_field_expectation:
     disposition: good
     note: >
       No committed cell populates trap hosts — the list is empty on both sides
-      of all 4 cells that carry an SNMP block, so the zero drift here is the
+      of all 13 cellss that carry an SNMP block, so the zero drift here is the
       trivial kind and this file says so rather than implying coverage.
       vyos declares `/snmp/trap-host` supported (it reads a `trap-target
       <address>` by its address; its own community and `port` are not

@@ -49,12 +49,12 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 15 cells are empty on both sides, so this
+      CORPUS — all 14 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. OS10
       expresses first-hop redundancy as real VRRP, not a chassis-wide
-      anycast-gateway MAC; nothing renders it. Measured over 15 cells:
-      drifted on 0, preserved on 0, both sides empty on 15.
+      anycast-gateway MAC; nothing renders it. Measured over 14 cells:
+      drifted on 0, preserved on 0, both sides empty on 14.
     references: [iosxe-os10-surface]
 
   apply_groups:
@@ -70,8 +70,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. Phase 1 parses no DHCP
-      server pool. Measured over 15 cells: drifted on 1, preserved on
-      0, both sides empty on 14. Sample drift: all 2 dhcp_servers
+      server pool. Measured over 14 cells: drifted on 1, preserved on
+      0, both sides empty on 13. Sample drift: all 2 dhcp_servers
       dropped.
     references: [iosxe-os10-surface]
 
@@ -98,11 +98,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 15 cells are empty on both sides, so this
+      CORPUS — all 14 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. No EVPN is
-      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 15 cells:
-      drifted on 0, preserved on 0, both sides empty on 15.
+      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 14 cells:
+      drifted on 0, preserved on 0, both sides empty on 14.
     references: [iosxe-os10-surface]
 
   group_content:
@@ -116,7 +116,7 @@ per_field_expectation:
   hostname:
     disposition: good
     note: >
-      Preserved on 14 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 13 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
@@ -135,7 +135,7 @@ per_field_expectation:
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 11 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
@@ -147,21 +147,21 @@ per_field_expectation:
       (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
       ieee8023adLag, loopback -> softwareLoopback, mgmt ->
       ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 15
-      cells: drifted on 9, preserved on 2, both sides empty on 4.
+      every IANA type a cross-vendor source carried. Measured over 14
+      cells: drifted on 8, preserved on 2, both sides empty on 4.
     references: [iosxe-os10-surface]
 
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 9 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 9 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 3 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
@@ -169,14 +169,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 3, preserved on 0, both
-      sides empty on 12.
+      trip. Measured over 14 cells: drifted on 3, preserved on 0, both
+      sides empty on 11.
     references: [iosxe-os10-surface]
 
   interfaces[].mtu:
     disposition: good
     note: >
-      Preserved on 4 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 4 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
@@ -184,14 +184,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 4, preserved on 7, both
+      trip. Measured over 14 cells: drifted on 4, preserved on 6, both
       sides empty on 4.
     references: [iosxe-os10-surface]
 
   interfaces[].vrrp_groups:
     disposition: good
     note: >
-      Preserved on 1 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
@@ -209,8 +209,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 3, preserved on 0, both
-      sides empty on 12. Sample drift: {"lags[0] {'name': 'Port-
+      trip. Measured over 14 cells: drifted on 3, preserved on 0, both
+      sides empty on 11. Sample drift: {"lags[0] {'name': 'Port-
       channel1'}": {'name': {'source': 'Port-channel1', 'target':
       'port-channel1'}}}.
     references: [iosxe-os10-surface]
@@ -219,22 +219,22 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 6, preserved on 1, both
-      sides empty on 8.
+      trip. Measured over 14 cells: drifted on 7, preserved on 0, both
+      sides empty on 7.
     references: [iosxe-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 6, preserved on 1, both
-      sides empty on 8.
+      trip. Measured over 14 cells: drifted on 6, preserved on 1, both
+      sides empty on 7.
     references: [iosxe-os10-surface]
 
   local_users[].name:
     disposition: good
     note: >
-      Preserved on 1 of 15 cells. On 6 further cells the whole
+      Preserved on 1 of 14 cells. On 6 further cells the whole
       `local_users` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -268,8 +268,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. Phase 1 parses no AAA
-      radius-server config. Measured over 15 cells: drifted on 1,
-      preserved on 0, both sides empty on 14. Sample drift: all 2
+      radius-server config. Measured over 14 cells: drifted on 1,
+      preserved on 0, both sides empty on 13. Sample drift: all 2
       radius_servers dropped.
     references: [iosxe-os10-surface]
 
@@ -285,8 +285,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 2, preserved on 1, both
-      sides empty on 12. Sample drift: {"routing_instances[0] {'name':
+      trip. Measured over 14 cells: drifted on 2, preserved on 1, both
+      sides empty on 11. Sample drift: {"routing_instances[0] {'name':
       'cml_demo'}": {'l3_vni': {'source': 100200, 'target': None},
       'route_distinguisher': {'source': '200:1', 'target': ''},
       'rt_exports': {'source': ['200:1'], 'target': []}.
@@ -298,34 +298,34 @@ per_field_expectation:
       The anchor renders but the value does not survive the round
       trip. The OS10 `ip vrf <name>` stanza carries no description
       line; the VRF renders, its description does not. Measured over
-      15 cells: drifted on 1, preserved on 0, both sides empty on 14.
+      14 cells: drifted on 1, preserved on 0, both sides empty on 13.
     references: [iosxe-os10-surface]
 
   routing_instances[].name:
     disposition: good
     note: >
-      Preserved on 3 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 2 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 2 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 2 of 15 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 14 cells; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-os10-surface]
 
@@ -349,7 +349,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 1, preserved on 1, both
+      trip. Measured over 14 cells: drifted on 1, preserved on 0, both
       sides empty on 13.
     references: [iosxe-os10-surface]
 
@@ -357,8 +357,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 15 cells: drifted on 2, preserved on 5, both
-      sides empty on 8. Sample drift: {"static_routes[5]
+      trip. Measured over 14 cells: drifted on 2, preserved on 5, both
+      sides empty on 7. Sample drift: {"static_routes[5]
       {'destination': '0.0.0.0/0'}": {'description': {'source':
       'boppety', 'target': ''}}, "static_routes[6] {'destination':
       '1.2.3.0/25'}": {'description': {'source': 'bippety', 'target'.
@@ -392,22 +392,22 @@ per_field_expectation:
       trip. OS10 carries exactly one human label for a VLAN — the
       SVI's `description` — and the render spends it on
       CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 15 cells:
-      drifted on 1, preserved on 0, both sides empty on 14.
+      second place to go and is dropped. Measured over 14 cells:
+      drifted on 0, preserved on 0, both sides empty on 14.
     references: [iosxe-os10-surface]
 
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 5 of 15 cells, and empty on both sides on the
-      other 10. The field shows no loss on this pair.
+      Preserved on 5 of 14 cells, and empty on both sides on the
+      other 9. The field shows no loss on this pair.
     references: [iosxe-os10-surface]
 
   vlans[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 3 of 15 cells, and empty on both sides on the
-      other 12. The field shows no loss on this pair.
+      Preserved on 3 of 14 cells, and empty on both sides on the
+      other 11. The field shows no loss on this pair.
     references: [iosxe-os10-surface]
 
   vlans[].name:
@@ -425,8 +425,8 @@ per_field_expectation:
   vlans[].tagged_ports:
     disposition: good
     note: >
-      Preserved on 3 of 15 cells, and empty on both sides on the
-      other 12. A trunk that states no allowed
+      Preserved on 3 of 14 cells, and empty on both sides on the
+      other 11. A trunk that states no allowed
       list is every VLAN on IOS-XE, so it is a tagged port of each
       VLAN its switch declares. The field shows no loss on this pair.
     references: [iosxe-os10-surface]
@@ -434,8 +434,8 @@ per_field_expectation:
   vlans[].untagged_ports:
     disposition: good
     note: >
-      Preserved on 5 of 15 cells, and empty on both sides on the
-      other 10. The field shows no loss on this pair.
+      Preserved on 5 of 14 cells, and empty on both sides on the
+      other 9. The field shows no loss on this pair.
     references: [iosxe-os10-surface]
 
   vxlan_vnis:
@@ -445,8 +445,8 @@ per_field_expectation:
       cannot exist on the target side at all. OS10 VXLAN uses a
       `virtual-network <vnid>` indirection between VLAN and VNI rather
       than NX-OS's direct `vlan N / vn-segment` binding; deferred past
-      v1. Measured over 15 cells: drifted on 1, preserved on 0, both
-      sides empty on 14. Sample drift: all 1 vxlan_vnis dropped.
+      v1. Measured over 14 cells: drifted on 1, preserved on 0, both
+      sides empty on 13. Sample drift: all 1 vxlan_vnis dropped.
     references: [iosxe-os10-surface]
 
   vxlan_vnis[].mcast_group:
@@ -454,8 +454,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. No VXLAN overlay is
-      rendered. Measured over 15 cells: drifted on 1, preserved on 0,
-      both sides empty on 14.
+      rendered. Measured over 14 cells: drifted on 1, preserved on 0,
+      both sides empty on 13.
     references: [iosxe-os10-surface]
 
   vxlan_vnis[].vlan_id:
@@ -463,8 +463,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. No VXLAN overlay is
-      rendered (see /vxlan-vnis/vni). Measured over 15 cells: drifted
-      on 1, preserved on 0, both sides empty on 14.
+      rendered (see /vxlan-vnis/vni). Measured over 14 cells: drifted
+      on 1, preserved on 0, both sides empty on 13.
     references: [iosxe-os10-surface]
 
   vxlan_vnis[].vni:
@@ -474,6 +474,6 @@ per_field_expectation:
       cannot exist on the target side at all. OS10 VXLAN uses a
       `virtual-network <vnid>` indirection between VLAN and VNI rather
       than NX-OS's direct `vlan N / vn-segment` binding; deferred past
-      v1. Measured over 15 cells: drifted on 1, preserved on 0, both
-      sides empty on 14.
+      v1. Measured over 14 cells: drifted on 1, preserved on 0, both
+      sides empty on 13.
     references: [iosxe-os10-surface]

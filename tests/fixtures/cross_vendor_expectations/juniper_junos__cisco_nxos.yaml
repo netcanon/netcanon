@@ -767,8 +767,8 @@ per_field_expectation:
       `CanonicalRoutingInstance.l3_vni` rather than as standalone route
       records -- both matrices declare `/evpn-type5-routes/route` lossy with
       that same rationale -- so the surface is carried under
-      `routing_instances[].l3_vni`, which is preserved on all 3 cells that
-      populate it, not here.
+      `routing_instances[].l3_vni`, whose own entry gives its counts, not
+      here.
     references: [junos-nxos-surface]
 
   # -- VRF / routing-instance surface.  Top-level key omitted:

@@ -128,7 +128,7 @@ per_field_expectation:
       trip. OS10 has one label for a VLAN, its SVI's `description`:
       an SVI the source states no description for is written its
       VLAN's name, which reads back as the interface's description
-      too. Measured over 13 cells: drifted on 9, preserved on 2, both
+      too. Measured over 13 cells: drifted on 5, preserved on 6, both
       sides empty on 2.
     references: [nxos-os10-surface]
 
@@ -169,7 +169,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 13 cells: drifted on 10, preserved on 3,
+      trip. Measured over 13 cells: drifted on 5, preserved on 8,
       both sides empty on 0.
     references: [nxos-os10-surface]
 
@@ -340,28 +340,28 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 11 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [nxos-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 11 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [nxos-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 11 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [nxos-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 11 of 13 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 13 cells; no cell drifts. Both codecs model
       this surface.
     references: [nxos-os10-surface]
 
@@ -456,9 +456,9 @@ per_field_expectation:
       description of its own keeps it, and the VLAN's name is
       written only in a `! review:` line of its stanza; a VLAN with
       no name whose SVI has a description reads back with it as its
-      name. Measured over 13 cells: drifted on 7 (four of them on
-      the record count only, see vlans[].id), preserved on 3, both
-      sides empty on 3.
+      name. Measured over 13 cells: drifted on 7, preserved on 3, both sides
+      empty on 3. Four of the drifted cells drift on the record count only
+      (see `vlans[].id`).
     references: [nxos-os10-surface]
 
   vlans[].tagged_ports:

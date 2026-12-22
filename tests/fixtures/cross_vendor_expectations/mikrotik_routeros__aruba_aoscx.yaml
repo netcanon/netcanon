@@ -154,9 +154,16 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 3 cells that populate it.  Both matrices declare
-      `/interfaces/interface/config/description` supported and the record it
-      rides on never vanishes, so the description arrives intact.
+      Preserved on 2 of 5 cells. On 1 further cell the whole `interfaces` list
+      drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both matrices declare
+      `/interfaces/interface/config/description` supported, and an interface
+      that arrives keeps its description. (On the one cell where the list
+      drifts, it is shorter on the target: 16 interfaces become 12.)
     references: [mikrotik-aoscx-surface]
 
   "interfaces[].enabled":
@@ -169,7 +176,15 @@ per_field_expectation:
 
   "interfaces[].mtu":
     disposition: good
-    note: "Preserved on all 3 cells that populate it; rendered as a plain `mtu <n>` line under the interface."
+    note: >
+      Preserved on 2 of 5 cells. On 1 further cell the whole `interfaces` list
+      drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. An MTU is rendered as
+      a plain `mtu <n>` line under the interface.
     references: [mikrotik-aoscx-surface]
 
   "interfaces[].ipv4_addresses":

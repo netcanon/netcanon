@@ -175,7 +175,14 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 8 cells that populate it.  Both matrices declare
+      Preserved on 7 of 14 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit.  Both matrices
+      declare
       `/interfaces/interface/config/description` supported and the render
       emits it verbatim under every interface stanza.
     references: [iosxecli-aoscx-surface]

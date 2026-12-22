@@ -170,7 +170,7 @@ per_field_expectation:
       system global` / `set timezone`, as a name of the tz database (since
       2026-11-20), and the arista_eos renderer writes it in `clock
       timezone`, read back by its parser.  Measured over 4 cells: drifted
-      on 0, preserved on 2, both sides empty on 2.
+      on 0, preserved on 4, both sides empty on 0.
     references: [system_services, system_services_arista]
 
   syslog_servers:

@@ -125,7 +125,7 @@ per_field_expectation:
       The mikrotik_routeros parser reads the resolvers, and the
       aruba_aoss renderer writes `ip dns server-address priority <1-3>
       <ip>` (since 2026-11-13), read back by its parser.  Measured over
-      5 cells: drifted on 0, preserved on 1, both sides empty on 4.
+      5 cells: drifted on 0, preserved on 4, both sides empty on 1.
     references: [system_services]
 
   ntp_servers:

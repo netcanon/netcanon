@@ -81,7 +81,7 @@ per_field_expectation:
       The mikrotik_routeros parser reads the name servers, and the
       dell_os10 renderer writes `ip name-server <ip>` (since
       2026-11-12), read back by its parser.  Measured over 5 cells:
-      drifted on 0, preserved on 1, both sides empty on 4.
+      drifted on 0, preserved on 4, both sides empty on 1.
     references: [routeros-os10-surface]
 
   domain:
@@ -128,14 +128,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 2, preserved on 2, both
-      sides empty on 1.
+      trip. Measured over 5 cells: drifted on 1, preserved on 2, both
+      sides empty on 2.
     references: [routeros-os10-surface]
 
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells. On 2 further cells the whole
+      Preserved on 4 of 5 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -160,7 +160,7 @@ per_field_expectation:
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells. On 2 further cells the whole
+      Preserved on 4 of 5 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -173,7 +173,7 @@ per_field_expectation:
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 5 cells. On 2 further cells the whole
+      Preserved on 1 of 5 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -187,14 +187,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 3, preserved on 0, both
-      sides empty on 2.
+      trip. Measured over 5 cells: drifted on 2, preserved on 0, both
+      sides empty on 3.
     references: [routeros-os10-surface]
 
   interfaces[].mtu:
     disposition: good
     note: >
-      Preserved on 1 of 5 cells. On 2 further cells the whole
+      Preserved on 2 of 5 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -207,7 +207,7 @@ per_field_expectation:
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells. On 2 further cells the whole
+      Preserved on 4 of 5 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -221,8 +221,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 2, preserved on 0, both
-      sides empty on 3.
+      trip. Measured over 5 cells: drifted on 1, preserved on 0, both
+      sides empty on 4.
     references: [routeros-os10-surface]
 
   lags:
@@ -355,21 +355,21 @@ per_field_expectation:
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 5 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 5 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 5 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
@@ -377,8 +377,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 3, preserved on 0, both
-      sides empty on 2.
+      trip. Measured over 5 cells: drifted on 1, preserved on 0, both
+      sides empty on 4.
     references: [routeros-os10-surface]
 
   static_routes:
@@ -428,7 +428,7 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 5 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 

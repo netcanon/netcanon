@@ -37,10 +37,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
+import yaml
 
 pytestmark = pytest.mark.integration
 
@@ -839,3 +842,249 @@ def test_unevidenced_declaration_debt_does_not_grow_in_total(mesh_and_recon):
         f"one is a conscious edit that belongs in the same change as the "
         f"disposition it excuses."
     )
+
+
+# ---------------------------------------------------------------------------
+# The counts a pair's notes give.
+#
+# A reason (or a note) may say what the committed inputs show for its
+# field, in one of a few fixed sentences: ``Measured over 8 cells:
+# drifted on 3, preserved on 2, both sides empty on 3``, ``Preserved on
+# 6 of 8 cells. On 2 further cells the whole `interfaces` list drifted at
+# once``, ``all 8 cells are empty on both sides`` and the others in
+# ``_COUNT_SENTENCES``.  Those are numbers in prose, and nothing in such a
+# sentence goes stale loudly: when this check was written, many of them no
+# longer described the run -- most on the OS10 pairs, whose inputs had
+# grown since they were measured -- and some were false whatever their
+# numbers, a field said to drift on no cell drifting on several, or a
+# drift said to be the whole list's being the field's own.  Each sentence
+# is held to this run's cells, by the disposition each records for the
+# field (``drifted``, ``preserved``, ``trivially_preserved``) and, for a
+# drift said to be the whole list's, by its variance (``STRUCTURAL_ONLY``).
+# A count written in any other way is not read here.  The patterns and the
+# conditions are written out here rather than taken from
+# ``tools/refresh_measured_counts.py``, which writes the numbers: a check
+# that asks the writer agrees with it.
+# ---------------------------------------------------------------------------
+
+_EXPECTATIONS_DIR = _REPO_ROOT / "tests" / "fixtures" / "cross_vendor_expectations"
+
+# Read from an entry's text with each run of white space made one space.
+_COUNT_SENTENCES: dict[str, re.Pattern[str]] = {
+    "measured": re.compile(
+        r"Measured over (?P<n>\d+) cells?: ?drifted on (?P<d>\d+), ?preserved on "
+        r"(?P<p>\d+), ?(?:and )?both sides empty on (?P<e>\d+)"
+    ),
+    "all empty": re.compile(r"\ball (?P<n>\d+) cells? are empty on both sides"),
+    # "... of all 7 cells that carry an SNMP block" counts some of them.
+    "empty of all": re.compile(
+        r"\b[Ee]mpty on both sides of all (?P<n>\d+) cells?(?! that\b)"
+    ),
+    "all that populate it": re.compile(
+        r"\b[Pp]reserved on all (?P<p>\d+) cells? that populate it\b"
+    ),
+    "no cell drifts": re.compile(
+        r"\b[Pp]reserved on (?P<p>\d+) of (?P<n>\d+) cells?; ?no cell drifts"
+    ),
+    "empty on the other": re.compile(
+        r"\b[Pp]reserved on (?P<p>\d+) of (?P<n>\d+) cells?, and empty on both "
+        r"sides on the other (?P<e>\d+)"
+    ),
+    "further cells": re.compile(
+        r"\b[Pp]reserved on (?P<p>\d+) of (?P<n>\d+) cells?\. ?On (?P<d>\d+) "
+        r"further cells? the whole `(?P<list>[^` ]+)` list drifted at once"
+    ),
+    "the other": re.compile(
+        r"\b[Pp]reserved on (?P<p>\d+) of (?P<n>\d+) cells?\. ?On the other "
+        r"(?P<d>\d+) the whole `(?P<list>[^` ]+)` list drifted at once"
+    ),
+}
+
+
+def _true_of(kind: str, said: dict, field: str, run: tuple) -> bool:
+    """Whether a sentence of *kind*, with the groups *said*, is true of a
+    field whose run is (cells, drifted, preserved, both empty, drifted as
+    a whole list)."""
+    n, d, p, e, whole = run
+    num = {k: int(v) for k, v in said.items() if k != "list"}
+    if kind == "measured":
+        return num == {"n": n, "d": d, "p": p, "e": e}
+    if kind in ("all empty", "empty of all"):
+        return d == 0 and p == 0 and num["n"] == n
+    if kind == "all that populate it":
+        return d == 0 and num["p"] == p and p > 0
+    if kind == "no cell drifts":
+        return d == 0 and num == {"p": p, "n": n}
+    if kind == "empty on the other":
+        return d == 0 and num == {"p": p, "n": n, "e": e}
+    # A drift of the whole list: every drifted cell is one, and the list
+    # named is the one the field is in.
+    if not (d > 0 and whole == d and field.startswith(said["list"] + "[]")):
+        return False
+    if num != {"p": p, "n": n, "d": d}:
+        return False
+    return kind == "further cells" or p + d == n
+
+
+def _expectation_docs() -> list[tuple[str, str, str, dict]]:
+    out = []
+    for path in sorted(_EXPECTATIONS_DIR.glob("*.yaml")):
+        source, target = path.stem.split("__")
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        out.append((path.name, source, target, doc))
+    return out
+
+
+def _runs_by_field(result: dict) -> dict[tuple[str, str, str], tuple]:
+    tally: dict[tuple[str, str, str], Counter] = {}
+    for cell in result["cells"]:
+        for field, var in (cell.get("field_variances") or {}).items():
+            key = (cell["source_codec"], cell["target_codec"], field)
+            c = tally.setdefault(key, Counter())
+            c[var["actual"]] += 1
+            if var["actual"] == "drifted" and var.get("variance") == "STRUCTURAL_ONLY":
+                c["whole"] += 1
+    return {
+        key: (
+            c["drifted"] + c["preserved"] + c["trivially_preserved"] + c["missing"],
+            c["drifted"], c["preserved"], c["trivially_preserved"], c["whole"],
+        )
+        for key, c in tally.items()
+    }
+
+
+def _counts_said_otherwise(
+    runs: dict[tuple[str, str, str], tuple],
+    docs: list[tuple[str, str, str, dict]],
+) -> tuple[Counter, list[str]]:
+    """How many count sentences of each kind *docs* hold, and each that
+    the run (``_runs_by_field``) shows to be untrue."""
+    seen: Counter = Counter()
+    wrong: list[str] = []
+    for name, source, target, doc in docs:
+        for field, entry in (doc.get("per_field_expectation") or {}).items():
+            text = " ".join(
+                " ".join(v.split())
+                for v in (entry or {}).values() if isinstance(v, str)
+            )
+            run = runs.get((source, target, field), (0, 0, 0, 0, 0))
+            for kind, pattern in _COUNT_SENTENCES.items():
+                for m in pattern.finditer(text):
+                    seen[kind] += 1
+                    if not _true_of(kind, m.groupdict(), field, run):
+                        wrong.append(
+                            f"  {name} {field}: {m.group(0)!r} -- the run has "
+                            f"{run[0]} cells, drifted on {run[1]} ({run[4]} of "
+                            f"the whole list), preserved on {run[2]}, both "
+                            f"sides empty on {run[3]}"
+                        )
+    return seen, wrong
+
+
+@pytest.fixture(scope="module")
+def runs_and_docs(mesh_and_recon):
+    _, result = mesh_and_recon
+    return _runs_by_field(result), _expectation_docs()
+
+
+def test_the_counts_a_pairs_notes_give_are_the_runs(runs_and_docs):
+    """Every count sentence of a kind in ``_COUNT_SENTENCES`` is true of
+    this run, number for number."""
+    seen, wrong = _counts_said_otherwise(*runs_and_docs)
+    unread = sorted(set(_COUNT_SENTENCES) - set(seen))
+    assert not unread, (
+        f"no sentence of the kind(s) {unread} was read: a pattern no longer "
+        "matches the sentences, or the last one was rewritten (then take the "
+        "kind out here and in the tool)"
+    )
+    assert not wrong, (
+        f"{len(wrong)} count sentence(s) in the expectation YAMLs are not "
+        "true of the mesh:\n"
+        + "\n".join(wrong[:25])
+        + "\nRun `python tools/refresh_measured_counts.py --write`.  It "
+        "rewrites the numbers, and names a sentence that is untrue whatever "
+        "its numbers, which is rewritten by hand; read the reason of each "
+        "count whose drifted cells move to or from 0."
+    )
+
+
+def _bent(docs, i, field, key, value):
+    name, source, target, doc = docs[i]
+    bent = json.loads(json.dumps(doc))
+    bent["per_field_expectation"][field][key] = value
+    return [*docs[:i], (name, source, target, bent), *docs[i + 1:]]
+
+
+def test_a_count_the_run_does_not_show_is_found(runs_and_docs):
+    """The check above, handed a sentence of each kind with one number
+    made wrong."""
+    runs, docs = runs_and_docs
+    bent_kinds = set()
+    for kind, pattern in _COUNT_SENTENCES.items():
+        for i, (name, _, _, doc) in enumerate(docs):
+            hit = next(
+                (
+                    (field, key, " ".join(value.split()))
+                    for field, entry in (doc.get("per_field_expectation") or {}).items()
+                    for key, value in (entry or {}).items()
+                    if isinstance(value, str) and pattern.search(" ".join(value.split()))
+                ),
+                None,
+            )
+            if hit is None:
+                continue
+            field, key, value = hit
+            m = pattern.search(value)
+            first = next(g for g in m.groupdict() if g != "list")
+            bumped = str(int(m.group(first)) + 1)
+            value = value[: m.start(first)] + bumped + value[m.end(first):]
+            _, wrong = _counts_said_otherwise(
+                runs, _bent(docs, i, field, key, value),
+            )
+            assert [w for w in wrong if w.startswith(f"  {name} {field}:")], (
+                f"a wrong count in {name} {field} ({kind}) was not found"
+            )
+            bent_kinds.add(kind)
+            break
+    assert bent_kinds == set(_COUNT_SENTENCES), (
+        f"no sentence to bend of the kind(s) "
+        f"{sorted(set(_COUNT_SENTENCES) - bent_kinds)}"
+    )
+
+
+def test_a_sentence_untrue_whatever_its_numbers_is_found(runs_and_docs):
+    """"No cell drifts" of a field a cell drifts on, and "the whole list
+    drifted" of a field whose own value drifts, each with the run's own
+    numbers, are found."""
+    runs, docs = runs_and_docs
+    found = set()
+    for i, (name, source, target, doc) in enumerate(docs):
+        for field, entry in (doc.get("per_field_expectation") or {}).items():
+            n, d, p, _, whole = runs.get((source, target, field), (0, 0, 0, 0, 0))
+            if not d or "[]" not in field or not isinstance(entry, dict):
+                continue
+            key = "note" if "note" in entry else "reason"
+            if not isinstance(entry.get(key), str):
+                continue
+            if "no cell drifts" not in found:
+                said = f"Preserved on {p} of {n} cells; no cell drifts."
+                kind = "no cell drifts"
+            elif "further cells" not in found and whole < d:
+                listed = field.split("[]", 1)[0]
+                said = (
+                    f"Preserved on {p} of {n} cells. On {d} further cells the "
+                    f"whole `{listed}` list drifted at once."
+                )
+                kind = "further cells"
+            else:
+                continue
+            _, wrong = _counts_said_otherwise(
+                runs, _bent(docs, i, field, key, f"{entry[key]} {said}"),
+            )
+            assert [w for w in wrong if w.startswith(f"  {name} {field}:")], (
+                f"{kind!r} of {name} {field}, which drifts, was not found"
+            )
+            found.add(kind)
+        if len(found) == 2:
+            break
+    assert found == {"no cell drifts", "further cells"}, found

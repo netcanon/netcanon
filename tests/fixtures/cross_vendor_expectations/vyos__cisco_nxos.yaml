@@ -337,9 +337,12 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      Same measurement as `vlans[].name`: empty on both sides of all 13 cells,
-      because the synthesised target record carries no L3 and the source
-      carries no VLAN record.  The record-count change belongs to
+      Same measurement as `vlans[].name`: no value is on either side of any
+      cell, because the synthesised target record carries no L3 and the source
+      carries no VLAN record. Measured over 13 cells: drifted on 3, preserved
+      on 0, both sides empty on 10; the drifted cells are those on which the
+      target synthesises that record, a drift of the whole `vlans` list.  The
+      record-count change belongs to
       `vlans[].id`.
       Worth noting the declarations do not disagree with that: vyos declares
       the VLAN-SVI L3 mount unsupported (`.../secondary-ip`,
@@ -353,7 +356,11 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: good
     note: >
-      Empty on both sides of all 13 cells.  vyos declares the entire campus
+      No value is on either side of any cell. Measured over 13 cells: drifted
+      on 3, preserved on 0, both sides empty on 10; the drifted cells are
+      those on which the target synthesises a VLAN record the source does not
+      have, a drift of the whole `vlans` list.  vyos declares the entire
+      campus
       port-membership surface unsupported —
       `/interfaces/interface/switchport-mode`, `/access-vlan`,
       `/trunk-allowed-vlans`, `/trunk-native-vlan` — and VLAN membership is

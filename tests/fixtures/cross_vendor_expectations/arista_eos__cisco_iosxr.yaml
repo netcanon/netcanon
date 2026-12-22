@@ -93,14 +93,14 @@ per_field_expectation:
   dns_servers:
     disposition: good
     note: >
-      Preserved on all 4 cells that populate it.  Both matrices declare
+      Preserved on all 2 cells that populate it.  Both matrices declare
       `/system/dns-server` supported and the round-trip agrees — name-server
       lists cross unchanged.
     references: [arista-iosxr-surface]
 
   ntp_servers:
     disposition: good
-    note: "Preserved on all 4 cells that populate it; `/system/ntp-server` supported on both sides."
+    note: "Preserved on all 2 cells that populate it; `/system/ntp-server` supported on both sides."
     references: [arista-iosxr-surface]
 
   timezone:
@@ -342,7 +342,7 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on all 5 cells that populate it, IPv4 and IPv6 alike — a
+      Preserved on all 6 cells that populate it, IPv4 and IPv6 alike — a
       `::/0` default survives alongside `0.0.0.0/0` and a
       longer-prefix route.  Both matrices declare `/routing/static-route`
       supported at the exact path.  Both ALSO declare

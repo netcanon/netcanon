@@ -50,12 +50,12 @@ per_field_expectation:
     reason: >
       Cisco IOS-XE (NETCONF) renders no instance of this surface, so
       the record cannot exist on the target side at all. NOT EXERCISED
-      BY THIS CORPUS — all 1 cells are empty on both sides, so this
+      BY THIS CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. The target
       writes OpenConfig only, and openconfig-if-ip has no anycast-gateway leaf and Cisco's IOS-XE deviations add none. Measured
-      over 1 cell: drifted on 0, preserved on 0, both sides empty on
-      1.
+      over 10 cells: drifted on 0, preserved on 0, both sides empty on
+      10.
     references: [os10-iosxe-nc-surface]
 
   apply_groups:
@@ -71,12 +71,12 @@ per_field_expectation:
     reason: >
       Cisco IOS-XE (NETCONF) renders no instance of this surface, so
       the record cannot exist on the target side at all. NOT EXERCISED
-      BY THIS CORPUS — all 1 cells are empty on both sides, so this
+      BY THIS CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. Phase 0.5
       stub render emits only interfaces; intent.dhcp_servers dropped
-      on render. Measured over 1 cell: drifted on 0, preserved on 0,
-      both sides empty on 1.
+      on render. Measured over 10 cells: drifted on 0, preserved on 0,
+      both sides empty on 10.
     references: [os10-iosxe-nc-surface]
 
   dns_servers:
@@ -104,12 +104,12 @@ per_field_expectation:
     reason: >
       Cisco IOS-XE (NETCONF) renders no instance of this surface, so
       the record cannot exist on the target side at all. NOT EXERCISED
-      BY THIS CORPUS — all 1 cells are empty on both sides, so this
+      BY THIS CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. EVPN Type-5
       advertisement requires VXLAN render wire-up plus VRF render
-      wire-up — both deferred in this Phase 0.5 stub. Measured over 1
-      cell: drifted on 0, preserved on 0, both sides empty on 1.
+      wire-up — both deferred in this Phase 0.5 stub. Measured over 10
+      cells: drifted on 0, preserved on 0, both sides empty on 10.
     references: [os10-iosxe-nc-surface]
 
   group_content:
@@ -129,43 +129,43 @@ per_field_expectation:
       intent.hostname is dropped on render — no `<system>` element in
       the output XML. Flips to `supported` once _render_canonical()
       walks intent.hostname into an openconfig-system
-      `<system><config><hostname>` child. Measured over 1 cell:
-      drifted on 1, preserved on 0, both sides empty on 0. Sample
+      `<system><config><hostname>` child. Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0. Sample
       drift: hostname: 'dellos10-kitchensink' → ''.
     references: [os10-iosxe-nc-surface]
 
   interfaces[].description:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-nc-surface]
 
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-nc-surface]
 
   interfaces[].interface_type:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-nc-surface]
 
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-nc-surface]
 
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-nc-surface]
 
@@ -173,8 +173,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2.
     references: [os10-iosxe-nc-surface]
 
   interfaces[].mtu:
@@ -191,7 +191,7 @@ per_field_expectation:
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-iosxe-nc-surface]
 
@@ -212,40 +212,40 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0. Sample drift: all 2 lags dropped.
+      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2. Sample drift: all 2 lags dropped.
     references: [os10-iosxe-nc-surface]
 
   local_users:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   local_users[].name:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   local_users[].role:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   ntp_servers:
@@ -263,12 +263,12 @@ per_field_expectation:
     reason: >
       Cisco IOS-XE (NETCONF) renders no instance of this surface, so
       the record cannot exist on the target side at all. NOT EXERCISED
-      BY THIS CORPUS — all 1 cells are empty on both sides, so this
+      BY THIS CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. Phase 0.5
       stub render emits only interfaces; RADIUS host dropped on
-      render. Measured over 1 cell: drifted on 0, preserved on 0, both
-      sides empty on 1.
+      render. Measured over 10 cells: drifted on 0, preserved on 0, both
+      sides empty on 10.
     references: [os10-iosxe-nc-surface]
 
   raw_sections:
@@ -283,8 +283,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0. Sample drift: all 2 routing_instances dropped.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7. Sample drift: all 2 routing_instances dropped.
     references: [os10-iosxe-nc-surface]
 
   routing_instances[].description:
@@ -292,16 +292,16 @@ per_field_expectation:
     reason: >
       The anchor renders but the value does not survive the round
       trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 1
-      cell: drifted on 1, preserved on 0, both sides empty on 0.
+      line; the VRF renders, its description does not. Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   # -- SNMP -----------------------------------------------------------------
@@ -390,8 +390,8 @@ per_field_expectation:
       the record cannot exist on the target side at all. Phase 0.5
       stub render does not walk intent.static_routes or emit
       `<network-instances>/<protocols><protocol identifier=STATIC>`.
-      Render-side wire-up gap. Measured over 1 cell: drifted on 1,
-      preserved on 0, both sides empty on 0. Sample drift: all 3
+      Render-side wire-up gap. Measured over 10 cells: drifted on 5,
+      preserved on 0, both sides empty on 5. Sample drift: all 3
       static_routes dropped.
     references: [os10-iosxe-nc-surface]
 
@@ -426,8 +426,8 @@ per_field_expectation:
       trip. OS10 carries exactly one human label for a VLAN — the
       SVI's `description` — and the render spends it on
       CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 1 cell: drifted
-      on 1, preserved on 0, both sides empty on 0.
+      second place to go and is dropped. Measured over 10 cells: drifted
+      on 9, preserved on 0, both sides empty on 1.
     references: [os10-iosxe-nc-surface]
 
   vlans[].id:
@@ -470,7 +470,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-iosxe-nc-surface]
 
@@ -478,7 +478,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-iosxe-nc-surface]
 
@@ -487,19 +487,19 @@ per_field_expectation:
     reason: >
       Cisco IOS-XE (NETCONF) renders no instance of this surface, so
       the record cannot exist on the target side at all. NOT EXERCISED
-      BY THIS CORPUS — all 1 cells are empty on both sides, so this
+      BY THIS CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. VXLAN not
       modelled in this NETCONF/OpenConfig stub codec. CLI sibling
       defers VXLAN wire-up until Catalyst demand arrives; NETCONF
-      stays in lockstep. Measured over 1 cell: drifted on 0, preserved
-      on 0, both sides empty on 1.
+      stays in lockstep. Measured over 10 cells: drifted on 0, preserved
+      on 0, both sides empty on 10.
     references: [os10-iosxe-nc-surface]
 
   vxlan_vnis[].mcast_group:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -508,7 +508,7 @@ per_field_expectation:
   vxlan_vnis[].vlan_id:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -519,11 +519,11 @@ per_field_expectation:
     reason: >
       Cisco IOS-XE (NETCONF) renders no instance of this surface, so
       the record cannot exist on the target side at all. NOT EXERCISED
-      BY THIS CORPUS — all 1 cells are empty on both sides, so this
+      BY THIS CORPUS — all 10 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. VXLAN not
       modelled in this NETCONF/OpenConfig stub codec. CLI sibling
       defers VXLAN wire-up until Catalyst demand arrives; NETCONF
-      stays in lockstep. Measured over 1 cell: drifted on 0, preserved
-      on 0, both sides empty on 1.
+      stays in lockstep. Measured over 10 cells: drifted on 0, preserved
+      on 0, both sides empty on 10.
     references: [os10-iosxe-nc-surface]

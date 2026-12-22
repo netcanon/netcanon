@@ -122,7 +122,7 @@ per_field_expectation:
       system global` / `set timezone`, as a name of the tz database
       (since 2026-11-20), and the vyos renderer writes it in `system
       time-zone`, read back by its parser.  Measured over 4 cells:
-      drifted on 0, preserved on 2, both sides empty on 2.
+      drifted on 0, preserved on 4, both sides empty on 0.
     references: [fgt-vyos-surface]
 
   syslog_servers:

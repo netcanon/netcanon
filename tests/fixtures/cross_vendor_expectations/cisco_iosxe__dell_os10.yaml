@@ -120,7 +120,7 @@ per_field_expectation:
   hostname:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
+      Measured empty on both sides of all 1 cell: Cisco IOS-XE
       (NETCONF) declares this surface unsupported, so it never enters
       the canonical tree from this source. Re-author it on the target
       rather than assume there was nothing there.
@@ -129,14 +129,14 @@ per_field_expectation:
   interfaces[].description:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 1 cell; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-nc-os10-surface]
 
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 1 cell; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-nc-os10-surface]
 
@@ -155,14 +155,14 @@ per_field_expectation:
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 1 cell; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-nc-os10-surface]
 
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 1 cell; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-nc-os10-surface]
 
@@ -193,7 +193,7 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: good
     note: >
-      Empty on both sides of all 1 cells, so this rests on the two
+      Empty on both sides of all 1 cell, so this rests on the two
       declarations: Cisco IOS-XE (NETCONF) now reads VRRP (openconfig-if-ip
       `address/vrrp/vrrp-group`) and OS10 writes real VRRP, its anchor,
       priority, preempt and virtual IPs supported.  Up to 0.8.2 the source
@@ -365,7 +365,7 @@ per_field_expectation:
   static_routes:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Cisco IOS-XE
+      Measured empty on both sides of all 1 cell: Cisco IOS-XE
       (NETCONF) declares this surface unsupported, so it never enters
       the canonical tree from this source. Re-author it on the target
       rather than assume there was nothing there.
@@ -404,21 +404,21 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 1 cell; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-nc-os10-surface]
 
   vlans[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 1 cell; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-nc-os10-surface]
 
   vlans[].name:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 1 cell; no cell drifts. Both codecs model
       this surface.
     references: [iosxe-nc-os10-surface]
 

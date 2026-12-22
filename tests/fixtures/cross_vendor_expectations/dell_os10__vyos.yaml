@@ -49,14 +49,14 @@ per_field_expectation:
     reason: >
       VyOS renders no instance of this surface, so the record cannot
       exist on the target side at all. NOT EXERCISED BY THIS CORPUS —
-      all 1 cells are empty on both sides, so this disposition rests
+      all 10 cells are empty on both sides, so this disposition rests
       on the target codec's own capability declaration rather than on
       an observed round-trip. Companion to the anycast virtual-gateway
       entries above: VyOS has no VARP / distributed-anycast-gateway
       grammar, so the chassis-wide anycast-gateway MAC is dropped on
       render. Previously undeclared (classify() fail-opened to
-      supported) — Fable review MTX-3. Measured over 1 cell: drifted
-      on 0, preserved on 0, both sides empty on 1.
+      supported) — Fable review MTX-3. Measured over 10 cells: drifted
+      on 0, preserved on 0, both sides empty on 10.
     references: [os10-vyos-surface]
 
   apply_groups:
@@ -72,11 +72,11 @@ per_field_expectation:
     reason: >
       VyOS renders no instance of this surface, so the record cannot
       exist on the target side at all. NOT EXERCISED BY THIS CORPUS —
-      all 1 cells are empty on both sides, so this disposition rests
+      all 10 cells are empty on both sides, so this disposition rests
       on the target codec's own capability declaration rather than on
       an observed round-trip. Render emits no DHCP server pool;
-      intent.dhcp_servers are dropped on migration. Measured over 1
-      cell: drifted on 0, preserved on 0, both sides empty on 1.
+      intent.dhcp_servers are dropped on migration. Measured over 10
+      cells: drifted on 0, preserved on 0, both sides empty on 10.
     references: [os10-vyos-surface]
 
   dns_servers:
@@ -101,7 +101,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -118,7 +118,7 @@ per_field_expectation:
   hostname:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 10 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
@@ -135,7 +135,13 @@ per_field_expectation:
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 9 of 10 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
@@ -146,21 +152,33 @@ per_field_expectation:
       trip. VyOS declares no IANA ifType; the codec infers it from the
       interface-name shape (`ethN` -> ethernetCsmacd, `lo`/`dumN` ->
       softwareLoopback, `bondN` -> ieee8023adLag). Best-effort.
-      Measured over 1 cell: drifted on 1, preserved on 0, both sides
+      Measured over 10 cells: drifted on 10, preserved on 0, both sides
       empty on 0.
     references: [os10-vyos-surface]
 
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 9 of 10 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
@@ -168,21 +186,33 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2.
     references: [os10-vyos-surface]
 
   interfaces[].mtu:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 9 of 10 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 9 of 10 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
@@ -192,24 +222,24 @@ per_field_expectation:
       VyOS renders no instance of this surface, so the record cannot
       exist on the target side at all. VyOS VRRP / VRRPv3 is not
       modelled by the codec; the group is dropped on migration.
-      Measured over 1 cell: drifted on 1, preserved on 0, both sides
-      empty on 0.
+      Measured over 10 cells: drifted on 4, preserved on 0, both sides
+      empty on 6.
     references: [os10-vyos-surface]
 
   lags:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0. Sample drift: all 2 lags dropped.
+      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2. Sample drift: all 2 lags dropped.
     references: [os10-vyos-surface]
 
   local_users:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.
     references: [os10-vyos-surface]
 
   local_users[].hashed_password:
@@ -225,7 +255,13 @@ per_field_expectation:
   local_users[].name:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 10 cells. On 1 further cell the whole `local_users`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
@@ -253,11 +289,11 @@ per_field_expectation:
     reason: >
       VyOS renders no instance of this surface, so the record cannot
       exist on the target side at all. NOT EXERCISED BY THIS CORPUS —
-      all 1 cells are empty on both sides, so this disposition rests
+      all 10 cells are empty on both sides, so this disposition rests
       on the target codec's own capability declaration rather than on
       an observed round-trip. Render emits no RADIUS config; RADIUS
-      host is dropped on migration. Measured over 1 cell: drifted on
-      0, preserved on 0, both sides empty on 1.
+      host is dropped on migration. Measured over 10 cells: drifted on
+      0, preserved on 0, both sides empty on 10.
     references: [os10-vyos-surface]
 
   raw_sections:
@@ -303,21 +339,21 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 1 of 1 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 10 cells; no cell drifts. Both codecs model
       this surface.
     references: [os10-vyos-surface]
 
@@ -412,8 +448,8 @@ per_field_expectation:
       trip. OS10 carries exactly one human label for a VLAN — the
       SVI's `description` — and the render spends it on
       CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 1 cell: drifted
-      on 1, preserved on 0, both sides empty on 0.
+      second place to go and is dropped. Measured over 10 cells: drifted
+      on 10, preserved on 0, both sides empty on 0.
     references: [os10-vyos-surface]
 
   vlans[].id:
@@ -423,7 +459,7 @@ per_field_expectation:
       exist on the target side at all. VyOS has no top-level VLAN
       database; 802.1Q VLANs are modelled as `vif <vid>` sub-
       interfaces (rendered as `ethN.<vid>` CanonicalInterfaces), which
-      ARE supported. Measured over 1 cell: drifted on 1, preserved on
+      ARE supported. Measured over 10 cells: drifted on 10, preserved on
       0, both sides empty on 0.
     references: [os10-vyos-surface]
 
@@ -431,7 +467,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-vyos-surface]
 
@@ -439,7 +475,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-vyos-surface]
 
@@ -447,7 +483,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-vyos-surface]
 
@@ -455,14 +491,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
       sides empty on 0.
     references: [os10-vyos-surface]
 
   vxlan_vnis:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -471,7 +507,7 @@ per_field_expectation:
   vxlan_vnis[].mcast_group:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -480,7 +516,7 @@ per_field_expectation:
   vxlan_vnis[].vlan_id:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -489,7 +525,7 @@ per_field_expectation:
   vxlan_vnis[].vni:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 1 cells: Dell OS10 declares
+      Measured empty on both sides of all 10 cells: Dell OS10 declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.

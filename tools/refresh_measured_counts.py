@@ -1,0 +1,387 @@
+#!/usr/bin/env python
+"""Hold the counts a pair's notes give to a run of the mesh.
+
+A reason or a note in a cross-vendor expectation YAML may say what the
+committed inputs show for its field, in one of a few fixed sentences::
+
+    Measured over 8 cells: drifted on 3, preserved on 2, both sides
+    empty on 3.
+
+    NOT EXERCISED BY THIS CORPUS -- all 8 cells are empty on both sides
+
+    Measured empty on both sides of all 8 cells: ...
+
+    Preserved on all 5 cells that populate it.
+
+    Preserved on 5 of 8 cells; no cell drifts.
+
+    Preserved on 2 of 8 cells, and empty on both sides on the other 6.
+
+    Preserved on 3 of 8 cells. On 2 further cells the whole `interfaces`
+    list drifted at once (records added or dropped), ...
+
+    Preserved on 3 of 8 cells. On the other 5 the whole `interfaces`
+    list drifted at once (records added or dropped), ...
+
+The numbers are counts of the reconciliation's cells for that pair and
+field, by the disposition each cell records for the field: ``drifted``,
+``preserved`` and ``trivially_preserved`` (both sides empty).  The last
+two sentences say more: that every drifted cell is a drift of the whole
+list, which the reconciler files as ``STRUCTURAL_ONLY`` against another
+field of it.  The numbers go stale when an input is added or a codec
+changes, and nothing in the sentence says so, so
+``tests/integration/test_cross_mesh_ci_guard.py`` compares them with its
+own run, and this script writes them again.
+
+A sentence that the run shows to be false whatever its numbers -- "every
+cell is empty" of a field some cell is not empty on, "no cell drifts" of
+a field that drifts, "the whole list drifted" of a drift the reconciler
+does not file as the list's -- is named, never rewritten, and the script
+exits 1.  Rewrite it by hand: the reason around it may rest on it.
+
+Usage (from the repo root)::
+
+    # Say which sentences are stale; exit 1 if any is.
+    python tools/refresh_measured_counts.py
+
+    # Write the numbers of the run into them.
+    python tools/refresh_measured_counts.py --write
+
+    # Read a reconciliation already made, rather than run the mesh.
+    python tools/refresh_measured_counts.py --archive \\
+        tests/fixtures/real/_phase4_runs/<timestamp>.json
+
+It writes nothing but the expectation YAMLs, and in them only the digits
+of these sentences, and ``cell`` or ``cells`` after a number it writes
+(not where a plural verb follows, as in ``all 1 cells are``): the other
+words, the line breaks and the indentation stay as they
+were.  A count that moves from or to ``drifted on 0`` can make
+the rest of a reason wrong (it may name the cells that drifted), so read
+the reason of each one that moves before committing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import itertools
+import json
+import re
+import sys
+import tempfile
+from collections import Counter
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, NamedTuple
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_EXPECTATIONS_DIR = _REPO_ROOT / "tests" / "fixtures" / "cross_vendor_expectations"
+
+#: A key of ``per_field_expectation``: two spaces in, quoted or not.
+_FIELD_KEY = re.compile(
+    r"""^  (?P<q>["']?)(?P<key>[^\s"'#][^"'\r\n]*?)(?P=q):[ \t]*(?:\#.*)?\r?$""",
+    re.MULTILINE,
+)
+
+_CLASSES = ("drifted", "preserved", "trivially_preserved")
+#: The reconciler's class for a drift of a whole list, filed against
+#: one field of it (its owner) and not against each of the others.
+_STRUCTURAL = "STRUCTURAL_ONLY"
+
+
+class Run(NamedTuple):
+    """One field's cells in a run, by the disposition each records."""
+
+    cells: int
+    drifted: int
+    preserved: int
+    empty: int
+    #: drifted cells the reconciler files as a drift of the whole list.
+    structural: int
+
+
+def _whole_list(run: Run, m: re.Match[str], field: str) -> bool:
+    """Every drifted cell is a drift of the list the sentence names."""
+    return (
+        run.drifted > 0
+        and run.structural == run.drifted
+        and field.startswith(m.group("list") + "[]")
+    )
+
+
+class Shape(NamedTuple):
+    """A sentence that gives counts, and when it is true of a run."""
+
+    name: str
+    #: Any run of white space (a line break and the indentation of a
+    #: folded YAML scalar included) may stand between its words.
+    pattern: re.Pattern[str]
+    #: The groups that hold numbers, in the order ``numbers`` gives them.
+    groups: tuple[str, ...]
+    #: The numbers the run gives the sentence, or ``None`` if it is not
+    #: true of the run whatever its numbers.
+    numbers: Callable[[Run, re.Match[str], str], tuple[int, ...] | None]
+
+
+SHAPES: tuple[Shape, ...] = (
+    Shape(
+        "measured",
+        re.compile(
+            r"Measured\s+over\s+(?P<n>\d+)\s+(?P<n_word>cells?):\s*drifted\s+on\s+(?P<d>\d+),"
+            r"\s*preserved\s+on\s+(?P<p>\d+),\s*(?:and\s+)?both\s+sides\s+empty"
+            r"\s+on\s+(?P<e>\d+)"
+        ),
+        ("n", "d", "p", "e"),
+        lambda r, m, f: (r.cells, r.drifted, r.preserved, r.empty),
+    ),
+    Shape(
+        "all empty",
+        # "all 1 cells are" stays as it is written: the verb is plural.
+        re.compile(r"all\s+(?P<n>\d+)\s+cells?\s+are\s+empty\s+on\s+both\s+sides"),
+        ("n",),
+        lambda r, m, f: (r.cells,) if r.drifted == r.preserved == 0 else None,
+    ),
+    Shape(
+        "empty of all",
+        # "... of all 7 cells that carry an SNMP block" counts some cells.
+        re.compile(
+            r"[Ee]mpty\s+on\s+both\s+sides\s+of\s+all\s+(?P<n>\d+)\s+(?P<n_word>cells?)"
+            r"(?!\s+that\b)"
+        ),
+        ("n",),
+        lambda r, m, f: (r.cells,) if r.drifted == r.preserved == 0 else None,
+    ),
+    Shape(
+        "all that populate it",
+        re.compile(
+            r"[Pp]reserved\s+on\s+all\s+(?P<p>\d+)\s+cells?\s+that\s+populate\s+it\b"
+        ),
+        ("p",),
+        lambda r, m, f: (r.preserved,) if r.drifted == 0 < r.preserved else None,
+    ),
+    Shape(
+        "no cell drifts",
+        re.compile(
+            r"[Pp]reserved\s+on\s+(?P<p>\d+)\s+of\s+(?P<n>\d+)\s+(?P<n_word>cells?);"
+            r"\s+no\s+cell\s+drifts"
+        ),
+        ("p", "n"),
+        lambda r, m, f: (r.preserved, r.cells) if r.drifted == 0 else None,
+    ),
+    Shape(
+        "empty on the other",
+        re.compile(
+            r"[Pp]reserved\s+on\s+(?P<p>\d+)\s+of\s+(?P<n>\d+)\s+(?P<n_word>cells?),\s+and"
+            r"\s+empty\s+on\s+both\s+sides\s+on\s+the\s+other\s+(?P<e>\d+)"
+        ),
+        ("p", "n", "e"),
+        lambda r, m, f: (r.preserved, r.cells, r.empty) if r.drifted == 0 else None,
+    ),
+    Shape(
+        "further cells",
+        re.compile(
+            r"[Pp]reserved\s+on\s+(?P<p>\d+)\s+of\s+(?P<n>\d+)\s+(?P<n_word>cells?)\.\s+On"
+            r"\s+(?P<d>\d+)\s+further\s+(?P<d_word>cells?)\s+the\s+whole"
+            r"\s+`(?P<list>[^`\s]+)`\s+list\s+drifted\s+at\s+once"
+        ),
+        ("p", "n", "d"),
+        lambda r, m, f: (
+            (r.preserved, r.cells, r.drifted) if _whole_list(r, m, f) else None
+        ),
+    ),
+    Shape(
+        "the other",
+        re.compile(
+            r"[Pp]reserved\s+on\s+(?P<p>\d+)\s+of\s+(?P<n>\d+)\s+(?P<n_word>cells?)\.\s+On"
+            r"\s+the\s+other\s+(?P<d>\d+)\s+the\s+whole\s+`(?P<list>[^`\s]+)`"
+            r"\s+list\s+drifted\s+at\s+once"
+        ),
+        ("p", "n", "d"),
+        lambda r, m, f: (
+            (r.preserved, r.cells, r.drifted)
+            if _whole_list(r, m, f) and r.preserved + r.drifted == r.cells
+            else None
+        ),
+    ),
+)
+
+
+def _load_tool(mod_name: str, rel_path: str):
+    path = _REPO_ROOT / rel_path
+    spec = importlib.util.spec_from_file_location(mod_name, path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[mod_name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def run_cells() -> list[dict[str, Any]]:
+    """Run the mesh and the reconciliation in-process; return its cells.
+
+    The same calls the CI guard makes: nothing is written under
+    ``tests/fixtures/real/``.
+    """
+    rfm = _load_tool("run_full_mesh_measured", "tools/run_full_mesh.py")
+    recon = _load_tool(
+        "run_phase4_reconciliation_measured", "tools/run_phase4_reconciliation.py"
+    )
+    mesh = rfm.run_full_mesh()
+    with tempfile.TemporaryDirectory() as tmp:
+        mesh_json = Path(tmp) / "mesh.json"
+        mesh_json.write_text(json.dumps(mesh), encoding="utf-8")
+        return recon.run_reconciliation(mesh_json)["cells"]
+
+
+def counts(cells: list[dict[str, Any]]) -> dict[tuple[str, str, str], Counter]:
+    """Count each (source, target, field)'s cells by their disposition.
+
+    A drifted cell the reconciler files as ``STRUCTURAL_ONLY`` is counted
+    under that name as well.
+    """
+    out: dict[tuple[str, str, str], Counter] = {}
+    for cell in cells:
+        for field, var in (cell.get("field_variances") or {}).items():
+            key = (cell["source_codec"], cell["target_codec"], field)
+            c = out.setdefault(key, Counter())
+            c[var["actual"]] += 1
+            if var["actual"] == "drifted" and var.get("variance") == _STRUCTURAL:
+                c[_STRUCTURAL] += 1
+    return out
+
+
+def run_numbers(c: Counter) -> Run:
+    """The :class:`Run` of one field's :func:`counts`.
+
+    Raises:
+        ValueError: a cell of the field has a disposition the sentences
+            have no word for, so their numbers could not add up.
+    """
+    other = set(c) - set(_CLASSES) - {_STRUCTURAL}
+    if other:
+        raise ValueError(f"cells with no word in the sentence: {sorted(other)}")
+    return Run(
+        sum(c[k] for k in _CLASSES), *(c[k] for k in _CLASSES), c[_STRUCTURAL]
+    )
+
+
+def _sentences(text: str) -> list[tuple[Shape, re.Match[str]]]:
+    found = sorted(
+        ((shape, m) for shape in SHAPES for m in shape.pattern.finditer(text)),
+        key=lambda sm: sm[1].start(),
+    )
+    for (_, a), (_, b) in itertools.pairwise(found):
+        if b.start() < a.end():
+            raise ValueError(f"two sentences overlap: {a.group(0)!r} {b.group(0)!r}")
+    return found
+
+
+def refresh_text(
+    text: str, source: str, target: str, live: dict[tuple[str, str, str], Counter]
+) -> tuple[str, list[str], list[str]]:
+    """Return *text* with each sentence's numbers those of *live*.
+
+    Args:
+        text: the YAML file's text, line endings as they are on disk.
+        source: the pair's source codec.
+        target: the pair's target codec.
+        live: :func:`counts` of a run.
+
+    Returns:
+        The new text; one line for each sentence whose numbers moved; and
+        one line for each sentence that the run shows to be false whatever
+        its numbers, which is left as it was.
+
+    Raises:
+        ValueError: a sentence stands under no field key, or under a field
+            the run has no cell of; or two sentences overlap.
+    """
+    keys = [(m.start(), m.group("key")) for m in _FIELD_KEY.finditer(text)]
+    pieces: list[str] = []
+    moved: list[str] = []
+    false: list[str] = []
+    last = 0
+    for shape, m in _sentences(text):
+        field = None
+        for pos, key in keys:
+            if pos > m.start():
+                break
+            field = key
+        if field is None:
+            raise ValueError(f"{source}__{target}: a sentence under no field key")
+        c = live.get((source, target, field))
+        if c is None:
+            raise ValueError(f"{source}__{target} {field}: the run has no cell of it")
+        run = run_numbers(c)
+        said = tuple(int(m.group(g)) for g in shape.groups)
+        new = shape.numbers(run, m, field)
+        if new is None:
+            false.append(
+                f"{source}__{target} {field}: {shape.name!r} says {said}; the run"
+                f" has {run.cells} cells, drifted on {run.drifted} ({run.structural}"
+                f" of the whole list), preserved on {run.preserved}, both sides"
+                f" empty on {run.empty}"
+            )
+            continue
+        edits: dict[str, int | str] = dict(zip(shape.groups, new, strict=True))
+        for g, v in list(edits.items()):
+            # The noun after a number agrees with it: "1 cell", "2 cells".
+            if f"{g}_word" in m.re.groupindex:
+                edits[f"{g}_word"] = "cell" if v == 1 else "cells"
+        if all(m.group(g) == str(v) for g, v in edits.items()):
+            continue
+        words = [
+            f"{m.group(g)!r} -> {v!r}" for g, v in edits.items()
+            if g.endswith("_word") and m.group(g) != v
+        ]
+        moved.append(
+            f"{source}__{target} {field}: {said} -> {new}"
+            if said != new
+            else f"{source}__{target} {field}: {', '.join(words)}"
+        )
+        for g in sorted(edits, key=m.start):
+            pieces.append(text[last:m.start(g)])
+            pieces.append(str(edits[g]))
+            last = m.end(g)
+    pieces.append(text[last:])
+    return "".join(pieces), moved, false
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="rewrite the numbers")
+    parser.add_argument(
+        "--archive", type=Path,
+        help="a reconciliation JSON with its cells (tests/fixtures/real/_phase4_runs/<ts>.json)",
+    )
+    args = parser.parse_args(argv)
+    if args.archive:
+        cells = json.loads(args.archive.read_text(encoding="utf-8")).get("cells")
+        if not cells:
+            parser.error(f"{args.archive} holds no cells (latest.json is slimmed)")
+    else:
+        cells = run_cells()
+    live = counts(cells)
+    moved_all: list[str] = []
+    false_all: list[str] = []
+    for path in sorted(_EXPECTATIONS_DIR.glob("*.yaml")):
+        source, target = path.stem.split("__")
+        with path.open(encoding="utf-8", newline="") as fh:
+            text = fh.read()
+        new, moved, false = refresh_text(text, source, target, live)
+        moved_all.extend(moved)
+        false_all.extend(false)
+        if new != text and args.write:
+            with path.open("w", encoding="utf-8", newline="") as fh:
+                fh.write(new)
+    for line in moved_all:
+        print(line)
+    for line in false_all:
+        print(f"FALSE {line}")
+    verb = "rewritten" if args.write else "stale"
+    print(f"{len(moved_all)} sentence(s) {verb}, {len(false_all)} false", file=sys.stderr)
+    return 1 if false_all or (moved_all and not args.write) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

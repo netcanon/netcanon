@@ -139,7 +139,7 @@ per_field_expectation:
       address family (since 2026-11-12): `set primary` and `set
       secondary` for IPv4, `set ip6-primary` and `set ip6-secondary` for
       IPv6, read back by its parser.  Measured over 5 cells: drifted on
-      0, preserved on 1, both sides empty on 4.
+      0, preserved on 4, both sides empty on 1.
     references: [system_services]
 
   ntp_servers:

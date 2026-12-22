@@ -126,13 +126,14 @@ per_field_expectation:
       FortiOS limits an alias to 25 characters, so a longer description from
       another vendor is cut; this field also owns the inventory's change of
       size on `user_contrib_fg100e_fos7213.conf` (34 -> 33 interfaces).
-      Measured over 4 cells: drifted on 1, preserved on 3.
+      Measured over 4 cells: drifted on 1, preserved on 3, both sides empty on
+      0.
     references: [fortigate-os10-surface]
 
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 1 of 4 cells. On 3 further cells the whole
+      Preserved on 3 of 4 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -157,7 +158,7 @@ per_field_expectation:
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 4 cells. On 3 further cells the whole
+      Preserved on 3 of 4 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -198,7 +199,7 @@ per_field_expectation:
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 1 of 4 cells. On 3 further cells the whole
+      Preserved on 3 of 4 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -212,8 +213,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 3, preserved on 0, both
-      sides empty on 1.
+      trip. Measured over 4 cells: drifted on 1, preserved on 0, both
+      sides empty on 3.
     references: [fortigate-os10-surface]
 
   lags:
@@ -349,15 +350,16 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 1, preserved on 1, both
-      sides empty on 2.
+      trip. Measured over 4 cells: drifted on 1, preserved on 0, both
+      sides empty on 3.
     references: [fortigate-os10-surface]
 
   static_routes:
     disposition: good
     note: >
-      Measured over 4 cells: preserved on 2, both sides empty on 2.  The
-      two cells that drifted here held FortiGate blackhole routes (no
+      Measured over 4 cells: drifted on 0, preserved on 3, both sides empty on
+      1.  The two cells that drifted here before held FortiGate blackhole
+      routes (no
       gateway, distance 254), whose distance the render wrote where the
       next hop belongs; such a route is left out on the source side now,
       with a row in `dropped_tier3_sections`, as is a route of a VRF other
@@ -385,7 +387,7 @@ per_field_expectation:
       2026-11-20), and the dell_os10 renderer writes it in `clock
       timezone`, a fixed offset from UTC or `standard-timezone` and a
       name, read back by its parser.  Measured over 4 cells: drifted on 0,
-      preserved on 2, both sides empty on 2.
+      preserved on 4, both sides empty on 0.
     references: [fortigate-os10-surface]
 
   vlans[].description:
@@ -404,7 +406,7 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 3 of 4 cells; no cell drifts. Both codecs model
+      Preserved on 0 of 4 cells; no cell drifts. Both codecs model
       this surface.
     references: [fortigate-os10-surface]
 
@@ -419,7 +421,7 @@ per_field_expectation:
   vlans[].name:
     disposition: good
     note: >
-      Preserved on 3 of 4 cells; no cell drifts. Both codecs model
+      Preserved on 0 of 4 cells; no cell drifts. Both codecs model
       this surface.
     references: [fortigate-os10-surface]
 

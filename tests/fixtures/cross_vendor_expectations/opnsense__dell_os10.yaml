@@ -132,14 +132,8 @@ per_field_expectation:
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 6 of 8 cells. On 2 further cells the whole
-      `interfaces` list drifted at once (records added or dropped),
-      and the reconciler attributes that single structural event to
-      one owner sub-field rather than counting it against every
-      sibling. So this field shows no loss of its own on this pair:
-      the parent-level drift is recorded against that owner key, and
-      declaring it lossy here would over-claim a second, independent
-      loss that the corpus does not exhibit.
+      Preserved on 8 of 8 cells; no cell drifts. Both codecs model this
+      surface.
     references: [opnsense-os10-surface]
 
   interfaces[].interface_type:
@@ -157,14 +151,8 @@ per_field_expectation:
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 6 of 8 cells. On 2 further cells the whole
-      `interfaces` list drifted at once (records added or dropped),
-      and the reconciler attributes that single structural event to
-      one owner sub-field rather than counting it against every
-      sibling. So this field shows no loss of its own on this pair:
-      the parent-level drift is recorded against that owner key, and
-      declaring it lossy here would over-claim a second, independent
-      loss that the corpus does not exhibit.
+      Preserved on 8 of 8 cells; no cell drifts. Both codecs model this
+      surface.
     references: [opnsense-os10-surface]
 
   interfaces[].ipv6_addresses:
@@ -180,8 +168,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 2, preserved on 0, both
-      sides empty on 6.
+      trip. Measured over 8 cells: drifted on 1, preserved on 0, both
+      sides empty on 7.
     references: [opnsense-os10-surface]
 
   interfaces[].mtu:
@@ -195,14 +183,8 @@ per_field_expectation:
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 6 of 8 cells. On 2 further cells the whole
-      `interfaces` list drifted at once (records added or dropped),
-      and the reconciler attributes that single structural event to
-      one owner sub-field rather than counting it against every
-      sibling. So this field shows no loss of its own on this pair:
-      the parent-level drift is recorded against that owner key, and
-      declaring it lossy here would over-claim a second, independent
-      loss that the corpus does not exhibit.
+      Preserved on 8 of 8 cells; no cell drifts. Both codecs model this
+      surface.
     references: [opnsense-os10-surface]
 
   interfaces[].vrrp_groups:
@@ -220,8 +202,8 @@ per_field_expectation:
       ordering but not exact election timing — VRRP priorities are
       advisory weights, CARP advskews are advertisement-interval
       offsets, so cross-protocol migration loses the timing semantics.
-      Measured over 8 cells: drifted on 4, preserved on 0, both sides
-      empty on 4.
+      Measured over 8 cells: drifted on 2, preserved on 0, both sides
+      empty on 6.
     references: [opnsense-os10-surface]
 
   lags:
@@ -355,7 +337,7 @@ per_field_expectation:
   snmp.v3_users:
     disposition: good
     note: >
-      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
+      Preserved on 0 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [opnsense-os10-surface]
 
@@ -410,7 +392,7 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 2 of 8 cells; no cell drifts. Both codecs model
+      Preserved on 0 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [opnsense-os10-surface]
 

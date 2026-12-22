@@ -442,7 +442,7 @@ per_field_expectation:
   "snmp.trap_hosts":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells that produce an SNMP block, and
+      Empty on both sides of all 13 cellss that produce an SNMP block, and
       trivially empty on the other 9 — no committed VyOS fixture configures a
       trap destination, so this is preserved without being exercised, and it
       is stated that way rather than implied.

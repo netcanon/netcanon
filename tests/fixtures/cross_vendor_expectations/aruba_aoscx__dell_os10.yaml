@@ -166,8 +166,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both
-      sides empty on 0.
+      trip. Measured over 7 cells: drifted on 5, preserved on 0, both
+      sides empty on 2.
     references: [aoscx-os10-surface]
 
   interfaces[].lag_member_of:
@@ -206,7 +206,7 @@ per_field_expectation:
       trip. AOS-CX VRRP (`vrrp <vrid> address-family` under an SVI) is
       a later phase; the `active-gateway` anycast surface (the
       VSX/EVPN distributed gateway) IS supported. Measured over 7
-      cells: drifted on 7, preserved on 0, both sides empty on 0.
+      cells: drifted on 5, preserved on 0, both sides empty on 2.
     references: [aoscx-os10-surface]
 
   lags:
@@ -326,21 +326,21 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 4 of 7 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 7 cells; no cell drifts. Both codecs model
       this surface.
     references: [aoscx-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 4 of 7 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 7 cells; no cell drifts. Both codecs model
       this surface.
     references: [aoscx-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 4 of 7 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 7 cells; no cell drifts. Both codecs model
       this surface.
     references: [aoscx-os10-surface]
 
@@ -362,8 +362,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 2, preserved on 2, both
-      sides empty on 3.
+      trip. Measured over 7 cells: drifted on 2, preserved on 0, both
+      sides empty on 5.
     references: [aoscx-os10-surface]
 
   static_routes:
@@ -444,8 +444,9 @@ per_field_expectation:
       PROD-WEB-SVI` beside `vlan 101` / `name PROD-WEB`) keeps it,
       and the VLAN's name is written only in a `! review:` line of
       its stanza, so the name reads back as the SVI's description.
-      Measured over 7 cells: drifted on 4 (two of them on the record
-      count only, see vlans[].id), preserved on 3.
+      Measured over 7 cells: drifted on 4, preserved on 3, both sides empty on
+      0. Two of the drifted cells drift on the record count only (see
+      `vlans[].id`).
     references: [aoscx-os10-surface]
 
   vlans[].tagged_ports:

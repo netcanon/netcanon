@@ -134,7 +134,7 @@ per_field_expectation:
       The arista_eos parser reads the resolvers, and the aruba_aoss
       renderer writes `ip dns server-address priority <1-3> <ip>` (since
       2026-11-13), read back by its parser.  Measured over 8 cells:
-      drifted on 0, preserved on 5, both sides empty on 3.
+      drifted on 0, preserved on 2, both sides empty on 6.
     references: [system_services]
 
   ntp_servers:
@@ -146,8 +146,8 @@ per_field_expectation:
       parser; AOS-S takes a time server by its address only, and three
       at most; one the source gives by a name, or after the third, is
       left out under a `; review:` line and the job is `partial`.
-      Measured over 8 cells: drifted on 3, preserved on 2, both sides
-      empty on 3.
+      Measured over 8 cells: drifted on 0, preserved on 2, both sides
+      empty on 6.
     references: [system_services]
 
   timezone:

@@ -50,8 +50,8 @@ per_field_expectation:
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. OS10 expresses first-hop
       redundancy as real VRRP, not a chassis-wide anycast-gateway MAC;
-      nothing renders it. Measured over 6 cells: drifted on 2,
-      preserved on 0, both sides empty on 4. Sample drift:
+      nothing renders it. Measured over 8 cells: drifted on 2,
+      preserved on 0, both sides empty on 6. Sample drift:
       anycast_gateway_mac: '00:dc:00:00:00:01' → ''.
     references: [eos-os10-surface]
 
@@ -68,8 +68,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. Phase 1 parses no DHCP
-      server pool. Measured over 6 cells: drifted on 1, preserved on
-      0, both sides empty on 5. Sample drift: all 2 dhcp_servers
+      server pool. Measured over 8 cells: drifted on 1, preserved on
+      0, both sides empty on 7. Sample drift: all 2 dhcp_servers
       dropped.
     references: [eos-os10-surface]
 
@@ -79,7 +79,7 @@ per_field_expectation:
       The arista_eos parser reads the name servers, and the dell_os10
       renderer writes `ip name-server <ip>` (since 2026-11-12), read
       back by its parser.  Measured over 8 cells: drifted on 0,
-      preserved on 5, both sides empty on 3.
+      preserved on 2, both sides empty on 6.
     references: [eos-os10-surface]
 
   domain:
@@ -96,11 +96,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 6 cells are empty on both sides, so this
+      CORPUS — all 8 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. No EVPN is
-      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 6 cells:
-      drifted on 0, preserved on 0, both sides empty on 6.
+      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 8 cells:
+      drifted on 0, preserved on 0, both sides empty on 8.
     references: [eos-os10-surface]
 
   group_content:
@@ -114,7 +114,7 @@ per_field_expectation:
   hostname:
     disposition: good
     note: >
-      Preserved on 6 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 8 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [eos-os10-surface]
 
@@ -122,14 +122,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 3, preserved on 2, both
-      sides empty on 1.
+      trip. Measured over 8 cells: drifted on 3, preserved on 3, both
+      sides empty on 2.
     references: [eos-os10-surface]
 
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 3 of 6 cells. On 3 further cells the whole
+      Preserved on 5 of 8 cells. On 3 further cells the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -147,32 +147,32 @@ per_field_expectation:
       (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
       ieee8023adLag, loopback -> softwareLoopback, mgmt ->
       ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 6
-      cells: drifted on 6, preserved on 0, both sides empty on 0.
+      every IANA type a cross-vendor source carried. Measured over 8
+      cells: drifted on 8, preserved on 0, both sides empty on 0.
     references: [eos-os10-surface]
 
   interfaces[].ipv4_addresses:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 4, preserved on 2, both
-      sides empty on 0.
+      trip. Measured over 8 cells: drifted on 4, preserved on 3, both
+      sides empty on 1.
     references: [eos-os10-surface]
 
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 3, preserved on 0, both
-      sides empty on 3.
+      trip. Measured over 8 cells: drifted on 3, preserved on 0, both
+      sides empty on 5.
     references: [eos-os10-surface]
 
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 4, preserved on 0, both
-      sides empty on 2.
+      trip. Measured over 8 cells: drifted on 4, preserved on 0, both
+      sides empty on 4.
     references: [eos-os10-surface]
 
   interfaces[].mtu:
@@ -192,7 +192,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 4, preserved on 2, both
+      trip. Measured over 8 cells: drifted on 6, preserved on 2, both
       sides empty on 0.
     references: [eos-os10-surface]
 
@@ -200,16 +200,16 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 3, preserved on 0, both
-      sides empty on 3.
+      trip. Measured over 8 cells: drifted on 3, preserved on 0, both
+      sides empty on 5.
     references: [eos-os10-surface]
 
   lags:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 3, preserved on 0, both
-      sides empty on 3. Sample drift: {"lags[0] {'name': 'Port-
+      trip. Measured over 8 cells: drifted on 3, preserved on 0, both
+      sides empty on 5. Sample drift: {"lags[0] {'name': 'Port-
       Channel3'}": {'name': {'source': 'Port-Channel3', 'target':
       'port-channel3'}}, "lags[1] {'name': 'Port-Channel5'}": {'name':
       {'source': 'Port-Channel5', 'target': 'port-channe.
@@ -219,7 +219,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 6, preserved on 0, both
+      trip. Measured over 8 cells: drifted on 8, preserved on 0, both
       sides empty on 0.
     references: [eos-os10-surface]
 
@@ -227,14 +227,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 6, preserved on 0, both
+      trip. Measured over 8 cells: drifted on 8, preserved on 0, both
       sides empty on 0.
     references: [eos-os10-surface]
 
   local_users[].name:
     disposition: good
     note: >
-      Preserved on 4 of 6 cells. On 2 further cells the whole
+      Preserved on 6 of 8 cells. On 2 further cells the whole
       `local_users` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -259,7 +259,7 @@ per_field_expectation:
       The arista_eos parser reads the NTP servers, and the dell_os10
       renderer writes `ntp server <host>` (since 2026-11-12), read back
       by its parser.  Measured over 8 cells: drifted on 0, preserved on
-      5, both sides empty on 3.
+      2, both sides empty on 6.
     references: [eos-os10-surface]
 
   radius_servers:
@@ -267,11 +267,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 6 cells are empty on both sides, so this
+      CORPUS — all 8 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. Phase 1
-      parses no AAA radius-server config. Measured over 6 cells:
-      drifted on 0, preserved on 0, both sides empty on 6.
+      parses no AAA radius-server config. Measured over 8 cells:
+      drifted on 0, preserved on 0, both sides empty on 8.
     references: [eos-os10-surface]
 
   raw_sections:
@@ -286,8 +286,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 4, preserved on 0, both
-      sides empty on 2. Sample drift: {"routing_instances[1] {'name':
+      trip. Measured over 8 cells: drifted on 5, preserved on 0, both
+      sides empty on 3. Sample drift: {"routing_instances[1] {'name':
       'Tenant_A_OPZone'}": {'l3_vni': {'source': 50101, 'target':
       None}, 'route_distinguisher': {'source': '192.168.255.4:50101',
       'target': ''}, 'rt_exports': {'source': ['50.
@@ -304,35 +304,35 @@ per_field_expectation:
   routing_instances[].name:
     disposition: good
     note: >
-      Preserved on 4 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 5 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [eos-os10-surface]
 
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 2 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [eos-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 2 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [eos-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 2 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [eos-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 2 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [eos-os10-surface]
 
@@ -340,14 +340,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 1, preserved on 1, both
-      sides empty on 4.
+      trip. Measured over 8 cells: drifted on 1, preserved on 0, both
+      sides empty on 7.
     references: [eos-os10-surface]
 
   static_routes:
     disposition: good
     note: >
-      Preserved on 5 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 6 of 8 cells; no cell drifts. Both codecs model
       this surface.
     references: [eos-os10-surface]
 
@@ -388,9 +388,9 @@ per_field_expectation:
       vlan 1` beside `allowed vlan 10,20,100,200`. The list is what a
       trunk carries, so that trunk is no member of VLAN 1, and its
       OS10 stanza says so in a `review:` line (`no switchport access
-      vlan`). Every other record keeps its id. Measured over 6 cells:
-      drifted on 1 (that one record), preserved on 3, both sides empty
-      on 2.
+      vlan`). Every other record keeps its id. Measured over 8 cells: drifted
+      on 1, preserved on 5, both sides empty on 2. The cell that drifts is
+      that one record.
     references: [eos-os10-surface]
 
   vlans[].description:
@@ -406,17 +406,18 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 2, both sides empty on 3;
-      on the sixth the `vlans` list drifts as a whole (`vlans[].id`).
+      trip. Measured over 8 cells: drifted on 3, preserved on 1, both sides
+      empty on 4. On one of the drifted cells (the kitchen sink) the `vlans`
+      list drifts as a whole (`vlans[].id`).
     references: [eos-os10-surface]
 
   vlans[].name:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 6 cells: drifted on 3 (on one of them with
-      the whole `vlans` list, `vlans[].id`), preserved on 1, both
-      sides empty on 2.
+      trip. Measured over 8 cells: drifted on 3, preserved on 2, both sides
+      empty on 3. On one of the drifted cells (the kitchen sink) the `vlans`
+      list drifts as a whole (`vlans[].id`).
     references: [eos-os10-surface]
 
   vlans[].tagged_ports:
@@ -444,8 +445,8 @@ per_field_expectation:
       cannot exist on the target side at all. OS10 VXLAN uses a
       `virtual-network <vnid>` indirection between VLAN and VNI rather
       than NX-OS's direct `vlan N / vn-segment` binding; deferred past
-      v1. Measured over 6 cells: drifted on 4, preserved on 0, both
-      sides empty on 2. Sample drift: all 6 vxlan_vnis dropped.
+      v1. Measured over 8 cells: drifted on 5, preserved on 0, both
+      sides empty on 3. Sample drift: all 6 vxlan_vnis dropped.
     references: [eos-os10-surface]
 
   vxlan_vnis[].mcast_group:
@@ -453,8 +454,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. No VXLAN overlay is
-      rendered. Measured over 6 cells: drifted on 4, preserved on 0,
-      both sides empty on 2.
+      rendered. Measured over 8 cells: drifted on 5, preserved on 0,
+      both sides empty on 3.
     references: [eos-os10-surface]
 
   vxlan_vnis[].vlan_id:
@@ -462,8 +463,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. No VXLAN overlay is
-      rendered (see /vxlan-vnis/vni). Measured over 6 cells: drifted
-      on 4, preserved on 0, both sides empty on 2.
+      rendered (see /vxlan-vnis/vni). Measured over 8 cells: drifted
+      on 5, preserved on 0, both sides empty on 3.
     references: [eos-os10-surface]
 
   vxlan_vnis[].vni:
@@ -473,6 +474,6 @@ per_field_expectation:
       cannot exist on the target side at all. OS10 VXLAN uses a
       `virtual-network <vnid>` indirection between VLAN and VNI rather
       than NX-OS's direct `vlan N / vn-segment` binding; deferred past
-      v1. Measured over 6 cells: drifted on 4, preserved on 0, both
-      sides empty on 2.
+      v1. Measured over 8 cells: drifted on 5, preserved on 0, both
+      sides empty on 3.
     references: [eos-os10-surface]

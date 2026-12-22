@@ -253,7 +253,7 @@ per_field_expectation:
   local_users[].name:
     disposition: good
     note: >
-      Preserved on 7 of 11 cells. On 1 further cell the whole
+      Preserved on 6 of 11 cells. On 2 further cells the whole
       `local_users` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -332,28 +332,28 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 6 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 5 of 11 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 6 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 11 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 6 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 11 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 6 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 11 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
@@ -361,8 +361,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders but the value does not survive the round
-      trip. Measured over 11 cells: drifted on 2, preserved on 4, both
-      sides empty on 5.
+      trip. Measured over 11 cells: drifted on 2, preserved on 0, both
+      sides empty on 9.
     references: [junos-os10-surface]
 
   static_routes:

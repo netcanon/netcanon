@@ -1237,6 +1237,31 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The counts in the notes of the pairs say what the inputs show.**
+  A reason or a note in an expectation YAML may give the counts of its
+  field in one of eight fixed sentences -- `Measured over 8 cells:
+  drifted on 3, preserved on 2, both sides empty on 3`, ``Preserved on
+  6 of 8 cells. On 2 further cells the whole `interfaces` list drifted
+  at once``, `all 8 cells are empty on both sides` and others.  Nothing
+  held those numbers to a run, and 545 of the 1,368 such sentences
+  were untrue of one -- most on the OS10 pairs, whose inputs had grown
+  since they were measured.  Some were untrue whatever their numbers:
+  "no cell drifts" of a field that drifts on an input added since,
+  "preserved on all the cells that populate it" of a field a drift of
+  the whole list reaches, a drift of the whole list that no cell has
+  any longer.  The numbers are measured again and those sentences are
+  rewritten by hand, as are eleven "Measured over" sentences written
+  in another order.  The cross-mesh guard now holds every sentence of
+  the eight shapes to its own run
+  (`test_the_counts_a_pairs_notes_give_are_the_runs`, which is handed
+  one of each shape with a number made wrong, and two that are untrue
+  whatever their numbers), and `python tools/refresh_measured_counts.py
+  --write` writes the numbers again; a sentence untrue whatever its
+  numbers is named and left for a person.  A count written in any
+  other way -- a cell count in a file's header comment, "all 4
+  populated cells" -- is checked by nothing, and many of those are
+  older than the inputs they count.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

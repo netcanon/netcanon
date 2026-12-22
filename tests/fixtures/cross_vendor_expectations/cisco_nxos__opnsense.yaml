@@ -316,7 +316,13 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on all 6 cells that populate it, jumbo values included
+      Preserved on 2 of 13 cells. On 7 further cells the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. Jumbo values are kept
       (`9216` survives, above OPNsense's usual 9000 GUI ceiling — check the
       NIC actually accepts it on the target hardware).
     references: [nxos-opnsense-surface]
@@ -324,7 +330,14 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on all 3 cells that populate it (`<ipaddrv6>` + `<subnetv6>`).
+      Preserved on 1 of 13 cells. On 7 further cells the whole `interfaces`
+      list drifted at once (records added or dropped), and the reconciler
+      attributes that single structural event to one owner sub-field rather
+      than counting it against every sibling. So this field shows no loss of
+      its own on this pair: the parent-level drift is recorded against that
+      owner key, and declaring it lossy here would over-claim a second,
+      independent loss that the corpus does not exhibit. An address is written
+      as `<ipaddrv6>` + `<subnetv6>`.
       The matrix declares `/interfaces/interface/ipv6/address/secondary-ip`
       unsupported — the render emits one IPv6 per interface — but no fixture
       on this pair carries a second IPv6, so that limit is never exercised
