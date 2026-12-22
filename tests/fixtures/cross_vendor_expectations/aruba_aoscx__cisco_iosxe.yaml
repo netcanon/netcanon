@@ -279,29 +279,29 @@ per_field_expectation:
   # -- VLANs -- a total drop, with a partial residue on the interface list ---
   #
   # All six keys below move for ONE reason: the render never walks
-  # `intent.vlans`.  30 VLAN records in the source across 7 cells, 0 in the
+  # `intent.vlans`.  42 VLAN records in the source across 7 cells, 0 in the
   # target on every cell.  They are not six independent findings.
 
   "vlans[].id":
     disposition: unsupported
     reason: >
-      All 30 VLAN records across the 7 cells are dropped; the re-parsed target
+      All 42 VLAN records across the 7 cells are dropped; the re-parsed target
       carries zero.  cisco_iosxe declares `/vlans/vlan/id` unsupported — the
       Phase 0.5 stub does not walk `intent.vlans` or emit a top-level
       `<vlans>` subtree.  Recorded `unsupported`, not `lossy`: the record
-      vanishes (#436).
-      Partial residue worth knowing at cutover: the AOS-CX parser also
-      synthesises an interface per SVI, and those DO survive the interfaces
-      walk.  18 VLANs in the corpus carry an IPv4 address and exactly those 18
-      reappear as target interfaces named `vlan <id>`.  So the routed VLAN
-      numbers are recoverable from the interface list — but VLANs with no L3
-      (`vlan 2701`, `vlan 2707`, `vlan 10`, `vlan 30`) leave no trace at all.
+      vanishes (#436). Partial residue worth knowing at cutover: the AOS-CX
+      parser also synthesises an interface per SVI, and those DO survive the
+      interfaces walk.  18 VLANs in the corpus carry an IPv4 address and
+      exactly those 18 reappear as target interfaces named `vlan <id>`.  So
+      the routed VLAN numbers are recoverable from the interface list — but
+      VLANs with no L3 (`vlan 2701`, `vlan 2707`, `vlan 10`, `vlan 30`) leave
+      no trace at all.
     references: [aoscx-iosxe-surface]
 
   "vlans[].name":
     disposition: unsupported
     reason: >
-      23 of the 30 source VLAN records carry a name (`PROD-WEB`, `PROD-DB`,
+      23 of the 42 source VLAN records carry a name (`PROD-WEB`, `PROD-DB`,
       `CORE-ROUTING`, `NMN`, `HMN`, `CMN`, `USERS`, `VOICE`); none survives,
       because the whole record is dropped — see `vlans[].id`, this is the same
       finding, not a second one.  cisco_iosxe declares `/vlans/vlan/name`
@@ -313,22 +313,21 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: unsupported
     reason: >
-      18 of the 30 VLAN records carry an SVI address; the VLAN-mounted copy is
+      18 of the 42 VLAN records carry an SVI address; the VLAN-mounted copy is
       dropped with the record on all 7 cells.  cisco_iosxe writes a VLAN's
       address on its `Vlan<N>` interface and declares the two anycast gateway
       sub-paths (`.../virtual-gateway-address`, `.../virtual-gateway-mac`)
-      unsupported.
-      Do not conclude SVI addressing is lost outright: the same addresses also
-      ride the synthesised `vlan <id>` INTERFACE records, which survive with
-      IP and prefix intact (see `interfaces[].ipv4_addresses`).  What is lost
-      here is the VLAN-object copy, and separately the anycast virtual-gateway
-      companion on both mounts.
+      unsupported. Do not conclude SVI addressing is lost outright: the same
+      addresses also ride the synthesised `vlan <id>` INTERFACE records, which
+      survive with IP and prefix intact (see `interfaces[].ipv4_addresses`).
+      What is lost here is the VLAN-object copy, and separately the anycast
+      virtual-gateway companion on both mounts.
     references: [aoscx-iosxe-surface]
 
   "vlans[].untagged_ports":
     disposition: unsupported
     reason: >
-      13 of the 30 VLAN records carry untagged membership (up to 29 ports on
+      11 of the 42 VLAN records carry untagged membership (up to 27 ports on
       `aoscx_dcn_arch4_core1_2.cfg`); all of it is dropped.  Two reinforcing
       causes: the `vlans` record vanishes, AND cisco_iosxe separately declares
       `/interfaces/interface/switchport-mode` and
@@ -341,7 +340,7 @@ per_field_expectation:
   "vlans[].tagged_ports":
     disposition: unsupported
     reason: >
-      11 of the 30 VLAN records carry tagged membership; all of it is dropped,
+      39 of the 42 VLAN records carry tagged membership; all of it is dropped,
       same mechanism as `vlans[].untagged_ports`, with
       `/interfaces/interface/trunk-allowed-vlans` and
       `/interfaces/interface/trunk-native-vlan` also declared unsupported on
@@ -351,7 +350,7 @@ per_field_expectation:
   "vlans[].description":
     disposition: unsupported
     reason: >
-      6 of the 30 VLAN records carry a description (`Server VLAN`, `Black hole
+      6 of the 42 VLAN records carry a description (`Server VLAN`, `Black hole
       VLAN 2701`, `Out-of-band management` and similar); all vanish with the
       record.  Nothing forwards on a description, but on these fixtures it is
       how a black-hole VLAN is distinguished from a production one — capture

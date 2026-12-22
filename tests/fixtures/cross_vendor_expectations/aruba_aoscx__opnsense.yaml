@@ -12,16 +12,16 @@
 # that inherits the port inventory, the LACP bundles, the SVI subnets and the
 # admin identity, while the L2 switching underneath stays behind.
 #
-# The structural finding on this pair is the OPPOSITE of every other
-# aruba_aoscx pair authored so far, and it is the thing to read first: the
-# interface inventory is preserved EXACTLY.  157 interface records across the
-# 7 cells, zero lost and zero added (9->9, 9->9, 18->18, 42->42, 22->22,
-# 44->44, 13->13).  VLAN records are likewise 30->30 and LAG records 34->34.
-# Because no parent record count changes, every `interfaces[].*` and
-# `vlans[].*` key on this pair carries INDEPENDENT signal — the correlated-drift
-# trap that makes `aruba_aoscx__arista_eos` and `aruba_aoscx__fortigate_cli`
-# unreadable simply does not apply here.  Each loss below was measured on
-# records that exist on both sides.
+# The structural finding on this pair is the thing to read first: no
+# interface record is lost.  The 157 interface records across the 7 cells
+# all come back, and the inventory grows to 181 (9->11, 9->11, 18->19,
+# 42->43, 22->25, 44->48, 13->24) -- a VLAN with no SVI is written as a VLAN
+# device, which the OPNsense parser reads back as an interface of its own
+# (`interfaces[].name`).  No VLAN record comes back (42 -> 0): the parser
+# reads each device as a routed sub-interface, its tag the VLAN's id
+# (`vlans[].id`).  LAG records are 34->34.  So every `interfaces[].*` and
+# `vlans[].*` key measures as drifted with its list, and each key below
+# says what it loses beyond that.
 #
 # What is lost is not structure but content: everything L2-switching
 # (port-to-VLAN membership), VRFs and the static routes in them,
@@ -351,36 +351,36 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: unsupported
     reason: >
-      A total drop, and proven independently of any record-count effect —
-      there is none on this pair.  Measured: 51 untagged-port entries across 11
+      A total drop, and proven independently of the drop of the VLAN records
+      themselves (`vlans[].id`).  Measured: 51 untagged-port entries across 11
       VLAN records become 0 on the target, AND 64 interface records that exist
       on BOTH sides lose their entire switchport surface (`switchport_mode` on
       64 records, `access_vlan` on 30, `trunk_allowed_vlans` on 34,
       `trunk_native_vlan` on 30).  opnsense declares
       `/vlans/vlan/untagged-ports` unsupported ("OPNsense binds a VLAN to a
-      single parent sub-interface; multi-port untagged membership is dropped on
-      render") and all four per-interface twins unsupported as well —
-      "OPNsense (BSD) has no Cisco-style access/trunk port mode".
-      Recorded `unsupported` rather than `lossy` because a vanished record is
-      not lossy (#436): `lossy` warns and stays compatible, which would badly
-      understate a firewall arriving with no access-port assignment at all.
-      Access-port membership cannot be migrated — it has to live on whatever L2
-      switch remains behind the OPNsense box.
+      single parent sub-interface; multi-port untagged membership is dropped
+      on render") and all four per-interface twins unsupported as well —
+      "OPNsense (BSD) has no Cisco-style access/trunk port mode". Recorded
+      `unsupported` rather than `lossy` because a vanished record is not lossy
+      (#436): `lossy` warns and stays compatible, which would badly understate
+      a firewall arriving with no access-port assignment at all. Access-port
+      membership cannot be migrated — it has to live on whatever L2 switch
+      remains behind the OPNsense box.
     references: [aoscx-opnsense-surface]
 
   "vlans[].tagged_ports":
     disposition: unsupported
     reason: >
-      Same mechanism and the same total drop as `vlans[].untagged_ports`: 122
-      tagged-port entries across 35 VLAN records become 0, and
+      Same mechanism and the same total drop as `vlans[].untagged_ports`: 126
+      tagged-port entries across 39 VLAN records become 0, and
       `/vlans/vlan/tagged-ports` is declared unsupported by opnsense.  The
       renderer expresses a VLAN as ONE `<vlan>` entry bound to ONE `<if>`
       parent, so multi-port trunk membership has nowhere to go — measured on
-      `aoscx_dcn_arch4_core1_1`, VLAN 4000 tagged on both `lag 101` and
-      `lag 102` renders as a single entry parented to `lag 101`, and the second
-      bundle's membership is simply absent.
-      Rebuild trunk membership on the surviving L2 switching, and check the
-      parent chosen for every VLAN child before applying the config.
+      `aoscx_dcn_arch4_core1_1`, VLAN 4000 tagged on both `lag 101` and `lag
+      102` renders as a single entry parented to `lag 101`, and the second
+      bundle's membership is simply absent. Rebuild trunk membership on the
+      surviving L2 switching, and check the parent chosen for every VLAN child
+      before applying the config.
     references: [aoscx-opnsense-surface]
 
   "vlans[].description":

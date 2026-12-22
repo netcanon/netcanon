@@ -24,8 +24,8 @@
 #
 # The second structural finding is the VLAN model.  RouterOS declares
 # `/vlans/vlan/tagged-ports` and `/vlans/vlan/untagged-ports` unsupported and
-# the measurement agrees exactly: 13 of 13 populated untagged lists and 11 of
-# 11 populated tagged lists arrive empty.  Port membership is not degraded on
+# the measurement agrees exactly: 11 of 11 populated untagged lists and 39 of
+# 39 populated tagged lists arrive empty.  Port membership is not degraded on
 # this pair, it is gone.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
@@ -263,20 +263,22 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      VLAN IDs preserved on 7 of 7 cells — 30 VLAN records, none dropped, none
+      VLAN IDs preserved on 7 of 7 cells — 42 VLAN records, none dropped, none
       renumbered.  The one part of the L2 model that crosses this pair whole.
     references: [aoscx-routeros-surface]
 
   "vlans[].name":
     disposition: lossy
     reason: >
-      All 30 VLAN records are renamed.  The target declares why:
-      `/vlans/vlan/name` is lossy because RouterOS stores a VLAN's name as its
-      L3 interface name, so every source name is replaced by the synthesised
-      `vlan<id>` form (`PROD-WEB` -> `vlan101`, `HMN` -> `vlan400`).  The
-      record survives and the ID is intact, which is why this is `lossy` and
-      not `unsupported` — but no operator-chosen VLAN name survives the trip.
-      Export the source VLAN name table before cutover if it feeds anything.
+      All 42 VLAN records come back under a name the source did not give them:
+      the 23 named ones are renamed, and the 19 with no name gain one.  The
+      target declares why: `/vlans/vlan/name` is lossy because RouterOS stores
+      a VLAN's name as its L3 interface name, so every source name is replaced
+      by the synthesised `vlan<id>` form (`PROD-WEB` -> `vlan101`, `HMN` ->
+      `vlan400`).  The record survives and the ID is intact, which is why this
+      is `lossy` and not `unsupported` — but no operator-chosen VLAN name
+      survives the trip. Export the source VLAN name table before cutover if
+      it feeds anything.
     references: [aoscx-routeros-surface]
 
   "vlans[].description":
@@ -286,12 +288,13 @@ per_field_expectation:
       `vlans[].name`: the description is not emptied, it is OVERWRITTEN.
       RouterOS exposes a single per-VLAN `comment` field, so the render puts
       the source NAME there and the re-parse reads it back as the DESCRIPTION.
-      Measured: 23 of 30 records come back with a description equal to the
-      source's name, and on 6 of them that clobbers a real source description
-      (one cell turns name `VLAN 11` / description `Server VLAN` into
-      description `VLAN 11`, losing `Server VLAN` outright).  A migrated
-      config therefore looks annotated while carrying the wrong annotation —
-      do not trust post-cutover VLAN descriptions, re-import them.
+      Measured: 23 of 42 records, every one that has a name, come back with a
+      description equal to the source's name, and on 6 of them that clobbers a
+      real source description (one cell turns name `VLAN 11` / description
+      `Server VLAN` into description `VLAN 11`, losing `Server VLAN`
+      outright).  A migrated config therefore looks annotated while carrying
+      the wrong annotation — do not trust post-cutover VLAN descriptions,
+      re-import them.
     references: [aoscx-routeros-surface]
 
   "vlans[].ipv4_addresses":
@@ -319,8 +322,8 @@ per_field_expectation:
       membership is dropped on render) AND declares the per-port twin
       `/interfaces/interface/access-vlan` unsupported as well, so the
       membership has no surviving mount on either side of the model.  The
-      measurement matches exactly: 13 of 13 populated untagged lists come back
-      empty — including a 29-entry list on the arch4 core cell.  Recorded
+      measurement matches exactly: 11 of 11 populated untagged lists come back
+      empty — including a 27-entry list on the arch4 core cell.  Recorded
       `unsupported` rather than `lossy` because a vanished record is not lossy
       (#436): `lossy` warns and stays compatible, which would badly understate
       losing every access-port assignment on the switch.  Rebuild the RouterOS
@@ -333,7 +336,7 @@ per_field_expectation:
       Same mechanism and same verdict as `vlans[].untagged_ports`: the target
       declares `/vlans/vlan/tagged-ports` unsupported alongside the per-port
       twins `/interfaces/interface/trunk-allowed-vlans` and
-      `/interfaces/interface/trunk-native-vlan`, and 35 of 35 populated tagged
+      `/interfaces/interface/trunk-native-vlan`, and 39 of 39 populated tagged
       lists come back empty.  Every trunk in the source arrives on the target
       carrying nothing.  Rebuild trunk membership by hand; this is the single
       largest re-authoring task in an AOS-CX -> RouterOS cutover.

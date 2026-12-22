@@ -14,7 +14,7 @@
 #
 # The dominant drift on this pair is structural, and it is the INVERSE of
 # aruba_aoscx__arista_eos.  There the interface list shrinks; here it GROWS
-# (9 -> 11 on the representative cell, 30 records added corpus-wide, ZERO lost)
+# (9 -> 11 on the representative cell, 42 records added corpus-wide, ZERO lost)
 # because the FortiOS renderer synthesises an 802.1Q child interface `vlan<id>`
 # for every canonical VLAN and the re-parse reads each one back as a new
 # interface record.  The comparator sees a record-count change on the parent
@@ -345,33 +345,33 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: unsupported
     reason: >
-      A total drop, and proven independently of the VLAN-record drift: 13
+      A total drop, and proven independently of the VLAN-record drift: 11
       untagged-port lists on the source become 0 on the target, AND 64
-      interface records across all 7 cells lose their entire switchport surface
-      (`switchport_mode`, `access_vlan`, `trunk_allowed_vlans`,
+      interface records across all 7 cells lose their entire switchport
+      surface (`switchport_mode`, `access_vlan`, `trunk_allowed_vlans`,
       `trunk_native_vlan` all emptied) on records that exist on both sides.
-      fortigate_cli declares `/vlans/vlan/untagged-ports` unsupported ("FortiOS
-      binds a VLAN to a single parent child-interface") and the four
+      fortigate_cli declares `/vlans/vlan/untagged-ports` unsupported
+      ("FortiOS binds a VLAN to a single parent child-interface") and the four
       per-interface twins unsupported as well ("FortiOS has no switchport
-      access/trunk mode — every port is L3").
-      Recorded `unsupported` rather than `lossy` because a vanished record is
-      not lossy (#436): `lossy` warns and stays compatible, which would badly
-      understate a firewall arriving with no access-port assignment at all.
-      Access-port membership cannot be migrated — it has to live on whatever L2
-      switch remains behind the FortiGate.
+      access/trunk mode — every port is L3"). Recorded `unsupported` rather
+      than `lossy` because a vanished record is not lossy (#436): `lossy`
+      warns and stays compatible, which would badly understate a firewall
+      arriving with no access-port assignment at all. Access-port membership
+      cannot be migrated — it has to live on whatever L2 switch remains behind
+      the FortiGate.
     references: [aoscx-fortigate-surface]
 
   "vlans[].tagged_ports":
     disposition: unsupported
     reason: >
-      Same mechanism and the same total drop as `vlans[].untagged_ports`: 35
+      Same mechanism and the same total drop as `vlans[].untagged_ports`: 39
       tagged-port lists become 0, and `/vlans/vlan/tagged-ports` is declared
       unsupported by fortigate_cli.  The renderer expresses a VLAN as ONE
-      child interface on ONE parent, so multi-port trunk membership has nowhere
-      to go — measured on `aoscx_dcn_arch4_core1_1`, VLAN 4000 tagged on
-      `lag 101` and `lag 102` renders as a single child parented to `lag 1`.
-      Rebuild trunk membership on the surviving L2 switching, and re-parent the
-      FortiGate's VLAN children deliberately.
+      child interface on ONE parent, so multi-port trunk membership has
+      nowhere to go — measured on `aoscx_dcn_arch4_core1_1`, VLAN 4000 tagged
+      on `lag 101` and `lag 102` renders as a single child parented to `lag
+      1`. Rebuild trunk membership on the surviving L2 switching, and
+      re-parent the FortiGate's VLAN children deliberately.
     references: [aoscx-fortigate-surface]
 
   "vlans[].description":

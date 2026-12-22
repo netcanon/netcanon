@@ -271,25 +271,24 @@ per_field_expectation:
     disposition: unsupported
     reason: >
       A total drop, not a degradation — verified by rendering all 7 fixtures
-      rather than inferred from the drift shape: 30 VLAN records go in and 0
+      rather than inferred from the drift shape: 42 VLAN records go in and 0
       come out, on every cell, and not one of the 7 renders contains a
       top-level `vlan` stanza.  Recorded `unsupported` rather than `lossy`
       because a vanished record is not lossy (#436) — `lossy` warns and stays
       compatible, which would badly understate a campus VLAN table arriving
-      empty.
-      Worth reading carefully, because the target matrix disagrees with the
-      behaviour: cisco_iosxr declares `/vlans/vlan/id` and `/vlans/vlan/name`
-      SUPPORTED and four `/vlans/vlan/ipv4/address/*` paths lossy, with no
-      unsupported declaration at all.  Those declarations describe VLANs
-      SYNTHESISED from `encapsulation dot1q` sub-interfaces
+      empty. Worth reading carefully, because the target matrix disagrees with
+      the behaviour: cisco_iosxr declares `/vlans/vlan/id` and
+      `/vlans/vlan/name` SUPPORTED and four `/vlans/vlan/ipv4/address/*` paths
+      lossy, with no unsupported declaration at all.  Those declarations
+      describe VLANs SYNTHESISED from `encapsulation dot1q` sub-interfaces
       (`parse.py::_parse_dot1q_vlans`); the renderer emits nothing whatsoever
       for `intent.vlans`.  IOS-XR is SP routing — VLANs are dot1q
       sub-interfaces, not a campus VLAN table — so an AOS-CX VLAN record has
-      nowhere to land.  That is a target-matrix over-declaration for
-      non-dot1q sources, not a pair-specific fact, and is left for a codec
-      change rather than fixed here.
-      This key carries the record-level loss for the whole `vlans` list; the
-      sub-fields below are about what happens to a surviving record.
+      nowhere to land.  That is a target-matrix over-declaration for non-dot1q
+      sources, not a pair-specific fact, and is left for a codec change rather
+      than fixed here. This key carries the record-level loss for the whole
+      `vlans` list; the sub-fields below are about what happens to a surviving
+      record.
     references: [aoscx-iosxr-surface]
 
   "vlans[].name":

@@ -26,7 +26,7 @@
 # all 7 cells.  Every interface loss below is therefore a genuine per-attribute
 # loss standing on its own measurement, and the interface sub-fields that
 # survive are declared `good` rather than dragged down by a vanishing parent.
-# The list that vanishes here is `vlans` — 30 records to 0 — and that single
+# The list that vanishes here is `vlans` — 42 records to 0 — and that single
 # structural loss is claimed ONCE, at `vlans[].id`.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
@@ -58,7 +58,7 @@ meta:
     descriptions and admin state, SVI addressing, VRF names and per-interface
     VRF binding, static routes, and SNMP scalars and v3 users all survive.
     What does not is the entire
-    switching plane — the VLAN database (30 records to 0), every LAG and its
+    switching plane — the VLAN database (42 records to 0), every LAG and its
     membership pointers, and the anycast / VARP gateway surface — plus the
     IANA interface type hint on every port and every local account, whose password AOS-CX holds as ciphertext under its own key.
   certainty: medium
@@ -293,7 +293,7 @@ per_field_expectation:
 
   # -- VLANs -- the structural loss on this pair -----------------------------
   #
-  # 30 VLAN records across all 7 cells become 0.  These are not thin dot1q
+  # 42 VLAN records across all 7 cells become 0.  These are not thin dot1q
   # registry entries: they carry names (PROD-WEB, CORE-ROUTING, NMN, USERS),
   # descriptions ("Server VLAN", "Black hole VLAN 2701"), SVI addressing and
   # untagged/tagged port-membership lists.  vyos declares `/vlans/vlan/id`
@@ -308,19 +308,19 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      A total concept drop, verified by round-trip on every cell: 30 VLAN
+      A total concept drop, verified by round-trip on every cell: 42 VLAN
       records in, 0 out, on 7 of 7 cells.  aruba_aoscx declares
       `/vlans/vlan/id` SUPPORTED, so the source side is not the problem; vyos
       declares the same path UNSUPPORTED and states the cause — no top-level
-      VLAN database exists on the platform, 802.1Q VLANs are modelled as
-      `vif <vid>` sub-interfaces (rendered as `ethN.<vid>` interfaces), and an
-      AOS-CX `vlan <id>` record does not convert into one.
-      Recorded `unsupported` rather than `lossy` because a vanished record is
-      not lossy (#436) — `lossy` warns and stays compatible, which would badly
-      understate losing every VLAN on a campus switch.
-      This key carries the structural loss for the whole `vlans` list.  The
-      five sibling keys below are recorded `good` so one drop is counted once.
-      Rebuild the VLANs on the target as `vif` sub-interfaces plus a bridge.
+      VLAN database exists on the platform, 802.1Q VLANs are modelled as `vif
+      <vid>` sub-interfaces (rendered as `ethN.<vid>` interfaces), and an
+      AOS-CX `vlan <id>` record does not convert into one. Recorded
+      `unsupported` rather than `lossy` because a vanished record is not lossy
+      (#436) — `lossy` warns and stays compatible, which would badly
+      understate losing every VLAN on a campus switch. This key carries the
+      structural loss for the whole `vlans` list.  The five sibling keys below
+      are recorded `good` so one drop is counted once. Rebuild the VLANs on
+      the target as `vif` sub-interfaces plus a bridge.
     references: [aoscx-vyos-surface]
 
   "vlans[].name":
@@ -343,21 +343,20 @@ per_field_expectation:
     disposition: good
     note: >
       `good` on measurement, and this is the one sibling where the measurement
-      is genuinely reassuring rather than merely book-keeping.  Of the 30
+      is genuinely reassuring rather than merely book-keeping.  Of the 42
       source VLAN records, 18 carry an SVI IPv4 address; all 18 have a
       matching interface record named `vlan <N>` (the AOS-CX parser mounts the
       SVI L3 on both); and all 18 of those interface addresses SURVIVE the
-      round-trip, landing as
-      `interfaces ethernet vlan <N> { address <ip>/<plen> }`.
-      So the SVI addressing is relocated, not lost.  The VLAN-record copy
-      vanishes with the VLAN object, which is the one structural loss claimed
-      at `vlans[].id`.  The surviving copy is measured under
-      `interfaces[].ipv4_addresses`, which is `lossy` for a different and
-      independent reason — the anycast virtual-gateway address, not the
-      interface address.
-      vyos also declares `/vlans/vlan/ipv4/address/secondary-ip`,
-      `.../virtual-gateway-address` and `.../virtual-gateway-mac`
-      unsupported, which no committed cell exercises.
+      round-trip, landing as `interfaces ethernet vlan <N> { address
+      <ip>/<plen> }`. So the SVI addressing is relocated, not lost.  The
+      VLAN-record copy vanishes with the VLAN object, which is the one
+      structural loss claimed at `vlans[].id`.  The surviving copy is measured
+      under `interfaces[].ipv4_addresses`, which is `lossy` for a different
+      and independent reason — the anycast virtual-gateway address, not the
+      interface address. vyos also declares
+      `/vlans/vlan/ipv4/address/secondary-ip`, `.../virtual-gateway-address`
+      and `.../virtual-gateway-mac` unsupported, which no committed cell
+      exercises.
     references: [aoscx-vyos-surface]
 
   "vlans[].untagged_ports":
@@ -366,12 +365,11 @@ per_field_expectation:
       Recorded `good` for the same book-keeping reason as `vlans[].name`: the
       VLAN records vanish as one structural event, claimed once at
       `vlans[].id`, and a second loss claim here is both a double-count and
-      unevidenceable.
-      The honest operational picture, stated rather than implied: port
-      membership does NOT arrive on the target.  aruba_aoscx declares
-      `/vlans/vlan/untagged-ports` supported and populates it (VLAN 1 on
-      `aoscx_dcn_arch4_core1_2.cfg` alone lists 29 member ports), while vyos
-      declares `/interfaces/interface/switchport-mode`, `/access-vlan`,
+      unevidenceable. The honest operational picture, stated rather than
+      implied: port membership does NOT arrive on the target.  aruba_aoscx
+      declares `/vlans/vlan/untagged-ports` supported and populates it (VLAN 1
+      on `aoscx_dcn_arch4_core1_2.cfg` alone lists 27 member ports), while
+      vyos declares `/interfaces/interface/switchport-mode`, `/access-vlan`,
       `/trunk-allowed-vlans` and `/trunk-native-vlan` all unsupported — VyOS
       has no switchport at all.  That is the SAME mechanism as the VLAN drop,
       not a second finding, and it is not cited as evidence for anything.

@@ -1426,6 +1426,19 @@ timestamp if your timezone matters for an audit.
   note on tunnel types says what the output now writes for a tunnel of
   no kind, and that NX-OS reads it back as GRE.
 
+- **And the VLANs of AOS-CX.**  Since the parser keeps a VLAN that a
+  narrow trunk-allowed list names, the AOS-CX inputs hold 42 VLAN
+  records, not 30; and since a trunk's allowed list means what it says
+  and holds its native VLAN, 39 of them carry tagged ports and 11
+  untagged ones (VLAN 1 of the second arch4 core lists 27 ports, not
+  29).  The notes of that source onto IOS-XE NETCONF, IOS XR, FortiOS,
+  RouterOS, OPNsense and VyOS quoted the old figures and say these now.
+  Onto RouterOS the note on VLAN names says the 19 VLANs with no name
+  come back with one.  The header of the OPNsense pair said no list
+  changed size there: the interfaces grow from 157 to 181 and no VLAN
+  record comes back, as its own notes on those keys already said, and
+  the header says so too.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
