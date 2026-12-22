@@ -15,10 +15,10 @@
 #
 # READ THIS BEFORE COMPARING WITH `cisco_iosxr__arista_eos.yaml`: on that pair
 # the interface inventory was FULLY preserved and every interface loss stood on
-# its own measurement. Here it is not: 56 interface records in, 45 out, on 6 of
+# its own measurement. Here it is not: 56 interface records in, 44 out, on 7 of
 # 13 cells. `interfaces[].name` carries that record-level loss for the whole
-# list; every other `interfaces[].*` key is judged on the 45 records that
-# SURVIVE, matched by name, and says so.
+# list; every other `interfaces[].*` key is judged on the 43 records that
+# SURVIVE under their own name, and says so.
 #
 # The pair's headline is credentials. Every source account carries a `$6$`
 # SHA-512 crypt digest; the AOS-S render emits it after the `plaintext` keyword,
@@ -130,17 +130,19 @@ per_field_expectation:
   #
   # The measured record count is the headline, and it is the OPPOSITE of the
   # cisco_iosxr -> arista_eos pair: 56 source interface records across the 13
-  # cells, 45 after parse -> render -> re-parse, with the name set differing on
-  # 6 cells.  `interfaces[].name` below carries that structural loss for the
-  # whole list.  Every other `interfaces[].*` key is measured on the 45 records
-  # that SURVIVE, matched by name — so none of them is a knock-on effect of the
-  # vanishing parent, and none is cited as evidence for another.
+  # cells, 44 after parse -> render -> re-parse (43 under their own name, and
+  # `Vlan100`), with the name set differing on 7 cells.  `interfaces[].name`
+  # below carries that structural loss for the whole list.  Every other
+  # `interfaces[].*` key is measured on the 43 records that SURVIVE under
+  # their own name — so none of them is a knock-on effect of the vanishing
+  # parent, and none is cited as evidence for another.
 
   "interfaces[].name":
     disposition: lossy
     reason: >
-      11 of 56 interface records vanish, across 6 of 13 cells, and the rule
-      behind it is exact rather than incidental.  The AOS-S render applies a
+      13 of 56 interface records do not come back under their own name, across
+      7 of 13 cells.  Eleven vanish, on 6 of those cells, and the rule behind
+      it is exact rather than incidental.  The AOS-S render applies a
       tiered-elision rule (`render.py::_has_body`, mirrored from the Junos
       renderer): a stanza is emitted only when the record carries a
       description, an address, an MTU, an explicit `disable`, a switchport
@@ -156,51 +158,55 @@ per_field_expectation:
       record, nothing set — which the parser has read as a record since
       2026-10; it is elided like the others, structural drift with no
       attribute lost.  Ten of the eleven carry name + enabled and nothing
-      else; the eleventh (`scottlaird` `eth5`) additionally
-      carries `dhcp_client=True`, which the elision rule also does not count
-      as body — so a DHCP-client port with no static address disappears with
-      the bare ones.
-      Recorded `lossy` rather than `unsupported`: aruba_aoss plainly models
-      interfaces, declares `/interfaces/interface/name` supported and emits 45
-      of them, so this is a partial record loss inside a concept the target
-      holds — not the concept-level gap that `vxlan_vnis[].vni` is.  The #436
-      rule that forces `unsupported` applies where the target cannot express
-      the thing at all.
-      Operationally mild but not nothing: a VyOS `lo` with no address is a
-      placeholder, but the port inventory an operator reads off the migrated
-      config is shorter than the one they started with.  Diff the two before
-      cutover.
-      And AOS-S has no sub-interface: a `vif` is written as the VLAN of its
-      tag and comes back as `Vlan<tag>`, and a `vif` AOS-S has no form for
-      (one that is disabled) is left out under a `; review:` line.
+      else; the eleventh (`scottlaird` `eth5`) additionally carries
+      `dhcp_client=True`, which the elision rule also does not count as body —
+      so a DHCP-client port with no static address disappears with the bare
+      ones. Recorded `lossy` rather than `unsupported`: aruba_aoss plainly
+      models interfaces, declares `/interfaces/interface/name` supported and
+      emits 44 of them, so this is a partial record loss inside a concept the
+      target holds — not the concept-level gap that `vxlan_vnis[].vni` is.
+      The #436 rule that forces `unsupported` applies where the target cannot
+      express the thing at all. Operationally mild but not nothing: a VyOS
+      `lo` with no address is a placeholder, but the port inventory an
+      operator reads off the migrated config is shorter than the one they
+      started with.  Diff the two before cutover. The seventh cell is
+      `kitchen_sink.conf`, since 2026-11-11: AOS-S has no sub-interface, so a
+      `vif` is written as the VLAN of its tag and comes back as `Vlan<tag>` —
+      `eth1.100` as `Vlan100`, with its address and without its description —
+      and a `vif` AOS-S has no form for (one that is disabled, `eth1.200`) is
+      left out, with its address, under a `; review:` line.
     references: [vyos-aoss-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      ZERO differing across all 45 surviving records, 15 of which carry a
-      description — including free text with embedded semicolons and spaces,
-      which the AOS-S render quotes as `name "…"` and reads back
-      byte-identical.  Both matrices declare
-      `/interfaces/interface/config/description` supported.
-      Note for anyone arriving from a pair where vyos is the TARGET: the VyOS
-      renderer rewrites embedded double quotes to apostrophes, because VyOS
-      rejects embedded quotes in value strings (`vyos.dev/T1246`).  vyos is the
-      SOURCE here, so that rewrite is not in play and no description
-      punctuation changes.
+      ZERO differing across the 43 records that survive under their own name,
+      14 of which carry a description — including free text with embedded
+      semicolons and spaces, which the AOS-S render quotes as `name "…"` and
+      reads back byte-identical.  The fifteenth description of the corpus is
+      on the `vif` `eth1.100`, which comes back as `Vlan100` without it (see
+      `interfaces[].name`).  Both matrices declare
+      `/interfaces/interface/config/description` supported. Note for anyone
+      arriving from a pair where vyos is the TARGET: the VyOS renderer
+      rewrites embedded double quotes to apostrophes, because VyOS rejects
+      embedded quotes in value strings (`vyos.dev/T1246`).  vyos is the SOURCE
+      here, so that rewrite is not in play and no description punctuation
+      changes.
     references: [vyos-aoss-surface]
 
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 45 of 45 surviving records — zero differing.
-      Both administratively-down ports in the corpus (`kitchen_sink.conf`
-      `eth1.200` and `eth3`) come back rendered `disable` and re-parse as
-      disabled.  Both matrices declare `/interfaces/interface/config/enabled`
-      supported.
-      This key measures what happens to the VALUE when the record survives,
-      and the answer is: nothing.  The records that vanish are accounted for
-      once, under `interfaces[].name`.
+      Admin state preserved on 43 of 43 records that survive under their own
+      name — zero differing.  Of the two administratively-down records in the
+      corpus, `kitchen_sink.conf` `eth3` comes back rendered `disable` and
+      re-parses as disabled; the other, the `vif` `eth1.200`, has not been
+      written since 2026-11-11 — an AOS-S VLAN cannot be disabled — and is
+      left out under a `; review:` line (see `interfaces[].name`).  Both
+      matrices declare `/interfaces/interface/config/enabled` supported. This
+      key measures what happens to the VALUE when the record survives, and the
+      answer is: nothing.  The records that vanish are accounted for once,
+      under `interfaces[].name`.
     references: [vyos-aoss-surface]
 
   "interfaces[].mtu":
@@ -224,61 +230,64 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on 45 of 45 surviving records; IPv6 is populated on 20 of
-      them and every address + prefix-length survives.  Both matrices declare
-      `/interfaces/interface/ipv6/address/ip` and `.../prefix-length`
-      supported.
+      Preserved on 43 of 43 records that survive under their own name; IPv6 is
+      populated on 20 of them and every address + prefix-length survives.
+      Both matrices declare `/interfaces/interface/ipv6/address/ip` and
+      `.../prefix-length` supported.
     references: [vyos-aoss-surface]
 
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on 45 of 45 surviving records, with IPv4 populated on 21 of
-      them — the field the migration most depends on, and it is clean.  Both
-      matrices declare `/interfaces/interface/ipv4/address/ip` and
-      `.../prefix-length` supported.
+      Preserved on 43 of 43 records that survive under their own name, with
+      IPv4 populated on 19 of them — the field the migration most depends on,
+      and it is clean there.  The other 2 of the corpus's 21 are on the two
+      `vif`s of `kitchen_sink.conf`: the address of `eth1.100` comes back on
+      `Vlan100`, in the stanza of VLAN 100, and that of `eth1.200` is not
+      written, with the `vif` (see `interfaces[].name`).  Both matrices
+      declare `/interfaces/interface/ipv4/address/ip` and `.../prefix-length`
+      supported.
     references: [vyos-aoss-surface]
 
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 13 cells and all 45 surviving records, and the direction
-      is the finding: on this pair the IANA type hint is not LOST, it is
-      INVENTED.  Measured on both sides — the vyos parser emits
-      `interface_type` as the empty string on ALL 56 source records; the
-      aruba_aoss re-parse returns `ianaift:ethernetCsmacd` on ALL 45 target
-      records.
+      Drifts on all 13 cells and all 43 records that survive under their own
+      name, and the direction is the finding: on this pair the IANA type hint
+      is not LOST, it is INVENTED.  Measured on both sides — the vyos parser
+      emits `interface_type` as the empty string on ALL 56 source records; the
+      aruba_aoss re-parse returns `ianaift:ethernetCsmacd` on ALL 43 of them;
+      the 44th target record, `Vlan100`, comes back `ianaift:l3ipvlan`.
       aruba_aoss says why in its own matrix: it does not declare IANA ifType
       and infers the type from interface-name shape (bare number -> ethernet,
       `Trk` -> port-channel, `Vlan` -> l3ipvlan, `loopback<N>` ->
       softwareLoopback).  No VyOS netdev name matches the `Trk`, `Vlan` or
-      `loopback<N>` shapes, so every record falls through to ethernet.
-      That makes the gained value WRONG on three `kitchen_sink.conf` records:
-      `lo` (a loopback), `dum0` (a dummy netdev) and `bond0` (a bundle) all
-      come back declared `ianaift:ethernetCsmacd`.  A migration report that
-      says "the interface type was lost" describes the opposite of what
-      happened; what the operator inherits is a hint that was never authored
-      and is incorrect on every non-ethernet port.
-      Both matrices already declare `/interfaces/interface/config/type` lossy,
-      so `lossy` is the declared disposition as well as the measured one.  It
-      is a fabricated hint, not fabricated forwarding state, which is why it
-      is not `unsupported`.
+      `loopback<N>` shapes, so every record falls through to ethernet. That
+      makes the gained value WRONG on three `kitchen_sink.conf` records: `lo`
+      (a loopback), `dum0` (a dummy netdev) and `bond0` (a bundle) all come
+      back declared `ianaift:ethernetCsmacd`.  A migration report that says
+      "the interface type was lost" describes the opposite of what happened;
+      what the operator inherits is a hint that was never authored and is
+      incorrect on every non-ethernet port. Both matrices already declare
+      `/interfaces/interface/config/type` lossy, so `lossy` is the declared
+      disposition as well as the measured one.  It is a fabricated hint, not
+      fabricated forwarding state, which is why it is not `unsupported`.
     references: [vyos-aoss-surface]
 
   "interfaces[].lag_member_of":
     disposition: good
     note: >
-      Two of the 45 surviving records carry a membership pointer
-      (`kitchen_sink.conf` `eth4` and `eth5`) and both survive with the
-      membership INTACT — what changes is the bundle's vendor-native name,
-      `bond0` -> `trk0`, because the AOS-S render expresses the bundle as
-      `trunk eth4,eth5 trk0 lacp`.  That is a vendor-correct LAG rename and
-      the audit knows it: `_canonical_lag_name()` maps both `bond0` and `trk0`
-      to `LAG0`, so this key resolves to PRESERVED rather than firing drift.
-      Both matrices reach the surface — vyos declares
-      `/interfaces/interface/lag-member-of` supported, and aruba_aoss renders
-      and re-parses the `trunk` line.
-      The bare top-level `lags` key does not get that name equivalence (it
+      Two of the 43 records that survive under their own name carry a
+      membership pointer (`kitchen_sink.conf` `eth4` and `eth5`) and both
+      survive with the membership INTACT — what changes is the bundle's
+      vendor-native name, `bond0` -> `trk0`, because the AOS-S render
+      expresses the bundle as `trunk eth4,eth5 trk0 lacp`.  That is a
+      vendor-correct LAG rename and the audit knows it:
+      `_canonical_lag_name()` maps both `bond0` and `trk0` to `LAG0`, so this
+      key resolves to PRESERVED rather than firing drift. Both matrices reach
+      the surface — vyos declares `/interfaces/interface/lag-member-of`
+      supported, and aruba_aoss renders and re-parses the `trunk` line. The
+      bare top-level `lags` key does not get that name equivalence (it
       compares whole records), which is why `lags` below is `lossy` while this
       key is `good`.  The two are consistent, not contradictory, and neither
       is cited as evidence for the other — each is recorded where it is
@@ -288,19 +297,19 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: good
     note: >
-      Source-side gap, measured: zero differing across the 45 surviving
-      records, because both sides are empty on every one.  vyos declares the
-      whole `/interfaces/interface/vrrp-groups/group/*` subtree unsupported
-      ("VyOS VRRP / VRRPv3 is not modelled by the codec"), so nothing ever
-      reaches the target.
-      aruba_aoss declares `/interfaces/interface/vrrp-groups/group`
-      SUPPORTED — it nests `ip vrrp vrid N` inside `vlan N` stanzas and
-      attaches the group to the synthesised `Vlan<N>` interface — so
-      re-authoring first-hop redundancy on the AOS-S side will stick.  Recover
-      it from the source config by hand; the migration will not carry it.
-      Recorded `good` on a vacuous alignment rather than claimed as a loss:
-      declaring a loss on a surface the source never populates would be an
-      over-claim the audit cannot evidence.
+      Source-side gap, measured: zero differing across the 43 records that
+      survive under their own name, because both sides are empty on every one.
+      vyos declares the whole `/interfaces/interface/vrrp-groups/group/*`
+      subtree unsupported ("VyOS VRRP / VRRPv3 is not modelled by the codec"),
+      so nothing ever reaches the target. aruba_aoss declares
+      `/interfaces/interface/vrrp-groups/group` SUPPORTED — it nests `ip vrrp
+      vrid N` inside `vlan N` stanzas and attaches the group to the
+      synthesised `Vlan<N>` interface — so re-authoring first-hop redundancy
+      on the AOS-S side will stick.  Recover it from the source config by
+      hand; the migration will not carry it. Recorded `good` on a vacuous
+      alignment rather than claimed as a loss: declaring a loss on a surface
+      the source never populates would be an over-claim the audit cannot
+      evidence.
     references: [vyos-aoss-surface]
 
   # -- VLANs -- absent on the source side entirely ---------------------------

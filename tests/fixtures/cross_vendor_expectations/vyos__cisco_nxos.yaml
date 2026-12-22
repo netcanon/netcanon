@@ -16,7 +16,7 @@
 # SNMP, VRF identity, the VXLAN VNI-to-VLAN binding and user identity.
 #
 # READ THIS BEFORE COMPARING WITH `vyos__arista_eos.yaml`: there the interface
-# inventory SHRINKS (56 records in, 46 out, on 7 of 13 cells) because the EOS
+# inventory SHRINKS (56 records in, 47 out, on 7 of 13 cells) because the EOS
 # render elides content-free VyOS stubs, so `interfaces[].name` carries a
 # structural loss and the sub-fields inherit that one signal.  Here NOTHING is
 # elided: 56 interface records in, 56 out, identical name sets on all 13

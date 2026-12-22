@@ -1496,6 +1496,17 @@ timestamp if your timezone matters for an audit.
   a VLAN record, and the NX-OS and VyOS comments still counted ten; they
   say so now.
 
+- **And the VyOS notes onto EOS, AOS-S and NX-OS.**  Since 2026-11-11
+  AOS-S writes a VyOS `vif` as the VLAN of its tag, so on the
+  kitchen-sink configuration `eth1.100` comes back as `Vlan100`, with
+  its address and without its description, and the disabled `eth1.200`
+  is left out under a comment line: 44 records out, not 45, on 7 cells,
+  not 6, and 43 under their own name.  Since 2026-12-06 EOS writes a
+  DHCP client's `ip address dhcp`, so a port whose only setting is that
+  comes back: 47 out, not 46, and 10 left out, not 11.  The notes still
+  gave the earlier totals, and so did the NX-OS notes, which quote the
+  EOS one; they give these now.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

@@ -18,11 +18,11 @@
 # READ THIS BEFORE COMPARING WITH `cisco_iosxr__arista_eos.yaml`: there the
 # interface inventory was fully preserved (156 in, 156 out) and every
 # interface loss stood on its own measurement.  Here the inventory shrinks —
-# 56 records in, 46 out, on 7 of 13 cells — so `interfaces[].name` carries a
+# 56 records in, 47 out, on 7 of 13 cells — so `interfaces[].name` carries a
 # structural loss and the interface sub-fields below it inherit that ONE
 # signal.  They are declared `good` on what was measured on the records that
 # SURVIVE, which is the only thing those keys can honestly measure.  The
-# decisive number: all 11 elided records were BARE — no description, no
+# decisive number: all 10 elided records were BARE — no description, no
 # address, no MTU, admin-up, no VRF, no LAG membership, no VRRP group.
 # Nothing an operator configured left with them.
 #
@@ -137,7 +137,7 @@ per_field_expectation:
 
   # -- Interfaces -- bare stubs elided, configured attributes intact ---------
   #
-  # 56 source interface records across 13 cells, 46 after the round trip: 11
+  # 56 source interface records across 13 cells, 47 after the round trip: 10
   # elided, 1 synthesised (`Port-Channel0` on the kitchen sink).  The name set
   # differs on 7 cells, and those 7 cells are why every `interfaces[].*` key
   # below shows drift in the mesh — a list that changes length reports the
@@ -149,59 +149,59 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      The interface inventory shrinks: 56 records in, 46 out, with the name
-      set differing on 7 of 13 cells.  11 records are elided —
+      The interface inventory shrinks: 56 records in, 47 out, with the name
+      set differing on 7 of 13 cells.  10 records are elided —
       `metasploit-vyos-config.conf` loses `eth1` and `lo`,
-      `scottlaird-vyos-parser.conf` loses `eth2`, `eth3`, `eth4`, `eth5` and
-      `lo`, and `houdev_vyos_dhcpv6_pd_client.conf`,
-      `vyos_forum_snmpv3_user_eq13.conf`, `wcni-kind-gw0.conf` and
-      `wcni-kind-gw1.conf` each lose `lo`.  The houdev `lo` is printed as a
-      node with nothing under it (`loopback lo { }`) — an empty interface
-      record, nothing set — which the parser has read as a record since
-      2026-10; it is elided like the others, structural drift with no
-      attribute lost.
-      The mechanism is the arista_eos render's empty-stub elision policy
-      (`arista_eos/render.py`, the block around the `has_renderable_attr` /
-      `is_native_port` / `is_referenced` test): a content-free canonical
-      interface is skipped unless its name matches an Arista-native port
-      shape (`Ethernet<N>` / `Loopback<N>` / `Vlan<N>` / `Management<N>` /
-      `Port-Channel<N>` / `Vxlan<N>`).  VyOS names match none of those —
-      `eth1` is not `Ethernet1`, `lo` is not `Loopback0` — so a bare VyOS
-      stub is treated like the foreign-vendor leak the policy exists to stop.
-      The same `lo` survives on `kitchen_sink.conf`, where it carries a /32
-      and a /128, which is the proof that the rule is about content plus name
-      shape and not about the name alone.
-      What this costs is bounded, and it is the reason the interface
-      sub-fields below are `good` rather than dragged down: ALL 11 elided
-      records were bare — zero descriptions, zero IPv4, zero IPv6, no MTU,
-      admin-up, no VRF, no LAG membership, no VRRP group.  The port
-      inventory thins; no configured attribute leaves with it.
+      `scottlaird-vyos-parser.conf` loses `eth2`, `eth3`, `eth4` and `lo`, and
+      `houdev_vyos_dhcpv6_pd_client.conf`, `vyos_forum_snmpv3_user_eq13.conf`,
+      `wcni-kind-gw0.conf` and `wcni-kind-gw1.conf` each lose `lo`.  The
+      houdev `lo` is printed as a node with nothing under it (`loopback lo {
+      }`) — an empty interface record, nothing set — which the parser has read
+      as a record since 2026-10; it is elided like the others, structural
+      drift with no attribute lost.  `eth5` of `scottlaird-vyos-parser.conf`,
+      a DHCP client with no static address, was elided as well until
+      2026-12-06, when the EOS render began to write `ip address dhcp`; it
+      comes back now (see `interfaces[].ipv4_addresses`). The mechanism is the
+      arista_eos render's empty-stub elision policy (`arista_eos/render.py`,
+      the block around the `has_renderable_attr` / `is_native_port` /
+      `is_referenced` test): a content-free canonical interface is skipped
+      unless its name matches an Arista-native port shape (`Ethernet<N>` /
+      `Loopback<N>` / `Vlan<N>` / `Management<N>` / `Port-Channel<N>` /
+      `Vxlan<N>`).  VyOS names match none of those — `eth1` is not
+      `Ethernet1`, `lo` is not `Loopback0` — so a bare VyOS stub is treated
+      like the foreign-vendor leak the policy exists to stop. The same `lo`
+      survives on `kitchen_sink.conf`, where it carries a /32 and a /128,
+      which is the proof that the rule is about content plus name shape and
+      not about the name alone. What this costs is bounded, and it is the
+      reason the interface sub-fields below are `good` rather than dragged
+      down: ALL 10 elided records were bare — zero descriptions, zero IPv4,
+      zero IPv6, no MTU, admin-up, no VRF, no LAG membership, no VRRP group.
+      The port inventory thins; no configured attribute leaves with it.
       Recorded `lossy` rather than `unsupported`: arista_eos declares
-      `/interfaces/interface/name` SUPPORTED and renders 46 of 56 records, so
-      this is a partial record loss inside a concept the target models fully
-      — not the concept-level gap that would justify `unsupported` (#436).
-      One caveat that does bite: the render never MAPS a VyOS name onto an
-      Arista one.  Surviving ports arrive still called `eth0`, `lo`, `dum0`,
-      `bond0`.  Rename them on the target as part of the cutover, and diff
-      the source port list against the render first so an elided stub is a
-      decision rather than a surprise.
+      `/interfaces/interface/name` SUPPORTED and renders 46 of the 56 source
+      records, so this is a partial record loss inside a concept the target
+      models fully — not the concept-level gap that would justify
+      `unsupported` (#436). One caveat that does bite: the render never MAPS a
+      VyOS name onto an Arista one.  Surviving ports arrive still called
+      `eth0`, `lo`, `dum0`, `bond0`.  Rename them on the target as part of the
+      cutover, and diff the source port list against the render first so an
+      elided stub is a decision rather than a surprise.
     references: [vyos-arista-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      Measured on the records that survive: 15 populated descriptions across
-      7 cells, ZERO drift on any of them, and none of the 11 elided records
+      Measured on the records that survive: 15 populated descriptions across 7
+      cells, ZERO drift on any of them, and none of the 10 elided records
       carried a description.  Both matrices declare
-      `/interfaces/interface/config/description` supported.
-      Stated because it invites a wrong assumption: the vyos codec's
-      embedded-double-quote rewrite (it replaces `"` with an apostrophe,
-      because the VyOS parser rejects embedded quotes even backslash-escaped
-      — `vyos/render.py`) is a TARGET-side behaviour.  On this pair VyOS is
-      the SOURCE, so no description is rewritten by it.  This `good` is a
-      real round-trip result, not an untested one.
-      The record-level disappearance on 7 cells belongs to
-      `interfaces[].name` and is counted there once.
+      `/interfaces/interface/config/description` supported. Stated because it
+      invites a wrong assumption: the vyos codec's embedded-double-quote
+      rewrite (it replaces `"` with an apostrophe, because the VyOS parser
+      rejects embedded quotes even backslash-escaped — `vyos/render.py`) is a
+      TARGET-side behaviour.  On this pair VyOS is the SOURCE, so no
+      description is rewritten by it.  This `good` is a real round-trip
+      result, not an untested one. The record-level disappearance on 7 cells
+      belongs to `interfaces[].name` and is counted there once.
     references: [vyos-arista-surface]
 
   "interfaces[].enabled":
@@ -234,7 +234,7 @@ per_field_expectation:
       Preserved on every surviving record: 20 records carry IPv6 across 5
       cells (the four `pc5-round3b-*` fixtures are IPv6-only lab links, plus
       one on the kitchen sink) and every address and prefix-length
-      round-trips.  None of the 11 elided records carried an IPv6 address.
+      round-trips.  None of the 10 elided records carried an IPv6 address.
       Both matrices declare `/interfaces/interface/ipv6/address/ip` and
       `.../prefix-length` supported.
     references: [vyos-arista-surface]
@@ -243,18 +243,16 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on every surviving record and the widest-populated field on
-      the pair: 21 records across 9 cells, all clean, including the
-      dot1q sub-interfaces whose `encapsulation dot1q vlan <id>` and address
-      both survive.  None of the 11 elided records carried an IPv4 address —
-      that is the measurement that keeps the structural loss on
-      `interfaces[].name` from touching the addressing this migration
-      actually depends on.
-      Both matrices declare `/interfaces/interface/ipv4/address/ip` and
-      `.../prefix-length` supported.
-      A DHCP-client port carries no static address.  Up to 2026-12-06 the
-      EOS render wrote no `ip address dhcp` and dropped a port whose only
-      setting was IPv4 DHCP (the reference doc's measurement); it writes
-      both now.
+      the pair: 21 records across 9 cells, all clean, including the dot1q
+      sub-interfaces whose `encapsulation dot1q vlan <id>` and address both
+      survive.  None of the 10 elided records carried an IPv4 address — that
+      is the measurement that keeps the structural loss on `interfaces[].name`
+      from touching the addressing this migration actually depends on. Both
+      matrices declare `/interfaces/interface/ipv4/address/ip` and
+      `.../prefix-length` supported. A DHCP-client port carries no static
+      address.  Up to 2026-12-06 the EOS render wrote no `ip address dhcp` and
+      dropped a port whose only setting was IPv4 DHCP (the reference doc's
+      measurement); it writes both now.
     references: [vyos-arista-surface]
 
   "interfaces[].interface_type":
