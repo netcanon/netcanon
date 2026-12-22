@@ -308,17 +308,17 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on both cells that carry a route: destination, gateway,
+      Preserved on the three cells that carry a route: destination, gateway,
       outgoing interface and distance round-trip (`ip route 0.0.0.0/0 1/1/1
-      198.51.100.1`), the default route of a FortiOS route that states no
-      `set dst` included.  The two cells that drifted here held FortiGate
-      blackhole routes, which the render wrote as `ip route <dst> 254`;
-      such a route is left out on the source side now, with a row in
-      `dropped_tier3_sections`, as is a route of a VRF other than 0 and a
-      route to an address object.  Caveats this corpus does not exercise:
-      a route's `set comment` is not written on AOS-CX, and a FortiOS route
-      that states no distance (the device's default, 10) is read with none,
-      so the AOS-CX route takes AOS-CX's default.
+      198.51.100.1`), the default route of a FortiOS route that states no `set
+      dst` included.  The two cells that drifted here held FortiGate blackhole
+      routes, which the render wrote as `ip route <dst> 254`; such a route is
+      left out on the source side now, with a row in `dropped_tier3_sections`,
+      as is a route of a VRF other than 0 and a route to an address object.
+      Caveats this corpus does not exercise: a route's `set comment` is not
+      written on AOS-CX, and a FortiOS route that states no distance (the
+      device's default, 10) is read with none, so the AOS-CX route takes
+      AOS-CX's default.
     references: [fgt-aoscx-surface]
 
   "routing_instances[].name":

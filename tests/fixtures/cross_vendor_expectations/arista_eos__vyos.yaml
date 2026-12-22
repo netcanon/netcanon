@@ -81,12 +81,11 @@ per_field_expectation:
   domain:
     disposition: good
     note: >
-      Preserved on both cells that populate it (`lab.local`,
-      `example.net`); the other 4 carry no domain.  Worth stating
-      precisely: arista_eos declares NO `/system/domain` path at any level,
-      so the source side of this `good` rests on the measured round-trip
-      alone rather than a declaration.  vyos declares it supported.  The
-      value survives either way.
+      Preserved on the three cells that populate it; the other five carry no
+      domain.  Worth stating precisely: arista_eos declares NO
+      `/system/domain` path at any level, so the source side of this `good`
+      rests on the measured round-trip alone rather than a declaration.  vyos
+      declares it supported.  The value survives either way.
     references: [arista-vyos-surface]
 
   dns_servers:

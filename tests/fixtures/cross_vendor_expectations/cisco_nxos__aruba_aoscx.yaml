@@ -553,19 +553,23 @@ per_field_expectation:
   "vxlan_vnis[].mcast_group":
     disposition: lossy
     reason: >
-      Blanked on both cells that carry one
-      (`akarneliuk_evpn_vxlan_mcast_leaf_c1l1`, 3 groups -> 0;
-      `networklessons_clab_vxlan_mcast_leaf2`, 1 -> 0).  The VNI record itself
-      survives — `vni` and `vlan_id` are good on the same cells — so this is
-      an attribute loss on a surviving record, which is lossy, not a vanished
-      record.  aruba_aoscx declares `/vxlan-vnis/mcast-group` LOSSY and says
-      why: "Render emits the VTEP `source ip` + per-VNI `vni` / nested `vlan`
-      bindings, but not the BUM-replication underlay".  The companion
-      `/vxlan-vnis/source-interface` is declared lossy too and also drops
-      (`loopback0` -> `''`), because AOS-CX states the VTEP source as an IPv4
-      address rather than an interface name.  Re-author BUM replication on the
-      target — pick multicast or ingress replication explicitly, and set the
-      VTEP source IP — before expecting broadcast/unknown-unicast to work.
+      Blanked on both cells that carry one.  On
+      `networklessons_clab_vxlan_mcast_leaf2` the run compares it record by
+      record: 1 group -> 0, while `vni` and `vlan_id` are preserved on the
+      same cell.  On `akarneliuk_evpn_vxlan_mcast_leaf_c1l1` it does not,
+      since the cell's two L3 VNIs are not in the re-parse (5 -> 3, see
+      `vxlan_vnis[].vni`); a round trip shows each of the three L2 VNIs that
+      stay keeps its VNI and its VLAN and loses its group (3 groups -> 0).
+      The VNI record survives, so this is an attribute loss on a surviving
+      record, which is lossy, not a vanished record.  aruba_aoscx declares
+      `/vxlan-vnis/mcast-group` LOSSY and says why: "Render emits the VTEP
+      `source ip` + per-VNI `vni` / nested `vlan` bindings, but not the
+      BUM-replication underlay".  The companion `/vxlan-vnis/source-interface`
+      is declared lossy too and also drops (`loopback0` -> `''`), because
+      AOS-CX states the VTEP source as an IPv4 address rather than an
+      interface name.  Re-author BUM replication on the target — pick
+      multicast or ingress replication explicitly, and set the VTEP source IP
+      — before expecting broadcast/unknown-unicast to work.
     references: [nxos-aoscx-surface]
 
   evpn_type5_routes:

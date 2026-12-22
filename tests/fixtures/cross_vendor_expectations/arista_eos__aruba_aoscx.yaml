@@ -373,12 +373,18 @@ per_field_expectation:
 
   "snmp.location":
     disposition: good
-    note: "Preserved on both cells that configure SNMP (`snmp-server system-location`)."
+    note: >
+      Preserved on the one cell that sets it, the synthetic kitchen sink
+      (`snmp-server system-location`); the other cell that configures SNMP
+      states communities only.
     references: [arista-aoscx-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on both cells that configure SNMP (`snmp-server system-contact`)."
+    note: >
+      Preserved on the one cell that sets it, the synthetic kitchen sink
+      (`snmp-server system-contact`); the other cell that configures SNMP
+      states communities only.
     references: [arista-aoscx-surface]
 
   "snmp.trap_hosts":

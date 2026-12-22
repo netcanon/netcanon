@@ -216,18 +216,19 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on both cells that carry a route: destination, gateway,
+      Preserved on the three cells that carry a route: destination, gateway,
       outgoing interface and distance round-trip via mask <-> CIDR
       conversions, and a FortiOS route that states no ``set dst`` is the
-      default route on both sides.  A FortiOS route the tree cannot hold -- a blackhole, a route of a VRF
-      other than 0, a destination given as an address object or an
-      Internet service, a dynamic gateway -- is left out on the source side
-      with a row in ``dropped_tier3_sections``, so it reaches no target.
-      Caveats this corpus does not exercise: a route's ``set comment`` is
-      written as the route's ``name``, one word, so a comment that holds
-      white space comes back with ``_`` for it (under a ``review:`` line);
-      and a FortiOS route that states no distance (the device's default,
-      10) is read with none, so the IOS-XE route takes IOS-XE's default.
+      default route on both sides.  A FortiOS route the tree cannot hold -- a
+      blackhole, a route of a VRF other than 0, a destination given as an
+      address object or an Internet service, a dynamic gateway -- is left out
+      on the source side with a row in ``dropped_tier3_sections``, so it
+      reaches no target. Caveats this corpus does not exercise: a route's
+      ``set comment`` is written as the route's ``name``, one word, so a
+      comment that holds white space comes back with ``_`` for it (under a
+      ``review:`` line); and a FortiOS route that states no distance (the
+      device's default, 10) is read with none, so the IOS-XE route takes
+      IOS-XE's default.
     references: [static_routes]
 
   # ── Tier 2 — auto-translate with review ──

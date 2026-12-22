@@ -194,9 +194,13 @@ per_field_expectation:
   "interfaces[].dot1q_vlan":
     disposition: good
     note: >
-      The sub-interface encapsulation VLAN survives on the one cell that
-      carries dot1q sub-interfaces (a carrier-edge config with six
-      `GigabitEthernet2/0/4.<n>` units).
+      No sub-interface on this pair is compared record by record: the one cell
+      that carries dot1q sub-interfaces (a carrier-edge config with six
+      `GigabitEthernet2/0/4.<n>` units) tags each with two VLANs, and such a
+      unit is left out on purpose (see `interfaces[].name`).  A unit of one
+      tag keeps it: written by hand, `encapsulation dot1Q 100` on IOS-XE comes
+      back from NX-OS's `encapsulation dot1q 100` with VLAN 100 (checked on a
+      small configuration, not measured).
     references: [iosxecli-nxos-surface]
 
   "interfaces[].access_vlan":
@@ -406,7 +410,14 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on both cells that configure SNMP."
+    note: >
+      Preserved on the one cell whose tree holds a community, the synthetic
+      kitchen sink.  The other cell that configures SNMP,
+      `batfish_cisco_snmp.txt`, restricts each of its communities to an ACL or
+      a view, or states it in a form the tree has no word for, and the IOS-XE
+      parser leaves such a community out, counted in a row of
+      `dropped_tier3_sections` (how many, never which), so none reaches a
+      target.
     references: [iosxecli-nxos-surface]
 
   "snmp.location":

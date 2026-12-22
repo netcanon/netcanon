@@ -1366,6 +1366,25 @@ timestamp if your timezone matters for an audit.
   one label (read back as its name), and Junos names the VLAN by that
   label, not `vlan<N>`.
 
+- **And the notes that counted cells in words.**  Thirty-one notes on
+  twenty-one pairs gave a count of cells in words ("both cells that
+  populate it", "the one cell", "the single cell") that the run no
+  longer bears out: a domain, a DNS server list or a FortiGate route
+  that more inputs now carry; a location that only one of the two cells
+  with SNMP sets; communities the IOS-XE parser leaves out, each
+  restricted or written in a form the tree has no word for; or a record
+  the run does not compare one by one, since its list lost or gained a
+  record.  Each now says what the run shows, and where the run compares
+  no record, what a round trip of the configuration shows: the distances
+  of the global routes from NX-OS onto RouterOS, a Junos native VLAN
+  onto AOS-S, the multicast group of an L2 VNI onto AOS-CX.  Three were
+  wrong about more than a count: the VLANs IOS XR reads back from an
+  Arista input with sub-interfaces are their tags, not its VLAN
+  database; the six IOS-XE units of one input onto NX-OS hold two tags
+  each and are left out, while a unit of one tag keeps it; and the
+  AOS-CX `mgmt` port is written onto IOS-XE wherever it has an address
+  or a DHCP client.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

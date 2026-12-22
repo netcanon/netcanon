@@ -416,10 +416,10 @@ per_field_expectation:
   "static_routes[].destination":
     disposition: good
     note: >
-      Preserved on both populated cells.  The FortiOS dotted-mask form (`set
-      dst 10.100.0.0 255.255.0.0`) converts to the NX-OS CIDR form
-      (`ip route 10.100.0.0/16 ...`) and back without loss, and a FortiOS
-      route that states no `set dst` is the default route on both sides.
+      Preserved on the three populated cells.  The FortiOS dotted-mask form
+      (`set dst 10.100.0.0 255.255.0.0`) converts to the NX-OS CIDR form (`ip
+      route 10.100.0.0/16 ...`) and back without loss, and a FortiOS route
+      that states no `set dst` is the default route on both sides.
     references: [fg-nxos-surface]
 
   "static_routes[].gateway":
@@ -430,13 +430,12 @@ per_field_expectation:
   "static_routes[].interface":
     disposition: good
     note: >
-      Preserved on both populated cells.  The two cells that drifted here
+      Preserved on the three populated cells.  The two cells that drifted here
       held FortiGate blackhole routes -- no gateway, no device, distance 254
       -- whose distance the NX-OS render wrote where the next hop belongs, so
-      that the re-parse read it as an interface called `254`.  Such a route
-      is left out on the source side now, with a row in
-      `dropped_tier3_sections`, and no route reaches NX-OS without a next
-      hop or an interface.
+      that the re-parse read it as an interface called `254`.  Such a route is
+      left out on the source side now, with a row in `dropped_tier3_sections`,
+      and no route reaches NX-OS without a next hop or an interface.
     references: [fg-nxos-surface]
 
   "static_routes[].metric":

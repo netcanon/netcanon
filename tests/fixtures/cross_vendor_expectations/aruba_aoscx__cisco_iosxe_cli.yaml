@@ -152,16 +152,17 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      Drifts on all 7 cells.  The AOS-CX `mgmt` OOB port is not emitted at
-      all, so the five cells that have one lose a record (9 -> 8 on the two
-      `aoscx_dcn_arch3_*leaf1a` cells, 18 -> 17, 42 -> 41 and 13 -> 12 on the
-      rest).  On the other two every record survives and its NAME changes:
-      the bare render emits AOS-CX names verbatim (`interface lag 101`,
-      `interface loopback 0`, `interface vlan 1`) and the IOS-XE re-parse
-      reads them with the space taken out (`lag101`, `loopback0`, `vlan1`).
-      Build the port-name mapping before cutover — AOS-CX `1/1/49` is not an
-      IOS-XE interface name — and plan the out-of-band management port
-      separately.
+      Drifts on all 7 cells.  On six every record survives and its NAME
+      changes: the bare render emits AOS-CX names verbatim (`interface lag
+      101`, `interface loopback 0`, `interface vlan 1`) and the IOS-XE
+      re-parse reads them with the space taken out (`lag101`, `loopback0`,
+      `vlan1`).  The out-of-band `mgmt` port, which each of those six gives an
+      address or a DHCP client, is written as `interface mgmt` and comes back.
+      The kitchen sink's `mgmt` states nothing the render writes, and a port
+      of a foreign name with nothing under it is left out, so that cell loses
+      a record (13 -> 12). Build the port-name mapping before cutover — AOS-CX
+      `1/1/49` is not an IOS-XE interface name — and plan the out-of-band
+      management port separately.
     references: [aoscx-iosxecli-surface]
 
   "interfaces[].description":
@@ -176,13 +177,13 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state is declared supported on both sides and preserved on both
-      cells whose interface list aligns; on the other five it drifts only
-      with the lost `mgmt` record (see `interfaces[].name`).  The render no
-      longer writes an SVI twice: it wrote `interface vlan 101` WITH
-      `shutdown` and a synthesized `interface Vlan101` WITHOUT it, for one
-      SVI, until `synthesize_svis_from_vlan_l3` knew the AOS-CX spelling for
-      a VLAN interface.
+      Admin state is declared supported on both sides and preserved on the six
+      cells whose interface list aligns; on the kitchen sink it is not
+      compared record by record, as that cell loses its `mgmt` record (see
+      `interfaces[].name`).  The render no longer writes an SVI twice: it
+      wrote `interface vlan 101` WITH `shutdown` and a synthesized `interface
+      Vlan101` WITHOUT it, for one SVI, until `synthesize_svis_from_vlan_l3`
+      knew the AOS-CX spelling for a VLAN interface.
     references: [aoscx-iosxecli-surface]
 
   "interfaces[].mtu":
@@ -190,16 +191,19 @@ per_field_expectation:
     note: >
       `/interfaces/interface/config/mtu` is supported on both sides and the
       jumbo values in the corpus (9198 on the uplink and ISL ports) are
-      preserved on both cells whose interface list aligns; on the other five
-      it drifts only with the lost `mgmt` record (see `interfaces[].name`).
+      preserved on the six cells whose interface list aligns; on the kitchen
+      sink it is not compared record by record, as that cell loses its `mgmt`
+      record (see `interfaces[].name`).
     references: [aoscx-iosxecli-surface]
 
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Measured on both cells whose interface list aligns: `ip` and
-      `prefix_length` survive on every SVI, and `virtual_gateway_address`
-      goes from an address to empty (`vlan 1` on
+      Measured record by record on the six cells whose interface list aligns
+      (the kitchen sink's loses its `mgmt` record, see `interfaces[].name`):
+      `ip` and `prefix_length` survive on every SVI, and
+      `virtual_gateway_address` goes from an address to empty on the four
+      whose SVIs carry an active gateway (`vlan 1` on
       `canu_csm17_spine001_ipv6_vrf.cfg`: `192.168.1.2/16`, gateway
       `192.168.1.1`).  cisco_iosxe_cli lists
       `/interfaces/interface/ipv4/address/virtual-gateway-address` as a

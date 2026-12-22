@@ -214,16 +214,22 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on both cells that populate it; 5 cells carry no IPv6.  The
-      corpus holds exactly two IPv6 addresses — `2001:db8:100::2/64` on the
-      CANU spine's `vlan 6` and `2001:db8:20::1/64` on the kitchen sink's
-      `vlan 20` — and both round-trip with prefix and global scope intact.
-      Note what this `good` does NOT prove: cisco_iosxe declares
+      The addresses are preserved on both cells that populate it; 5 cells
+      carry no IPv6.  The corpus holds exactly two IPv6 addresses —
+      `2001:db8:100::2/64` on the CANU spine's `vlan 6` and
+      `2001:db8:20::1/64` on the kitchen sink's `vlan 20` — and both
+      round-trip with prefix and global scope intact.  The CANU spine's cell
+      still drifts, on its IPv6 anycast gateway (`active-gateway ipv6`), which
+      is not written: cisco_iosxe declares
+      `/interfaces/interface/ipv6/address/virtual-gateway-address` UNSUPPORTED
+      (OpenConfig has no anycast-gateway leaf), and the phase-4 run holds that
+      record's drift as expected on that declaration. Note what this `good`
+      does NOT prove: cisco_iosxe declares
       `/interfaces/interface/ipv6/address/scope` lossy, specifically because
       the stub does not re-infer link-local from the `fe80::/10` prefix on
       parse.  No committed cell carries a link-local address, so that declared
-      loss is real but UNEXERCISED here.  A link-local-bearing fixture would be
-      needed to test it.
+      loss is real but UNEXERCISED here.  A link-local-bearing fixture would
+      be needed to test it.
     references: [aoscx-iosxe-surface]
 
   "interfaces[].interface_type":

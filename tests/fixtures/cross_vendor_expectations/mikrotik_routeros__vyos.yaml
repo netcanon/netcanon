@@ -109,10 +109,8 @@ per_field_expectation:
   dns_servers:
     disposition: good
     note: >
-      Preserved on the single cell that populates it — `1.1.1.1` and
-      `8.8.8.8` in, the same two out, in order.  Both matrices declare
-      `/system/dns-server` supported.  One cell is thin coverage and worth
-      saying so; the declaration carries the rest of the weight.
+      Preserved on the four cells that populate it.  Both matrices declare
+      `/system/dns-server` supported.
     references: [mikrotik-vyos-surface]
 
   ntp_servers:

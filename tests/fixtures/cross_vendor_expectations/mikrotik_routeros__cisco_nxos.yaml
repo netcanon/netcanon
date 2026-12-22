@@ -85,7 +85,7 @@ per_field_expectation:
     disposition: good
     note: >
       RouterOS `/ip dns set servers=` lifts to the bare list and NX-OS emits
-      `ip name-server <ip>`; preserved on the one cell that populates it.
+      `ip name-server <ip>`; preserved on the four cells that populate it.
     references: [routeros-nxos-surface]
 
   ntp_servers:

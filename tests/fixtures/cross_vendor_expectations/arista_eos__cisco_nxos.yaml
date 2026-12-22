@@ -63,7 +63,7 @@ per_field_expectation:
     disposition: good
     note: >
       Arista `ip domain-name` maps to the NX-OS spelling of the same
-      statement; preserved on both cells that populate it.
+      statement; preserved on the three cells that populate it.
     references: [eos-nxos-surface]
 
   dns_servers:

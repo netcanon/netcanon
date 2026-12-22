@@ -80,8 +80,8 @@ per_field_expectation:
   domain:
     disposition: good
     note: >
-      Preserved on both cells that populate it — EOS `dns domain <name>` is
-      re-emitted as the IOS-XR domain stanza and re-parses identically.
+      Preserved on the three cells that populate it — EOS `dns domain <name>`
+      is re-emitted as the IOS-XR domain stanza and re-parses identically.
       Recorded on the measurement rather than the matrices, because NEITHER
       codec declares `/system/domain` at all: arista_eos and cisco_iosxr both
       carry zero supported, lossy and unsupported entries for that path while
@@ -158,9 +158,10 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on the single cell that sets a non-default MTU (a 9214-byte
-      jumbo uplink survives byte-exact).  `/interfaces/interface/config/mtu`
-      is supported on both sides.  One populated cell only, stated as such.
+      Preserved on both cells that set a non-default MTU: 9214 bytes on thirty
+      interfaces of `dtn_dcs_7050sx3_48yc8_eos4321.txt` and on the synthetic
+      kitchen sink's jumbo uplink, each byte-exact.
+      `/interfaces/interface/config/mtu` is supported on both sides.
     references: [arista-iosxr-surface]
 
   "interfaces[].ipv6_addresses":
@@ -263,20 +264,24 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      A total drop of the VLAN database, verified by round-trip on four cells
-      rather than inferred from the drift shape: 5->0, 8->0, 15->0 and 1->0
-      VLANs, with NO `vlan` line of any kind in the IOS-XR render.  IOS-XR is
-      SP-routing with no campus L2 model — its own matrix says as much for the
-      companion switchport paths ("IOS-XR has no per-port access-VLAN; VLANs
-      are dot1q sub-interfaces").  Recorded `unsupported` rather than `lossy`
-      because a vanished record is not lossy (#436): `lossy` warns and stays
-      compatible, which would badly understate a database that is simply gone.
-      This key also carries the structural loss for the whole `vlans[]` list —
-      the five sibling keys below are `good` for that reason, not because
-      their values survive.
-      cisco_iosxr declares `/vlans/vlan/id` and `/vlans/vlan/name` lossy for
-      this. Re-model the L2 edge as IOS-XR dot1q sub-interfaces or L2VPN by
-      hand.
+      A total drop of the VLAN database, verified by round-trip on the six
+      cells that hold VLANs rather than inferred from the drift shape, with NO
+      `vlan` line of any kind in the IOS-XR render.  On five every VLAN goes:
+      8->0, 17->0, 5->0, 1->0 and 1->0.  On the sixth,
+      `dtn_dcs_7050sx3_48yc8_eos4321.txt`, 15 go to 14, and the 14 are not its
+      VLAN database: they are the tags of its 28 sub-interfaces, which the
+      render writes as `encapsulation dot1q <id>` and the IOS-XR parser reads
+      back as VLAN records with no name.  IOS-XR is SP-routing with no campus
+      L2 model — its own matrix says as much for the companion switchport
+      paths ("IOS-XR has no per-port access-VLAN; VLANs are dot1q
+      sub-interfaces").  Recorded `unsupported` rather than `lossy` because a
+      vanished record is not lossy (#436): `lossy` warns and stays compatible,
+      which would badly understate a database that is simply gone. This key
+      also carries the structural loss for the whole `vlans[]` list — the five
+      sibling keys below are `good` for that reason, not because their values
+      survive. cisco_iosxr declares `/vlans/vlan/id` and `/vlans/vlan/name`
+      lossy for this. Re-model the L2 edge as IOS-XR dot1q sub-interfaces or
+      L2VPN by hand.
     references: [arista-iosxr-surface]
 
   "vlans[].name":
@@ -525,17 +530,17 @@ per_field_expectation:
   "vxlan_vnis[].vni":
     disposition: unsupported
     reason: >
-      A total drop of the VXLAN surface, verified by round-trip on four cells:
-      3->0, 6->0, 9->0 and 1->0 VNIs, with no `nve` or VXLAN stanza emitted.
-      cisco_iosxr declares `/vxlan-vnis/vni`, `/source-interface` and
-      `/udp-port` all unsupported, with the scope note that IOS-XR VXLAN
-      (NCS 5500 / 540 `nve` interfaces) is rare in the SP corpus and is
+      A total drop of the VXLAN surface, verified by round-trip on five cells:
+      6->0, 9->0, 14->0, 1->0 and 3->0 VNIs, with no `nve` or VXLAN stanza
+      emitted. cisco_iosxr declares `/vxlan-vnis/vni`, `/source-interface` and
+      `/udp-port` all unsupported, with the scope note that IOS-XR VXLAN (NCS
+      5500 / 540 `nve` interfaces) is rare in the SP corpus and is
       parse-and-ignore in v1.  `unsupported` rather than `lossy` because
-      nothing degraded survives (#436).
-      This key also carries the structural loss for the whole `vxlan_vnis[]`
-      list; the two sibling keys below are `good` for that reason.
-      A leaf migrated this way stops being a VTEP.  If the fabric role must
-      move with the device, this pair is the wrong migration.
+      nothing degraded survives (#436). This key also carries the structural
+      loss for the whole `vxlan_vnis[]` list; the two sibling keys below are
+      `good` for that reason. A leaf migrated this way stops being a VTEP.  If
+      the fabric role must move with the device, this pair is the wrong
+      migration.
     references: [arista-iosxr-surface]
 
   "vxlan_vnis[].vlan_id":

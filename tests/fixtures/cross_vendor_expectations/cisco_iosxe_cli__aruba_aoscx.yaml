@@ -418,7 +418,14 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on both cells that populate SNMP; rendered as `snmp-server community <name>`."
+    note: >
+      Preserved on the one cell whose tree holds a community, the synthetic
+      kitchen sink; rendered as `snmp-server community <name>`.  The other
+      cell that configures SNMP, `batfish_cisco_snmp.txt`, restricts each of
+      its communities to an ACL or a view, or states it in a form the tree has
+      no word for, and the IOS-XE parser leaves such a community out, counted
+      in a row of `dropped_tier3_sections` (how many, never which), so none
+      reaches a target.
     references: [iosxecli-aoscx-surface]
 
   "snmp.location":
@@ -575,7 +582,10 @@ per_field_expectation:
   "vxlan_vnis[].mcast_group":
     disposition: lossy
     reason: >
-      Drifts on the one cell that populates VXLAN: the BUM replication group
+      On the one cell that populates VXLAN the run does not compare this key
+      record by record: the cell's L3 VNI is not in the re-parse (see
+      `vxlan_vnis[].vni`), so the list's count differs (2 -> 1).  A round trip
+      shows what happens to the L2 VNI that stays: its BUM replication group
       `239.0.0.100` goes to `''` while the VNI record and its VLAN binding
       survive intact.  aruba_aoscx declares `/vxlan-vnis/mcast-group` lossy
       for exactly this — the render emits the VTEP source and the per-VNI

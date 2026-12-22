@@ -351,8 +351,13 @@ per_field_expectation:
   "static_routes[].metric":
     disposition: good
     note: >
-      Administrative distance round-trips onto RouterOS `distance=`;
-      preserved on the one cell that sets a non-default value.
+      Administrative distance round-trips onto RouterOS `distance=`.  No route
+      is compared record by record in the run: each of the four cells that
+      carry a route has routes of a VRF, which are left out (see
+      `static_routes[].destination`), so the list's count differs.  A round
+      trip of the global routes, the ones that stay, shows each distance comes
+      back, the one value that is not the default (200, on the synthetic
+      kitchen sink) included.
     references: [nxos-routeros-surface]
 
   "static_routes[].interface":
