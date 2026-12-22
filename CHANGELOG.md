@@ -1925,6 +1925,16 @@ timestamp if your timezone matters for an audit.
   comment line; and of two SNMPv3 users the one with localised keys is
   left out under a comment line.
 
+- **And the notes from IOS-XE NETCONF onto OS10 say what the check
+  measures.**  Three reasons said that the anchor renders and the value
+  does not survive the round trip, one of them nothing more; one
+  described how OS10's parser infers a type, and one gave a sample of
+  the drift that asked whether it was a parser defect.  Measured on the
+  code now: the IOS-XE names, written as they stand, read back with no
+  type but for the LAG, the loopbacks and the VLAN interface, and all as
+  written but `Vlan10`; and the OS10 parser makes a LAG of an `interface
+  port-channel<n>` with no member, where the source states none.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

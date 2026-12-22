@@ -140,13 +140,15 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 1
-      cell: drifted on 1, preserved on 0, both sides empty on 0.
+      On this path the IOS-XE names are written as they stand.  The OS10
+      parser reads `Port-channel1` as a LAG and the two loopbacks as
+      loopbacks, as the source has them, and `Vlan10` as `l3ipvlan` where the
+      source has `l2vlan`.  The 5 Gigabit Ethernet ports, the sub-interface
+      and the tunnel read back as type `other`.  With port names translated
+      the ports come back as Ethernet under OS10 names, and the tunnel is left
+      out and listed; that job is `partial` for its port names, two of the
+      ports ending on one OS10 name.  Measured over 1 cell: drifted on 1,
+      preserved on 0, both sides empty on 0.
     references: [iosxe-nc-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -182,8 +184,9 @@ per_field_expectation:
   interfaces[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
+      On this path the IOS-XE names are written as they stand, and every one
+      reads back as written but `Vlan10`, which the OS10 parser reads as
+      `vlan10`.  Measured over 1 cell: drifted on 1, preserved on 0, both
       sides empty on 0.
     references: [iosxe-nc-os10-surface]
 
@@ -200,10 +203,11 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 1 cell: drifted on 1, preserved on 0, both
-      sides empty on 0. Sample drift: 1 lags appeared in target
-      (parser bug?).
+      The source states no LAG: `Port-channel1` is an interface, and no port
+      is its member.  The OS10 parser makes a LAG of every `interface
+      port-channel<n>` it reads, so one LAG appears, with no members and the
+      tree's default mode, LACP active.  Measured over 1 cell: drifted on 1,
+      preserved on 0, both sides empty on 0.
     references: [iosxe-nc-os10-surface]
 
   local_users:
