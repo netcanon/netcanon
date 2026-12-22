@@ -146,6 +146,7 @@ from .._helpers import (
     v3_trap_host_words,
     v3_trap_user_not_written,
     written_as_a_vrf_said,
+    written_as_another_protocol,
 )
 from . import parse as _parse
 from . import port_names as _port_names
@@ -1032,11 +1033,13 @@ def _render_interface(
     )
 
     # ── VRRP groups (Phase 3b) ──
-    # OS10 runs REAL VRRP, so a group renders as itself rather than being
-    # normalised into another FHRP family.  A cross-vendor HSRP / CARP
-    # group still reinterprets as VRRP here — the redundancy intent for the
-    # virtual IP survives but the wire protocol changes, which is why
-    # `/interfaces/interface/vrrp-groups/group/mode` is declared lossy.
+    # OS10 runs REAL VRRP, so a VRRP group renders as itself.  A
+    # cross-vendor HSRP or CARP group is written as a VRRP group too, and
+    # said so in a review line inside it, which holds the job
+    # (:func:`.._helpers.written_as_another_protocol`): the virtual IP is
+    # kept, but VRRP does not peer with the routers of the source's group
+    # that keep their protocol.  `/interfaces/interface/vrrp-groups/group/mode`
+    # is declared lossy for it.
     #
     # Only NON-DEFAULT values are emitted: OS10 preempts by default,
     # advertises every second and defaults priority to 100, so emitting
@@ -1045,6 +1048,11 @@ def _render_interface(
     for group in iface.vrrp_groups:
         block.append(" !")
         block.append(f" vrrp-group {group.group_id}")
+        said = written_as_another_protocol(
+            group, "vrrp", f"interface {iface.name}, vrrp-group {group.group_id}",
+        )
+        if said:
+            block.append(f"  ! review: {said}")
         for vip in group.virtual_ips:
             block.append(f"  virtual-address {vip}")
         if group.priority != 100:

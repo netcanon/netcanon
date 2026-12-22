@@ -1237,6 +1237,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A first-hop group written as another protocol is said, on NX-OS and
+  OS10.**  The NX-OS render writes every first-hop redundancy group as
+  HSRP, and the OS10 render every group as VRRP; HSRP, VRRP and CARP do
+  not peer with one another, so a router of the group that keeps its
+  protocol and the switch given the output would each take the gateway.
+  Up to 0.8.2 both wrote such a group with nothing to say so: the
+  capability matrix declares the group's mode lossy, which a job whose
+  only loss it was did not show, and an OS10 config onto NX-OS, its port
+  names settled, said `completed` with each of its VRRP groups written
+  as HSRP.  Each such group now has a comment line in it that names the
+  protocol it came from and the one it is written as ("a VRRP group is
+  written as an HSRP group", "a CARP group is written as a VRRP group")
+  and says to replace every router of the group or change the protocol
+  by hand; a warning of the job says the same, and the job is `partial`.
+  The NX-OS change folded the OS10 mirror defect in, with the same words
+  from one helper (`written_as_another_protocol`).  No parse moves: both
+  parsers skip the line, and the output of every committed input that
+  holds such a group reads back as it did.  Guarded by
+  `test_an_fhrp_group_is_written_or_said.py`, which finds each group of
+  another protocol by the line that opens it in each target's grammar,
+  typed in the test, over a group of each protocol and every committed
+  input that holds one, and is handed each renderer with its line taken
+  out.
+
 - **Each IPv4 active gateway of an AOS-CX interface is read onto its own
   address.**  AOS-CX states an interface's IPv4 active gateway as
   `active-gateway ip <vip>`, one line a gateway.  The parser kept one

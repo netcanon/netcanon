@@ -69,6 +69,7 @@ from netcanon.services.migration_pipeline import (
     run_plan_with_models,
     run_plan_with_overrides,
 )
+from tests.unit.migration.test_a_vrrp_key_is_carried_as_typed import ANOTHER_PROTOCOL
 
 pytestmark = pytest.mark.unit
 
@@ -1021,10 +1022,20 @@ class TestWhatIsNotASecondInterface:
     @pytest.mark.parametrize("target_name", ["arista_eos", "cisco_nxos", "cisco_iosxe_cli"])
     def test_unit_0_beside_its_interface(self, target_name: str) -> None:
         """Junos refers to ``lo0`` as ``lo0.0``.  Both names end on
-        the target's loopback, and they are one interface."""
+        the target's loopback, and they are one interface.  (The VRRP
+        group that tracks ``lo0.0`` is written as an HSRP one on NX-OS,
+        and the job there is held for that and for nothing else.)"""
         job = _checked("juniper_junos", target_name, _JUNOS_UNIT_0)
         assert job.port_renames["lo0.0"] == job.port_renames["lo0"]
-        assert (job.status, job.fused_ports, job.error) == (COMPLETED, {}, None)
+        assert job.fused_ports == {} and NOT_SETTLED not in (job.error or "")
+        reviews = [w for w in job.warnings if w.startswith("Review:")]
+        if target_name in ANOTHER_PROTOCOL:
+            protocol = ANOTHER_PROTOCOL[target_name][0]
+            assert len(reviews) == 1, reviews
+            assert re.search(rf"\bwritten as an? {protocol} group\b", reviews[0]), reviews
+            assert job.status == PARTIAL
+        else:
+            assert (reviews, job.status, job.error) == ([], COMPLETED, None)
 
     def test_another_unit_is_a_second_interface(self) -> None:
         """``lo0.2`` is the loopback of a routing instance.  Put on
@@ -2645,7 +2656,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # had no port to drop; they drop the ports their ranges name now,
     # and list them (+2 a hardware port dropped).  The Advanced inputs'
     # jobs there listed a port already, and list the range's ports too.
-    "dell_os10": (0, 0, 14, 0, 0, 0, 0),
+    # And from (0, 0, 14, 0, 0, 0, 0): onto NX-OS, the jobs of the two
+    # azsupport TOR inputs are `partial` before a name is checked, for
+    # the review line NX-OS writes for each of their eight `vrrp-group`
+    # stanzas, written as HSRP (-2 a hardware port dropped).
+    "dell_os10": (0, 0, 12, 0, 0, 0, 0),
     # From (0, 0, 0, 0, 0, 11): AOS-S writes a DHCP pool, and
     # `/dhcp-servers/pool` is supported there.  Onto AOS-S the job of
     # a capture with one pool had been `partial` for that path alone;
@@ -2962,8 +2977,10 @@ class TestEveryCommittedCapture:
     def test_the_totals(self) -> None:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
-        assert by_reason == [41, 0, 36, 2, 22, 16, 0]
-        assert sum(by_reason) == 117
+        # From [41, 0, 36, 2, 22, 16, 0] and 117: -2 at index 2, the OS10
+        # row (its two azsupport TOR jobs onto NX-OS, held by their HSRP lines).
+        assert by_reason == [41, 0, 34, 2, 22, 16, 0]
+        assert sum(by_reason) == 115
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

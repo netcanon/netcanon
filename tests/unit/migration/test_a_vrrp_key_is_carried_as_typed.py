@@ -13,6 +13,8 @@ was read back by the same codec's parser, which agreed with it.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from netcanon.migration._vrrp_keys import (
@@ -73,6 +75,20 @@ def _job(source: str, target: str, text: str):
     )
 
 
+def _protocols_said(job) -> tuple[list[str], list[tuple[str, str]]]:
+    """The protocols the job's warnings say a VRRP group was written as;
+    and for each comment line of the output that says it, the protocol
+    it names and the line it follows."""
+    warned = [m.group(1) for w in job.warnings if (m := _WRITTEN_AS.search(w))]
+    lines = [line.strip() for line in job.rendered.splitlines()]
+    commented = [
+        (m.group(1), lines[n - 1])
+        for n, line in enumerate(lines)
+        if n and "review:" in line and (m := _WRITTEN_AS.search(line))
+    ]
+    return warned, commented
+
+
 def _groups(codec: str, text: str) -> list[CanonicalVRRPGroup]:
     tree = get_codec(codec).parse(text)
     return [g for i in tree.interfaces for g in i.vrrp_groups]
@@ -114,6 +130,19 @@ _WRITTEN: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
 }
 
+#: The targets in ``_WRITTEN`` that write a VRRP group as a group of
+#: another protocol, typed by hand: the protocol, and the line of the
+#: group that the comment line saying so follows.  NX-OS writes every
+#: group as an HSRP one.  Its job is held for that line and for nothing
+#: else; a writer that learns another protocol, or a target that starts
+#: to write one, fails ``test_the_targets_that_write_another_protocol``.
+ANOTHER_PROTOCOL: dict[str, tuple[str, str]] = {
+    "cisco_nxos": ("HSRP", "hsrp 7"),
+}
+
+#: What a comment line or a warning says of such a group.
+_WRITTEN_AS = re.compile(r"\ba VRRP group is written as an? (\w+) group\b")
+
 #: The targets that write the group and have no statement for its key,
 #: with the words of the comment that says so.
 _NO_STATEMENT = {
@@ -146,7 +175,35 @@ def test_a_typed_key_is_written_in_the_targets_statement(source, target, digest)
     lines = [line.strip() for line in job.rendered.splitlines()]
     for wanted in _WRITTEN[target][digest]:
         assert [line for line in lines if line.endswith(wanted)], (wanted, job.rendered)
-    assert job.status is MigrationJobStatus.completed
+    # Held where the target writes the group as another protocol, for
+    # the one line that says so in the group's stanza, and for nothing
+    # else anywhere.
+    reviews = [w for w in job.warnings if w.startswith("Review:")]
+    if target in ANOTHER_PROTOCOL:
+        protocol, header = ANOTHER_PROTOCOL[target]
+        assert _protocols_said(job) == ([protocol], [(protocol, header)]), job.rendered
+        assert len(reviews) == 1, reviews
+        assert job.status is MigrationJobStatus.partial
+    else:
+        assert _protocols_said(job) == ([], []), job.rendered
+        assert reviews == [], reviews
+        assert job.status is MigrationJobStatus.completed
+
+
+def test_the_targets_that_write_another_protocol():
+    """Measured, not typed: every public codec is given a VRRP group,
+    and the targets whose output says, in the group's stanza, that it
+    is written as a group of another protocol are the table's."""
+    measured = {}
+    for target in list_public_codecs():
+        text = _iosxe(f"text {_KEY}")
+        if target == "aruba_aoss":
+            # AOS-S has a group on a VLAN alone.
+            text = text.replace("GigabitEthernet1/0/1\n no switchport", "Vlan30")
+        _, commented = _protocols_said(_job("cisco_iosxe_cli", target, text))
+        if commented:
+            measured[target] = commented
+    assert measured == {t: [said] for t, said in ANOTHER_PROTOCOL.items()}
 
 
 @pytest.mark.parametrize("target", sorted([*_NO_STATEMENT, *_NO_GROUP]))

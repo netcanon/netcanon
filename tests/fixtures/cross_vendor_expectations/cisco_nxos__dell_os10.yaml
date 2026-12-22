@@ -246,16 +246,16 @@ per_field_expectation:
     disposition: lossy
     reason: >
       An HSRP group is written as a VRRP group: OS10's render writes every
-      group so.  Measured over 13 cells: drifted on 5, preserved on 0, both
+      group so, under a comment line in the group that says the protocol
+      changed.  Measured over 13 cells: drifted on 5, preserved on 0, both
       sides empty on 8.  Four inputs have one HSRP group each.  Each comes
       back with its group id, virtual address, priority and preempt, as mode
       `vrrp`; the HSRP version (2 on two of them) is not carried.  One group
       has an authentication key, which is not written, and a `! review:` line
-      says why: OS10 takes a key only while the switch runs VRRP version 2.
-      On 3 cells the drift is those groups.  On the other 2 the interfaces
-      list grows (see `interfaces[].description`), and the check counts the
-      change against that key (STRUCTURAL_ONLY), the group of one of them with
-      it.
+      says why: OS10 takes a key only while the switch runs VRRP version 2. On
+      3 cells the drift is those groups.  On the other 2 the interfaces list
+      grows (see `interfaces[].description`), and the check counts the change
+      against that key (STRUCTURAL_ONLY), the group of one of them with it.
     references: [nxos-os10-surface]
 
   lags:

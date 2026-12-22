@@ -393,9 +393,9 @@ class CiscoNXOSCodec(CodecBase):
                 path="/interfaces/interface/vrrp-groups/group/mode",
                 reason=(
                     "NX-OS renders only HSRP; a cross-family source mode "
-                    "(VRRP / CARP) is reinterpreted as HSRP on render -- the "
-                    "FHRP protocol silently changes, verify the redundancy "
-                    "intent survived."
+                    "(VRRP / CARP) is written as HSRP on render, under a "
+                    "`! review:` line in the group that says so -- the FHRP "
+                    "protocol changes, verify the redundancy intent survived."
                 ),
                 severity="warn",
             ),
@@ -633,8 +633,9 @@ class CiscoNXOSCodec(CodecBase):
                     "hsrp N / ip <vip> / priority / preempt`).  The codec "
                     "renders EVERY CanonicalVRRPGroup as an `hsrp` block "
                     "regardless of the source `mode` discriminator, so a "
-                    "cross-vendor VRRP / CARP group normalises to HSRP on "
-                    "NX-OS — the operator's redundancy intent for the "
+                    "cross-vendor VRRP / CARP group is written as HSRP on "
+                    "NX-OS, under a `! review:` line in the group that "
+                    "says so — the operator's redundancy intent for the "
                     "virtual IP survives, but the wire protocol changes.  "
                     "A statement of a group the parser does not read "
                     "(timers, a preempt delay, a type-7 key, an IPv6 "

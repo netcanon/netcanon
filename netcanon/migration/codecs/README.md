@@ -1368,6 +1368,15 @@ the policy locally:
   `anycast_written_as_its_own` for one address at a time), each in
   its own comment form.
 
+* **`netcanon/migration/codecs/_helpers.py::written_as_another_protocol(group, protocol, where)`**
+  — the comment text for a first-hop redundancy group of another
+  protocol than the one a renderer writes every group as, naming the
+  group's own protocol, said as a warning of the job; `""` for a
+  group of that protocol.  Called inside each group by the renderers
+  that write every group under one protocol (`cisco_nxos` as HSRP,
+  `dell_os10` as VRRP).  A renderer that leaves a group of a protocol
+  it has no form for out says so in words of its own.
+
 * **`netcanon/migration/codecs/_helpers.py::written_as_a_vrf_said(ri, where, *, with_targets)`**
   — the comment text, said as a warning of the job, for a routing
   instance that is not a routing table of its own

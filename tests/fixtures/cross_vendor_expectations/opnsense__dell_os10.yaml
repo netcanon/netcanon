@@ -197,12 +197,12 @@ per_field_expectation:
     reason: >
       The 4 CARP groups, on 2 inputs, come back as VRRP groups with their
       group id, addresses, priority, preemption and advertisement interval.
-      Their mode changes from CARP to VRRP; their description is not written;
-      and their authentication key is not written either, under a comment
-      line, OS10 taking one only while the switch runs VRRP version 2.  A
-      job's validation result lists the mode and the description as lossy and
-      the key as unsupported.  Measured over 8 cells: drifted on 2, preserved
-      on 0, both sides empty on 6.
+      Their mode changes from CARP to VRRP, which a comment line in each group
+      says; their description is not written; and their authentication key is
+      not written either, under a comment line, OS10 taking one only while the
+      switch runs VRRP version 2.  A job's validation result lists the mode
+      and the description as lossy and the key as unsupported.  Measured over
+      8 cells: drifted on 2, preserved on 0, both sides empty on 6.
     references: [opnsense-os10-surface]
 
   lags:

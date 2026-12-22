@@ -203,7 +203,11 @@ codec emits **every** group as an `hsrp` block regardless of the
 source `mode` — so a cross-vendor VRRP / CARP group normalises to
 HSRP on NX-OS.  The operator's redundancy intent for the virtual IP
 survives; the wire protocol changes (this is declared
-[lossy](#lossy-paths)).
+[lossy](#lossy-paths)), and a `! review:` line in the group says so:
+HSRP does not peer with VRRP or CARP, so replace every router of the
+group together, or change the protocol by hand.  The line holds the
+job `partial` (⚠️ up to 0.8.2 nothing said it, and a job whose
+only loss it was said `completed`).
 
 What the parser reads of a group's block: `ip <address> [secondary]`,
 `priority`, `preempt`, `authentication text <key>` and
@@ -266,7 +270,8 @@ identical IPv6-anycast deferral).
   written tracking no interface, and with HSRP's own MAC.
 - **`/interfaces/interface/vrrp-groups/group/{mode,advertisement-interval,virtual-ipv6s,description}`**
   — each is lossy on its own as well: a VRRP or CARP group is written
-  as HSRP, with HSRP's default timers, its IPv6 virtual addresses
+  as HSRP under a `! review:` line that says so, with HSRP's default
+  timers, its IPv6 virtual addresses
   not written (the codec writes IPv4 ones only; NX-OS states them in
   an `hsrp <group> ipv6` group), under a `! review:` line in the group
   that holds the job `partial`, and no description
@@ -802,7 +807,8 @@ translate it again from `show running-config` as the switch prints it.
   are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
 - **HSRP is the FHRP, not VRRP.**  Cross-vendor VRRP / CARP groups
-  render as `hsrp` blocks; same-vendor HSRP round-trips but for the
+  render as `hsrp` blocks, each under a `! review:` line that says so;
+  same-vendor HSRP round-trips but for the
   version and the statements the parser says in rows (see
   [HSRP](#hsrp-fhrp)).
 - **`nve1` is the VTEP, not a routed port.**  The codec intercepts

@@ -91,6 +91,7 @@ from .._helpers import (
     vtep_source_address_of,
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
+    written_as_another_protocol,
 )
 from .._hsrp import V1_GROUP_MAX
 from . import port_names as _port_names
@@ -1020,7 +1021,10 @@ def _render_interface(
     block.extend(_tunnel_end_lines(iface))
 
     # ── HSRP groups (Phase 2c) ── every FHRP group normalises to an
-    # NX-OS ``hsrp`` block (the mode discriminator is declared lossy).
+    # NX-OS ``hsrp`` block (the mode discriminator is declared lossy),
+    # and a group of another protocol says so in a review line
+    # (:func:`.._helpers.written_as_another_protocol`): HSRP does not
+    # peer with VRRP or CARP.
     # "HSRP version 1 supports group numbers from 0 to 255" (Cisco's
     # Nexus HSRP guide), so a group above it needs ``hsrp version 2``,
     # a statement of the interface, which is written as well where a
@@ -1035,6 +1039,11 @@ def _render_interface(
         block.append("  hsrp version 2")
     for group in iface.vrrp_groups:
         block.append(f"  hsrp {group.group_id}")
+        said = written_as_another_protocol(
+            group, "hsrp", f"interface {iface.name}, hsrp {group.group_id}",
+        )
+        if said:
+            block.append(f"    ! review: {said}")
         for idx, vip in enumerate(group.virtual_ips):
             block.append(f"    ip {vip}" + (" secondary" if idx else ""))
         if group.priority != 100:

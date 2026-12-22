@@ -967,7 +967,8 @@ class TestPhase2cHSRP:
         assert (r41.group_id, r41.priority) == (5, 0)
 
     def test_vrrp_groups_declared_lossy(self, codec):
-        # FHRP normalises to HSRP on NX-OS render → the mode discriminator
+        # Every group is written as HSRP on NX-OS render (one of another
+        # protocol under a line that says so) → the mode discriminator
         # is lossy cross-vendor.
         assert codec.capabilities.classify(
             "/interfaces/interface/vrrp-groups/group"

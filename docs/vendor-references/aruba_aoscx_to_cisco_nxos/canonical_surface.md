@@ -1,5 +1,8 @@
 # AOS-CX → Cisco NX-OS: measured canonical surface
 
+<!-- fhrp-protocol-said -->
+> **Update 2026-12-22 — a group written as another protocol is said.**  The NX-OS render still writes every first-hop redundancy group as HSRP, and a VRRP or CARP group now has a `! review:` line in it that says so, which holds the job `partial`.  No AOS-CX input on this pair carries a group, so no cell of this page moves.  Where the page below says the protocol changes silently, it describes the render before that change.
+
 <!-- aoscx-trap-hosts -->
 > **Update 2026-12-05 — AOS-CX reads and writes its trap hosts.**  This page was measured when aruba_aoscx declared `/snmp/trap-host` unsupported: its parser gave every `snmp-server host` line a row, and its renderer wrote no host line.  It now reads a host sent v1 / v2c traps with the community its line names, and one sent SNMPv3 notifications as a user at the level of the user's keys (HPE, AOS-CX SNMP/MIB Guide); a line that names a port or a VRF is still a row, as the tree holds neither.  No committed AOS-CX input states a trap host, so no cell of this page moves.  What the page says below of trap hosts describes the codec before that change.
 

@@ -347,7 +347,7 @@ per_field_expectation:
       VRRP group, so this rests on the declarations rather than an observed
       drop.  If your source runs VRRP, verify the redundancy pair and its
       timers were genuinely re-created as HSRP before cutover -- the protocol
-      changes silently.
+      changes, under a comment line in each group that says so.
     references: [fg-nxos-surface]
 
   # -- VLANs.  Top-level key omitted: no cell holds a VLAN record on either

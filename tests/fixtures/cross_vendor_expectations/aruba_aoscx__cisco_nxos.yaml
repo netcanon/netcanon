@@ -263,12 +263,13 @@ per_field_expectation:
       across all 7 fixtures — because aruba_aoscx declares the whole
       `/interfaces/interface/vrrp-groups/group/*` subtree unsupported and
       expresses first-hop redundancy as VSX active-gateway instead.  Nothing
-      reaches the target, so there is no observation to base a loss on.
-      Worth knowing for a source that DOES carry VRRP: cisco_nxos declares the
-      group LOSSY, not unsupported — it renders every canonical VRRP group as
-      an `hsrp` block regardless of source mode, dropping the advertisement
+      reaches the target, so there is no observation to base a loss on. Worth
+      knowing for a source that DOES carry VRRP: cisco_nxos declares the group
+      LOSSY, not unsupported — it renders every canonical VRRP group as an
+      `hsrp` block regardless of source mode, dropping the advertisement
       interval, the group description and IPv6 virtual addresses.  The
-      redundancy protocol silently changes.
+      redundancy protocol changes, under a comment line in each group that
+      says so.
     references: [aoscx-nxos-surface]
 
   # -- VLANs ----------------------------------------------------------------

@@ -782,8 +782,9 @@ class TestVrrp:
         assert "preempt" not in out
 
     def test_mode_is_declared_lossy_not_supported(self, codec):
-        """A cross-vendor HSRP / CARP group reinterprets as VRRP here —
-        the virtual-IP intent survives but the wire protocol changes."""
+        """A cross-vendor HSRP / CARP group is written as VRRP here, under
+        a line that says so — the virtual-IP intent survives but the wire
+        protocol changes."""
         assert codec.capabilities.classify(
             "/interfaces/interface/vrrp-groups/group/mode"
         ) == "lossy"

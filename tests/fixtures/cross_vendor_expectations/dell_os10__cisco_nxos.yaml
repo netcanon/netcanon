@@ -178,9 +178,10 @@ per_field_expectation:
       an HSRP group (`hsrp <id>`, with its virtual address, its priority and,
       where set, `preempt`), whatever the source's mode, and each comes back
       as HSRP: every other field of the group is the same, the virtual address
-      included.  No comment line in the output says that the protocol changed,
-      and a job's validation result lists nothing for it.  Measured over 10
-      cells: drifted on 3, preserved on 0, both sides empty on 7.
+      included.  A comment line in each group says that the protocol changed,
+      and a warning of the job says it too, which holds the job `partial`; up
+      to 0.8.2 neither said it.  Measured over 10 cells: drifted on 3,
+      preserved on 0, both sides empty on 7.
     references: [os10-nxos-surface]
 
   lags:

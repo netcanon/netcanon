@@ -235,12 +235,13 @@ per_field_expectation:
       NX-OS expresses first-hop redundancy as HSRP only.  The target matrix
       declares `/interfaces/interface/vrrp-groups/group` lossy: EVERY
       CanonicalVRRPGroup renders as an `hsrp` block regardless of the source
-      `mode`, so the protocol silently changes, and the advertisement /
-      hello interval, IPv6 virtual addresses and the group description are
-      dropped with it.  No Arista fixture on this pair carries a VRRP group,
-      so this rests on the target declaration, not an observation.  If your
-      source runs VRRP, verify the redundancy pair and its timers were
-      genuinely re-created as HSRP on the target before cutover.
+      `mode`, so the protocol changes, under a comment line in each group that
+      says so, and the advertisement / hello interval, IPv6 virtual addresses
+      and the group description are dropped with it.  No Arista fixture on
+      this pair carries a VRRP group, so this rests on the target declaration,
+      not an observation.  If your source runs VRRP, verify the redundancy
+      pair and its timers were genuinely re-created as HSRP on the target
+      before cutover.
     references: [eos-nxos-surface]
 
   # -- VLANs.  Top-level key omitted for the same reason as interfaces: id,

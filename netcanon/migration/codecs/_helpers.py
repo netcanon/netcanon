@@ -256,6 +256,60 @@ def anycast_said(addresses: Iterable[object], where: str) -> list[str]:
     return said
 
 
+#: What a renderer that writes every first-hop redundancy group under
+#: one protocol says of a group of another: NX-OS writes each group as
+#: HSRP, OS10 each as VRRP.  HSRP, VRRP and CARP do not peer with one
+#: another, so a router of the source's group that keeps its protocol
+#: and the switch given the output would each take the gateway.  Up to
+#: 0.8.2 both renderers wrote such a group so and said nothing: the
+#: capability matrix declares the group's mode lossy, which a job whose
+#: only loss it was did not show.
+_WRITTEN_AS_ANOTHER_PROTOCOL = (
+    "{a} {source} group is written as {b} {target} group, the one "
+    "first-hop protocol written here; {target} does not peer with "
+    "{source}, so a router of the group left on {source} and this switch "
+    "would both take the gateway -- replace every router of the group, "
+    "or change the protocol by hand"
+)
+
+
+def _article(acronym: str) -> str:
+    """``an`` before an acronym said letter by letter whose first letter
+    is said with a vowel (``an HSRP``), ``a`` otherwise (``a VRRP``, ``a
+    CARP``)."""
+    return "an" if acronym[:1] in "AEFHILMNORSX" else "a"
+
+
+def written_as_another_protocol(group: object, protocol: str, where: str) -> str:
+    """The words of a review line for *group*, written by a renderer that
+    writes every first-hop redundancy group as *protocol*, said as a
+    warning of the job (:func:`netcanon.migration._said.review`); ``""``
+    for a group of *protocol*.  The words name the group's own protocol,
+    so that the operator knows which routers will not peer with it.
+
+    Args:
+        group: A first-hop redundancy group record (its ``mode`` names
+            its protocol; an empty one is VRRP, the tree's default).
+        protocol: The protocol the renderer writes every group as
+            (``"hsrp"``, ``"vrrp"``).
+        where: What the line is in (``interface <name>, hsrp <id>``);
+            the warning names it.
+
+    Returns:
+        The words, without a marker, or ``""``.
+    """
+    source = (getattr(group, "mode", "") or "vrrp").upper()
+    target = protocol.upper()
+    if source == target:
+        return ""
+    return review(
+        _WRITTEN_AS_ANOTHER_PROTOCOL.format(
+            a=_article(source), source=source, b=_article(target), target=target,
+        ),
+        where,
+    )
+
+
 #: The kinds of routing instance that are a routing table of their own:
 #: a VRF, and a Junos virtual router (a VRF with no VPN).  Another kind
 #: -- an EVPN MAC-VRF (EOS ``router bgp`` / ``vlan``, Junos

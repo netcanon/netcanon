@@ -209,11 +209,11 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: lossy
     reason: >
-      The group SURVIVES — id, virtual IP, priority, preempt and
-      advertisement interval all round-trip on all 4 records — but its
-      PROTOCOL changes.  The NX-OS codec renders every CanonicalVRRPGroup as
-      an `hsrp` block regardless of source mode, so an OPNsense CARP group
-      re-parses as `mode: hsrp` with its shared passphrase
+      The group SURVIVES — id, virtual IP, priority, preempt and advertisement
+      interval all round-trip on all 4 records — but its PROTOCOL changes,
+      which a comment line in each group says.  The NX-OS codec renders every
+      CanonicalVRRPGroup as an `hsrp` block regardless of source mode, so an
+      OPNsense CARP group re-parses as `mode: hsrp` with its shared passphrase
       (`authentication: carp-key:<passphrase>`) and its group description
       blanked.  The result is an UNAUTHENTICATED first-hop redundancy group
       that still diffs clean on virtual IPs: re-key the HSRP pair and confirm

@@ -201,7 +201,9 @@ This matters in both directions:
   is re-expressed as VRRP.  The operator's redundancy *intent* for the
   virtual IP survives, but **the wire protocol changes** — so
   `/interfaces/interface/vrrp-groups/group/mode` is declared `lossy`
-  rather than quietly reported as a faithful translation.  Same-vendor
+  rather than quietly reported as a faithful translation.  Each such
+  group has a `! review:` line in it that says so, which holds the
+  job `partial` (⚠️ up to 0.8.2 nothing said it).  Same-vendor
   VRRP round-trips losslessly.
 - **IPv6 virtual addresses.**  OS10 states them in a separate
   `vrrp-ipv6-group`, which the renderer does not write: a group's IPv6
@@ -427,8 +429,9 @@ netadmin priv-lvl 1`.
 **VRRP sub-fields** — the group itself round-trips; these do not:
 
 - **`…/vrrp-groups/group/mode`** — a cross-family source (HSRP, CARP)
-  is re-expressed as real VRRP.  The virtual-IP intent survives; the
-  wire protocol changes.
+  is re-expressed as real VRRP, under a `! review:` line in the group
+  that says so.  The virtual-IP intent survives; the wire protocol
+  changes.
 - **`…/advertisement-interval`** — written as `advertise-interval
   <seconds>` from 1 through 255, as Dell's guide gives it; a longer one
   is not written, under a `! review:` line.  ⚠️ Up to 0.8.2 none was

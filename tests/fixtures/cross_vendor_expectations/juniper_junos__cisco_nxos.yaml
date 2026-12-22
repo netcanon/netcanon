@@ -373,11 +373,11 @@ per_field_expectation:
       virtual IPs are modelled), the group description is dropped, and `mode`
       itself flips VRRP -> HSRP.  No fixture on this pair populates a VRRP
       group, so this rests on the two matrices rather than an observed drop.
-      The consequence if yours does: the first-hop redundancy protocol
-      SILENTLY CHANGES, so the migrated leaf will not form a redundancy
-      relationship with any remaining Junos VRRP peer.  Migrate the whole
-      redundancy pair together, and re-check timers, IPv6 VIPs and
-      authentication against the source.
+      The consequence if yours does: the first-hop redundancy protocol CHANGES
+      (a comment line in each group says so), so the migrated leaf will not
+      form a redundancy relationship with any remaining Junos VRRP peer.
+      Migrate the whole redundancy pair together, and re-check timers, IPv6
+      VIPs and authentication against the source.
     references: [junos-nxos-surface]
 
   # -- VLANs.  Top-level key omitted: no VLAN record is dropped or added on

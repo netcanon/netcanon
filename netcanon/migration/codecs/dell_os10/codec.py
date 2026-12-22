@@ -537,7 +537,8 @@ class DellOS10Codec(CodecBase):
                 path="/interfaces/interface/vrrp-groups/group/mode",
                 reason=(
                     "OS10 renders real VRRP, so a cross-family source mode "
-                    "(HSRP / CARP) is reinterpreted as VRRP on render — the "
+                    "(HSRP / CARP) is written as VRRP on render, under a "
+                    "`! review:` line in the group that says so — the "
                     "operator's redundancy intent for the virtual IP "
                     "survives, but the wire protocol changes.  Same-vendor "
                     "VRRP round-trips losslessly.  No codec renders every "

@@ -186,7 +186,8 @@ XML element mapping:
   well, and the job is `partial` (⚠️ up to 0.8.2 nothing stood in its
   place there, and the job could say `completed`).  NX-OS writes it as an HSRP group, its
   authentication a `review:` line, and OS10 as a VRRP group with no
-  authentication.  Make the redundancy again on the target.
+  authentication, each under a `review:` line that says the protocol
+  changed (⚠️ up to 0.8.2 neither said so).  Make the redundancy again on the target.
 - **One VIP per VHID.**  Each `<vip>` carries one `<subnet>`.
   Multi-VIP canonical groups (Junos, IOS-XE secondaries, an IP alias
   on the group's VHID) would need multiple VHIDs on render — same

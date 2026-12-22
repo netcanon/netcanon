@@ -2094,7 +2094,11 @@ it.  For example:
   for something the target left out or wrote otherwise -- a value
   that holds white space or a quote, which the target does not read
   as one value; a VRRP group of a protocol the target does not run; a
-  VLAN FortiOS can give no parent.  The warning restates the review
+  group written as another protocol (NX-OS writes every group as HSRP,
+  OS10 every group as VRRP, and neither peers with a router of the
+  group left on its own protocol: replace every router of the group,
+  or change the protocol by hand); a VLAN FortiOS can give no parent.
+  The warning restates the review
   line of the output; for a value, the sections on
   ["review: a value of it holds white space or a quote"](#review-a-value-of-it-holds-white-space-or-a-quote)
   and after it say what each means.
