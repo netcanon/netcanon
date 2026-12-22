@@ -1525,6 +1525,20 @@ timestamp if your timezone matters for an audit.
   was wrong when it was written: two inputs shut their `mgmt` port, and
   it comes back down.
 
+- **And the AOS-CX notes onto RouterOS.**  Since 2026-09-23 a VLAN that
+  a trunk's allowed list declares is a VLAN record, and RouterOS writes
+  an interface for each, so 49 records are added, not 37.  Since
+  2026-10-25 the AOS-CX parser reads a VLAN interface as up unless it
+  says `shutdown`, so no record changes admin state, where the note
+  counted 16 that came up; a VLAN interface that is shut still comes out
+  up, measured on a configuration made for it, and the note keeps its
+  warning with that reason.  Since 2026-12-06 the AOS-CX parser reads
+  the leaf inputs' management address, so 43 IPv4 addresses come back,
+  not 41, and the IPv6 active gateway, which RouterOS does not write:
+  the IPv6 note now says the one on the CANU input is lost.  The header,
+  which sets this pair beside the EOS one, says the EOS list now shrinks
+  on one input of seven.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

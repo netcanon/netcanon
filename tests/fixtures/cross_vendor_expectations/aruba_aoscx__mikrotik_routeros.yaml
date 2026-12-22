@@ -12,8 +12,9 @@
 # model do not.
 #
 # The dominant finding on this pair is the MIRROR IMAGE of aruba_aoscx ->
-# arista_eos.  There the interface list shrank; here it GROWS.  Over the
-# committed cells the output holds more interface records than the source:
+# arista_eos.  There the interface list shrank (on one cell of seven since
+# 2026-12-06); here it GROWS.  Over the committed cells the output holds
+# more interface records than the source:
 # records are ADDED (one `bridge1`, plus one synthetic `vlanN` L3 interface
 # per VLAN).  So every `interfaces[].*` key still measures as drifted on every
 # cell and every one below still records a loss — but the cause is insertion,
@@ -139,17 +140,21 @@ per_field_expectation:
     reason: >
       Measured across all 7 cells: ZERO of the 157 source interface records is
       dropped — every AOS-CX port, LAG, loopback, SVI and `mgmt` survives by
-      name — while 37 records are ADDED.  Per-cell the inventory goes 9->12,
-      9->12, 18->23, 42->47, 22->31, 44->51 and 13->18.  The additions are one
-      `bridge1` per config plus one synthetic `vlanN` L3 interface per VLAN.
-      The operator consequence is worse than the count suggests: each AOS-CX
-      SVI now exists TWICE in the render, once as the carried-over `vlan N`
-      (with a space) and once as the synthetic `vlanN`, and the address is
-      bound to the former — a name the render never creates.  20 of the 43
-      address-block `interface=` references across the corpus point at an
-      interface that does not exist in the same file.  Reconcile the SVI
-      naming by hand before applying a rendered config; it will not apply
-      clean as-is.
+      name — while 49 records are ADDED.  Per-cell the inventory goes 9->12,
+      9->12, 18->23, 42->47, 22->31, 44->54 and 13->27.  The additions are one
+      `bridge1` per config plus one synthetic `vlanN` L3 interface per VLAN;
+      since 2026-09-23 a VLAN that a trunk's allowed list declares is a VLAN
+      record too, which adds 3 on `netutils_aoscx_snmpv3_glcx1009` and 9 on
+      the kitchen sink. The operator consequence is worse than the count
+      suggests: each AOS-CX SVI now exists TWICE in the render, once as the
+      carried-over `vlan N` (with a space) and once as the synthetic `vlanN`,
+      and the address is bound to the former — a name the render never
+      creates.  20 of the 45 address-block `interface=` references across the
+      corpus point at an interface that does not exist in the same file, each
+      of them a `vlan N` (43 references until 2026-12-06, when the AOS-CX
+      parser began to read the leaf cells' static `mgmt` address).  Reconcile
+      the SVI naming by hand before applying a rendered config; it will not
+      apply clean as-is.
     references: [aoscx-routeros-surface]
 
   "interfaces[].description":
@@ -166,13 +171,20 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: lossy
     reason: >
-      A real attribute loss, and the one on this pair with a safety edge.  16
-      of 157 interface records change admin state and every one of the 16
-      flips the SAME direction — `enabled: false` on the AOS-CX SVI becomes
-      `enabled: true` after the RouterOS round-trip.  An SVI that was
-      deliberately shut on the source comes up live on the target.  Re-apply
-      `disabled=yes` on every SVI you intended to keep down BEFORE the box
-      carries traffic; do not discover this from a routing table.
+      The one key on this pair with a safety edge, though the inputs do not
+      show it: none of the 157 records changes admin state, and the three the
+      inputs shut (the `mgmt` port of two cells and a port of the kitchen
+      sink) come back down.  Until 2026-10-25 it counted 16 SVIs that moved
+      `False` -> `True`, because the AOS-CX parser read every VLAN interface
+      as shut.  An SVI that IS shut comes up live on the target: no committed
+      input has one, and on a config made for it (the kitchen sink with `vlan
+      20` shut) every line that names the SVI is the same as with it up -- the
+      SVI itself is a `# review:` line, and the VLAN's own `vlan20` interface
+      is written with no `disabled=yes`.  The key is lossy for that, and
+      because the parent record list drifts on all 7 cells (see
+      `interfaces[].name`).  Re-apply `disabled=yes` on every SVI you intended
+      to keep down BEFORE the box carries traffic; do not discover this from a
+      routing table.
     references: [aoscx-routeros-surface]
 
   "interfaces[].mtu":
@@ -189,27 +201,33 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Two distinct causes, measured separately.  (1) The address and prefix
-      themselves never drift: all 41 interface-mounted IPv4 addresses survive
-      intact.  (2) The anycast companion does not: 15 of those 41 carry a
-      `virtual_gateway_address` and all 15 lose it, which matches the RouterOS
-      declaration of `/interfaces/interface/ipv4/address/virtual-gateway-address`
-      as unsupported ("parses-and-ignores in v1").  A routed port keeps its
-      address and loses its shared first-hop gateway, so re-author the target's
-      VRRP or gateway addressing explicitly — this is the field most likely to
-      break first-hop reachability at cutover.
+      themselves never drift: all 43 interface-mounted IPv4 addresses survive
+      intact (41 until 2026-12-06, when the AOS-CX parser began to read the
+      leaf cells' static `mgmt` address).  (2) The anycast companion does not:
+      15 of those 43 carry a `virtual_gateway_address` and all 15 lose it,
+      which matches the RouterOS declaration of
+      `/interfaces/interface/ipv4/address/virtual-gateway-address` as
+      unsupported ("parses-and-ignores in v1").  A routed port keeps its
+      address and loses its shared first-hop gateway, so re-author the
+      target's VRRP or gateway addressing explicitly — this is the field most
+      likely to break first-hop reachability at cutover.
     references: [aoscx-routeros-surface]
 
   "interfaces[].ipv6_addresses":
     disposition: lossy
     reason: >
-      No independent loss was observed.  Only 2 interfaces in the whole corpus
-      carry IPv6 (one SVI on the CANU spine cell, one on the kitchen-sink) and
-      both round-trip with address and prefix-length identical.  This key is
-      lossy solely because the parent record list drifts — see
-      `interfaces[].name`.  The corpus is too thin to say more, and that is
-      stated rather than implied: two records is not coverage.  Note the
-      RouterOS matrix separately declares `/interfaces/interface/dhcp-client-v6`
-      lossy, which no committed cell exercises.
+      Only 2 interfaces in the whole corpus carry IPv6 (one SVI on the CANU
+      spine cell, one on the kitchen-sink) and both round-trip with address
+      and prefix-length identical.  One loss is the key's own: since
+      2026-12-06 the AOS-CX parser reads the IPv6 active gateway, and the CANU
+      SVI's (`vlan 6`) does not come back -- RouterOS declares
+      `/interfaces/interface/ipv6/address/virtual-gateway-address`
+      unsupported, as it does for IPv4.  This key is lossy for that, and
+      because the parent record list drifts — see `interfaces[].name`.  The
+      corpus is too thin to say more, and that is stated rather than implied:
+      two records is not coverage.  Note the RouterOS matrix separately
+      declares `/interfaces/interface/dhcp-client-v6` lossy, which no
+      committed cell exercises.
     references: [aoscx-routeros-surface]
 
   "interfaces[].interface_type":
