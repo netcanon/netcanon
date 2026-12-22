@@ -1730,6 +1730,15 @@ timestamp if your timezone matters for an audit.
   not written; and of 2 SNMPv3 users the one with SHA-256 and AES-256 is
   left out under a comment line.
 
+- **And the notes from OS10 onto the IOS-XE NETCONF codec say what the
+  check measures.**  Twelve reasons said only that the value does not
+  survive the round trip.  Measured on the code now: the OpenConfig
+  render writes no LAG, account, VRF or VLAN and no port's switchport
+  settings, the codec declares each unsupported, and the validation
+  result lists each.  Every interface comes back by name; a VLAN comes
+  back, with its name and no ports, only where the parse of the output
+  rebuilds it from its `vlan<N>` interface (82 of 127).
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

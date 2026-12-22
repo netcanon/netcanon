@@ -169,9 +169,11 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      No membership is written: the OpenConfig render writes no LAG (see
+      `lags`).  Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2.  Each of 19 memberships on 8 inputs is lost; each
+      member port comes back by name, without it, and the validation result
+      lists `/interfaces/interface/lag-member-of` as unsupported.
     references: [os10-iosxe-nc-surface]
 
   interfaces[].mtu:
@@ -208,41 +210,54 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: all 2 lags dropped.
+      No LAG is written.  Measured over 10 cells: drifted on 8, preserved on
+      0, both sides empty on 2.  The OpenConfig render does not walk the LAG
+      list, so none of 12 LAGs on 8 inputs is in the output; the 11 that have
+      an interface of their own (`port-channel<N>`) come back as that
+      interface, with no members.  The codec declares `/lags` unsupported, and
+      the validation result lists each field of a LAG as unsupported; the
+      output says nothing of them.  With port names translated, as every API
+      endpoint does (an absent port map is read as an empty one), no more is
+      written, and each of the 10 jobs is `partial`, its validation result
+      `block`.  Configure each LAG on the device.
     references: [os10-iosxe-nc-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No account is written.  Measured over 10 cells: drifted on 3, preserved
+      on 0, both sides empty on 7.  The OpenConfig render does not walk the
+      users list, so none of 6 accounts on 3 inputs is in the output, whatever
+      its secret (4 in clear text, 2 SHA-512 crypts).  The codec declares
+      `/local_users` unsupported, and the validation result lists each field
+      of an account as unsupported; the output says nothing of them.  Add the
+      accounts on the device.
     references: [os10-iosxe-nc-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No secret is written: each account is left out (see `local_users`), and
+      the check counts the missing secrets here as well.  Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.  No secret
+      value is quoted here; only kinds and counts.
     references: [os10-iosxe-nc-surface]
 
   local_users[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No account is written (see `local_users`), and the check counts the
+      dropped list against that key (STRUCTURAL_ONLY).  Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   local_users[].role:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No account is written, so no role is (see `local_users`), and the check
+      counts the dropped list against that key (STRUCTURAL_ONLY).  Measured
+      over 10 cells: drifted on 3, preserved on 0, both sides empty on 7.  The
+      6 roles are OS10's own (`sysadmin` 5, `netoperator` 1).
     references: [os10-iosxe-nc-surface]
 
   ntp_servers:
@@ -279,26 +294,31 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7. Sample drift: all 2 routing_instances dropped.
+      No VRF is written.  Measured over 10 cells: drifted on 3, preserved on
+      0, both sides empty on 7.  The OpenConfig render does not walk the
+      instance list, so none of 4 VRFs on 3 inputs is in the output, and the 8
+      interfaces the source places in one come back in none.  The codec
+      declares `/routing_instances` unsupported, and the validation result
+      lists the instances and each interface's VRF as unsupported; the output
+      says nothing of them.
     references: [os10-iosxe-nc-surface]
 
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 10
-      cells: drifted on 3, preserved on 0, both sides empty on 7.
+      No VRF is written (see `routing_instances`), and none of the 4 has a
+      description.  Measured over 10 cells: drifted on 3, preserved on 0, both
+      sides empty on 7.  This is the first key of the instance list, so the
+      check counts the dropped list here.
     references: [os10-iosxe-nc-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No VRF is written (see `routing_instances`), and the check counts the
+      dropped list against `routing_instances[].description`
+      (STRUCTURAL_ONLY).  Measured over 10 cells: drifted on 3, preserved on
+      0, both sides empty on 7.
     references: [os10-iosxe-nc-surface]
 
   # -- SNMP -----------------------------------------------------------------
@@ -419,12 +439,15 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 10 cells: drifted
-      on 9, preserved on 0, both sides empty on 1.
+      No VLAN is written; the parse of the output rebuilds one, with its name,
+      from each `vlan<N>` interface, and none of the source's VLANs has a
+      description.  Measured over 10 cells: drifted on 9, preserved on 0, both
+      sides empty on 1.  Of 127 VLANs on 10 inputs the 82 with such an
+      interface come back that way, and the 45 without one do not come back.
+      On the 9 cells that lose one the VLAN list shrinks, and this is the
+      first key of that list, so the check counts the change here.  The codec
+      declares `/vlans` unsupported, and the validation result lists the VLAN
+      id, name and ports as unsupported.  Define each VLAN on the device.
     references: [os10-iosxe-nc-surface]
 
   vlans[].id:
@@ -466,17 +489,25 @@ per_field_expectation:
   vlans[].tagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No tagged membership comes back: the render writes no VLAN and no port's
+      switchport settings, and a VLAN rebuilt from its interface has no ports.
+      Measured over 10 cells: drifted on 10, preserved on 0, both sides empty
+      on 0.  All 381 tagged memberships on 10 inputs are lost, as are the
+      access and trunk settings of 115 ports, which the validation result
+      lists as unsupported.  On 9 cells the check counts the change against
+      `vlans[].description`, where the VLAN list shrinks (STRUCTURAL_ONLY); on
+      the other it counts it here.
     references: [os10-iosxe-nc-surface]
 
   vlans[].untagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No untagged membership comes back, for the reason under
+      `vlans[].tagged_ports`.  Measured over 10 cells: drifted on 10,
+      preserved on 0, both sides empty on 0.  All 115 untagged memberships on
+      10 inputs are lost.  On 9 cells the check counts the change against
+      `vlans[].description`, where the VLAN list shrinks (STRUCTURAL_ONLY); on
+      the other it counts it here.
     references: [os10-iosxe-nc-surface]
 
   vxlan_vnis:
