@@ -127,6 +127,7 @@ from .._helpers import (
     TRUNK_ALL,
     a_mode_not_written,
     a_vlan_interface_elsewhere,
+    anycast_said,
     client_beside_an_address,
     mode_not_written_review,
     mtu_written,
@@ -1017,6 +1018,14 @@ def _render_interface(
     for addr in iface.ipv6_addresses:
         kind = " link-local" if addr.scope == "link-local" else ""
         block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}{kind}")
+    # An address that is its own anycast gateway is written as this
+    # switch's own, so it is said (:func:`.._helpers.anycast_said`).
+    block.extend(
+        f" ! review: {said}"
+        for said in anycast_said(
+            [*iface.ipv4_addresses, *iface.ipv6_addresses], f"interface {iface.name}",
+        )
+    )
 
     # ── VRRP groups (Phase 3b) ──
     # OS10 runs REAL VRRP, so a group renders as itself rather than being

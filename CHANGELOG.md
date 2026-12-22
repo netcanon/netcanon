@@ -1237,6 +1237,26 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An anycast gateway written as a switch's own address is said.**  An
+  anycast gateway is one address on every switch of a fabric (Arista `ip
+  address virtual`, an NX-OS SVI under `fabric forwarding mode
+  anycast-gateway`).  Onto AOS-S, IOS-XE (NETCONF), IOS XR, OS10,
+  FortiOS, RouterOS, OPNsense and VyOS no anycast form is written, and
+  the address was written as the interface's own with nothing in the
+  output to say so: two switches given the output hold the same address.
+  The validation result listed the gateway as lost, which is not what
+  the output did with the address.  The address is still written, a
+  comment line beside it says that it is an anycast gateway written as
+  this switch's own, a warning says the same, and the job is `partial`
+  -- on the committed inputs, 22 SVIs of six configurations.  So a job
+  onto one of those eight targets that ended `completed` before now ends
+  `partial` where the source has such a gateway; the tree, the API and
+  what the output writes for the address are as they were.  Guarded by
+  `test_an_anycast_gateway_written_as_its_own_is_said.py`, which reads
+  each output back with the target's parser, compares the targets that
+  write such an address with a table typed by hand, and is handed the
+  outputs with the lines taken out.
+
 - **The counts in the notes of the pairs say what the inputs show.**
   A reason or a note in an expectation YAML may give the counts of its
   field in one of eight fixed sentences -- `Measured over 8 cells:

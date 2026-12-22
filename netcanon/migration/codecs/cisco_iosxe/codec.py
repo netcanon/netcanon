@@ -119,7 +119,13 @@ from ..._roles import LEVEL_BETWEEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.transforms import with_vlan_interfaces
 from ...limits import ticked
-from .._helpers import Uniques, address_key, mtu_read, mtu_written
+from .._helpers import (
+    Uniques,
+    address_key,
+    anycast_written_as_its_own,
+    mtu_read,
+    mtu_written,
+)
 from ..base import CodecBase, ParseError, RenderError
 from ..cisco_iosxe_cli import port_names as _cli_port_names
 from ..registry import register
@@ -1820,6 +1826,11 @@ def _write_addresses(
             ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
             ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = addr.ip
             ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(addr.prefix_length)
+            # An address that is its own anycast gateway is written as
+            # this switch's own, so it is said
+            # (:func:`.._helpers.anycast_written_as_its_own`).
+            if why := anycast_written_as_its_own(addr):
+                _said(addrs_el, why, f"interface {iface.name}")
     # GAP-EVPN-3: IPv6 sibling under same subinterface.
     if iface.ipv6_addresses:
         ipv6_el = ET.SubElement(si_el, f"{{{_NS_IP}}}ipv6")
@@ -1831,6 +1842,8 @@ def _write_addresses(
             ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
             ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = v6.ip
             ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(v6.prefix_length)
+            if why := anycast_written_as_its_own(v6):
+                _said(v6_addrs_el, why, f"interface {iface.name}")
     return v4_els, v6_els
 
 

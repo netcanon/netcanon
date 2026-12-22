@@ -423,7 +423,12 @@ lossy where vendors disagree on representation.
   address), and Cisco IOS-XE CLI (the interface's `mac-address`,
   the same on every switch of a fabric; IPv4 only).  IPv6 anycast on IOS-XE
   remains `unsupported` (parses-and-ignores; no fixture coverage
-  today).  See
+  today).  Onto a target that writes no anycast form (AOS-S, IOS-XE
+  NETCONF, IOS XR, OS10, FortiOS, RouterOS, OPNsense, VyOS), an
+  anycast gateway that is the interface's own address is written as
+  an ordinary address of the interface, which two switches given the
+  output both hold: a comment line beside it says so, and the job is
+  `partial`.  See
   [`v0.2.0-planning/02-anycast-gateway/`](v0.2.0-planning/02-anycast-gateway/)
 * An interface's primary IPv4 address.  EOS, NX-OS, IOS-XE, IOS XR,
   AOS-CX and OS10 keep one, and mark every other address of the

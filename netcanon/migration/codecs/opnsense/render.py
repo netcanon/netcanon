@@ -62,6 +62,7 @@ from ..._user_secrets import (
 from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalSNMP
 from ...canonical.transforms import with_vlan_interfaces
 from .._helpers import (
+    anycast_said,
     client_beside_an_address,
     inform_host_why,
     ipv6_client_beside_an_address,
@@ -907,6 +908,10 @@ def _zone_body(zone_el: ET.Element, iface) -> None:
     if iface.ipv4_addresses:
         ET.SubElement(zone_el, "ipaddr").text = iface.ipv4_addresses[0].ip
         ET.SubElement(zone_el, "subnet").text = str(iface.ipv4_addresses[0].prefix_length)
+        # An address that is its own anycast gateway is written as this
+        # firewall's own, so it is said (:func:`.._helpers.anycast_said`).
+        for said in anycast_said(iface.ipv4_addresses[:1], f"interface {iface.name}"):
+            zone_el.append(ET.Comment(_comment_text("review: " + said)))
     elif iface.dhcp_client:
         ET.SubElement(zone_el, "ipaddr").text = "dhcp"
     # GAP-EVPN-3: IPv6 emits to ``<ipaddrv6>`` + ``<subnetv6>``.
@@ -919,6 +924,8 @@ def _zone_body(zone_el: ET.Element, iface) -> None:
     if iface.ipv6_addresses:
         ET.SubElement(zone_el, "ipaddrv6").text = iface.ipv6_addresses[0].ip
         ET.SubElement(zone_el, "subnetv6").text = str(iface.ipv6_addresses[0].prefix_length)
+        for said in anycast_said(iface.ipv6_addresses[:1], f"interface {iface.name}"):
+            zone_el.append(ET.Comment(_comment_text("review: " + said)))
     elif iface.dhcp_client_v6:
         ET.SubElement(zone_el, "ipaddrv6").text = iface.dhcp_client_v6
 

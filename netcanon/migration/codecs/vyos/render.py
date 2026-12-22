@@ -68,6 +68,7 @@ from ...limits import ticked
 from .._helpers import (
     V3_EVERY_OBJECT_VIEW,
     _is_link_local_v6,
+    anycast_said,
     client_beside_an_address,
     inform_host_why,
     no_trap_community_said,
@@ -556,6 +557,14 @@ def _iface_body(
         out.append(f"{indent}address {_q(f'{a.ip}/{a.prefix_length}')}")
     for a in iface.ipv6_addresses:
         out.append(f"{indent}address {_q(f'{a.ip}/{a.prefix_length}')}")
+    # An address that is its own anycast gateway is written as this
+    # router's own, so it is said (:func:`.._helpers.anycast_said`).
+    out.extend(
+        indent + _review("review: " + said)
+        for said in anycast_said(
+            [*iface.ipv4_addresses, *iface.ipv6_addresses], f"interface {iface.name}",
+        )
+    )
     if iface.description:
         out.append(f"{indent}description {_q(iface.description)}")
     if not iface.enabled:

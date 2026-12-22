@@ -93,6 +93,7 @@ from .._helpers import (
     TRAP_ONLY_ROUTEROS,
     V3_NO_ACCESS,
     another_trap_community_said,
+    anycast_said,
     inform_host_not_written,
     one_mtu_written,
     same_vendor_version,
@@ -1022,6 +1023,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"add address={_quote_if_needed(f'{ip}/{prefix}')} "
                 f"interface={_quote_if_needed(iface_name)}"
             )
+        # An address that is its own anycast gateway is written as this
+        # router's own, so it is said (:func:`.._helpers.anycast_said`).
+        lines.extend(
+            f"# review: {said}"
+            for iface in tree.interfaces
+            if not _lo_held_down(iface)
+            for said in anycast_said(iface.ipv4_addresses, f"interface {iface.name}")
+        )
         lines.append("")
 
     # ----- /ip dhcp-client -----
@@ -1042,6 +1051,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"add address={_quote_if_needed(f'{ip}/{prefix}')} "
                 f"interface={_quote_if_needed(iface_name)}"
             )
+        lines.extend(
+            f"# review: {said}"
+            for iface in tree.interfaces
+            if not _lo_held_down(iface)
+            for said in anycast_said(iface.ipv6_addresses, f"interface {iface.name}")
+        )
         lines.append("")
 
     # ----- /ip route, /ipv6 route -----

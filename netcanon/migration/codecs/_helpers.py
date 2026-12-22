@@ -193,6 +193,69 @@ def address_key(address: object) -> tuple:
     )
 
 
+#: What a renderer that writes no anycast form says of an address that
+#: is its own anycast gateway (``ip == virtual_gateway_address``: Arista
+#: ``ip address virtual``, an NX-OS SVI under ``fabric forwarding mode
+#: anycast-gateway``).  Every switch of the source's fabric holds that
+#: address; written as an address of the interface, it is this switch's
+#: own, and two switches given the output hold the same address.  Up to
+#: 0.8.2 six renderers wrote it so and said nothing: the validation
+#: result listed the gateway as lost, which is not what the output did
+#: with the address.
+_ANYCAST_AS_ITS_OWN = (
+    "{address} is an anycast gateway, the same address on every switch "
+    "of the source's fabric, and no form for one is written here: it is "
+    "written as this switch's own address, which two switches given this "
+    "output both hold"
+)
+
+
+def anycast_written_as_its_own(address: object) -> str:
+    """The words of a review line for *address*, written by a renderer
+    that writes no anycast form as an address of the interface; ``""``
+    for an address that is not its own anycast gateway.
+
+    A gateway BESIDE an address of the interface's own (Junos
+    ``virtual-gateway-address``, Arista ``ip virtual-router address``,
+    AOS-CX ``active-gateway``) is not this: the address is the
+    switch's own, and only the gateway is lost, which the validation
+    result says.
+
+    Args:
+        address: An IPv4 or IPv6 address record.
+
+    Returns:
+        The words, without a marker, or ``""``.
+    """
+    ip = getattr(address, "ip", "")
+    if not ip or getattr(address, "virtual_gateway_address", "") != ip:
+        return ""
+    return _ANYCAST_AS_ITS_OWN.format(
+        address=f"{ip}/{address.prefix_length}",  # type: ignore[attr-defined]
+    )
+
+
+def anycast_said(addresses: Iterable[object], where: str) -> list[str]:
+    """:func:`anycast_written_as_its_own` for each of *addresses* that is
+    its own anycast gateway, each said as a warning of the job
+    (:func:`netcanon.migration._said.review`), for a renderer to write
+    after its ``review:`` marker beside the address.
+
+    Args:
+        addresses: The address records a renderer writes for one
+            interface.
+        where: What the lines are in (``interface <name>``).
+
+    Returns:
+        The words of each line, in the order of *addresses*.
+    """
+    said: list[str] = []
+    for why in map(anycast_written_as_its_own, addresses):
+        if why:
+            said.append(review(why, where))
+    return said
+
+
 #: Every VLAN id, once: the int at index N is N (0 is there only to
 #: make that so).  A list of ids that is a slice of this holds these
 #: objects and makes none of its own, so an id in a list costs the

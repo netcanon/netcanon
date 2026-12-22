@@ -1358,6 +1358,16 @@ the policy locally:
   (`opnsense`, `fortigate_cli`).  Ask it once a render: a walk of the
   ports for each VLAN grows with their product.
 
+* **`netcanon/migration/codecs/_helpers.py::anycast_said(addresses, where)`**
+  — the comment text for each address that is its own anycast
+  gateway (`virtual_gateway_address == ip`), each said as a warning of
+  the job.  Called beside the address lines by every renderer that
+  writes no anycast form and writes the address as the interface's
+  own (`aruba_aoss`, `cisco_iosxr`, `dell_os10`, `fortigate_cli`,
+  `mikrotik_routeros`, `opnsense`, `vyos`; `cisco_iosxe` asks
+  `anycast_written_as_its_own` for one address at a time), each in
+  its own comment form.
+
 * **`netcanon/migration/codecs/_helpers.py::vlan_ids_by_name(vlans)`**
   — each VLAN's id by its name, the first record of a name winning,
   as a walk of the list finds it.  What a renderer asks for the tag

@@ -60,6 +60,7 @@ from ...canonical.intent import CanonicalIntent, CanonicalRoutingInstance
 from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _prefix_to_mask,
+    anycast_said,
     ip_mtu_written,
     link_local_length_reviews,
     mtu_written,
@@ -489,8 +490,9 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
     mode <m>``.  Sub-commands are single-space indented per XR convention.
     A tunnel's mode and two ends follow its addresses
     (:func:`_tunnel_lines`); a review line for what of them is not
-    written, or for the prefix length of a link-local address, goes
-    before the stanza, since a ``!`` inside it ends the mode it is in.
+    written, for the prefix length of a link-local address, or for an
+    address that is its own anycast gateway (:func:`.._helpers.anycast_said`),
+    goes before the stanza, since a ``!`` inside it ends the mode it is in.
 
     Args:
         iface: The interface.
@@ -504,6 +506,12 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
     tunnel, said = _tunnel_lines(iface, source_vendor)
     said += [
         f"! review: {text}" for text in link_local_length_reviews("IOS XR", iface)
+    ]
+    said += [
+        f"! review: {text}"
+        for text in anycast_said(
+            [*iface.ipv4_addresses, *iface.ipv6_addresses], f"interface {iface.name}",
+        )
     ]
     block = [*said, f"interface {iface.name}"]
     if iface.description:

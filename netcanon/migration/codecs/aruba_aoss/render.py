@@ -86,6 +86,7 @@ from .._dhcp_pools import OwnAddresses
 from .._helpers import (
     V3_NO_ACCESS,
     a_mode_not_written,
+    anycast_said,
     client_beside_an_address,
     link_local_length_reviews,
     mode_not_written_review,
@@ -314,6 +315,14 @@ def _loopback_addresses(iface: Any) -> tuple[list[str], list[str]]:
             continue
         host(v6.ip, v6.prefix_length, 128)
         lines.append(f"   ipv6 address {v6.ip}")
+    # An address that is its own anycast gateway is written as this
+    # switch's own, so it is said (:func:`.._helpers.anycast_said`).
+    lines.extend(
+        f"   ; review: {said}"
+        for said in anycast_said(
+            [*iface.ipv4_addresses, *iface.ipv6_addresses], f"interface {iface.name}",
+        )
+    )
     return lines, warnings
 
 
@@ -1261,6 +1270,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             lines.append(
                 f"   ip address {addr.ip}/{addr.prefix_length}"
             )
+        lines.extend(
+            f"   ; review: {said}" for said in anycast_said(addrs, f"vlan {vlan.id}")
+        )
         # ``ip address dhcp-bootp``: the VLAN's interface takes its
         # address from a DHCP server, the form a switch's factory
         # configuration has in VLAN 1, which the parser reads back.
@@ -1289,6 +1301,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             )
             for addr in v6_source.ipv6_addresses:
                 lines.append("   " + _ipv6_address_line(addr))
+            lines.extend(
+                f"   ; review: {said}"
+                for said in anycast_said(v6_source.ipv6_addresses, f"vlan {vlan.id}")
+            )
         # The switch's DHCP server serves on this VLAN: after its
         # addresses, as the switch prints it (:mod:`.dhcp_pools`).
         if index in dhcp.serving:
@@ -1609,6 +1625,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # GAP-EVPN-3: IPv6 addresses.
             for v6 in iface.ipv6_addresses:
                 lines.append("   " + _ipv6_address_line(v6))
+            lines.extend(
+                f"   ; review: {said}"
+                for said in anycast_said(
+                    [*iface.ipv4_addresses, *iface.ipv6_addresses], where,
+                )
+            )
         # A DHCP client on an interface that is not a VLAN's has no
         # place either: AOS-S takes an address from a DHCP server in a
         # VLAN (``ip address dhcp-bootp``) or in ``oobm``.

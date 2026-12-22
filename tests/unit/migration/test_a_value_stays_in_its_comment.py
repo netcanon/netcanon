@@ -297,6 +297,11 @@ _BUILT_ELSEWHERE: dict[tuple[str, str], str] = {
         "two tags, whose text is _comment_text(...), which is "
         "comment_text(..., 'xml') from _comments"
     ),
+    ("netcanon/migration/codecs/opnsense/render.py", "_zone_body"): (
+        "an ET.Comment of a zone's address that is its own anycast gateway, "
+        "whose text is _comment_text(...), which is comment_text(..., 'xml') "
+        "from _comments"
+    ),
     ("netcanon/migration/codecs/opnsense/render.py", "_render_virtualip_block"): (
         "an ET.Comment under <virtualip> of a group, or a virtual address, "
         "that is not written, whose text is _comment_text(...), which is "

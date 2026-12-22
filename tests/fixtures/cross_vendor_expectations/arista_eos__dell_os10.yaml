@@ -163,8 +163,9 @@ per_field_expectation:
       `batfish_labval_dc1_leaf2a_eos4230`, 14 SVIs have an anycast gateway, 15
       in all, and each is the SVI's only address (`ip address virtual`): OS10
       has no anycast gateway (the codec declares `virtual-gateway-address`
-      lossy), so the gateway is written as the SVI's own address and comes
-      back as an ordinary one.  On `karneliuk_a_eos1_eos4260` and the kitchen
+      lossy), so the gateway is written as the SVI's own address, with a
+      comment line beside it that says so, and comes back as an ordinary
+      one.  On `karneliuk_a_eos1_eos4260` and the kitchen
       sink the addresses are the same and the drift is the interface list
       gaining a record (see `interfaces[].description`).
     references: [eos-os10-surface]

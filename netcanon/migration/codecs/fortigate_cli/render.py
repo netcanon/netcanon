@@ -103,6 +103,7 @@ from .._helpers import (
     TRAP_ONLY_RECORD,
     V3_NO_ACCESS,
     _is_link_local_v6,
+    anycast_said,
     client_beside_an_address,
     inform_host_not_written,
     no_trap_community,
@@ -426,6 +427,9 @@ def _ipv6_lines(iface: CanonicalInterface, interval_times: int = 1) -> list[str]
             table += [f"    edit {text}", "    next"]
         table.append("end")
     table += vrrp6_table
+    # An address that is its own anycast gateway is written as this
+    # FortiGate's own, so it is said (:func:`.._helpers.anycast_said`).
+    said += anycast_said([a for a in iface.ipv6_addresses if a.ip], where)
     lines = [f"        # review: {text}" for text in said]
     if more and sum(1 for a in iface.ipv4_addresses if a.ip) < 2:
         lines.append("        set secondary-IP enable")
@@ -1506,6 +1510,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         f"interface {iface.name}",
                     ))
                 out += _more_ipv4_lines(real_addrs[1:])
+                out += [
+                    f"        # review: {said}"
+                    for said in anycast_said(real_addrs, f"interface {iface.name}")
+                ]
             elif iface.dhcp_client:
                 # Finding 20 (``user_smoke_findings.md``): foreign
                 # DHCP-client interfaces (OPNsense ``<ipaddr>dhcp
@@ -1565,6 +1573,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out.append(f"        set ip {first.ip} {mask}")
                 out.append("        set mode static")
                 out += _more_ipv4_lines(more)
+                out += [
+                    f"        # review: {said}"
+                    for said in anycast_said(
+                        child["addresses"], f"interface {child['name']}",
+                    )
+                ]
             out.append("    next")
         out.append("end")
 
