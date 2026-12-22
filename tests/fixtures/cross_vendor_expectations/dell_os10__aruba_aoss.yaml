@@ -117,9 +117,22 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 2, both
-      sides empty on 0.
+      Measured over 10 cells: drifted on 8, preserved on 2, both sides empty
+      on 0.  Every description on an interface that comes back by name comes
+      back (169), but those of 16 breakout lanes.  The drift is the size of
+      the interface list, which this key owns as the first key of the list: it
+      shrinks on 8 cells (248 interfaces on the 10 inputs, 196 back) and holds
+      on canu and the kitchen sink.  The AOS-S parser reads an interface of a
+      VLAN only where the VLAN holds an address, so the 50 `interface vlan<N>`
+      with no address come back as their VLAN, whose name is that description,
+      as it is on the source.  And the check keeps the source's names: the
+      AOS-S parser does not read an interface stanza whose name holds a colon
+      (an OS10 breakout lane, a name AOS-S does not print), so 16 lanes come
+      back from the VLANs' port lists with no description, and 2 routed lanes,
+      whose address is written under a `; review:` line, do not come back.
+      With port names translated, as every API endpoint does, and no device
+      declared, the translator places none of the 144 data ports on AOS-S:
+      each of the 10 jobs is `partial` and lists them.
     references: [os10-aoss-surface]
 
   interfaces[].enabled:
@@ -141,12 +154,16 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. AOS-S does not declare IANA ifType; the codec infers type
-      from interface-name shape (bare number -> ethernet, 'Trk' ->
-      port-channel, 'Vlan' -> l3ipvlan, 'loopback<N>' ->
-      softwareLoopback). Measured over 10 cells: drifted
-      on 10, preserved on 0, both sides empty on 0.
+      The type is not written; the AOS-S parser infers it from the name.
+      Every interface that comes back by name keeps its type but the 11 LAG
+      interfaces: the render writes a LAG's own stanza under its source name
+      (`interface port-channel<N>`), which is not an AOS-S name, and the
+      parser reads it back as a port, while the LAG itself comes back as the
+      trunk `trk<N>` (see `lags`).  On canu and the kitchen sink, where the
+      list holds its size, that is the drift (3 LAG interfaces); on the other
+      8 cells the check counts the change against `interfaces[].description`,
+      where the list shrinks (STRUCTURAL_ONLY).  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-aoss-surface]
 
   interfaces[].ipv4_addresses:
@@ -184,25 +201,38 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      All 19 memberships come back on their ports, naming the LAG by its AOS-S
+      name: `port-channel<N>` is written as the trunk `trk<N>`.  On canu and
+      the kitchen sink that rename is the drift (5 memberships); on the other
+      8 cells the check counts the change against `interfaces[].description`
+      (STRUCTURAL_ONLY).  Measured over 10 cells: drifted on 10, preserved on
+      0, both sides empty on 0.
     references: [os10-aoss-surface]
 
   interfaces[].mtu:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No MTU is written: AOS-S sets the frame size of a VLAN (`jumbo`) or of
+      the whole switch, not of an interface.  The codec declares an
+      interface's MTU lossy.  All 175 MTUs on 10 inputs are lost.  A job's
+      validation result lists the loss on 8 of the 10 inputs; on the 2 azlocal
+      inputs every MTU is on a data port, which the translator does not place
+      (see `interfaces[].description`), so none reaches it.  On canu and the
+      kitchen sink that is the drift; on the other 8 cells the check counts
+      the change against `interfaces[].description` (STRUCTURAL_ONLY).
+      Measured over 10 cells: drifted on 10, preserved on 0, both sides empty
+      on 0.
     references: [os10-aoss-surface]
 
   interfaces[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      Every interface that comes back keeps its name but the 32 VLAN
+      interfaces with an address, which come back as `Vlan<N>`, AOS-S's own
+      spelling of a VLAN's interface.  On canu and the kitchen sink that is
+      the drift (6 interfaces); on the other 8 cells the check counts the
+      change against `interfaces[].description` (STRUCTURAL_ONLY).  Measured
+      over 10 cells: drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-aoss-surface]
 
   interfaces[].vrrp_groups:
@@ -224,42 +254,41 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: {"lags[0] {'name': 'port-
-      channel100'}": {'name': {'source': 'port-channel100', 'target':
-      'trk100'}}, "lags[1] {'name': 'port-channel200'}": {'name':
-      {'source': 'port-channel200', 'target': 'trk200'}}}.
+      Of 12 LAGs on 8 inputs, 11 come back, each as an AOS-S trunk named
+      `trk<N>` after the source's `port-channel<N>`, with its members (19 of
+      19) and its mode (LACP on 10, static on 1).  The one with no member
+      port, on 1 input, is left out under a comment line: an AOS-S trunk is a
+      list of ports.  The rename is the drift on 7 cells, and the shorter list
+      on the other.  Measured over 10 cells: drifted on 8, preserved on 0,
+      both sides empty on 2.
     references: [os10-aoss-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.  6 accounts, 2 arrive.  Each real OS10 capture
-      has two privilege-15 accounts, and AOS-S holds one manager
-      account: the first is written, the second is a review comment
-      with a job warning.  The kitchen sink's two accounts hold secrets
-      AOS-S cannot take.
-      AOS-S holds one manager and one operator account (HPE Access
-      Security Guide, AOS-S 16.x), so the render writes the first account
-      of each role whose secret it can take, an operator only beside a
-      manager, and every other account as a `; ... -- review:` comment;
-      a second account of a role, an operator with no manager and an
-      account with no password each also carry a job warning, and
-      `/local-users/user/privilege-level` is lossy on aruba_aoss
-      (`docs/vendors/aruba_aoss.md`).
+      Measured over 10 cells: drifted on 3, preserved on 0, both sides empty
+      on 7.  Of 6 accounts on 3 inputs, 2 come back.  AOS-S holds one manager
+      and one operator account (HPE Access Security Guide, AOS-S 16.x), so the
+      render writes the first account of each role whose secret it can take,
+      an operator only beside a manager, and every other account as a `; ...
+      -- review:` comment line; a second account of a role, an operator with
+      no manager and an account with no password each also carry a job
+      warning.  Each of the 2 azlocal inputs has two accounts of the
+      `sysadmin` role, each with a password as typed: the first is written as
+      the manager, the second is a comment line.  The 2 accounts of the
+      kitchen sink hold SHA-512 crypts, which AOS-S cannot take: each is a
+      comment line.  `/local-users/user/privilege-level` is lossy on
+      aruba_aoss (`docs/vendors/aruba_aoss.md`).
     references: [os10-aoss-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.  The secret of each account that arrives, a
-      password as typed, is read back tagged `plaintext:` -- the same
-      password under another canonical string.
+      Measured over 10 cells: drifted on 3, preserved on 0, both sides empty
+      on 7.  The secret of each of the 2 accounts that come back, a password
+      as typed, is read back tagged `plaintext:` -- the same password under
+      another canonical string.  On the kitchen sink no account comes back
+      (see `local_users`), and that is its drift.
     references: [os10-aoss-surface]
 
   local_users[].name:
@@ -314,26 +343,32 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7. Sample drift: all 2 routing_instances dropped.
+      No VRF is written: AOS-S has no VRF.  Measured over 10 cells: drifted on
+      3, preserved on 0, both sides empty on 7.  None of the 4 VRFs on 3
+      inputs is in the output, and the 8 interfaces the source places in one
+      come back in none; the 4 routes of a VRF are left out under a `;
+      review:` line (see `static_routes`).  A job's validation result lists
+      the VRFs as unsupported and an interface's VRF as lossy, on each of the
+      3 inputs; the output has a comment line for each such route, and none
+      for a VRF or for an interface's VRF.
     references: [os10-aoss-surface]
 
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 10
-      cells: drifted on 3, preserved on 0, both sides empty on 7.
+      No VRF is written (see `routing_instances`), and none of the 4 has a
+      description.  This is the first key of the instance list, so the check
+      counts the dropped list here.  Measured over 10 cells: drifted on 3,
+      preserved on 0, both sides empty on 7.
     references: [os10-aoss-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No VRF is written (see `routing_instances`), and the check counts the
+      dropped list against `routing_instances[].description`
+      (STRUCTURAL_ONLY).  Measured over 10 cells: drifted on 3, preserved on
+      0, both sides empty on 7.
     references: [os10-aoss-surface]
 
   snmp.communities:
@@ -374,9 +409,15 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
-      sides empty on 9.
+      Of 2 SNMPv3 users, on 1 input, 1 comes back.  The user with a passphrase
+      (SHA, AES) is written in no group, under a comment line: its group
+      grants it no access, AOS-S has four SNMPv3 groups of its own and no way
+      to add one, and what the switch gives a user in no group is not
+      established.  Read back, its privacy protocol reads as AES-128.  The
+      user with a localised key (MD5, DES) is left out under a comment line:
+      such a key is derived from the source device's engine ID and cannot be
+      used on another device.  Measured over 10 cells: drifted on 1, preserved
+      on 0, both sides empty on 9.
     references: [os10-aoss-surface]
 
   static_routes:

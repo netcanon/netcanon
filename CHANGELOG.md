@@ -1751,6 +1751,17 @@ timestamp if your timezone matters for an audit.
   bridge; no VRF is written; and of 2 SNMPv3 users the one with a
   localised key is left out under a comment line.
 
+- **And the notes from OS10 onto AOS-S say what the check measures.**
+  Twelve reasons said only that the value does not survive the round
+  trip.  Measured on the code now: a LAG comes back as the trunk
+  `trk<N>` with its members and mode, but one with no member port; no
+  MTU, VRF or account beyond one manager and one operator is written; an
+  interface of a VLAN with no address comes back as its VLAN; and the
+  check, which keeps the source's names, loses the stanzas of OS10
+  breakout lanes, a name AOS-S does not print.  With port names
+  translated and no device declared, every job of the pair is `partial`
+  and lists the data ports the translator could not place.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
