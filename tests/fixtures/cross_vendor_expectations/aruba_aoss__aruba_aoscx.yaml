@@ -11,19 +11,21 @@
 # targeting aruba_aoscx.
 #
 # The dominant loss is NOT structural in the way the aruba_aoscx__arista_eos
-# pair is. The interface list does not shrink: 312 interface records in, 312
+# pair is. The interface list does not shrink: 315 interface records in, 315
 # out, name-for-name, on all 7 cells. Instead ONE root cause produces two
 # separate symptoms (it produced a third, now mended), and it is worth naming
 # once so the entries below are not read as independent findings:
 #
 #   The aruba_aoscx codec derives an interface's kind from the SHAPE of its
 #   name (`classify_port_name`: `1/1/25` -> physical, `vlan 10` -> svi,
-#   `lag 1` -> lag). Every AOS-S port name — `1/25`, `13`, `A1`, `Vlan1`,
-#   `Trk1` — classifies as `unknown`. Verified directly against
+#   `lag 1` -> lag). Every AOS-S port and trunk name — `1/25`, `13`, `A1`,
+#   `Trk1` — classifies as `unknown`; only `Vlan1` reads, as an svi.
+#   Verified directly against
 #   `netcanon/migration/codecs/aruba_aoscx/port_names.py`.
 #
 #   From that single fact follow: (a) `interfaces[].interface_type` degrades
-#   to `ianaift:other` on all 312 records; (b) the names themselves survive,
+#   to `ianaift:other` on the 289 port and trunk records of the 315; (b)
+#   the names themselves survive,
 #   precisely because an unrecognised name is left verbatim — which is why
 #   `interfaces[].name` is `good`.  A third symptom is mended: the render's
 #   L2 branch once fired only for `kind in ("physical","lag")`, so no
@@ -134,17 +136,16 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      The interface inventory does NOT shrink on this pair — 52 -> 52 on
-      each of two cells, and 49 -> 49, 61 -> 61, 14 -> 14, 50 -> 50 and
-      34 -> 34 on the other five: every cell carries interfaces, 312
-      records in and 312 out.  A port the AOS-S config names only in a
-      VLAN's list or on a
-      `trunk` line is among them: its parser gives each one a record.
-      Names round-trip verbatim, which is a consequence of the AOS-CX codec
-      NOT recognising AOS-S port-name shapes: `format_port_identity` returns
-      `None` for an `unknown` kind and the orchestrator leaves the name as it
-      found it.  Useful to know before cutover: the rendered config will read
-      `interface 1/25`, not the AOS-CX-native `interface 1/1/25`.
+      The interface inventory does NOT shrink on this pair — 52 -> 52, 49 ->
+      49, 61 -> 61, 14 -> 14, 50 -> 50, 55 -> 55 and 34 -> 34: every cell
+      carries interfaces, 315 records in and 315 out.  A port the AOS-S config
+      names only in a VLAN's list or on a `trunk` line is among them: its
+      parser gives each one a record. Names round-trip verbatim, which is a
+      consequence of the AOS-CX codec NOT recognising AOS-S port-name shapes:
+      `format_port_identity` returns `None` for an `unknown` kind and the
+      orchestrator leaves the name as it found it.  Useful to know before
+      cutover: the rendered config will read `interface 1/25`, not the
+      AOS-CX-native `interface 1/1/25`.
     references: [aoss-aoscx-surface]
 
   "interfaces[].description":
@@ -200,18 +201,19 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Degrades to `ianaift:other` on all 312 interface records, on every cell
-      that carries interfaces.  Both codecs infer the IANA ifType from the
-      interface-name shape and their shapes disagree: aruba_aoss maps a bare
-      number to ethernetCsmacd, `Trk<N>` to ieee8023adLag and `Vlan<N>` to
-      l3ipvlan, while aruba_aoscx recognises only `m/s/p`, `vlan <N>`,
-      `lag <N>`, `loopback <N>` and `mgmt` — so every AOS-S name falls to the
-      `unknown` bucket.  Both matrices declare
+      Degrades to `ianaift:other` on 289 of the 315 interface records, every
+      port and trunk, on every cell.  Both codecs infer the IANA ifType from
+      the interface-name shape and their shapes disagree: aruba_aoss maps a
+      bare number to ethernetCsmacd, `Trk<N>` to ieee8023adLag and `Vlan<N>`
+      to l3ipvlan, while aruba_aoscx recognises only `m/s/p`, `vlan <N>` (or
+      `vlan<N>`, in either letter case), `lag <N>`, `loopback <N>` and `mgmt`
+      — so every AOS-S port and trunk name falls to the `unknown` bucket, and
+      only the 26 `Vlan<N>` records keep `l3ipvlan`.  Both matrices declare
       `/interfaces/interface/config/type` LOSSY in their own right, and the
       value is degraded rather than dropped, so `lossy` (warn, stay
-      compatible) is the honest severity.  Nothing on the wire depends on
-      this discriminator; it matters if you post-process the rendered config
-      by interface class.  Running the migration through the port-rename path
+      compatible) is the honest severity.  Nothing on the wire depends on this
+      discriminator; it matters if you post-process the rendered config by
+      interface class.  Running the migration through the port-rename path
       (`run_plan_with_overrides` rather than a bare `run_plan`) restores
       ethernetCsmacd and ieee8023adLag for the numbered and trunk ports.
     references: [aoss-aoscx-surface]

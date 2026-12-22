@@ -1450,6 +1450,15 @@ timestamp if your timezone matters for an audit.
   (`lag1`), no two under one name, and VLAN 1 of the second arch4 core
   keeps its 27 untagged entries.  The notes say so now.
 
+- **And the interfaces of AOS-S.**  Since the AOS-S parser reads a DHCP
+  client, a VLAN interface that takes its address by DHCP is a record of
+  its own, and the AOS-S inputs hold 315 interface records, not 312 (26
+  of them VLAN interfaces, not 23).  And since the AOS-CX parser reads a
+  VLAN interface printed with no space as one, an AOS-S `Vlan<N>` keeps
+  its type onto AOS-CX: 289 of the 315 records type as `other` there,
+  not all of them.  The notes of that source onto AOS-CX, NX-OS, OS10
+  and VyOS say so now.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

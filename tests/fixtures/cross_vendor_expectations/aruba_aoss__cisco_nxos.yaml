@@ -150,15 +150,15 @@ per_field_expectation:
     disposition: lossy
     reason: >
       `ianaift:ethernetCsmacd` degrades to `ianaift:other` on every physical
-      port, and `ianaift:ieee8023adLag` on every trunk — all 7 cells, each
-      of which populates interfaces, 289 of their 312 records.  NX-OS infers the IANA ifType
-      from the name prefix (`Ethernet` -> ethernetCsmacd, `Vlan` -> l3ipvlan,
-      `port-channel` -> ieee8023adLag), and AOS-S port names are bare numerics
-      or module-lettered (`1`, `1/1`, `A1`), so the inference falls through.
-      Cosmetic in isolation — the port, its addressing and its switchport
-      state all survive — and it self-heals once the port-rename mesh gives
-      the ports NX-OS-shaped names.  The 23 records that keep their type are
-      SVIs, whose `Vlan<N>` names NX-OS does recognise.
+      port, and `ianaift:ieee8023adLag` on every trunk — all 7 cells, each of
+      which populates interfaces, 289 of their 315 records.  NX-OS infers the
+      IANA ifType from the name prefix (`Ethernet` -> ethernetCsmacd, `Vlan`
+      -> l3ipvlan, `port-channel` -> ieee8023adLag), and AOS-S port names are
+      bare numerics or module-lettered (`1`, `1/1`, `A1`), so the inference
+      falls through. Cosmetic in isolation — the port, its addressing and its
+      switchport state all survive — and it self-heals once the port-rename
+      mesh gives the ports NX-OS-shaped names.  The 26 records that keep their
+      type are SVIs, whose `Vlan<N>` names NX-OS does recognise.
     references: [aoss-nxos-surface]
 
   "interfaces[].mtu":
