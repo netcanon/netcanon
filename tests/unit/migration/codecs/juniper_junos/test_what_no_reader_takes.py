@@ -118,10 +118,15 @@ READ = frozenset({
     ("snmp", "v3", "vacm", "security-to-group"),
     ("switch-options", "vtep-source-interface"),
     ("switch-options", "vxlan-port"),
+    ("protocols", "vrrp", "version-3"),
 })
 
 #: The levels a reader takes some of: each path above READ's paths.
 IN_PART = frozenset(path[:n] for path in READ for n in range(1, len(path)))
+#: The levels of IN_PART whose line with nothing under it is still a row:
+#: ``protocols``, read for ``vrrp version-3`` alone, of which ``display
+#: max-depth`` prints a block it does not show as ``protocols { ... }``.
+SAID_WHEN_BARE = frozenset({("protocols",), ("protocols", "vrrp")})
 
 #: The top-level statements of the table in Juniper's "CLI Configuration
 #: Mode Overview", and ``apply-groups``.
@@ -475,12 +480,18 @@ A_LINE_EACH_READER_TAKES: dict[tuple[str, ...], tuple[str, str]] = {
         "set switch-options vtep-source-interface lo0.0", "vxlan_vnis",
     ),
     ("switch-options", "vxlan-port"): ("set switch-options vxlan-port 4790", "vxlan_vnis"),
+    ("protocols", "vrrp", "version-3"): ("set protocols vrrp version-3", "interfaces"),
 }
 #: What a statement of a level needs beside it to be read onto: a VNI
 #: for the VXLAN switch options, a VLAN with its routed unit's address
 #: for what a VLAN states, an instance with a route for what an
-#: instance states.  Said with BASE for that level.
+#: instance states, a VRRP group for the version of every group.  Said
+#: with BASE for that level.
 _BESIDE: dict[str, tuple[str, ...]] = {
+    "protocols": (
+        "set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.2/24 "
+        "vrrp-group 1 virtual-address 192.0.2.1",
+    ),
     "switch-options": (
         "set vlans fakeVxlan vlan-id 100",
         "set vlans fakeVxlan vxlan vni 10100",
@@ -540,7 +551,8 @@ def _the_detectors(words: list[str]) -> str:
 
 def _path(words: list[str]) -> tuple[str, ...] | None:
     """What a row names of a statement of *words*: None where a path of
-    READ is a beginning of it (or it ends in a level read in part); an
+    READ is a beginning of it (or it ends in a level read in part that
+    is not one of SAID_WHEN_BARE); an
     empty path where its first word is no top-level word; or the path
     down to the first word that is not a level read in part, with the
     next word for a top-level word no reader reads -- a word that is no
@@ -554,7 +566,7 @@ def _path(words: list[str]) -> tuple[str, ...] | None:
         if tuple(words[:depth]) not in IN_PART:
             break
     else:
-        return None
+        return tuple(words) if tuple(words) in SAID_WHEN_BARE else None
     if depth == 1:
         depth = 2 if len(words) > 1 else 1
     while depth > 1 and not _KEYWORD.match(words[depth - 1]):
@@ -761,6 +773,23 @@ def test_a_line_is_numbered_as_the_text_numbers_it() -> None:
     tree = get_codec("juniper_junos").parse(text)
     assert tree.hostname == "fakeEdge"
     assert tree.dropped_tier3_sections == [ONE_UNKNOWN.format(first=6)]
+
+
+@pytest.mark.parametrize(
+    ("text", "rows"),
+    [
+        ("set protocols\n", ["set protocols"]),
+        ("set protocols vrrp\n", ["set protocols vrrp"]),
+        ("set protocols vrrp version-3\n", []),
+    ],
+)
+def test_a_bare_protocols_line_keeps_its_row(text: str, rows: list[str]) -> None:
+    """``protocols`` is read for one statement, ``vrrp version-3``: a
+    bare ``set protocols`` or ``set protocols vrrp`` -- a block
+    ``display max-depth`` does not show -- is still the row it was
+    before that statement was read, and the statement is no row."""
+    assert jp.read_intent(text)[0].dropped_tier3_sections == rows
+    _check_every_unread_statement_is_said(text)
 
 
 def test_a_word_that_is_no_keyword_is_not_shown() -> None:
@@ -1008,6 +1037,7 @@ def test_each_path_that_is_read_has_a_line() -> None:
 def test_the_parsers_tables_are_the_ones_typed_here() -> None:
     assert jp._READ == READ
     assert jp._READ_IN_PART == IN_PART
+    assert jp._SAID_WHEN_BARE == SAID_WHEN_BARE
     assert jp._TOP_LEVELS == TOPS
 
 

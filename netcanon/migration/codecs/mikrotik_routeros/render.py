@@ -92,6 +92,7 @@ from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
     TRAP_ONLY_ROUTEROS,
     V3_NO_ACCESS,
+    VRRP_VERSION_NOT_STATED,
     another_trap_community_said,
     anycast_said,
     inform_host_not_written,
@@ -1799,6 +1800,12 @@ def _render_vrrp(
     """
     vrrp_lines: list[str] = []
     v4_rows: list[tuple[str, int, str]] = []
+    # An output of RouterOS 7 from RouterOS 7: its header (the
+    # same-vendor echo) tells the parser that a group with no
+    # ``version=`` runs RouterOS 7's own.
+    seven = _ros_major(same_vendor_version(
+        tree, vendor_id="mikrotik_routeros", default="",
+    )) == 7
     v6_rows: list[tuple[str, int, str]] = []
 
     for iface in tree.interfaces:
@@ -1813,7 +1820,7 @@ def _render_vrrp(
                     f"support"
                 ))
                 continue
-            held = _a_version_routeros_cannot_key(group, iface.name)
+            held = _a_version_routeros_cannot_key(group, iface.name, seven=seven)
             if held:
                 # Not written at all: as version 3 it would carry no
                 # key, which leaves the output less protected than its
@@ -1839,11 +1846,14 @@ def _render_vrrp(
             if group.advertisement_interval not in (0, 1):
                 parts.append(f"interval={group.advertisement_interval}s")
             auth_kv = _routeros_auth_kv(group)
-            # The version the source states, else 2 where a key is
+            # The version the source runs, else 2 where a key is
             # written (:func:`_routeros_auth_kv`), else none: the
-            # router's own default.
+            # router's own default.  Left out where it is RouterOS 7's
+            # own in an output of RouterOS 7, as the device prints it.
             version = group.vrrp_version or (2 if auth_kv else None)
-            if version is not None:
+            if version is not None and not (
+                seven and version == VRRP_VERSION_NOT_STATED["mikrotik_routeros"]
+            ):
                 parts.append(f"version={version}")
             # IPv6 VRRPv3 uses ``v3-protocol=ipv6``; emit it when the
             # group carries v6 VIPs so RouterOS picks the right family.
@@ -1908,7 +1918,9 @@ def _routeros_auth_kv(group: CanonicalVRRPGroup) -> list[str]:
     ]
 
 
-def _a_version_routeros_cannot_key(group: CanonicalVRRPGroup, interface: str) -> str:
+def _a_version_routeros_cannot_key(
+    group: CanonicalVRRPGroup, interface: str, *, seven: bool = False,
+) -> str:
     """Why *group*, a group of *interface*, is not written, or ``""``
     where it is.
 
@@ -1922,8 +1934,12 @@ def _a_version_routeros_cannot_key(group: CanonicalVRRPGroup, interface: str) ->
     virtual address states what no router runs: version 2 has no IPv6
     (MikroTik: "VRRPv3 is required for IPv6").  Each is held rather
     than written as one of the two.
+
+    Not in an output of RouterOS 7 from RouterOS 7 (*seven*): there a
+    group of version 3 with a key is what its device runs, and it is
+    written as the device prints it, the key and no ``version=``.
     """
-    if group.vrrp_version == 3 and group.authentication:
+    if group.vrrp_version == 3 and group.authentication and not seven:
         return (
             f"VRRP group {group.group_id} of {interface!r} is not written: "
             "its source states VRRP version 3 and a key, and version 3 "

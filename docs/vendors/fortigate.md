@@ -524,7 +524,8 @@ end
 Read in both tables: the virtual address (`set vrip`, `set vrip6`),
 `set priority`, `set preempt enable|disable`, `set adv-interval` and
 `set status`; in `config vrrp`, `set authentication "<token>"` (→
-`plain:<token>`) as well.  `set vrip6_link_local` is the virtual
+`plain:<token>`) and `set version 2|3`, the group's VRRP version, as
+well.  `set vrip6_link_local` is the virtual
 link-local address of every IPv6 group of the interface (Fortinet,
 ["Adding IPv4 and IPv6 virtual routers to an
 interface"](https://docs.fortinet.com/document/fortigate/7.2.0/administration-guide/901837/adding-ipv4-and-ipv6-virtual-routers-to-an-interface)).
@@ -542,6 +543,13 @@ translated as the next one up, with a row.  ⚠️ Up to 0.8.2 the
 number was read as seconds whatever the release, an entry of
 `status disable` was read as a group in force, and `config vrrp6`
 was not read.
+An entry that states no version holds none: what FortiOS then runs
+is not established for the releases read now.  A version that is
+neither 2 nor 3 is said in a row.  The version is written in `config
+vrrp`; `config vrrp6` is written with none, and where a group holds
+one a `# review:` line says that the group's other routers must run
+the version FortiOS runs, which holds the job `partial`.  ⚠️ Up to
+0.8.2 `set version` was not read, and nothing said so.
 A `set vrdst` or `set vrdst6` is not read, and a row of the job names the groups
 that have one: it lists the destinations whose route the group
 watches ([Fortinet: "Using a Second Destination IP

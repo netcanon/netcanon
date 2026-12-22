@@ -474,6 +474,16 @@ for the reference pattern).
    `tests/unit/migration/test_an_ipv6_mtu_of_its_own.py`, which
    compares the sets for equality with what the matrices call
    supported.
+   **And say what a VRRP group runs when its config states no
+   version.**  Add the codec's row to `VRRP_VERSION_NOT_STATED`
+   (`_helpers.py`): the version a vendor page that could be read
+   states, with its sentence in the comment above the table, or
+   `None` -- never another platform's default -- and have the
+   parser put it for a group whose text states none.  A codec whose
+   parser makes no VRRP group is named, with its reason, in
+   `NOT_IN_THE_TABLE` in
+   `tests/unit/migration/test_vrrp_version_not_stated.py`, which
+   fails for a public codec that is in neither.
 3. **Write `render()`** against the same synthetic fixtures, driving
    toward round-trip stability (`parse(render(parse(raw))) == parse(raw)`
    at the canonical level).  **A trunk's list is one of three
@@ -1037,6 +1047,18 @@ the policy locally:
   `tests/unit/migration/test_a_bond_needs_of_its_peer.py`
   holds the attribute to the output, and a new public codec needs a
   reader of its grammar there.
+
+* **`netcanon/migration/codecs/_helpers.py::VRRP_VERSION_NOT_STATED`**
+  — the VRRP version a group runs where its config states none, by
+  codec: 2 on `cisco_iosxe_cli` (a group of the classic form, in a
+  config with no `fhrp version vrrp v3`) and on `cisco_nxos` (not
+  applied: that parser makes no VRRP group), 3 on
+  `mikrotik_routeros` (a group of an export of RouterOS 7), `None`
+  -- not established -- on every other codec.  The vendors'
+  sentences are in the comment above it.  A renderer leaves a
+  version out only where its own parser reads the same value back
+  (RouterOS 7 to RouterOS 7, version 3).  Held by
+  `tests/unit/migration/test_vrrp_version_not_stated.py`.
 
 * **`netcanon/migration/_route_distances.py`** — what a static route
   that states no distance has for one.  Public API:

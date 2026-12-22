@@ -399,13 +399,24 @@ has `v3-protocol=ipv6` is version 3, since `v3-protocol` is valid in
 version 3 alone.  A key is written with `version=2`: MikroTik gives
 authentication for version 2 of VRRP alone, and an instance is version
 3 where nothing is said
-([VRRP](https://help.mikrotik.com/docs/spaces/ROS/pages/81362945/VRRP)).
-A group whose source states version 3 and a key is not written, under
-a `# review:` line that holds the job `partial`: version 3 carries no
+([VRRP](https://manual.mikrotik.com/docs/high-availability-solutions/vrrp/)).
+So a group of an export whose header states RouterOS 7 and that
+states no `version=` holds version 3 (`version`, default `3`, in
+MikroTik's [CLI reference for `/interface
+vrrp`](https://manual.mikrotik.com/docs/cli-reference/interface/vrrp/)),
+and is written back to RouterOS 7 with no `version=`; a group of an
+export of RouterOS 6, or of one that states no release, holds none:
+no page of RouterOS 6 could be read.
+A group of version 3 with a key is not written from another
+platform, under a `# review:` line that holds the job `partial`: version 3 carries no
 authentication (RFC 5798), so the key had no effect on the wire, and
 written with it the group would run version 2, which the other routers
 of it do not run.  The line says to write the group by hand without
-the key if that is meant.  A group whose source states
+the key if that is meant.  From RouterOS 7 to RouterOS 7 such a
+group, keyed and of version 3 by default, is written with the words
+of its source, in the renderer's fixed order: the key, and no
+`version=`.  That is the group the device runs.
+A group whose source states
 version 2 and has an IPv6 address is not written either.
 A key for a digest (`md5`) is written `authentication=ah`, MikroTik's
 HMAC-MD5 and the only digest it has; whether another vendor's router

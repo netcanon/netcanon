@@ -1090,6 +1090,24 @@ def _vrrp_groups_of_two_versions() -> CanonicalIntent:
     )
 
 
+def _an_ipv6_vrrp_group_of_a_version() -> CanonicalIntent:
+    """A VRRP group of IPv6 alone whose source states version 3.
+    FortiOS writes ``set version`` in ``config vrrp`` alone, and says so
+    in the group of ``config vrrp6``.  No committed input holds a group
+    of IPv6 alone with a version."""
+    return CanonicalIntent(
+        hostname="s33",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/33",
+            ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:33::2", prefix_length=64)],
+            vrrp_groups=[CanonicalVRRPGroup(
+                group_id=33, mode="vrrp", virtual_ipv6s=["2001:db8:33::1"],
+                vrrp_version=3,
+            )],
+        )],
+    )
+
+
 def _ipv6_vrrp_groups_a_target_writes_part_of() -> CanonicalIntent:
     """An IPv6 VRRP group with two virtual addresses, and one with a
     link-local address alone.  FortiOS has one ``vrip6`` for a group and
@@ -1302,6 +1320,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "VRRP groups AOS-S cannot write whole": _vrrp_groups_aos_s_cannot_write_whole,
     "a VRRP key longer than Junos takes": _a_vrrp_key_longer_than_junos_takes,
     "VRRP groups of two versions": _vrrp_groups_of_two_versions,
+    "an IPv6 VRRP group of a version": _an_ipv6_vrrp_group_of_a_version,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
     "anycast gateways a switch cannot place": _anycast_gateways_a_switch_cannot_place,

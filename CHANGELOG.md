@@ -290,8 +290,9 @@ timestamp if your timezone matters for an audit.
   host sent SNMP informs is a host sent informs, not traps").
 
 - **The canonical model holds a VRRP group's version.**
-  `CanonicalVRRPGroup` gains `vrrp_version` (`2` or `3`, or none where
-  the source states no version, the default), and the capability
+  `CanonicalVRRPGroup` gains `vrrp_version` (`2` or `3`, or none, the
+  default, where neither the source nor a default of its platform that
+  a vendor page states says which), and the capability
   matrices gain the path `/interfaces/interface/vrrp-groups/group/vrrp-version`.
   An addition to the model for code that builds or reads the tree: a
   tree made without the field reads as it did, a tree stored before it
@@ -1265,8 +1266,13 @@ timestamp if your timezone matters for an audit.
     is stated is not established.
   * RouterOS reads `version=` and, where none is stated,
     `v3-protocol=ipv6` as version 3, and writes `version=` where a
-    group's source states one; a key is written with `version=2`, as
-    before.
+    group holds one; a key is written with `version=2`, as before.  A
+    group of an export of RouterOS 7 that states no `version=` is
+    version 3, RouterOS 7's default (MikroTik's CLI reference for
+    `/interface vrrp`), and is written back to RouterOS 7 with no
+    `version=`, as in its source; a group of RouterOS 6, or of an
+    export that states no release, holds none (no page of RouterOS 6
+    could be read).
   * The IOS-XE CLI reads a group of a `vrrp <id> address-family` block
     as version 3.  A `vrrpv2` line in the block (a group of version 3
     that answers routers of version 2 as well) is said in a row, and
@@ -1275,32 +1281,74 @@ timestamp if your timezone matters for an audit.
     block under `fhrp version vrrp v3` where a group states version 3,
     as where one has an IPv6 address, and the comment line above them
     names each group whose source states version 2.
-  * A group whose source states version 3 and a key is not written onto
-    RouterOS or the IOS-XE CLI: version 3 carries no authentication
+  * A group of the IOS-XE classic form (`vrrp <id> ip`) is version 2
+    in a config with no `fhrp version vrrp v3` line, the version
+    Cisco's configuration guide gives IOS-XE by default, and is
+    written so: `vrrp version 2` on OS10, `version=2` on RouterOS,
+    `set version 2` on FortiOS.  A classic group in a config with that
+    line, or with an IPv6 virtual address, holds none.
+  * Junos reads `set protocols vrrp version-3` as version 3 on every
+    VRRP group of the config; a config without it holds none, since
+    Juniper's pages do not say what a group runs then.  Junos writes
+    no version yet (`lossy`).
+  * FortiOS reads and writes `set version` (the next entry).
+  * A group of version 3 with a key -- stated, or RouterOS 7's default
+    -- is not written onto RouterOS or the IOS-XE CLI: version 3
+    carries no authentication
     (RFC 5798), so the key had no effect on the wire, and written with
     it the group would be version 2, which the other routers of it do
     not run.  A comment line says so, and to write the group by hand
     without the key if that is meant; the job is `partial`.  A RouterOS group whose source states
     version 2 and an IPv6 address is held the same way.  No committed
-    input reaches either.
-  * Every other target declares the path: EOS, AOS-S, FortiOS, Junos,
+    input reaches either.  From RouterOS 7 to RouterOS 7 such a group
+    is written with the words of its source, in the renderer's fixed
+    order: the key, and no `version=`.  That is the group the device
+    runs.
+  * Every other target declares the path: EOS, AOS-S, Junos,
     NX-OS (which writes the group as HSRP), OPNsense (as CARP) and the
     IOS-XE NETCONF codec write the group with no version (`lossy`, and
     the job says so); AOS-CX, IOS XR and VyOS write no VRRP group
     (`unsupported`).
-  A group of the IOS-XE classic form still holds no version, though it
-  is version 2 on a device with no `fhrp version vrrp v3`.
   **Behaviour change:** an IOS-XE CLI output whose source states
   version 3 for a group is written in version-3 blocks rather than the
   classic form; a RouterOS output writes `version=` where the source
   states it; a group that states version 3 and a key is no longer
   written onto either; and an OS10 config with a `vrrp version` line
   lists the path onto a target that does not write the version, where
-  it listed a line not read.  The output of a tree whose groups hold no
-  version is as it was.  Guarded by `test_a_vrrp_version_is_held.py`,
-  which reads each output back with the target's parser and as text,
-  over the OS10 inputs onto every public codec, and is handed each
-  defect it is for.
+  it listed a line not read.  A group of the IOS-XE classic form is now
+  version 2, and a group of RouterOS 7 that states none version 3:
+  each is written with its version on OS10, RouterOS and FortiOS (a
+  RouterOS 7 group onto the IOS-XE CLI as a block of version 3), and
+  lists the path onto a target that does not write the version.  The
+  output of a tree whose groups hold no version is as it was.  Guarded
+  by `test_a_vrrp_version_is_held.py`, which reads each output back
+  with the target's parser and as text, over the OS10 inputs onto
+  every public codec, and is handed each defect it is for; and by
+  `test_vrrp_version_not_stated.py`, which holds each row of
+  `VRRP_VERSION_NOT_STATED` (`codecs/_helpers.py`) to a value typed
+  by hand and each parser to its row, and fails for a public codec
+  that is neither in the table nor named with its reason.  The
+  cross-vendor check counts a version a target's parser supplies
+  where the source stated none as no loss
+  (`_vrrp_version_supplied` in `tools/run_phase4_reconciliation.py`):
+  nothing the source stated is lost.
+
+- **FortiOS reads a VRRP group's `set version`.**  Up to 0.8.2 the
+  `set version 2|3` of a `config vrrp` entry was not read, and nothing
+  said so: a group of version 3 was written onto every target, FortiOS
+  itself included, with no version, so in whatever version the device
+  given it runs by default, and routers of version 2 and version 3 do
+  not peer.  Now it is read, and written in `config vrrp` where a group
+  holds a version, and the FortiOS matrix declares
+  `/interfaces/interface/vrrp-groups/group/vrrp-version` supported
+  (it was `lossy`).  An entry that states no version holds none: what
+  FortiOS then runs is not established for the releases read now.  A
+  version that is neither 2 nor 3 is said in a row and not translated.
+  `config vrrp6` is written with no version, and where the group holds
+  one a `# review:` line says that its other routers must run the
+  version FortiOS runs, which holds the job `partial`.  No committed
+  FortiOS input has a VRRP group; the OS10 inputs whose groups are
+  version 3 are now written `set version 3` on FortiOS.
 
 - **A first-hop group written as another protocol is said, on NX-OS and
   OS10.**  The NX-OS render writes every first-hop redundancy group as

@@ -84,6 +84,7 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import (
+    VRRP_VERSION_NOT_STATED,
     Communities,
     ModesNotHeld,
     Tags,
@@ -2100,7 +2101,15 @@ def _parse_interfaces(  # noqa: C901
     # the former hand-rolled rule verbatim (a column-0 `!` or any
     # non-indented line closes the stanza).  Behaviour-identical to the
     # previous loop.
+    # The version of a classic group, whose lines state none
+    # (:func:`_vrrp_version_of`).
+    classic_version = (
+        None if _FHRP_VRRP_V3_RE.search(raw)
+        else VRRP_VERSION_NOT_STATED["cisco_iosxe_cli"]
+    )
+
     def _build(scratch: dict[str, Any]) -> CanonicalInterface:
+        scratch["classic_vrrp_version"] = classic_version
         if vrrp_blocks is not None:
             vrrp_blocks.add(scratch)
         _primaries_first(scratch)
@@ -2403,6 +2412,24 @@ def _vrrp_v3_held(raw: str, interfaces: list[CanonicalInterface]) -> list[str]:
     ):
         return []
     return ["fhrp version vrrp v3"]
+
+
+def _vrrp_version_of(group: dict[str, Any], classic: int | None) -> int | None:
+    """The VRRP version of the scratch *group*.
+
+    A group of the ``address-family`` form is version 3, the form of
+    version 3 alone -- but ``None`` where it states ``vrrpv2``, which a
+    row says.  A group of the classic form (``vrrp <id> ip``) states no
+    version, and is given *classic*: the platform's own
+    (``VRRP_VERSION_NOT_STATED``) where the config has no ``fhrp version
+    vrrp v3``, ``None`` where it has.  A classic group with an IPv6
+    virtual address states what version 2 has not, and has none.
+    """
+    if group.get("vrrpv2") or group.get("mode", "vrrp") != "vrrp":
+        return None
+    if "families" in group:
+        return group.get("vrrp_version")
+    return None if group.get("virtual_ipv6s") else classic
 
 
 def _vrrp_group(current: dict[str, Any], gid: int) -> dict[str, Any]:
@@ -2866,7 +2893,7 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
             authentication=g.get("authentication", ""),
             track_interfaces=list(g.get("track_interfaces", [])),
             description=g.get("description", ""),
-            vrrp_version=None if g.get("vrrpv2") else g.get("vrrp_version"),
+            vrrp_version=_vrrp_version_of(g, raw.get("classic_vrrp_version")),
         ))
     # HSRP groups after them, from the ``standby`` lines.
     if "hsrp" in raw:

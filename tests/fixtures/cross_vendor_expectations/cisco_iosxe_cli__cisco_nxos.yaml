@@ -325,8 +325,11 @@ per_field_expectation:
       still speaking VRRP, and both will claim the virtual IP.  Convert the
       pair together, or re-declare `vrrp <id>` on the target.  The same matrix
       also declares the group's advertisement interval, IPv6 virtual
-      addresses and description lossy; no fixture here populates those, so
-      only the protocol swap is measured.
+      addresses and description lossy, and its VRRP version: the group,
+      of the classic form, is version 2 from the IOS-XE CLI parser
+      (IOS-XE's default) and comes back with none, HSRP having no VRRP
+      version.  No fixture here populates the other three, so the
+      protocol swap and the version are what is measured.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].dot1q_inner_vlan":

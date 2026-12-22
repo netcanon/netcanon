@@ -178,8 +178,10 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "RouterOS writes IETF VRRP only: a group of another protocol (HSRP, "
         "CARP) is not written, a `# review:` line in `/interface vrrp` says "
         "so, and the redundancy has to be made again on the target.  Nor "
-        "is a VRRP group whose source states version 3 and a key "
-        "(RouterOS authenticates in version 2 alone), or version 2 and an "
+        "is a VRRP group whose source runs version 3 and has a key "
+        "(RouterOS authenticates in version 2 alone; an output of "
+        "RouterOS 7 from RouterOS 7 has it as its source does), or "
+        "version 2 and an "
         "IPv6 virtual address (version 2 has none): a `# review:` line "
         "says which.",
         ("/interfaces/interface/vrrp-groups/group",),

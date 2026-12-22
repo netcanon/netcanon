@@ -370,6 +370,13 @@ names the group; the group is translated without it.  ⚠️ Up to 0.8.2
 such a statement was dropped with nothing said.  Multiple groups can
 attach to the same address.
 
+`set protocols vrrp version-3` turns version 3 on for every VRRP
+group of the device, and is read so: each group of such a config
+holds version 3 (`vrrp_version`).  A group of a config without it
+holds none: Juniper's pages say how version 3 is turned on, and not
+what a group runs without it.  No version is written yet: the path
+is declared `lossy`, and the job says so where a group holds one.
+
 ### Anycast-gateway (virtual-gateway-address)
 
 DC-fabric anycast on the IRB unit — both halves of the surface

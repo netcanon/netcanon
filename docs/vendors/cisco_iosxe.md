@@ -511,6 +511,12 @@ block has a `vrrpv2` line (the group answers routers of version 2 as
 well): that line is said in a row, and the group holds no version.
 The `fhrp version vrrp v3` line is said in a row as a line not read
 where no group of the config holds version 3.
+A group of the classic form holds version 2 in a config with no
+`fhrp version vrrp v3` line: the classic form is version 2's, and
+version 2 is what IOS-XE runs by default ([Cisco: "VRRPv3 Protocol
+Support", Prerequisites](https://www.cisco.com/c/en/us/td/docs/routers/ncs4200/configuration/guide/IP/16-12-1/b-fhp-16-12-1-ncs4200/b-fhp-16-11-1-ncs4200_chapter_01.html)).
+A classic group in a config with that line, or with an IPv6 virtual
+address, which version 2 does not have, holds none.
 
 The renderer writes this form where a VRRP group has an IPv6 virtual
 address or a group's source states version 3, and the classic form in
@@ -522,8 +528,8 @@ so every VRRP group of such an output is a block under `fhrp version
 vrrp v3`; where an IPv4 group's source states no version 3 and is
 another platform, a `! review:` line says that the other routers of
 each IPv4 group have to run version 3 too, and names each group whose
-source states version 2.  A group whose source states version 3 and a
-key is not written, under a `! review:` line that holds the job
+source states version 2.  A group of version 3 with a key (stated,
+or RouterOS 7's default) is not written, under a `! review:` line that holds the job
 `partial`: version 3 carries no authentication (RFC 5798), so the key
 had no effect on the wire, and the classic form, which takes a key, is
 version 2.  The line says to write the group by hand without the key

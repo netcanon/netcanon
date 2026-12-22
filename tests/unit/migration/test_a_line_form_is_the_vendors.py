@@ -652,6 +652,13 @@ DOCUMENTED: dict[str, dict[str, str]] = {
         """,
     },
     "fortigate_cli": {
+        # ``config vrrp > edit > set version <v>``: a search of
+        # docs.fortinet.com (December 2026) returned this page for FortiOS
+        # 6.4.4 to 8.0.0, quoting ``set version [2|3]`` under ``config
+        # vrrp`` and no version under ``config vrrp6``.  Opened, the page
+        # did not render its table, so what the table says of a default
+        # was not read, and FortiOS's row of ``VRRP_VERSION_NOT_STATED``
+        # stays None: a search's summary is not the page's text.
         "FortiOS CLI reference, config system interface": """
             config system interface > edit > config ipv6 > config ip6-extra-addr
             config system interface > edit > config ipv6 > config ip6-extra-addr > edit <p>
@@ -672,6 +679,7 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             config system interface > edit > config vrrp > edit > set preempt disable
             config system interface > edit > config vrrp > edit > set priority <v>
             config system interface > edit > config vrrp > edit > set status enable
+            config system interface > edit > config vrrp > edit > set version <v>
             config system interface > edit > config vrrp > edit > set vrip <v>
             config system interface > edit > set lacp-mode static
             config system interface > edit > set secondary-IP enable

@@ -64,6 +64,7 @@ from .._dhcp_pools import as_int, as_text
 from .._helpers import (
     CLIENTS_NOT_STATED,
     RESTRICTED,
+    VRRP_VERSION_NOT_STATED,
     Communities,
     Uniques,
     a_few_named,
@@ -286,7 +287,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # insertion order so groups land on parents in the same order they
     # appeared in the source ``/interface vrrp`` section, keeping
     # render output deterministic.
-    _materialise_vrrp_groups(vrrp_scratch, iface_by_name)
+    _materialise_vrrp_groups(
+        vrrp_scratch, iface_by_name,
+        not_stated=(
+            VRRP_VERSION_NOT_STATED["mikrotik_routeros"]
+            if intent.source_version.startswith("7.") else None
+        ),
+    )
     intent.dropped_tier3_sections.extend(left_out_rows(
         [*_vrrp_held_disabled(vrrp_scratch), *addresses_held_disabled],
         rest="disabled-address",
@@ -1465,7 +1472,8 @@ def _parse_interface_vrrp(
     * ``version=2|3`` — canonical ``vrrp_version``.  ``v3-protocol=ipv6``
       states version 3 as well: MikroTik's ``v3-protocol`` is "Valid
       only if the `version` is 3" (RouterOS manual, "interface vrrp").
-      Neither: ``None``, and a target writes no version.
+      Neither: RouterOS 7's own, 3, in an export of RouterOS 7, else
+      ``None`` (``VRRP_VERSION_NOT_STATED``).
     * ``authentication=ah|simple|none`` + ``password=X`` — combined
       into the canonical ``authentication`` field in
       ``<scheme>:<value>`` form (``ah:X``, ``plain:X``).  ``none`` /
@@ -1685,9 +1693,15 @@ def _vrrp_script_rows(vrrp_scratch: dict[str, dict[str, Any]]) -> list[str]:
 def _materialise_vrrp_groups(
     vrrp_scratch: dict[str, dict[str, Any]],
     iface_by_name: dict[str, CanonicalInterface],
+    *,
+    not_stated: int | None = None,
 ) -> None:
     """Build :class:`CanonicalVRRPGroup` records from the scratch dict
     and attach them to their parent interfaces.
+
+    A group that states no version is given *not_stated*: RouterOS 7's
+    own (``VRRP_VERSION_NOT_STATED``) in an export whose header states
+    RouterOS 7, and none in another, whose default no page read says.
 
     Parents are looked up by name; an unknown parent (the ``interface=``
     value didn't match anything we've parsed yet) results in a synthetic
@@ -1717,7 +1731,10 @@ def _materialise_vrrp_groups(
             preempt=scratch["preempt"],
             advertisement_interval=scratch["advertisement_interval"],
             authentication=scratch["authentication"],
-            vrrp_version=scratch["vrrp_version"],
+            vrrp_version=(
+                scratch["vrrp_version"] if scratch["vrrp_version"] is not None
+                else not_stated
+            ),
             # (#22) Carry the VIP prefix stashed by the /ip[v6] address
             # post-pass onto the group so render preserves the on-wire netmask
             # instead of falling back to the parent interface's prefix.

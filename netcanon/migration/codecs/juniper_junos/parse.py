@@ -174,6 +174,7 @@ from ...limits import LimitExceeded, charge, tick, ticked
 from .._helpers import (
     RESTRICTED,
     TRAP_PORT,
+    VRRP_VERSION_NOT_STATED,
     Communities,
     GrowingIndex,
     Tags,
@@ -1182,9 +1183,18 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         vrrp_scratch = state.get("vrrp_groups", {})
         six_scratch = state.get(_VRRP6, {}).get("vrrp_groups", {})
         for gid in sorted(vrrp_scratch.keys() | six_scratch.keys()):
-            iface.vrrp_groups.append(_vrrp_group_of_both(
+            vrrp_group = _vrrp_group_of_both(
                 name, gid, vrrp_scratch.get(gid), six_scratch.get(gid), found,
-            ))
+            )
+            if vrrp_group.mode == "vrrp":
+                # Version 3 where the config states ``protocols vrrp
+                # version-3``; else Junos's own, which is not
+                # established (``VRRP_VERSION_NOT_STATED``).
+                vrrp_group.vrrp_version = (
+                    3 if found is not None and found.vrrp_version_3
+                    else VRRP_VERSION_NOT_STATED["juniper_junos"]
+                )
+            iface.vrrp_groups.append(vrrp_group)
         intent.interfaces.append(iface)
 
     # GAP 6: resolve pending ``routing-instances <name> interface
@@ -2879,6 +2889,8 @@ class _Found:
         # statement not read, with the groups that state it, in the
         # order read (:func:`_vrrp6_rows`).
         self.vrrp6_unread: dict[str, dict[str, None]] = {}
+        # Whether the config states ``protocols vrrp version-3``.
+        self.vrrp_version_3 = False
         # The SNMP communities, with what each statement of each says
         # (:func:`_apply_snmp`); read after the last line.
         self.communities = Communities(default=False)
@@ -3008,6 +3020,7 @@ _READ: frozenset[tuple[str, ...]] = frozenset({
     ("snmp", "community"), ("snmp", "location"), ("snmp", "contact"), ("snmp", "trap-group"),
     ("snmp", "v3", "usm", "local-engine"), ("snmp", "v3", "vacm", "security-to-group"),
     ("switch-options", "vtep-source-interface"), ("switch-options", "vxlan-port"),
+    ("protocols", "vrrp", "version-3"),
 })
 
 #: The paths of the levels a reader takes some of the statements of:
@@ -3026,6 +3039,20 @@ _READ_IN_PART: frozenset[tuple[str, ...]] = frozenset({
     ("routing-options",), ("routing-options", "static"),
     ("snmp",), ("snmp", "v3"), ("snmp", "v3", "usm"), ("snmp", "v3", "vacm"),
     ("switch-options",),
+    ("protocols",), ("protocols", "vrrp"),
+})
+
+#: The levels read in part whose line with nothing under it is still a
+#: row: ``protocols`` and ``protocols vrrp``, read for one statement
+#: (``vrrp version-3``) and no other.  ``display max-depth`` prints
+#: ``protocols { ... }`` for a block it does not show, which is a bare
+#: ``set protocols`` in set form, and the statements of that block are
+#: not in the text: no reader takes them.  Before ``version-3`` was
+#: read, such a line was a row, and it still is.  (A bare line of
+#: another level read in part says nothing, an elided block of
+#: ``display max-depth`` included; that is not mended here.)
+_SAID_WHEN_BARE: frozenset[tuple[str, ...]] = frozenset({
+    ("protocols",), ("protocols", "vrrp"),
 })
 
 #: A word a row may show: a word of Junos's own, lower case with
@@ -3041,7 +3068,9 @@ def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:
 
     The path is walked down the levels a reader takes in part
     (:data:`_READ_IN_PART`) to the first word that is not one of them:
-    a statement under :data:`_READ` is read.  Otherwise the row is the
+    a statement under :data:`_READ` is read, and a line that ends at
+    such a level says nothing (but at a level of
+    :data:`_SAID_WHEN_BARE`).  Otherwise the row is the
     path to that word (``system services ssh``), and a top-level
     statement no reader takes at all is named by its next word as well
     (``protocols bgp``, ``chassis aggregated-devices``), a keyword in
@@ -3079,8 +3108,9 @@ def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:
             break
         depth += 1
     else:
-        # A level read in part, with nothing under it (``set system``).
-        return None
+        # A level read in part, with nothing under it (``set system``):
+        # nothing to say, but for :data:`_SAID_WHEN_BARE`.
+        return tuple(tokens) if tuple(tokens) in _SAID_WHEN_BARE else None
     if depth > 1:
         shown = depth if _A_KEYWORD_RE.fullmatch(tokens[depth - 1]) else depth - 1
         return tuple(tokens[:shown])
@@ -3194,9 +3224,18 @@ def _dispatch_set(
         # appended by ``set vlans <NAME> vxlan vni <N>`` either before
         # or after these lines).
         _apply_switch_options(tokens[1:], intent)
-    # All other top-level paths (protocols / firewall / policy-options /
-    # security / forwarding-options / chassis / services) are not
-    # read; each has a row (:data:`_READ`, :data:`_READ_IN_PART`).
+    elif (
+        head == "protocols" and tokens[1:] == ["vrrp", "version-3"]
+        and found is not None
+    ):
+        # Every VRRP group of the device runs version 3 (Juniper: it
+        # "can be configured only at the [edit protocols vrrp]
+        # hierarchy level").
+        found.vrrp_version_3 = True
+    # All other top-level paths (firewall / policy-options / security /
+    # forwarding-options / chassis / services), and the rest of
+    # protocols, are not read; each has a row (:data:`_READ`,
+    # :data:`_READ_IN_PART`).
 
 
 def _apply_system(

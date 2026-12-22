@@ -804,22 +804,16 @@ def _not_written(target: str, probe: str, classify: Callable[[str], str] | None 
 
 #: (codec, path) -> what is wrong.  Each is written by the renderer and
 #: not read back by the codec's own parser, so this module cannot see it
-#: written.  The change that mends the parser empties the pin.  The four
+#: written.  The change that mends the parser empties the pin.  The five
 #: this table held before (IOS-XE CLI `ip address dhcp`, FortiOS `set
 #: mode dhcp`, a RouterOS `/user` line's `password=`, a RouterOS route
-#: whose `gateway=` is an interface name) are read back now.
-KNOWN_OPEN: dict[tuple[str, str], str] = {
-    ("cisco_iosxe_cli", f"{_G}/vrrp-version"): (
-        "a group of version 2 is written in the classic form (`vrrp <id> "
-        "ip`), which is version 2 on a device with no `fhrp version vrrp "
-        "v3`, and the parser holds no version for that form"
-    ),
-}
+#: whose `gateway=` is an interface name, and the version of an IOS-XE
+#: CLI group of the classic form, which is IOS-XE's own 2) are read
+#: back now.
+KNOWN_OPEN: dict[tuple[str, str], str] = {}
 
 #: The probe of each pin that shows it.
-_PIN_PROBE: dict[tuple[str, str], str] = {
-    ("cisco_iosxe_cli", f"{_G}/vrrp-version"): "vrrp_v2",
-}
+_PIN_PROBE: dict[tuple[str, str], str] = {}
 
 
 @pytest.mark.parametrize("probe", sorted(PROBES))

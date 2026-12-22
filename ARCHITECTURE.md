@@ -2642,7 +2642,7 @@ normally.  Added in commit `faf925f` (Wave 9β); the variance-class
 set was 7 at that time — TRIVIAL_EMPTY landed later in Wave 10α
 (commit `35c7bf0`).  The LAG equivalence callable just shifts where
 individual cells land between ALIGNED and CODEC_BUG; it doesn't add
-or remove a class.  Three equivalences read a record's whole diffs
+or remove a class.  Four equivalences read a record's whole diffs
 rather than one value, and one of them the cell's other records
 (`_RECORD_EQUIVALENCES`).  `interfaces[].mtu`
 is preserved where the record's only MTU drift is one number moving
@@ -2667,6 +2667,14 @@ same text as its description, and had it as its name -- or the
 start of it, an alias holding fewer characters.  Read per record,
 not declared per pair, so a description lost on any other
 interface of the cell still surfaces.
+And `interfaces[].vrrp_groups` is preserved where the record's only
+group drift is a VRRP version the target supplied where the source
+held none (`_vrrp_version_supplied`): a group that states no version
+runs its platform's own, which a parser puts only where a vendor page
+says what it is (`VRRP_VERSION_NOT_STATED`), so an OS10 group comes
+back from the IOS-XE classic form as version 2.  Nothing the source
+stated was lost.  A version the source stated that came back as
+another or as none, or any other difference in a group, is drift.
 
 Per-source-vendor investigation reports under
 `tests/fixtures/real/phase4_findings_<vendor>.md` carry per-cell

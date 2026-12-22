@@ -854,8 +854,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 continue
             if _a_key_version_3_cannot_hold(group):
                 body.append(" ! review: " + review(
-                    f"vrrp {gid} is not written: its source states VRRP "
-                    "version 3 and a key, and version 3 carries no "
+                    f"vrrp {gid} is not written: its source runs VRRP "
+                    f"version 3{_by_default(tree)} and has a key, and "
+                    "version 3 carries no "
                     "authentication (RFC 5798), so the key had no effect on "
                     "the wire; the classic form, which takes a key, is "
                     "version 2, which the other routers of the group do not "
@@ -1466,8 +1467,8 @@ def _needs_vrrp_version_3(tree: CanonicalIntent) -> bool:
 
 
 def _a_key_version_3_cannot_hold(group: Any) -> bool:
-    """Whether *group* is a VRRP group whose source states version 3
-    and a key, which is not written.
+    """Whether *group* is a VRRP group whose source runs version 3
+    and has a key, which is not written.
 
     Version 3 carries no authentication (RFC 5798), so the key had no
     effect on the wire, and the classic form, which takes a key, is
@@ -1480,6 +1481,18 @@ def _a_key_version_3_cannot_hold(group: Any) -> bool:
         group.mode in ("", "vrrp") and group.vrrp_version == 3
         and bool(group.authentication)
     )
+
+
+def _by_default(tree: CanonicalIntent) -> str:
+    """`` (RouterOS 7's default)`` for a tree of RouterOS 7, whose
+    groups run version 3 where they state none
+    (``VRRP_VERSION_NOT_STATED``); ``""`` for any other."""
+    if (
+        tree.source_vendor == "mikrotik_routeros"
+        and tree.source_version.startswith("7.")
+    ):
+        return " (RouterOS 7's default)"
+    return ""
 
 
 def _an_ipv6_group_needs_version_3(tree: CanonicalIntent) -> bool:

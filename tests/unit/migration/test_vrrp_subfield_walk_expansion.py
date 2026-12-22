@@ -87,13 +87,14 @@ _EXPECTED: dict[str, dict[str, str]] = {
         ),
         "lossy",
     ),
-    # OS10, RouterOS and IOS-XE CLI write a VRRP version; NX-OS writes
-    # a VRRP group as HSRP and OPNsense as CARP, which have none, and
-    # the others write the group with no version.
+    # OS10, RouterOS, IOS-XE CLI and FortiOS write a VRRP version (FortiOS
+    # in ``config vrrp``; its ``config vrrp6`` has none, and says so);
+    # NX-OS writes a VRRP group as HSRP and OPNsense as CARP, which have
+    # none, and the others write the group with no version.
     _BASE + "vrrp-version": dict.fromkeys(_NO_FHRP, "unsupported") | dict.fromkeys(
         (
             "arista_eos", "aruba_aoss", "cisco_iosxe", "cisco_nxos",
-            "fortigate_cli", "juniper_junos", "opnsense",
+            "juniper_junos", "opnsense",
         ),
         "lossy",
     ),

@@ -224,8 +224,11 @@ per_field_expectation:
       codec's parse/render — name / description / enabled /
       interface_type / IPv4 / IPv6 are good, and so are VRRP groups
       (openconfig-if-ip `address/vrrp/vrrp-group`; an HSRP group is not
-      written), which is why a cell whose only other drift was its VRRP
-      group is now preserved.  The lossy classification
+      written) but for their version, which OpenConfig's group does not
+      have: the one input with a VRRP group, a group of the classic
+      form, is version 2 from the IOS-XE CLI parser (IOS-XE's default)
+      and comes back with none, the codec declaring the path `lossy`.
+      The lossy classification
       reflects per-field drift listed below: switchport / VLAN / LAG /
       VRF / DHCP-client fields are unsupported (NETCONF codec wire-up
       gap), and interface_type is lossy due to OpenConfig versus

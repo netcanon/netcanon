@@ -627,6 +627,67 @@ def trunk_list_read(
     return [*stated[:at], untagged, *stated[at:]]
 
 
+#: The VRRP version a group runs where its config states none
+#: (``CanonicalVRRPGroup.vrrp_version``), by the codec whose parser
+#: reads such a group: the "not stated" of the contributor rules, for a
+#: VRRP group as :data:`TRUNK_THAT_STATES_NO_NATIVE` is for a trunk.  A
+#: parser puts the value for a group whose text states no version, and
+#: a renderer leaves a version out only where its own parser reads the
+#: same value back.  ``None`` is "not established": no vendor page that
+#: could be read says it, and the group is left with no version --
+#: never another platform's default.
+#:
+#: * IOS-XE CLI: 2, for a group of the classic form (``vrrp <id> ip``)
+#:   with no IPv6 virtual address, in a config with no ``fhrp version
+#:   vrrp v3``.  Cisco's First Hop Redundancy Protocols configuration
+#:   guide for IOS XE 16.12.1 (NCS 4200), "VRRPv3 Protocol Support",
+#:   Prerequisites: "By default, the VRRP version is set to version 2."
+#:   And its command reference, ``fhrp version vrrp v3``, Command
+#:   Default: "VRRPv3 and VRRS configuration on a device is not
+#:   enabled."  A group of the ``address-family`` form is version 3,
+#:   the form of version 3 alone, whatever this table says.
+#: * RouterOS: 3, in an export whose header states RouterOS 7.
+#:   MikroTik's RouterOS manual, CLI reference ``/interface vrrp``
+#:   (7.26), ``version``: "Which VRRP version to use. Default: `3`."
+#:   No page of RouterOS 6 could be read, so an export of another
+#:   release, or of none stated, is left with no version.
+#: * NX-OS: 2, for a group of ``feature vrrp``.  Cisco's Nexus 9000
+#:   NX-OS unicast routing configuration guide, release 10.1(x),
+#:   "Configure VRRP": "use the no feature vrrp command ... to remove
+#:   the VRRPv2 configuration".  The parser reads no group of that
+#:   feature (its groups are HSRP's), so the row is not applied yet.
+#: * FortiOS: None.  Fortinet's CLI reference row for ``set version``
+#:   could not be read, and a Technical Tip of 2017 that prints ``set
+#:   version 2`` in a default config is not the reference for the
+#:   releases read now.  A ``set version`` that is stated is read.
+#: * Junos: None.  Juniper's pages say how version 3 is turned on
+#:   (``protocols vrrp version-3``, for every group of the device),
+#:   which is read, and not what a group runs without it.
+#: * EOS, AOS-CX, AOS-S, OS10: None.  No vendor page was read for it.
+#: * IOS-XE NETCONF: None.  OpenConfig's VRRP group has no version, and
+#:   the codec reads no ``fhrp version vrrp v3``, so a group of the
+#:   classic form cannot be told from one under it.
+#: * OPNsense: None.  Its ``vrrp`` virtual IP is a mode no OPNsense page
+#:   describes (a CARP group has no VRRP version).
+#:
+#: Every public codec is here or is named with its reason in
+#: ``tests/unit/migration/test_vrrp_version_not_stated.py``, which holds
+#: each row to a value typed by hand and each parser to its row.
+VRRP_VERSION_NOT_STATED: dict[str, int | None] = {
+    "arista_eos": None,
+    "aruba_aoscx": None,
+    "aruba_aoss": None,
+    "cisco_iosxe": None,
+    "cisco_iosxe_cli": 2,
+    "cisco_nxos": 2,
+    "dell_os10": None,
+    "fortigate_cli": None,
+    "juniper_junos": None,
+    "mikrotik_routeros": 3,
+    "opnsense": None,
+}
+
+
 def trunk_list_written(
     codec: str, allowed: Sequence[int], native: int | None,
 ) -> Sequence[int]:

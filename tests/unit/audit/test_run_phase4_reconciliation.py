@@ -1546,6 +1546,81 @@ def test_any_other_vlan_name_drift_is_still_drift(record_diffs: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
+# A VRRP version the target supplied.
+#
+# A group that states no version runs its platform's own, which a parser
+# puts only where a vendor page says what it is (``VRRP_VERSION_NOT_STATED``):
+# an OS10 group with no version comes back from the IOS-XE classic form as
+# version 2.  ``interfaces[].vrrp_groups`` stays ALIGNED; a version the
+# source stated that came back otherwise, or any other difference, is drift.
+# ---------------------------------------------------------------------------
+
+
+def _vrrp_group(gid: int, version: int | None, **other: object) -> dict:
+    return {"group_id": gid, "mode": "vrrp", "priority": 100, "vrrp_version": version, **other}
+
+
+def _vrrp_cell(source: list, target: list) -> dict:
+    return {
+        "fixture": "kitchen_sink.cfg",
+        "fixture_kind": "synthetic",
+        "source_codec": "dell_os10",
+        "target_codec": "cisco_iosxe_cli",
+        "render_status": "ok",
+        "roundtrip_parse_status": "ok",
+        "field_disposition": {
+            "interfaces": {
+                "preserved": False,
+                "source_count": 1,
+                "target_count": 1,
+                "drift": {"interfaces[0] {'name': 'vlan20'}": {
+                    "vrrp_groups": {"source": source, "target": target},
+                }},
+            },
+        },
+    }
+
+
+_VRRP_GOOD = {"per_field_expectation": {"interfaces[].vrrp_groups": {"disposition": "good"}}}
+
+
+@pytest.mark.parametrize(("source", "target"), [
+    pytest.param([_vrrp_group(20, None)], [_vrrp_group(20, 2)], id="one-group"),
+    pytest.param(
+        [_vrrp_group(20, None), _vrrp_group(21, 3)],
+        [_vrrp_group(21, 3), _vrrp_group(20, 2)],
+        id="beside-a-stated-one-in-another-order",
+    ),
+])
+def test_a_vrrp_version_the_target_supplied_is_preserved(source: list, target: list) -> None:
+    result = reconcile_cell(_vrrp_cell(source, target), _VRRP_GOOD)
+    assert result["field_variances"]["interfaces[].vrrp_groups"]["variance"] == recon.VAR_ALIGNED
+
+
+@pytest.mark.parametrize(("source", "target"), [
+    pytest.param([_vrrp_group(20, 3)], [_vrrp_group(20, 2)], id="a-stated-version-changed"),
+    pytest.param([_vrrp_group(20, 2)], [_vrrp_group(20, None)], id="a-stated-version-lost"),
+    pytest.param(
+        [_vrrp_group(20, None)], [_vrrp_group(20, 2, priority=120)], id="and-another-field",
+    ),
+    pytest.param([_vrrp_group(20, None)], [_vrrp_group(21, 2)], id="another-group"),
+    pytest.param(
+        [_vrrp_group(20, None)], [_vrrp_group(20, 2), _vrrp_group(21, 2)], id="a-group-more",
+    ),
+    pytest.param(
+        [_vrrp_group(n, None) for n in (1, 2, 3)] + ["... and 1 more"],
+        [_vrrp_group(n, 2) for n in (1, 2, 3)] + ["... and 1 more"],
+        id="summarised-past-three",
+    ),
+])
+def test_any_other_vrrp_group_drift_is_still_drift(source: list, target: list) -> None:
+    result = reconcile_cell(_vrrp_cell(source, target), _VRRP_GOOD)
+    entry = result["field_variances"]["interfaces[].vrrp_groups"]
+    assert entry["variance"] == recon.VAR_CODEC_BUG
+    assert list(entry["drift_detail"]["per_record"]) == ["interfaces[0] {'name': 'vlan20'}"]
+
+
+# ---------------------------------------------------------------------------
 # A VLAN's label written on its interface.
 #
 # A target whose VLAN IS an interface (RouterOS ``/interface vlan``, FortiOS

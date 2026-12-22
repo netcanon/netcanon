@@ -1403,7 +1403,11 @@ BEFORE: dict[str, str] = {
     "real/cisco_iosxe/batfish_cisco_ip_route.txt": "8c473f531317",
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
     "real/cisco_iosxe/batfish_cisco_snmp.txt": "dd01dda83c02",
-    "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "a815181890bd",
+    # Moved on purpose, by its one VRRP group's version and nothing
+    # else: a group of the classic form, in a config with no `fhrp
+    # version vrrp v3`, is IOS-XE's version 2
+    # (test_vrrp_version_not_stated.py): was "a815181890bd".
+    "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "19ce0d2f60bb",
     "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "bb8fdbca3777",
     # The IOSv capture whose every line is at column 0 was here: the
     # IOS-XE CLI parser refuses it, and it is kept under ``refused/``

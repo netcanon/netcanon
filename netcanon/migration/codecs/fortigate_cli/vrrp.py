@@ -26,7 +26,14 @@ Destination IP (VRDST)"): addresses, not interfaces, so not
 ``track_interfaces``, which up to 0.8.2 held them and every other
 renderer wrote as an interface (``track interface <address>`` on Junos).
 A row says so.  ``vrgrp``, ``start-time``, ``vrdst-priority``,
-``version``, ``accept-mode`` and ``vrrp-virtual-mac`` are not read.
+``accept-mode`` and ``vrrp-virtual-mac`` are not read.
+
+``set version`` (2 or 3) in ``config vrrp`` is the group's VRRP
+version.  Up to 0.8.2 it was not read, and nothing said so.  Where it
+is not stated the group has none: FortiOS's own is not established
+(``VRRP_VERSION_NOT_STATED``).  No page read shows it in ``config
+vrrp6``, so a group of IPv6 alone is written without it, and a
+comment line says so.
 
 FortiOS has no setting for a key its groups share (Fortinet's CLI
 reference has none under ``config vrrp``, and its Technical Tip on VRRP
@@ -52,7 +59,7 @@ from typing import TYPE_CHECKING
 from ..._said import review
 from ...canonical.intent import CanonicalInterface, CanonicalVRRPGroup
 from ...limits import ticked
-from .._helpers import _is_link_local_v6, a_few_named
+from .._helpers import VRRP_VERSION_NOT_STATED, _is_link_local_v6, a_few_named
 
 if TYPE_CHECKING:
     from .parse import _EditBlock
@@ -78,6 +85,8 @@ class VrrpFound:
     between: list[str] = field(default_factory=list)
     #: The groups with a ``set authentication``.
     keyed: list[str] = field(default_factory=list)
+    #: The groups whose ``set version`` is neither 2 nor 3.
+    odd_version: list[str] = field(default_factory=list)
     #: The release the export states (``CanonicalIntent.source_version``).
     release: str = ""
 
@@ -128,7 +137,23 @@ class VrrpFound:
                 f"{a_few_named(self.keyed)}): set authentication, a setting "
                 "FortiOS does not have there; not translated"
             )
+        if self.odd_version:
+            rows.append(
+                f"config system interface / config vrrp (on "
+                f"{a_few_named(self.odd_version)}): a set version that is "
+                "neither 2 nor 3; not translated"
+            )
         return rows
+
+    def version(self, words: list[str] | None, at: str) -> int | None:
+        """The VRRP version ``set version`` states for the group *at*;
+        FortiOS's own where it states none, which is not established."""
+        if not words:
+            return VRRP_VERSION_NOT_STATED["fortigate_cli"]
+        if words[0] in ("2", "3"):
+            return int(words[0])
+        self.odd_version.append(at)
+        return None
 
 
 def in_milliseconds(release: str) -> bool:
@@ -221,6 +246,7 @@ def read_vrrp_groups(
         )
         if group is None:
             continue
+        group.vrrp_version = found.version(entry.settings.get("version"), at)
         if entry.settings.get("vrdst"):
             found.watching.setdefault("vrdst", []).append(at)
         groups.append(group)
@@ -303,6 +329,19 @@ def _no_key_lines(group: CanonicalVRRPGroup, at: str) -> list[str]:
     )]
 
 
+def _no_version_lines(group: CanonicalVRRPGroup, at: str) -> list[str]:
+    """The comment line of a group of IPv6 alone whose version is not
+    written: no page read shows ``set version`` in ``config vrrp6``."""
+    if group.vrrp_version is None:
+        return []
+    return ["    # review: " + review(
+        f"the group runs VRRP version {group.vrrp_version}, and FortiOS's "
+        "config vrrp6 is written with no version: its other routers must "
+        "run the version FortiOS runs",
+        at,
+    )]
+
+
 def vrrp_lines(iface: CanonicalInterface, times: int = 1) -> list[str]:
     """The ``config vrrp`` table of an interface's edit, with no
     indentation of its own; empty where it has no group for it.
@@ -339,6 +378,8 @@ def vrrp_lines(iface: CanonicalInterface, times: int = 1) -> list[str]:
                     f"virtual_ips dropped: {', '.join(rest)}",
                     f"{where}, vrrp {group.group_id}",
                 ))
+        if group.vrrp_version is not None:
+            entry.append(f"    set version {group.vrrp_version}")
         entry += _settings_lines(group, times)
         entry += _no_key_lines(group, f"{where}, vrrp {group.group_id}")
         entry += _tracking_lines(group, where)
@@ -398,6 +439,7 @@ def vrrp6_lines(
             # Said once for a group of both families, in ``config vrrp``.
             entry += _tracking_lines(group, where)
             entry += _no_key_lines(group, at)
+            entry += _no_version_lines(group, at)
         entry += ["    set status enable", "next"]
         lines += [f"    {line}" for line in entry]
     return (

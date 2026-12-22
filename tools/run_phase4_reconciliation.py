@@ -347,6 +347,62 @@ def _vlan_label_moved(
     )
 
 
+def _vrrp_version_supplied(
+    record_key: str,
+    record_diffs: dict[str, Any],
+    field_disposition: dict[str, Any],
+) -> bool:
+    """True iff an interface's ``vrrp_groups`` drift is a VRRP version
+    the target supplied where the source stated none.
+
+    A group whose config states no version runs its platform's own, and
+    a parser puts that value where a vendor page says what it is
+    (``VRRP_VERSION_NOT_STATED`` in ``netcanon/migration/codecs/
+    _helpers.py``).  A source whose platform's default is not
+    established holds ``None``; a target whose parser reads its own
+    default back holds a value (a group of the IOS-XE classic form is
+    version 2).  Nothing the source stated was lost: a value was
+    supplied.  Any other difference in any group of the record, a
+    version the source stated that came back as another or as none, or
+    a list summarised past its third group, is not equivalent and
+    surfaces as drift.
+
+    Args:
+        record_key: The record's Phase 1 key (unused).
+        record_diffs: One record's Phase 1 diffs, keyed by sub-field,
+            each ``{"source": ..., "target": ...}``.
+        field_disposition: The cell's Phase 1 dispositions (unused).
+
+    Returns:
+        ``True`` when the record's only group drift is a version the
+        target supplied.
+    """
+    groups = record_diffs.get("vrrp_groups")
+    if not isinstance(groups, dict):
+        return False
+    source, target = groups.get("source"), groups.get("target")
+    if not isinstance(source, list) or not isinstance(target, list):
+        return False
+    if len(source) != len(target) or not all(isinstance(g, dict) for g in (*source, *target)):
+        return False
+    by_id = {(g.get("mode"), g.get("group_id")): g for g in target}
+    if len(by_id) != len(target):
+        return False
+    supplied = False
+    for group in source:
+        other = by_id.pop((group.get("mode"), group.get("group_id")), None)
+        if other is None:
+            return False
+        rest = {key: value for key, value in group.items() if key != "vrrp_version"}
+        if rest != {key: value for key, value in other.items() if key != "vrrp_version"}:
+            return False
+        if group.get("vrrp_version") != other.get("vrrp_version"):
+            if group.get("vrrp_version") is not None or other.get("vrrp_version") is None:
+                return False
+            supplied = True
+    return supplied
+
+
 def _record_identity(record_key: str) -> dict[str, Any]:
     """The id keys of a Phase 1 per-record drift key.
 
@@ -447,14 +503,16 @@ def _vlan_label_on_its_interface(
 #: record's diffs and the cell's other records, for a value one side
 #: holds in a sibling field or in a record of another list.  Each is
 #: called ``(record_key, record_diffs, field_disposition)``.  See
-#: :func:`_ip_mtu_moved`, :func:`_vlan_label_moved` and
-#: :func:`_vlan_label_on_its_interface`.
+#: :func:`_ip_mtu_moved`, :func:`_vlan_label_moved`,
+#: :func:`_vlan_label_on_its_interface` and
+#: :func:`_vrrp_version_supplied`.
 _RECORD_EQUIVALENCES: dict[
     str, Callable[[str, dict[str, Any], dict[str, Any]], bool]
 ] = {
     "interfaces[].mtu": _ip_mtu_moved,
     "vlans[].name": _vlan_label_moved,
     "interfaces[].description": _vlan_label_on_its_interface,
+    "interfaces[].vrrp_groups": _vrrp_version_supplied,
 }
 
 

@@ -11,14 +11,18 @@ version 2.
 Read: OS10 `vrrp version 2|3` (the switch's, held on each group of the
 config); an IOS-XE `vrrp <id> address-family` block (version 3 alone;
 one that states `vrrpv2` is held with none, and said); RouterOS
-`version=` (and `v3-protocol=ipv6`, which only version 3 has).
+`version=` (and `v3-protocol=ipv6`, which only version 3 has); FortiOS
+`set version 2|3`; Junos `protocols vrrp version-3`.  A group that
+states none runs its platform's own where a vendor page says what that
+is (`test_vrrp_version_not_stated.py`).
 
 Written: OS10 `vrrp version N`, once, as most groups state it, a group
 of the other version said; RouterOS `version=N`; IOS-XE version 3, for
-a group stated 3.  A group stated 3 with a key is not written onto
-RouterOS or IOS-XE, where version 3 has no key, and says so; nor a
-group stated 2 with an IPv6 address onto RouterOS.  A group that states
-no version is written as it was.
+a group of version 3; FortiOS `set version N`.  A group of version 3
+with a key is not written onto RouterOS (but from RouterOS 7, as its
+device runs it) or IOS-XE, where version 3 has no key, and says so; nor
+a group of version 2 with an IPv6 address onto RouterOS.  A group of no
+version is written as it was.
 """
 from __future__ import annotations
 
@@ -55,7 +59,7 @@ STORED_FROM = (
 )
 PATH = "/interfaces/interface/vrrp-groups/group/vrrp-version"
 #: The codecs that write a VRRP version.
-WRITES = {"cisco_iosxe_cli", "dell_os10", "mikrotik_routeros"}
+WRITES = {"cisco_iosxe_cli", "dell_os10", "fortigate_cli", "mikrotik_routeros"}
 KEY = "plain:fakeKey"
 
 
@@ -224,7 +228,7 @@ class TestIOSXE:
         assert not [line for line in out.splitlines() if line.startswith(" vrrp 1 ")], out
         assert "fakeKey" not in out
         said = [line for line in out.splitlines() if "review" in line and "vrrp 1" in line]
-        assert len(said) == 1 and "version 3 and a key" in said[0], out
+        assert len(said) == 1 and "version 3 and has a key" in said[0], out
         assert "no effect on the wire" in said[0], out
         assert "without the key if that is meant" in said[0], out
 
@@ -251,7 +255,8 @@ class TestThroughThePipeline:
 class TestTheChecksCanFail:
     def test_a_routeros_renderer_that_writes_the_keyed_group(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
-            routeros_render, "_a_version_routeros_cannot_key", lambda group, interface: "",
+            routeros_render, "_a_version_routeros_cannot_key",
+            lambda group, interface, **_: "",
         )
         with pytest.raises(AssertionError):
             TestRouterOS().test_a_group_stated_3_with_a_key_is_not_written()
