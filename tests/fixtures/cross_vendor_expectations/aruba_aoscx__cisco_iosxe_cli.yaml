@@ -390,21 +390,20 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 4 cells that populate SNMP.  The community string is
-      re-emitted verbatim as `snmp-server community <community> RO`; the value
-      is deliberately not reproduced here.  Note that on 2 of those 4 cells the
-      source carries no community at all, so "preserved" partly means "empty on
-      both sides".
+      Preserved on 1 of 7 cells, and empty on both sides on the other 6.  The
+      community string is re-emitted verbatim as
+      `snmp-server community <community> RO`; the value is deliberately not
+      reproduced here.
     references: [aoscx-iosxecli-surface]
 
   "snmp.location":
     disposition: good
-    note: "Preserved on all 4 cells that populate SNMP; re-emitted as `snmp-server location <text>`."
+    note: "Preserved on 3 of 7 cells, and empty on both sides on the other 4; re-emitted as `snmp-server location <text>`."
     references: [aoscx-iosxecli-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on all 4 cells that populate SNMP; re-emitted as `snmp-server contact <text>`."
+    note: "Preserved on 3 of 7 cells, and empty on both sides on the other 4; re-emitted as `snmp-server contact <text>`."
     references: [aoscx-iosxecli-surface]
 
   "snmp.trap_hosts":

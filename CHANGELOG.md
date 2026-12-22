@@ -1294,11 +1294,29 @@ timestamp if your timezone matters for an audit.
   hand.  A sentence that says a field drifts is untrue of a field that
   drifts on no cell, and one that says it is preserved untrue of a
   field preserved on none; "all 8 cells" is every cell of the pair, so
-  a sentence that picks some of them out ("on all 4 cells that carry
-  an SNMP block") is not read, and nor is a comment line.  The guard
+  a sentence that picks some of them out ("on 2 of 5 cells that carry
+  data") is not read, and nor is a comment line.  The guard
   is handed one of each shape with a number made wrong, and five that
   are untrue whatever their numbers
   (`test_a_sentence_of_one_count_untrue_whatever_its_numbers_is_found`).
+
+- **A count of all the cells a clause names is held to the run too.**
+  `Preserved on all 5 cells that carry IPv6` and `Drifts on all 3
+  cells with bundles` were not read, the clause being taken to pick
+  some cells out.  They are read now, as the cells that populate the
+  field: true where the field is preserved (drifts) on that many
+  cells and drifts (is preserved) on none.  47 of the 137 such
+  sentences were untrue in that reading.  30 counted the cells that
+  carry an SNMP block, on fewer of which a community, a location or a
+  contact is set; 9 counted the cells of an IOS-XE CLI or Junos pair
+  as if the input whose whole interface list drifts were not one of
+  them; 6 counted fewer cells than the run has; and 2 counted more,
+  DNS servers on EOS to VyOS (preserved on 2, said 4) and VLANs on
+  RouterOS to AOS-CX (on 2, said 3).  Each is measured and written
+  again in a shape the check reads ("Preserved on 3 of 7 cells, and
+  empty on both sides on the other 4").  The LAG name from IOS-XE CLI
+  to NX-OS drifts on 4 cells, not 3: the fourth is the input whose
+  whole list drifts.
 
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary

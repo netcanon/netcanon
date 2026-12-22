@@ -212,7 +212,8 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on all 9 cells that populate routed addressing.  This is the
+      Preserved on 8 of 14 cells.  On 1 further cell the whole `interfaces`
+      list drifted at once (see `interfaces[].name`).  This is the
       key that makes `vlans[].ipv4_addresses` readable: the SVI address is not
       lost on this pair, it simply lives on the `interfaces[]` record
       (`interface Vlan10 / ip address 192.168.10.1/24`) rather than being
@@ -222,8 +223,10 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on all 3 cells that carry IPv6 — global, link-local and /128
-      loopback addresses all round-trip.  Narrow sample, stated as such.  Note
+      Preserved on 2 of 14 cells.  On 1 further cell the whole `interfaces`
+      list drifted at once (see `interfaces[].name`).  Where IPv6 arrives,
+      global, link-local and /128 loopback addresses all round-trip.  Narrow
+      sample, stated as such.  Note
       separately that the IPv6 anycast companion
       (`/interfaces/interface/ipv6/address/virtual-gateway-address`) is
       declared unsupported by the source and is exercised by no cell, so this

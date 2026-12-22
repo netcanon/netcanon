@@ -262,6 +262,11 @@ def test_a_sentence_of_one_count_takes_the_runs_numbers():
                                                  "trivially_preserved": 5}),
         ("Drifted on 2 committed cells that populate it.",
          {"drifted": 2, "preserved": 1, "trivially_preserved": 5}),
+        # "On all N cells <clause>" of a field preserved and drifted both.
+        ("Preserved on all 2 cells that carry it.",
+         {"drifted": 1, "preserved": 2, "trivially_preserved": 5}),
+        ("Drifts on all 2 cells with bundles.",
+         {"drifted": 2, "preserved": 1, "trivially_preserved": 5}),
     ],
 )
 def test_a_sentence_of_one_count_untrue_whatever_its_numbers_is_named(note, counts):
@@ -273,7 +278,7 @@ def test_a_sentence_of_one_count_untrue_whatever_its_numbers_is_named(note, coun
 @pytest.mark.parametrize(
     "note",
     [
-        "Preserved on all 4 cells that carry an SNMP block.",
+        "Preserved on 3 of 5 cells that carry an SNMP block.",
         "Drifts on 2 of 5 cells which carry data for this field.",
         "Empty on all 3 cells carrying access VLANs.",
     ],
@@ -283,6 +288,26 @@ def test_a_count_of_some_cells_is_not_read(note):
     live = _run(**{"interfaces[].mtu": {"drifted": 1, "preserved": 2,
                                         "trivially_preserved": 9}})
     assert _refresh(text, live) == (text, [], [])
+
+
+def test_a_clause_after_all_n_cells_is_read_as_the_populated_cells():
+    """"On all N cells that ..." takes the number of cells the field is
+    populated on, whatever the clause says they carry."""
+    text = _entries(**{
+        "interfaces[].ipv6_addresses": "Preserved on all 4 cells that carry IPv6.",
+        "interfaces[].lag_member_of": "Drifts on all 3 cells with bundles.",
+    })
+    live = _run(**{
+        "interfaces[].ipv6_addresses": {"preserved": 3, "trivially_preserved": 6},
+        "interfaces[].lag_member_of": {"drifted": 4, "trivially_preserved": 5},
+    })
+    new, moved, false = _refresh(text, live)
+    assert false == []
+    assert len(moved) == 2
+    assert new == (
+        text.replace("all 4 cells that", "all 3 cells that")
+        .replace("all 3 cells with", "all 4 cells with")
+    )
 
 
 def test_a_comment_is_not_read_and_an_issue_number_is_no_comment():

@@ -286,7 +286,7 @@ per_field_expectation:
     disposition: good
     note: >
       `ip route <dest> <next-hop>` on both platforms, including the per-VRF
-      form; preserved on all 5 cells that populate routes.  Destination,
+      form; preserved on all 6 cells that populate it.  Destination,
       gateway and VRF are the attributes the corpus exercises.
     references: [eos-nxos-surface]
 

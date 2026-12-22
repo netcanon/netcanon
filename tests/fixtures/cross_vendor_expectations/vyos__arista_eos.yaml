@@ -414,8 +414,8 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 4 cells that produce an SNMP block, rendered as
-      `snmp-server community <name> ro` and re-parsed intact.  Both matrices
+      Preserved on 3 of 13 cells, and empty on both sides on the other 10;
+      rendered as `snmp-server community <name> ro` and re-parsed intact.  Both matrices
       declare `/snmp/community` supported.
       Each community crosses with its access (`authorization rw` -> `rw`).
       Up to 0.8.2 the tree held one community, and a VyOS config with a
@@ -425,16 +425,17 @@ per_field_expectation:
   "snmp.location":
     disposition: good
     note: >
-      Preserved on all 4 cells that produce an SNMP block, including values
-      containing spaces and a slash, rendered as `snmp-server location <text>`.
+      Preserved on 2 of 13 cells, and empty on both sides on the other 11.
+      The values carried include spaces and a slash, and are rendered as
+      `snmp-server location <text>`.
       Both matrices declare `/snmp/location` supported.
     references: [vyos-arista-surface]
 
   "snmp.contact":
     disposition: good
     note: >
-      Preserved on all 4 cells that produce an SNMP block, rendered as
-      `snmp-server contact <text>`.  Both matrices declare `/snmp/contact`
+      Preserved on 2 of 13 cells, and empty on both sides on the other 11;
+      rendered as `snmp-server contact <text>`.  Both matrices declare `/snmp/contact`
       supported.  Same shape as `snmp.location`, measured independently.
     references: [vyos-arista-surface]
 

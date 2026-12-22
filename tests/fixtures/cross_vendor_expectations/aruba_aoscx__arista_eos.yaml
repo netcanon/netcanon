@@ -310,17 +310,17 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on all 4 cells that populate SNMP."
+    note: "Preserved on 1 of 7 cells, and empty on both sides on the other 6."
     references: [aoscx-arista-surface]
 
   "snmp.location":
     disposition: good
-    note: "Preserved on all 4 cells that populate SNMP."
+    note: "Preserved on 3 of 7 cells, and empty on both sides on the other 4."
     references: [aoscx-arista-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on all 4 cells that populate SNMP."
+    note: "Preserved on 3 of 7 cells, and empty on both sides on the other 4."
     references: [aoscx-arista-surface]
 
   "snmp.trap_hosts":

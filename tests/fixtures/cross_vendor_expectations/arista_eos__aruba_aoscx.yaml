@@ -260,7 +260,7 @@ per_field_expectation:
 
   "vlans[].id":
     disposition: good
-    note: "VLAN IDs preserved on all 4 cells that define VLANs; the render emits a `vlan <id>` stanza for each."
+    note: "VLAN IDs preserved on all 6 cells that populate them; the render emits a `vlan <id>` stanza for each."
     references: [arista-aoscx-surface]
 
   "vlans[].name":
@@ -338,8 +338,9 @@ per_field_expectation:
   "routing_instances[].name":
     disposition: good
     note: >
-      VRF names preserved on all 4 cells that define VRFs (`MGMT`, the
-      per-tenant zones, `TENANT_A`), rendered as a `vrf <name>` stanza.  An
+      VRF names preserved on all 5 cells that populate them (`MGMT`,
+      `TENANT_A` and per-tenant and per-customer VRFs among them), rendered
+      as a `vrf <name>` stanza.  An
       L3 VRF's `rd` and `route-target ... evpn` lines are written in it, and
       its L3 VNI as `vni <N>` / `routing` / `vrf <name>` under `interface
       vxlan 1`; all of them round-trip.  An EOS MAC-VRF (a `router bgp` /
@@ -503,7 +504,7 @@ per_field_expectation:
   "vxlan_vnis[].vni":
     disposition: good
     note: >
-      VNI preserved on all 4 cells that configure VXLAN; the render emits the
+      VNIs preserved on all 5 cells that populate them; the render emits the
       `interface vxlan 1` VTEP with per-VNI `vni <N>` bindings.
     references: [arista-aoscx-surface]
 

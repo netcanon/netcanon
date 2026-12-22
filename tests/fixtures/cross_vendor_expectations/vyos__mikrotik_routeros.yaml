@@ -436,9 +436,10 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 4 cells that carry an SNMP block; 3 of them set a
-      community and every one round-trips through
-      `/snmp community set [ find default=yes ] name=<community>`.  Both
+      Preserved on 3 of 13 cells, and empty on both sides on the other 10.
+      Every community round-trips: the first renames the default one
+      (`/snmp community set [ find default=yes ] name=<community>`) and a
+      second is added (`add name=<community>`).  Both
       matrices declare `/snmp/community` supported.  A community string is
       a shared secret in practice — it crosses intact here, which means it
       also lands in the rendered config in the clear, exactly as it did on

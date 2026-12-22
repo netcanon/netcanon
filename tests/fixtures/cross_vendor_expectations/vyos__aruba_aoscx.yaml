@@ -394,9 +394,10 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 4 cells that populate an SNMP block — `ro`, `public`,
-      `FAKEPUBLIC` and one empty community all round-trip through
-      `snmp-server community <name>` unchanged.  Both matrices declare
+      Preserved on 3 of 13 cells, and empty on both sides on the other 10 —
+      the four communities they hold (`ro`, `write`, `public` and
+      `FAKEPUBLIC`) all round-trip through `snmp-server community <name>`
+      unchanged.  Both matrices declare
       `/snmp/community` supported.
     references: [vyos-aoscx-surface]
 

@@ -150,7 +150,8 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 6 cells that carry a description.  Both matrices declare
+      Preserved on all 7 cells, each of which carries a description.  Both
+      matrices declare
       `/interfaces/interface/config/description` supported and the AOS-CX
       render emits `description <text>` inside each interface stanza.
     references: [aoss-aoscx-surface]
@@ -390,13 +391,13 @@ per_field_expectation:
 
   "snmp.location":
     disposition: good
-    note: "Preserved on all 6 cells that carry an SNMP block (`snmp-server system-location`)."
+    note: "Preserved on 2 of 7 cells, and empty on both sides on the other 5 (`snmp-server system-location`)."
     references: [aoss-aoscx-surface]
 
   "snmp.contact":
     disposition: good
     note: >
-      Preserved on all 6 cells that carry an SNMP block
+      Preserved on 3 of 7 cells, and empty on both sides on the other 4
       (`snmp-server system-contact`).  Preserved verbatim including a
       malformed value on one real fixture, where an unbalanced quote in the
       AOS-S source folds part of the location string into the contact — the

@@ -128,8 +128,14 @@ omitted, so the coverage gap is explicit.
     `tests/integration/test_cross_mesh_ci_guard.py` holds each
     sentence to its run, a sentence such as "no cell drifts", "the
     whole list drifted" or "drifts on" by what it says as well as by
-    its numbers.  A sentence that counts some of the cells ("on all 4
-    cells that carry an SNMP block") and a comment line are not read.
+    its numbers.  "All N cells" followed by a clause ("preserved on
+    all 5 cells that carry IPv6") is read as the cells that populate
+    the field, so it is untrue where the field is empty on some of
+    the cells the clause counts ("all 4 cells that carry an SNMP
+    block", of a contact set on 3): say that as "preserved on 3 of 7
+    cells, and empty on both sides on the other 4".  A count of some
+    of the cells ("on 2 of 5 cells that carry data") and a comment
+    line are not read.
     Write them with `python tools/refresh_measured_counts.py --write`,
     and after a change that moves them run it again; a sentence it
     names as untrue whatever its numbers is rewritten by hand.  A count

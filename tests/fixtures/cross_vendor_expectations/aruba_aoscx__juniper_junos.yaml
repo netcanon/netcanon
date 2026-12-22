@@ -395,21 +395,20 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 4 cells that carry an SNMP record.  Only one of them
-      (the kitchen sink) actually carries a non-empty community string, and it
+      Preserved on 1 of 7 cells, and empty on both sides on the other 6.  Only
+      the kitchen sink carries a non-empty community string, and it
       round-trips exactly into `set snmp community <name> authorization
-      read-only`; on the three real captures the community is empty on both
-      sides.
+      read-only`.
     references: [aoscx-junos-surface]
 
   "snmp.location":
     disposition: good
-    note: "Preserved on all 4 cells that carry an SNMP record; non-empty and exact on 3 of them."
+    note: "Preserved on 3 of 7 cells, and empty on both sides on the other 4."
     references: [aoscx-junos-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on all 4 cells that carry an SNMP record; non-empty and exact on 3 of them."
+    note: "Preserved on 3 of 7 cells, and empty on both sides on the other 4."
     references: [aoscx-junos-surface]
 
   "snmp.trap_hosts":

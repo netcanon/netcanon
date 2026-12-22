@@ -409,17 +409,17 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on all 6 cells that populate SNMP; both matrices declare `/snmp/community` supported."
+    note: "Preserved on 5 of 11 cells, and empty on both sides on the other 6; both matrices declare `/snmp/community` supported."
     references: [junos-aoscx-surface]
 
   "snmp.location":
     disposition: good
-    note: "Preserved on all 6 cells that populate SNMP; both matrices declare `/snmp/location` supported."
+    note: "Preserved on 2 of 11 cells, and empty on both sides on the other 9; both matrices declare `/snmp/location` supported."
     references: [junos-aoscx-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on all 6 cells that populate SNMP; both matrices declare `/snmp/contact` supported."
+    note: "Preserved on 1 of 11 cells, and empty on both sides on the other 10; both matrices declare `/snmp/contact` supported."
     references: [junos-aoscx-surface]
 
   "snmp.trap_hosts":

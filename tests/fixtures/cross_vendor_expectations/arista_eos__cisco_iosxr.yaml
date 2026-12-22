@@ -145,7 +145,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 4 cells that populate descriptions; declared supported
+      Preserved on all 5 cells that populate it; declared supported
       on both sides.  Unlike the campus-to-DC pairs, this is a real
       preservation rather than a record that happened to survive.
     references: [arista-iosxr-surface]

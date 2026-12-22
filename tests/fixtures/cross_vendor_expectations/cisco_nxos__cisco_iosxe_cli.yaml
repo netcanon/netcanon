@@ -262,7 +262,7 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on all 11 cells that configure SNMP."
+    note: "Preserved on 2 of 13 cells, and empty on both sides on the other 11."
     references: [nxos-iosxecli-surface]
 
   "snmp.location":

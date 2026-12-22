@@ -265,9 +265,9 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Preserved on all 3 cells that populate VLANs, including a 5-VLAN cell
-      where source and render list them in different orders — the comparator
-      keys on ID, so ordering is not drift.
+      Preserved on 2 of 5 cells, and empty on both sides on the other 3.  One
+      of the 2 holds 5 VLANs, which source and render list in different
+      orders — the comparator keys on ID, so ordering is not drift.
     references: [mikrotik-aoscx-surface]
 
   "vlans[].name":

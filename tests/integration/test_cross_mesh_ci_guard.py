@@ -873,8 +873,8 @@ def test_unevidenced_declaration_debt_does_not_grow_in_total(mesh_and_recon):
 _EXPECTATIONS_DIR = _REPO_ROOT / "tests" / "fixtures" / "cross_vendor_expectations"
 
 # After "N cells" in a sentence that counts every cell of the pair: no
-# clause that picks some of them out ("on all 4 cells that carry an SNMP
-# block" counts some of them, and is not read).
+# clause.  "On all 5 cells that carry IPv6" is read by the two kinds of
+# a clause below, as the cells that populate the field.
 _EVERY = r"(?! (?:that|which|whose|carrying|with|where)\b)"
 
 # Read from an entry's text with each run of white space made one space.
@@ -933,6 +933,14 @@ _COUNT_SENTENCES: dict[str, re.Pattern[str]] = {
     ),
     "drifts on all": re.compile(r"\b[Dd]rift(?:s|ed) on all (?P<n>\d+) cells?\b" + _EVERY),
     "empty on all": re.compile(r"\b[Ee]mpty on all (?P<n>\d+) cells?\b" + _EVERY),
+    "preserved on all that": re.compile(
+        r"\b[Pp]reserved on all (?P<p>\d+) (?:committed )?cells? "
+        r"(?!that populate (?:it|them)\b)(?:that|which|whose|carrying|with|where)\b"
+    ),
+    "drifts on all that": re.compile(
+        r"\b[Dd]rift(?:s|ed) on all (?P<d>\d+) (?:committed )?cells? "
+        r"(?:that|which|whose|carrying|with|where)\b"
+    ),
     "not populated on any": re.compile(
         r"\b[Nn]ot populated on any of the (?P<n>\d+) cells?\b"
     ),
@@ -977,6 +985,13 @@ def _true_of(kind: str, said: dict, field: str, run: tuple) -> bool:
         return d == n == num["n"]
     if kind in ("empty on all", "not populated on any", "not populated on this pair"):
         return d == 0 and p == 0 and num["n"] == n
+    # "All 5 cells that carry IPv6": the clause names the cells that
+    # populate the field, so the number is all of them, and no cell of
+    # the pair drifts (is preserved) beside them.
+    if kind == "preserved on all that":
+        return d == 0 and num["p"] == p > 0
+    if kind == "drifts on all that":
+        return p == 0 and num["d"] == d > 0
     if kind not in ("further cells", "the other"):
         raise AssertionError(f"no condition for the kind {kind!r}")
     # A drift of the whole list: every drifted cell is one, and the list
@@ -1163,6 +1178,12 @@ _UNTRUE_OF_ONE_COUNT = {
     ),
     "drifts on D of N": (
         lambda n, d, p: f"Drifts on 0 of {n} cells." if p and not d else None
+    ),
+    "preserved on all that": (
+        lambda n, d, p: f"Preserved on all {p} cells that carry it." if d and p else None
+    ),
+    "drifts on all that": (
+        lambda n, d, p: f"Drifts on all {d} cells that carry it." if d and p else None
     ),
 }
 

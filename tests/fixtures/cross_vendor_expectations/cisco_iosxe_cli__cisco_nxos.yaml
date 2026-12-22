@@ -136,7 +136,7 @@ per_field_expectation:
 
   "interfaces[].description":
     disposition: good
-    note: "Preserved on all 8 cells that describe their ports."
+    note: "Preserved on 7 of 14 cells.  On 1 further cell the whole `interfaces` list drifted at once (see `interfaces[].name`)."
     references: [iosxecli-nxos-surface]
 
   "interfaces[].enabled":
@@ -151,8 +151,10 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on all 9 cells that carry interface addressing, SVIs included
-      -- primary address, prefix length and secondaries all survive.
+      Preserved on 8 of 14 cells.  On 1 further cell the whole `interfaces`
+      list drifted at once (see `interfaces[].name`).  Where addressing
+      arrives, SVIs included, primary address, prefix length and secondaries
+      all survive.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].ipv6_addresses":
@@ -246,8 +248,9 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      Drifts on all 3 cells with bundles: a member port's `lag_member_of`
-      arrives as `Port-channel1` and re-parses as `port-channel1`.  The
+      Drifts on 4 of 14 cells.  On the 3 with bundles a member port's
+      `lag_member_of` arrives as `Port-channel<N>` and re-parses as
+      `port-channel<N>`; on the fourth the whole `interfaces` list drifted at once (see `interfaces[].name`).  The
       membership itself is intact -- the NX-OS `channel-group` line is valid
       and `lags[].members` preserves -- so what changes is the literal name
       token.  Anything keyed on the capitalised string (inventory, monitoring

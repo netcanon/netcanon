@@ -41,18 +41,28 @@ It reads as well the sentences that give one count or two::
     Drifts on 2 of the 5 populated cells (or "cells that populate it").
     Drifted on 2 of 5 committed cells that populate it, preserved on 3.
     Drifted on 2 committed cells that populate it.
+    Preserved on all 5 cells that carry IPv6.
+    Drifts on all 3 cells with bundles.
     Empty on all 8 cells.
     Not populated on any of the 8 cells.
     Not populated on this pair (0 of 8 cells).
 
 "All 8 cells" is every cell of the pair, and "populated" the cells on
-which the field is not empty on both sides.  A sentence that says the
-field drifts is untrue of a field that drifts on none, and one that
-says it is preserved untrue of a field preserved on none.  A count
-followed by a clause that picks some cells out ("on all 4 cells that
-carry an SNMP block", "on 2 of 5 cells that carry data for this
-field"), or a count of the cells that populate another field ("the 4
-cells that populate SNMP"), is none of these, and nothing reads it.
+which the field is not empty on both sides.  "All 5 cells" followed by
+a clause (``that``, ``which``, ``whose``, ``carrying``, ``with``,
+``where``) is read as the populated cells: "preserved on all 5 cells
+that carry IPv6" is true where the field is preserved on 5 cells and
+drifts on none, and "drifts on all 3 cells with bundles" where it
+drifts on 3 and is preserved on none.  A clause that counts more cells
+than populate the field ("all 4 cells that carry an SNMP block", of a
+contact set on 3) is untrue in that reading; say it as "preserved on 3
+of 7 cells, and empty on both sides on the other 4".  A sentence that
+says the field drifts is untrue of a field that drifts on none, and
+one that says it is preserved untrue of a field preserved on none.  A
+count of some of the cells with a clause ("on 2 of 5 cells that carry
+data for this field"), or a count of the cells that populate another
+field ("the 4 cells that populate SNMP"), is none of these, and
+nothing reads it.
 Nor is a sentence in a comment line read: a comment holds no field.
 
 A sentence that the run shows to be false whatever its numbers -- "every
@@ -296,6 +306,27 @@ SHAPES: tuple[Shape, ...] = (
         re.compile(r"[Dd]rift(?:s|ed)\s+on\s+all\s+(?P<n>\d+)\s+cells?\b" + _EVERY),
         ("n",),
         lambda r, m, f: (r.cells,) if r.drifted == r.cells else None,
+    ),
+    # "On all 5 cells that carry IPv6": the clause is read as naming the
+    # cells that populate the field (not "that populate it", above).
+    Shape(
+        "preserved on all that",
+        re.compile(
+            r"[Pp]reserved\s+on\s+all\s+(?P<p>\d+)\s+(?:committed\s+)?cells?\s+"
+            r"(?!that\s+populate\s+(?:it|them)\b)"
+            r"(?:that|which|whose|carrying|with|where)\b"
+        ),
+        ("p",),
+        lambda r, m, f: (r.preserved,) if r.drifted == 0 < r.preserved else None,
+    ),
+    Shape(
+        "drifts on all that",
+        re.compile(
+            r"[Dd]rift(?:s|ed)\s+on\s+all\s+(?P<d>\d+)\s+(?:committed\s+)?cells?\s+"
+            r"(?:that|which|whose|carrying|with|where)\b"
+        ),
+        ("d",),
+        lambda r, m, f: (r.drifted,) if r.preserved == 0 < r.drifted else None,
     ),
     Shape(
         "empty on all",

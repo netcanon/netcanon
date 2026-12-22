@@ -383,8 +383,8 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 11 cells that populate SNMP; `snmp-server community
-      <name>` round-trips.  v1/v2c is the part of SNMP that migrates cleanly
+      Preserved on 2 of 13 cells, and empty on both sides on the other 11;
+      `snmp-server community <name>` round-trips.  v1/v2c is the part of SNMP that migrates cleanly
       on this pair — contrast `snmp.trap_hosts` and `snmp.v3_users`.
     references: [nxos-aoscx-surface]
 
