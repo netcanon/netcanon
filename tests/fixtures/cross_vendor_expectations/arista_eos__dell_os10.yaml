@@ -118,9 +118,13 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 3, preserved on 3, both
-      sides empty on 2.
+      The anchor renders, and every description comes back. Measured over 8
+      cells: drifted on 3, preserved on 3, both sides empty on 2.  All 121
+      descriptions of the inputs come back on their interfaces.  The drift is
+      on the 3 cells whose interface list gains a record, 4 in all: OS10's one
+      label for a VLAN is its SVI's description (see `vlans[].name`), so a
+      named VLAN with no SVI of its own is given one, with the name as its
+      `description` and no address (measured 2026-12-22).
     references: [eos-os10-surface]
 
   interfaces[].enabled:
@@ -151,25 +155,40 @@ per_field_expectation:
   interfaces[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 4, preserved on 3, both
-      sides empty on 1.
+      The anchor renders, and every address comes back; a virtual gateway
+      comes back as an ordinary address. Measured over 8 cells: drifted on 4,
+      preserved on 3, both sides empty on 1.  Each of the 104 interfaces with
+      an IPv4 address comes back with the same addresses, lengths and
+      `secondary` flags.  On `batfish_eos_evpn_vlan_based_leaf` and
+      `batfish_labval_dc1_leaf2a_eos4230`, 14 SVIs have an anycast gateway, 15
+      in all, and each is the SVI's only address (`ip address virtual`): OS10
+      has no anycast gateway (the codec declares `virtual-gateway-address`
+      lossy), so the gateway is written as the SVI's own address and comes
+      back as an ordinary one.  On `karneliuk_a_eos1_eos4260` and the kitchen
+      sink the addresses are the same and the drift is the interface list
+      gaining a record (see `interfaces[].description`).
     references: [eos-os10-surface]
 
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 3, preserved on 0, both
-      sides empty on 5.
+      The anchor renders, and every address comes back. Measured over 8 cells:
+      drifted on 3, preserved on 0, both sides empty on 5.  The 5 interfaces
+      with IPv6 addresses (1 on `karneliuk_a_eos1_eos4260`, 4 in the kitchen
+      sink) come back with the same addresses.  The drift on 3 cells is the
+      interface list gaining a record (see `interfaces[].description`).
     references: [eos-os10-surface]
 
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 4, preserved on 0, both
-      sides empty on 4.
+      The anchor renders, and every membership comes back, under the LAG's
+      lower-case name. Measured over 8 cells: drifted on 4, preserved on 0,
+      both sides empty on 4.  The 15 member ports (on 3 cells) each come back
+      in their LAG, named `port-channel3` where the source has `Port-Channel3`
+      (see `lags`).  On `karneliuk_a_eos1_eos4260`, which has no LAG, the
+      drift is the interface list gaining a record (see
+      `interfaces[].description`).
     references: [eos-os10-surface]
 
   interfaces[].mtu:
@@ -188,44 +207,60 @@ per_field_expectation:
   interfaces[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 6, preserved on 2, both
-      sides empty on 0.
+      The anchor renders, and every name comes back; an SVI's comes back in
+      lower case. Measured over 8 cells: drifted on 6, preserved on 2, both
+      sides empty on 0.  No record is lost.  Of 306 interfaces, 267 come back
+      under their own name and 39 SVIs on 5 cells come back in OS10's case
+      (`Vlan110` -> `vlan110`).  On 3 cells the list also gains a record, 4 in
+      all (see `interfaces[].description`).
     references: [eos-os10-surface]
 
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 3, preserved on 0, both
-      sides empty on 5.
+      The anchor renders; no input has a VRRP group. Measured over 8 cells:
+      drifted on 3, preserved on 0, both sides empty on 5.  No interface of
+      the inputs has a VRRP group (EOS's anycast gateway is not VRRP; see
+      `interfaces[].ipv4_addresses`).  The drift on 3 cells is the interface
+      list gaining a record (see `interfaces[].description`).
     references: [eos-os10-surface]
 
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 3, preserved on 0, both
-      sides empty on 5. Sample drift: {"lags[0] {'name': 'Port-
-      Channel3'}": {'name': {'source': 'Port-Channel3', 'target':
-      'port-channel3'}}, "lags[1] {'name': 'Port-Channel5'}": {'name':
-      {'source': 'Port-Channel5', 'target': 'port-channe.
+      The anchor renders, and every LAG comes back, under a lower-case name.
+      Measured over 8 cells: drifted on 3, preserved on 0, both sides empty on
+      5.  The 10 LAGs (on 3 cells) come back with the same members, each named
+      `port-channelN` where the source has `Port-ChannelN`: the name is the
+      only drift. Sample drift: {"lags[0] {'name': 'Port- Channel3'}":
+      {'name': {'source': 'Port-Channel3', 'target': 'port-channel3'}},
+      "lags[1] {'name': 'Port-Channel5'}": {'name': {'source':
+      'Port-Channel5', 'target': 'port-channe.
     references: [eos-os10-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 8, preserved on 0, both
-      sides empty on 0.
+      The anchor renders; 10 of 15 accounts are written, each in an OS10 role.
+      Measured over 8 cells: drifted on 8, preserved on 0, both sides empty on
+      0.  Of 15 accounts, 10 are written, each with its SHA-512 secret (see
+      `local_users[].hashed_password`) and the role the codec chooses from its
+      privilege level: `sysadmin` at 15 (8 accounts), `netoperator` below it
+      (2); EOS's `network-admin` is not an OS10 role.  The other 5 are left
+      out, each with a comment line: 3 have no secret (`nopassword`) and 2 a
+      type-5 secret, which the line says OS10 cannot reuse.  Every cell drifts
+      on the role, the stored secret, or both.
     references: [eos-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 8, preserved on 0, both
-      sides empty on 0.
+      The anchor renders, and every secret written comes back; its source tag
+      does not. Measured over 8 cells: drifted on 8, preserved on 0, both
+      sides empty on 0.  Each of the 10 accounts written (see `local_users`)
+      has a SHA-512 crypt, which OS10 takes as it stands, and each comes back
+      with the same crypt.  The stored value loses the tag in front of it
+      (`arista:sha512:`), so it drifts on every cell.
     references: [eos-os10-surface]
 
   local_users[].name:
@@ -282,12 +317,18 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 5, preserved on 0, both
-      sides empty on 3. Sample drift: {"routing_instances[1] {'name':
-      'Tenant_A_OPZone'}": {'l3_vni': {'source': 50101, 'target':
-      None}, 'route_distinguisher': {'source': '192.168.255.4:50101',
-      'target': ''}, 'rt_exports': {'source': ['50.
+      The anchor renders; each instance comes back with its name and nothing
+      else. Measured over 8 cells: drifted on 5, preserved on 0, both sides
+      empty on 3. Sample drift: {"routing_instances[1] {'name':
+      'Tenant_A_OPZone'}": {'l3_vni': {'source': 50101, 'target': None},
+      'route_distinguisher': {'source': '192.168.255.4:50101', 'target': ''},
+      'rt_exports': {'source': ['50.  All 47 instances come back, each written
+      `ip vrf <name>`, which holds a name and nothing else (the codec declares
+      each of these lossy): 44 lose their route distinguisher and route
+      targets and 22 their L3 VNI, and 22 EVPN MAC-VRF instances (an EOS
+      `vlan` block under `router bgp`, named after its VLAN) are written as
+      VRFs.  The drift is on the 5 cells with an instance that holds more than
+      its name.
     references: [eos-os10-surface]
 
   routing_instances[].description:
@@ -336,9 +377,11 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 1, preserved on 0, both
-      sides empty on 7.
+      The anchor renders; neither v3 user of the one input that has them is
+      written. Measured over 8 cells: drifted on 1, preserved on 0, both sides
+      empty on 7.  Only the kitchen sink has v3 users, 2, and each is left out
+      with a comment line: one has AES-256 privacy and one SHA-256
+      authentication, which OS10 does not have.
     references: [eos-os10-surface]
 
   static_routes:

@@ -1587,6 +1587,17 @@ timestamp if your timezone matters for an audit.
   lost.  With port names translated, as every API endpoint does, all 34
   LAGs and all 44 memberships come back.
 
+- **And the EOS notes onto OS10 say what the check measures.**  Eleven
+  reasons said only that the value does not survive the round trip.
+  Measured on the code now: no interface, description, address or LAG is
+  lost.  An SVI and a LAG come back under OS10's lower-case name, a
+  named VLAN gains an SVI, and an anycast gateway, the only address of
+  its SVI on two inputs, comes back as an ordinary address.  10 of 15
+  accounts are written, with their SHA-512 secret and a role chosen from
+  the privilege level; the other 5, and both SNMPv3 users, are left out
+  with a comment line.  Each VRF comes back with its name alone, and a
+  MAC-VRF is written as a VRF.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
