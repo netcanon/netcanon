@@ -212,16 +212,18 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on 8 of 8 cells — 30 interface records across the corpus, the
-      single most-drifting sub-field on this pair.  The direction is
-      fabrication, not loss: OPNsense declares no IANA ifType so the source
-      value is empty, and the AOS-CX codec infers a type from the interface-
-      name shape.  OPNsense-native names (`em0`, `vlan0.20`) match none of the
-      shapes it knows (`1/1/1`, `vlan N`, `lag N`, `loopback N`), so all 30
-      records land on `ianaift:other`.  aruba_aoscx declares
-      `/interfaces/interface/config/type` lossy for exactly this reason.
-      Harmless on the wire — nothing keys off the canonical ifType — but do
-      not use a post-migration type inventory to classify ports.
+      Drifts on 8 of 8 cells — 33 interface records across the corpus, the
+      single most-drifting sub-field on this pair.  The direction is mostly
+      fabrication rather than loss: OPNsense declares no IANA ifType, so the
+      source value is empty on 23 records (the other 10 are VLAN devices that
+      ride on a port, which the parser reads as sub-interfaces of it,
+      `ianaift:ethernetCsmacd`), and the AOS-CX codec infers a type from the
+      interface-name shape.  OPNsense-native names (`em0`, `vlan0.20`) match
+      none of the shapes it knows (`1/1/1`, `vlan N` or `vlanN`, `lag N`,
+      `loopback N`), so all 33 records land on `ianaift:other`.  aruba_aoscx
+      declares `/interfaces/interface/config/type` lossy for exactly this
+      reason. Harmless on the wire — nothing keys off the canonical ifType —
+      but do not use a post-migration type inventory to classify ports.
     references: [opnsense-aoscx-surface]
 
   "interfaces[].lag_member_of":

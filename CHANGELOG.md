@@ -1472,6 +1472,18 @@ timestamp if your timezone matters for an audit.
   VLAN interface.  The notes of that source onto AOS-CX, IOS XR and VyOS
   say so now.
 
+- **And the interfaces of OPNsense.**  The OPNsense inputs hold 33
+  interface records, not 30: a VLAN device is defined where a zone names
+  it, so the kitchen-sink configuration holds ten records, not seven.  A
+  VLAN device that rides on a port is read as a sub-interface of it and
+  typed as a port (`ianaift:ethernetCsmacd`), not as a VLAN interface,
+  and its label is its description, so 17 records carry one (the VyOS
+  note said 16).  NX-OS reads such a device back as a VLAN interface by
+  its name, AOS-CX and IOS XR as `other`.  On IOS XR no source holds a
+  VLAN record and ten appear on the way back, where the comment said ten
+  went to none.  The notes of that source onto AOS-CX, IOS XR, IOS-XE,
+  NX-OS, RouterOS and VyOS say so now.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

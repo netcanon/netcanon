@@ -26,11 +26,13 @@
 # model is never exercised by this pair.
 #
 # Unlike `aruba_aoscx__arista_eos`, the dominant loss here is NOT record
-# attrition. The interface inventory is 30 records in / 30 out across the 8
+# attrition. The interface inventory is 33 records in / 33 out across the 8
 # cells, with description, enabled, mtu and both address families identical on
 # every surviving record — which is why six of the nine `interfaces[].*` keys
-# below are honestly `good`. The structural collapse on this pair is confined
-# to `vlans[]`, where the whole list goes to zero.
+# below are honestly `good`. The structural change on this pair is confined
+# to `vlans[]`: no committed configuration holds a VLAN record, and VLAN
+# records appear on the way back from the tagged sub-interfaces (see
+# `vlans[].id`).
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
 # a full `run_full_mesh.py` pass over the committed corpus, resolved through
@@ -134,7 +136,7 @@ per_field_expectation:
   # -- Interfaces -- the surface that survives on this pair ------------------
   #
   # Stated loudly because it inverts the AOS-CX pair's finding: the interface
-  # list does NOT shrink here.  30 source records across the 8 cells, 30
+  # list does NOT shrink here.  33 source records across the 8 cells, 33
   # survivors, zero dropped.  OPNsense names (`em0`, `igc0`, `vlan0.20`) pass
   # through the XR render verbatim as `interface <name>` stanzas rather than
   # being normalised into XR 4-segment form.  The three losses below are
@@ -145,7 +147,7 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on all 8 cells.  Verified at record level rather than cell
-      level: 30 interface records in, the same 30 names out, no additions and
+      level: 33 interface records in, the same 33 names out, no additions and
       no drops.
     references: [opnsense-iosxr-surface]
 
@@ -153,7 +155,7 @@ per_field_expectation:
     disposition: good
     note: >
       Preserved on all 5 cells that populate it — identical on every one of
-      the 30 records.  Both matrices declare
+      the 33 records.  Both matrices declare
       `/interfaces/interface/config/description` at the exact path (opnsense
       declares it lossy in its own matrix, but no committed cell exercises
       that degradation on this pair).
@@ -202,15 +204,18 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 8 cells, and — like `hostname` — the direction is
-      addition rather than deletion: `'' -> 'ianaift:other'`.  opnsense never
-      populates the canonical interface type; the IOS-XR parser infers it
-      from the name prefix (GigabitEthernet -> ethernetCsmacd, Loopback ->
-      softwareLoopback, Bundle-Ether -> ieee8023adLag), and OPNsense names
-      match no prefix, so every record lands on the fallback.  cisco_iosxr
-      declares `/interfaces/interface/config/type` LOSSY in its own right.
-      Harmless for forwarding; misleading for any inventory tooling that
-      reads the canonical type.
+      Drifts on all 8 cells and on all 33 records, and — like `hostname` — the
+      direction is mostly addition rather than deletion: `'' ->
+      'ianaift:other'` on 23 records.  opnsense populates the canonical
+      interface type only on a VLAN device that rides on a port, which it
+      reads as a sub-interface of that port (`ianaift:ethernetCsmacd`, 10
+      records); the IOS-XR parser infers it from the name prefix
+      (GigabitEthernet -> ethernetCsmacd, Loopback -> softwareLoopback,
+      Bundle-Ether -> ieee8023adLag), and OPNsense names match no prefix, so
+      every record lands on the fallback.  cisco_iosxr declares
+      `/interfaces/interface/config/type` LOSSY in its own right. Harmless for
+      forwarding; misleading for any inventory tooling that reads the
+      canonical type.
     references: [opnsense-iosxr-surface]
 
   "interfaces[].lag_member_of":
@@ -245,16 +250,18 @@ per_field_expectation:
       with a warning.  Re-author first-hop redundancy on the XR side by hand.
     references: [opnsense-iosxr-surface]
 
-  # -- VLANs -- the one structural collapse on this pair ---------------------
+  # -- VLANs -- the one list that changes length on this pair ----------------
   #
-  # The parent list goes 5 -> 0 on both cells that populate it (10 records in,
-  # 0 out overall).  The reconciler collapses that: the FIRST `vlans[].*` key
-  # in file order carries the record-level loss and every later sibling is
-  # classified STRUCTURAL_ONLY.  `vlans[].id` is written first and carries the
-  # `unsupported`; the five siblings below are `good` because a loss declared
-  # on them could never be evidenced by any cell.  Their `good` means "when a
-  # VLAN record survives, this attribute survives with it" — which on this
-  # pair is vacuous, and is said so rather than implied.
+  # No cell's source holds a VLAN record.  On the two cells whose VLAN
+  # devices ride on a port, 5 VLAN records APPEAR on the way back on each (0
+  # records in, 10 out overall; see `vlans[].id`).  The reconciler collapses
+  # that: the FIRST `vlans[].*` key in file order carries the record-level
+  # signal and every later sibling is classified STRUCTURAL_ONLY.
+  # `vlans[].id` is written first and carries the `unsupported`; the five
+  # siblings below are `good` because a loss declared on them could never be
+  # evidenced by any cell.  Their `good` means "when a VLAN record survives,
+  # this attribute survives with it" — which on this pair is vacuous, and is
+  # said so rather than implied.
 
   "vlans[].id":
     disposition: unsupported

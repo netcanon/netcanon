@@ -17,8 +17,8 @@
 # here can carry, and it belongs at the top of any cutover plan.
 #
 # STRUCTURALLY this pair is the inverse of the usual shape: the interface
-# inventory does not shrink, it GROWS — 30 source records across the 8
-# cells, 31 after the round-trip, and zero source interface names dropped
+# inventory does not shrink, it GROWS — 33 source records across the 8
+# cells, 34 after the round-trip, and zero source interface names dropped
 # on any cell.  The one differing cell gains `lagg0`, the LAG netdev
 # materialised as its own interface record.  Because the list changes
 # length there, the reconciler routes that list's record-level signal to
@@ -145,11 +145,11 @@ per_field_expectation:
 
   # -- Interfaces -- inventory grows by one, three attributes at issue -------
   #
-  # 30 source interface records across the 8 cells, 31 after the round-trip,
+  # 33 source interface records across the 8 cells, 34 after the round-trip,
   # and ZERO source interface names dropped on any cell.  `em0`-`em4`,
   # `igc0`, `ixl0`, `lo0`, `vlan0.10`…`vlan0.150`, `mismatch0`/`mismatch1`
   # all survive.  The one cell whose record set differs (`kitchen_sink.xml`,
-  # 7 -> 8) GAINS `lagg0`, the LAG netdev rendered as its own interface.
+  # 10 -> 11) GAINS `lagg0`, the LAG netdev rendered as its own interface.
   #
   # One sub-field drifts that this key list has no slot for:
   # `interfaces[].dhcp_client_v6` is `track6` on two cells, one record
@@ -161,92 +161,87 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      This key carries the interfaces list's record-level signal for the
-      pair, and the honest description of that signal is an ADDITION, not a
-      loss.  On 7 of 8 cells the source and round-tripped name sets are
-      identical.  On `kitchen_sink.xml` the count goes 7 -> 8: every source
-      name survives and `lagg0` appears alongside them, because the VyOS
-      render materialises the LAG netdev as its own interface stanza —
-      here as an empty `ethernet lagg0 { }`, since `lagg0` does not match
-      the `^bond\d+$` shape the render uses to pick the `bonding` block
-      type.
-      Recorded `lossy` and deliberately NOT `unsupported`: no interface
-      record vanishes anywhere on this pair, so the #436 rule that forces
-      `unsupported` on a vanished record does not apply.  What drifts is
-      the shape of the inventory, not its contents.
-      One operational caveat that does not change the disposition: those
-      names are preserved, not translated.  `ethernet em0`, `ethernet
-      igc0`, `ethernet vlan0.20` are FreeBSD device names rendered into
-      VyOS grammar, and the fidelity harness scores PRESERVATION, not
-      target-syntax validity.  Run the port-name translator before applying
-      the output — a bare `run_plan` skips it by design.
+      This key carries the interfaces list's record-level signal for the pair,
+      and the honest description of that signal is an ADDITION, not a loss.
+      On 7 of 8 cells the source and round-tripped name sets are identical.
+      On `kitchen_sink.xml` the count goes 10 -> 11: every source name
+      survives and `lagg0` appears alongside them, because the VyOS render
+      materialises the LAG netdev as its own interface stanza — here as an
+      empty `ethernet lagg0 { }`, since `lagg0` does not match the `^bond\d+$`
+      shape the render uses to pick the `bonding` block type. Recorded `lossy`
+      and deliberately NOT `unsupported`: no interface record vanishes
+      anywhere on this pair, so the #436 rule that forces `unsupported` on a
+      vanished record does not apply.  What drifts is the shape of the
+      inventory, not its contents. One operational caveat that does not change
+      the disposition: those names are preserved, not translated.  `ethernet
+      em0`, `ethernet igc0`, `ethernet vlan0.20` are FreeBSD device names
+      rendered into VyOS grammar, and the fidelity harness scores
+      PRESERVATION, not target-syntax validity.  Run the port-name translator
+      before applying the output — a bare `run_plan` skips it by design.
     references: [opnsense-vyos-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      Populated on 16 of the 30 interface records and preserved on all 16,
-      byte-for-byte, across every cell.
-      Worth recording because the hazard is real on other `*__vyos` pairs
-      and was checked here: the VyOS render replaces an embedded double
-      quote with an apostrophe (`vyos/render.py::_q()`), because VyOS
-      rejects embedded quotes in a value string even when escaped
-      (vyos.dev/T1246) — the TEXT survives, the PUNCTUATION does not.  Zero
-      of the 16 OPNsense descriptions contain an embedded double quote, so
-      the sanitiser never fires on this pair.  vyos declares
-      `/interfaces/interface/config/description` SUPPORTED; opnsense
-      declares the same path LOSSY, but on its own render path as a
-      target, which does not bear on it as a source here.
+      Populated on 17 of the 33 interface records and preserved on all 17,
+      byte-for-byte, across every cell. Worth recording because the hazard is
+      real on other `*__vyos` pairs and was checked here: the VyOS render
+      replaces an embedded double quote with an apostrophe
+      (`vyos/render.py::_q()`), because VyOS rejects embedded quotes in a
+      value string even when escaped (vyos.dev/T1246) — the TEXT survives, the
+      PUNCTUATION does not.  Zero of the 17 OPNsense descriptions contain an
+      embedded double quote, so the sanitiser never fires on this pair.  vyos
+      declares `/interfaces/interface/config/description` SUPPORTED; opnsense
+      declares the same path LOSSY, but on its own render path as a target,
+      which does not bear on it as a source here.
     references: [opnsense-vyos-surface]
 
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 30 of 30 records — zero differing on any
-      cell.  Exercised rather than merely empty: `em4` on
-      `kitchen_sink.xml` is administratively down on the source, renders as
-      a `disable` line inside `ethernet em4 { … }`, and re-parses down.
-      Both matrices declare `/interfaces/interface/config/enabled`
-      supported.
+      Admin state preserved on 33 of 33 records — zero differing on any cell.
+      Exercised rather than merely empty: `em4` on `kitchen_sink.xml` is
+      administratively down on the source, renders as a `disable` line inside
+      `ethernet em4 { … }`, and re-parses down. Both matrices declare
+      `/interfaces/interface/config/enabled` supported.
     references: [opnsense-vyos-surface]
 
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on 30 of 30 records.  Coverage is thin and the declaration
+      Preserved on 33 of 33 records.  Coverage is thin and the declaration
       does not make up for it, so both halves are stated plainly: MTU is
-      populated on exactly ONE record across the whole corpus (`em0` =
-      1500 on `kitchen_sink.xml`), it renders as an `mtu 1500` line and
-      re-parses unchanged.  vyos declares
-      `/interfaces/interface/config/mtu` SUPPORTED; opnsense declares
-      nothing for the path at any level — neither supported, lossy nor
-      unsupported — so this `good` rests on a single clean measurement plus
-      a one-sided declaration.  A jumbo-frame MTU is untested on this pair.
+      populated on exactly ONE record across the whole corpus (`em0` = 1500 on
+      `kitchen_sink.xml`), it renders as an `mtu 1500` line and re-parses
+      unchanged.  vyos declares `/interfaces/interface/config/mtu` SUPPORTED;
+      opnsense declares nothing for the path at any level — neither supported,
+      lossy nor unsupported — so this `good` rests on a single clean
+      measurement plus a one-sided declaration.  A jumbo-frame MTU is untested
+      on this pair.
     references: [opnsense-vyos-surface]
 
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on 30 of 30 records; IPv6 is populated on 3 of them and
-      every address + prefix-length survives, including the link-local
-      `fe80::1/64` on `vlan0.30` and the global `2001:db8:10::1/64` on
-      `em1`.  Both matrices declare `/interfaces/interface/ipv6/address/ip`
-      and `.../prefix-length` supported.
-      Separately, and NOT a claim about this key: a prefix taken from
-      another interface (`track6`) is a review line — see the reference
-      doc's note on `dhcp_client_v6`, which this key list cannot address.
+      Preserved on 33 of 33 records; IPv6 is populated on 3 of them and every
+      address + prefix-length survives, including the link-local `fe80::1/64`
+      on `vlan0.30` and the global `2001:db8:10::1/64` on `em1`.  Both
+      matrices declare `/interfaces/interface/ipv6/address/ip` and
+      `.../prefix-length` supported. Separately, and NOT a claim about this
+      key: a prefix taken from another interface (`track6`) is a review line —
+      see the reference doc's note on `dhcp_client_v6`, which this key list
+      cannot address.
     references: [opnsense-vyos-surface]
 
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on 30 of 30 records and the widest-populated field on the
-      pair — 22 of the 30 records carry IPv4, every address and
-      prefix-length survives, and multi-address interfaces keep both
-      entries.  Both matrices declare `/interfaces/interface/ipv4/address/ip`
-      and `.../prefix-length` supported.  This is the field the migration
-      most depends on and it is clean.
-      One thing it does NOT carry: the CARP virtual IPs.  Those live on
+      Preserved on 33 of 33 records and the widest-populated field on the pair
+      — 22 of the 33 records carry IPv4, every address and prefix-length
+      survives, and multi-address interfaces keep both entries.  Both matrices
+      declare `/interfaces/interface/ipv4/address/ip` and `.../prefix-length`
+      supported.  This is the field the migration most depends on and it is
+      clean. One thing it does NOT carry: the CARP virtual IPs.  Those live on
       `interfaces[].vrrp_groups`, which is `unsupported` below — the real
       addresses survive, the virtual ones do not.
     references: [opnsense-vyos-surface]
@@ -254,10 +249,11 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      The OPNsense parser types its VLAN devices (`ianaift:l3ipvlan`), and
-      VyOS loses the type: the render writes each device as an `ethernet
-      vlan0.<n>` stanza, not as a `vif` of the port it rides on, and the VyOS
-      parser reads that back untyped. Drifts on
+      The OPNsense parser types a VLAN device that rides on a port as a
+      sub-interface of it (`ianaift:ethernetCsmacd`), and VyOS loses the type:
+      the render writes each device as an `ethernet vlan0.<n>` stanza, not as
+      a `vif` of the port it rides on, with a comment line that says the tag
+      is not carried; and the VyOS parser reads that back untyped. Drifts on
       `user_contrib_supergate_opn25.xml`; on `kitchen_sink.xml` the inventory
       changes size and the drift is attributed to `interfaces[].name`. That is
       the path the mesh measures, which translates no port name; a plan
@@ -269,22 +265,21 @@ per_field_expectation:
     disposition: good
     note: >
       This key measures what happens to the membership pointer on a record
-      that survives, and it is populated on exactly 2 of the 30 records —
+      that survives, and it is populated on exactly 2 of the 33 records —
       `em2` and `em3` on `kitchen_sink.xml`, the single LAG-carrying cell,
-      which is also the single cell whose interface list changes length.
-      Both pointers do go null there.  That is not a second finding: it is
-      the same bundle disappearing that the interfaces list's structural
-      signal already claims at `interfaces[].name`, and that `lags` records
-      once more where the bundle itself is measured.  Declaring a loss here
-      too would count one mechanism three times.
-      On the other 7 cells no interface carries a `lag_member_of` value at
-      all, so there is nothing to preserve or drop.
+      which is also the single cell whose interface list changes length. Both
+      pointers do go null there.  That is not a second finding: it is the same
+      bundle disappearing that the interfaces list's structural signal already
+      claims at `interfaces[].name`, and that `lags` records once more where
+      the bundle itself is measured.  Declaring a loss here too would count
+      one mechanism three times. On the other 7 cells no interface carries a
+      `lag_member_of` value at all, so there is nothing to preserve or drop.
       For the record, vyos declares `/interfaces/interface/lag-member-of`
       SUPPORTED and does honour it — a probe that renames the bundle to
       `bond0` recovers both pointers cleanly, which is what identifies the
-      cause as the name shape rather than the attribute.
-      The operational consequence is real and is stated in full under
-      `lags` — read that entry before migrating a box with a bundle.
+      cause as the name shape rather than the attribute. The operational
+      consequence is real and is stated in full under `lags` — read that entry
+      before migrating a box with a bundle.
     references: [opnsense-vyos-surface]
 
   "interfaces[].vrrp_groups":

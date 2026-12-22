@@ -268,11 +268,12 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The OPNsense parser types its VLAN devices (`ianaift:l3ipvlan`) and
-      leaves every other interface untyped. The VLAN devices come back typed
-      as they were; the drift is `lo0`, which the RouterOS render writes under
-      `/interface bridge` and which comes back typed as a bridge
-      (`ianaift:bridge`), on `user_contrib_supergate_opn25.xml`.
+      The OPNsense parser types a VLAN device that rides on a port as a
+      sub-interface of it (`ianaift:ethernetCsmacd`) and leaves every other
+      interface untyped. The VLAN devices come back typed as they were; the
+      drift is `lo0`, which the RouterOS render writes under `/interface
+      bridge` and which comes back typed as a bridge (`ianaift:bridge`), on
+      `user_contrib_supergate_opn25.xml`.
     references: [mikrotik_iface_naming]
 
   interfaces[].mtu:

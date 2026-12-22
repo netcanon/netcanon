@@ -148,13 +148,17 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 8 cells and on all 30 interface records in the corpus:
-      the source carries no type at all and the target invents
-      `ianaift:other`.  `_infer_type()` in the NX-OS parser derives the IANA
-      ifType from the NX-OS name prefix and falls back to `other` for
-      anything unrecognised — no FreeBSD device name (`em0`, `igc0`, `ixl0`,
-      `lo0`) matches a prefix.  Cosmetic: it is a derived attribute, and
-      renaming the ports to NX-OS-native names resolves it as a side effect.
+      Drifts on all 8 cells and on all 33 interface records in the corpus.  On
+      23 the source carries no type at all and the target invents
+      `ianaift:other`:  `_infer_type()` in the NX-OS parser derives the IANA
+      ifType from the NX-OS name prefix and falls back to `other` for anything
+      unrecognised — no FreeBSD device name (`em0`, `igc0`, `ixl0`, `lo0`)
+      matches a prefix.  The other 10 are VLAN devices that ride on a port,
+      which the OPNsense parser reads as sub-interfaces of it
+      (`ianaift:ethernetCsmacd`); their names (`vlan0.20`) begin with the
+      `vlan` prefix, so NX-OS reads them back as `ianaift:l3ipvlan`.
+      Cosmetic: it is a derived attribute, and renaming the ports to
+      NX-OS-native names resolves it as a side effect.
     references: [opnsense-nxos-surface]
 
   "interfaces[].mtu":
