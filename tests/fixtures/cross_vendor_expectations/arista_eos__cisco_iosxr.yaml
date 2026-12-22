@@ -192,9 +192,10 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Degrades on 100% of records — 152 interfaces across all 6 cells, without
-      exception: `ianaift:ethernetCsmacd` and `ianaift:ieee8023adLag` both
-      collapse to `ianaift:other`.
+      Drifts on all 8 cells, on every record but the loopbacks, which keep
+      `ianaift:softwareLoopback`: `ianaift:ethernetCsmacd`,
+      `ianaift:ieee8023adLag` and `ianaift:l3ipvlan` all collapse to
+      `ianaift:other`.
       The mechanism is declared, not mysterious.  cisco_iosxr states that its
       CLI parser infers interface type from an XR name prefix
       (`GigabitEthernet`, `Loopback`, `Bundle-Ether`, `MgmtEth`, `tunnel-*`),
@@ -485,7 +486,7 @@ per_field_expectation:
   "local_users[].hashed_password":
     disposition: lossy
     reason: >
-      Every surviving secret is re-wrapped for IOS-XR, never re-hashed: 7
+      Every surviving secret is re-wrapped for IOS-XR, never re-hashed: 10
       SHA-512 crypt (`$6$`) as `secret 10`, 2 MD5 crypt (Cisco type 5) as
       `secret 5`. The crypt payload is byte-identical on every one; only the
       canonical wrapper around it changes (vendor tag or type digit), which is

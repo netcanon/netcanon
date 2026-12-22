@@ -12,19 +12,22 @@
 # pools), which has no AOS-CX home at all.
 #
 # The dominant loss on this pair is NOT the structural record drop seen on
-# aruba_aoscx__arista_eos.  The interface inventory is fully preserved: 144
-# records in, 144 out, every name intact on all 15 cells.  Instead a SINGLE
-# mechanism produces four separate measured symptoms.  aruba_aoscx classifies
-# an interface by the SHAPE of its name (`1/1/1` physical, `vlan N` SVI,
-# `lag N` LAG, `loopback N`, `mgmt`), and every Cisco-shaped name classifies
-# as `unknown` — verified directly on TenGigabitEthernet1/0/1,
-# GigabitEthernet0/0/1, Port-channel1, Vlan10 and Loopback0.  Four render
-# gates key off that classification and all four fail closed:
+# aruba_aoscx__arista_eos.  The interface inventory is preserved but on one
+# committed input, whose whole interface list is sub-interfaces of two
+# 802.1Q tags that AOS-CX has no form for (see `interfaces[].name`), and
+# every name that arrives is intact.  Instead a SINGLE mechanism produces
+# four separate measured symptoms.  aruba_aoscx classifies an interface by
+# the SHAPE of its name (`1/1/1` physical, `vlan N` SVI, `lag N` LAG,
+# `loopback N`, `mgmt`), and a Cisco-shaped port name classifies as
+# `unknown` — verified directly on TenGigabitEthernet1/0/1,
+# GigabitEthernet0/0/1, Port-channel1 and Loopback0 (an SVI's `Vlan10` is
+# read as an SVI).  Four render gates key off that classification, and
+# all four failed closed:
 #
-#   * interface_type      -> ianaift:other on 144 of 144 records
-#   * switchport surface  -> 40 L2 ports in, 0 out
-#   * VLAN membership     -> 95 port-to-VLAN bindings in, 0 out
-#   * LAG mode            -> 6 LACP bundles in, 0 out (all become `static`)
+#   * interface_type      -> ianaift:other on every record but the SVIs
+#   * switchport surface  -> L2 ports in, none out
+#   * VLAN membership     -> port-to-VLAN bindings in, none out
+#   * LAG mode            -> LACP bundles in, none out (all become `static`)
 #
 # Those four are ONE loss reported four times.  None of them is independent
 # corroboration for any other, and each entry below says so rather than
@@ -156,7 +159,7 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      131 of 137 records arrive across the 10 cells that populate
+      All but 6 records arrive across the 10 cells that populate
       interfaces, every surviving name intact.  The 6 that do not are the
       whole interface list of one committed input, each a sub-interface of
       two 802.1Q tags (`encapsulation dot1Q <outer> second-dot1q <inner>`).
@@ -190,7 +193,8 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Preserved on all 11 cells that populate interfaces.  AOS-CX renders
+      Preserved on 9 of 14 cells.  On 1 further cell the whole `interfaces`
+      list drifted at once (see `interfaces[].name`).  AOS-CX renders
       `no shutdown` / `shutdown` per stanza, so an administratively down
       Catalyst port arrives administratively down.
     references: [iosxecli-aoscx-surface]
@@ -198,9 +202,11 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on all 4 cells that set an MTU.  Only 4 of 15 cells carry a
-      non-default MTU, so this `good` rests on a narrow sample — but it is a
-      real round-trip on those 4, not a declaration.
+      Preserved on 3 of 14 cells.  On 1 further cell the whole `interfaces`
+      list drifted at once (see `interfaces[].name`), and with it the MTU
+      that cell sets.  Few cells carry a non-default MTU, so this `good`
+      rests on a narrow sample — but it is a real round-trip on those 3,
+      not a declaration.
     references: [iosxecli-aoscx-surface]
 
   "interfaces[].ipv4_addresses":
@@ -227,13 +233,15 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 11 cells that populate interfaces, and it is total:
-      144 of 144 records land on `ianaift:other`.  aruba_aoscx declares
+      Drifts on all 10 cells that populate interfaces: every record that
+      arrives but the SVIs, which keep `ianaift:l3ipvlan`, lands on
+      `ianaift:other`.  aruba_aoscx declares
       `/interfaces/interface/config/type` lossy because AOS-CX carries no IANA
       ifType and the codec infers it from the interface-name shape (`1/1/1`,
-      `vlan N`, `lag N`, `loopback N`).  Cisco-shaped names match none of
-      those shapes — `TenGigabitEthernet1/0/1`, `Port-channel1`, `Vlan10` and
-      `Loopback0` all classify as `unknown`.  Recorded lossy rather than
+      `vlan N`, `lag N`, `loopback N`).  Cisco-shaped port names match none
+      of those shapes — `TenGigabitEthernet1/0/1`, `Port-channel1` and
+      `Loopback0` all classify as `unknown`; `Vlan10` is read as an SVI.
+      Recorded lossy rather than
       unsupported because the target models the concept perfectly well: with
       port names translated to AOS-CX shape first, the type round-trips on
       every renamed record.  Anything downstream that keys off interface type
@@ -591,8 +599,8 @@ per_field_expectation:
     note: >
       BOTH matrices declare `/anycast-gateway-mac` supported, and this `good`
       rests on those two declarations rather than on an observed round-trip:
-      no cell on this pair populates the field (empty on both sides on all 15,
-      including the kitchen-sink cell).  Said plainly because an unexercised
+      no cell on this pair populates the field (empty on all 14 cells, the
+      kitchen-sink cell included).  Said plainly because an unexercised
       `good` is weaker evidence than a measured one — and note that the
       per-SVI `virtual_gateway_address` companion is declared lossy by
       aruba_aoscx, so this should not be read as "anycast gateway migrates

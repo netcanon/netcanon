@@ -380,9 +380,9 @@ per_field_expectation:
   local_users:
     disposition: lossy
     reason: >
-      2 of 12 accounts arrive across the 6 cells that populate local users;
-      the list shrinks on 6 of them. The 7 accounts that vanish carry 7
-      SHA-512 crypt (`$6$`). NX-OS can consume a `$5$` or `$1$` crypt string
+      2 of 15 accounts arrive across the 8 cells that populate local users;
+      the list shrinks on every one of them. The 10 accounts that vanish for
+      their secret carry 10 SHA-512 crypt (`$6$`). NX-OS can consume a `$5$` or `$1$` crypt string
       under `password 5`, or a genuine plaintext password; anything else is
       refused on purpose (#461) with a review comment naming the account and
       no user entry. Before that change the value was written behind `password

@@ -12,10 +12,10 @@
 # IOS-XE router re-homed onto ASR9k / NCS-class XR.
 #
 # Unusually for this mesh, the dominant loss is NOT the interface inventory
-# shrinking.  Across all 15 cells, 144 interface records go in and 144 come
-# out, and the six audited interface sub-fields drift ZERO times over those
-# 144 records.  They are `good` because they are good, not because the
-# matrices flatter them.
+# shrinking.  On every cell the interface records that go in come out,
+# under the same names, and the six interface sub-fields declared `good`
+# below drift on no cell.  They are `good` because they are good, not
+# because the matrices flatter them.
 #
 # The structural collapse lands on `vlans` and `vxlan_vnis` instead, where the
 # whole list is emptied.  `vlans[].id` and `vxlan_vnis[].vni` are written FIRST
@@ -128,11 +128,12 @@ per_field_expectation:
 
   # -- Interfaces -- the surface that crosses intact ------------------------
   #
-  # No structural loss here, which is what makes this pair unusual.  144
-  # interface records in, 144 out, across all 15 cells; the six sub-fields
-  # below drift ZERO times over those records.  Verified by parsing every
-  # fixture with cisco_iosxe_cli, rendering with cisco_iosxr, re-parsing and
-  # diffing record-by-record — not inferred from the matrices.
+  # No structural loss here, which is what makes this pair unusual.  Every
+  # interface record that goes in comes out, on every cell; the six
+  # sub-fields below that are `good` drift on no cell.  Verified by parsing
+  # every fixture with cisco_iosxe_cli, rendering with cisco_iosxr,
+  # re-parsing and diffing record-by-record — not inferred from the
+  # matrices.
 
   "interfaces[].name":
     disposition: good
@@ -154,7 +155,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Preserved on all 10 populated cells (139 records).  Admin state survives
+      Preserved on all 10 populated cells.  Admin state survives
       the round-trip: a shut port on IOS-XE arrives shut on IOS-XR.
     references: [iosxecli-iosxr-surface]
 

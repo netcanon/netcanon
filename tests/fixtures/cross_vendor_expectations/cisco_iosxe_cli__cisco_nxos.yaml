@@ -121,7 +121,7 @@ per_field_expectation:
       Names are carried verbatim by design -- the cross-mesh audit scores name
       STABILITY; native translation (`TenGigabitEthernet1/0/1` ->
       `Ethernet1/1`) belongs to the orchestrator's port-rename layer, which
-      this path does not engage.  131 of 137 records arrive across the 10
+      this path does not engage.  All but 6 records arrive across the 10
       cells that populate interfaces.  The 6 that do not are the whole
       interface list of one committed input, each a sub-interface of two
       802.1Q tags (`encapsulation dot1Q <outer> second-dot1q <inner>`).  The
@@ -258,7 +258,8 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      The IANA ifType drops on 9 of the 11 cells that carry interfaces:
+      The IANA ifType drops on 7 of the 10 cells that carry interfaces (an
+      eighth loses its whole interface list; see `interfaces[].name`):
       `ianaift:ethernetCsmacd` re-parses as `ianaift:other`.  NX-OS spells
       every speed with the single `Ethernet` prefix, and its parser infers
       ifType from that name prefix, so IOS-XE speed-prefixed names
@@ -625,8 +626,8 @@ per_field_expectation:
     note: >
       NX-OS declares `/anycast-gateway-mac` supported, and the IOS-XE
       parser reads the `mac-address` of the first anycast gateway's interface
-      as it -- but no committed fixture on this pair
-      populates it (0 of 15 cells), so this rests on the declaration
+      as it -- but it is not populated on this pair
+      (0 of 14 cells), so this rests on the declaration
       rather than on an observed round-trip.  Stated plainly rather than left
       implicit.
     references: [iosxecli-nxos-surface]

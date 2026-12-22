@@ -14,12 +14,12 @@
 # This file is the reverse of aruba_aoscx__arista_eos.yaml and it does NOT
 # mirror it. Read one difference first, because it changes how every other
 # entry should be read: the interface inventory does NOT shrink on this
-# pair. Source -> round-tripped record counts are 17->17, 30->30, 39->39,
-# 4->4, 66->66, 13->13 on the six cells, and `interfaces[].name` is
-# preserved on all of them. So unlike the reverse direction, each
-# `interfaces[].*` drift here is an INDEPENDENT measurement rather than one
-# record-count collapse showing up nine times — and the sub-fields recorded
-# `good` are genuinely good rather than good-by-luck.
+# pair. Every cell comes back with as many interface records as went in,
+# and `interfaces[].name` is preserved on all of them. So unlike the
+# reverse direction, each `interfaces[].*` drift here is an INDEPENDENT
+# measurement rather than one record-count collapse showing up nine
+# times — and the sub-fields recorded `good` are genuinely good rather
+# than good-by-luck.
 #
 # The mesh round-trip carries EOS port names through verbatim.  That was
 # once the dominant loss, with three symptoms: the AOS-CX renderer wrote its
@@ -145,17 +145,16 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on 6 of 6 cells with no record-count change (17->17, 30->30,
-      39->39, 4->4, 66->66, 13->13).  The AOS-CX render carries EOS interface
-      names through verbatim rather than translating them to the `1/1/N`
-      form — which is why the name survives here.
+      Preserved on 8 of 8 cells, and no cell changes its record count.
+      The AOS-CX render carries EOS interface names through verbatim
+      rather than translating them to the `1/1/N` form — which is why the
+      name survives here.
     references: [arista-aoscx-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 4 cells that populate descriptions (23, 35, 2 and 13
-      described interfaces respectively; zero drift rows).  Both matrices
+      Preserved on all 5 cells that populate it; zero drift rows.  Both matrices
       declare `/interfaces/interface/config/description` supported and the
       round-trip agrees.
     references: [arista-aoscx-surface]
@@ -214,10 +213,11 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 8 cells and on 169 record-cells in the aggregate — the
-      largest single drift population on the pair — with every record
-      landing on `ianaift:other` (`ianaift:ethernetCsmacd` and
-      `ianaift:ieee8023adLag` are the common sources).  aruba_aoscx declares
+      Drifts on all 8 cells — the largest single drift population on the
+      pair — with every record but the SVIs, which keep
+      `ianaift:l3ipvlan`, landing on `ianaift:other`
+      (`ianaift:ethernetCsmacd`, `ianaift:softwareLoopback` and
+      `ianaift:ieee8023adLag` alike).  aruba_aoscx declares
       `/interfaces/interface/config/type` lossy in its own right: AOS-CX
       carries no IANA ifType and the codec infers one from the interface-name
       shape, so an EOS name like `Ethernet1` is unrecognised.  Renaming ports
@@ -285,8 +285,8 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Drifts on all 3 cells that populate it (24 record-cells aggregate),
-      with the round-tripped VLAN record returning an empty address list.
+      Drifts on 4 of 8 cells, the 4 that populate it, with the round-tripped
+      VLAN record returning an empty address list.
       The address is NOT gone from the config.  This path translates no name,
       so the AOS-CX render writes it from the source's own `interface
       Vlan100` stanza, under that name (`synthesize_svis_from_vlan_l3` writes
@@ -451,9 +451,9 @@ per_field_expectation:
   "local_users[].name":
     disposition: unsupported
     reason: >
-      No account arrives: 0 of 12 across all 6 cells that populate local
-      users. The stored secrets on this corpus: 7 SHA-512 crypt (`$6$`), 2 MD5
-      crypt (Cisco type 5). AOS-CX can consume its own device-keyed `AQB`
+      No account arrives: 0 of 15 across the 8 cells that populate local
+      users. The 12 accounts refused for their secret carry 10 SHA-512
+      crypt (`$6$`), 2 MD5 crypt (Cisco type 5). AOS-CX can consume its own device-keyed `AQB`
       ciphertext, or a genuine plaintext password under `password plaintext`;
       anything else is refused on purpose (#461) with a review comment naming
       the account and no user entry. Before that change the value was written
@@ -484,9 +484,9 @@ per_field_expectation:
   "local_users[].hashed_password":
     disposition: good
     note: >
-      No secret is written in a form AOS-CX cannot consume. 9 accounts are
-      refused for their secret (7 SHA-512 crypt (`$6$`), 2 MD5 crypt (Cisco type
-      5)) and vanish with it; that loss is recorded once, under
+      No secret is written in a form AOS-CX cannot consume. 12 accounts are
+      refused for their secret (10 SHA-512 crypt (`$6$`), 2 MD5 crypt (Cisco
+      type 5)) and vanish with it; that loss is recorded once, under
       `local_users[].name`. No account arrives, so no value reaches the target
       to compare. Before #461 this key read preserved because the value was
       written behind `password ciphertext`, a slot that only holds AOS-CX's own

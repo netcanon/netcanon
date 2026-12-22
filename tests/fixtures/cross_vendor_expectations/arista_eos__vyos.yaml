@@ -14,12 +14,12 @@
 #
 # READ THIS BEFORE COMPARING WITH `cisco_iosxr__arista_eos.yaml`: the
 # interface half of this pair has the same shape as that one — the
-# inventory is FULLY PRESERVED, 169 interface records in and 169 out with
-# identical name sets on all 6 cells — so every `interfaces[].*` loss below
+# inventory is FULLY PRESERVED, every interface record of every cell
+# coming back under its own name — so every `interfaces[].*` loss below
 # is a genuine per-attribute loss standing on its own measurement, and the
 # interface sub-fields that survive are `good` rather than dragged down by a
-# vanishing parent. The VLAN half is the opposite: all 29 VLAN records
-# vanish together, so that ONE disappearance is claimed exactly once, under
+# vanishing parent. The VLAN half is the opposite: every VLAN record
+# vanishes, so that ONE disappearance is claimed exactly once, under
 # `vlans[].id`, and the five sibling `vlans[].*` keys are `good` so a single
 # structural loss is not counted five times.
 #
@@ -132,9 +132,9 @@ per_field_expectation:
 
   # -- Interfaces -- inventory intact, three attributes lost -----------------
   #
-  # The measured record count is the headline: 169 interface records across
-  # the 6 cells, 169 after the round-trip, with identical name sets on every
-  # cell.  `Ethernet1`, `Loopback0`, `Management1`, `Vlan110` and
+  # The measured record count is the headline: every cell comes back with
+  # the interface records it went in with, the name set identical.
+  # `Ethernet1`, `Loopback0`, `Management1`, `Vlan110` and
   # `Port-Channel3` all survive the VyOS render under the same name.
   # Nothing below is a knock-on effect of a vanishing parent record — each
   # loss was measured on its own.
@@ -142,33 +142,33 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on 8 of 8 cells: 169 source interface records, 169 after
-      parse -> render -> re-parse, identical name SETS.  Only the ordering
-      of the list changes, which is why an index-zipped comparison
-      misleadingly reports ~147 "renames"; keyed by name, zero interfaces
-      are added, dropped or renamed on any cell.
+      Preserved on 8 of 8 cells: as many interface records after parse ->
+      render -> re-parse as before, identical name SETS.  Only the
+      ordering of the list changes, which is why an index-zipped
+      comparison misleadingly reports "renames"; keyed by name, zero
+      interfaces are added, dropped or renamed on any cell.
     references: [arista-vyos-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      73 interface records carry a description and all 73 round-trip
+      Every interface record that carries a description round-trips
       byte-identical — zero drift on any cell.  Both matrices declare
       `/interfaces/interface/config/description` supported.
       Specifically checked, because it is the known hazard on a vyos
       TARGET: the vyos render replaces embedded double-quotes in free text
       with apostrophes (VyOS rejects embedded quotes in value strings even
       when escaped, vyos.dev/T1246), so a description can return with
-      altered punctuation.  It does not fire here — 0 of the 73
-      descriptions contain an embedded double quote, so this pair is clean
+      altered punctuation.  It does not fire here — no source
+      description contains an embedded double quote, so this pair is clean
       for both content AND punctuation.  The hazard is real for other
-      sources; it simply has no material to act on in these 6 fixtures.
+      sources; it simply has no material to act on in these fixtures.
     references: [arista-vyos-surface]
 
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 169 of 169 records — zero differing.  Both
+      Admin state preserved on every record — zero differing.  Both
       matrices declare `/interfaces/interface/config/enabled` supported.  A
       port that was `shutdown` on EOS arrives disabled on VyOS.
     references: [arista-vyos-surface]
@@ -176,17 +176,17 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on 169 of 169 records.  Honest about coverage: MTU is
-      actually populated on only ONE record in the whole corpus, and that
-      one round-trips unchanged.  Both codecs declare
+      Preserved on 2 of 8 cells; no cell drifts, and every record that
+      sets an MTU round-trips unchanged.  Honest about coverage: no other
+      cell sets one.  Both codecs declare
       `/interfaces/interface/config/mtu` supported, and the declaration
-      carries most of the weight here — a single record is thin evidence.
+      carries much of the weight here — two cells are thin evidence.
     references: [arista-vyos-surface]
 
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on 169 of 169 records; IPv6 is populated on 5 of them and
+      Preserved on every record; IPv6 is populated on 5 of them and
       every address + prefix-length survives.  Both matrices declare
       `/interfaces/interface/ipv6/address/ip` and `.../prefix-length`
       supported.  Note the asymmetry with the IPv4 key below: vyos declares
@@ -221,11 +221,11 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 8 cells and, unusually, on every single record: all 169
-      lose the IANA type hint entirely, going to the empty string.  The
-      breakdown is uniform with ZERO survivors of any type — 118
-      `ianaift:ethernetCsmacd`, 24 `ianaift:l3ipvlan`, 17
-      `ianaift:softwareLoopback` and 10 `ianaift:ieee8023adLag` all drop.
+      Drifts on all 8 cells and, unusually, on every single record: each
+      loses the IANA type hint entirely, going to the empty string.  The
+      breakdown is uniform with ZERO survivors of any type —
+      `ianaift:ethernetCsmacd`, `ianaift:l3ipvlan`,
+      `ianaift:softwareLoopback` and `ianaift:ieee8023adLag` all drop.
       Both matrices declare `/interfaces/interface/config/type` LOSSY in
       their own right, and vyos states the mechanism: it declares no IANA
       ifType and re-derives one from the interface-NAME shape (`ethN` ->
@@ -272,8 +272,8 @@ per_field_expectation:
       SUPPORTED, so the source side can emit first-hop redundancy even
       though no committed cell does.
       Stated plainly: no cell on this pair populates VRRP, so this rests on
-      the declarations, not on a measured round-trip — 0 differing of 169
-      records simply because both sides are empty on all of them.  Recover
+      the declarations, not on a measured round-trip — no record differs
+      simply because both sides are empty on all of them.  Recover
       first-hop redundancy from the source config by hand; the migration
       will not carry it, and unlike most gaps on this pair, re-authoring it
       on the target will not stick either.
@@ -281,9 +281,9 @@ per_field_expectation:
 
   # -- VLANs -- a real L2 database, and it does not cross --------------------
   #
-  # 4 of 6 cells populate `vlans`, 29 records in total, and they are richly
-  # populated: 28 carry a name, 27 carry tagged ports, 24 carry IPv4
-  # addressing, 3 carry untagged ports.  All 29 vanish.  That is ONE
+  # Most cells populate `vlans`, and the records are richly populated:
+  # most carry a name, tagged ports and IPv4 addressing; a few carry
+  # untagged ports.  All of them vanish.  That is ONE
   # structural loss with ONE cause, so it is claimed exactly once — here, on
   # `vlans[].id` — and the five sibling keys below are `good`.  Recording a
   # loss on each of them would count one disappearance six times and could
@@ -296,7 +296,7 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      A total drop, measured: 29 VLAN records across the 4 cells that carry
+      A total drop, measured: the VLAN records of every cell that carries
       them become 0 after parse -> render -> re-parse.  arista_eos declares
       `/vlans/vlan/id` SUPPORTED; vyos declares it UNSUPPORTED and states
       the cause — "VyOS has no top-level VLAN database; 802.1Q VLANs are
@@ -315,7 +315,7 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      28 of the 29 source VLAN records carry a name, and they do go away —
+      Most source VLAN records carry a name, and they do go away —
       but they go away because the VLAN RECORD goes away, which is claimed
       once under `vlans[].id`.  This key measures what happens to the VALUE
       when the record survives, and no VLAN record survives on this pair for
@@ -327,7 +327,7 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      24 of the 29 source VLAN records carry IPv4 addressing, which
+      Most source VLAN records carry IPv4 addressing, which
       disappears with its parent record — claimed once under `vlans[].id`.
       No VLAN-mount-specific loss is recorded here.
       Two things are worth knowing anyway.  vyos does declare
@@ -343,7 +343,7 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: good
     note: >
-      Populated on only 3 of the 29 source VLAN records, and lost with the
+      Populated on only a few source VLAN records, and lost with the
       parent record rather than on its own account — claimed once under
       `vlans[].id`.  Access-port membership has no per-VLAN home on VyOS at
       all (`/interfaces/interface/access-vlan` is separately declared
@@ -356,8 +356,8 @@ per_field_expectation:
   "vlans[].tagged_ports":
     disposition: good
     note: >
-      The most populated VLAN sub-field — 27 of 29 records carry trunk
-      membership — and the same reasoning applies: it disappears with the
+      The most populated VLAN sub-field — nearly every record carries
+      trunk membership — and the same reasoning applies: it disappears with the
       VLAN record, which `vlans[].id` claims.  vyos separately declares
       `/interfaces/interface/trunk-allowed-vlans` unsupported ("VyOS has no
       switchport trunk allowed-list; tagged VLANs are vif sub-ifaces"), so
@@ -368,7 +368,7 @@ per_field_expectation:
   "vlans[].description":
     disposition: good
     note: >
-      Measured empty on all 29 source VLAN records — no committed EOS cell
+      Measured empty on every source VLAN record — no committed EOS cell
       sets a VLAN description — so there is nothing for VyOS to lose even
       before the parent record vanishes.  arista_eos declares
       `/vlans/vlan/description` LOSSY on its own side, which would matter
@@ -414,7 +414,7 @@ per_field_expectation:
 
   # -- SNMP -- four keys clean, the v3 users lossy ---------------------------
   #
-  # 2 of the 6 cells carry an SNMP block: `ksator_dcs_7150s64_eos4224.txt`
+  # Two cells carry an SNMP block: `ksator_dcs_7150s64_eos4224.txt`
   # (community only) and `kitchen_sink.txt` (the full surface).  The
   # rendered VyOS `service snmp` node emits community, contact, location,
   # both v3 users and a trap target.
@@ -524,17 +524,21 @@ per_field_expectation:
   "local_users[].name":
     disposition: lossy
     reason: >
-      12 of 15 accounts arrive across the 8 cells that populate local users;
-      the list shrinks on 2 of them. The 3 that vanish are the accounts with
-      no stored secret: the VyOS render writes a review comment naming each,
-      in place of the account, since an account written for VyOS with no
-      password could log in with none. Up to 0.7.7 each was written as a
-      `login user` with no `authentication` node. Every account that holds a
-      password arrives. Recorded `lossy` rather than `unsupported`: an account
-      is left out only where the source holds no secret for it, and the rest
-      arrive. Before cutover, search the render for `review:` comments and
-      re-create each such account on the target with a password, or as an
-      account for remote (RADIUS or TACACS+) login.
+      8 of 15 accounts arrive across the 8 cells that populate local users;
+      the list shrinks on 4 of them. Two kinds of account are left out, and
+      the VyOS render writes a review comment naming each, in place of the
+      account.  The 3 accounts with no stored secret, since an account
+      written for VyOS with no password could log in with none (up to 0.7.7
+      each was written as a `login user` with no `authentication` node).
+      And the 4 the source gives privilege level 1, below an administrator,
+      since every local login user on VyOS has full configuration access and
+      sudo (see `local_users[].role`).  Every other account arrives.
+      Recorded `lossy` rather than `unsupported`: an account is left out
+      only where the source holds no secret for it or gives it less than an
+      administrator's rights, and the rest arrive. Before cutover, search
+      the render for `review:` comments and re-create each such account on
+      the target with a password and the rights it needs, or as an account
+      for remote (RADIUS or TACACS+) login.
     references: [arista-vyos-surface]
 
   "local_users[].role":
@@ -550,9 +554,10 @@ per_field_expectation:
   "local_users[].hashed_password":
     disposition: lossy
     reason: >
-      Every surviving secret is re-wrapped for VyOS, never re-hashed: 7 SHA-512
-      crypt (`$6$`) as `encrypted-password`, 2 MD5 crypt (Cisco type 5) as
-      `encrypted-password`. The crypt payload is byte-identical on every one;
+      Every surviving secret is re-wrapped for VyOS, never re-hashed: 8 SHA-512
+      crypt (`$6$`) as `encrypted-password`.  The 2 accounts with an MD5
+      crypt (Cisco type 5) secret are among those left out for their
+      privilege (see `local_users[].name`). The crypt payload is byte-identical on every one;
       only the canonical wrapper around it changes (vendor tag or type digit),
       which is what the string comparison measures. Recorded `lossy` for that
       reason, as on `vyos__juniper_junos` - but operationally this is the
@@ -567,7 +572,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Source-side gap: arista_eos declares NO `/radius-servers/*` path at
-      any level and produced zero RADIUS records on all 6 cells, so nothing
+      any level and produced no RADIUS record on any cell, so nothing
       reaches the target.  Recorded `not_applicable` on that basis rather
       than on the target's declaration.
       Stated for the migration report: unlike most gaps on this pair,

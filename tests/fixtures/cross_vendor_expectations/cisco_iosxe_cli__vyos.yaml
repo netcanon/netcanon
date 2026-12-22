@@ -14,8 +14,9 @@
 # READ THIS BEFORE COMPARING WITH `aruba_aoscx__vyos.yaml`: there the
 # dominant loss was structural — the interface list shrank and dragged
 # `interfaces[].*` down with it.  Here the interface inventory is
-# PRESERVED: 144 interface records in, 144 out, with identical name sets
-# on 14 of 15 cells.  Every interface loss below is therefore a genuine
+# PRESERVED: every interface record of every cell comes back under its
+# own name, and on one cell a LAG comes back as an interface as well (see
+# `interfaces[].name`).  Every interface loss below is therefore a genuine
 # per-attribute loss standing on its own measurement, and the interface
 # sub-fields that survive are declared `good` rather than dragged down by
 # a vanishing parent.  The `vlans[].*` block is the opposite case and is
@@ -148,10 +149,10 @@ per_field_expectation:
 
   # -- Interfaces -- inventory intact, three attributes lost -----------------
   #
-  # The measured record count is the headline: 144 interface records
-  # across the 15 cells, 144 after the round-trip, with identical name
-  # sets on 14 of 15 and 143 records available for name-keyed sub-field
-  # comparison.  IOS-XE naming survives verbatim —
+  # The measured record count is the headline: every interface record
+  # of every cell comes back under its own name, so every one is there
+  # for name-keyed sub-field comparison (one cell also gains a record, a
+  # LAG written as an interface).  IOS-XE naming survives verbatim —
   # `TenGigabitEthernet1/0/1`, `FortyGigabitEthernet1/1/1`,
   # `TwentyFiveGigE1/1/1`, `AppGigabitEthernet1/0/1`, `Vlan111`,
   # `Tunnel100`, `Modular-Cable1/2/3:4`, `Wideband-Cable1/2/3:4`.
@@ -161,36 +162,29 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      One cell of 15 changes its interface name set:
-      `batfish_cisco_interface.txt` (24 records in, 24 out).  Two things
-      happen there and they cancel in the count, which is exactly why a
-      record total is not a sufficient check.
-      First, the source parses TWO interface records both named
-      `ethernet` and only one survives.  Both source records carry
-      identical content — no description, no addresses, enabled,
-      `ianaift:ethernetCsmacd` — so no operator intent rides on the twin
-      that collapses.
-      Second, a record named `Port-channel1` APPEARS that the source
-      carried in `lags`, not in `interfaces`: the VyOS render emits the
-      bundle as an ordinary `ethernet Port-channel1 { … }` interface, so
-      it re-parses as a CanonicalInterface.  That is the `lags` mechanism
+      One cell changes its interface name set:
+      `batfish_cisco_interface.txt`, where every source record comes back
+      and one more APPEARS: `Port-channel1`, which the source carried in
+      `lags`, not in `interfaces`.  The VyOS render emits the bundle as
+      an ordinary `ethernet Port-channel1 { … }` interface, so it
+      re-parses as a CanonicalInterface.  That is the `lags` mechanism
       arriving from the other side; it is recorded there as well because
       it is measured on both records, NOT because either corroborates the
       other.
       Recorded `lossy` rather than `unsupported`: the interface inventory
-      is not vanishing.  On the other 14 cells the name set is identical
+      is not vanishing.  On every other cell the name set is identical
       and every IOS-XE name shape round-trips unchanged.
     references: [iosxecli-vyos-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      40 of 143 name-matched records populate a description and ALL 40
-      round-trip byte-identical — zero drift on any cell.
+      Every name-matched record that populates a description round-trips
+      byte-identical — zero drift on any cell.
       Checked explicitly against the VyOS free-text rewrite (the render
       replaces embedded double quotes with apostrophes, because VyOS
       rejects embedded quotes in value strings even when escaped —
-      vyos.dev/T1246): 0 of the 40 source descriptions contain an
+      vyos.dev/T1246): no source description contains an
       embedded double quote, so the rewrite never fires on this corpus.
       This `good` is a measurement, not an assumption, and the
       punctuation caveat is recorded as checked rather than left implied.
@@ -199,15 +193,15 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 143 of 143 name-matched records — zero
-      differing, with 138 records carrying a populated value.  A port
+      Admin state preserved on every name-matched record — zero
+      differing.  A port
       that was `shutdown` on IOS-XE arrives disabled on VyOS.
     references: [iosxecli-vyos-surface]
 
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on 137 of 137 name-matched records; an MTU is actually
+      Preserved on every name-matched record; an MTU is actually
       populated on 6 of them.  5 round-trip unchanged, including the
       1546-byte carrier sub-interfaces on `ntc_carrier_interfaces.txt`;
       the sixth is the umbrella capture's `Tunnel100`, whose `ip mtu
@@ -221,7 +215,7 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on 143 of 143 name-matched records; IPv6 is populated on
+      Preserved on every name-matched record; IPv6 is populated on
       5 of them and every address + prefix-length survives.  Same
       thin-coverage caveat as `mtu`, same clean result.
     references: [iosxecli-vyos-surface]
@@ -229,7 +223,7 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on 143 of 143 name-matched records, with 40 populated —
+      Preserved on every name-matched record, with 40 populated —
       the widest-exercised addressing field on the pair, and the one the
       migration most depends on.  Zero drift on any cell.
     references: [iosxecli-vyos-surface]
@@ -237,12 +231,11 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      The broadest loss on the pair: ALL 143 name-matched records lose
-      the IANA type hint, every one of them to the empty string.  ZERO
-      survive.  The breakdown is uniform by type — 88
-      `ianaift:ethernetCsmacd`, 17 `ianaift:softwareLoopback`, 17
-      `ianaift:l3ipvlan`, 12 `ianaift:other`, 5 `ianaift:ieee8023adLag`
-      and 4 `ianaift:tunnel`.
+      The broadest loss on the pair: EVERY name-matched record loses the
+      IANA type hint, every one of them to the empty string.  ZERO
+      survive, of any type — `ianaift:ethernetCsmacd`,
+      `ianaift:softwareLoopback`, `ianaift:l3ipvlan`, `ianaift:other`,
+      `ianaift:ieee8023adLag` and `ianaift:tunnel` alike.
       Both matrices declare `/interfaces/interface/config/type` LOSSY in
       their own right, and vyos states the cause: it declares no IANA
       ifType and infers one from the interface-name shape (`ethN` ->
@@ -309,8 +302,9 @@ per_field_expectation:
   # -- VLANs -- the campus L2 database, dropped whole ------------------------
   #
   # This block is the INVERSE of the interface block above: it is
-  # entirely correlated drift.  22 VLAN records across 4 cells become 0
-  # on all 4.  The whole-record loss is claimed ONCE, on `vlans[].id`.
+  # entirely correlated drift.  Every VLAN record of every cell that
+  # carries one is gone after the round-trip.  The whole-record loss is
+  # claimed ONCE, on `vlans[].id`.
   # The five sibling keys are `good` because each measures what happens
   # to the VALUE when the record survives, and here no record survives —
   # so there is nothing for them to drift on independently, and claiming
@@ -663,9 +657,8 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Source-side gap, measured: `cisco_iosxe_cli` populates
-      `evpn_type5_routes` on 0 of the 15 cells, including the EVPN leaf
-      fixture — its overlay prefixes arrive as VRF and VXLAN state, not
+      Source-side gap, measured: `evpn_type5_routes` is not populated on
+      any of the 14 cells, the EVPN leaf fixture included — its overlay prefixes arrive as VRF and VXLAN state, not
       as canonical type-5 records.  `cisco_iosxe_cli` does declare
       `/evpn-type5-routes/route` lossy, so it models the concept; it just
       never emits one from this corpus, and `vyos` declares it unsupported.
@@ -716,8 +709,8 @@ per_field_expectation:
   raw_sections:
     disposition: not_applicable
     note: >
-      Source-side gap, measured: `cisco_iosxe_cli` populates
-      `raw_sections` on 0 of the 15 cells and declares no path under raw
+      Source-side gap, measured: `raw_sections` is not populated on any
+      of the 14 cells, and `cisco_iosxe_cli` declares no path under raw
       sections.  `vyos` declares `/system/raw-sections/version-banner`
       LOSSY on its own side — the `// vyos-config-version` trailer it
       synthesises on render — which would matter only for a source that
