@@ -312,29 +312,28 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: lossy
     reason: >
-      Drifts on 5 of 7 cells.  The membership itself is not lost — the port
-      NAMES are, along with the identities they distinguish.  Measured on
-      `aoscx_dcn_arch4_core1_2.cfg`, VLAN 1: 29 untagged ports in, 25 out; the
-      24 physical `1/1/x` ports all survive and the five distinct entries
-      `lag 1`, `lag 2`, `lag 101`, `lag 102`, `lag 256` collapse into one
-      entry `lag`.  Every LAG on that VLAN becomes indistinguishable from
-      every other.  With port-name translation engaged the same cell
-      round-trips the full list.  Re-apply access/native VLAN assignment per
-      port-channel on the target and verify it explicitly.  The two cells
-      that preserve it are the two `aoscx_dcn_arch3_*leaf1a`
-      captures, whose VLAN 1 has one port, a LAG of `vlan trunk native 1
-      tag` -- which sends VLAN 1 tagged and takes no untagged frame -- so
-      VLAN 1 has no untagged port on either side.
+      Drifts on 5 of 7 cells.  The membership itself is not lost — the NAMES
+      of its LAG members change.  Measured on `aoscx_dcn_arch4_core1_2.cfg`,
+      VLAN 1: 27 untagged ports in, 27 out; the 24 physical `1/1/x` ports
+      survive as they are and the three LAGs come back with the space taken
+      out (`lag 1`, `lag 2`, `lag 256` -> `lag1`, `lag2`, `lag256`), none of
+      them an IOS-XE port-channel name.  With port-name translation engaged
+      the same cell round-trips the full list.  Re-apply access/native VLAN
+      assignment per port-channel on the target and verify it explicitly.  The
+      two cells that preserve it are the two `aoscx_dcn_arch3_*leaf1a`
+      captures, whose VLAN 1 has one port, a LAG of `vlan trunk native 1 tag`
+      -- which sends VLAN 1 tagged and takes no untagged frame -- so VLAN 1
+      has no untagged port on either side.
     references: [aoscx-iosxecli-surface]
 
   "vlans[].tagged_ports":
     disposition: lossy
     reason: >
-      Drifts on all 7 cells, same mechanism as
-      `vlans[].untagged_ports` — trunk membership survives for physical ports
-      and collapses for LAG members (`["lag 1", "lag 2", "lag 256"] -> ["lag"]`
-      on `aoscx_dcn_arch4_core1_1.cfg`, VLAN 101).  No cell survives: each has
-      a LAG among its trunk members.
+      Drifts on all 7 cells, same mechanism as `vlans[].untagged_ports` —
+      trunk membership survives for physical ports, and LAG members come back
+      with the space taken out (`["lag 1", "lag 2", "lag 256"]` -> `["lag1",
+      "lag2", "lag256"]` on `aoscx_dcn_arch4_core1_1.cfg`, VLAN 101).  No cell
+      survives: each has a LAG among its trunk members.
     references: [aoscx-iosxecli-surface]
 
   "vlans[].description":

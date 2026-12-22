@@ -20,7 +20,8 @@
 # `description`, `enabled`, `mtu` and `ipv6_addresses` are honestly `good`.
 #
 # Three interface mechanisms, measured separately: two-token AOS-CX names lose
-# their index (`lag 1` -> `lag`), interface_type collapses to `ianaift:other`
+# the space before their index (`lag 1` -> `lag1`), interface_type
+# collapses to `ianaift:other`
 # (the IOS-XR parser infers type from a name prefix AOS-CX names do not have),
 # and the active-gateway virtual address is dropped.  The first two are
 # artifacts of the bare `target.parse(target.render(source.parse()))` path the
@@ -134,27 +135,24 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      The interface inventory does NOT shrink — 157 source records against
-      157 re-parsed records over the 7 cells, verified by round-tripping each
+      The interface inventory does NOT shrink — 157 source records against 157
+      re-parsed records over the 7 cells, verified by round-tripping each
       fixture.  What changes is identity: AOS-CX names logical interfaces with
       a space, the IOS-XR renderer emits them verbatim (`interface lag 1`),
-      and the IOS-XR parser takes the first whitespace-delimited token as the
-      name — so `lag 1`, `lag 256`, `vlan 101` and `loopback 0` all come back
-      as bare `lag` / `vlan` / `loopback`.  62 of the 157 records are
-      two-token, and 56 of the 157 re-parsed records end up sharing a name
-      with at least one sibling (43 records in excess of the distinct name
-      count), so after cutover an operator diffing by interface name cannot
-      tell one bundle from another.  Physical ports (`1/1/1`) and `mgmt` are
-      unaffected.
-      This is a property of the bare parse-render-parse path the mesh
-      measures, not of the canonical model: re-running the same 7 cells
-      through `translate_port_names` (source aruba_aoscx, target cisco_iosxr,
-      empty rename map) yields IOS-XR-native names — `GigabitEthernet1/1/1/0`,
+      and the IOS-XR parser reads them back with the space taken out — so `lag
+      1`, `lag 256`, `vlan 101` and `loopback 0` come back as `lag1`,
+      `lag256`, `vlan101` and `loopback0`.  62 of the 157 records are
+      two-token and drift this way, and no two of the re-parsed records share
+      a name.  Physical ports (`1/1/1`) and `mgmt` are unaffected. This is a
+      property of the bare parse-render-parse path the mesh measures, not of
+      the canonical model: re-running the same 7 cells through
+      `translate_port_names` (source aruba_aoscx, target cisco_iosxr, empty
+      rename map) yields IOS-XR-native names — `GigabitEthernet1/1/1/0`,
       `Bundle-Ether256`, `Loopback0`, `MgmtEth0/RP0/CPU0/0` — with 0
       duplicates and 0 renamed records on re-parse.  Plan the cutover through
-      the port rename path; do not hand-render from a bare round-trip.
-      Note what that path costs, because it is not free: it auto-drops all 18
-      SVI records (`vlan N`), IOS-XR having no SVI to map them onto.
+      the port rename path; do not hand-render from a bare round-trip. Note
+      what that path costs, because it is not free: it auto-drops all 18 SVI
+      records (`vlan N`), IOS-XR having no SVI to map them onto.
     references: [aoscx-iosxr-surface]
 
   "interfaces[].description":
@@ -164,8 +162,8 @@ per_field_expectation:
       declare `/interfaces/interface/config/description` supported and the
       IOS-XR render round-trips it verbatim, including the long CANU-style
       `sw-leaf-002:53<==sw-spine-001` labels.  The description survives even
-      where the interface NAME does not, so on a name-collapsed record it is
-      the only reliable way back to the source port.
+      where the interface NAME changes, so it is a second way back to the
+      source port.
     references: [aoscx-iosxr-surface]
 
   "interfaces[].enabled":

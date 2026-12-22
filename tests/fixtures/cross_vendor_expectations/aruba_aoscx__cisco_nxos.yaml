@@ -12,13 +12,13 @@
 #
 # The dominant loss on this pair is NAMING, not inventory.  AOS-CX writes
 # two-token interface names (`lag 1`, `vlan 101`, `loopback 0`); the NX-OS
-# render emits them verbatim and the NX-OS parser keeps only the leading
-# keyword, so 62 records come back as bare `lag` / `vlan` / `loopback`.  That
-# one mechanism drives `interfaces[].name`, `interfaces[].interface_type`
-# (NX-OS infers type from the name prefix, so 122 records type as
-# `ianaift:other`), `interfaces[].lag_member_of`, `lags`, and the VLAN
-# membership lists — several LAG members collapse onto the single name `lag`
-# and the list de-duplicates.
+# render emits them verbatim and the NX-OS parser reads them back with the
+# space taken out, so 62 records come back as `lag1` / `vlan101` /
+# `loopback0`, no two of them under one name.  That one mechanism drives
+# `interfaces[].name`, `interfaces[].interface_type` (NX-OS infers type
+# from the name prefix, so 122 records type as `ianaift:other`),
+# `interfaces[].lag_member_of`, `lags`, and the VLAN membership lists,
+# where a LAG member comes back as `lag1`.
 #
 # Those keys are recorded as measured, but each reason says plainly which part
 # is a naming artifact of the bare `target.parse(target.render(source.parse()))`
@@ -147,19 +147,18 @@ per_field_expectation:
       The interface inventory does NOT shrink on this pair — 157 source
       records against 157 re-parsed records over the 7 cells, verified by
       round-tripping each fixture rather than inferred.  What changes is
-      identity: AOS-CX two-token names lose their index, so `lag 1`, `lag 256`,
-      `vlan 101` and `loopback 0` all come back as bare `lag` / `vlan` /
-      `loopback`.  62 records drift this way and 56 of the 157 end up sharing a
-      name with at least one other record, so after cutover an operator
-      diffing by interface name cannot tell one port-channel from another.
-      Physical ports (`1/1/1`) and `mgmt` are unaffected.
-      This is a property of the bare parse-render-parse path the mesh measures,
-      not of the canonical model: re-running the same 7 cells through
-      `translate_port_names` (source aruba_aoscx, target cisco_nxos, empty
-      rename map) yields NX-OS-native names — `Ethernet1/1/1`, `Vlan101`,
-      `port-channel1`, `loopback0`, `mgmt0` — with 0 renamed records, 0
-      duplicates and 0 dropped records.  Plan the cutover through the port
-      rename path; do not hand-render from a bare round-trip.
+      identity: the NX-OS render writes AOS-CX two-token names verbatim
+      (`interface lag 1`) and the NX-OS parser reads them back with the space
+      taken out, so `lag 1`, `lag 256`, `vlan 101` and `loopback 0` come back
+      as `lag1`, `lag256`, `vlan101` and `loopback0`.  62 records drift this
+      way, and no two of the 157 share a name. Physical ports (`1/1/1`) and
+      `mgmt` are unaffected. This is a property of the bare parse-render-parse
+      path the mesh measures, not of the canonical model: re-running the same
+      7 cells through `translate_port_names` (source aruba_aoscx, target
+      cisco_nxos, empty rename map) yields NX-OS-native names —
+      `Ethernet1/1/1`, `Vlan101`, `port-channel1`, `loopback0`, `mgmt0` — with
+      0 renamed records, 0 duplicates and 0 dropped records.  Plan the cutover
+      through the port rename path; do not hand-render from a bare round-trip.
     references: [aoscx-nxos-surface]
 
   "interfaces[].description":
@@ -223,16 +222,16 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 7 cells, on 122 of the 157 records: `ianaift:ethernetCsmacd`
-      and `ianaift:ieee8023adLag` both degrade to `ianaift:other`.  Both
-      matrices declare `/interfaces/interface/config/type` lossy, and the
-      cisco_nxos reason gives the mechanism — NX-OS infers interface type from
-      the name prefix (`Ethernet` -> ethernetCsmacd, `port-channel` ->
-      ieee8023adLag, `Vlan` -> l3ipvlan).  AOS-CX names match none of those
-      prefixes, which is why the 18 `vlan …` and 10 `loopback …` records DO
-      keep their type (the bare keyword still matches) while every physical
-      port and LAG does not.
-      Measured, not assumed: on the `translate_port_names` path all 157
+      Drifts on all 7 cells, on 122 of the 157 records:
+      `ianaift:ethernetCsmacd` and `ianaift:ieee8023adLag` both degrade to
+      `ianaift:other`.  Both matrices declare
+      `/interfaces/interface/config/type` lossy, and the cisco_nxos reason
+      gives the mechanism — NX-OS infers interface type from the name prefix
+      (`Ethernet` -> ethernetCsmacd, `port-channel` -> ieee8023adLag, `Vlan`
+      -> l3ipvlan).  AOS-CX names match none of those prefixes, which is why
+      the 18 `vlan …` and 10 `loopback …` records DO keep their type (the
+      keyword still begins the name) while every physical port and LAG does
+      not. Measured, not assumed: on the `translate_port_names` path all 157
       records keep their source type exactly (95 ethernetCsmacd, 34
       ieee8023adLag, 18 l3ipvlan, 10 softwareLoopback).  The type loss is a
       consequence of the naming path, and it is cosmetic for forwarding — it
@@ -315,38 +314,35 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: lossy
     reason: >
-      Drifts on 5 of 7 cells.  The mechanism is the interface-name collapse,
-      measured directly: VLAN 1's untagged list `["lag 1","lag 2","lag 101",
-      "lag 102","lag 256"]` comes back as `["lag"]` because all five member
-      names mangle to the same token and the list de-duplicates.  On the
-      largest cell the list shrinks 29 -> 25 entries, which is exactly the 5
-      LAG names collapsing to 1.  Members named as physical ports survive
-      verbatim.
-      Native-VLAN assignment therefore has to be re-applied for LAG uplinks
-      after a bare-path render.  On the `translate_port_names` path all 51
-      untagged members across the corpus survive with NX-OS-native names, and
-      two more arrive: see `vlans[].tagged_ports`.  The two cells that
-      preserve it are the two `aoscx_dcn_arch3_*leaf1a`
-      captures, whose VLAN 1 has one port, a LAG of `vlan trunk native 1
-      tag` -- which sends VLAN 1 tagged and takes no untagged frame -- so
-      VLAN 1 has no untagged port on either side.
+      Drifts on 5 of 7 cells.  The mechanism is the interface-name form,
+      measured directly: on the largest cell VLAN 1's untagged list keeps all
+      27 entries, and its three LAGs come back with the space taken out
+      (`["lag 1", "lag 2", "lag 256"]` -> `["lag1", "lag2", "lag256"]`).
+      Members named as physical ports survive verbatim. Native-VLAN assignment
+      therefore has to be re-applied for LAG uplinks after a bare-path render.
+      On the `translate_port_names` path all 51 untagged members across the
+      corpus survive with NX-OS-native names, and two more arrive: see
+      `vlans[].tagged_ports`.  The two cells that preserve it are the two
+      `aoscx_dcn_arch3_*leaf1a` captures, whose VLAN 1 has one port, a LAG of
+      `vlan trunk native 1 tag` -- which sends VLAN 1 tagged and takes no
+      untagged frame -- so VLAN 1 has no untagged port on either side.
     references: [aoscx-nxos-surface]
 
   "vlans[].tagged_ports":
     disposition: lossy
     reason: >
-      Drifts on all 7 cells — the same collapse as
-      `vlans[].untagged_ports`.  Every cell trunks at least one LAG (the
-      synthetic kitchen sink among them: its physical-port members survive
-      and its `lag 1` collapses).  Trunk membership survives exactly
-      where the member is not a LAG.  On the `translate_port_names` path 124
-      of the 126 tagged members survive.  The other two are the LAGs of `vlan
-      trunk native 1 tag` on `canu_csm17_spine001_ipv6_vrf` and
+      Drifts on all 7 cells — the same name form as `vlans[].untagged_ports`.
+      Every cell trunks at least one LAG (the synthetic kitchen sink among
+      them: its physical-port members survive and its `lag 1` comes back as
+      `lag1`).  Trunk membership survives under its own name exactly where the
+      member is not a LAG.  On the `translate_port_names` path 124 of the 126
+      tagged members survive.  The other two are the LAGs of `vlan trunk
+      native 1 tag` on `canu_csm17_spine001_ipv6_vrf` and
       `netutils_aoscx_snmpv3_glcx1009`, tagged in VLAN 1: their outputs have
       other trunks that carry VLAN 1 untagged, so `vlan dot1q tag native`,
       which would tag every trunk, is not written, and the LAG is written no
-      native line under a review line -- and reads back as untagged in VLAN
-      1, by NX-OS's default.
+      native line under a review line -- and reads back as untagged in VLAN 1,
+      by NX-OS's default.
     references: [aoscx-nxos-surface]
 
   "vlans[].description":

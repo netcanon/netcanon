@@ -1439,6 +1439,17 @@ timestamp if your timezone matters for an audit.
   record comes back, as its own notes on those keys already said, and
   the header says so too.
 
+- **And the AOS-CX names onto NX-OS, IOS-XE CLI and IOS XR.**  Each of
+  those renderers writes an AOS-CX name as it stands (`interface lag
+  1`).  The notes of those three pairs said the parser read back only
+  the first word, so 62 records came back as `lag`, `vlan` or `loopback`
+  and 56 shared a name, and a VLAN's LAG members collapsed into one
+  entry.  Since a type and its number are read as one name (the IOS-XE
+  CLI and IOS XR parsers) and an NX-OS interface header names one
+  interface, the same 62 records come back with the space taken out
+  (`lag1`), no two under one name, and VLAN 1 of the second arch4 core
+  keeps its 27 untagged entries.  The notes say so now.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
