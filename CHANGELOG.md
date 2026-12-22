@@ -1237,6 +1237,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A layer-2 routing instance written as a VRF is said.**  An EVPN
+  MAC-VRF (EOS `router bgp` / `vlan`, Junos `instance-type mac-vrf`) or
+  a Junos virtual switch is a routing instance that is not a routing
+  table of its own.  IOS-XE CLI, IOS XR, NX-OS, OS10 and VyOS wrote each
+  as a VRF, which the source does not have -- the first three with the
+  instance's RD and route-targets, which are an EVPN instance's and
+  import routes into a VRF that no VRF of the source did -- and EOS
+  wrote a virtual switch as `vrf instance`, with nothing in the output
+  to say so: on the committed inputs, 23 instances of five
+  configurations.  The capability matrices listed `instance-type` as
+  lossy, which says the kind was lost, not that a VRF was made.  The VRF
+  is still written, a comment line before it says what it is and, where
+  the output gives it the RD and route-targets, that they are the EVPN
+  instance's; a warning says the same, and the job is `partial` (AOS-CX
+  already said so where it leaves the RD and route-targets out, and now
+  says so for an instance that has none).  So a job onto one of those
+  targets that ended `completed` before now ends `partial` where the
+  source has such an instance; the tree, the API and the lines written
+  for the VRF are as they were.  Guarded by
+  `test_a_layer_two_instance_written_as_a_vrf_is_said.py`, which reads
+  each output back with the target's parser, compares the targets that
+  write such an instance as a VRF with a table typed by hand, and is
+  handed the outputs with the lines taken out.
+
 - **An anycast gateway written as a switch's own address is said.**  An
   anycast gateway is one address on every switch of a fabric (Arista `ip
   address virtual`, an NX-OS SVI under `fabric forwarding mode

@@ -145,6 +145,7 @@ from .._helpers import (
     v3_groups_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
+    written_as_a_vrf_said,
 )
 from . import parse as _parse
 from . import port_names as _port_names
@@ -281,6 +282,9 @@ def render_intent(tree: CanonicalIntent) -> str:
     for ri in tree.routing_instances:
         if ri.name.lower() == "default":
             continue
+        said = written_as_a_vrf_said(ri, f"ip vrf {ri.name}", with_targets=False)
+        if said:
+            lines.append(f"! review: {said}")
         lines.append(f"ip vrf {ri.name}")
         lines.append("!")
 

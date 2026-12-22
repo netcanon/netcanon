@@ -90,6 +90,7 @@ from .._helpers import (
     vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
+    written_as_a_vrf_said,
 )
 from .._hsrp import V1_GROUP_MAX
 from . import port_names as _port_names
@@ -768,7 +769,9 @@ def _render_vrf_context(ri: CanonicalRoutingInstance, routes=None) -> list[str]:
     address-family discriminator is NOT re-emitted (declared lossy — the
     RT survives, the L2VPN-EVPN scope reverts to IPv4 unicast).
     """
-    block = [f"vrf context {ri.name}"]
+    said = written_as_a_vrf_said(ri, f"vrf context {ri.name}", with_targets=True)
+    block = [f"! review: {said}"] if said else []
+    block.append(f"vrf context {ri.name}")
     if ri.description:
         block.append(f"  description {ri.description}")
     if ri.l3_vni is not None:

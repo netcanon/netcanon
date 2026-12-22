@@ -1368,6 +1368,16 @@ the policy locally:
   `anycast_written_as_its_own` for one address at a time), each in
   its own comment form.
 
+* **`netcanon/migration/codecs/_helpers.py::written_as_a_vrf_said(ri, where, *, with_targets)`**
+  — the comment text, said as a warning of the job, for a routing
+  instance that is not a routing table of its own
+  (`L3_INSTANCE_TYPES`: a VRF or a virtual router) and that a renderer
+  writes as a VRF.  Called before the VRF stanza by every renderer
+  that writes one for an EVPN MAC-VRF or a virtual switch
+  (`arista_eos`, `aruba_aoscx`, `cisco_iosxe_cli`, `cisco_iosxr`,
+  `cisco_nxos`, `dell_os10`, `vyos`); `with_targets` says whether the
+  renderer gives that VRF the instance's RD and route-targets.
+
 * **`netcanon/migration/codecs/_helpers.py::vlan_ids_by_name(vlans)`**
   — each VLAN's id by its name, the first record of a name winning,
   as a walk of the list finds it.  What a renderer asks for the tag

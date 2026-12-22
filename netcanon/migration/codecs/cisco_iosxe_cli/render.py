@@ -132,6 +132,7 @@ from .._helpers import (
     vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
+    written_as_a_vrf_said,
 )
 from .._hsrp import V1_GROUP_MAX
 from ..base import RenderError
@@ -418,6 +419,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     ]
     for vrf in [*declared, *undeclared]:
         families = vrf_families.get(vrf.name, set())
+        said = written_as_a_vrf_said(
+            vrf, f"vrf definition {vrf.name}", with_targets=True,
+        )
+        if said:
+            out.append(f"! review: {said}")
         out.append(f"vrf definition {vrf.name}")
         if vrf.description:
             out.append(f" description {vrf.description}")

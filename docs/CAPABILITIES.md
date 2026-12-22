@@ -1335,7 +1335,7 @@ text").  The lossy / unsupported exceptions:
 | `/vlans/vlan/description` | Lossy | OS10 carries exactly ONE human label for a VLAN — the SVI's `description` — and the render spends it on `CanonicalVlan.name`.  A separate canonical description has no second place to go, except where the VLAN's name is empty or only an interface's: then the description is written as the name. |
 | `/vlans/vlan/name` | Lossy | The parser reads an SVI's `description` as its VLAN's name, and the render writes the name there: on the SVI the config has, where it states no description, or on one made for the VLAN.  An SVI with a description of its own that is not the name keeps it, and the name is written only in a `! review:` line of its stanza (IOS-XE `vlan 20` / `name VOICE` beside `interface Vlan20` / `description voice gateway`). |
 | `/vlans/vlan/ipv4/address/{virtual-gateway-address,virtual-gateway-mac}` | Lossy | The VLAN's address renders (an `interface vlan<N>` SVI is synthesised for a VLAN that carries one), but the anycast virtual gateway has no OS10 form. |
-| `/routing-instances/instance/instance-type` | Lossy | Renders as `ip vrf <name>`, which has no mac-vrf form, so the mac-vrf vs vrf discriminator downgrades to `vrf`.  The instance itself round-trips. |
+| `/routing-instances/instance/instance-type` | Lossy | Renders as `ip vrf <name>`, which has no mac-vrf form, so the mac-vrf vs vrf discriminator downgrades to `vrf`.  The instance itself round-trips, and an instance that is not a VRF (an EVPN MAC-VRF, a Junos virtual switch) is written under a `! review:` line that says the source does not have that VRF (§ C). |
 | `/routing-instances/instance/{description,route-distinguisher,rt-imports,rt-exports,l3-vni}` | Lossy | The `ip vrf <name>` stanza carries the name and nothing else — RD, route-targets and the L3VNI binding all live under Tier-3 `router bgp` / the deferred `virtual-network` indirection. |
 | `/routing/static-route/description` | Lossy | Render emits destination + next-hop + administrative distance only; a route name / description drops. |
 | `/snmp/v3-user/{auth-passphrase,priv-passphrase}` | Lossy | A USM key is localised against the agent's OWN engine ID, and Dell states such keys cannot be copied between switches (10.5.2 User Guide L8942).  A key from another agent is REFUSED (review comment, no `snmp-server user` line) rather than emitted behind `localized`, which would claim the digest was already this switch's.  A source PASSPHRASE is portable and is emitted WITHOUT that keyword so OS10 localises it on commit.  Migrating cross-vendor means re-keying SNMPv3 users. |
@@ -2502,6 +2502,27 @@ in rendered output find every such site.
   `port_rename_map` that drops the VLAN's interface (`{"Vlan10":
   null}`) takes the address with it, and the line.  ⚠️ Up to 0.8.2
   no line said so.
+
+* **A layer-2 routing instance written as a VRF**
+  ([`netcanon/migration/codecs/_helpers.py`](../netcanon/migration/codecs/_helpers.py),
+  `written_as_a_vrf_said`).  An EVPN MAC-VRF (EOS `router bgp` /
+  `vlan`, Junos `instance-type mac-vrf`) or a Junos virtual switch is
+  not a routing table of its own.  IOS-XE CLI, IOS XR, NX-OS, OS10,
+  VyOS, EOS (a virtual switch) and AOS-CX write it as a VRF, which the
+  source does not have; before the VRF the output has a line of the
+  form
+
+      ! review: the source's routing instance VLAN10 is of type
+      mac-vrf, not a VRF: it is written here as a VRF, which the
+      source does not have, with its rd and route-targets, which are
+      an EVPN instance's and import routes into a VRF that no VRF of
+      the source did
+
+  (on one line; the last clause only where the output gives the VRF
+  the instance's RD or route-targets, as IOS-XE CLI, IOS XR, NX-OS
+  and EOS do), and the job is `partial`.  AOS-CX leaves the RD and
+  route-targets out and says that instead.  ⚠️ Up to 0.8.2 no line
+  said so on the first five.
 
 ### C1. A value of several lines (a job warning)
 

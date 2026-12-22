@@ -66,6 +66,7 @@ from .._helpers import (
     mtu_written,
     same_vendor_version,
     tunnel_of_no_kind,
+    written_as_a_vrf_said,
 )
 from . import port_names as _port_names
 from .snmp import snmp_lines
@@ -273,7 +274,10 @@ def _render_vrf(ri: CanonicalRoutingInstance) -> list[str]:
     :func:`_render_bgp_rd`).  ``l3_vni`` is ignored — IOS-XR EVPN is a
     Tier-3 ``l2vpn`` / ``evpn`` surface the codec does not model.
     """
-    block = [f"vrf {ri.name}"]
+    # A line before the stanza: a ``!`` inside it ends the mode.
+    said = written_as_a_vrf_said(ri, f"vrf {ri.name}", with_targets=True)
+    block = [f"! review: {said}"] if said else []
+    block.append(f"vrf {ri.name}")
     if ri.description:
         block.append(f" description {ri.description}")
     if ri.rt_imports or ri.rt_exports:

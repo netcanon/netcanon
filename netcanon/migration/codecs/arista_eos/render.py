@@ -93,6 +93,7 @@ from .._helpers import (
     vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
+    written_as_a_vrf_said,
 )
 from ..base import RenderError
 from .dhcp_pools import render_pools
@@ -942,6 +943,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     ]
     if l3_vrfs:
         for ri in l3_vrfs:
+            # A Junos virtual switch is no L3 VRF either, and is said.
+            said = written_as_a_vrf_said(ri, f"vrf instance {ri.name}", with_targets=True)
+            if said:
+                out.append(f"! review: {said}")
             out.append(f"vrf instance {ri.name}")
         out.append("!")
 

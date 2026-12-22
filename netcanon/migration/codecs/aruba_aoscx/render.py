@@ -96,6 +96,7 @@ from .._helpers import (
     vni_vlan_not_stated,
     vtep_source_address_of,
     wants_no_untagged_vlan,
+    written_as_a_vrf_said,
 )
 from .management_plane import DEFAULT_VRF, management_lines
 from .snmp_trap_hosts import trap_host_lines
@@ -542,7 +543,8 @@ def _render_vrf(ri) -> list[str]:
     """
     lines = [f"vrf {ri.name}"]
     if not (ri.route_distinguisher or ri.rt_imports or ri.rt_exports):
-        return lines
+        said = written_as_a_vrf_said(ri, f"vrf {ri.name}", with_targets=False)
+        return [f"! review: {said}", *lines] if said else lines
     if ri.instance_type != "vrf":
         why = review(
             f"the source's routing instance {ri.name} is of type "

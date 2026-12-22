@@ -32,7 +32,8 @@
 #     (would need l2vpn-evpn instance ... or vlan configuration ...
 #     forms).  Records get emitted as plain vrf definition blocks,
 #     which is L3, not L2 — semantically wrong.  Operator review
-#     required.
+#     required; the output says so in a comment line before each
+#     such VRF, and the job is partial.
 #
 #   * Going Arista -> Cisco IOS-XE, VXLAN data (interface Vxlan1
 #     with vlan VNI mappings + source-interface + mcast-group)

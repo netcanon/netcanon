@@ -77,6 +77,7 @@ from .._helpers import (
     v3_group_not_declared,
     v3_groups_declared,
     v3_trap_user_why,
+    written_as_a_vrf_said,
 )
 from .snmp_targets import target_lines
 
@@ -1478,8 +1479,15 @@ def _render_vrf(instances: list, routes: list = ()) -> list[str]:
     named = sorted(set(by_vrf) - set(declared))
     if not declared and not named:
         return []
+    by_name = {ri.name: ri for ri in instances if ri.name}
     out = ["vrf {"]
     for idx, name in enumerate([*declared, *named]):
+        said = (
+            written_as_a_vrf_said(by_name[name], f"vrf name {name}", with_targets=False)
+            if name in by_name else ""
+        )
+        if said:
+            out.append("    " + _review("review: " + said))
         out.append(f"    name {name} {{")
         static = _render_static(by_vrf.get(name, []), depth=3)
         if static:

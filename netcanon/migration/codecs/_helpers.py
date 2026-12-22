@@ -256,6 +256,52 @@ def anycast_said(addresses: Iterable[object], where: str) -> list[str]:
     return said
 
 
+#: The kinds of routing instance that are a routing table of their own:
+#: a VRF, and a Junos virtual router (a VRF with no VPN).  Another kind
+#: -- an EVPN MAC-VRF (EOS ``router bgp`` / ``vlan``, Junos
+#: ``instance-type mac-vrf``), a Junos virtual switch -- is a layer-2
+#: instance.
+L3_INSTANCE_TYPES = frozenset({"vrf", "virtual-router"})
+
+
+def written_as_a_vrf_said(ri: Any, where: str, *, with_targets: bool) -> str:
+    """The comment text, said as a warning of the job, for a routing
+    instance of the source that is not a routing table of its own
+    (:data:`L3_INSTANCE_TYPES`) and that a renderer writes as a VRF.
+
+    Such a VRF is one the source does not have.  Where the renderer
+    gives it the instance's RD and route-targets, they are an EVPN
+    instance's, and a VRF that takes them imports routes no VRF of the
+    source did.  Up to 0.8.2 IOS-XE CLI, IOS XR, NX-OS, OS10 and VyOS
+    wrote an EOS or Junos MAC-VRF as a VRF and said nothing; AOS-CX said
+    that its RD and route-targets were left out.
+
+    Args:
+        ri: The routing instance.
+        where: What the line is said of (``vrf <name>``).
+        with_targets: Whether the renderer writes the instance's RD or
+            route-targets on the VRF.
+
+    Returns:
+        The words of the line, or ``""`` for an instance that is a
+        routing table of its own.
+    """
+    if ri.instance_type in L3_INSTANCE_TYPES:
+        return ""
+    why = (
+        f"the source's routing instance {ri.name} is of type "
+        f"{ri.instance_type}, not a VRF: it is written here as a VRF, "
+        "which the source does not have"
+    )
+    if with_targets and (ri.route_distinguisher or ri.rt_imports or ri.rt_exports):
+        why += (
+            ", with its rd and route-targets, which are an EVPN "
+            "instance's and import routes into a VRF that no VRF of the "
+            "source did"
+        )
+    return review(why, where)
+
+
 #: Every VLAN id, once: the int at index N is N (0 is there only to
 #: make that so).  A list of ids that is a slice of this holds these
 #: objects and makes none of its own, so an id in a list costs the
