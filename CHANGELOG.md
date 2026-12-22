@@ -1539,6 +1539,17 @@ timestamp if your timezone matters for an audit.
   which sets this pair beside the EOS one, says the EOS list now shrinks
   on one input of seven.
 
+- **And the AOS-CX VLAN port lists onto EOS and IOS-XE.**  The EOS notes
+  said the interface records that vanish take their VLAN membership with
+  them.  Since 2026-11-12 every port of every VLAN comes back; what
+  drifts is a LAG's name, read back with the space taken out (`lag 1` ->
+  `lag1`), as the NX-OS and IOS-XE notes already said.  Until then the
+  LAGs did not come back at all.  And on two inputs a LAG tagged in VLAN
+  1 comes back untagged in it on IOS-XE, as the NX-OS note said for
+  NX-OS and the IOS-XE note did not: the output tags no native VLAN for
+  it, since other trunks carry VLAN 1 untagged, and says so in a comment
+  line.  EOS keeps it tagged.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
