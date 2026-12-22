@@ -1781,6 +1781,17 @@ timestamp if your timezone matters for an audit.
   port-channel comes back as a sub-interface of it; and a VLAN's name
   comes back as its description.
 
+- **And the notes from OS10 onto IOS XR say what the check measures.**
+  Ten reasons said that the anchor renders and the value does not
+  survive the round trip, eight of them nothing more, and one spoke of
+  what an OS10 output does with a VLAN's label, where OS10 is the
+  source.  Measured on the code now: ports are typed only once their
+  names are translated; LAGs come back as bundles of the same number and
+  members, and LAG memberships with them; each account is given the IOS
+  XR group of its privilege level; and IOS XR has no VLAN, so no VLAN or
+  membership is written, and with port names translated no VLAN
+  interface either, its address a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

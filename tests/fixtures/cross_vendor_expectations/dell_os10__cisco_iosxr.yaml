@@ -144,14 +144,16 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. CLI parser infers interface type from the name prefix
-      (GigabitEthernet -> ethernetCsmacd, Loopback ->
-      softwareLoopback, Bundle-Ether -> ieee8023adLag, MgmtEth ->
-      ethernetCsmacd, tunnel-ip/te -> tunnel) but cannot detect every
-      IANA type — sub-interfaces with vendor-specific encapsulation
-      classify as 'other'. Measured over 10 cells: drifted on 10,
-      preserved on 0, both sides empty on 0.
+      On this path the interfaces keep their OS10 names, which the IOS XR
+      parser does not type: 245 of the 248 read back as `other` (144 ports, 8
+      management ports, 11 port-channels and 82 VLAN interfaces), and the 3
+      loopbacks keep their type.  With port names translated, ports,
+      management ports, port-channels and loopbacks are given IOS XR names and
+      none reads back as `other`; the 18 breakout lanes, on 2 inputs, and the
+      82 VLAN interfaces have no IOS XR name, and the job lists them and is
+      `partial` (see `vlans[].description`).  The codec declares the type
+      lossy, and a job's validation result lists it.  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-iosxr-surface]
 
   interfaces[].ipv4_addresses:
@@ -171,9 +173,10 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      All 19 memberships, on 8 inputs, come back, each on the
+      `Bundle-Ether<N>` of its port-channel's number: IOS XR names a bundle
+      so, and a member says `bundle id <N>`.  Measured over 10 cells: drifted
+      on 8, preserved on 0, both sides empty on 2.
     references: [os10-iosxr-surface]
 
   interfaces[].mtu:
@@ -203,28 +206,35 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: {"lags[0] {'name': 'port-
-      channel100'}": {'name': {'source': 'port-channel100', 'target':
-      'Bundle-Ether100'}}, "lags[1] {'name': 'port-channel200'}":
-      {'name': {'source': 'port-channel200', 'target': 'B.
+      Of the 12 LAGs, on 8 inputs, 11 come back as `Bundle-Ether<N>` with
+      their number, mode (10 LACP active, 1 static) and members.  The 1 LAG
+      with no members is written only as its interface, which on this path
+      keeps its OS10 name and reads back as an interface of type `other`, not
+      a bundle; with port names translated it is written `interface
+      Bundle-Ether<N>` and comes back as a bundle with no members.  Measured
+      over 10 cells: drifted on 8, preserved on 0, both sides empty on 2.
     references: [os10-iosxr-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      All 6 accounts, on 3 inputs, come back.  An OS10 role is a group IOS XR
+      does not have, so each account is given the group of its privilege
+      level: the 5 with `sysadmin` (privilege 15) are written in `root-lr`,
+      and the 1 with `netoperator` (privilege 2) in `operator`, which reads
+      back as privilege 1.  A job's validation result lists the role as lossy,
+      and the privilege level where it is between 2 and 14.  Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-iosxr-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 2, both
-      sides empty on 7.
+      The 4 plaintext passwords, on 2 inputs, come back as they were.  The 2
+      SHA-512 digests, on 1 input, are written as `secret 10` with the digest
+      as it was, and read back under IOS XR's type `10`, which the check
+      counts as another value.  Measured over 10 cells: drifted on 1,
+      preserved on 2, both sides empty on 7.
     references: [os10-iosxr-surface]
 
   local_users[].name:
@@ -400,20 +410,27 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 10 cells: drifted
-      on 10, preserved on 0, both sides empty on 0.
+      IOS XR has no VLAN: none of the 127 VLANs, on 10 inputs, comes back, and
+      the check counts the dropped list here, as the first key of the list.
+      No VLAN of the sources has a description of its own; each of the 82
+      named VLANs takes its name from the description of its VLAN interface.
+      On this path each VLAN interface is written under its OS10 name,
+      `interface vlan<N>`, which IOS XR does not have, and reads back as an
+      interface of type `other` with its address.  With port names translated
+      the 82 VLAN interfaces are not written: the job lists them and is
+      `partial`, with a warning for each, and each of their 32 addresses is a
+      comment line and a job warning that IOS XR routes a VLAN on a BVI, which
+      is not made.  Measured over 10 cells: drifted on 10, preserved on 0,
+      both sides empty on 0.
     references: [os10-iosxr-surface]
 
   vlans[].id:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  A job's
+      validation result lists the VLAN id as lossy.  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-iosxr-surface]
 
   vlans[].ipv4_addresses:
@@ -430,25 +447,34 @@ per_field_expectation:
   vlans[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  A job's
+      validation result lists the VLAN name as lossy.  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-iosxr-surface]
 
   vlans[].tagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  IOS XR
+      has no switch port: none of the 381 tagged memberships is written, nor
+      the trunk lists of the 73 ports that have one.  A job's validation
+      result lists the memberships as lossy and a port's trunk lists as
+      unsupported.  Measured over 10 cells: drifted on 10, preserved on 0,
+      both sides empty on 0.
     references: [os10-iosxr-surface]
 
   vlans[].untagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  IOS XR
+      has no switch port: none of the 115 untagged memberships is written, nor
+      the access VLAN of the 42 ports, on 4 inputs, that have one.  A job's
+      validation result lists the memberships as lossy and a port's access
+      VLAN as unsupported.  Measured over 10 cells: drifted on 10, preserved
+      on 0, both sides empty on 0.
     references: [os10-iosxr-surface]
 
   vxlan_vnis:
