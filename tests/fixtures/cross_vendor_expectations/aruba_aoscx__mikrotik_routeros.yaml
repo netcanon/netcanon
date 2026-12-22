@@ -402,13 +402,16 @@ per_field_expectation:
   "snmp.location":
     disposition: good
     note: >
-      Preserved verbatim on all 4 cells that populate SNMP, punctuation and
-      spacing included.
+      Preserved on 3 of 7 cells, and empty on both sides on the other 4.
+      Where it is set it comes back verbatim, punctuation and spacing
+      included.
     references: [aoscx-routeros-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved verbatim on all 4 cells that populate SNMP."
+    note: >
+      Preserved on 3 of 7 cells, and empty on both sides on the other 4.
+      Where it is set it comes back verbatim.
     references: [aoscx-routeros-surface]
 
   "snmp.trap_hosts":

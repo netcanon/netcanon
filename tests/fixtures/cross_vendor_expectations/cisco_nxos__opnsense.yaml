@@ -346,10 +346,12 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: good
     note: >
-      Membership survives on all 5 cells that populate it: the OPNsense codec
-      carries the NX-OS-native bundle name through into `<laggs>/<lagg>`
-      rather than deriving its own `lagg<N>` grammar from it, so members
-      re-associate without a rename map on this direction.
+      Preserved on 3 of 13 cells.  On 7 further cells the whole `interfaces`
+      list drifted at once; 2 of them hold a membership, and each record
+      kept on both sides keeps it.  The OPNsense codec carries the
+      NX-OS-native bundle name through into `<laggs>/<lagg>` rather than
+      deriving its own `lagg<N>` grammar from it, so members re-associate
+      without a rename map on this direction.
     references: [nxos-opnsense-surface]
 
   "interfaces[].dhcp_client":

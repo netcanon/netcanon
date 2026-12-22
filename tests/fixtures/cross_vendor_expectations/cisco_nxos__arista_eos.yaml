@@ -155,10 +155,10 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      Goes null on all 13 cells.  The Arista renderer derives its
-      `channel-group <N>` from the LAG name; an NX-OS `port-channel1` does not
-      match its `Port-Channel<N>` grammar, so no `channel-group` line is
-      emitted and the member never re-associates.  See the `lags` entry and
+      Drifts on all 5 cells that populate it: it goes null.  The Arista
+      renderer derives its `channel-group <N>` from the LAG name; an NX-OS
+      `port-channel1` does not match its `Port-Channel<N>` grammar, so no
+      `channel-group` line is emitted and the member never re-associates.  See the `lags` entry and
       `lag_naming.md` -- the same canonical record round-trips intact when the
       name is Arista-shaped, so this is naming, not a modelling gap.
     references: [lag-naming, nxos-arista-surface]

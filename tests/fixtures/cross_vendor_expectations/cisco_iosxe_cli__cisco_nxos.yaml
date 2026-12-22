@@ -165,8 +165,10 @@ per_field_expectation:
   "interfaces[].vrf":
     disposition: good
     note: >
-      IOS-XE `vrf forwarding <name>` re-renders as NX-OS `vrf member <name>`;
-      the interface stays in its VRF on all 4 cells that use VRFs.
+      IOS-XE `vrf forwarding <name>` re-renders as NX-OS `vrf member <name>`,
+      and the interface stays in its VRF.  Preserved on 3 of 14 cells.  On 1
+      further cell the whole `interfaces` list drifted at once, and each
+      record kept on both sides keeps its VRF.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].switchport_mode":

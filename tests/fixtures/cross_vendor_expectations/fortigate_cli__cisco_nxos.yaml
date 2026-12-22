@@ -156,8 +156,10 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state round-trips on all 4 cells, including the negated
-      (`shutdown`) form.
+      Admin state round-trips, the negated (`shutdown`) form included.
+      Preserved on 3 of 4 cells.  On 1 further cell the whole `interfaces`
+      list drifted at once, and each record kept on both sides keeps its
+      state.
     references: [fg-nxos-surface]
 
   "interfaces[].mtu":

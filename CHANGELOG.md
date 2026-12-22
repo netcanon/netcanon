@@ -1318,6 +1318,19 @@ timestamp if your timezone matters for an audit.
   to NX-OS drifts on 4 cells, not 3: the fourth is the input whose
   whole list drifts.
 
+- **Nine counts of all the cells, in other words, are measured too.**
+  "Goes null on all 13 cells" was an NX-OS LAG membership on EOS,
+  set on 5.  "Preserved verbatim on all 4 cells that populate SNMP"
+  was an AOS-CX location and a contact on RouterOS, each set on 3.
+  Four said a field round-trips on every cell of a pair where an
+  input's whole interface list drifts, and a fifth that a VRRP group
+  is empty on both sides there: on such a cell the run compares only
+  the records kept on both sides, so it cannot say that of the
+  input.  And a Junos trunk's native VLAN on NX-OS was said to be
+  empty everywhere; it is an untagged member on the kitchen sink, and
+  preserved.  Eight are written again in shapes the check reads; the
+  VRRP one says what the run shows.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

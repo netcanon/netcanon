@@ -428,13 +428,14 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: good
     note: >
-      Same projection as `tagged_ports`, built from access-mode ports.  No
-      committed fixture on this pair has a Junos access port, so the list is
-      empty on the source everywhere and this rests on the shared projection
-      path rather than an observed round-trip.  It is empty on the target
-      too, on all 11 cells: the trunks of `vlan members all` that state no
-      `native-vlan-id` are written under `vlan dot1q tag native`, and are
-      untagged members of no VLAN.
+      Same projection as `tagged_ports`, built from access-mode ports and
+      from a trunk's native VLAN.  No committed fixture on this pair has a
+      Junos access port; the one untagged member is the kitchen sink's trunk
+      `ge-0/0/1`, whose `native-vlan-id 1` makes it untagged in VLAN 1.
+      Preserved on 1 of 11 cells, and empty on both sides on the other 10:
+      the trunks of `vlan members all` that state no `native-vlan-id` are
+      written under `vlan dot1q tag native`, and are untagged members of no
+      VLAN.
     references: [junos-nxos-surface]
 
   "vlans[].ipv4_addresses":

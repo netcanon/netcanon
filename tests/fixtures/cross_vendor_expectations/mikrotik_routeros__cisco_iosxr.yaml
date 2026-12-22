@@ -205,8 +205,10 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Routed-port addressing preserved on all 13 records that carry it, 0
-      mismatches, on all 5 cells.  Same caveat as the IPv6 case: IOS-XR
+      Routed-port addressing round-trips.  Preserved on 4 of 5 cells.  On 1
+      further cell the whole `interfaces` list drifted at once, and each
+      record kept on both sides keeps its addresses.  Same caveat as the
+      IPv6 case: IOS-XR
       declares `.../ipv4/address/virtual-gateway-address` unsupported (it has
       no VARP / anycast-gateway grammar), but no RouterOS cell populates it, so
       the declared drop is not exercised here.
