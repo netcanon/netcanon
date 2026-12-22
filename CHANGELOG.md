@@ -1945,6 +1945,15 @@ timestamp if your timezone matters for an audit.
   VLAN interface has a description of its own comes back named with it,
   under a comment line that gives the source's name.
 
+- **And the last notes from AOS-S onto OS10 say what the check
+  measures.**  Two reasons opened by saying that the anchor renders and
+  the value does not survive the round trip.  One went on to measure it,
+  and keeps what it measured, checked again on the code now: 289 of 315
+  records read back as type `other` on this path, and 52 do not keep
+  their type through the port-name translation.  The other described a
+  loss that no input reaches, since the AOS-S parser fills no VLAN
+  description, and now says so.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

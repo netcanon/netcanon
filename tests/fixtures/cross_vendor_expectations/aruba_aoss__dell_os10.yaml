@@ -160,8 +160,7 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round trip. This
-      path translates no port name, so an AOS-S port keeps its AOS-S name
+      This path translates no port name, so an AOS-S port keeps its AOS-S name
       (`1`, `1/25`, `A3`, `Trk1`), which is no OS10 interface name; the OS10
       parser types an interface from its name and gives one it does not know
       `ianaift:other`. Every port and trunk record is typed so -- 289 of the
@@ -450,12 +449,11 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 7 cells:
-      drifted on 0, preserved on 0, both sides empty on 7.
+      The AOS-S parser fills no VLAN description, so the field is empty on
+      both sides of every cell and the check measures nothing here.  Were one
+      filled, the OS10 renderer reads none: the one label it writes for a VLAN
+      is its VLAN interface's description, from the VLAN's name.  Measured
+      over 7 cells: drifted on 0, preserved on 0, both sides empty on 7.
     references: [aoss-os10-surface]
 
   vlans[].id:
