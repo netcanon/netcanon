@@ -145,12 +145,17 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. VyOS declares no IANA ifType; the codec infers it from the
-      interface-name shape (`ethN` -> ethernetCsmacd, `lo`/`dumN` ->
-      softwareLoopback, `bondN` -> ieee8023adLag). Best-effort.
-      Measured over 10 cells: drifted on 10, preserved on 0, both sides
-      empty on 0.
+      The VyOS parser gives a type only to a tunnel, so every interface reads
+      back with none, on both paths.  On this path the 248 interfaces keep
+      their OS10 names, each written as an `ethernet` block; with port names
+      translated, ports, loopbacks and port-channels are given VyOS names
+      (`eth<N>`, `lo`, `bond<N>`), and the 8 management ports, 18 breakout
+      lanes and 82 VLAN interfaces, which have no VyOS name, are listed and
+      the job is `partial`.  A job's validation result lists the type as
+      lossy.  On 1 cell the interface list grows by an `ethernet` block for a
+      LAG with no interface record of its own, and the check counts the change
+      against `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 10
+      cells: drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-vyos-surface]
 
   interfaces[].ipv4_addresses:
@@ -182,9 +187,14 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      On this path no membership comes back: VyOS writes a bond only for a
+      `bond<N>` name, a port-channel keeps its OS10 name and is written as an
+      `ethernet` block, and none of the 19 memberships, on 8 inputs, is
+      written.  With port names translated all 19 come back, each on the
+      `bond<N>` of its port-channel's number.  On 1 cell the check counts the
+      change against `interfaces[].description` (STRUCTURAL_ONLY; see
+      `interfaces[].interface_type`).  Measured over 10 cells: drifted on 8,
+      preserved on 0, both sides empty on 2.
     references: [os10-vyos-surface]
 
   interfaces[].mtu:
@@ -226,16 +236,25 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: all 2 lags dropped.
+      On this path none of the 12 LAGs, on 8 inputs, comes back (see
+      `interfaces[].lag_member_of`).  With port names translated all 12 come
+      back as `bond<N>` of the same number, with their mode (11 LACP active, 1
+      static) and members, the 1 LAG with no members among them.  A job's
+      validation result lists the mode as lossy.  Measured over 10 cells:
+      drifted on 8, preserved on 0, both sides empty on 2.
     references: [os10-vyos-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
+      Of the 6 accounts, on 3 inputs, 5 come back with their secret: 4
+      plaintext passwords, written as `plaintext-password`, and 1 SHA-512
+      digest.  VyOS has no role or privilege level, and every local login user
+      has full configuration access, so the account with privilege 2
+      (`netoperator`) is left out under a comment line and a job warning, and
+      the other 5 come back with no role.  A job's validation result lists the
+      role and the privilege level as lossy, and a level between 2 and 14 as
+      unsupported.  Measured over 10 cells: drifted on 3, preserved on 0, both
       sides empty on 7.
     references: [os10-vyos-surface]
 
@@ -441,12 +460,16 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 10 cells: drifted
-      on 10, preserved on 0, both sides empty on 0.
+      VyOS has no VLAN: none of the 127 VLANs, on 10 inputs, comes back, and
+      the check counts the dropped list here, as the first key of the list.
+      No VLAN of the sources has a description of its own; each of the 82
+      named VLANs takes its name from the description of its VLAN interface.
+      On this path each VLAN interface is written under its OS10 name as an
+      `ethernet` block, a name VyOS does not have, and reads back with its
+      address.  With port names translated the 82 VLAN interfaces are not
+      written, nor their 32 addresses: the job lists them and is `partial`,
+      with a warning for each, and no comment line names an address.  Measured
+      over 10 cells: drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-vyos-surface]
 
   vlans[].id:
@@ -463,33 +486,44 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  The
+      address the OS10 parser reads onto a VLAN's record is its VLAN
+      interface's own, and a job's validation result lists it as unsupported
+      on the 8 inputs whose VLANs hold one.  Measured over 10 cells: drifted
+      on 10, preserved on 0, both sides empty on 0.
     references: [os10-vyos-surface]
 
   vlans[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  A job's
+      validation result lists the VLAN name as unsupported.  Measured over 10
+      cells: drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-vyos-surface]
 
   vlans[].tagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  VyOS has
+      no switch port: none of the 381 tagged memberships is written, nor the
+      trunk lists of the 73 ports that have one.  A job's validation result
+      lists the memberships and a port's trunk lists as unsupported.  Measured
+      over 10 cells: drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-vyos-surface]
 
   vlans[].untagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      No VLAN is written (see `vlans[].description`), and the check counts the
+      dropped list against `vlans[].description` (STRUCTURAL_ONLY).  VyOS has
+      no switch port: none of the 115 untagged memberships is written, nor the
+      access VLAN of the 42 ports, on 4 inputs, that have one.  A job's
+      validation result lists the memberships and a port's access VLAN as
+      unsupported.  Measured over 10 cells: drifted on 10, preserved on 0,
+      both sides empty on 0.
     references: [os10-vyos-surface]
 
   vxlan_vnis:

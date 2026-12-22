@@ -1792,6 +1792,18 @@ timestamp if your timezone matters for an audit.
   membership is written, and with port names translated no VLAN
   interface either, its address a comment line.
 
+- **And the notes from OS10 onto VyOS say what the check measures.**
+  Nine reasons said that the anchor renders and the value does not
+  survive the round trip, seven of them nothing more; one said the codec
+  infers a type from an interface's name, which its parser does not, and
+  one spoke of what an OS10 output does with a VLAN's label, where OS10
+  is the source.  Measured on the code now: no interface reads back with
+  a type; LAGs and their memberships come back as bonds only once port
+  names are translated; an account below privilege 15 is left out, since
+  every VyOS login user has full access; and VyOS has no VLAN, so no
+  VLAN or membership is written, and with port names translated no VLAN
+  interface either.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
