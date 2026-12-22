@@ -1852,6 +1852,20 @@ timestamp if your timezone matters for an audit.
   line; and of two SNMPv3 users the one with localised keys is left out
   under a comment line.
 
+- **And the notes from OS10 onto AOS-CX say what the check measures.**
+  Six reasons said that the anchor renders and the value does not
+  survive the round trip, four of them nothing more; one added how the
+  parser infers a type, and one a sample of the LAG drift without saying
+  why the mode changes.  Measured on the code now: an OS10 name reads
+  back on AOS-CX as `other`, and once translated every interface but a
+  breakout lane reads back with its type; a LAG written under its OS10
+  name is no LAG to AOS-CX and comes back from its members as `static`,
+  and under its AOS-CX name it keeps its mode unless only its members
+  declare it; a user whose password is plaintext comes back in the
+  `administrators` group, and one with a SHA-512 hash is left out under
+  a comment line; and an SNMPv3 user loses its group and is written
+  read-only under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

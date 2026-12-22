@@ -130,14 +130,16 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. AOS-CX declares no IANA ifType; the codec infers it from
-      the interface-name shape (`1/1/1` -> ethernetCsmacd, `vlan N` ->
-      l3ipvlan, `lag N` -> ieee8023adLag, `loopback N` ->
-      softwareLoopback, `mgmt` -> ethernetCsmacd, `vxlan N` ->
-      tunnel). Inference is best-effort and may not catch every IANA
-      type. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      AOS-CX states no interface type; its parser infers one from the name's
+      shape (`1/1/<n>`, `lag <n>`, `loopback <n>`, `vlan <n>`, `mgmt`).  On
+      this path the OS10 names are written as they stand, and every port,
+      breakout lane, port-channel, loopback and management port reads back as
+      `other`; the 82 VLAN interfaces keep theirs.  With port names translated
+      each is given its AOS-CX name and reads back with its type, except the
+      18 breakout lanes (`ethernet1/1/<n>:<m>`, on 2 inputs): AOS-CX has no
+      name for them, they are left out, and the job lists them.  A job's
+      validation result lists the type as lossy.  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-aoscx-surface]
 
   interfaces[].ipv4_addresses:
@@ -157,9 +159,12 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      The 19 LAG memberships, on 8 inputs, come back on the same ports.  On
+      both paths the renderer writes a member's LAG by its number (`lag <n>`),
+      and the AOS-CX parser reads it back as `lag <n>`, where the source holds
+      `port-channel<n>`: every membership differs by its LAG's name, and the
+      check counts that.  Measured over 10 cells: drifted on 8, preserved on
+      0, both sides empty on 2.
     references: [os10-aoscx-surface]
 
   interfaces[].mtu:
@@ -195,28 +200,43 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: {"lags[0] {'name': 'port-
-      channel100'}": {'mode': {'source': 'active', 'target':
-      'static'}, 'name': {'source': 'port-channel100', 'target': 'lag
-      100'}}, "lags[1] {'name': 'port-channel200'}": {'name': .
+      12 LAGs on 8 inputs (11 `active`, 1 `static`).  On this path the LAG's
+      interface is written `interface port-channel<n>`, which the AOS-CX
+      parser does not read as a LAG, and no `lacp mode` line is written: each
+      LAG with members comes back from its members' `lag <n>` lines as `lag
+      <n>`, with the same members and mode `static` -- 10 of them were
+      `active` -- and the one with no members (on 1 input) does not come back.
+      With port names translated each LAG is written `interface lag <n>` and
+      comes back with its members and mode, except 1 (on 1 input) that the
+      source declares only by its members' `channel-group` lines: no interface
+      record holds its `lacp mode active`, and it comes back `static`.  A
+      job's validation result lists the mode as lossy.  Measured over 10
+      cells: drifted on 8, preserved on 0, both sides empty on 2.
     references: [os10-aoscx-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      6 users, on 3 inputs.  On 2 inputs each of the 2 users has a placeholder
+      where a password goes, which the parser reads as a plaintext password:
+      it is written `password plaintext` and comes back the same, at privilege
+      15, in the group `administrators` that the renderer gives OS10's
+      `sysadmin` role -- the check counts the role.  On the third the 2 users
+      carry SHA-512 hashes, which AOS-CX cannot take: both are left out, each
+      under a comment line.  A job's validation result lists the role and the
+      privilege level as lossy.  Measured over 10 cells: drifted on 3,
+      preserved on 0, both sides empty on 7.
     references: [os10-aoscx-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 2, both
-      sides empty on 7.
+      On 2 inputs the 4 users' passwords are a placeholder the parser reads as
+      plaintext; AOS-CX takes it as `password plaintext` and it comes back the
+      same.  On a third the 2 SHA-512 hashes cannot be re-used on AOS-CX, and
+      both accounts are left out, each under a comment line (see
+      `local_users`).  Measured over 10 cells: drifted on 1, preserved on 2,
+      both sides empty on 7.
     references: [os10-aoscx-surface]
 
   local_users[].name:
@@ -339,9 +359,16 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
-      sides empty on 9.
+      1 input has 2 SNMPv3 users.  The one whose keys are localised (MD5, DES)
+      is left out under a comment line: a localised key belongs to the source
+      device.  The other (SHA, AES) comes back with its protocols and both
+      passphrases, but an AOS-CX user has no group: its group, which grants it
+      no access in the source, is not written, and the user is written
+      `access-level ro` under a comment line that says so.  The check counts
+      the group and the access.  A job's validation result lists the group,
+      its access, the privacy protocol and both passphrases as lossy.
+      Measured over 10 cells: drifted on 1, preserved on 0, both sides empty
+      on 9.
     references: [os10-aoscx-surface]
 
   static_routes:
