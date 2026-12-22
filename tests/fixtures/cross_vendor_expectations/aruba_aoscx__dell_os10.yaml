@@ -121,9 +121,14 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 5, preserved on 2, both
-      sides empty on 0.
+      With port names translated every one of the 66 interface descriptions,
+      on 7 inputs, comes back.  On 5 cells the interface list grows, by 7 in
+      all: a VLAN that has a name and no VLAN interface in the source is
+      written as `interface vlan<N>`, with its name as the description (OS10's
+      one label for a VLAN; see `vlans[].description`), and reads back as an
+      interface.  The check counts that change here, as the first key of the
+      list.  Measured over 7 cells: drifted on 5, preserved on 2, both sides
+      empty on 0.
     references: [aoscx-os10-surface]
 
   interfaces[].enabled:
@@ -142,21 +147,30 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 7
-      cells: drifted on 7, preserved on 0, both sides empty on 0.
+      The OS10 parser types an interface by its name.  On this path the AOS-CX
+      names are written as they stand: the 88 ports (`1/1/<n>`) read back as
+      `other`, the 34 LAGs (`lag <n>`) as `other` under the name `lag<n>`, and
+      loopbacks and VLAN interfaces with their type under names without the
+      space; the 7 management ports keep theirs.  With port names translated
+      every name is given an OS10 form (`ethernet1/1/<n>`, `port-channel<n>`,
+      `loopback<n>`, `vlan<n>`, `mgmt1/1/1`), and every interface reads back
+      with a type.  A job's validation result lists the type as lossy.  On 5
+      cells the check counts the grown interface list against
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 7 cells:
+      drifted on 7, preserved on 0, both sides empty on 0.
     references: [aoscx-os10-surface]
 
   interfaces[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both
-      sides empty on 0.
+      With port names translated all 43 interface IPv4 addresses, on 7 inputs,
+      come back with their prefix.  An active gateway beside an address
+      (AOS-CX `active-gateway ip`) that is not the switch's own address is not
+      written, and no line names it: 15, on 5 inputs.  A job's validation
+      result lists the gateway as lossy.  On 5 cells the check counts the
+      grown interface list against `interfaces[].description`
+      (STRUCTURAL_ONLY).  Measured over 7 cells: drifted on 7, preserved on 0,
+      both sides empty on 0.
     references: [aoscx-os10-surface]
 
   interfaces[].ipv6_addresses:
@@ -217,11 +231,10 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. AOS-CX VRRP (`vrrp <vrid> address-family` under an SVI) is
-      a later phase; the `active-gateway` anycast surface (the
-      VSX/EVPN distributed gateway) IS supported. Measured over 7
-      cells: drifted on 5, preserved on 0, both sides empty on 2.
+      None of the 7 inputs has a VRRP group.  On 5 cells the check counts the
+      grown interface list against `interfaces[].description`
+      (STRUCTURAL_ONLY).  Measured over 7 cells: drifted on 5, preserved on 0,
+      both sides empty on 2.
     references: [aoscx-os10-surface]
 
   lags:
@@ -385,9 +398,11 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 2, preserved on 0, both
-      sides empty on 5.
+      The 2 SNMPv3 users, on 2 inputs, are left out, each under a comment
+      line: AOS-CX prints their keys as ciphertext, which OS10 cannot re-use.
+      A job's validation result lists their protocols and passphrases as
+      lossy.  Measured over 7 cells: drifted on 2, preserved on 0, both sides
+      empty on 5.
     references: [aoscx-os10-surface]
 
   static_routes:
@@ -421,12 +436,16 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 7 cells:
-      drifted on 4, preserved on 0, both sides empty on 3.
+      OS10 has one label for a VLAN, the description of its `interface
+      vlan<N>`.  The render gives it the VLAN's name, or, where the VLAN
+      interface has a description of its own, keeps that and writes the name
+      in a comment line (3 VLANs on each of 2 inputs).  A VLAN's own
+      description has no place: the 6, on 4 inputs, are not written, and a
+      job's validation result lists the description as lossy.  On 2 inputs
+      VLAN 1, which has no name, address or VLAN interface there, is not
+      written and does not come back, and the check counts that here, as the
+      first key of the list.  Measured over 7 cells: drifted on 4, preserved
+      on 0, both sides empty on 3.
     references: [aoscx-os10-surface]
 
   vlans[].id:
@@ -447,16 +466,13 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Renders VLAN SVI / management L3 only from a sibling
-      interface stanza; an L3 address carried on the VLAN record
-      itself (the Junos irb / Aruba SVI-on-VLAN shape, folded onto
-      CanonicalVlan.ipv4_addresses) is dropped on render because this
-      codec does not synthesize an SVI from the VLAN record. Declared
-      lossy so validate_against surfaces the loss instead of reporting
-      severity:ok (blind-audit 3ec11f3 T0-2). Measured over 7 cells:
-      drifted on 7, preserved on 0, both sides empty on 0 -- two of
-      them on the record count only (see vlans[].id).
+      An address on a VLAN's record is its VLAN interface's own: all 18, on 5
+      inputs, come back with their prefix, and the active gateway beside 15 of
+      them is not written (see `interfaces[].ipv4_addresses`), which a job's
+      validation result lists as lossy.  On 2 cells the check counts the
+      dropped VLAN 1 against `vlans[].description` (STRUCTURAL_ONLY).
+      Measured over 7 cells: drifted on 7, preserved on 0, both sides empty on
+      0.
     references: [aoscx-os10-surface]
 
   vlans[].name:

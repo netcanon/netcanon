@@ -1826,6 +1826,19 @@ timestamp if your timezone matters for an audit.
   is left out under a comment line; and every static route comes back,
   with no description.
 
+- **And the notes from AOS-CX onto OS10 say what the check measures.**
+  Seven reasons said that the anchor renders and the value does not
+  survive the round trip, three of them nothing more; one said AOS-CX
+  VRRP is a later phase, and the parser reads it now, and one that an
+  address on a VLAN's record is dropped, where on these inputs each is
+  its VLAN interface's own and comes back.  Measured on the code now:
+  once its name is translated every interface reads back with a type,
+  its description and its addresses; an active gateway that is not the
+  switch's own address is not written, and no line names it; a VLAN's
+  name becomes the description of its VLAN interface, and its own
+  description is dropped; and the SNMPv3 users are left out under a
+  comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
