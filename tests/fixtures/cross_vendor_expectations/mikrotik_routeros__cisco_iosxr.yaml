@@ -257,8 +257,10 @@ per_field_expectation:
       0, both sides empty on 4; the drift is the whole `interfaces` list (the
       target holds fewer interfaces; see `interfaces[].name`). The
       declarations are unambiguous.  mikrotik_routeros declares only LOSSY
-      paths under `/interfaces/interface/vrrp-groups/group/*` (mode,
-      description), so as a source it CAN emit VRRP groups; cisco_iosxr
+      paths under `/interfaces/interface/vrrp-groups/group` — the group
+      itself, `mode`, `description`, `hsrp-version`, `virtual-mac`,
+      `track-interfaces` and `track-decrements` — so as a source it CAN
+      emit VRRP groups; cisco_iosxr
       declares the group anchor AND every child unsupported — mode, priority,
       preempt, advertisement-interval, authentication, virtual-ipv6s,
       description — with the reason "VRRP / FHRP redundancy groups are out of

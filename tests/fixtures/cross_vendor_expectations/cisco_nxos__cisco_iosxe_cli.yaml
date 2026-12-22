@@ -143,8 +143,6 @@ per_field_expectation:
       `mac-address` and reads it back only where the interface's VLAN has a
       VNI or the interface a `lisp mobility` line, and declares
       `/interfaces/interface/ipv4/address/virtual-gateway-address` lossy.
-      This is where the pair beats `cisco_nxos__arista_eos`, which loses SVI
-      addressing on the fabric leaves.
     references: [nxos-iosxecli-surface]
 
   "interfaces[].ipv6_addresses":

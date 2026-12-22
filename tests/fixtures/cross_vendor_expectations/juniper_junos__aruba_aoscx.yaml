@@ -281,9 +281,10 @@ per_field_expectation:
       (anchor, mode, priority, preempt, advertisement-interval,
       authentication, virtual-ipv6s, description), because AOS-CX expresses
       first-hop redundancy as VSX active-gateway rather than VRRP.
-      juniper_junos models VRRP and declares only `.../group/mode` lossy, so
-      the gap is entirely target-side: a Junos VRRP group would vanish whole
-      rather than degrade.  Re-author FHRP on the AOS-CX side from the source
+      juniper_junos models VRRP; it declares the group itself lossy, and
+      with it `mode`, `description`, `hsrp-version`, `virtual-mac` and
+      `virtual-ipv6s`.  What decides this pair is the target: a Junos VRRP
+      group would vanish whole on AOS-CX rather than degrade.  Re-author FHRP on the AOS-CX side from the source
       config by hand.
     references: [junos-aoscx-surface]
 

@@ -336,8 +336,9 @@ per_field_expectation:
   "vlans[].description":
     disposition: not_applicable
     note: >
-      Source-side gap: cisco_iosxr declares no VLAN description path, so no
-      VLAN record of the source holds one. Measured over 12 cells: drifted on
+      Source-side gap: cisco_iosxr declares `/vlans/vlan/description`
+      lossy, and no VLAN record of the source holds one. Measured over 12
+      cells: drifted on
       4, preserved on 0, both sides empty on 8; the 4 drifts are the whole
       `vlans` list, which gains a record on the target (see `vlans[].id`).
       For completeness the target would degrade it anyway — aruba_aoss

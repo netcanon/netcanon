@@ -350,9 +350,14 @@ per_field_expectation:
     note: >
       Empty on both sides of all 4 cells: no committed FortiGate configuration
       of this pair yields a VLAN record, so what follows is the codecs'
-      mapping and not a measurement. FortiOS `set type vlan / set vlanid <N>`
-      child interfaces project onto the canonical VLAN list, and NX-OS writes
-      each as a `vlan <id>` declaration.
+      mapping and not a measurement. A FortiOS `set type vlan / set vlanid <N>`
+      child interface projects onto the canonical VLAN list only where its
+      parent is a hardware or software switch, a FortiLink aggregate, or
+      anything else that is neither a port nor an aggregate, and NX-OS
+      writes each such VLAN as a `vlan <id>` declaration.  On a port or an
+      aggregate it is a tagged sub-interface of its parent instead, with no
+      VLAN record, and no VLAN interface of the committed FortiGate
+      configurations makes one.
     references: [fg-nxos-surface]
 
   "vlans[].name":

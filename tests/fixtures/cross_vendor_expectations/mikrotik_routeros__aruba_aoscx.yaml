@@ -387,9 +387,9 @@ per_field_expectation:
   "snmp.location":
     disposition: good
     note: >
-      Preserved on 1 of 5 cells, and empty on both sides on the other 4,
-      including a multi-word value — `snmp-server system-location` is parsed
-      with a greedy `(.+)$` capture, so unlike `hostname` it does not truncate
+      Preserved on 1 of 5 cells, and empty on both sides on the other 4.
+      The one value is several words long: `snmp-server system-location`
+      is parsed with a greedy `(.+)$` capture, so unlike `hostname` it does not truncate
       at the first space.
     references: [mikrotik-aoscx-surface]
 
