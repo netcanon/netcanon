@@ -141,13 +141,19 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. EOS interface names don't encode speed; the parser
-      defaults to 'gig' speed-hint for all Ethernet<N> ports. Target
-      codecs that care about speed (Cisco's GigabitEthernet /
-      TenGigabitEthernet distinction) may emit less-specific prefixes.
-      Measured over 10 cells: drifted on 8, preserved on 2, both sides
-      empty on 0.
+      The EOS parser types an interface by its name.  On this path the OS10
+      names are written as they stand, and each reads back with its type
+      except the management port: `mgmt1/1/1`, on 8 inputs, reads back with
+      none.  The 2 inputs with no management port are preserved.  On 1 cell
+      the check counts a grown interface list against
+      `interfaces[].description` (STRUCTURAL_ONLY): a LAG that the source
+      declares only by its members' `channel-group` lines is written as an
+      interface of its own and reads back as one.  With port names translated
+      every interface is given an EOS name (`Ethernet<n>`, `Ethernet<n>/<m>`
+      for a breakout lane, `Port-Channel<n>`, `Loopback<n>`, `Vlan<n>`,
+      `Management1`) and reads back with its type.  A job's validation result
+      lists the type as lossy.  Measured over 10 cells: drifted on 8,
+      preserved on 2, both sides empty on 0.
     references: [os10-eos-surface]
 
   interfaces[].ipv4_addresses:
@@ -179,9 +185,13 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      The 19 LAG memberships, on 8 inputs.  On this path an OS10 LAG name is
+      no LAG name to the EOS renderer: no member is given a `channel-group`
+      line, and every membership comes back empty.  On 1 cell the check counts
+      the grown interface list against `interfaces[].description`
+      (STRUCTURAL_ONLY).  With port names translated each member is given its
+      `channel-group` line and comes back in its LAG.  Measured over 10 cells:
+      drifted on 8, preserved on 0, both sides empty on 2.
     references: [os10-eos-surface]
 
   interfaces[].mtu:
@@ -222,25 +232,37 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: all 2 lags dropped.
+      12 LAGs on 8 inputs (11 `active`, 1 `static`).  On this path none comes
+      back: the EOS parser reads a LAG from its members' `channel-group`
+      lines, and no member is given one (see `interfaces[].lag_member_of`).
+      With port names translated the 11 with members come back as
+      `Port-Channel<n>` with their members and mode; the one with no members
+      (on 1 input) comes back as an interface but not as a LAG.  Measured over
+      10 cells: drifted on 8, preserved on 0, both sides empty on 2.
     references: [os10-eos-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      The 6 users, on 3 inputs, all come back at the same privilege, with
+      OS10's role given an EOS one (`sysadmin` as `network-admin`,
+      `netoperator` as `network-operator`), which the check counts.  A
+      password the parser reads as plaintext (a placeholder, on 2 inputs) is
+      written `secret 0`, and a SHA-512 hash (on 1 input) `secret sha512`; see
+      `local_users[].hashed_password`.  A job's validation result lists the
+      role as lossy.  Measured over 10 cells: drifted on 3, preserved on 0,
+      both sides empty on 7.
     references: [os10-eos-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      All 6 passwords come back with the same value, and the EOS parser holds
+      each under an envelope that says what it is: `arista:plaintext:` before
+      the 4 placeholders (on 2 inputs) and `arista:sha512:` before the 2
+      SHA-512 hashes (on 1 input).  The check compares the strings, and counts
+      that.  Measured over 10 cells: drifted on 3, preserved on 0, both sides
+      empty on 7.
     references: [os10-eos-surface]
 
   local_users[].name:
@@ -338,9 +360,14 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
-      sides empty on 9.
+      1 input has 2 SNMPv3 users.  The one whose keys are localised (MD5, DES)
+      is left out under a comment line: a localised key belongs to the source
+      device.  The other (SHA, AES) comes back with its group and both
+      passphrases; its privacy protocol, written `priv aes`, reads back as
+      `aes128`, and the parser reads back no kind for either passphrase.  The
+      check counts those and the user left out.  A job's validation result
+      lists both passphrases as lossy.  Measured over 10 cells: drifted on 1,
+      preserved on 0, both sides empty on 9.
     references: [os10-eos-surface]
 
   static_routes:

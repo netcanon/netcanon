@@ -1866,6 +1866,18 @@ timestamp if your timezone matters for an audit.
   a comment line; and an SNMPv3 user loses its group and is written
   read-only under a comment line.
 
+- **And the notes from OS10 onto EOS say what the check measures.**  Six
+  reasons said that the anchor renders and the value does not survive
+  the round trip, four of them nothing more; one gave the EOS parser's
+  speed hint, which is about EOS as a source, and one said every LAG is
+  dropped without saying where.  Measured on the code now: an OS10 name
+  reads back with its type but the management port, and once translated
+  every interface does; under its OS10 name a LAG is no LAG to EOS and
+  none comes back, and under its EOS name each LAG with members comes
+  back whole; every user comes back with an EOS role and its password
+  under the parser's envelope; and of two SNMPv3 users the one with
+  localised keys is left out under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
