@@ -1902,6 +1902,17 @@ timestamp if your timezone matters for an audit.
   `VLAN-<id>`; and of two SNMPv3 users the one with localised keys is
   left out under a comment line.
 
+- **And the notes from VyOS onto OS10 say what the check measures.**
+  Four reasons said that the anchor renders and the value does not
+  survive the round trip, two of them nothing more; one gave a sample of
+  the drift, and one described how OS10's parser infers a type, without
+  saying that the VyOS parser gives none.  Measured on the code now: no
+  VyOS interface has a type, and the names, written as they stand, read
+  back as type `other`; a bond is written as an interface under its VyOS
+  name, with no `channel-group` line on its members, so it comes back as
+  a LAG only with port names translated; and both SNMPv3 users hold
+  localised keys and are left out under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

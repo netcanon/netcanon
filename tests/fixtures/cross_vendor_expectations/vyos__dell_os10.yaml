@@ -136,13 +136,14 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 13
-      cells: drifted on 13, preserved on 0, both sides empty on 0.
+      The VyOS parser gives no interface a type, so every interface drifts.
+      On this path the VyOS names are written as they stand, and the OS10
+      parser reads each as type `other`: 45 Ethernet ports, 2 sub-interfaces,
+      7 loopbacks, 1 bond and 1 dummy interface, on 13 inputs.  With port
+      names translated each comes back typed under its OS10 name: the ports
+      and sub-interfaces as Ethernet, the bond as a LAG, and the loopbacks and
+      the dummy interface as loopbacks.  Measured over 13 cells: drifted on
+      13, preserved on 0, both sides empty on 0.
     references: [vyos-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -162,9 +163,12 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 13 cells: drifted on 1, preserved on 0, both
-      sides empty on 12.
+      One bond, on 1 input, with 2 member ports.  On this path the bond is
+      written as an interface under its VyOS name, and its member ports with
+      no `channel-group` line and no comment line: both members read back in
+      no LAG.  With port names translated the bond is written as a
+      port-channel, and both members come back in it.  Measured over 13 cells:
+      drifted on 1, preserved on 0, both sides empty on 12.
     references: [vyos-os10-surface]
 
   interfaces[].mtu:
@@ -193,9 +197,12 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 13 cells: drifted on 1, preserved on 0, both
-      sides empty on 12. Sample drift: all 1 lags dropped.
+      One bond, on 1 input (LACP active, 2 members).  On this path it is
+      written as an interface under its VyOS name, `bond<n>`, with no
+      `channel-group` line on its members and no comment line, so no LAG reads
+      back.  With port names translated the job sends it to a port-channel,
+      and it comes back with its members and its mode.  Measured over 13
+      cells: drifted on 1, preserved on 0, both sides empty on 12.
     references: [vyos-os10-surface]
 
   local_users:
@@ -323,9 +330,13 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 13 cells: drifted on 2, preserved on 0, both
-      sides empty on 11.
+      Two SNMPv3 users, on 2 inputs, each with SHA and AES keys localised to
+      the source device.  A localised key is bound to the engine ID of the
+      device that made it, and OS10 cannot re-use it: each user is left out
+      under a comment line, and the check counts that as drift.  A job's
+      validation result lists their protocols, passphrases and engine ID as
+      lossy.  Measured over 13 cells: drifted on 2, preserved on 0, both sides
+      empty on 11.
     references: [vyos-os10-surface]
 
   static_routes:
