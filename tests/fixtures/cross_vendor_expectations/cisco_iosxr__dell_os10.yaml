@@ -123,9 +123,14 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 1, preserved on 8, both
-      sides empty on 3.
+      The anchor renders, and a description comes back as it stands unless it
+      holds a double quote.  Measured over 12 cells: drifted on 1, preserved
+      on 8, both sides empty on 3.  Of 39 descriptions, 37 come back.  The
+      other 2, on `iosxr_design_cst_pa3_xr752`, were typed between double
+      quotes, which the IOS XR parser keeps as part of the value.  OS10 keeps
+      the spaces of a description only between quotes and cannot write a quote
+      inside them, so the render writes each `"` as `'`, under a `! review:`
+      line that says so.
     references: [iosxr-os10-surface]
 
   interfaces[].enabled:
@@ -138,13 +143,20 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 12
-      cells: drifted on 12, preserved on 0, both sides empty on 0.
+      The anchor renders; on this path most ports come back as `other`.
+      Measured over 12 cells: drifted on 12, preserved on 0, both sides empty
+      on 0.  The OS10 parser reads an interface's type from its name
+      (`ethernet`, `vlan`, `port-channel`, `loopback`, `mgmt`).  This check
+      renders without port-name translation, so each IOS XR name is written as
+      it stands.  Of 155 interfaces, the 18 loopbacks and the 10 `MgmtEth`
+      ports come back with their type, and the one BVI is `other` on both
+      sides.  The 116 Ethernet ports (`GigabitEthernet`, `TenGigE`,
+      `HundredGigE`) and the 10 `Bundle-Ether` LAGs come back as `other`.
+      With port names translated, as every API endpoint does (an absent port
+      map is read as an empty one), each comes back with its type (155 of
+      155).  That job is `partial` on every cell: the translator gives port 0
+      and port 1 of a module one OS10 name (both `ethernet1/1/1`), and the job
+      lists the names it gave twice.
     references: [iosxr-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -164,9 +176,12 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 4, preserved on 0, both
-      sides empty on 8.
+      The anchor renders, and on this path no membership comes back.  Measured
+      over 12 cells: drifted on 4, preserved on 0, both sides empty on 8.
+      Four inputs have LAG members, 15 ports in all, and each is written with
+      no `channel-group` line: see `lags`.  With port names translated, as
+      every API endpoint does (an absent port map is read as an empty one),
+      each of the 15 comes back as a member of a port-channel.
     references: [iosxr-os10-surface]
 
   interfaces[].mtu:
@@ -195,33 +210,48 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 4, preserved on 0, both
-      sides empty on 8. Sample drift: all 2 lags dropped.
+      The anchor renders, and on this path no LAG comes back as one.  Measured
+      over 12 cells: drifted on 4, preserved on 0, both sides empty on 8.
+      Sample drift: all 2 lags dropped.  Four inputs have LAGs, 10 in all.
+      This check renders without port-name translation, so a bundle keeps its
+      IOS XR name (`Bundle-Ether23`), from which OS10 reads no port-channel
+      number.  It is written as an interface of that name, which comes back of
+      type `other` (see `interfaces[].interface_type`), and its members are
+      written with no `channel-group` line.  With port names translated, as
+      every API endpoint does (an absent port map is read as an empty one),
+      all 10 come back as port-channels.
     references: [iosxr-os10-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 9, preserved on 0, both
-      sides empty on 3.
+      The anchor renders, and no account is written.  Measured over 12 cells:
+      drifted on 9, preserved on 0, both sides empty on 3.  Of 14 accounts,
+      none is written.  Each is left out with a comment line and a warning
+      that say why.  5 hold a type 7 password, a reversible Cisco encoding
+      that OS10 cannot take.  The other 9 hold a crypt that OS10 takes as it
+      stands: 6 an MD5 crypt behind type 5, and 3 a SHA-512 crypt behind type
+      10.  The shared secret check (`netcanon/migration/_user_secrets.py`)
+      names these by their type number, which OS10's accepted set does not
+      list, so they are refused too.  Re-create each account on the device.
     references: [iosxr-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 9, preserved on 0, both
-      sides empty on 3.
+      Every account of the corpus is refused for its secret (see
+      `local_users`).  This key carries the record-count collapse, and the
+      name key is reclassified STRUCTURAL_ONLY against it.  No secret value is
+      quoted here; only kinds and counts.
     references: [iosxr-os10-surface]
 
   local_users[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 9, preserved on 0, both
-      sides empty on 3.
+      The names go with the accounts: none of 14 is written (see
+      `local_users`).  The check counts the emptied list against
+      `local_users[].hashed_password`, so this key is STRUCTURAL_ONLY on the 9
+      cells with an account and trivially empty on the other 3.
     references: [iosxr-os10-surface]
 
   local_users[].role:
@@ -265,21 +295,25 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 8, preserved on 0, both
-      sides empty on 4. Sample drift: {"routing_instances[0] {'name':
-      'AZURE'}": {'route_distinguisher': {'source': '10.188.62.3:151',
-      'target': ''}, 'rt_exports': {'source': ['65100:151'], 'target':
-      []}, 'rt_imports': {'source': ['65100:.
+      The anchor renders; each instance comes back with its name and nothing
+      else.  Measured over 12 cells: drifted on 8, preserved on 0, both sides
+      empty on 4.  All 15 instances come back, each written `ip vrf <name>`,
+      which holds a name and nothing else.  The codec declares each of the
+      following lossy, and the output has no line for them: 10 instances lose
+      their route distinguisher and 12 their route targets (on OS10 those live
+      under `router bgp`, which is not rendered).  The drift is on the 8 cells
+      with an instance that holds more than its name; the 3 instances that
+      hold only a name come back whole.
     references: [iosxr-os10-surface]
 
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over
-      12 cells: drifted on 1, preserved on 0, both sides empty on 11.
+      The anchor renders, and the description does not.  Measured over 12
+      cells: drifted on 1, preserved on 0, both sides empty on 11.  The
+      kitchen sink's two instances each have a description.  OS10's `ip vrf
+      <name>` stanza has no description line, so each VRF is written without
+      it (the codec declares this lossy).
     references: [iosxr-os10-surface]
 
   routing_instances[].name:
@@ -387,58 +421,67 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 12 cells:
-      drifted on 4, preserved on 0, both sides empty on 8.
+      The anchor renders, and on this source no VLAN is written.  Measured
+      over 12 cells: drifted on 4, preserved on 0, both sides empty on 8.
+      Sample drift: all 1 vlans dropped.  IOS XR has no `vlan` stanza.  The
+      IOS XR parser makes a VLAN record of each distinct `encapsulation dot1q`
+      tag of a sub-interface, so that a VLAN-based target sees the ids; the
+      record has no name, member, address or description.  OS10 makes a VLAN
+      with its `interface vlan<N>` stanza, and the render writes one only for
+      a VLAN that has a name or an address, so none of the 4 (one on each of 4
+      inputs) is written.  This is the first key of the VLAN list, so the
+      check counts the emptied list here, and the other VLAN keys are
+      STRUCTURAL_ONLY against it.
     references: [iosxr-os10-surface]
 
   vlans[].id:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 4, preserved on 0, both
-      sides empty on 8.
+      No VLAN of this source is written (see `vlans[].description`), and the
+      check counts the emptied list against that key, the first of the list:
+      this one is STRUCTURAL_ONLY on the 4 cells with a VLAN and trivially
+      empty on the other 8.  The 4 ids are tags of sub-interfaces.
     references: [iosxr-os10-surface]
 
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Renders VLAN SVI / management L3 only from a sibling
-      interface stanza; an L3 address carried on the VLAN record
-      itself (the Junos irb / Aruba SVI-on-VLAN shape, folded onto
-      CanonicalVlan.ipv4_addresses) is dropped on render because this
-      codec does not synthesize an SVI from the VLAN record. Declared
-      lossy so validate_against surfaces the loss instead of reporting
-      severity:ok (blind-audit 3ec11f3 T0-2). Measured over 12 cells:
-      drifted on 4, preserved on 0, both sides empty on 8.
+      A VLAN record of this source holds no address: the IOS XR parser makes
+      it from a sub-interface tag, and an address stays on the sub-interface
+      that carries it.  No VLAN of this source is written (see
+      `vlans[].description`), and the check counts the emptied list against
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
+      cells with a VLAN and trivially empty on the other 8.
     references: [iosxr-os10-surface]
 
   vlans[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 4, preserved on 0, both
-      sides empty on 8.
+      A VLAN record of this source has no name: the IOS XR parser makes it
+      from a sub-interface tag.  No VLAN of this source is written (see
+      `vlans[].description`), and the check counts the emptied list against
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
+      cells with a VLAN and trivially empty on the other 8.
     references: [iosxr-os10-surface]
 
   vlans[].tagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 4, preserved on 0, both
-      sides empty on 8.
+      A VLAN record of this source has no member port: the IOS XR parser makes
+      it from a sub-interface tag.  No VLAN of this source is written (see
+      `vlans[].description`), and the check counts the emptied list against
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
+      cells with a VLAN and trivially empty on the other 8.
     references: [iosxr-os10-surface]
 
   vlans[].untagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 12 cells: drifted on 4, preserved on 0, both
-      sides empty on 8.
+      A VLAN record of this source has no member port: the IOS XR parser makes
+      it from a sub-interface tag.  No VLAN of this source is written (see
+      `vlans[].description`), and the check counts the emptied list against
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
+      cells with a VLAN and trivially empty on the other 8.
     references: [iosxr-os10-surface]
 
   vxlan_vnis:

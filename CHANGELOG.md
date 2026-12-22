@@ -1675,6 +1675,21 @@ timestamp if your timezone matters for an audit.
   users come back, written into a group the output does not declare,
   which a comment line says.
 
+- **And the IOS XR notes onto OS10 say what the check measures.**
+  Fifteen reasons said only that the value does not survive the round
+  trip.  Measured on the code now: on the path the check runs, which
+  does not translate port names, an IOS XR port comes back as `other`
+  and a bundle keeps its name, from which OS10 reads no port-channel
+  number, so none of 10 LAGs and none of 15 memberships comes back; with
+  port names translated all of them do, and every such job is `partial`
+  for two ports given one OS10 name.  None of 14 accounts is written: 5
+  hold a type 7 password, and 9 hold an MD5 or SHA-512 crypt that the
+  shared secret check refuses by its type number.  Each VRF comes back
+  with its name only.  The VLANs the parser makes from sub-interface
+  tags are not written, having no name or address.  Two descriptions
+  typed between double quotes come back with single ones, under a
+  comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
