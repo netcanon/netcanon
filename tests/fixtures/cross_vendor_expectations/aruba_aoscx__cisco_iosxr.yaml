@@ -185,12 +185,17 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on the 2 cells that populate it (2 address records in, 2 out,
-      prefix length and scope intact).  Both matrices declare
+      The addresses are preserved on the 2 cells that populate it (2 address
+      records in, 2 out, prefix length and scope intact).  The CANU spine's
+      `vlan 6` also holds an IPv6 active gateway, which the AOS-CX parser
+      reads since 2026-12-06; it is not written, since cisco_iosxr declares
+      `/interfaces/interface/ipv6/address/virtual-gateway-address`
+      unsupported, and the phase-4 run holds that cell's drift as expected on
+      the declaration.  Both matrices declare
       `/interfaces/interface/ipv6/address/ip` + `prefix-length` supported.
-      Thin evidence by design — the AOS-CX corpus is almost entirely IPv4 —
-      so this is 2 observed records, not a broad sample, and is stated that
-      way rather than implied.
+      Thin evidence by design — the AOS-CX corpus is almost entirely IPv4 — so
+      this is 2 observed records, not a broad sample, and is stated that way
+      rather than implied.
     references: [aoscx-iosxr-surface]
 
   "interfaces[].ipv4_addresses":

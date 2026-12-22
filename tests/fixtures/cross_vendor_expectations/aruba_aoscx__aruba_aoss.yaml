@@ -219,12 +219,17 @@ per_field_expectation:
     note: >
       The corpus carries 2 interface IPv6 addresses, each on an SVI, and both
       come back: the AOS-S VLAN render writes `ipv6 address` beside `ip
-      address`.  A loopback's IPv6 address is written too.  One case changes
-      the value, and says so: an AOS-S loopback takes a host address only, so
-      a loopback address with a shorter prefix is written as the /128 the
-      switch makes of it, under a `; review:` line and a warning in the job.
-      No committed capture has one.  (This key once said both addresses were
-      lost, which they were until the AOS-S VLAN render wrote them.)
+      address`.  The CANU spine's `vlan 6` also holds an IPv6 active gateway,
+      which the AOS-CX parser reads since 2026-12-06; it is not written, since
+      aruba_aoss declares
+      `/interfaces/interface/ipv6/address/virtual-gateway-address`
+      unsupported, and the phase-4 run holds that cell's drift as expected on
+      the declaration.  A loopback's IPv6 address is written too.  One case
+      changes the value, and says so: an AOS-S loopback takes a host address
+      only, so a loopback address with a shorter prefix is written as the /128
+      the switch makes of it, under a `; review:` line and a warning in the
+      job. No committed capture has one.  (This key once said both addresses
+      were lost, which they were until the AOS-S VLAN render wrote them.)
     references: [aoscx-aoss-surface]
 
   "interfaces[].interface_type":

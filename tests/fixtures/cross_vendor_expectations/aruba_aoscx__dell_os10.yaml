@@ -162,9 +162,14 @@ per_field_expectation:
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 5, preserved on 0, both
-      sides empty on 2.
+      The anchor renders, and the field drifts on the round trip. Measured
+      over 7 cells: drifted on 5, preserved on 0, both sides empty on 2.  Both
+      records that carry IPv6 (the CANU spine's `vlan 6`, the kitchen sink's
+      `vlan 20`) come back with their addresses: the 5 are the cells whose
+      interface list gains a record (`interfaces[].name`).  The CANU spine's
+      IPv6 active gateway, which the AOS-CX parser reads since 2026-12-06, is
+      not written: dell_os10 declares
+      `/interfaces/interface/ipv6/address/virtual-gateway-address` lossy.
     references: [aoscx-os10-surface]
 
   interfaces[].lag_member_of:

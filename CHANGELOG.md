@@ -1566,6 +1566,17 @@ timestamp if your timezone matters for an audit.
   disabled `eth1.200` is not written; and of 56 interface records 44
   come back, 43 under their own name.
 
+- **And the AOS-CX IPv6 active gateway, in the notes of eight targets.**
+  Since 2026-12-06 the AOS-CX parser reads `active-gateway ipv6`, and
+  one input holds one.  The EOS note said IPv6 had no gateway form to
+  lose; EOS writes it `ipv6 virtual-router address` and it comes back.
+  AOS-S, IOS-XE CLI, IOS XR, VyOS, FortiOS and OS10 write nothing for
+  it, as each declares; five of those notes did not name it, and the
+  VyOS note named it and said zero drift.  Junos writes it under an
+  interface name its parser does not read back, as it does the address.
+  And the IOS-XE CLI note counted one IPv6 record where there are two:
+  both come back.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

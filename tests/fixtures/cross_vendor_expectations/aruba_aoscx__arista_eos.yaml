@@ -196,10 +196,12 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Declared supported on both sides, and the one cell whose records line
-      up and carry IPv6 keeps every address intact.  Unlike
-      `interfaces[].ipv4_addresses` there is no virtual-gateway form to
-      degrade; a record that does not survive takes its addresses along,
+      Declared supported on both sides, and the one cell whose records line up
+      and carry IPv6 keeps every address intact.  That cell is the CANU spine,
+      whose `vlan 6` holds an IPv6 active gateway: since 2026-12-06 the AOS-CX
+      parser reads it, the EOS render writes it `ipv6 virtual-router address
+      <gateway>` beside the interface's own address, and it comes back on the
+      same record.  A record that does not survive takes its addresses along,
       which is the loss of `interfaces[].name`.
     references: [aoscx-arista-surface]
 

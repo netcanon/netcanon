@@ -197,14 +197,16 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on 157 of 157 records with zero drift.  Coverage is thin and
-      should be read as such: only 2 records across 2 cells carry an IPv6
-      address at all, so the weight here sits mostly on the declarations —
-      both matrices declare `/interfaces/interface/ipv6/address/ip` and
+      Addresses preserved on 157 of 157 records with zero drift.  Coverage is
+      thin and should be read as such: only 2 records across 2 cells carry an
+      IPv6 address at all, so the weight here sits mostly on the declarations
+      — both matrices declare `/interfaces/interface/ipv6/address/ip` and
       `.../prefix-length` supported.  Note separately that vyos declares
       `/interfaces/interface/ipv6/address/virtual-gateway-address`
-      unsupported, the IPv6 twin of the IPv4 anycast loss recorded below:
-      the CANU spine's `active-gateway ipv6` is not written.
+      unsupported, the IPv6 twin of the IPv4 anycast loss recorded below: the
+      CANU spine's `active-gateway ipv6`, which the AOS-CX parser reads since
+      2026-12-06, is not written, and the phase-4 run holds that cell's drift
+      as expected on the declaration.
     references: [aoscx-vyos-surface]
 
   "interfaces[].ipv4_addresses":

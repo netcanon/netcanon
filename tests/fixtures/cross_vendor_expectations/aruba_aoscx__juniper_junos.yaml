@@ -209,7 +209,10 @@ per_field_expectation:
       interfaces carrying IPv6.  Both are `vlan <n>` records, so the cause is
       the same identity collapse as `interfaces[].name` rather than an
       independent IPv6 gap; the loss itself is measured on 2 of 2 populated
-      records.  Re-author IPv6 SVI addressing on the Junos `irb` units.
+      records.  The CANU spine's IPv6 active gateway, which the AOS-CX parser
+      reads since 2026-12-06, is written beside its address
+      (`virtual-gateway-address`) under the same `vlan 6` name, and is lost
+      with it.  Re-author IPv6 SVI addressing on the Junos `irb` units.
     references: [aoscx-junos-surface]
 
   "interfaces[].interface_type":
