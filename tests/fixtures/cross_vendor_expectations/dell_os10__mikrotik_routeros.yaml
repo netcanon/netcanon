@@ -117,9 +117,16 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      Every description comes back: the 237 descriptions on the 248 interfaces
+      each come back on their own interface.  The drift is the size of the
+      list, which this key owns as the first key of the interface list: it
+      grows from 248 to 304.  The render adds 10 bridges (a `bridge1` on each
+      input, the parent it makes for the VLANs), 45 VLAN interfaces (a VLAN
+      with no `interface vlan<N>` of its own is written as an `/interface
+      vlan` all the same) and 1 bond (a LAG with no interface record of its
+      own, on 1 input), and the parser reads each back as an interface.
+      Measured over 10 cells: drifted on 10, preserved on 0, both sides empty
+      on 0.
     references: [os10-routeros-surface]
 
   interfaces[].enabled:
@@ -137,11 +144,17 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. RouterOS does not expose IANA ifType; the codec infers it
-      from the interface-name prefix (etherN → ethernetCsmacd, vlanN →
-      l3ipvlan). Measured over 10 cells: drifted on 10, preserved on 0,
-      both sides empty on 0.
+      The type is not written; the RouterOS parser infers it from the name.
+      Of the 248 interfaces, the 82 VLAN interfaces and 11 LAGs come back with
+      their type.  The 152 ports come back with none, since the check keeps
+      the source's names and an OS10 port name (`ethernet1/1/1`, `mgmt1/1/1`)
+      is not one the parser knows.  The 3 loopbacks come back as bridges: the
+      render writes each as an empty bridge of the same name, which carries
+      its address.  With port names translated, as every API endpoint does,
+      the ports are written as `etherN` and every interface read back has a
+      type.  The check counts the change against `interfaces[].description`,
+      where the list grows (STRUCTURAL_ONLY).  Measured over 10 cells: drifted
+      on 10, preserved on 0, both sides empty on 0.
     references: [os10-routeros-surface]
 
   interfaces[].ipv4_addresses:
@@ -159,25 +172,32 @@ per_field_expectation:
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      Both IPv6 addresses (2, on 1 input) come back on their interface.  The
+      check counts the growth of the interface list against
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-routeros-surface]
 
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      All 19 memberships on 8 inputs come back: the render writes each LAG as
+      an `/interface bonding` with its member ports as `slaves=`.  The check
+      counts the growth of the interface list against
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-routeros-surface]
 
   interfaces[].mtu:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      Of 175 MTUs, 170 come back.  The 5 that do not are on interfaces the
+      render writes with no `mtu=`: 4 LAGs (9194, on 4 inputs), whose bond
+      line carries no MTU, and 1 loopback (9216), written as a bridge with
+      none.  The output says nothing of them.  The check counts the growth of
+      the interface list against `interfaces[].description` (STRUCTURAL_ONLY).
+      Measured over 10 cells: drifted on 10, preserved on 0, both sides empty
+      on 0.
     references: [os10-routeros-surface]
 
   interfaces[].name:
@@ -195,9 +215,14 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      All 18 VRRP groups on 3 inputs come back, each as an `/interface vrrp`
+      on its interface with the virtual address on it.  One field differs on
+      each: OS10's `virtual-address` takes an address alone, so the source
+      states no prefix length, and the render writes the virtual address with
+      the prefix length of the interface's own address, which the parser reads
+      back.  The check counts the growth of the interface list against
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-routeros-surface]
 
   lags:
@@ -294,26 +319,31 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7. Sample drift: all 2 routing_instances dropped.
+      No VRF is written.  Measured over 10 cells: drifted on 3, preserved on
+      0, both sides empty on 7.  The output makes no VRF or routing table, so
+      none of the 4 VRFs on 3 inputs is in it, and the 8 interfaces the source
+      places in one come back in none; the 4 routes of a VRF are left out
+      under a `# review:` line (see `static_routes`).  The validation result
+      lists the VRFs and each interface's VRF as unsupported; the output has
+      no line for either.
     references: [os10-routeros-surface]
 
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 10
-      cells: drifted on 3, preserved on 0, both sides empty on 7.
+      No VRF is written (see `routing_instances`), and none of the 4 has a
+      description.  This is the first key of the instance list, so the check
+      counts the dropped list here.  Measured over 10 cells: drifted on 3,
+      preserved on 0, both sides empty on 7.
     references: [os10-routeros-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No VRF is written (see `routing_instances`), and the check counts the
+      dropped list against `routing_instances[].description`
+      (STRUCTURAL_ONLY).  Measured over 10 cells: drifted on 3, preserved on
+      0, both sides empty on 7.
     references: [os10-routeros-surface]
 
   snmp.communities:
@@ -361,9 +391,14 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
-      sides empty on 9.
+      Of 2 SNMPv3 users, on 1 input, 1 comes back.  The user with a passphrase
+      (SHA, AES) is written under a comment line: its group grants it no
+      access, which the output does not state, and RouterOS lets the user read
+      every object.  Read back, it has no group, and its privacy protocol
+      reads as AES-128.  The user with a localised key (MD5, DES) is left out
+      under a comment line: such a key is derived from the source device's
+      engine ID and cannot be used on another device.  Measured over 10 cells:
+      drifted on 1, preserved on 0, both sides empty on 9.
     references: [os10-routeros-surface]
 
   static_routes:
@@ -401,14 +436,17 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round trip.
-      RouterOS exposes a single per-VLAN ``comment`` field, which the parser
-      maps to the VLAN name; a separate description collides with it on render
-      and may be conflated with the name. Measured over 10 cells: drifted on 10,
-      preserved on 0, both sides empty on 0.  This field also owns the change
-      of the list's size: on the four dellgeos TORs every VLAN is written on
-      the management port and read back as a routed sub-interface of it, with
-      no VLAN record (see `vlans[].id`).
+      No source VLAN has a description; 82 of 127 have a name.  RouterOS keeps
+      a VLAN as an interface named `vlan<N>`, and the render writes the other
+      platform's name as the interface's `comment=`, which the RouterOS parser
+      reads back as the VLAN's description.  So the description comes back as
+      the source's name on 82 VLANs.  Measured over 10 cells: drifted on 10,
+      preserved on 0, both sides empty on 0.  Every VLAN comes back (127 of
+      127): the render writes each on the `bridge1` it makes.  With port names
+      translated, as every API endpoint does, 101 come back: on 2 inputs the
+      render puts every VLAN on one port instead of a bridge, and the parser
+      reads a VLAN interface on a port as a routed sub-interface of it, with
+      no VLAN record.
     references: [os10-routeros-surface]
 
   vlans[].id:
@@ -436,12 +474,13 @@ per_field_expectation:
   vlans[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. A RouterOS VLAN is an interface (/interface vlan), and its
-      name is that interface's (vlan10); another platform's VLAN name
-      is written as the interface's comment=, which the RouterOS
-      parser reads back as the VLAN's description. Measured over 10 cells:
-      drifted on 10, preserved on 0, both sides empty on 0.
+      Every VLAN comes back named `vlan<N>`: a RouterOS VLAN is an interface
+      (`/interface vlan`), and its name is that interface's.  The source's
+      name, on 82 of 127 VLANs, is written as the interface's `comment=`,
+      which the RouterOS parser reads back as the VLAN's description (see
+      `vlans[].description`); the 45 VLANs with no name gain `vlan<N>`.
+      Measured over 10 cells: drifted on 10, preserved on 0, both sides empty
+      on 0.
     references: [os10-routeros-surface]
 
   vlans[].tagged_ports:

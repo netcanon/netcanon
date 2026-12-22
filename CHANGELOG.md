@@ -1739,6 +1739,18 @@ timestamp if your timezone matters for an audit.
   back, with its name and no ports, only where the parse of the output
   rebuilds it from its `vlan<N>` interface (82 of 127).
 
+- **And the notes from OS10 onto RouterOS say what the check measures.**
+  Twelve reasons said only that the value does not survive the round
+  trip, and one of them said every VLAN of four inputs was written on
+  the management port, which the render no longer does: each VLAN is
+  written on a bridge it makes.  Measured on the code now: every
+  interface description, LAG membership, IPv6 address and VRRP group
+  comes back; the interface list grows by that bridge, by an interface
+  for each VLAN that had none and by a bond for a LAG that had none; 5
+  MTUs of 175 are not written, on bonds and on a loopback written as a
+  bridge; no VRF is written; and of 2 SNMPv3 users the one with a
+  localised key is left out under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
