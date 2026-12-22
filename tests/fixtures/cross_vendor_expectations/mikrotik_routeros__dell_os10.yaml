@@ -114,19 +114,25 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 1, preserved on 3, both
-      sides empty on 1. Sample drift: hostname: 'Quinta Router' →
-      'Quinta_Router' (an OS10 hostname is one word, and the render
-      writes `_` for the space).
+      Measured over 5 cells: drifted on 1, preserved on 3, both sides empty on
+      1.  An OS10 hostname is one word: on the 1 input whose hostname holds a
+      space, the render writes `_` for it, under a comment line, and the job
+      carries the same warning.
     references: [routeros-os10-surface]
 
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 1, preserved on 2, both
-      sides empty on 2.
+      Measured over 5 cells: drifted on 1, preserved on 2, both sides empty on
+      2.  Every description on an interface that comes back comes back (24).
+      The drift is the size of the interface list, which this key owns as the
+      first key of the list, on the 1 input where it moves (16 to 14): 7 ports
+      whose names hold a space, none with a description, are written under
+      that name, which OS10 does not take and its parser does not read back,
+      and the address of 1 of them goes with it; and an interface `vlan<N>` is
+      made for each of the 5 VLANs, whose own interfaces keep their RouterOS
+      names.  With port names translated, as every API endpoint does, the job
+      lists each name the translator cannot read and is `partial`.
     references: [routeros-os10-surface]
 
   interfaces[].enabled:
@@ -145,13 +151,19 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
+      The type is not written; the OS10 parser infers it from the name
       (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 5
-      cells: drifted on 5, preserved on 0, both sides empty on 0.
+      ieee8023adLag, loopback -> softwareLoopback, mgmt -> ethernetCsmacd),
+      and the check keeps the source's names.  So a RouterOS name reads as
+      `other`: 21 ports, 5 bridges, 2 bonds, 4 VLAN interfaces named in words
+      and 1 WireGuard interface.  A bridge named `loopback` reads as a
+      loopback, a VLAN interface whose name begins as OS10's management port
+      does reads as a port, and the 3 `vlan<N>` interfaces keep their type.
+      With port names translated, a port the translator can read and a bond
+      are given OS10 names and types; a bridge, a VLAN interface, a tunnel and
+      a port named in words keep their RouterOS names, which the job lists,
+      since a RouterOS name is free text.  Measured over 5 cells: drifted on
+      5, preserved on 0, both sides empty on 0.
     references: [routeros-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -183,9 +195,14 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 2, preserved on 0, both
-      sides empty on 3.
+      Measured over 5 cells: drifted on 2, preserved on 0, both sides empty on
+      3.  On the kitchen sink the 4 members of its 2 bonds come back in no
+      LAG: the check keeps the names, and OS10 reads `bond<N>` as no
+      port-channel, so each member is written with no `channel-group` line.
+      With port names translated each bond is written as `port-channel<N>` and
+      all 4 memberships come back.  The other drift is the size of the
+      interface list, which the check counts against
+      `interfaces[].description` (STRUCTURAL_ONLY).
     references: [routeros-os10-surface]
 
   interfaces[].mtu:
@@ -217,17 +234,22 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 1, preserved on 0, both
-      sides empty on 4.
+      No input holds a VRRP group.  The one drift is the size of the interface
+      list on 1 input, which the check counts against
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 5 cells:
+      drifted on 1, preserved on 0, both sides empty on 4.
     references: [routeros-os10-surface]
 
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 1, preserved on 0, both
-      sides empty on 4. Sample drift: all 2 lags dropped.
+      Measured over 5 cells: drifted on 1, preserved on 0, both sides empty on
+      4.  Neither of the 2 bonds of the kitchen sink comes back on the check,
+      which keeps the source's names: OS10 reads `bond<N>` as no port-channel
+      (see `interfaces[].lag_member_of`).  With port names translated both
+      come back as `port-channel<N>` with their 2 members each: the LACP bond
+      as LACP, the active-backup bond as a static aggregate, since OS10 has no
+      such bond, with a job warning that its peer must be configured as one.
     references: [routeros-os10-surface]
 
   local_users:
@@ -373,21 +395,24 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 1, preserved on 0, both
-      sides empty on 4.
+      Of 2 SNMPv3 users, on 1 input, 1 comes back.  The user with SHA and
+      AES-128 is written with `sha` and `aes`, and reads back so, into the
+      group `netadmin`, which the output does not declare, under a comment
+      line: the source states no grant the tree can carry.  The user with
+      SHA-256 and AES-256 is left out under a comment line: OS10 has neither.
+      A job's validation result lists both protocols and both passphrases as
+      lossy.  Measured over 5 cells: drifted on 1, preserved on 0, both sides
+      empty on 4.
     references: [routeros-os10-surface]
 
   static_routes:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 5 cells: drifted on 1, preserved on 0, both
-      sides empty on 4. Sample drift: {"static_routes[0]
-      {'destination': '0.0.0.0/0'}": {'description': {'source':
-      'Default route to ISP', 'target': ''}}, "static_routes[1]
-      {'destination': '10.50.0.0/16'}": {'description': {'source':
-      'Bra.
+      Measured over 5 cells: drifted on 1, preserved on 0, both sides empty on
+      4.  The 4 routes of the kitchen sink come back with every field but the
+      description: OS10's `ip route` has none.  The codec declares it lossy,
+      and a job's validation result lists it; the output has no comment line
+      for it.
     references: [routeros-os10-surface]
 
   syslog_servers:
@@ -414,12 +439,13 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 5 cells:
-      drifted on 2, preserved on 0, both sides empty on 3.
+      OS10 carries exactly one label for a VLAN, the `description` of its
+      interface, which the parser reads as the VLAN's name.  Here each VLAN's
+      name is the name of its own interface, so on each of the 8 VLANs, on 2
+      inputs, the render writes the description there instead: each comes back
+      named by its source description, with no description.  The text is kept;
+      the field it is in moves.  Measured over 5 cells: drifted on 2,
+      preserved on 0, both sides empty on 3.
     references: [routeros-os10-surface]
 
   vlans[].id:
@@ -432,15 +458,12 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Renders VLAN SVI / management L3 only from a sibling
-      interface stanza; an L3 address carried on the VLAN record
-      itself (the Junos irb / Aruba SVI-on-VLAN shape, folded onto
-      CanonicalVlan.ipv4_addresses) is dropped on render because this
-      codec does not synthesize an SVI from the VLAN record. Declared
-      lossy so validate_against surfaces the loss instead of reporting
-      severity:ok (blind-audit 3ec11f3 T0-2). Measured over 5 cells:
-      drifted on 1, preserved on 0, both sides empty on 4.
+      No address is lost.  RouterOS holds a VLAN's address on its interface,
+      and so does OS10; the OS10 parser also reads each such address onto the
+      VLAN's record.  On the kitchen sink 2 VLANs come back holding the
+      address of their interface, which the source's VLAN records do not hold,
+      and each interface keeps its address.  Measured over 5 cells: drifted on
+      1, preserved on 0, both sides empty on 4.
     references: [routeros-os10-surface]
 
   vlans[].name:

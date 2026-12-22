@@ -1762,6 +1762,15 @@ timestamp if your timezone matters for an audit.
   translated and no device declared, every job of the pair is `partial`
   and lists the data ports the translator could not place.
 
+- **And the notes from RouterOS onto OS10 say what the check measures.**
+  Ten reasons said only that the value does not survive the round trip,
+  and one said a VLAN's address is dropped, which the render no longer
+  does.  Measured on the code now: a bond comes back as a port-channel
+  only with port names translated; a port whose name holds a space is
+  written under that name, which OS10 does not read, and the job lists
+  it; a route's description and an SNMPv3 user with SHA-256 are not
+  written; and a VLAN's description comes back as its name.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
