@@ -1891,6 +1891,17 @@ timestamp if your timezone matters for an audit.
   VRRP group is written; and OPNsense has no VRF, so none is written,
   and each route of one is left out under a comment line.
 
+- **And the notes from OS10 onto Junos say what the check measures.**
+  Five reasons said that the anchor renders and the value does not
+  survive the round trip, three of them nothing more; one gave a sample
+  of the drift, and one described how OS10's parser infers a type, which
+  is about OS10 as a source.  Measured on the code now: the OS10 names,
+  written as they stand, read back with no type but for the loopbacks; a
+  LAG is written as `ae<n>` and comes back under that name with its
+  members and its mode; a VLAN with no name comes back named
+  `VLAN-<id>`; and of two SNMPv3 users the one with localised keys is
+  left out under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

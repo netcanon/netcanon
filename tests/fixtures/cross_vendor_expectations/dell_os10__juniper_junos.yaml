@@ -130,13 +130,14 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 10
-      cells: drifted on 10, preserved on 0, both sides empty on 0.
+      On this path the OS10 names are written as they stand, and read back
+      with no type: the 126 Ethernet ports, 18 breakout lanes (on 2 inputs), 8
+      management ports, 11 port-channels and 82 VLAN interfaces.  The 3
+      loopbacks keep theirs.  With port names translated each comes back typed
+      under its Junos name (`ge-0/0/<n>`, `em<n>`, `ae<n>`, `irb.<n>`,
+      `lo<n>`), and the 18 breakout lanes, which have none, are left out and
+      listed by the job.  Measured over 10 cells: drifted on 10, preserved on
+      0, both sides empty on 0.
     references: [os10-junos-surface]
 
   interfaces[].ipv4_addresses:
@@ -156,9 +157,13 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      Each LAG is written as an aggregated Ethernet device, `ae<n>` for
+      `port-channel<n>`, and each of its member ports names it with `802.3ad
+      ae<n>`: a member port reads back in `ae<n>`, not in the port-channel it
+      was in on OS10, and the check counts that name as drift.  With port
+      names translated the job sends each port-channel to its `ae<n>`, and
+      every member comes back in its LAG.  Measured over 10 cells: drifted on
+      8, preserved on 0, both sides empty on 2.
     references: [os10-junos-surface]
 
   interfaces[].mtu:
@@ -185,12 +190,12 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: {"lags[0] {'name': 'port-
-      channel100'}": {'name': {'source': 'port-channel100', 'target':
-      'ae100'}}, "lags[1] {'name': 'port-channel200'}": {'name':
-      {'source': 'port-channel200', 'target': 'ae200'}}}.
+      12 LAGs, on 8 inputs (11 LACP active, 1 static).  Each is written as
+      `ae<n>` for `port-channel<n>`, and comes back under that name with its
+      members and its mode; only the name differs, which the check counts as
+      drift.  With port names translated the job sends each port-channel to
+      its `ae<n>`, and all 12 come back whole.  Measured over 10 cells:
+      drifted on 8, preserved on 0, both sides empty on 2.
     references: [os10-junos-surface]
 
   local_users:
@@ -361,9 +366,15 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
-      sides empty on 9.
+      Two SNMPv3 users, on 1 input.  The one with localised keys (MD5 and DES)
+      is left out under a comment line: a localised key belongs to the source
+      device, and Junos cannot re-use it.  The other (SHA and AES, with
+      passphrases) is written under `snmp v3 usm local-engine` and bound to
+      its group, and reads back with its group and its access; its privacy
+      protocol reads back as `aes128`.  The check counts the user left out as
+      drift.  A job's validation result lists both users' passphrases and
+      privacy protocol as lossy.  Measured over 10 cells: drifted on 1,
+      preserved on 0, both sides empty on 9.
     references: [os10-junos-surface]
 
   static_routes:
@@ -419,9 +430,12 @@ per_field_expectation:
   vlans[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 9, preserved on 1, both
-      sides empty on 0.
+      Junos defines a VLAN by its name, so a VLAN with no name is written with
+      the name the renderer gives it, `VLAN-<id>`, and reads back under that
+      name: 45 VLANs on 9 inputs (VLAN 1 on 5 of them, and 10 VLANs on each of
+      the other 4).  The 82 VLANs that have a name keep it, and the tenth
+      input has no VLAN without one, so it is preserved.  Measured over 10
+      cells: drifted on 9, preserved on 1, both sides empty on 0.
     references: [os10-junos-surface]
 
   vlans[].tagged_ports:
