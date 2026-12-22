@@ -1878,6 +1878,19 @@ timestamp if your timezone matters for an audit.
   under the parser's envelope; and of two SNMPv3 users the one with
   localised keys is left out under a comment line.
 
+- **And the notes from OS10 onto OPNsense say what the check measures.**
+  Five reasons said that the anchor renders and the value does not
+  survive the round trip, three of them nothing more; one described how
+  OS10's parser infers a type, which is about OS10 as a source, and said
+  that the OPNsense parser types a VLAN device as a VLAN interface,
+  which it no longer does; one said that a VRF renders without its
+  description, which it does not.  Measured on the code now: an assigned
+  interface reads back with no type, and a VLAN device as a
+  sub-interface of its port; a VLAN with no VLAN interface of its own is
+  written as a device, which grows the interface list on 9 cells; no
+  VRRP group is written; and OPNsense has no VRF, so none is written,
+  and each route of one is left out under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

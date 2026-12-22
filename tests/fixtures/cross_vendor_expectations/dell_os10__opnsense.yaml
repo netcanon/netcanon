@@ -166,15 +166,20 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round trip. OS10
-      interface-type is inferred from the name prefix (ethernet ->
-      ethernetCsmacd, vlan -> l3ipvlan, port-channel -> ieee8023adLag,
-      loopback -> softwareLoopback, mgmt -> ethernetCsmacd). Inference is
-      best-effort and will not recover every IANA type a cross-vendor source
-      carried. Measured over 10 cells: drifted on 10, preserved on 0, both sides
-      empty on 0. The OPNsense parser types a `<vlan>` device
-      `ianaift:l3ipvlan`, so a VLAN interface the render writes as one comes
-      back with that type; every other interface comes back untyped.
+      The OPNsense parser gives an assigned interface no type, and reads a
+      `<vlan>` device on a port as a sub-interface of that port, typed as the
+      port is (Ethernet or LAG).  On this path the OS10 names are written as
+      they stand: the 144 Ethernet ports, 11 port-channels, 3 loopbacks and 8
+      management ports read back with no type, and the 82 VLAN interfaces as
+      sub-interfaces of an Ethernet port (62) or of a port-channel (20).  With
+      port names translated the same holds under OPNsense's names, and the 18
+      breakout lanes, on 2 inputs, which have none, are left out and listed by
+      the job.  On 9 cells the interface list grows, and the check counts that
+      against `interfaces[].name` (STRUCTURAL_ONLY): each VLAN that has no
+      VLAN interface of its own is written as a device under OPNsense's own
+      name for it (`<port>_vlan<n>`), which reads back as an interface (45 of
+      them).  Measured over 10 cells: drifted on 10, preserved on 0, both
+      sides empty on 0.
     references: [os10-opnsense-surface]
 
   interfaces[].ipv4_addresses:
@@ -233,20 +238,14 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OPNsense's <virtualip> hosts CARP-only HA groups in the v1
-      wire-up. CanonicalVRRPGroup records with mode='vrrp' or
-      mode='hsrp' are not written on render, and a review comment
-      under <virtualip> says so — OPNsense has no native HSRP
-      wire protocol, and its pure-VRRP mode under <virtualip> is
-      rarely deployed and not yet emitted by this codec. Only
-      mode='carp' round-trips. Additionally, the advskew↔priority
-      mapping (priority = 254 - advskew) preserves relative HA-pair
-      ordering but not exact election timing — VRRP priorities are
-      advisory weights, CARP advskews are advertisement-interval
-      offsets, so cross-protocol migration loses the timing semantics.
-      Measured over 10 cells: drifted on 9, preserved on 0, both sides
-      empty on 1.
+      18 VRRP groups, on 3 inputs.  The renderer writes CARP only: no group is
+      written, and each is left out under a comment line.  The check does not
+      compare them: on the 9 cells where they could differ the interface list
+      grows (see `interfaces[].interface_type`), and the check counts that
+      against `interfaces[].name` (STRUCTURAL_ONLY); the tenth has none on
+      either side.  A job's validation result lists the groups, their mode and
+      their preempt setting as lossy.  Measured over 10 cells: drifted on 9,
+      preserved on 0, both sides empty on 1.
     references: [os10-opnsense-surface]
 
   lags:
@@ -337,26 +336,32 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7. Sample drift: all 2 routing_instances dropped.
+      4 VRFs, on 3 inputs (one of them OS10's `management`).  OPNsense has no
+      VRF: none is written, and no line names one.  The 8 interfaces in a VRF
+      are written without it, and each of the 4 static routes of a VRF (on 3
+      inputs, 2 of them inputs whose VRF the parser does not read as a routing
+      instance) is left out under a comment line.  A job's validation result
+      lists the VRF, its name and its type, an interface's VRF and a route's
+      VRF as unsupported.  Measured over 10 cells: drifted on 3, preserved on
+      0, both sides empty on 7.
     references: [os10-opnsense-surface]
 
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 10
-      cells: drifted on 3, preserved on 0, both sides empty on 7.
+      No source VRF holds a description: OS10's `ip vrf` stanza has no line
+      for one.  The check counts each cell whose VRFs are not written (see
+      `routing_instances`).  Measured over 10 cells: drifted on 3, preserved
+      on 0, both sides empty on 7.
     references: [os10-opnsense-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      The VRFs are not written (see `routing_instances`), and the check counts
+      that against `routing_instances[].description` (STRUCTURAL_ONLY).
+      Measured over 10 cells: drifted on 3, preserved on 0, both sides empty
+      on 7.
     references: [os10-opnsense-surface]
 
   snmp.communities:
