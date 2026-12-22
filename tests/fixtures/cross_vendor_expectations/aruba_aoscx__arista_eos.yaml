@@ -47,11 +47,13 @@ meta:
   primary_use_case: >
     Campus-edge re-home: an ArubaOS-CX access/aggregation switch replaced by
     an Arista EOS switch carrying the same VLANs, SVI addressing and uplink
-    LAGs.  Hostname, VLAN IDs, static routes, SNMP scalars, VRF names,
-    VXLAN VNI bindings and the anycast gateway MAC all survive.  What does
-    not is the interface inventory (AOS-CX carries more physical ports than
-    the EOS render emits), VLAN port membership, and every local account,
-    whose password AOS-CX holds as ciphertext under its own key.
+    LAGs.  Hostname, VLAN IDs, static routes, SNMP scalars, VRF names, VXLAN
+    VNI bindings and the anycast gateway MAC all survive.  So does every
+    interface but one (156 of 157: the kitchen sink's `mgmt`, which states
+    nothing the render writes), and every port of every VLAN (177 entries),
+    though a LAG among them comes back named `lag1` for `lag 1`.  What does
+    not is every local account (7 of 7), whose password AOS-CX holds as
+    ciphertext under its own key.
   certainty: medium
   references:
     - id: aoscx-arista-surface

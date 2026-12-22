@@ -1550,6 +1550,13 @@ timestamp if your timezone matters for an audit.
   it, since other trunks carry VLAN 1 untagged, and says so in a comment
   line.  EOS keeps it tagged.
 
+- **And what the AOS-CX to EOS expectations say survives.**  Their
+  summary of the use case still said the interface inventory and the
+  VLAN port lists do not survive.  Measured now, every interface comes
+  back but the kitchen sink's `mgmt` (156 of 157), and every port of
+  every VLAN (177 entries), a LAG among them under its name with the
+  space taken out.  The local accounts are still lost, 7 of 7.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
