@@ -174,17 +174,13 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. NX-OS expresses FHRP as HSRP (`interface VlanN / hsrp N /
-      ip <vip> / priority / preempt`). The codec renders EVERY
-      CanonicalVRRPGroup as an `hsrp` block regardless of the source
-      `mode` discriminator, so a cross-vendor VRRP / CARP group
-      normalises to HSRP on NX-OS — the operator's redundancy intent
-      for the virtual IP survives, but the wire protocol changes.
-      Same-vendor HSRP round-trips losslessly. Sub-second timers,
-      virtual-MAC, and track objects are not modelled in v1. Measured
-      over 10 cells: drifted on 3, preserved on 0, both sides empty on
-      7.
+      18 VRRP groups, on 3 inputs.  The NX-OS renderer writes every group as
+      an HSRP group (`hsrp <id>`, with its virtual address, its priority and,
+      where set, `preempt`), whatever the source's mode, and each comes back
+      as HSRP: every other field of the group is the same, the virtual address
+      included.  No comment line in the output says that the protocol changed,
+      and a job's validation result lists nothing for it.  Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-nxos-surface]
 
   lags:
@@ -197,17 +193,22 @@ per_field_expectation:
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      Six users, on 3 inputs.  On 2 inputs each of 2 users has a password in
+      clear text, and comes back with it and with the same privilege level,
+      its role changed from OS10's `sysadmin` to NX-OS's `network-admin`.  The
+      2 users of the third input hold SHA-512 hashes, which NX-OS cannot
+      re-use: each is left out under a comment line.  A job's validation
+      result lists each user's role and privilege level as lossy.  Measured
+      over 10 cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-nxos-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 2, both
-      sides empty on 7.
+      The 4 passwords in clear text, on 2 inputs, come back the same.  The 2
+      SHA-512 hashes of the third input are left out with their users, under a
+      comment line each.  Measured over 10 cells: drifted on 1, preserved on
+      2, both sides empty on 7.
     references: [os10-nxos-surface]
 
   local_users[].name:
@@ -319,9 +320,14 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
-      sides empty on 9.
+      Two SNMPv3 users, on 1 input.  The one with MD5 and DES keys localised
+      to the source device is left out under a comment line: a localised key
+      is bound to the engine ID of the device that made it.  The one with SHA
+      and AES passphrases comes back with AES read as `aes128`, and with its
+      group's access, which the source states as none, not read back; a
+      comment line says that NX-OS has no form written here that grants none.
+      Measured over 10 cells: drifted on 1, preserved on 0, both sides empty
+      on 9.
     references: [os10-nxos-surface]
 
   static_routes:

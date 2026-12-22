@@ -1913,6 +1913,18 @@ timestamp if your timezone matters for an audit.
   a LAG only with port names translated; and both SNMPv3 users hold
   localised keys and are left out under a comment line.
 
+- **And the notes from OS10 onto NX-OS say what the check measures.**
+  Four reasons said that the anchor renders and the value does not
+  survive the round trip, three of them nothing more; the fourth
+  described how NX-OS expresses a redundancy group, and what is not
+  modelled.  Measured on the code now: every VRRP group is written as an
+  HSRP group and comes back the same but for its protocol, with no
+  comment line and nothing in the validation result to say so; a user
+  with a password in clear text comes back with it, its role changed to
+  `network-admin`, while a user with a SHA-512 hash is left out under a
+  comment line; and of two SNMPv3 users the one with localised keys is
+  left out under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
