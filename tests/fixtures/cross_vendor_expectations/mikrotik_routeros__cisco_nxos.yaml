@@ -120,25 +120,26 @@ per_field_expectation:
     references: [routeros-nxos-surface]
 
   # -- Interfaces.  Top-level key omitted on purpose: the interface records
-  # themselves survive on every cell and the loss is confined to the three
-  # sub-fields marked lossy below. --
+  # survive on every cell but the CRS310 capture, whose ports with a space
+  # in their names are not read back (see `interfaces[].name`); the other
+  # losses are confined to the sub-fields marked lossy below. --
 
   "interfaces[].name":
     disposition: lossy
     reason: >
-      A RouterOS interface name is free text, and a port an operator has
-      named can hold a space (`Access Point`, `CLUSTER - PVE3` on the
-      CRS310 capture); an NX-OS interface name holds none.  This bare
-      round-trip does not run `translate_port_names`, so the name is
-      written as it stands -- `interface Access Point` -- and read back as
-      its first word: `Access`, and the three `CLUSTER - ...` ports as one
-      `CLUSTER`.  A name with no space round-trips verbatim by design --
-      this audit scores name STABILITY, and native translation (`ether2` ->
-      `Ethernet1/2`) is the orchestrator's port-rename layer, which this
-      bare render path does not engage.  Through
-      the pipeline the translator lists a name it cannot read -- every name
-      with a space among them -- as untranslated, and the job is `partial`
-      until a port-rename map entry decides it.
+      A RouterOS interface name is free text, and a port an operator has named
+      can hold a space; an NX-OS interface name holds none.  This bare
+      round-trip does not run `translate_port_names`, so the name is written
+      as it stands, space and all, and the NX-OS parser does not read such a
+      header as an interface: on the CRS310 capture each of the 7 ports so
+      named is left out with its stanza, in a row of `dropped_tier3_sections`
+      (16 interfaces -> 9).  A name with no space round-trips verbatim by
+      design -- this audit scores name STABILITY, and native translation
+      (`ether2` -> `Ethernet1/2`) is the orchestrator's port-rename layer,
+      which this bare render path does not engage.  Through the pipeline the
+      translator lists a name it cannot read -- every name with a space among
+      them -- as untranslated, and the job is `partial` until a port-rename
+      map entry decides it.
     references: [routeros-nxos-surface]
 
   "interfaces[].default_name":
@@ -185,11 +186,14 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on every cell, including the SVI case: RouterOS `/ip address`
-      bound to `/interface vlan` lands on the interface record and NX-OS
-      re-renders it as `interface Vlan<N>` + `ip address`.  See
-      `vlans[].ipv4_addresses` for the duplicate mount the same render
-      creates on the VLAN record.
+      Preserved on every interface that is read back, including the SVI case:
+      RouterOS `/ip address` bound to `/interface vlan` lands on the interface
+      record and NX-OS re-renders it as `interface Vlan<N>` + `ip address`.
+      On the CRS310 capture one addressed port has a space in its name: its
+      address is written, and the NX-OS parser leaves it out with the rest of
+      the stanza (see `interfaces[].name`), so it is not read back on this
+      bare path.  See `vlans[].ipv4_addresses` for the duplicate mount the
+      same render creates on the VLAN record.
     references: [routeros-nxos-surface]
 
   "interfaces[].ipv6_addresses":
@@ -313,8 +317,8 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: good
     note: >
-      Preserved on every cell; no committed RouterOS capture on this pair
-      carries a VRRP group.  Worth flagging for operators who do: the
+      Empty on both sides of every cell: no committed RouterOS capture on this
+      pair carries a VRRP group.  Worth flagging for operators who do: the
       cisco_nxos matrix declares the whole `/interfaces/interface/
       vrrp-groups/group` surface lossy because NX-OS expresses FHRP as HSRP
       and the codec renders EVERY canonical group as an `hsrp` block —
@@ -380,10 +384,10 @@ per_field_expectation:
       canonicalises onto the INTERFACE record), while the NX-OS render emits
       `interface Vlan<N>` and its re-parse folds the address back onto the
       VLAN record as well — `[]` -> `[{ip: 10.100.0.1/24}]`.  No address is
-      lost (`interfaces[].ipv4_addresses` is preserved on every cell), but a
-      byte-diff of the VLAN records across the migration reports an address
-      that was not there before, so reconciliation tooling must expect the
-      SVI to appear on both records on the target side.
+      lost by this re-mount (`interfaces[].ipv4_addresses`), but a byte-diff
+      of the VLAN records across the migration reports an address that was not
+      there before, so reconciliation tooling must expect the SVI to appear on
+      both records on the target side.
     references: [routeros-nxos-surface]
 
   # -- Static routes.  Top-level key omitted: the route records survive; the

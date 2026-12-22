@@ -250,14 +250,18 @@ per_field_expectation:
   "interfaces[].description":
     disposition: lossy
     reason: >
-      Preserved on every cell that populates it.  FortiOS caps `set alias` at
-      25 characters, so a longer NX-OS description would truncate — no fixture
-      in this corpus exceeds the cap.  What drifts is a description GAINED: an
-      SVI that states no description comes back with its VLAN's name, since
-      FortiOS has one label for a VLAN, the alias of its interface, and the
-      render writes the VLAN's name there.  The reconciler reads that as
-      preserved for the record where the VLAN comes back to say whose label
-      it is (`_vlan_label_on_its_interface`; the 3 SVIs of
+      A description of 25 characters or fewer is preserved on every cell.
+      FortiOS caps `set alias` at 25 characters, and the render writes the
+      first 25 of a longer one: 6 descriptions of the committed configurations
+      are cut so (5 on `busterswt_spine_leaf_xk32_1_nxos9312.txt`, 1 on
+      `kitchen_sink.cfg`).  The interface lists of both cells change length,
+      so the run compares no record of them one by one; a round trip by name
+      finds the cuts.  What drifts is a description GAINED: an SVI that states
+      no description comes back with its VLAN's name, since FortiOS has one
+      label for a VLAN, the alias of its interface, and the render writes the
+      VLAN's name there.  The reconciler reads that as preserved for the
+      record where the VLAN comes back to say whose label it is
+      (`_vlan_label_on_its_interface`; the 3 SVIs of
       `networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg`).  It cannot
       where the VLAN does not come back: a VLAN interface written on an
       aggregate is read back as a routed sub-interface of it, with no VLAN
@@ -265,9 +269,9 @@ per_field_expectation:
       `akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt`, on `port-channel1`,
       the LAG that carries their VLANs, come back described with their VLAN's
       name cut to 25 characters (`''` -> `user_svi_1_vrf_service_cu`).  No
-      description of an interface's own is lost on any cell.  Declared for the
-      pair, this row would hide one that were: re-measure it when a fixture
-      of the pair changes.
+      description of an interface's own is lost whole on any cell.  Declared
+      for the pair, this row would hide one that were: re-measure it when a
+      fixture of the pair changes.
     references: [nxos-fortigate-surface]
 
   "interfaces[].enabled":

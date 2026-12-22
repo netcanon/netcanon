@@ -1385,6 +1385,22 @@ timestamp if your timezone matters for an audit.
   AOS-CX `mgmt` port is written onto IOS-XE wherever it has an address
   or a DHCP client.
 
+- **And the notes that said "every cell".**  Seven notes on four pairs
+  said a value is preserved on every cell where a cell the run does not
+  compare record by record shows otherwise, read by a round trip of the
+  configuration by name.  From NX-OS onto FortiOS, 6 descriptions of the
+  committed inputs are longer than the 25 characters of an alias and are
+  cut to it, where the note said no input reached the cap.  From
+  RouterOS onto NX-OS, the NX-OS parser leaves out a header whose name
+  holds a space, each in a row, where the note said it read the first
+  word: 7 ports of one input are not read back, and the address of one
+  of them with it.  From RouterOS onto OPNsense, the VLANs of one input
+  come back as routed sub-interfaces, each with its VLAN's description.
+  A field no input of RouterOS onto NX-OS holds, its VRRP groups, is now
+  said to be empty on both sides rather than preserved; and a note that
+  leaned on another key being preserved on every cell names the cells it
+  means.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

@@ -476,9 +476,12 @@ per_field_expectation:
   vlans[].description:
     disposition: good
     note: >
-      Preserved on every cell that populates it: the RouterOS parser takes a
-      VLAN's description from its interface's `comment`, the OPNsense render
-      writes it as the device's `<descr>`, and it comes back unchanged.
+      Preserved on every VLAN that comes back as one (the 3 of the synthetic
+      kitchen sink): the RouterOS parser takes a VLAN's description from its
+      interface's `comment`, the OPNsense render writes it as the device's
+      `<descr>`, and it comes back unchanged.  The 5 VLANs of
+      `user_contrib_crs310_ros7.rsc` come back as routed sub-interfaces (see
+      `vlans`), each with its VLAN's description.
     references: [opnsense-vlans, mikrotik_bridge_vlan]
 
   vlans[].tagged_ports:

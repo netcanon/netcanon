@@ -317,15 +317,15 @@ per_field_expectation:
       Drifts to `[]` on all 3 cells that populate it, which reads worse than
       it is.  The round-trip proves the address is NOT lost: the render emits
       `interface Vlan10 / ip address 192.168.10.1/24` and
-      `interfaces[].ipv4_addresses` is preserved on every cell.  The
-      VLAN-record copy empties because this path translates no name: the
+      `interfaces[].ipv4_addresses` is preserved on each of those 3 cells.
+      The VLAN-record copy empties because this path translates no name: the
       AOS-CX render writes the address from the source's `interface Vlan10`
       under that name (`synthesize_svis_from_vlan_l3` writes no second
       interface), and the AOS-CX parser does not fold an interface called
       `Vlan10` onto VLAN 10.  With port names translated it is `vlan 10` and
-      the address folds back.  This is a
-      representation change, not a reachability loss; do NOT put "re-author
-      SVI addressing" on the cutover checklist for this pair.
+      the address folds back.  This is a representation change, not a
+      reachability loss; do NOT put "re-author SVI addressing" on the cutover
+      checklist for this pair.
     references: [iosxecli-aoscx-surface]
 
   "vlans[].untagged_ports":
