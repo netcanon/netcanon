@@ -1251,6 +1251,8 @@ timestamp if your timezone matters for an audit.
   written as an HSRP group", "a CARP group is written as a VRRP group")
   and says to replace every router of the group or change the protocol
   by hand; a warning of the job says the same, and the job is `partial`.
+  **Behaviour change:** a job onto NX-OS or OS10 whose only loss was
+  such a group, `completed` up to 0.8.2, is now `partial`.
   The NX-OS change folded the OS10 mirror defect in, with the same words
   from one helper (`written_as_another_protocol`).  No parse moves: both
   parsers skip the line, and the output of every committed input that
