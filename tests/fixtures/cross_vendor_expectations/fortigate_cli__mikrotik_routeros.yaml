@@ -214,15 +214,20 @@ per_field_expectation:
   vlans:
     disposition: good
     note: >
-      VLAN ids, names and labels round-trip.  A FortiOS VLAN is an interface
-      (`set type vlan`) named after itself (`VL_100`, `agg1.100`) and labelled
-      by its alias, which the FortiGate parser reads as the VLAN's
-      description; RouterOS writes it as an `/interface vlan` of the same name
-      with the alias as its `comment=`, which the RouterOS parser reads back
-      as the VLAN's description.  Each platform models membership as a VLAN
-      interface on a parent, so the per-VLAN port lists are empty on both
-      sides, and RouterOS Plane-2 bridge VLAN filtering is not built from
-      them.  SVI addressing round-trips via `set ip` -> `/ip address`.
+      Empty on both sides of all 4 cells: every VLAN interface of the
+      committed FortiGate configurations rides on a port or an aggregate,
+      which the parser reads as a sub-interface of its parent with no VLAN
+      record, and RouterOS writes each as an `/interface vlan` on that parent.
+      One on a parent that is neither -- a hardware or software switch, say --
+      is a VLAN, named after its interface (`VL_100`) and labelled by its
+      alias, which the FortiGate parser reads as the VLAN's description;
+      RouterOS writes it as an `/interface vlan` of the same name on the
+      switch, with the alias as its `comment=`, and reads it back as an
+      interface with its tag and its comment, not as a VLAN (checked on a
+      small configuration, not measured).  Each platform models membership as
+      a VLAN interface on a parent, so the per-VLAN port lists are empty on
+      both sides, and RouterOS bridge VLAN filtering is not built from them.
+      The interface's `set ip` is written as its `/ip address`.
     references: [vlans]
 
   static_routes:

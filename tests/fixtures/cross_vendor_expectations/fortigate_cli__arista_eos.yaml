@@ -224,20 +224,23 @@ per_field_expectation:
   vlans:
     disposition: lossy
     reason: >
-      VLAN ids round-trip.  A FortiOS VLAN is named after its interface
-      (`VL_100`, `agg1.100`) and labelled by that interface's alias, which the
-      FortiGate parser reads as the VLAN's description.  EOS writes one label
-      for a VLAN, its name, so the alias is MOVED into the name (`vlan 100 /
-      name TEST100`, `_vlan_labels`) and the VLAN comes back with no
+      Empty on both sides of all 4 cells: every VLAN interface of the
+      committed FortiGate configurations rides on a port or an aggregate,
+      which the parser reads as a sub-interface of its parent with no VLAN
+      record, so what follows is the codecs' mapping, checked on a small
+      configuration and not measured.  A VLAN interface on a parent that is
+      neither -- a hardware or software switch, say -- is a VLAN, named after
+      its interface (`VL_100`) and labelled by that interface's alias, which
+      the FortiGate parser reads as the VLAN's description.  EOS writes one
+      label for a VLAN, its name, so the alias is MOVED into the name (`vlan
+      100 / name TEST100`, `_vlan_labels`) and the VLAN comes back with no
       description: the label is in the output, and `vlans[].name` reads the
       move as preserved.  An alias equal to the interface's own name
       (`user-vlan`) is the VLAN's name already, and its repeat as a
       description drops.  The VLAN-centric port lists (`tagged_ports` /
-      `untagged_ports`) are empty after FortiGate parse -- the child-interface
-      model encodes membership via the parent's identity -- so the operator
-      must configure switchport membership on the Arista target.
-      vlans[].ipv4_addresses (SVI absorption) round-trips via the FortiGate
-      VL-iface `set ip` <-> `interface Vlan100 / ip address X/N`.
+      `untagged_ports`) are empty after FortiGate parse -- a VLAN interface
+      rides on one parent -- so the operator must configure switchport
+      membership on the Arista target.
     references: [vlans]
 
   static_routes:

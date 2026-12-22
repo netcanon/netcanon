@@ -439,34 +439,39 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      FortiGate's child-interface VLAN model encodes the VLAN id via
-      ``set vlanid N`` on a ``type vlan`` child interface; the
-      FortiGate parser materialises a CanonicalVlan with ``id=N``.
-      Junos render emits ``set vlans <name> vlan-id N``.
+      Empty on both sides of all 4 cells: every VLAN interface of the
+      committed FortiGate configurations rides on a port or an aggregate,
+      which the parser reads as a sub-interface of its parent with no VLAN
+      record.  One on a parent that is neither -- a hardware or software
+      switch, say -- is a VLAN with ``id=N`` from its ``set vlanid N``, and
+      the Junos render emits ``set vlans <name> vlan-id N`` (checked on a
+      small configuration, not measured).
     references: [fortios-vlan-cookbook, junos-vlans-statement]
 
   vlans[].name:
     disposition: good
     note: >
-      The VLAN's label is its name on Junos.  FortiOS names a VLAN after its
-      interface (`VL_100`, `port4.300`) and labels it by the interface's
-      alias, which the FortiGate parser reads as the VLAN's description; Junos
-      writes one label for a VLAN, so the alias is moved into the name (`set
-      vlans TEST100`, `_vlan_labels`), and the reconciler reads that move as
-      preserved (`_vlan_label_moved`).  An alias equal to the interface's own
-      name is the VLAN's name already.
+      Empty on both sides of all 4 cells (see `vlans[].id`); what follows is
+      the mapping, checked on a small configuration.  The VLAN's label is its
+      name on Junos.  FortiOS names a VLAN after its interface (`VL_100`) and
+      labels it by the interface's alias, which the FortiGate parser reads as
+      the VLAN's description; Junos writes one label for a VLAN, so the alias
+      is moved into the name (`set vlans TEST100`, `_vlan_labels`), and the
+      reconciler reads that move as preserved (`_vlan_label_moved`).  An alias
+      equal to the interface's own name is the VLAN's name already.
     references: [fortios-vlan-cookbook, junos-vlans-statement]
 
   vlans[].description:
     disposition: lossy
     reason: >
-      The FortiGate parser reads a VLAN interface's alias as the VLAN's
-      description, and Junos writes one label for a VLAN, its name: the alias
-      is moved into the name (`_vlan_labels`, see `vlans[].name`), so the VLAN
-      comes back with no description and the label is in the output.  An alias
-      equal to the interface's own name (`user-vlan`) is the VLAN's name
-      already, and Junos writes its repeat as the VLAN's `description`: that
-      cell is preserved.
+      Empty on both sides of all 4 cells (see `vlans[].id`); what follows is
+      the mapping, checked on a small configuration.  The FortiGate parser
+      reads a VLAN interface's alias as the VLAN's description, and Junos
+      writes one label for a VLAN, its name: the alias is moved into the name
+      (`_vlan_labels`, see `vlans[].name`), so the VLAN comes back with no
+      description and the label is in the output.  An alias equal to the
+      interface's own name (`user-vlan`) is the VLAN's name already, and Junos
+      writes its repeat as the VLAN's `description`, which comes back.
     references: [fortios-vlan-cookbook, junos-vlans-statement]
 
   vlans[].tagged_ports:
@@ -491,10 +496,11 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: good
     note: >
-      FortiGate's VLAN child interface ``set ip A.B.C.D MASK`` becomes
-      a CanonicalVlan ``ipv4_addresses`` entry; Junos render emits
-      ``set interfaces irb unit N family inet address A.B.C.D/N`` +
-      ``set vlans <name> l3-interface irb.N`` (the IRB SVI form).
+      Empty on both sides of all 4 cells.  The FortiGate parser keeps a VLAN
+      interface's ``set ip`` on the interface, not on a VLAN record, whether
+      it reads the interface as a sub-interface or as a VLAN, and the Junos
+      render writes the address on that interface's unit 0, with no ``irb``
+      unit (checked on a small configuration).
     references: [fortios-vlan-cookbook, junos-bridging-overview]
 
   # ── Tier 1 — static routes ──

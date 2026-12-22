@@ -370,18 +370,15 @@ per_field_expectation:
   vlans:
     disposition: unsupported
     reason: >
-      FortiGate parser synthesises CanonicalVlan records from VLAN
-      child interfaces (`set type vlan` + `set vlanid` + `set
-      interface`).  `intent.vlans` carries id / name / SVI
-      addressing.  cisco_iosxe render does NOT walk `intent.vlans` —
-      `_render_canonical()` emits only the interfaces subtree.
-      The synthesised SVI interfaces (each a CanonicalInterface)
-      DO survive via the interfaces walk, but the top-level
-      `<vlans>` declaration that should accompany them does not.
-      Render-side wire-up gap; flips to lossy once wired (FortiGate
-      child-interface model encodes membership via parent identity,
-      not as a port list per VLAN — multi-port trunk membership
-      stays unrecoverable).
+      Empty on both sides of all 4 cells: every VLAN interface of the
+      committed FortiGate configurations rides on a port or an aggregate,
+      which the parser reads as a sub-interface of its parent with no VLAN
+      record, so this is the codecs' mapping and not a measurement.  A VLAN
+      interface on a parent that is neither -- a hardware or software switch,
+      say -- is a VLAN record, and the cisco_iosxe render does NOT walk
+      `intent.vlans`: `_render_canonical()` emits only the interfaces subtree,
+      so the VLAN interface survives as an interface and the VLAN does not
+      (checked on a small configuration).  Render-side wire-up gap.
     references: [vlan_render_gap]
 
   static_routes:

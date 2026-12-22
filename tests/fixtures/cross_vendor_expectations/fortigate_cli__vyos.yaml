@@ -310,91 +310,80 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      A total drop, measured: 10 VLAN records across the 3 cells that carry
-      them become 0 after parse -> render -> re-parse.  fortigate_cli
-      declares `/vlans/vlan/id` SUPPORTED; vyos declares it UNSUPPORTED and
-      states the cause — "VyOS has no top-level VLAN database; 802.1Q VLANs
-      are modelled as `vif <vid>` sub-interfaces (rendered as `ethN.<vid>`
-      CanonicalInterfaces), which ARE supported".
-      Checked rather than assumed, because that declaration promises a
-      landing place: NO `vif` node is emitted on any of the 4 cells.  The
-      render's vif nesting keys off a parent name matching `ethN`, so the
-      FortiGate dotted children `agg1.100` and `port4.300` are emitted as
-      flat `ethernet agg1.100` blocks instead.  And the 802.1Q tag itself
-      has nowhere to go regardless: the fortigate_cli parser keeps a VLAN
-      interface's tag on its VLAN record, never as a sub-interface's own
-      tag (`dot1q_vlan`, from which vyos writes a `vif`), and the VLAN
-      record is what vyos drops.  The migrated box ends up with an
-      interface named after a VLAN that is not on a VLAN.
-      Recorded `unsupported` rather than `lossy` because a vanished record
-      is not lossy (#436): `lossy` warns and stays compatible, which would
-      badly understate losing the whole VLAN database of an edge firewall.
-      This key carries the record-level loss for the whole `vlans` list; the
-      five sibling keys below are deliberately `good` so this one
-      disappearance is not counted six times.
-      Rebuild the L2 topology on the target as `vif` sub-interfaces and
-      bridges; nothing in the VLAN block migrates on its own.
+      Empty on both sides of all 4 cells: every VLAN interface of the
+      committed FortiGate configurations rides on a port or an aggregate,
+      which the parser reads as a sub-interface of its parent, its tag on the
+      interface (`dot1q_vlan`), with no VLAN record.  fortigate_cli declares
+      `/vlans/vlan/id` SUPPORTED; vyos declares it UNSUPPORTED and states the
+      cause — "VyOS has no top-level VLAN database; 802.1Q VLANs are modelled
+      as `vif <vid>` sub-interfaces (rendered as `ethN.<vid>`
+      CanonicalInterfaces), which ARE supported".  A VLAN interface on a
+      parent that is neither -- a hardware or software switch, say -- is a
+      VLAN record to the FortiGate parser, and vyos drops it: `VL_100` comes
+      out as a flat `ethernet VL_100` block with no VLAN (checked on a small
+      configuration, not measured).  Nor does a sub-interface reach a `vif`:
+      the render nests one only for a name of the form `ethN.<vid>` or
+      `bondN.<vid>`, so `agg1.100`, `port4.300` and `VL_200` of the
+      kitchen-sink configuration come out as flat `ethernet` blocks with no
+      tag, and the job says so in a review line for each ("on VyOS a tag is a
+      vif of its port, and this block carries none").  Recorded `unsupported`
+      rather than `lossy` because a vanished record is not lossy (#436).  This
+      key carries the record-level loss for the whole `vlans` list; the five
+      sibling keys below are deliberately `good` so one disappearance is not
+      counted six times.  Rebuild the L2 topology on the target as `vif`
+      sub-interfaces and bridges.
     references: [fgt-vyos-surface]
 
   "vlans[].name":
     disposition: good
     note: >
-      All 10 source VLAN records carry a name, and they do go away — but
-      they go away because the VLAN RECORD goes away, which is claimed once
-      under `vlans[].id`.  This key measures what happens to the VALUE when
-      the record survives, and no VLAN record survives on this pair for the
-      value to be degraded in. fortigate_cli's own loss of `/vlans/vlan/name`
-      is one of its renderer's, not of its parser's, and there is no
-      name-specific loss to record here; recording one would double-count the
-      structural loss above.
+      Empty on both sides of all 4 cells: the source holds no VLAN record (see
+      `vlans[].id`).  Where one goes, its name goes with it, which is claimed
+      once under `vlans[].id`; recording it again here would count one
+      disappearance twice.
     references: [fgt-vyos-surface]
 
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      Measured empty on all 10 source VLAN records, so there is no value for
-      the target to lose on this key.  FortiOS mounts VLAN L3 on the VLAN
-      CHILD-INTERFACE, not on the VLAN record — `VL_100` carries
-      `192.168.100.1/24` as an interface — and that addressing survives
-      under `interfaces[].ipv4_addresses`, which is `good`.
-      vyos declares `/vlans/vlan/ipv4/address/secondary-ip`
-      unsupported ("render never emits VLAN-record L3"), but no committed
-      cell reaches that path.  The record-level
-      disappearance is claimed once, under `vlans[].id`.
+      Empty on both sides of all 4 cells: the FortiGate parser keeps a VLAN
+      interface's address on the interface, not on a VLAN record, and it is
+      written there (see `interfaces[].ipv4_addresses`).  vyos declares
+      `/vlans/vlan/ipv4/address/secondary-ip` unsupported ("render never emits
+      VLAN-record L3"), but no committed cell reaches that path.  The
+      record-level disappearance is claimed once, under `vlans[].id`.
     references: [fgt-vyos-surface]
 
   "vlans[].untagged_ports":
     disposition: good
     note: >
-      Measured empty on all 10 source VLAN records, and declared empty on
-      both sides: fortigate_cli declares `/vlans/vlan/untagged-ports`
-      unsupported ("FortiOS binds a VLAN to a single parent
-      child-interface; multi-port untagged membership is dropped on
-      render"), and VyOS has no per-VLAN access-port home either
-      (`/interfaces/interface/access-vlan` is separately declared
-      unsupported).  There is no surviving record and no populated value for
-      a loss to be measured in — recorded `good` to keep the structural loss
+      Empty on both sides of all 4 cells, and declared empty on both sides:
+      fortigate_cli declares `/vlans/vlan/untagged-ports` unsupported (a
+      FortiOS VLAN is bound to a single parent child-interface), and VyOS has
+      no per-VLAN access-port home either (`/interfaces/interface/access-vlan`
+      is separately declared unsupported).  There is no populated value for a
+      loss to be measured in -- recorded `good` to keep the structural loss
       counted once, under `vlans[].id`.
     references: [fgt-vyos-surface]
 
   "vlans[].tagged_ports":
     disposition: good
     note: >
-      Same shape as `vlans[].untagged_ports`, same measurement: empty on all
-      10 source VLAN records, with fortigate_cli declaring
-      `/vlans/vlan/tagged-ports` unsupported for the same reason (a FortiOS
-      VLAN hangs off one parent child-interface, so multi-port tagged
-      membership has no source representation).  vyos declares no trunk
-      allowed-list either.  Nothing to lose here; the record-level loss is
-      claimed once under `vlans[].id`.
+      Same shape as `vlans[].untagged_ports`: empty on both sides of all 4
+      cells, with fortigate_cli declaring `/vlans/vlan/tagged-ports`
+      unsupported for the same reason (a FortiOS VLAN hangs off one parent
+      child-interface, so multi-port tagged membership has no source
+      representation).  vyos declares no trunk allowed-list either.  Nothing
+      to lose here; the record-level loss is claimed once under `vlans[].id`.
     references: [fgt-vyos-surface]
 
   "vlans[].description":
     disposition: good
     note: >
-      The FortiGate parser reads a VLAN interface's alias as the VLAN's
-      description.  The VLAN records themselves drop on this pair, so there is
-      no VLAN on the target for it to degrade on; recorded `good`, and the
+      Empty on both sides of all 4 cells: the source holds no VLAN record (see
+      `vlans[].id`).  The FortiGate parser reads a VLAN interface's alias as
+      the VLAN's description, and the VLAN record drops on this pair, so there
+      is no VLAN on the target for it to degrade on; recorded `good`, and the
       record-level loss is claimed once under `vlans[].id`.
     references: [fgt-vyos-surface]
 

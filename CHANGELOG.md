@@ -1331,6 +1331,22 @@ timestamp if your timezone matters for an audit.
   preserved.  Eight are written again in shapes the check reads; the
   VRRP one says what the run shows.
 
+- **What the FortiGate VLAN notes count is what the run shows.**  Since
+  0.8.0 the FortiGate parser reads a VLAN interface on a port or an
+  aggregate as a sub-interface of it, with no VLAN record, and every
+  VLAN interface of the committed FortiGate configurations is one: the
+  source holds no VLAN on any cell.  Twenty-one notes on the
+  VLAN list from FortiGate still counted VLANs there ("10 VLAN records
+  across the 3 cells that carry them", "preserved on the 3 cells that
+  define VLANs"), said they round-trip or that the parser makes them,
+  and one that a VLAN
+  interface's VLAN record is dropped onto IOS XR.  Each now says so,
+  and what a VLAN would do where the parser still makes
+  one (on a hardware or software switch), checked on a small
+  configuration: onto RouterOS and OPNsense it is read back as a
+  sub-interface, not a VLAN, and onto Junos its address stays on the
+  interface, with no `irb` unit -- four notes had said otherwise.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

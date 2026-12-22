@@ -189,14 +189,14 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Routed-port addressing is declared supported on both sides and drifts
-      on 0 of 86 records; XR renders the dotted-mask form ` ipv4 address
-      <ip> <mask>`.  This is also where FortiGate SVI addressing survives —
-      an L3 VLAN interface such as `user-vlan` keeps its address here even
-      though its VLAN record is dropped (see `vlans[].id`).  Cosmetic note:
-      unconfigured FortiGate ports carry `set ip 0.0.0.0 0.0.0.0`, which
-      round-trips verbatim into ` ipv4 address 0.0.0.0 0.0.0.0` — preserved,
-      but worth stripping before the config is applied.
+      Routed-port addressing is declared supported on both sides and is
+      preserved on all 4 cells; XR renders the dotted-mask form `ipv4 address
+      <ip> <mask>`.  This is also where the address of a FortiGate VLAN
+      interface survives: the parser reads one on a port or an aggregate as a
+      sub-interface of it, which keeps its address here (see `vlans[].id`).
+      Cosmetic note: unconfigured FortiGate ports carry `set ip 0.0.0.0
+      0.0.0.0`, which round-trips verbatim into `ipv4 address 0.0.0.0 0.0.0.0`
+      — preserved, but worth stripping before the config is applied.
     references: [fortigate-iosxr-surface]
 
   "interfaces[].interface_type":

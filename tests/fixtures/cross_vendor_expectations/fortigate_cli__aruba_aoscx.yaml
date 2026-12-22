@@ -247,17 +247,22 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Preserved on the 3 cells that define VLANs (the fourth defines none).
-      FortiGate models a VLAN as a child interface with a `set vlanid`, and
-      the id carries through unchanged.
+      Empty on both sides of all 4 cells: every VLAN interface of the
+      committed FortiGate configurations rides on a port or an aggregate,
+      which the parser reads as a sub-interface of its parent with no VLAN
+      record.  A VLAN interface on a parent that is neither -- a hardware or
+      software switch, say -- is a VLAN of its `set vlanid`, and the id
+      carries through unchanged (checked on a small configuration, not
+      measured).
     references: [fgt-aoscx-surface]
 
   "vlans[].name":
     disposition: good
     note: >
-      Preserved on the same 3 cells.  The name is the FortiGate child-interface
-      name (`VL_100`, `user-vlan`, `cluster-vlan`), so it survives as-is rather
-      than being normalised.
+      Empty on both sides of all 4 cells (see `vlans[].id`).  A VLAN the
+      FortiGate parser makes is named after its interface (`VL_100`), and
+      AOS-CX writes the name as it is (`name VL_100`) and reads it back
+      (checked on a small configuration, not measured).
     references: [fgt-aoscx-surface]
 
   "vlans[].ipv4_addresses":
@@ -292,9 +297,10 @@ per_field_expectation:
   "vlans[].description":
     disposition: good
     note: >
-      Preserved on every cell that holds VLANs: the FortiGate parser reads a
-      VLAN interface's alias as the VLAN's description, and AOS-CX writes a
-      VLAN's `description` beside its name, which its parser reads back.
+      Empty on both sides of all 4 cells (see `vlans[].id`).  The FortiGate
+      parser reads a VLAN interface's alias as the VLAN's description, and
+      AOS-CX writes a VLAN's `description` beside its name, which its parser
+      reads back (checked on a small configuration, not measured).
     references: [fgt-aoscx-surface]
 
   # -- Routing --------------------------------------------------------------

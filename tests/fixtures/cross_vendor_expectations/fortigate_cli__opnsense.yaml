@@ -411,44 +411,51 @@ per_field_expectation:
   vlans:
     disposition: good
     note: >
-      The list itself round-trips at the list / id level — both
-      vendors share the unusual idiom of modelling VLANs as 802.1Q
-      child interfaces (NOT VLAN-centric port lists), which makes
-      this pair relatively clean compared to switch-to-firewall
-      pairs.  Per-VLAN sub-field caveats (lost or moved) are
-      documented per ``vlans[].*`` entries below rather than
-      bundled into a single ``lossy`` claim on the list itself.
+      Empty on both sides of all 4 cells: every VLAN interface of the
+      committed FortiGate configurations rides on a port or an aggregate,
+      which the parser reads as a sub-interface of its parent with no VLAN
+      record, and OPNsense writes each as a `<vlan>` device on that parent,
+      read back as a sub-interface again.  Both vendors model a VLAN as an
+      802.1Q child interface.  One on a parent that is neither -- a hardware
+      or software switch, say -- is a VLAN to the FortiGate parser, written as
+      a `<vlan>` device on the switch, which OPNsense reads back as a
+      sub-interface of it, with its tag and no VLAN record: OPNsense reads a
+      VLAN device as a VLAN only on a bridge, another VLAN device or a zone's
+      key (checked on a small configuration, not measured).
     references: [fgt-vlans, opn-vlans]
 
   vlans[].id:
     disposition: good
     note: >
-      FortiGate ``set vlanid 10`` (under a vlan-typed interface
-      edit) ↔ OPNsense ``<vlan>/<tag>10</tag>``.  Both vendors share
-      the 1-4094 range.
+      Empty on both sides of all 4 cells (see `vlans`).  FortiGate ``set
+      vlanid 10`` (under a vlan-typed interface edit) ↔ OPNsense
+      ``<vlan>/<tag>10</tag>``.  Both vendors share the 1-4094 range.
     references: [fgt-vlans, opn-vlans]
 
   vlans[].name:
     disposition: lossy
     reason: >
-      The value survives — a FortiGate VLAN is named after its interface
-      (`VL_100`, `port4.300`), and the OPNsense render writes that interface
-      as the VLAN's device under the same name, which the OPNsense parser
-      reads back as the VLAN's name — but not in a form OPNsense takes: its
-      VLAN form refuses a device name other than `vlan0` followed by digits
-      and dots, or `<parent>_vlan<id>`, when the VLAN is saved, and the render
-      says so in a `review:` comment beside each such device (every VLAN of
-      this corpus). Recorded `lossy` for that: the name is carried under a
-      review line, not into a config OPNsense keeps as it is.
+      Empty on both sides of all 4 cells (see `vlans`).  A FortiGate VLAN or
+      sub-interface is named after its interface (`VL_100`, `port4.300`), and
+      the OPNsense render writes that interface as a `<vlan>` device under the
+      same name -- but not in a form OPNsense takes: its VLAN form refuses a
+      device name other than `vlan0` followed by digits and dots, or
+      `<parent>_vlan<id>`, when the VLAN is saved, and the render says so in a
+      `review:` comment beside each such device (each sub-interface of the
+      committed configurations).  Recorded `lossy` for that: the name is
+      carried under a review line, not into a config OPNsense keeps as it is.
+      OPNsense reads the device back as a sub-interface, with no VLAN record
+      (checked on a small configuration).
     references: [fgt-vlans, opn-vlans]
 
   vlans[].description:
     disposition: good
     note: >
-      Preserved on every cell that holds VLANs: the FortiGate parser reads a
-      VLAN interface's alias as the VLAN's description, and OPNsense writes it
-      as the `<vlan>`'s `<descr>`, with no length limit, which its parser
-      reads back.
+      Empty on both sides of all 4 cells (see `vlans`).  The FortiGate parser
+      reads a VLAN interface's alias as the VLAN's description, or a
+      sub-interface's, and OPNsense writes it as the `<vlan>`'s `<descr>`,
+      with no length limit; its parser reads it back as the sub-interface's
+      description (checked on a small configuration).
     references: [fgt-vlans, opn-vlans]
 
   vlans[].tagged_ports:
