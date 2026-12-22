@@ -1935,6 +1935,16 @@ timestamp if your timezone matters for an audit.
   written but `Vlan10`; and the OS10 parser makes a LAG of an `interface
   port-channel<n>` with no member, where the source states none.
 
+- **And the rest of the notes from EOS onto OS10 say what the check
+  measures.**  Three reasons said that the anchor renders and the value
+  does not survive the round trip; one described how OS10's parser
+  infers a type, and two named only the kitchen sink.  Measured on the
+  code now: the one interface whose type drifts is `Management1`,
+  written under its EOS name; an anycast gateway address comes back
+  without its virtual gateway, under a comment line; and a VLAN whose
+  VLAN interface has a description of its own comes back named with it,
+  under a comment line that gives the source's name.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

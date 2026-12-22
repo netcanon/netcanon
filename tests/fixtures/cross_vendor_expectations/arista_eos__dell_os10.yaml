@@ -143,13 +143,12 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 8
-      cells: drifted on 8, preserved on 0, both sides empty on 0.
+      On 5 inputs one interface drifts, `Management1`: it is written under its
+      EOS name, and the OS10 parser, which infers a type from the name, reads
+      it as type `other`.  Every other interface of those inputs keeps its
+      type.  On the other 3 the number of interfaces differs, which the check
+      counts under the description.  Measured over 8 cells: drifted on 8,
+      preserved on 0, both sides empty on 0.
     references: [eos-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -446,19 +445,25 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 3, preserved on 1, both sides
-      empty on 4. On one of the drifted cells (the kitchen sink) the `vlans`
-      list drifts as a whole (`vlans[].id`).
+      On 2 inputs, 15 addresses of 14 VLAN interfaces carry a virtual gateway
+      (`ip address virtual`).  Each comes back as the same address without it,
+      under a comment line that says no form for an anycast gateway is written
+      here and that the address is written as the switch's own.  On the third
+      drifted cell (the kitchen sink) the `vlans` list drifts as a whole
+      (`vlans[].id`).  Measured over 8 cells: drifted on 3, preserved on 1,
+      both sides empty on 4.
     references: [eos-os10-surface]
 
   vlans[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 3, preserved on 2, both sides
-      empty on 3. On one of the drifted cells (the kitchen sink) the `vlans`
-      list drifts as a whole (`vlans[].id`).
+      On 2 inputs, 6 VLANs have a VLAN interface whose description is not the
+      VLAN's name.  The OS10 output gives a VLAN one label, its VLAN
+      interface's description: the description is written, and the VLAN comes
+      back named with it, under a comment line that gives the source's name.
+      On the third drifted cell (the kitchen sink) the `vlans` list drifts as
+      a whole (`vlans[].id`).  Measured over 8 cells: drifted on 3, preserved
+      on 2, both sides empty on 3.
     references: [eos-os10-surface]
 
   vlans[].tagged_ports:
