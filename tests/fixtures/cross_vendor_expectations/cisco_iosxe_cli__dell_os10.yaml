@@ -139,13 +139,19 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 14
-      cells: drifted on 8, preserved on 2, both sides empty on 4.
+      Every interface comes back, and on the path the check runs (no port-name
+      translation) a port or tunnel loses its type.  Measured over 14 cells:
+      drifted on 8, preserved on 2, both sides empty on 4.  OS10 reads an
+      interface's type from the prefix of its name (`ethernet`, `vlan`,
+      `port-channel`, `loopback`, `mgmt`).  An IOS-XE name is written as it
+      stands, and IOS-XE's port and tunnel names (`GigabitEthernet`,
+      `TenGigabitEthernet`, `Tunnel` and the like) begin with none of those
+      words, so 71 of them on 8 inputs come back as `other`.  An SVI and a LAG
+      keep theirs.  With port names translated, as every API endpoint does (an
+      absent port map is read as an empty one), a port given an OS10 name
+      comes back with its type; 9 the translator leaves as the source has them
+      (8 `GigabitEthernet` ports with no slot number and one `tunnel-ip`
+      interface) come back as `other`, and the job lists them.
     references: [iosxe-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -165,9 +171,12 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 3, preserved on 0, both
-      sides empty on 11.
+      Every membership comes back (13 of 13), under OS10's letter case for the
+      LAG's name.  Measured over 14 cells: drifted on 3, preserved on 0, both
+      sides empty on 11.  The IOS-XE parser names a LAG `Port-channel<N>`, the
+      OS10 parser `port-channel<N>`, and a member's `lag_member_of` holds that
+      name, so each membership on the 3 inputs with a LAG differs in case
+      alone (see `lags`).
     references: [iosxe-os10-surface]
 
   interfaces[].mtu:
@@ -180,9 +189,15 @@ per_field_expectation:
   interfaces[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 4, preserved on 6, both
-      sides empty on 4.
+      Each interface comes back under the name the source gives it but for the
+      letter case of an SVI's: `Vlan<N>` to the IOS-XE parser, `vlan<N>` to
+      OS10's.  Measured over 14 cells: drifted on 4, preserved on 6, both
+      sides empty on 4.  Those are 10 SVIs on 4 inputs.  With port names
+      translated, as every API endpoint does (an absent port map is read as an
+      empty one), each interface comes back under the name the translator
+      gives it, except 5 on 3 inputs (tunnels and `VirtualPortGroup`
+      interfaces) for which OS10 has no name.  The job lists those, each name
+      it gives to two interfaces, and each it leaves as the source has it.
     references: [iosxe-os10-surface]
 
   interfaces[].vrrp_groups:
@@ -205,27 +220,37 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 3, preserved on 0, both
-      sides empty on 11. Sample drift: {"lags[0] {'name': 'Port-
-      channel1'}": {'name': {'source': 'Port-channel1', 'target':
-      'port-channel1'}}}.
+      Every LAG comes back with its members, mode and balancing, under OS10's
+      letter case for its name.  Measured over 14 cells: drifted on 3,
+      preserved on 0, both sides empty on 11.  The IOS-XE parser names a LAG
+      `Port-channel<N>`, the OS10 parser `port-channel<N>`; that case is the
+      whole drift of each of the 6 LAGs on those 3 inputs.
     references: [iosxe-os10-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 7, preserved on 0, both
-      sides empty on 7.
+      One account of 11 comes back; the other 10 are left out, each under a
+      comment line.  Measured over 14 cells: drifted on 7, preserved on 0,
+      both sides empty on 7.  The shared check
+      (`netcanon/migration/_user_secrets.py`) takes a secret onto OS10 in
+      clear text, or as an MD5, SHA-256 or SHA-512 crypt with no type number.
+      The one account whose secret the source states in clear comes back with
+      it, and with OS10's role `sysadmin` where the source names none, which
+      is its drift.  The other 10, on 6 inputs, hold IOS-XE secrets of type 5
+      (3), 7 (1), 8 (1) and 9 (5), which the check refuses onto OS10; each is
+      left out under a comment line that says so.  Add those accounts on the
+      device.
     references: [iosxe-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 6, preserved on 1, both
-      sides empty on 7.
+      The one secret that is written comes back as it was; the drift is the
+      accounts left out.  Measured over 14 cells: drifted on 6, preserved on
+      1, both sides empty on 7.  On every drifted cell each account is left
+      out (see `local_users`), and the check counts the missing secrets here
+      as well.  No secret value is quoted here; only kinds and counts.
     references: [iosxe-os10-surface]
 
   local_users[].name:
@@ -281,21 +306,25 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 2, preserved on 1, both
-      sides empty on 11. Sample drift: {"routing_instances[0] {'name':
-      'cml_demo'}": {'l3_vni': {'source': 100200, 'target': None},
-      'route_distinguisher': {'source': '200:1', 'target': ''},
-      'rt_exports': {'source': ['200:1'], 'target': []}.
+      The anchor renders; each instance comes back with its name, as an OS10
+      VRF.  Measured over 14 cells: drifted on 2, preserved on 1, both sides
+      empty on 11.  All 5 instances on 3 inputs come back, each written `ip
+      vrf <name>`, which holds a name and nothing else; the 2 that hold only a
+      name come back whole.  The codec declares each of the following lossy,
+      and the output has no line for them: 3 instances lose their route
+      distinguisher and route targets, one its L3 VNI as well (on OS10 those
+      are bound under `router bgp` and through `virtual-network`, which the
+      codec does not write), and 2 their description.
     references: [iosxe-os10-surface]
 
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over
-      14 cells: drifted on 1, preserved on 0, both sides empty on 13.
+      The anchor renders, and the description does not.  Measured over 14
+      cells: drifted on 1, preserved on 0, both sides empty on 13.  The
+      kitchen sink's two instances each have a description.  OS10's `ip vrf
+      <name>` stanza has no description line, so each VRF is written without
+      it (the codec declares this lossy).
     references: [iosxe-os10-surface]
 
   routing_instances[].name:
@@ -345,20 +374,26 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 1, preserved on 0, both
-      sides empty on 13.
+      The anchor renders; of 2 users one comes back, and one is left out under
+      a comment line.  Measured over 14 cells: drifted on 1, preserved on 0,
+      both sides empty on 13.  Both are on the kitchen sink.  The user with
+      SHA and AES-128 comes back with its group and keys, and differs in form
+      only: `aes128` is `aes` to the OS10 parser, and it reads each key back
+      as a passphrase (kind `plaintext`) where the IOS-XE parser states no
+      kind.  The user with SHA-256 and AES-256 is left out, under a comment
+      line that says OS10 has neither.
     references: [iosxe-os10-surface]
 
   static_routes:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 14 cells: drifted on 2, preserved on 5, both
-      sides empty on 7. Sample drift: {"static_routes[5]
-      {'destination': '0.0.0.0/0'}": {'description': {'source':
-      'boppety', 'target': ''}}, "static_routes[6] {'destination':
-      '1.2.3.0/25'}": {'description': {'source': 'bippety', 'target'.
+      Every route the IOS-XE parser reads comes back with its destination,
+      gateway, interface and distance; a route's name does not.  Measured over
+      14 cells: drifted on 2, preserved on 5, both sides empty on 7.  On 2
+      inputs a route it reads has a name (`ip route ... name <text>`), which
+      the IOS-XE parser keeps as its description.  The OS10 render writes no
+      name on an `ip route` line, so each of those 2 routes comes back without
+      it.  The other 23 routes come back whole.
     references: [iosxe-os10-surface]
 
   syslog_servers:
@@ -385,12 +420,12 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 carries exactly one human label for a VLAN — the
-      SVI's `description` — and the render spends it on
-      CanonicalVlan.name. A separate canonical VLAN description has no
-      second place to go and is dropped. Measured over 14 cells:
-      drifted on 0, preserved on 0, both sides empty on 14.
+      The anchor renders; IOS-XE gives a VLAN a name and no description, so
+      both sides are empty on every cell.  Measured over 14 cells: drifted on
+      0, preserved on 0, both sides empty on 14.  OS10 has one label for a
+      VLAN, its SVI's `description`, which the render spends on the VLAN's
+      name where the SVI states none of its own; a VLAN description from
+      another source would have no second place to go.
     references: [iosxe-os10-surface]
 
   vlans[].id:

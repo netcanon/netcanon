@@ -1719,6 +1719,17 @@ timestamp if your timezone matters for an audit.
   without route distinguisher, route targets, L3 VNI or description, and
   VLAN 1, which has no name or address, is not written.
 
+- **And the IOS-XE notes onto OS10 say what the check measures.**
+  Eleven reasons said only that the value does not survive the round
+  trip.  Measured on the code now: every interface comes back, a port or
+  tunnel as type `other` unless port names are translated, and an SVI
+  and a LAG under OS10's letter case.  One account of 11 comes back; 10
+  whose IOS-XE secrets are of type 5, 7, 8 or 9 are left out under a
+  comment line.  Each VRF comes back as `ip vrf <name>`, without route
+  distinguisher, route targets, L3 VNI or description; a route's name is
+  not written; and of 2 SNMPv3 users the one with SHA-256 and AES-256 is
+  left out under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
