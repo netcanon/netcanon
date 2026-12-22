@@ -195,16 +195,20 @@ per_field_expectation:
     references: [os10-iosxe-nc-surface]
 
   interfaces[].vrrp_groups:
-    disposition: good
-    note: >
-      Preserved on 3 of 10 cells; no cell drifts, the other 7 empty on
-      both sides.  OS10 runs real VRRP, and cisco_iosxe now reads and writes VRRP (openconfig-if-ip
-      `address/vrrp/vrrp-group`), each group under the address
-      whose subnet holds its first virtual IP, with its priority,
-      preempt, interval and tracked interfaces.  What OpenConfig has no
-      leaf for (a description, a key, a virtual MAC, a tracking
-      decrement) is left out under a review: comment, and the job is
-      partial.  Up to 0.8.2 every group was dropped.
+    disposition: lossy
+    reason: >
+      cisco_iosxe reads and writes VRRP (openconfig-if-ip
+      `address/vrrp/vrrp-group`), each group under the address whose subnet
+      holds its first virtual IP, with its priority, preempt, interval and
+      tracked interfaces, and writes no VRRP version: a group whose source
+      states version 3 runs the target's own default, and a router of
+      version 2 and one of version 3 of one group do not peer.  What
+      OpenConfig has no leaf for (a description, a key, a virtual MAC, a
+      tracking decrement) is left out under a review: comment, and the job
+      is partial.  Up to 0.8.2 every group was dropped.  Measured over 10
+      cells: drifted on 2, preserved on 1, both sides empty on 7.  On the 2
+      the groups state `vrrp version 3`, which the target's tree does not
+      hold.
     references: [os10-iosxe-nc-surface]
 
   lags:
