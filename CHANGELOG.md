@@ -1401,6 +1401,17 @@ timestamp if your timezone matters for an audit.
   leaned on another key being preserved on every cell names the cells it
   means.
 
+- **And the count of Junos VLANs.**  The kitchen sink has held a fifth
+  VLAN, VLAN 1, since the native VLAN of a trunk in the grammar before
+  ELS was read, and the notes of Junos onto VyOS and onto IOS XR still
+  counted 126 source VLAN records where there are 127.  They say 127
+  now, and the VyOS note on untagged ports, which said no record carried
+  one, says that VLAN 1 is untagged on the trunk whose native VLAN it
+  is.  From VyOS onto FortiOS, the note on VLAN descriptions said both
+  sides were empty on every cell: on the kitchen sink the FortiOS parser
+  reads the 2 VLAN interfaces of the output back as VLAN records, and
+  one carries the description of its interface.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

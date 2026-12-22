@@ -21,7 +21,7 @@
 # measurement, and the interface sub-fields that survive are declared
 # `good` rather than dragged down by a vanishing parent.
 #
-# Two parents DO vanish wholesale — `vlans` (126 records -> 0) and `lags`
+# Two parents DO vanish wholesale — `vlans` (127 records -> 0) and `lags`
 # (18 -> 0).  Each is claimed exactly once, at `vlans[].id` and at `lags`.
 # The remaining five `vlans[].*` keys are `good` by the reconciler's
 # STRUCTURAL_ONLY rule, and each says plainly that this is bookkeeping and
@@ -51,7 +51,7 @@ meta:
     and trap destinations,
     VRF names, static-route destinations, local account names and their
     password material, and the VXLAN VNIs all survive.  What does not is
-    the campus L2 estate (126 VLAN records dropped outright), the whole
+    the campus L2 estate (127 VLAN records dropped outright), the whole
     link-aggregation surface (18 LAGs and 25 member pointers), syslog
     destinations, DHCP pools, the Junos apply-groups factoring, the
     per-route VRF binding, the anycast virtual-gateway addresses on IRB
@@ -337,9 +337,9 @@ per_field_expectation:
 
   # -- VLANs -- a real campus estate, and none of it survives -----------------
   #
-  # 7 of 11 cells populate `vlans`, with 126 records between them (87 on
+  # 7 of 11 cells populate `vlans`, with 127 records between them (87 on
   # `saidvandeklundert_snmpv3_junos172.set` alone).  These are genuine campus
-  # VLAN databases, not a thin dot1q registry: 126 of 126 carry a name and
+  # VLAN databases, not a thin dot1q registry: 127 of 127 carry a name and
   # 120 carry trunk membership.  Every one of them disappears.
   #
   # `vlans[].id` claims that structural loss for the whole parent list — it is
@@ -351,99 +351,94 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      A total concept drop, measured across the whole corpus: 126 VLAN
-      records on 7 cells become 0, and the rendered VyOS config contains
-      no VLAN database of any kind.  Per cell — 87
+      A total concept drop, measured across the whole corpus: 127 VLAN records
+      on 7 cells become 0, and the rendered VyOS config contains no VLAN
+      database of any kind.  Per cell — 87
       (`saidvandeklundert_snmpv3_junos172.set`), 16
       (`ksator_labmgmt_qfx5100_junos173.set`), 6
       (`ksator_labmgmt_ex4550_junos151.set`), 6
-      (`ksator_labmgmt_qfx10k2_junos173.set`), 4
-      (`batfish_evpntype5_router1_junos2541.set`), 4 (`kitchen_sink.set`),
-      3 (`ksator_labmgmt_qfx5110_junos173.set`).
-      juniper_junos declares `/vlans/vlan/id` and `/vlans/vlan/name`
-      supported, so the source side is not the problem.  vyos declares
-      `/vlans/vlan/id` UNSUPPORTED and explains the model difference:
-      "VyOS has no top-level VLAN database; 802.1Q VLANs are modelled as
-      `vif <vid>` sub-interfaces".  The matching Junos port surface goes
-      with it — `switchport_mode` on 25 interface records and
-      `trunk_allowed_vlans` on the same 25 — which vyos declares
-      unsupported at four separate interface paths.
-      Recorded `unsupported`, not `lossy`: the records vanish rather than
-      degrade and the target has no grammar for them (#436).
-      This key carries the record-level loss for the whole `vlans` list.
-      The five sibling keys below are `good` because the reconciler
-      collapses their drift to STRUCTURAL_ONLY once this one has claimed
-      it — read the operational consequence HERE, not there.
-      Rebuild the L2 estate on the target as `ethN.<vid>` sub-interfaces
-      and bridges.  It will not migrate.
+      (`ksator_labmgmt_qfx10k2_junos173.set`), 5 (`kitchen_sink.set`), 4
+      (`batfish_evpntype5_router1_junos2541.set`), 3
+      (`ksator_labmgmt_qfx5110_junos173.set`). juniper_junos declares
+      `/vlans/vlan/id` and `/vlans/vlan/name` supported, so the source side is
+      not the problem.  vyos declares `/vlans/vlan/id` UNSUPPORTED and
+      explains the model difference: "VyOS has no top-level VLAN database;
+      802.1Q VLANs are modelled as `vif <vid>` sub-interfaces".  The matching
+      Junos port surface goes with it — `switchport_mode` on 25 interface
+      records and `trunk_allowed_vlans` on the same 25 — which vyos declares
+      unsupported at four separate interface paths. Recorded `unsupported`,
+      not `lossy`: the records vanish rather than degrade and the target has
+      no grammar for them (#436). This key carries the record-level loss for
+      the whole `vlans` list. The five sibling keys below are `good` because
+      the reconciler collapses their drift to STRUCTURAL_ONLY once this one
+      has claimed it — read the operational consequence HERE, not there.
+      Rebuild the L2 estate on the target as `ethN.<vid>` sub-interfaces and
+      bridges.  It will not migrate.
     references: [junos-vyos-surface]
 
   "vlans[].name":
     disposition: good
     note: >
       `good` here is a bookkeeping decision, NOT a claim that VLAN names
-      survive — they do not.  All 126 source records carry a name
-      (`VLAN101`, `V2021`, `USERS`, `TENANT_A_DATA` ...) and all 126
-      records disappear with their parent list.
-      That single disappearance is claimed once, at `vlans[].id`.  The
-      reconciler awards a parent list's structural signal to the first
-      sub-field that reaches it and reclassifies every later sibling as
-      STRUCTURAL_ONLY, so a loss declared here could never be evidenced
-      and would fail the per-pair ratchet by construction.  This key is
-      about what happens to the VALUE when a record survives; no VLAN
-      record survives on this pair, so there is no independent per-value
-      loss to record and recording the vanishing a second time would
-      double-count one mechanism.
+      survive — they do not.  All 127 source records carry a name (`VLAN101`,
+      `V2021`, `USERS`, `TENANT_A_DATA` ...) and all 127 records disappear
+      with their parent list. That single disappearance is claimed once, at
+      `vlans[].id`.  The reconciler awards a parent list's structural signal
+      to the first sub-field that reaches it and reclassifies every later
+      sibling as STRUCTURAL_ONLY, so a loss declared here could never be
+      evidenced and would fail the per-pair ratchet by construction.  This key
+      is about what happens to the VALUE when a record survives; no VLAN
+      record survives on this pair, so there is no independent per-value loss
+      to record and recording the vanishing a second time would double-count
+      one mechanism.
     references: [junos-vyos-surface]
 
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      Same bookkeeping as `vlans[].name`, and here the sub-field is
-      almost unexercised on its own terms: exactly 1 of the 126 source
-      VLAN records carries a VLAN-mount address (VLAN 698 on
+      Same bookkeeping as `vlans[].name`, and here the sub-field is almost
+      unexercised on its own terms: exactly 1 of the 127 source VLAN records
+      carries a VLAN-mount address (VLAN 698 on
       `saidvandeklundert_snmpv3_junos172.set`, `10.200.1.1/22`).  It
-      disappears with its parent record, and that disappearance is
-      claimed at `vlans[].id`.
-      Worth noting for a future source that does mount L3 on VLAN
-      records: vyos declares `/vlans/vlan/ipv4/address/secondary-ip`,
-      `/virtual-gateway-address` and `/virtual-gateway-mac` all
-      unsupported, stating that render never emits VLAN-record L3 at all.
-      Junos' own IRB addressing lands in `interfaces[].ipv4_addresses`,
-      which is recorded on its own measurement.
+      disappears with its parent record, and that disappearance is claimed at
+      `vlans[].id`. Worth noting for a future source that does mount L3 on
+      VLAN records: vyos declares `/vlans/vlan/ipv4/address/secondary-ip`,
+      `/virtual-gateway-address` and `/virtual-gateway-mac` all unsupported,
+      stating that render never emits VLAN-record L3 at all. Junos' own IRB
+      addressing lands in `interfaces[].ipv4_addresses`, which is recorded on
+      its own measurement.
     references: [junos-vyos-surface]
 
   "vlans[].untagged_ports":
     disposition: good
     note: >
-      Same bookkeeping as `vlans[].name`, and the least consequential of
-      the five: 0 of the 126 source VLAN records carry any untagged port
-      membership, so this sub-field is empty on both sides of every
-      record even before the parent list vanishes.  Junos expresses
-      access-port membership through
-      `/interfaces/interface/access-vlan`, which vyos declares
-      unsupported separately.
+      Same bookkeeping as `vlans[].name`, and the least consequential of the
+      five: 1 of the 127 source VLAN records carries an untagged port -- VLAN
+      1 of the kitchen sink, untagged on `ge-0/0/1`, the trunk whose native
+      VLAN it is.  It goes with its parent list, and that is claimed at
+      `vlans[].id`.  Junos expresses access-port membership through
+      `/interfaces/interface/access-vlan`, which vyos declares unsupported
+      separately.
     references: [junos-vyos-surface]
 
   "vlans[].tagged_ports":
     disposition: good
     note: >
-      Same bookkeeping as `vlans[].name`, and unlike `untagged_ports`
-      this one IS heavily populated on the source: 120 of the 126 VLAN
-      records carry trunk membership, mostly lists of `aeN` aggregates.
-      All of it disappears with the parent list, and that disappearance
-      is claimed once at `vlans[].id`.  Declaring a loss here could never
-      be evidenced independently — the record count is the only signal,
-      and it is already spoken for.
+      Same bookkeeping as `vlans[].name`, and unlike `untagged_ports` this one
+      IS heavily populated on the source: 120 of the 127 VLAN records carry
+      trunk membership, mostly lists of `aeN` aggregates. All of it disappears
+      with the parent list, and that disappearance is claimed once at
+      `vlans[].id`.  Declaring a loss here could never be evidenced
+      independently — the record count is the only signal, and it is already
+      spoken for.
     references: [junos-vyos-surface]
 
   "vlans[].description":
     disposition: good
     note: >
-      Same bookkeeping as `vlans[].name`, and unexercised: 0 of the 126
-      source VLAN records carry a description distinct from the name.
-      Here the field is empty on every record before the parent list
-      vanishes.
+      Same bookkeeping as `vlans[].name`, and unexercised: 0 of the 127 source
+      VLAN records carry a description distinct from the name. Here the field
+      is empty on every record before the parent list vanishes.
     references: [junos-vyos-surface]
 
   # -- Routing --------------------------------------------------------------

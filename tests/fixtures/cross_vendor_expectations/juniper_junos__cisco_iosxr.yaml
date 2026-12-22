@@ -255,8 +255,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       This key carries the whole VLAN list's record-level loss for this pair,
-      and the number needs its caveat stated rather than implied: 126 source
-      VLAN records round-trip to 6, and exactly ONE of the 126 source VLAN ids
+      and the number needs its caveat stated rather than implied: 127 source
+      VLAN records round-trip to 6, and exactly ONE of the 127 source VLAN ids
       is present afterwards.  The IOS-XR render emits no VLAN stanza of any
       kind on any of the 11 cells; the six records that re-appear are
       synthesised on re-parse from `encapsulation dot1q N` on routed
