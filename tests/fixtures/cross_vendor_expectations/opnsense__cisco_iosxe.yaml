@@ -355,11 +355,16 @@ per_field_expectation:
   vlans:
     disposition: unsupported
     reason: >
-      OPNsense source DOES populate intent.vlans (the id from `<tag>`, the
-      name from the device `<vlanif>`, the description from `<descr>`).
-      cisco_iosxe target render does NOT emit any `<vlans>` element regardless
-      of what the canonical tree carries. Render-side wire-up gap for the
-      entire vlan list.
+      Empty on both sides of all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record.  A
+      device on a bridge is a VLAN to the OPNsense parser (the id from
+      `<tag>`, the name from the device `<vlanif>`, the description from
+      `<descr>`), and the cisco_iosxe render does NOT emit any `<vlans>`
+      element regardless of what the canonical tree carries: the VLAN is
+      dropped and its device stays an interface (checked on a small
+      configuration, not measured).  Render-side wire-up gap for the entire
+      vlan list.
     references: [oc-vlan, opnsense-vlans]
 
   "vlans[].id":

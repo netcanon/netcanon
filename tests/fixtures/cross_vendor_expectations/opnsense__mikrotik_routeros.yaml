@@ -366,8 +366,18 @@ per_field_expectation:
   vlans:
     disposition: lossy
     reason: >
-      The list round-trips for the id and the name; each VLAN's description is
-      lost (see `vlans[].description`).
+      Empty on both sides of all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record, and
+      RouterOS writes each as an `/interface vlan` on its port, read back as
+      an interface with its tag and its comment, not as a VLAN.  A device on a
+      bridge is a VLAN to the OPNsense parser, named after the device
+      (`vlan0.10` -- an OPNsense `<vlan>` has no name of its own), its
+      `<descr>` (`USER VLAN`) its description; RouterOS writes it as an
+      `/interface vlan` on the bridge and reads it back as a VLAN with its id
+      and its name (checked on a small configuration, not measured), and its
+      description is lost where the zone that assigns the device has one of
+      its own (see `vlans[].description`).
     references: [opnsense-vlans, mikrotik_vlan]
 
   vlans[].id:
@@ -380,10 +390,11 @@ per_field_expectation:
   vlans[].name:
     disposition: good
     note: >
-      Preserved on both cells that hold VLANs: the canonical name is the
-      OPNsense device name (`vlan0.10` -- an OPNsense `<vlan>` has no name of
-      its own), which RouterOS writes as the VLAN interface's `name=` and
-      reads back.  The operator's label (`USER VLAN`) is the VLAN's
+      Empty on both sides of all 8 cells (see `vlans`).  A VLAN the OPNsense
+      parser makes is named after its device (`vlan0.10` -- an OPNsense
+      `<vlan>` has no name of its own), which RouterOS writes as the VLAN
+      interface's `name=` and reads back (checked on a small configuration,
+      not measured).  The operator's label (`USER VLAN`) is the VLAN's
       description: see `vlans[].description`.
     references: [opnsense-vlans, mikrotik_vlan]
 

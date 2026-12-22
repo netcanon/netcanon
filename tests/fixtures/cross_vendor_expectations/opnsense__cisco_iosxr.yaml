@@ -259,43 +259,49 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      A total drop of the VLAN table, confirmed by inspecting the rendered
-      text: 10 VLAN records across the corpus, 0 survivors, and the IOS-XR
-      render emits no `vlan` stanza of any kind.  XR is SP-routing with no
-      campus L2 model — its matrix declares `switchport-mode`, `access-vlan`,
+      Empty in the source on all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record.
+      Where such devices are (the kitchen sink and one contributed
+      configuration, five each), VLAN records APPEAR on the way back: IOS XR
+      writes each device as `interface vlan0.10` / `encapsulation dot1q 10`,
+      which its parser reads back as the sub-interface -- tag, address and
+      description intact -- and as a VLAN record of the tag with no name or
+      description.  The disposition is for a VLAN the parser makes (a device
+      on a bridge), and the mapping drops it: XR is SP-routing with no campus
+      L2 model -- its matrix declares `switchport-mode`, `access-vlan`,
       `trunk-allowed-vlans`, `trunk-native-vlan` and `voice-vlan` all
-      unsupported, because a VLAN on XR is a dot1q sub-interface rather than
-      a table entry.  This key carries the record-level loss for the whole
-      `vlans[]` list.
-      The operationally important nuance: the OPNsense VLAN *interfaces*
-      (`vlan0.20`, `vlan0.100`, ...) DO survive, as `interfaces[]` records
-      with their addressing intact.  Layer-3 reachability comes across; the
-      VLAN inventory does not.  Recorded unsupported rather than lossy per
-      #436.
+      unsupported, because a VLAN on XR is a dot1q sub-interface rather than a
+      table entry -- so the render writes no `vlan` stanza, and the VLAN's
+      device stays an interface with no tag (checked on a small configuration,
+      not measured).  This key carries the record-level loss for the whole
+      `vlans[]` list.  Recorded unsupported rather than lossy per #436.
     references: [opnsense-iosxr-surface]
 
   "vlans[].name":
     disposition: good
     note: >
-      Good only in the narrow sense that matters to the ratchet: where a VLAN
-      record survives, its name survives with it.  On this pair no record
-      survives — see `vlans[].id`, which owns the loss for the whole list.
-      The operator's VLAN labels (`USER VLAN`, `MGMT VLAN`, ... — an
-      OPNsense `<vlan>`'s `<descr>`, the canonical description) are gone
-      with the table; capture them before migrating.  A loss declared here
-      would be collapsed to STRUCTURAL_ONLY and could never be evidenced, so
-      it is stated in prose rather than as a disposition.
+      Empty in the source on all 8 cells (see `vlans[].id`), and the VLAN
+      records that appear on the way back carry none, so there is no source
+      value for this key to lose.  A VLAN the parser makes (a device on a
+      bridge) is dropped with its name, which `vlans[].id` claims once; the
+      operator's labels (`USER VLAN`, `MGMT VLAN`, ... -- an OPNsense
+      `<vlan>`'s `<descr>`, the canonical description) go with it, so capture
+      them before migrating.  A loss declared here would be collapsed to
+      STRUCTURAL_ONLY and could never be evidenced, so it is stated in prose
+      rather than as a disposition.
     references: [opnsense-iosxr-surface]
 
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      Same structural situation as `vlans[].name`; the loss belongs to
-      `vlans[].id`.  Independently moot on this pair: no committed OPNsense
-      cell carries an L3 address on the VLAN record itself — SVI addressing
-      lives on the `vlan0.N` interface record, which survives.  IOS-XR
-      declares `/vlans/vlan/ipv4/address/ip` lossy: it has no VLAN interface,
-      and gives an address held on a VLAN record in a review line.
+      No VLAN record of the source holds an address on any cell: OPNsense puts
+      a VLAN device's address on the zone that assigns it, and the parser
+      keeps it on that interface record, which IOS XR writes as the
+      sub-interface's `ipv4 address` and reads back.  The record-level loss
+      belongs to `vlans[].id`.  IOS-XR declares `/vlans/vlan/ipv4/address/ip`
+      lossy: it has no VLAN interface, and gives an address held on a VLAN
+      record in a review line.
     references: [opnsense-iosxr-surface]
 
   "vlans[].untagged_ports":
@@ -318,9 +324,11 @@ per_field_expectation:
   "vlans[].description":
     disposition: good
     note: >
-      Structurally owned by `vlans[].id`. Populated on both cells that hold
-      VLANs — an OPNsense `<vlan>`'s `<descr>` (`USER VLAN`) is its
-      description — and lost with the table, which `vlans[].id` claims once.
+      Empty in the source on all 8 cells (see `vlans[].id`), and on the VLAN
+      records that appear on the way back.  A VLAN the parser makes (a device
+      on a bridge) has the `<descr>` of its `<vlan>` (`USER VLAN`) as its
+      description, and loses it with the record, which `vlans[].id` claims
+      once.
     references: [opnsense-iosxr-surface]
 
   # -- Routing ---------------------------------------------------------------

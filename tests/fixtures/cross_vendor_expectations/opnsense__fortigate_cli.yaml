@@ -418,11 +418,14 @@ per_field_expectation:
   vlans[].name:
     disposition: good
     note: >
-      Preserved on both cells that hold VLANs: the canonical name is the
-      OPNsense device name (`vlan0.10` -- an OPNsense `<vlan>` has no name of
-      its own), which FortiGate writes as the VLAN interface's name and reads
-      back.  The operator's label (`USER VLAN`) is the VLAN's description: see
-      `vlans[].description`.
+      The source holds no VLAN record on any cell (see `vlans`).  The VLAN
+      records that appear on the way back (see `vlans[].id`) are each named
+      after the device it was read from (`vlan0.10` -- an OPNsense `<vlan>`
+      has no name of its own), which FortiOS writes as the VLAN interface's
+      name.  A VLAN the parser makes (a device on a bridge) is written and
+      read back under the same name (checked on a small configuration, not
+      measured).  The operator's label (`USER VLAN`) is the VLAN's
+      description: see `vlans[].description`.
     references: [opn-vlans, fgt-vlans]
 
   vlans[].description:

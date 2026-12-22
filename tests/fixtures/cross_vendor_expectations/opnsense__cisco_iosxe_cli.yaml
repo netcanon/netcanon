@@ -306,8 +306,15 @@ per_field_expectation:
   vlans:
     disposition: lossy
     reason: >
-      The list round-trips for the id and the name; each VLAN's description is
-      lost (see `vlans[].description`).
+      Empty on both sides of all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record, so
+      what follows is the codecs' mapping, checked on a small configuration
+      and not measured.  A device on a bridge is a VLAN to the OPNsense
+      parser, named after the device (`vlan0.10` -- an OPNsense `<vlan>` has
+      no name of its own), its `<descr>` (`USER VLAN`) its description.  Its
+      id comes back, its label is IOS-XE's name for it (see `vlans[].name`),
+      and its description is lost (see `vlans[].description`).
     references: [opnsense-vlans, cisco-vlan-cg]
 
   vlans[].id:
@@ -334,11 +341,13 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      Comes back empty on every VLAN that carries one: IOS-XE writes a VLAN's `name`
-      and no description, and the `<descr>` of an OPNsense `<vlan>` is written AS the name (see
-      `vlans[].name`), so the label is in the output and this field is
-      not. A description beside a name of the VLAN's own is lost, and
-      IOS-XE CLI declares `/vlans/vlan/description` lossy for it.
+      Empty on both sides of all 8 cells (see `vlans`); what follows is the
+      codecs' mapping, checked on a small configuration and not measured.
+      IOS-XE writes a VLAN's `name` and no description, and the `<descr>` of
+      an OPNsense `<vlan>` is written AS the name (see `vlans[].name`), so the
+      label is in the output and this field comes back empty.  A description
+      beside a name of the VLAN's own is lost, and IOS-XE CLI declares
+      `/vlans/vlan/description` lossy for it.
     references: [opnsense-vlans]
 
   vlans[].tagged_ports:

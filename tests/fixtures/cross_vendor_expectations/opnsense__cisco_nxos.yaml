@@ -308,7 +308,12 @@ per_field_expectation:
 
   "vlans[].id":
     disposition: good
-    note: "VLAN tags round-trip on both cells that define VLANs (5 records each)."
+    note: >
+      Empty on both sides of all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record.  A
+      device on a bridge is a VLAN of its `<tag>`, which NX-OS writes as `vlan
+      N` and reads back (checked on a small configuration, not measured).
     references: [opnsense-nxos-surface]
 
   "vlans[].name":
@@ -329,11 +334,13 @@ per_field_expectation:
   "vlans[].description":
     disposition: lossy
     reason: >
-      Comes back empty on every VLAN that carries one: NX-OS writes a VLAN's `name`
-      and no description, and the `<descr>` of an OPNsense `<vlan>` is written AS the name (see
-      `vlans[].name`), so the label is in the output and this field is
-      not. A description beside a name of the VLAN's own is lost, and
-      NX-OS declares `/vlans/vlan/description` lossy for it.
+      Empty on both sides of all 8 cells (see `vlans`); what follows is the
+      codecs' mapping, checked on a small configuration and not measured.
+      NX-OS writes a VLAN's `name` and no description, and the `<descr>` of an
+      OPNsense `<vlan>` is written AS the name (see `vlans[].name`), so the
+      label is in the output and this field comes back empty.  A description
+      beside a name of the VLAN's own is lost, and NX-OS declares
+      `/vlans/vlan/description` lossy for it.
     references: [opnsense-nxos-surface]
 
   "vlans[].tagged_ports":

@@ -329,86 +329,77 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      A total record drop, and the target says why in its own matrix: vyos
-      declares `/vlans/vlan/id` UNSUPPORTED because "VyOS has no top-level
-      VLAN database; 802.1Q VLANs are modelled as `vif <vid>`
-      sub-interfaces".  Measured: 10 VLAN records across the 2 populated
-      cells become 0, and the rendered config contains no VLAN stanza of
-      any kind. opnsense reads its VLAN devices, so the source side is not the
-      problem. This key carries the record-level loss for the whole `vlans`
-      list. Recorded `unsupported` rather than `lossy` because the record
-      vanishes rather than degrading (#436). What partly rescues this in
-      practice, and is worth checking per
-      device: the routed sub-interface that carries the tag is a separate
-      canonical record and DOES survive.  Each of the 10 VLANs has a
-      `vlan0.<vid>` twin in `interfaces[]` (the OPNsense parser gives a
-      device no zone assigns a record of its own), written as an
-      `ethernet vlan0.<vid>` stanza with no tag: 7 keep their addressing
-      and description, and the other 3 (VLANs 10, 100 and 200 on
-      `kitchen_sink.xml`) hold nothing but the name.  (A plan endpoint,
-      which translates port names, leaves those devices out, and the job
-      is `partial` and lists them.)  Export the id->label table before
-      cutover.
+      Empty on both sides of all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record.
+      vyos declares `/vlans/vlan/id` UNSUPPORTED and states the cause: "VyOS
+      has no top-level VLAN database; 802.1Q VLANs are modelled as `vif <vid>`
+      sub-interfaces".  A device on a bridge is a VLAN to the OPNsense parser,
+      and vyos drops it: its device comes out as a flat `ethernet vlan0.10`
+      block with no VLAN (checked on a small configuration, not measured).
+      Nor does a sub-interface reach a `vif`: the render nests one only for a
+      name of the form `ethN.<vid>` or `bondN.<vid>`, so each `vlan0.<vid>`
+      device of the committed configurations comes out as a flat `ethernet
+      vlan0.<vid>` block that keeps its address and description and loses its
+      tag.  A plan endpoint says so in a line for each ("on VyOS a tag is a
+      vif of its port, and this block carries none"), and the job is
+      `partial`.  Recorded `unsupported` rather than `lossy` because a
+      vanished record is not lossy (#436).  This key carries the record-level
+      loss for the whole `vlans` list; the sibling keys below are `good` so
+      one disappearance is not counted six times.  Rebuild the devices on the
+      target as `vif` sub-interfaces of their ports.
     references: [opnsense-vyos-surface]
 
   "vlans[].name":
     disposition: good
     note: >
-      Stated honestly rather than optimistically: no VLAN record survives
-      the round-trip on either populated cell, so there is no surviving
-      record on which to measure whether this VALUE degrades.  The record's
-      disappearance — and the VLAN name that rides on it — is claimed once,
-      at `vlans[].id`, where the loss is measured.  Recording it again here
-      would count one drop twice and could never be evidenced separately.
-      The operational point still needs saying, and it lives in the
-      reference doc: the VLAN's label (`USER VLAN`, `MGMT VLAN`, `IOT
-      VLAN`, …: its `<descr>`, the canonical description; the name is the
-      device's) is the only operator-authored value in these records, and
-      the surviving `vlan0.<vid>` interface carries its own description,
-      not the VLAN's label.
+      Empty on both sides of all 8 cells: the source holds no VLAN record (see
+      `vlans[].id`).  Where one goes (a device on a bridge), its name goes
+      with it, which is claimed once under `vlans[].id`; recording it again
+      here would count one disappearance twice.  The VLAN's label (its
+      `<descr>`, `USER VLAN`, the canonical description; the name is the
+      device's) is the only operator-authored value in such a record.
     references: [opnsense-vyos-surface]
 
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      Nothing to lose on this pair, measured: all 10 source VLAN records
-      carry an empty address list, because OPNsense mounts L3 on the
-      `vlan0.<vid>` interface record rather than on the VLAN record.  The
-      corresponding
-      addressing lives in `interfaces[].ipv4_addresses`, which is `good`
-      and preserved on 22 of 30 records.
-      The VLAN record's own disappearance is claimed once at `vlans[].id`.
+      Empty on both sides of all 8 cells: OPNsense puts a VLAN device's
+      address on the zone that assigns it, and the parser keeps it on that
+      interface record, not on a VLAN record; the addressing is in
+      `interfaces[].ipv4_addresses`.  The VLAN record's own disappearance is
+      claimed once at `vlans[].id`.
     references: [opnsense-vyos-surface]
 
   "vlans[].untagged_ports":
     disposition: good
     note: >
       Nothing to lose: opnsense declares `/vlans/vlan/untagged-ports`
-      UNSUPPORTED, so the canonical field is never populated from this
-      source — measured empty on all 10 VLAN records.  An OPNsense box is a
+      UNSUPPORTED, so the canonical field is never populated from this source,
+      and it is empty on both sides of all 8 cells.  An OPNsense box is a
       router with tagged sub-interfaces, not a campus switch with access
-      ports, so there is no port-membership surface to migrate.
-      The VLAN record's disappearance is claimed once at `vlans[].id`.
+      ports, so there is no port-membership surface to migrate.  The VLAN
+      record's disappearance is claimed once at `vlans[].id`.
     references: [opnsense-vyos-surface]
 
   "vlans[].tagged_ports":
     disposition: good
     note: >
-      Same source-side gap as `vlans[].untagged_ports`, same measurement:
-      opnsense declares `/vlans/vlan/tagged-ports` UNSUPPORTED and the
-      field is empty on all 10 VLAN records.  OPNsense expresses tagging as
-      a `vlan0.<vid>` sub-interface, which lands in `interfaces[]`, not as
-      trunk membership on a VLAN record.
+      Same source-side gap as `vlans[].untagged_ports`: opnsense declares
+      `/vlans/vlan/tagged-ports` UNSUPPORTED, and the field is empty on both
+      sides of all 8 cells.  OPNsense expresses tagging as a `vlan0.<vid>`
+      sub-interface, which lands in `interfaces[]`, not as trunk membership on
+      a VLAN record.
     references: [opnsense-vyos-surface]
 
   "vlans[].description":
     disposition: good
     note: >
-      Populated on all 10 source VLAN records — an OPNsense `<vlan>`'s
-      `<descr>` (`USER VLAN`) is its description — and lost with them: no VLAN
-      record survives the round trip. The record's disappearance is claimed
-      once at `vlans[].id`; recording the description again here would count
-      one drop twice and could never be evidenced separately.
+      Empty on both sides of all 8 cells: the source holds no VLAN record (see
+      `vlans[].id`).  A VLAN the parser makes (a device on a bridge) has its
+      `<vlan>`'s `<descr>` (`USER VLAN`) as its description, lost with the
+      record; the disappearance is claimed once at `vlans[].id`, and recording
+      the description again here would count one drop twice.
     references: [opnsense-vyos-surface]
 
   # -- Routing --------------------------------------------------------------

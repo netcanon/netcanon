@@ -1347,6 +1347,25 @@ timestamp if your timezone matters for an audit.
   sub-interface, not a VLAN, and onto Junos its address stays on the
   interface, with no `irb` unit -- four notes had said otherwise.
 
+- **And so are the OPNsense ones.**  The OPNsense parser reads a VLAN
+  device on a port or a LAGG as a sub-interface of it, with no VLAN
+  record, and every VLAN device of the committed OPNsense
+  configurations rides on a port.  Twenty-nine notes on the VLAN list
+  from OPNsense are written again; most still counted VLANs there
+  ("preserved on both cells that define VLANs (5 VLANs each)", "10
+  VLAN records across the 2 populated cells become 0") or said the
+  source populates the list.  Each now says what the run shows, and
+  what a VLAN would do where the parser still makes one (a device on
+  a bridge), checked on a small configuration.  Onto IOS XR no VLAN
+  vanishes, as a note said; five appear for each of the two inputs
+  that have VLAN devices, since XR's parser reads `encapsulation
+  dot1q N` back as a VLAN record of the tag, with no name.  Onto VyOS
+  each device keeps its address and description and loses its tag,
+  under a review line.  And two mappings were not what the codecs do:
+  OS10 writes a VLAN's `<descr>`, not its device's name, as the VLAN's
+  one label (read back as its name), and Junos names the VLAN by that
+  label, not `vlan<N>`.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

@@ -379,11 +379,20 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      Lost on both cells that hold VLANs: an OPNsense `<vlan>`'s `<descr>`
-      (`USER VLAN`) is the canonical description, and OS10 has one label for a
-      VLAN, its SVI's description, which the OS10 render spends on the VLAN's
-      name. The job says so: OS10 declares `/vlans/vlan/description` lossy,
-      which the validation report lists for each VLAN.
+      Empty on both sides of all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record, so
+      what follows is the codecs' mapping, checked on a small configuration
+      and not measured.  A device on a bridge is a VLAN to the OPNsense
+      parser, named after the device (`vlan0.10` -- an OPNsense `<vlan>` has
+      no name of its own), its `<descr>` (`USER VLAN`) its description.  OS10
+      has one label for a VLAN, its SVI's description, and a VLAN whose name
+      is only an interface's is written with its description there
+      (`_vlan_labels`: `interface vlan10` / `description "USER VLAN"`), which
+      the OS10 parser reads back as the VLAN's name: the label is in the
+      output and this field comes back empty.  The job says so: OS10 declares
+      `/vlans/vlan/description` lossy, which the validation report lists for
+      each VLAN.
     references: [opnsense-os10-surface]
 
   vlans[].id:
@@ -404,11 +413,13 @@ per_field_expectation:
   vlans[].name:
     disposition: good
     note: >
-      Preserved on both cells that hold VLANs: the canonical name is the
-      OPNsense device name (`vlan0.10` — an OPNsense `<vlan>` has no name of
-      its own), which OS10 writes as its SVI's description and reads back. The
-      operator's label (`USER VLAN`) is the VLAN's description, and is lost:
-      see `vlans[].description`.
+      Empty on both sides of all 8 cells (see `vlans[].description`); what
+      follows is the codecs' mapping, checked on a small configuration and not
+      measured.  A VLAN the parser makes is named after its device
+      (`vlan0.10`), its `<descr>` (`USER VLAN`) the description, and OS10
+      writes the description as the VLAN's one label, read back as its name;
+      the reconciler reads that move as preserved (`_vlan_label_moved`).  The
+      device keeps its own name as an interface's.
     references: [opnsense-os10-surface]
 
   vlans[].tagged_ports:

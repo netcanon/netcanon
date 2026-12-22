@@ -407,36 +407,41 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      OPNsense ``<vlan>/<tag>N</tag>`` ↔ Junos ``set vlans NAME
-      vlan-id N``.  Both share 1-4094 range.  Junos addresses
-      VLANs by name; codec render synthesises a default name
-      (typically ``vlan<N>``) when the source had no explicit
-      name beyond the description.
+      Empty on both sides of all 8 cells: every VLAN device of the committed
+      OPNsense configurations rides on a port, which the parser reads as a
+      sub-interface of it, its tag on the interface, with no VLAN record.  A
+      device on a bridge is a VLAN of its `<tag>`, which Junos writes as ``set
+      vlans NAME vlan-id N`` -- NAME the VLAN's label, see `vlans[].name` --
+      and reads back (checked on a small configuration, not measured).  Both
+      share the 1-4094 range.
     references: [opnsense-vlans, junos-vlans-statement]
 
   vlans[].name:
     disposition: good
     note: >
-      Preserved on both cells that hold VLANs. An OPNsense `<vlan>` has no
-      name of its own: the canonical name is its device's (`vlan0.10`), and
-      its `<descr>` (`USER VLAN`) the description. Junos has one
-      label for a VLAN, and a VLAN whose name is only an interface's is
-      written with its description as its name (`_vlan_labels`): `set vlans "USER VLAN"`, quoted, as the vendor
-      reference says Junos takes a name with a space,
-      read back as the name. The reconciler reads that move as preserved
-      (`_vlan_label_moved`); the device keeps its own name as the VLAN
-      interface's.
+      Empty on both sides of all 8 cells (see `vlans[].id`); what follows is
+      the codecs' mapping, checked on a small configuration and not measured.
+      An OPNsense `<vlan>` has no name of its own: a VLAN the parser makes is
+      named after its device (`vlan0.10`), and its `<descr>` (`USER VLAN`) is
+      the description.  Junos has one label for a VLAN, and a VLAN whose name
+      is only an interface's is written with its description as its name
+      (`_vlan_labels`): `set vlans "USER VLAN"`, quoted, as the vendor
+      reference says Junos takes a name with a space, read back as the name.
+      The reconciler reads that move as preserved (`_vlan_label_moved`); the
+      device keeps its own name as an interface's.
     references: [opnsense-vlans, junos-vlans-statement]
 
   vlans[].description:
     disposition: lossy
     reason: >
-      Comes back empty on every VLAN that carries one: the source names each
-      VLAN after its interface, so the `<descr>` of an OPNsense `<vlan>` is written AS the name (see
-      `vlans[].name`) and not again as a description; the label is in the
-      output and this field is not. Junos writes `set vlans <name>
-      description X` only for a description beside a name of the VLAN's
-      own, which this source does not produce.
+      Empty on both sides of all 8 cells (see `vlans[].id`); what follows is
+      the codecs' mapping, checked on a small configuration and not measured.
+      A VLAN the parser makes is named after its device, so the `<descr>` of
+      an OPNsense `<vlan>` is written AS the name (see `vlans[].name`) and not
+      again as a description: the label is in the output and this field comes
+      back empty.  Junos writes `set vlans <name> description X` only for a
+      description beside a name of the VLAN's own, which this source does not
+      produce.
     references: [opnsense-vlans, junos-vlans-statement]
 
   vlans[].tagged_ports:
