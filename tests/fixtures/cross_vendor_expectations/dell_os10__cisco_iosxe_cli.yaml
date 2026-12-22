@@ -128,11 +128,17 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. CLI parser infers interface type from the name prefix
-      (GigabitEthernet → ethernetCsmacd, Loopback → softwareLoopback)
-      but cannot detect all IANA types. Measured over 10 cells: drifted
-      on 8, preserved on 2, both sides empty on 0.
+      The IOS-XE CLI parser types an interface by its name.  On this path the
+      OS10 names are written as they stand, and each reads back with its type
+      except the management port: `mgmt1/1/1`, on 8 inputs, is written as
+      `interface mgmt1/1/1` and reads back as `other`.  The 2 inputs with no
+      management port are preserved.  With port names translated the ports,
+      breakout lanes, port-channels, loopbacks and VLAN interfaces are given
+      IOS-XE names and every one reads back with its type; the management port
+      has no IOS-XE name, is left out, and the job is `partial` and lists it,
+      with a warning that the target's management model differs.  A job's
+      validation result lists the type as lossy.  Measured over 10 cells:
+      drifted on 8, preserved on 2, both sides empty on 0.
     references: [os10-iosxe-surface]
 
   interfaces[].ipv4_addresses:
@@ -152,9 +158,13 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      The 19 LAG memberships, on 8 inputs, come back on the same ports.  On
+      this path the OS10 LAG name is written as it stands and the IOS-XE
+      parser reads `port-channel<N>` back as `Port-channel<N>`, so every
+      membership differs by the case of its LAG's name, and the check counts
+      that.  With port names translated the LAG is given that name and each
+      member its IOS-XE port.  Measured over 10 cells: drifted on 8, preserved
+      on 0, both sides empty on 2.
     references: [os10-iosxe-surface]
 
   interfaces[].mtu:
@@ -181,28 +191,36 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2. Sample drift: {"lags[0] {'name': 'port-
-      channel100'}": {'name': {'source': 'port-channel100', 'target':
-      'Port-channel100'}}, "lags[1] {'name': 'port-channel200'}":
-      {'name': {'source': 'port-channel200', 'target': 'P.
+      The 12 LAGs, on 8 inputs, come back with the same members and mode (11
+      `active`, 1 `static`).  On this path the IOS-XE parser reads
+      `port-channel<N>` back as `Port-channel<N>`, and the check counts the
+      name.  With port names translated each LAG is given that name and comes
+      back whole.  Measured over 10 cells: drifted on 8, preserved on 0, both
+      sides empty on 2.
     references: [os10-iosxe-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      6 users, on 3 inputs.  On 2 inputs each of the 2 users has a placeholder
+      where a password goes, which the parser reads as a plaintext password:
+      it is written `secret 0` and comes back the same, at privilege 15, with
+      no role -- IOS-XE has none, so the `sysadmin` role is dropped and the
+      check counts it.  On the third the 2 users carry SHA-512 hashes, which
+      IOS-XE cannot take: both are left out, each under a comment line.  A
+      job's validation result lists the role as lossy.  Measured over 10
+      cells: drifted on 3, preserved on 0, both sides empty on 7.
     references: [os10-iosxe-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 2, both
-      sides empty on 7.
+      On 2 inputs the 4 users' passwords are a placeholder the parser reads as
+      plaintext; IOS-XE takes it as `secret 0` and it comes back the same.  On
+      a third the 2 SHA-512 hashes cannot be re-used on IOS-XE, and both
+      accounts are left out, each under a comment line (see `local_users`).
+      Measured over 10 cells: drifted on 1, preserved on 2, both sides empty
+      on 7.
     references: [os10-iosxe-surface]
 
   local_users[].name:
@@ -305,8 +323,13 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
+      1 input has 2 SNMPv3 users.  The one whose keys are localised (MD5, DES)
+      is left out under a comment line: a localised key belongs to the source
+      device.  The other (SHA, AES) comes back with its group and both
+      passphrases; its privacy protocol is written `priv aes 128` and read
+      back as `aes128`, where the source holds `aes`, which the check counts.
+      A job's validation result lists the auth protocol and both passphrases
+      as lossy.  Measured over 10 cells: drifted on 1, preserved on 0, both
       sides empty on 9.
     references: [os10-iosxe-surface]
 

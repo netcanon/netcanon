@@ -1839,6 +1839,19 @@ timestamp if your timezone matters for an audit.
   description is dropped; and the SNMPv3 users are left out under a
   comment line.
 
+- **And the notes from OS10 onto IOS-XE CLI say what the check
+  measures.**  Six reasons said that the anchor renders and the value
+  does not survive the round trip, four of them nothing more; one added
+  how the parser infers a type, and one a sample of the LAG-name drift
+  without saying what drifts.  Measured on the code now: every interface
+  reads back with its type but the management port, which reads back as
+  `other` or, with port names translated, is left out and listed; a LAG
+  comes back with its members and mode under IOS-XE's `Port-channel`
+  name; a user whose password is plaintext comes back at its privilege
+  with no role, and one with a SHA-512 hash is left out under a comment
+  line; and of two SNMPv3 users the one with localised keys is left out
+  under a comment line.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
