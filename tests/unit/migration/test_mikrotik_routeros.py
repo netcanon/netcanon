@@ -1405,7 +1405,13 @@ class TestVRRPGroups:
 
     def test_round_trip_multiple_groups_and_auth(self):
         """Round-trip stability with two groups, distinct priorities,
-        and one carrying authentication credentials."""
+        and one carrying authentication credentials.
+
+        The keyed group states no version, and RouterOS keys a group in
+        version 2 alone, so the output writes ``version=2`` beside the
+        key, and the parse of the output holds 2 there: the one field the
+        output states that the source did not.  The second tree is a
+        fixed point of the round trip."""
         raw = (
             "/interface vrrp\n"
             "add interface=ether1 name=vrrp10 vrid=10 priority=120 "
@@ -1421,9 +1427,25 @@ class TestVRRPGroups:
         first = c.parse(raw)
         second = c.parse(c.render(first))
         keys = {'source_vendor', 'source_format', 'source_version'}
+
+        def keyed(tree):
+            return next(
+                g for i in tree.interfaces for g in i.vrrp_groups
+                if g.group_id == 20
+            )
+
+        assert keyed(first).vrrp_version is None
+        assert keyed(second).vrrp_version == 2
+        expected = first.model_copy(deep=True)
+        keyed(expected).vrrp_version = 2
         assert (
-            first.model_dump(exclude=keys)
+            expected.model_dump(exclude=keys)
             == second.model_dump(exclude=keys)
+        )
+        third = c.parse(c.render(second))
+        assert (
+            second.model_dump(exclude=keys)
+            == third.model_dump(exclude=keys)
         )
 
     def test_capability_matrix_marks_vrrp_lossy(self):

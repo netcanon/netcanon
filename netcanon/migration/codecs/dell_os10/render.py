@@ -311,6 +311,13 @@ def render_intent(tree: CanonicalIntent) -> str:
     if tree.local_users:
         lines.append("!")
 
+    # ── VRRP version ── (device order: before the interfaces)
+    to_render = _interfaces_to_render(tree)
+    vrrp_version = _switch_vrrp_version(to_render)
+    if vrrp_version is not None:
+        lines.append(f"vrrp version {vrrp_version}")
+        lines.append("!")
+
     # ── Interfaces ──
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     untagged_stated = _untagged_stated(tree.interfaces)
@@ -320,10 +327,11 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.append("! review: " + review(a_vlan_interface_elsewhere(
             vlan_id, name, f"vlan{vlan_id}", "Dell OS10",
         )))
-    for iface in _sort_interfaces(_interfaces_to_render(tree)):
+    for iface in _sort_interfaces(to_render):
         lines.extend(_render_interface(
             iface, lag_mode_by_name, untagged_stated,
             vlan_name=name_not_written.get(iface.name, ""),
+            vrrp_version=vrrp_version,
         ))
         lines.append("!")
 
@@ -944,10 +952,31 @@ def _render_switchport_lines(
     return out
 
 
+def _switch_vrrp_version(interfaces: list[CanonicalInterface]) -> int | None:
+    """The VRRP version the output sets the switch to: the version most
+    of the groups of *interfaces* state (``vrrp_version``), 3 where as
+    many state 2 as 3, and ``None`` where no group states one.
+
+    OS10 has one VRRP version for the whole switch (``vrrp version
+    2|3``; ``docs/vendor-research/dell_os10/10-grammar.md`` §7), and a
+    group whose source states the other version is said in a review
+    line in its stanza (:func:`_render_interface`).  With no version
+    stated nothing is written, and the switch runs its own default.
+    """
+    stated = [
+        group.vrrp_version for iface in interfaces for group in iface.vrrp_groups
+        if group.vrrp_version is not None
+    ]
+    if not stated:
+        return None
+    return max((stated.count(version), version) for version in set(stated))[1]
+
+
 def _render_interface(
     iface: CanonicalInterface, lag_mode_by_name: dict,
     untagged_stated: frozenset[str] = frozenset(),
     vlan_name: str = "",
+    vrrp_version: int | None = None,
 ) -> list[str]:
     """Render one interface stanza.
 
@@ -957,6 +986,9 @@ def _render_interface(
     *vlan_name* is the name of the VLAN of an SVI whose description
     OS10 applies is not that name (:func:`_vlan_names_on_svis`): a
     stanza that writes another description says it in a review line.
+    *vrrp_version* is the VRRP version the output sets the switch to
+    (:func:`_switch_vrrp_version`): a group whose source states the
+    other version says so in a review line.
     """
     block = [f"interface {iface.name}"]
     if iface.description:
@@ -1053,6 +1085,18 @@ def _render_interface(
         )
         if said:
             block.append(f"  ! review: {said}")
+        if group.vrrp_version is not None and group.vrrp_version != vrrp_version:
+            # Two versions on one switch: the line above the interfaces
+            # sets the version most groups state.
+            block.append("  ! review: " + review(
+                f"the source states VRRP version {group.vrrp_version} for "
+                f"the group, and the switch is written to version "
+                f"{vrrp_version}: OS10 has one VRRP version for the whole "
+                f"switch, written as the version most of the groups here "
+                f"state, so the other routers of this group have to run "
+                f"version {vrrp_version} too",
+                f"interface {iface.name}, vrrp-group {group.group_id}",
+            ))
         for vip in group.virtual_ips:
             block.append(f"  virtual-address {vip}")
         if group.priority != 100:

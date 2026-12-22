@@ -1813,6 +1813,16 @@ def _render_vrrp(
                     f"support"
                 ))
                 continue
+            held = _a_version_routeros_cannot_key(group, iface.name)
+            if held:
+                # Not written at all: as version 3 it would carry no
+                # key, which leaves the output less protected than its
+                # source, and as version 2 it would not peer with the
+                # other routers of the group.
+                vrrp_lines.append("# review: " + review(
+                    held, f"interface {iface.name}, vrrp {group.group_id}",
+                ))
+                continue
             pseudo_name = f"vrrp{group.group_id}"
             parts = [
                 "add",
@@ -1828,11 +1838,17 @@ def _render_vrrp(
                 parts.append("preemption-mode=no")
             if group.advertisement_interval not in (0, 1):
                 parts.append(f"interval={group.advertisement_interval}s")
+            auth_kv = _routeros_auth_kv(group)
+            # The version the source states, else 2 where a key is
+            # written (:func:`_routeros_auth_kv`), else none: the
+            # router's own default.
+            version = group.vrrp_version or (2 if auth_kv else None)
+            if version is not None:
+                parts.append(f"version={version}")
             # IPv6 VRRPv3 uses ``v3-protocol=ipv6``; emit it when the
             # group carries v6 VIPs so RouterOS picks the right family.
             if group.virtual_ipv6s:
                 parts.append("v3-protocol=ipv6")
-            auth_kv = _routeros_auth_kv(group)
             parts.extend(auth_kv)
             if group.authentication and not auth_kv:
                 vrrp_lines.append("# review: " + review(
@@ -1874,21 +1890,56 @@ def _routeros_auth_kv(group: CanonicalVRRPGroup) -> list[str]:
       no other digest.  Whether a router of another vendor that runs
       MD5 takes it is not established.
 
-    ``version=2`` goes with them: a VRRP interface is version 3 where
-    nothing says otherwise, and MikroTik gives authentication for
-    version 2 alone ("VRRP": "VRRPv2 supports three authentication
-    modes").  Version 2 has no IPv6, so a group with an IPv6 address
-    gets no key.
+    ``version=2`` goes with them (the caller writes it): a VRRP
+    interface is version 3 where nothing says otherwise, and MikroTik
+    gives authentication for version 2 alone ("VRRP": "VRRPv2 supports
+    three authentication modes").  Version 2 has no IPv6, so a group
+    with an IPv6 address gets no key.  A group whose source states
+    version 3 and a key is not written at all
+    (:func:`_a_version_routeros_cannot_key`).
     """
     typed = typed_key(group.authentication)
     if typed is None or group.virtual_ipv6s:
         return []
     scheme, key = typed
     return [
-        "version=2",
         f"authentication={'simple' if scheme == 'plain' else 'ah'}",
         f"password={_quote_if_needed(key)}",
     ]
+
+
+def _a_version_routeros_cannot_key(group: CanonicalVRRPGroup, interface: str) -> str:
+    """Why *group*, a group of *interface*, is not written, or ``""``
+    where it is.
+
+    A group whose source states VRRP version 3 and a key: version 3
+    carries no authentication (RFC 5798), so the key had no effect on
+    the wire, and RouterOS takes a key in version 2 alone (MikroTik,
+    "VRRP": "VRRPv2 supports three authentication modes"), which the
+    routers of the group do not run.  Whether the group is meant to
+    run without the key is the operator's to say: the line says what
+    is known, and the group is not written without it.  A group whose source states version 2 and an IPv6
+    virtual address states what no router runs: version 2 has no IPv6
+    (MikroTik: "VRRPv3 is required for IPv6").  Each is held rather
+    than written as one of the two.
+    """
+    if group.vrrp_version == 3 and group.authentication:
+        return (
+            f"VRRP group {group.group_id} of {interface!r} is not written: "
+            "its source states VRRP version 3 and a key, and version 3 "
+            "carries no authentication (RFC 5798), so the key had no "
+            "effect on the wire; RouterOS takes a key in version 2 alone, "
+            "which the other routers of the group do not run; write the "
+            "group by hand without the key if that is meant"
+        )
+    if group.vrrp_version == 2 and group.virtual_ipv6s:
+        return (
+            f"VRRP group {group.group_id} of {interface!r} is not written: "
+            "its source states VRRP version 2 and an IPv6 virtual address, "
+            "and version 2 has "
+            "no IPv6 address"
+        )
+    return ""
 
 
 def _a_free_name(name: str, taken: set[str]) -> str:

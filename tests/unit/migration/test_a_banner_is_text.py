@@ -1488,8 +1488,8 @@ BEFORE: dict[str, str] = {
     # And again, by its SNMPv3 user, the trap host sent as it and a row
     # (the same): was "8bf245be6356".
     "real/dell_os10/azlocal_tor2.txt": "b1236fe9110d",
-    "real/dell_os10/azsupport_TOR1_Sample.cfg": "4751d5837437",
-    "real/dell_os10/azsupport_TOR2_Sample.cfg": "c67c68101040",
+    "real/dell_os10/azsupport_TOR1_Sample.cfg": "3a2218642e70",
+    "real/dell_os10/azsupport_TOR2_Sample.cfg": "aba515878b67",
     "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "d90df897bc10",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated

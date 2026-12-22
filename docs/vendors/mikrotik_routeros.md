@@ -393,16 +393,27 @@ discriminator — when `ipv6`, the cross-referenced `/ipv6 address`
 populates `virtual_ipv6s`), `authentication=simple|ah` +
 `password=<token>` (merged into `<scheme>:<token>` canonical form).
 
-A key is written with `version=2`: MikroTik gives authentication for
-version 2 of VRRP alone, and an instance is version 3 where nothing is
-said ([VRRP](https://help.mikrotik.com/docs/spaces/ROS/pages/81362945/VRRP)).
+`version=` is read and written: the tree holds the version a group's
+source states (`vrrp_version`), and an instance that states none and
+has `v3-protocol=ipv6` is version 3, since `v3-protocol` is valid in
+version 3 alone.  A key is written with `version=2`: MikroTik gives
+authentication for version 2 of VRRP alone, and an instance is version
+3 where nothing is said
+([VRRP](https://help.mikrotik.com/docs/spaces/ROS/pages/81362945/VRRP)).
+A group whose source states version 3 and a key is not written, under
+a `# review:` line that holds the job `partial`: version 3 carries no
+authentication (RFC 5798), so the key had no effect on the wire, and
+written with it the group would run version 2, which the other routers
+of it do not run.  The line says to write the group by hand without
+the key if that is meant.  A group whose source states
+version 2 and has an IPv6 address is not written either.
 A key for a digest (`md5`) is written `authentication=ah`, MikroTik's
 HMAC-MD5 and the only digest it has; whether another vendor's router
 that runs MD5 takes it is not established, so check the group.  A group
 with an IPv6 address, which version 2 does not have, and a key in the
 form another device stores it are written without a key, under a `#
 review:` line that holds the job `partial`.  ⚠️ Up to 0.8.2 no version
-was written, and a key RouterOS could not be given was dropped with
+was written or read, and a key RouterOS could not be given was dropped with
 nothing said.
 
 An instance of `disabled=yes` is held by the router and not run: it

@@ -1060,6 +1060,36 @@ def _a_vrrp_key_longer_than_junos_takes() -> CanonicalIntent:
     )
 
 
+def _vrrp_groups_of_two_versions() -> CanonicalIntent:
+    """VRRP groups whose source states version 3 for two and version 2
+    for one, a key on one of version 3.  OS10 has one version for the
+    switch, and says so in the group of the other; RouterOS and the
+    IOS-XE CLI do not write a group of version 3 with a key, version 3
+    having no authentication.  No committed input holds a key beside
+    version 3, or groups of two versions."""
+    return CanonicalIntent(
+        hostname="s30",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/30",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[
+                CanonicalVRRPGroup(
+                    group_id=30, mode="vrrp", virtual_ips=["192.0.2.30"],
+                    vrrp_version=3, authentication="plain:fakeKey",
+                ),
+                CanonicalVRRPGroup(
+                    group_id=31, mode="vrrp", virtual_ips=["192.0.2.31"],
+                    vrrp_version=3,
+                ),
+                CanonicalVRRPGroup(
+                    group_id=32, mode="vrrp", virtual_ips=["192.0.2.32"],
+                    vrrp_version=2,
+                ),
+            ],
+        )],
+    )
+
+
 def _ipv6_vrrp_groups_a_target_writes_part_of() -> CanonicalIntent:
     """An IPv6 VRRP group with two virtual addresses, and one with a
     link-local address alone.  FortiOS has one ``vrip6`` for a group and
@@ -1271,6 +1301,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "VRRP groups EOS cannot write whole": _vrrp_groups_eos_cannot_write_whole,
     "VRRP groups AOS-S cannot write whole": _vrrp_groups_aos_s_cannot_write_whole,
     "a VRRP key longer than Junos takes": _a_vrrp_key_longer_than_junos_takes,
+    "VRRP groups of two versions": _vrrp_groups_of_two_versions,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,
     "anycast gateways a switch cannot place": _anycast_gateways_a_switch_cannot_place,

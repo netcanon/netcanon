@@ -289,6 +289,19 @@ timestamp if your timezone matters for an audit.
   the new path.  What each codec reads and writes is under Fixed ("A
   host sent SNMP informs is a host sent informs, not traps").
 
+- **The canonical model holds a VRRP group's version.**
+  `CanonicalVRRPGroup` gains `vrrp_version` (`2` or `3`, or none where
+  the source states no version, the default), and the capability
+  matrices gain the path `/interfaces/interface/vrrp-groups/group/vrrp-version`.
+  An addition to the model for code that builds or reads the tree: a
+  tree made without the field reads as it did, a tree stored before it
+  loads with none, and code that does not know the field ignores it.
+  No HTTP answer and no stored job carries the tree, so the API's
+  schema and its answers are unchanged but for the content of
+  `GET /api/v1/migration/adapters/{name}/capabilities`, which lists
+  the new path.  What each codec reads and writes is under Fixed ("A
+  VRRP group keeps the version its source states").
+
 - **AOS-CX reads and writes a VNI's static VTEP peers.**  `vtep-peer
   <address>` under `vni <N>` (HPE, AOS-CX 10.06 VXLAN EVPN Guide) is a
   static peer of the VNI: its head-end flood list.  The parser counted
@@ -1236,6 +1249,58 @@ timestamp if your timezone matters for an audit.
   stay documented, for verifying them.
 
 ### Fixed
+
+- **A VRRP group keeps the version its source states.**  Routers of one
+  VRRP group that run version 2 and version 3 do not peer.  Up to 0.8.2
+  the tree held no version, so the version a config stated was lost on
+  every target, and nothing said so: the `vrrp version` line of an OS10
+  config was said only as a line not read, a RouterOS `version=` was
+  not read, and an IOS-XE config whose IPv4 groups were blocks of
+  version 3 was written in the classic form, which is version 2.  Now:
+  * OS10 reads `vrrp version 2|3` onto every VRRP group of the config
+    (the version is the switch's) and writes it before the interfaces:
+    the version most of the groups hold, version 3 on a tie, with a
+    comment line in each group of the other version.  A config whose
+    groups hold none is written with none: what OS10 runs where nothing
+    is stated is not established.
+  * RouterOS reads `version=` and, where none is stated,
+    `v3-protocol=ipv6` as version 3, and writes `version=` where a
+    group's source states one; a key is written with `version=2`, as
+    before.
+  * The IOS-XE CLI reads a group of a `vrrp <id> address-family` block
+    as version 3.  A `vrrpv2` line in the block (a group of version 3
+    that answers routers of version 2 as well) is said in a row, and
+    the group holds no version; `fhrp version vrrp v3` is said in a row
+    only where no group holds version 3.  Every group is written as a
+    block under `fhrp version vrrp v3` where a group states version 3,
+    as where one has an IPv6 address, and the comment line above them
+    names each group whose source states version 2.
+  * A group whose source states version 3 and a key is not written onto
+    RouterOS or the IOS-XE CLI: version 3 carries no authentication
+    (RFC 5798), so the key had no effect on the wire, and written with
+    it the group would be version 2, which the other routers of it do
+    not run.  A comment line says so, and to write the group by hand
+    without the key if that is meant; the job is `partial`.  A RouterOS group whose source states
+    version 2 and an IPv6 address is held the same way.  No committed
+    input reaches either.
+  * Every other target declares the path: EOS, AOS-S, FortiOS, Junos,
+    NX-OS (which writes the group as HSRP), OPNsense (as CARP) and the
+    IOS-XE NETCONF codec write the group with no version (`lossy`, and
+    the job says so); AOS-CX, IOS XR and VyOS write no VRRP group
+    (`unsupported`).
+  A group of the IOS-XE classic form still holds no version, though it
+  is version 2 on a device with no `fhrp version vrrp v3`.
+  **Behaviour change:** an IOS-XE CLI output whose source states
+  version 3 for a group is written in version-3 blocks rather than the
+  classic form; a RouterOS output writes `version=` where the source
+  states it; a group that states version 3 and a key is no longer
+  written onto either; and an OS10 config with a `vrrp version` line
+  lists the path onto a target that does not write the version, where
+  it listed a line not read.  The output of a tree whose groups hold no
+  version is as it was.  Guarded by `test_a_vrrp_version_is_held.py`,
+  which reads each output back with the target's parser and as text,
+  over the OS10 inputs onto every public codec, and is handed each
+  defect it is for.
 
 - **A first-hop group written as another protocol is said, on NX-OS and
   OS10.**  The NX-OS render writes every first-hop redundancy group as

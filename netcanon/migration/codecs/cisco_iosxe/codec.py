@@ -529,6 +529,16 @@ class CiscoIOSXECodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/vrrp-version",
+                reason=(
+                    "The codec writes no VRRP version: a group whose "
+                    "source states version 2 or 3 runs the target's own "
+                    "default, and a router of version 2 and one of "
+                    "version 3 of one group do not peer."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/priority",
                 reason=(
                     "OpenConfig's priority is 1-254: a priority of 0 or 255 "

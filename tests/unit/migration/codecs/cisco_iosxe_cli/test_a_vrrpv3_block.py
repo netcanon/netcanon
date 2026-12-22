@@ -20,7 +20,10 @@ Now every line of the block is the group's:
   it has is not in the tree at all);
 * a preempt delay, an interval that is not whole seconds, a setting
   the two families of one group state differently, and any other
-  statement are said in a row, by keyword, never by value.
+  statement are said in a row, by keyword, never by value;
+* the group is version 3, the form's own (``vrrp_version``); one that
+  states ``vrrpv2`` as well is held with no version, and a row says so
+  (``test_a_vrrp_version_is_held.py``).
 
 As a target the codec writes the same block where a group has an IPv6
 virtual address: IOS-XE has IPv6 groups in version 3 alone, whose
@@ -123,24 +126,29 @@ GROUPS = {
         "track_interfaces": ["GigabitEthernet1/0/2"],
         "track_decrements": {"GigabitEthernet1/0/2": 20},
         "description": "vrrp-group-ten",
+        "vrrp_version": 3,
     },
     ("GigabitEthernet1/0/1", 11): {
         "group_id": 11,
         "virtual_ipv6s": ["FE80::1", "2001:DB8::1"],
+        "vrrp_version": 3,
     },
     ("GigabitEthernet1/0/1", 13): {
         "group_id": 13,
         "virtual_ipv6s": ["FE80::13"],
+        "vrrp_version": 3,
     },
     ("GigabitEthernet1/0/1", 14): {
         "group_id": 14,
         "virtual_ips": ["10.0.0.14"],
         "virtual_ipv6s": ["FE80::14"],
         "priority": 110,
+        "vrrp_version": 3,
     },
     ("GigabitEthernet1/0/2", 20): {
         "group_id": 20,
         "virtual_ips": ["10.0.2.1"],
+        "vrrp_version": 3,
     },
 }
 
@@ -260,7 +268,6 @@ class TestTheParser:
             "  priority 120\n"
             "  no preempt\n"
             "  timers advertise 2000\n"
-            "  vrrpv2\n"
             "  ! a comment\n"
             " exit\n"
             " description after-the-block\n"
@@ -273,6 +280,7 @@ class TestTheParser:
             "priority": 120,
             "preempt": False,
             "advertisement_interval": 2,
+            "vrrp_version": 3,
         }}
         assert _interfaces(text) == {"Vlan10": ("after-the-block", True)}
 
@@ -293,7 +301,7 @@ class TestTheParser:
             "!\n"
         )
         assert _groups(text) == {("Vlan10", 1): {
-            "group_id": 1, "virtual_ipv6s": ["FE80::1"],
+            "group_id": 1, "virtual_ipv6s": ["FE80::1"], "vrrp_version": 3,
         }}
 
 

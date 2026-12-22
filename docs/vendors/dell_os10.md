@@ -426,6 +426,17 @@ gives its role: 15 for `sysadmin`, `secadmin` and `netadmin`, 1 for
 `netadmin` was read at 1, so an OS10 config came back with `role
 netadmin priv-lvl 1`.
 
+**VRRP version** — `vrrp version 2|3` is a setting of the whole
+switch.  It is read onto every VRRP group of the config
+(`…/vrrp-groups/group/vrrp-version`) and written before the
+interfaces: the version most of the groups hold, version 3 on a tie,
+with a `! review:` line in each group of the other version.  A config
+whose groups hold none is written with none: what an OS10 switch runs
+where nothing is stated is not established here.  Where no `vrrp
+version` line states 2 or 3, or the config has no VRRP group, the line
+is said in a row.  ⚠️ Up to 0.8.2 the line was said in a row as a line not read,
+and no target was given the version.
+
 **VRRP sub-fields** — the group itself round-trips; these do not:
 
 - **`…/vrrp-groups/group/mode`** — a cross-family source (HSRP, CARP)

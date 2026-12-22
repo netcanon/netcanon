@@ -150,6 +150,12 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
     ),
     (
+        "The codec writes no VRRP version: a group whose source states "
+        "version 2 or 3 runs the target's own default, and a router of "
+        "version 2 and one of version 3 of one group do not peer.",
+        ("/interfaces/interface/vrrp-groups/group/vrrp-version",),
+    ),
+    (
         "FortiOS writes IETF VRRP only: a group of another protocol (HSRP, "
         "CARP) is not written, a `# review:` line in its `config vrrp` says "
         "so, and the redundancy has to be made again on the target.",

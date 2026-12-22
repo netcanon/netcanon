@@ -790,12 +790,20 @@ class TestVrrp:
         ) == "lossy"
 
     def test_chassis_wide_vrrp_settings_are_surfaced_as_dropped(self, codec):
-        """`vrrp version` / `vrrp delay reload` are SYSTEM-wide, but the
-        canonical record is per-interface, so they have no home and are
-        permanently dropped."""
+        """`vrrp delay reload` is SYSTEM-wide, and the canonical record
+        is per-interface, so it has no home and is dropped.  `vrrp
+        version` is held on each group of the config, so it is said only
+        where the config has no group to hold it."""
         raw = "vrrp version 3\nvrrp delay reload 180\nhostname tor1\n"
         sections = codec.parse(raw).dropped_tier3_sections
         assert "vrrp version" in sections
+        assert "vrrp delay" in sections
+        with_a_group = raw + (
+            "interface vlan20\n ip address 10.20.0.2/24\n"
+            " vrrp-group 20\n  virtual-address 10.20.0.1\n!\n"
+        )
+        sections = codec.parse(with_a_group).dropped_tier3_sections
+        assert "vrrp version" not in sections
         assert "vrrp delay" in sections
 
 
@@ -1389,6 +1397,7 @@ _ROUND_TRIPPING_UNDECLARED = {
     "/routing/static-route/metric",
     "/vlans/vlan/ipv4/address/ip",
     "/vlans/vlan/ipv4/address/secondary-ip",
+    "/interfaces/interface/vrrp-groups/group/vrrp-version",
 }
 
 
@@ -1401,6 +1410,25 @@ class TestUndeclaredPathsGenuinelyRoundTrip:
     shortcut.  Each leaf below is left undeclared BECAUSE it survives,
     and these prove it.
     """
+
+    def test_the_vrrp_version_survives(self, codec):
+        """``vrrp version`` is the switch's: held on each group, and
+        written once, as it was."""
+        for version in (2, 3):
+            text = (
+                f"vrrp version {version}\n!\n"
+                "interface vlan20\n no shutdown\n"
+                " ip address 10.20.0.2/24\n"
+                " vrrp-group 20\n  virtual-address 10.20.0.1\n!\n"
+            )
+            first = codec.parse(text)
+            groups = [g for i in first.interfaces for g in i.vrrp_groups]
+            assert [g.vrrp_version for g in groups] == [version]
+            out = codec.render(first)
+            assert f"vrrp version {version}\n" in out
+            second = codec.parse(out)
+            assert [g.vrrp_version for i in second.interfaces
+                    for g in i.vrrp_groups] == [version]
 
     def test_a_dhcp_client_survives(self, codec):
         """``ip address dhcp`` is written and read back, on a VLAN

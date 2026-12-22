@@ -25,6 +25,7 @@ _SUBPATHS = [
     _BASE + leaf for leaf in (
         "mode", "priority", "preempt", "advertisement-interval",
         "authentication", "virtual-ipv6s", "description", "hsrp-version",
+        "vrrp-version",
     )
 ]
 
@@ -83,6 +84,16 @@ _EXPECTED: dict[str, dict[str, str]] = {
         (
             "arista_eos", "aruba_aoss", "cisco_iosxe", "dell_os10",
             "fortigate_cli", "juniper_junos", "mikrotik_routeros", "opnsense",
+        ),
+        "lossy",
+    ),
+    # OS10, RouterOS and IOS-XE CLI write a VRRP version; NX-OS writes
+    # a VRRP group as HSRP and OPNsense as CARP, which have none, and
+    # the others write the group with no version.
+    _BASE + "vrrp-version": dict.fromkeys(_NO_FHRP, "unsupported") | dict.fromkeys(
+        (
+            "arista_eos", "aruba_aoss", "cisco_iosxe", "cisco_nxos",
+            "fortigate_cli", "juniper_junos", "opnsense",
         ),
         "lossy",
     ),

@@ -1462,6 +1462,10 @@ def _parse_interface_vrrp(
     * ``v3-protocol=ipv4|ipv6`` — discriminator for which canonical
       virtual-IP list the ``/ip address`` post-pass populates.  Per
       RouterOS docs, defaults to ``ipv4`` when absent.
+    * ``version=2|3`` — canonical ``vrrp_version``.  ``v3-protocol=ipv6``
+      states version 3 as well: MikroTik's ``v3-protocol`` is "Valid
+      only if the `version` is 3" (RouterOS manual, "interface vrrp").
+      Neither: ``None``, and a target writes no version.
     * ``authentication=ah|simple|none`` + ``password=X`` — combined
       into the canonical ``authentication`` field in
       ``<scheme>:<value>`` form (``ah:X``, ``plain:X``).  ``none`` /
@@ -1503,9 +1507,15 @@ def _parse_interface_vrrp(
         adv_interval = _parse_routeros_interval_seconds(interval_raw)
         preempt = kv.get("preemption-mode", "yes").lower() != "no"
         v3_protocol = kv.get("v3-protocol", "ipv4").lower()
-        # version: RouterOS exposes a separate ``version`` key (2 or 3);
-        # we don't carry it on the canonical surface (VRRPv3 is implied
-        # by v6 VIPs or by explicit ``version=3``) — parse but discard.
+        # The group's VRRP version: ``version=2|3``, or 3 where it
+        # states ``v3-protocol=ipv6`` (valid in version 3 alone).  Up
+        # to 0.8.2 it was not read, and the renderer's ``version=2``
+        # did not come back.
+        stated_version = kv.get("version", "").strip()
+        if stated_version in ("2", "3"):
+            vrrp_version: int | None = int(stated_version)
+        else:
+            vrrp_version = 3 if v3_protocol == "ipv6" else None
         auth = _build_routeros_auth(kv)
         vrrp_scratch[name] = {
             "disabled": kv.get("disabled", "").lower() in ("yes", "true"),
@@ -1516,6 +1526,7 @@ def _parse_interface_vrrp(
             "preempt": preempt,
             "advertisement_interval": adv_interval,
             "v3_protocol": v3_protocol,
+            "vrrp_version": vrrp_version,
             "authentication": auth,
             "virtual_ips": [],
             "virtual_ipv6s": [],
@@ -1706,6 +1717,7 @@ def _materialise_vrrp_groups(
             preempt=scratch["preempt"],
             advertisement_interval=scratch["advertisement_interval"],
             authentication=scratch["authentication"],
+            vrrp_version=scratch["vrrp_version"],
             # (#22) Carry the VIP prefix stashed by the /ip[v6] address
             # post-pass onto the group so render preserves the on-wire netmask
             # instead of falling back to the parent interface's prefix.

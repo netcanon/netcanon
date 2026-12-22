@@ -267,6 +267,11 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
             # nothing: walked where the group states version 2.
             if grp.hsrp_version == 2:
                 yield "/interfaces/interface/vrrp-groups/group/hsrp-version"
+            # Walked where something states a VRRP version: with none
+            # (``None``) a target writes none, and the group runs the
+            # target's own default.
+            if grp.vrrp_version is not None:
+                yield "/interfaces/interface/vrrp-groups/group/vrrp-version"
     for vlan in intent.vlans:
         yield "/vlans/vlan/id"
         yield "/vlans/vlan/name"

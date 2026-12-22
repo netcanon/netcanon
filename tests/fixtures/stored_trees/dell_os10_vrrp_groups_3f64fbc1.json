@@ -1,0 +1,186 @@
+{
+  "anycast_gateway_mac": "",
+  "apply_groups": [],
+  "dhcp_servers": [],
+  "dns_servers": [],
+  "domain": "",
+  "dropped_tier3_sections": [
+    "vrrp version"
+  ],
+  "evpn_type5_routes": [],
+  "group_content": {},
+  "hostname": "tor1",
+  "interfaces": [
+    {
+      "access_vlan": null,
+      "default_name": "",
+      "description": "",
+      "dhcp_client": false,
+      "dhcp_client_v6": "",
+      "dot1q_inner_vlan": null,
+      "dot1q_native": false,
+      "dot1q_vlan": null,
+      "enabled": true,
+      "hardware_switch_member": false,
+      "interface_type": "ianaift:l3ipvlan",
+      "ip_mtu": null,
+      "ipv4_addresses": [
+        {
+          "ip": "10.20.0.2",
+          "is_secondary": false,
+          "prefix_length": 24,
+          "virtual_gateway_address": "",
+          "virtual_gateway_mac": ""
+        }
+      ],
+      "ipv6_addresses": [],
+      "ipv6_mtu": null,
+      "kind": "",
+      "lag_member_of": null,
+      "mtu": null,
+      "name": "vlan20",
+      "switchport_mode": null,
+      "trunk_allowed_vlans": [],
+      "trunk_native_vlan": null,
+      "tunnel_destination": "",
+      "tunnel_source_address": "",
+      "tunnel_source_interface": "",
+      "tunnel_type": "",
+      "vlan_parent": null,
+      "voice_vlan": null,
+      "vrf": "",
+      "vrrp_groups": [
+        {
+          "advertisement_interval": 1,
+          "authentication": "",
+          "description": "",
+          "group_id": 20,
+          "hsrp_version": 1,
+          "mode": "vrrp",
+          "preempt": true,
+          "priority": 120,
+          "track_decrements": {},
+          "track_interfaces": [],
+          "virtual_ip6_prefix": 0,
+          "virtual_ip_prefix": 0,
+          "virtual_ips": [
+            "10.20.0.1"
+          ],
+          "virtual_ipv6s": [],
+          "virtual_mac": ""
+        }
+      ],
+      "zone_key": ""
+    },
+    {
+      "access_vlan": null,
+      "default_name": "",
+      "description": "",
+      "dhcp_client": false,
+      "dhcp_client_v6": "",
+      "dot1q_inner_vlan": null,
+      "dot1q_native": false,
+      "dot1q_vlan": null,
+      "enabled": true,
+      "hardware_switch_member": false,
+      "interface_type": "ianaift:l3ipvlan",
+      "ip_mtu": null,
+      "ipv4_addresses": [
+        {
+          "ip": "10.30.0.2",
+          "is_secondary": false,
+          "prefix_length": 24,
+          "virtual_gateway_address": "",
+          "virtual_gateway_mac": ""
+        }
+      ],
+      "ipv6_addresses": [],
+      "ipv6_mtu": null,
+      "kind": "",
+      "lag_member_of": null,
+      "mtu": null,
+      "name": "vlan30",
+      "switchport_mode": null,
+      "trunk_allowed_vlans": [],
+      "trunk_native_vlan": null,
+      "tunnel_destination": "",
+      "tunnel_source_address": "",
+      "tunnel_source_interface": "",
+      "tunnel_type": "",
+      "vlan_parent": null,
+      "voice_vlan": null,
+      "vrf": "",
+      "vrrp_groups": [
+        {
+          "advertisement_interval": 1,
+          "authentication": "",
+          "description": "",
+          "group_id": 30,
+          "hsrp_version": 1,
+          "mode": "vrrp",
+          "preempt": true,
+          "priority": 100,
+          "track_decrements": {},
+          "track_interfaces": [],
+          "virtual_ip6_prefix": 0,
+          "virtual_ip_prefix": 0,
+          "virtual_ips": [
+            "10.30.0.1"
+          ],
+          "virtual_ipv6s": [],
+          "virtual_mac": ""
+        }
+      ],
+      "zone_key": ""
+    }
+  ],
+  "lags": [],
+  "local_users": [],
+  "ntp_servers": [],
+  "radius_servers": [],
+  "raw_sections": {},
+  "roles_defined": [],
+  "routing_instances": [],
+  "snmp": null,
+  "source_format": "cli-dellos10",
+  "source_vendor": "dell_os10",
+  "source_version": "",
+  "static_routes": [],
+  "syslog_servers": [],
+  "timezone": "",
+  "vlans": [
+    {
+      "description": "",
+      "id": 20,
+      "ipv4_addresses": [
+        {
+          "ip": "10.20.0.2",
+          "is_secondary": false,
+          "prefix_length": 24,
+          "virtual_gateway_address": "",
+          "virtual_gateway_mac": ""
+        }
+      ],
+      "name": "",
+      "tagged_ports": [],
+      "untagged_ports": []
+    },
+    {
+      "description": "",
+      "id": 30,
+      "ipv4_addresses": [
+        {
+          "ip": "10.30.0.2",
+          "is_secondary": false,
+          "prefix_length": 24,
+          "virtual_gateway_address": "",
+          "virtual_gateway_mac": ""
+        }
+      ],
+      "name": "",
+      "tagged_ports": [],
+      "untagged_ports": []
+    }
+  ],
+  "vxlan_vnis": []
+}

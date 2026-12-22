@@ -646,6 +646,15 @@ class CiscoNXOSCodec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/vrrp-version",
+                reason=(
+                    "A VRRP group is written as an HSRP group, which has "
+                    "no VRRP version: the version its source states is "
+                    "not written."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/routing-instances/instance/route-distinguisher",
                 reason=(
                     "NX-OS supports `rd auto` as well as an explicit "

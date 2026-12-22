@@ -179,8 +179,9 @@ interface vlan700
 - `virtual-address ip-address1 [...ip-address10]` — **up to 10 addresses
   per group** (manual L58972).  `CanonicalVRRPGroup` must not assume one.
 - IPv6 uses a separate `vrrp-ipv6-group` with `virtual-address <v6>`.
-- Version is **system-wide** (`vrrp version 2|3`), so it does not belong on
-  the per-group canonical record.
+- Version is **system-wide** (`vrrp version 2|3`).  The parser holds it
+  on each group of the config (`vrrp_version`), and the renderer writes
+  it once.
 
 Maps to `CanonicalVRRPGroup` with `mode="vrrp"` — no HSRP normalisation
 needed, unlike the NX-OS codec.

@@ -405,6 +405,22 @@ def vrrp_hsrp_v2(at):
     return _tree(at, interfaces=[_routed(at, vrrp_groups=[group])])
 
 
+@_probe(f"{_G}/vrrp-version")
+def vrrp_v3(at):
+    """A VRRP group whose source states version 3."""
+    group = CanonicalVRRPGroup(group_id=7, mode=_mode(at), virtual_ips=["10.7.7.254"],
+                               vrrp_version=3)
+    return _tree(at, interfaces=[_routed(at, vrrp_groups=[group])])
+
+
+@_probe(f"{_G}/vrrp-version")
+def vrrp_v2(at):
+    """And version 2, which a device whose default is 3 is told."""
+    group = CanonicalVRRPGroup(group_id=7, mode=_mode(at), virtual_ips=["10.7.7.254"],
+                               vrrp_version=2)
+    return _tree(at, interfaces=[_routed(at, vrrp_groups=[group])])
+
+
 @_probe(_G, f"{_G}/mode")
 def vrrp_carp(at):
     group = CanonicalVRRPGroup(group_id=7, mode="carp", virtual_ips=["10.7.7.254"], priority=120)
@@ -788,15 +804,22 @@ def _not_written(target: str, probe: str, classify: Callable[[str], str] | None 
 
 #: (codec, path) -> what is wrong.  Each is written by the renderer and
 #: not read back by the codec's own parser, so this module cannot see it
-#: written; the line itself has not been checked against the vendor.
-#: The change that mends the parser empties the pin.  None is open: the
-#: four this table held (IOS-XE CLI `ip address dhcp`, FortiOS `set mode
-#: dhcp`, a RouterOS `/user` line's `password=`, a RouterOS route whose
-#: `gateway=` is an interface name) are read back now.
-KNOWN_OPEN: dict[tuple[str, str], str] = {}
+#: written.  The change that mends the parser empties the pin.  The four
+#: this table held before (IOS-XE CLI `ip address dhcp`, FortiOS `set
+#: mode dhcp`, a RouterOS `/user` line's `password=`, a RouterOS route
+#: whose `gateway=` is an interface name) are read back now.
+KNOWN_OPEN: dict[tuple[str, str], str] = {
+    ("cisco_iosxe_cli", f"{_G}/vrrp-version"): (
+        "a group of version 2 is written in the classic form (`vrrp <id> "
+        "ip`), which is version 2 on a device with no `fhrp version vrrp "
+        "v3`, and the parser holds no version for that form"
+    ),
+}
 
 #: The probe of each pin that shows it.
-_PIN_PROBE: dict[tuple[str, str], str] = {}
+_PIN_PROBE: dict[tuple[str, str], str] = {
+    ("cisco_iosxe_cli", f"{_G}/vrrp-version"): "vrrp_v2",
+}
 
 
 @pytest.mark.parametrize("probe", sorted(PROBES))

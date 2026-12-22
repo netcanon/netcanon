@@ -484,20 +484,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
     # --- VRRP version ---
     # IOS-XE has an IPv6 VRRP group in version 3 alone, and the version
-    # is the device's: where one group needs it, every VRRP group is
-    # written in its form (:func:`_vrrp_v3_lines`).
+    # is the device's: where one group needs it, or its source states
+    # it, every VRRP group is written in its form
+    # (:func:`_vrrp_v3_lines`).
     vrrp_v3 = _needs_vrrp_version_3(tree)
     if vrrp_v3:
         out.append("fhrp version vrrp v3")
-        if _has_an_ipv4_vrrp_group(tree) and not same_platform(
-            tree.source_vendor, "cisco_iosxe_cli",
-        ):
-            out.append("! review: " + review(
-                "every VRRP group here is version 3: IOS-XE takes an IPv6 "
-                "virtual address in version 3 alone and has one version for "
-                "the whole device, so the other routers of each IPv4 group "
-                "have to run version 3 too",
-            ))
+        said = _version_3_said(tree)
+        if said:
+            out.append("! review: " + review(said))
         out.append("!")
 
     # --- track objects ---
@@ -854,6 +849,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 body.append(" ! review: " + review(
                     f"vrrp_groups[{gid}].mode={group.mode!r} has no IOS-XE "
                     f"equivalent",
+                    f"interface {iface.name}",
+                ))
+                continue
+            if _a_key_version_3_cannot_hold(group):
+                body.append(" ! review: " + review(
+                    f"vrrp {gid} is not written: its source states VRRP "
+                    "version 3 and a key, and version 3 carries no "
+                    "authentication (RFC 5798), so the key had no effect on "
+                    "the wire; the classic form, which takes a key, is "
+                    "version 2, which the other routers of the group do not "
+                    "run; write the group by hand without the key if that "
+                    "is meant",
                     f"interface {iface.name}",
                 ))
                 continue
@@ -1442,8 +1449,42 @@ _VRRP_V3_INTERVAL_MAX = 40
 
 
 def _needs_vrrp_version_3(tree: CanonicalIntent) -> bool:
+    """Whether every VRRP group of the output is version 3: a group of
+    *tree* states version 3 (``vrrp_version``), or has an IPv6 virtual
+    address IOS-XE can be told (:func:`_an_ipv6_group_needs_version_3`).
+
+    The version is the whole device's (``fhrp version vrrp v3``): "When
+    VRRPv3 is in use, VRRPv2 is unavailable" (Cisco, "VRRPv3 Protocol
+    Support").  Up to 0.8.2 a group of version 3 with no IPv6 address
+    was written in the classic form, which is version 2.
+    """
+    return _an_ipv6_group_needs_version_3(tree) or any(
+        group.mode in ("", "vrrp") and group.vrrp_version == 3
+        and not _a_key_version_3_cannot_hold(group)
+        for iface in ticked(tree.interfaces) for group in iface.vrrp_groups
+    )
+
+
+def _a_key_version_3_cannot_hold(group: Any) -> bool:
+    """Whether *group* is a VRRP group whose source states version 3
+    and a key, which is not written.
+
+    Version 3 carries no authentication (RFC 5798), so the key had no
+    effect on the wire, and the classic form, which takes a key, is
+    version 2, which its other routers do not run.  Whether the group
+    is meant to run without the key is the operator's to say: the line
+    says what is known, and the group is not written without it.  A
+    group that states no version keeps the form it had up to 0.8.2.
+    """
+    return (
+        group.mode in ("", "vrrp") and group.vrrp_version == 3
+        and bool(group.authentication)
+    )
+
+
+def _an_ipv6_group_needs_version_3(tree: CanonicalIntent) -> bool:
     """Whether a VRRP group of *tree* has an IPv6 virtual address IOS-XE
-    can be told, so that every VRRP group of the output is version 3.
+    can be told, which version 3 alone has.
 
     Cisco has IPv6 VRRP in version 3 alone: a ``vrrp <group>
     address-family ipv6`` block, under the global ``fhrp version vrrp
@@ -1459,12 +1500,42 @@ def _needs_vrrp_version_3(tree: CanonicalIntent) -> bool:
     )
 
 
-def _has_an_ipv4_vrrp_group(tree: CanonicalIntent) -> bool:
-    """Whether a VRRP group of *tree* has an IPv4 virtual address."""
-    return any(
-        group.mode in ("", "vrrp") and group.virtual_ips
+def _version_3_said(tree: CanonicalIntent) -> str:
+    """The review line above an output of VRRP version 3, ``""`` where
+    there is nothing to say: every IPv4 group is stated version 3, or
+    each that is not states no version and comes from IOS-XE itself,
+    whose groups of the two forms are never on one device.
+
+    A group whose source states version 2 is named: the other routers
+    of it run version 2, and do not peer with a router of version 3.
+    """
+    not_three = [
+        (iface.name, group)
         for iface in ticked(tree.interfaces) for group in iface.vrrp_groups
+        if group.mode in ("", "vrrp") and group.virtual_ips
+        and group.vrrp_version != 3
+    ]
+    stated_two = [
+        f"{name} vrrp {group.group_id}"
+        for name, group in not_three if group.vrrp_version == 2
+    ]
+    if not not_three or (
+        not stated_two and same_platform(tree.source_vendor, "cisco_iosxe_cli")
+    ):
+        return ""
+    lead = (
+        "IOS-XE takes an IPv6 virtual address in version 3 alone and"
+        if _an_ipv6_group_needs_version_3(tree)
+        else "the source states version 3 for a group, and IOS-XE"
     )
+    said = (
+        f"every VRRP group here is version 3: {lead} has one version for "
+        "the whole device, so the other routers of each IPv4 group have "
+        "to run version 3 too"
+    )
+    if stated_two:
+        said += f"; the source states version 2 for {a_few_named(stated_two)}"
+    return said
 
 
 def _ipv6_int(text: str) -> int | None:

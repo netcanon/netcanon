@@ -466,12 +466,14 @@ _DELLOS10_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     # account into a NOS operator).  Matched WITHOUT its tail so the
     # secret-bearing `password <hash>` never reaches the banner.
     re.compile(r"^system-user\b", re.MULTILINE),
-    # Chassis-wide VRRP settings (`vrrp version 2|3`, `vrrp delay reload
-    # <s>`).  The per-group canonical record is per-interface, so a
-    # SYSTEM-wide setting has no canonical home and is permanently
-    # dropped — surfaced here rather than silently discarded.  Matched
-    # without the value so the label stays constant.
-    re.compile(r"^vrrp[^\S\n]+(?:version|delay)\b", re.MULTILINE),
+    # The chassis-wide VRRP delay (`vrrp delay reload <s>`).  The
+    # per-group canonical record is per-interface, so a SYSTEM-wide
+    # setting has no canonical home and is permanently dropped —
+    # surfaced here rather than silently discarded.  Matched without
+    # the value so the label stays constant.  `vrrp version 2|3` is
+    # held on each VRRP group (`vrrp_version`), and the OS10 parser
+    # gives its row where no group holds it.
+    re.compile(r"^vrrp[^\S\n]+delay\b", re.MULTILINE),
     re.compile(r"^telemetry\b", re.MULTILINE),
     re.compile(r"^support-assist\b", re.MULTILINE),
     re.compile(r"^aaa\b.*$", re.MULTILINE),

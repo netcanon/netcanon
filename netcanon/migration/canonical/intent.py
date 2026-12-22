@@ -1158,6 +1158,21 @@ class CanonicalVRRPGroup(BaseModel):
             states none, and for a group of another protocol.  A
             version 1 router and a version 2 router of one group do
             not talk to each other.
+        vrrp_version: The VRRP version the group runs, 2 or 3, where
+            what the tree came from states it: OS10's ``vrrp version``
+            (a setting of the whole switch, held on each of its
+            groups), an IOS-XE group of the ``vrrp <id>
+            address-family`` form (version 3: Cisco, "When VRRPv3 is
+            in use, VRRPv2 is unavailable"), RouterOS ``version=`` and
+            ``v3-protocol=ipv6`` (MikroTik: "Valid only if the
+            `version` is 3").  ``None`` where nothing states one, and
+            a target then writes none: the group runs the target's own
+            default.  Version 2 (RFC 3768) is IPv4 alone, and a
+            version 2 router and a version 3 router of one group do not
+            take each other's advertisements unless one of them is set
+            to (RFC 5798, section 8.4).  Up to 0.8.2 no version was
+            held, and a RouterOS output ran version 3 for a group of
+            version 2.
         virtual_ip_prefix: Prefix length (0-32) of the IPv4 VIP when the
             vendor carries the VIP with its own mask (MikroTik ``/ip address
             add address=X/Y interface=vrrpN``).  ``0`` = unset; the renderer
@@ -1191,6 +1206,7 @@ class CanonicalVRRPGroup(BaseModel):
     virtual_ip_prefix: int = Field(default=0, ge=0, le=32)
     virtual_ip6_prefix: int = Field(default=0, ge=0, le=128)
     hsrp_version: int = Field(default=1, ge=1, le=2)
+    vrrp_version: int | None = Field(default=None, ge=2, le=3)
     track_decrements: dict[str, int] = Field(default_factory=dict)
 
     @model_validator(mode="after")

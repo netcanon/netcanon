@@ -119,13 +119,14 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     (
         "No VRRP group is written (`vrrp-groups/group` is unsupported), so "
-        "neither are its tracked interfaces, its other virtual IPs or its "
-        "virtual MAC.",
+        "neither are its tracked interfaces, its other virtual IPs, its "
+        "virtual MAC or its VRRP version.",
         (
             "/interfaces/interface/vrrp-groups/group/track-interfaces",
             "/interfaces/interface/vrrp-groups/group/track-decrements",
             "/interfaces/interface/vrrp-groups/group/virtual-ips",
             "/interfaces/interface/vrrp-groups/group/virtual-mac",
+            "/interfaces/interface/vrrp-groups/group/vrrp-version",
         ),
     ),
     (

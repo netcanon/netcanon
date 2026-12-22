@@ -331,6 +331,17 @@ _VRRP_STATEMENTS = frozenset({
     "preempt", "priority", "track", "virtual-address",
 })
 
+#: ``vrrp version``, in column 0: the VRRP version of the whole switch,
+#: not of a group (``docs/vendor-research/dell_os10/10-grammar.md`` §7).
+#: A line of it is read (:data:`_TOP_LEVEL_READERS`); the version it
+#: states, 2 or 3 (:data:`_VRRP_VERSION_VALUE_RE`), is held on each VRRP
+#: group of the config, and where no group holds it a row says so
+#: (:func:`_vrrp_version_held`).
+_VRRP_VERSION_RE = re.compile(r"^vrrp[^\S\n]+version\b", re.MULTILINE)
+_VRRP_VERSION_VALUE_RE = re.compile(
+    r"^vrrp[^\S\n]+version[^\S\n]+([23])[^\S\n]*$", re.MULTILINE,
+)
+
 #: OS10 ``channel-group ... mode`` vocabulary → canonical LAG modes.
 #: ``on`` (static aggregation) is accepted for completeness though the
 #: corpus carries only ``active`` (×63) and ``passive`` (×18).
@@ -1133,6 +1144,7 @@ def _logging_server_of(line: str) -> str:
 #: (:func:`_an_interface_header_is_said`).
 _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _HOSTNAME_RE.match,
+    _VRRP_VERSION_RE.match,
     _VRF_DECL_RE.match,
     _GLOBAL_TABLE_RE.match,
     _IP_ROUTE_RE.match,
@@ -1319,6 +1331,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.source_version = _extract_version(raw)
     intent.routing_instances = _parse_routing_instances(raw)
     intent.interfaces, vrrp_rows = _parse_interfaces(raw)
+    vrrp_rows += _vrrp_version_held(raw, intent.interfaces)
     intent.static_routes, route_rows = _parse_static_routes(raw)
     intent.dropped_tier3_sections.extend(route_rows)
     intent.lags = _parse_lags(raw)
@@ -1552,6 +1565,40 @@ def _vrrp_interval(words: list[str]) -> int | None:
     else:
         return None
     return seconds if seconds and seconds <= 255 else None
+
+
+def _vrrp_version_held(raw: str, interfaces: list[CanonicalInterface]) -> list[str]:
+    """Hold the VRRP version the switch is set to on each VRRP group of
+    *interfaces*, in place, and give the row for a ``vrrp version`` line
+    that no group holds.
+
+    OS10 sets the version for the whole switch (``vrrp version 2|3``),
+    and the tree holds it on each group (``vrrp_version``), so that a
+    target writes it where it can.  The last line that states 2 or 3 is
+    the one held, as a later line replaces an earlier one typed at the
+    switch.  A ``vrrp version`` line is in no output where the config
+    has no VRRP group to hold it, or where it states no version OS10
+    takes: the row ``vrrp version`` says so, as it said of every such
+    line up to 0.8.2.
+
+    Args:
+        raw: The text the readers are given.
+        interfaces: The interfaces of the config, their groups made.
+
+    Returns:
+        ``["vrrp version"]`` where a line of it is not held, else ``[]``.
+    """
+    if _VRRP_VERSION_RE.search(raw) is None:
+        return []
+    version = None
+    for m in ticked(_VRRP_VERSION_VALUE_RE.finditer(raw)):
+        version = int(m.group(1))
+    groups = [group for iface in interfaces for group in iface.vrrp_groups]
+    if version is None or not groups:
+        return ["vrrp version"]
+    for group in groups:
+        group.vrrp_version = version
+    return []
 
 
 def _on_vrrp_line(current: dict, line: str, unread: Unread) -> bool:

@@ -1238,6 +1238,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp_blocks.left_out, rest="disabled-vrrp"),
     )
+    intent.dropped_tier3_sections.extend(_vrrp_v3_held(raw, intent.interfaces))
 
     # VXLAN-EVPN overlay (promotion #16).  ``interface nve1`` was
     # intercepted by _parse_interfaces (no generic CanonicalInterface);
@@ -2367,12 +2368,41 @@ def _dispatch_vrrp_line(line: str, current: dict[str, Any]) -> bool:
     if m:
         gid = int(m.group("group"))
         af = m.group("af").lower()
-        _group(gid).setdefault("families", {}).setdefault(af, [])
+        group = _group(gid)
+        group.setdefault("families", {}).setdefault(af, [])
+        # The form of version 3 alone: "When VRRPv3 is in use, VRRPv2
+        # is unavailable" (Cisco, "VRRPv3 Protocol Support").
+        group["vrrp_version"] = 3
         current["vrrp_af"] = {
             "group": gid, "af": af, "indent": len(line) - len(line.lstrip()),
         }
         return True
     return False
+
+
+#: ``fhrp version vrrp v3``, in column 0: the device runs VRRP version 3,
+#: whose groups are written in the ``vrrp <id> address-family`` form,
+#: each held as version 3 (:func:`_vrrp_v3_held`).
+_FHRP_VRRP_V3_RE = re.compile(
+    r"^fhrp[^\S\n]+version[^\S\n]+vrrp[^\S\n]+v3[^\S\n]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _vrrp_v3_held(raw: str, interfaces: list[CanonicalInterface]) -> list[str]:
+    """The row for a ``fhrp version vrrp v3`` line that no group holds:
+    a config with no group of version 3 (none, or each with
+    ``vrrpv2``) has nothing to carry it to a target.  Up to 0.8.2 the
+    line was counted among the lines of no command the parser knows.
+    """
+    if _FHRP_VRRP_V3_RE.search(raw) is None:
+        return []
+    if any(
+        group.vrrp_version == 3
+        for iface in interfaces for group in iface.vrrp_groups
+    ):
+        return []
+    return ["fhrp version vrrp v3"]
 
 
 def _vrrp_group(current: dict[str, Any], gid: int) -> dict[str, Any]:
@@ -2425,7 +2455,8 @@ def _vrrp_af_body(line: str, current: dict[str, Any]) -> bool:
     reads ``timers advertise 1000`` back as "Advertisement interval
     is 1000 msec"; the tree holds whole seconds), ``track <object>
     [decrement <n>]`` as the classic form's, ``vrrpv2`` (which asks for
-    version 2 beside version 3; the tree holds no version), and
+    version 2 beside version 3: the tree holds one version, so such a
+    group is held with none, and a row says so), and
     ``shutdown``: a group
     shut in a family backs up none of that family's addresses, and is
     left out and said where it is shut in every family it has.  A
@@ -2511,6 +2542,8 @@ def _vrrp_af_body(line: str, current: dict[str, Any]) -> bool:
         group.get("shut", {}).pop(af, None)
         return True
     if head == "vrrpv2" and not rest:
+        group["vrrpv2"] = True
+        _say("vrrpv2")
         return True
     word = head if _A_KEYWORD_RE.fullmatch(head) else "a statement"
     _say("another", word)
@@ -2562,6 +2595,11 @@ _VRRP_BLOCK_WHY = {
     "differs": (
         "the ipv4 and ipv6 families of the group state it "
         "differently; the tree holds one group, with the first"
+    ),
+    "vrrpv2": (
+        "the group runs VRRP version 3 and answers routers of version 2 "
+        "beside it; the tree holds one version, and the group is "
+        "translated with none"
     ),
     "another": "not translated",
 }
@@ -2828,6 +2866,7 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
             authentication=g.get("authentication", ""),
             track_interfaces=list(g.get("track_interfaces", [])),
             description=g.get("description", ""),
+            vrrp_version=None if g.get("vrrpv2") else g.get("vrrp_version"),
         ))
     # HSRP groups after them, from the ``standby`` lines.
     if "hsrp" in raw:
@@ -3964,6 +4003,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     a_top_line,
     _RADIUS_SERVER_HEADER_RE.match,
     _RADIUS_HOST_LEGACY_RE.match,
+    _FHRP_VRRP_V3_RE.match,
 )
 
 #: The readers that read the first line of their kind and no other,

@@ -149,6 +149,12 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
     ),
     (
+        "The codec writes no VRRP version: a group whose source states "
+        "version 2 or 3 runs the target's own default, and a router of "
+        "version 2 and one of version 3 of one group do not peer.",
+        ("/interfaces/interface/vrrp-groups/group/vrrp-version",),
+    ),
+    (
         "AOS-S has no sub-interface (`/interfaces/interface/dot1q-vlan`): "
         "a port's own address is written on the port, and its "
         "sub-interfaces as VLANs of the switch, so that nothing is beside "

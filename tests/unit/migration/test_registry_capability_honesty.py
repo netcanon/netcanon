@@ -188,8 +188,10 @@ def _maximal_intent() -> CanonicalIntent:
             virtual_mac="00:00:5e:00:01:0a",
             authentication="md5:vrrpkey",
             description="uplink-redundancy",
-            # And an HSRP version, walked only where it is 2.
+            # And an HSRP version, walked only where it is 2, and a
+            # VRRP version, walked where one is stated.
             hsrp_version=2,
+            vrrp_version=2,
             track_interfaces=["Ethernet2"],
             track_decrements={"Ethernet2": 20})],
     )

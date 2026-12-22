@@ -506,17 +506,28 @@ has is not in the tree.  A preempt delay, an interval that is not
 whole seconds and any other line are said in a row, by keyword and
 never by value.  A block typed with `exit` in place of `exit-vrrp`
 is read the same, and a line that begins `!` in it is a comment.
-The tree holds no VRRP version: the `fhrp version vrrp v3` line is
-said in a row as a line not read, whether or not the output has one.
+A group of such a block holds version 3 (`vrrp_version`), unless the
+block has a `vrrpv2` line (the group answers routers of version 2 as
+well): that line is said in a row, and the group holds no version.
+The `fhrp version vrrp v3` line is said in a row as a line not read
+where no group of the config holds version 3.
 
 The renderer writes this form where a VRRP group has an IPv6 virtual
-address, and the classic form in every other output.  IOS-XE has IPv6
+address or a group's source states version 3, and the classic form in
+every other output.  IOS-XE has IPv6
 VRRP in version 3 alone, and the version is the device's
 ([Cisco: "VRRPv3 Protocol
 Support"](https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ntw-servs/b-network-services/m_fhrp-vrrpv3-xe.html)),
 so every VRRP group of such an output is a block under `fhrp version
-vrrp v3`; where the source is another platform a `! review:` line says
-that the other routers of each IPv4 group have to run version 3 too.
+vrrp v3`; where an IPv4 group's source states no version 3 and is
+another platform, a `! review:` line says that the other routers of
+each IPv4 group have to run version 3 too, and names each group whose
+source states version 2.  A group whose source states version 3 and a
+key is not written, under a `! review:` line that holds the job
+`partial`: version 3 carries no authentication (RFC 5798), so the key
+had no effect on the wire, and the classic form, which takes a key, is
+version 2.  The line says to write the group by hand without the key
+if that is meant.
 A group of both families is two blocks with the same statements.
 "VRRPv3 for IPv6 requires a primary virtual link-local IPv6 address to
 allow the group to operate", so the link-local address is the
@@ -579,10 +590,13 @@ interface Vlan100
 
 ### Known limitations
 
-- **The VRRP version of a config is not held.**  A config whose groups
-  are blocks of version 3 with IPv4 addresses alone is written in the
-  classic form, which is version 2 (above): the other routers of the
-  group have to run the same version.
+- **A group of the classic form holds no VRRP version.**  `vrrp <id>
+  ip` is version 2 on a device with no `fhrp version vrrp v3`, and the
+  parser does not hold that yet, so such a group is written onto
+  another platform in that platform's default version.  A group of a
+  VRRPv3 block holds version 3 (above).  ⚠️ Up to 0.8.2 no version was
+  held, and a config whose groups were blocks of version 3 with IPv4
+  addresses alone was written in the classic form, version 2.
 - **A tracking decrement reaches four targets.**  `vrrp N track 100
   decrement 20` is held as the decrement of the interface the object
   tracks (`track_decrements`), and written by the IOS-XE CLI, Junos

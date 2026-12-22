@@ -53,10 +53,12 @@ pytestmark = pytest.mark.unit
 #: only where it states a level and then a user (:func:`_a_v3_host`),
 #: and one sent in a VRF or to another port is not (:func:`_sent_elsewhere`).
 #: A ``clock timezone`` line is read, or said in a row of its own
-#: (``test_time_zones.py``).
+#: (``test_time_zones.py``), and so is a ``vrrp version`` line, onto
+#: each VRRP group of the config (``test_a_vrrp_version_is_held.py``).
 READ_BY_HAND = (
     "hostname ",
     "clock timezone ",
+    "vrrp version ",
     "ip vrf ",
     "ip route ",
     "ipv6 route ",

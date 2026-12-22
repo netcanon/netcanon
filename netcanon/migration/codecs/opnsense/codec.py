@@ -175,6 +175,11 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
     ),
     (
+        "A VRRP group is written as a CARP group, which has no VRRP "
+        "version: the version its source states is not written.",
+        ("/interfaces/interface/vrrp-groups/group/vrrp-version",),
+    ),
+    (
         "A CARP group is written with one virtual IP (`<subnet>`): its "
         "other virtual IPs are not written, and a review comment names "
         "them.",
