@@ -623,8 +623,9 @@ per_field_expectation:
 #     operational meaning, different schema label.  This is worth
 #     calling out in the schema README's `not_applicable` definition.
 #
-#   * The `cisco_iosxe` codec's `unsupported_rename_categories =
-#     frozenset({"snmpv3"})` declaration is currently the ONLY
+#   * The `cisco_iosxe` codec's `unsupported_rename_categories`
+#     declaration (`snmpv3`, `ntp`, `dns`, `syslog`, `radius`) is
+#     currently the ONLY
 #     codec-level surface that flags its Phase-0.5 wire-up gaps to
 #     operators.  A future hardening pass might extend that to flag
 #     `vlans`, `routing-instances`, `lags`, `local-users`, etc. in

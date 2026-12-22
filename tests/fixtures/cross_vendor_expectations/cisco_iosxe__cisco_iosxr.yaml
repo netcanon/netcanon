@@ -147,45 +147,45 @@ per_field_expectation:
 
   # -- Interfaces -- the surface that actually migrates ----------------------
   #
-  # Unusually for this mesh, the interface INVENTORY is intact: 10 records in,
-  # 10 records out, every name verbatim.  There is no structural interface
+  # Unusually for this mesh, the interface INVENTORY is intact: 11 records in,
+  # 11 records out, every name verbatim.  There is no structural interface
   # loss on this pair, so each sub-field below stands on its own measurement
   # rather than inheriting a record drop.
 
   "interfaces[].name":
     disposition: good
     note: >
-      All 10 interface names round-trip verbatim — no record is dropped and no
+      All 11 interface names round-trip verbatim — no record is dropped and no
       name is rewritten.  Both matrices declare `/interfaces/interface/name`
       supported.  One caveat that does not bite here: cisco_iosxr declares
       `/interfaces/interface/4th-port-segment` LOSSY because IOS-XR port names
       carry 4 segments (rack/slot/instance/port) against the 3 the
       cross-vendor PortIdentity models.  IOS-XE names are 3-segment, so the
       4th segment never exists to be lost on this pair; it would matter for an
-      XR-shaped source.
-      Do NOT read this `good` as "the render will load on an XR box".  The
-      names survive precisely because they are copied verbatim, which means
-      `Vlan10`, `Port-channel1` and `Tunnel100` reach the target unchanged and
-      are not IOS-XR spellings.  The fidelity harness scores PRESERVATION, not
-      target-syntax VALIDITY; those three interfaces need renaming by hand.
+      XR-shaped source. Do NOT read this `good` as "the render will load on an
+      XR box".  The names survive precisely because they are copied verbatim,
+      which means `Vlan10`, `Port-channel1` and `Tunnel100` reach the target
+      unchanged and are not IOS-XR spellings.  The fidelity harness scores
+      PRESERVATION, not target-syntax VALIDITY; those three interfaces need
+      renaming by hand.
     references: [iosxe-iosxr-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 10 records, including the deliberately empty
-      description on `GigabitEthernet0/0/4`.  Both matrices declare
-      `/interfaces/interface/config/description` supported, and here the
-      declaration and the measurement agree.
+      Preserved on all 11 records, including the two with no description
+      (`GigabitEthernet0/0/3.100` and `GigabitEthernet0/0/4`).  Both matrices
+      declare `/interfaces/interface/config/description` supported, and here
+      the declaration and the measurement agree.
     references: [iosxe-iosxr-surface]
 
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on all 10 records.  `GigabitEthernet0/0/2` is
+      Admin state preserved on all 11 records.  `GigabitEthernet0/0/2` is
       `enabled=False` in the source, renders as `shutdown`, and re-parses back
-      to `False` — the one negative case in the fixture, and it survives.
-      Both matrices declare `/interfaces/interface/config/enabled` supported.
+      to `False` — the one negative case in the fixture, and it survives. Both
+      matrices declare `/interfaces/interface/config/enabled` supported.
     references: [iosxe-iosxr-surface]
 
   "interfaces[].mtu":
@@ -212,33 +212,33 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      All 10 IPv4 addresses across 7 records survive with their prefix
-      lengths, multi-address ports included — `GigabitEthernet0/0/1` carries
-      three and `GigabitEthernet0/0/3` two, and every one round-trips.  Both
-      matrices declare `/interfaces/interface/ipv4/address/ip` and
-      `/prefix-length` supported.
+      All 10 IPv4 addresses across 8 records survive with their prefix lengths
+      — `GigabitEthernet0/0/1` carries three, and `GigabitEthernet0/0/3` keeps
+      its /30 beside the /24 of its sub-interface `GigabitEthernet0/0/3.100` —
+      and every one round-trips.  Both matrices declare
+      `/interfaces/interface/ipv4/address/ip` and `/prefix-length` supported.
     references: [iosxe-iosxr-surface]
 
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on 3 of the 10 interface records: `Port-channel1`
+      Drifts on 3 of the 11 interface records: `Port-channel1`
       (`ianaift:ieee8023adLag`), `Tunnel100` (`ianaift:tunnel`) and `Vlan10`
-      (`ianaift:l2vlan`) all become `ianaift:other`.  The other seven — five
-      GigabitEthernet ports and two loopbacks — keep their type.
-      The mechanism is declared, not accidental: cisco_iosxr lists
-      `/interfaces/interface/config/type` LOSSY precisely because its parser
-      re-infers the type from the interface-name prefix
-      (`codecs/cisco_iosxr/parse.py::_TYPE_HINTS` recognises `bundle-ether`,
-      `loopback`, `mgmteth`, `tunnel-ip`, `tunnel-te` and the ethernet family;
-      `_infer_type()` returns `ianaift:other` otherwise).  IOS-XE spells those
-      same three concepts `Port-channel`, `Tunnel` and `Vlan`, none of which
-      is an IOS-XR prefix.
-      Recorded `lossy` and not `unsupported` because the interface records
-      themselves survive intact — only the type discriminator degrades, and it
-      degrades to a valid-but-vague value rather than vanishing.
-      Note this is an independent measurement, NOT a shadow of a record drop:
-      the interface list does not shrink on this pair.
+      (`ianaift:l2vlan`) all become `ianaift:other`.  The other eight — five
+      GigabitEthernet ports, the sub-interface `GigabitEthernet0/0/3.100` and
+      two loopbacks — keep their type. The mechanism is declared, not
+      accidental: cisco_iosxr lists `/interfaces/interface/config/type` LOSSY
+      precisely because its parser re-infers the type from the interface-name
+      prefix (`codecs/cisco_iosxr/parse.py::_TYPE_HINTS` recognises
+      `bundle-ether`, `loopback`, `mgmteth`, `tunnel-ip`, `tunnel-te` and the
+      ethernet family; `_infer_type()` returns `ianaift:other` otherwise).
+      IOS-XE spells those same three concepts `Port-channel`, `Tunnel` and
+      `Vlan`, none of which is an IOS-XR prefix. Recorded `lossy` and not
+      `unsupported` because the interface records themselves survive intact —
+      only the type discriminator degrades, and it degrades to a
+      valid-but-vague value rather than vanishing. Note this is an independent
+      measurement, NOT a shadow of a record drop: the interface list does not
+      shrink on this pair.
     references: [iosxe-iosxr-surface]
 
   "interfaces[].lag_member_of":
@@ -247,7 +247,7 @@ per_field_expectation:
       Source-side gap: cisco_iosxe declares the whole-field `/lags`
       unsupported and its kitchen sink documents LAG membership as out of
       scope for the stub.  Verified rather than assumed — `lag_member_of` is
-      `None` on all 10 parsed records, including `Port-channel1` itself.
+      `None` on all 11 parsed records, including `Port-channel1` itself.
       cisco_iosxr declares `/lags/lag/members` SUPPORTED, so bundle membership
       re-authored on the XR side will hold.  (The dossier's standing `lags`
       trap — renderers keying off `CanonicalInterface.lag_member_of` rather

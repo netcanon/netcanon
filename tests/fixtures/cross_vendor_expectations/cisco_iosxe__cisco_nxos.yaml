@@ -127,22 +127,22 @@ per_field_expectation:
       wired.  Re-point the target's log destinations by hand meanwhile.
     references: [iosxe-nxos-surface]
 
-  # -- Interfaces.  Top-level key deliberately omitted: all 10 records
-  # survive the round trip and the ONLY sub-field that drifts is
+  # -- Interfaces.  Top-level key deliberately omitted: all 11 records
+  # survive the round trip and the ONLY sub-field that loses a value is
   # `interface_type`, so a top-level `lossy` would over-declare the loss on
   # every record in the cell. --
 
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on all 10 records.  What the cross-mesh audit scores is name
+      Preserved on all 11 records.  What the cross-mesh audit scores is name
       STABILITY, not target-syntax validity, and the operational consequence
       is worth stating plainly: the render emits `interface
-      GigabitEthernet0/0/0` and `interface Port-channel1`, neither of which
-      is Nexus grammar (a Nexus spells these `Ethernet1/1` and
-      `port-channel1`).  Engage the orchestrator's port-rename layer
-      (`run_plan_with_overrides` / the `_with_rename` path) before deploying
-      — a bare `run_plan` leaves the Cisco names in place by design.
+      GigabitEthernet0/0/0` and `interface Port-channel1`, neither of which is
+      Nexus grammar (a Nexus spells these `Ethernet1/1` and `port-channel1`).
+      Engage the orchestrator's port-rename layer (`run_plan_with_overrides` /
+      the `_with_rename` path) before deploying — a bare `run_plan` leaves the
+      Cisco names in place by design.
     references: [iosxe-nxos-surface]
 
   "interfaces[].description":
@@ -164,13 +164,14 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on every addressed record, including the multi-address cases
-      (three /24s on `GigabitEthernet0/0/1`, a /30 plus a /24 on
-      `GigabitEthernet0/0/3`). The source gives an interface several addresses
-      with no word on which is secondary: the first is taken for the primary
-      one, and the output marks the others `secondary`, without which a second
-      line takes the place of the first on a Nexus. The `Vlan10` SVI address
-      survives as well, written from its own interface stanza.
+      Preserved on every addressed record, including the multi-address case
+      (three /24s on `GigabitEthernet0/0/1`) and a port beside its
+      sub-interface (a /30 on `GigabitEthernet0/0/3`, a /24 on
+      `GigabitEthernet0/0/3.100`). The source gives an interface several
+      addresses with no word on which is secondary: the first is taken for the
+      primary one, and the output marks the others `secondary`, without which
+      a second line takes the place of the first on a Nexus. The `Vlan10` SVI
+      address survives as well, written from its own interface stanza.
     references: [iosxe-nxos-surface]
 
   "interfaces[].ipv6_addresses":
@@ -186,34 +187,35 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      The one interface sub-field that drifts — 6 of the 10 records, in two
-      different ways.  Five `GigabitEthernet0/0/N` records go
-      `ianaift:ethernetCsmacd` -> `ianaift:other`, because NX-OS infers the
-      IANA ifType from the interface NAME PREFIX and `GigabitEthernet` is
-      not a Nexus prefix, so the re-parse falls through to `other`.  The
-      `Vlan10` record goes `ianaift:l2vlan` -> `ianaift:l3ipvlan`, which is
-      a genuine semantic reclassification: an NX-OS `interface Vlan10` is
-      always a routed SVI, never an L2 VLAN interface.  `Loopback0`,
-      `Loopback1`, `Tunnel100` and `Port-channel1` keep their type.
-      Forwarding is unaffected, but any inventory / NMS / automation keyed
-      on ifType will mis-bin every Gigabit port after the migration, and the
-      SVI changes class.  Renaming the ports to Nexus grammar before the
-      render fixes the `other` half of this; the SVI half is inherent.
+      The one interface sub-field that loses a value (`tunnel_type` gains one)
+      — 7 of the 11 records, in two different ways.  Six GigabitEthernet
+      records, the five `GigabitEthernet0/0/N` ports and the sub-interface
+      `GigabitEthernet0/0/3.100`, go `ianaift:ethernetCsmacd` ->
+      `ianaift:other`, because NX-OS infers the IANA ifType from the interface
+      NAME PREFIX and `GigabitEthernet` is not a Nexus prefix, so the re-parse
+      falls through to `other`.  The `Vlan10` record goes `ianaift:l2vlan` ->
+      `ianaift:l3ipvlan`, which is a genuine semantic reclassification: an
+      NX-OS `interface Vlan10` is always a routed SVI, never an L2 VLAN
+      interface.  `Loopback0`, `Loopback1`, `Tunnel100` and `Port-channel1`
+      keep their type. Forwarding is unaffected, but any inventory / NMS /
+      automation keyed on ifType will mis-bin every Gigabit port after the
+      migration, and the SVI changes class.  Renaming the ports to Nexus
+      grammar before the render fixes the `other` half of this; the SVI half
+      is inherent.
     references: [iosxe-nxos-surface]
 
   "interfaces[].dhcp_client":
     disposition: good
     note: >
-      `false` on all 10 records (the corpus is statically addressed
+      `false` on all 11 records (the corpus is statically addressed
       throughout) and preserved.  Stated for completeness with the limit
-      named: the NX-OS render path writes `ip address dhcp` only on a
-      physical Ethernet port, mgmt0 or a VLAN interface, and this
-      comparison translates no port name, so an IOS-XE interface actually
-      running the DHCP client would come out with a review line in place
-      of the client — no
-      committed fixture on this pair exercises that case, so the measured
-      disposition is `good` and the caveat lives here rather than in a
-      declaration the corpus cannot support.
+      named: the NX-OS render path writes `ip address dhcp` only on a physical
+      Ethernet port, mgmt0 or a VLAN interface, and this comparison translates
+      no port name, so an IOS-XE interface actually running the DHCP client
+      would come out with a review line in place of the client — no committed
+      fixture on this pair exercises that case, so the measured disposition is
+      `good` and the caveat lives here rather than in a declaration the corpus
+      cannot support.
     references: [iosxe-nxos-surface]
 
   "interfaces[].mtu":
@@ -227,17 +229,20 @@ per_field_expectation:
   "interfaces[].tunnel_type":
     disposition: not_applicable
     note: >
-      Empty on every record — the source declares
+      Empty on every source record — the source declares
       `/interfaces/interface/tunnel-type` lossy on its own parse path and
       never populates it, so there is no encapsulation for the target to
       encode.  The operational consequence is visible in the render anyway:
-      `Tunnel100`, described in the source as a GRE overlay, emits as
-      `feature tunnel` + `interface Tunnel100` with an IP address but NO
-      `tunnel mode gre ip`, no tunnel source and no tunnel destination.
+      `Tunnel100`, described in the source as a GRE overlay, emits as `feature
+      tunnel` + `interface Tunnel100` with an IP address but NO `tunnel mode`
+      line, no tunnel source and no tunnel destination, under a comment line
+      saying the tunnel's kind is not in the tree and NX-OS takes a tunnel
+      with no mode line for GRE.  The NX-OS parser reads it back as `gre`: the
+      one drift the run shows on this key, a value the target gains.
       Re-declare the encapsulation and both endpoints on the target.  NX-OS
-      itself can carry this (its matrix declares tunnel-type lossy: `gre`
-      and `ipip` round-trip, `ipsec` / `vxlan` / `eoip` do not), so wiring
-      the source-side tunnel augment would move this row.
+      itself can carry this (its matrix declares tunnel-type lossy: `gre` and
+      `ipip` round-trip, `ipsec` / `vxlan` / `eoip` do not), so wiring the
+      source-side tunnel augment would move this row.
     references: [iosxe-nxos-surface]
 
   "interfaces[].switchport_mode":
@@ -294,10 +299,10 @@ per_field_expectation:
     note: >
       The OpenConfig parser does not walk the `openconfig-if-aggregate`
       augment, so no member port ever carries an `<aggregate-id>` and the
-      field is None on all 10 records.  This is the source half of the
-      `lags` loss below: with no membership on the canonical tree the NX-OS
-      render emits no `channel-group <N> mode <m>` line on any port.
-      Re-bind members on the target by hand.
+      field is None on all 11 records.  This is the source half of the `lags`
+      loss below: with no membership on the canonical tree the NX-OS render
+      emits no `channel-group <N> mode <m>` line on any port. Re-bind members
+      on the target by hand.
     references: [iosxe-nxos-surface]
 
   "interfaces[].vrf":

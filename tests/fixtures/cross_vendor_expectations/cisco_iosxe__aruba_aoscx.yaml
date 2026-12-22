@@ -18,10 +18,12 @@
 # The dominant loss on this pair is per-attribute, NOT structural — and that is
 # the opposite of the aruba_aoscx -> arista_eos pair, where the interface list
 # shrinks and drags every `interfaces[].*` sub-field down with it.  Here the
-# interface inventory is 10 -> 10 with zero records dropped, and exactly ONE
-# interface sub-field drifts (`interface_type`).  Name, description, admin
-# state, IPv4 and IPv6 addressing are each independently preserved on all ten
-# records, so each of them is recorded `good` on its own evidence.
+# interface inventory is 11 -> 11 with zero records dropped.  Name,
+# description, admin state and IPv6 addressing are each independently
+# preserved on all eleven records, and IPv4 on ten of them (the eleventh, a
+# port a sub-interface hangs off, is `interfaces[].ipv4_addresses`), so each
+# is recorded `good` on its own evidence.  `interface_type` drifts on every
+# record, and the MTU of the port-channel is cut to what AOS-CX takes.
 #
 # Dispositions are grounded in the two codecs' `CapabilityMatrix` declarations
 # and the committed `run_full_mesh.py` pass, resolved through the audit's own
@@ -172,23 +174,27 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on all 10 records of the one cell.  The AOS-CX render emits
-      the Cisco names verbatim — `GigabitEthernet0/0/0`, `Loopback0`,
-      `Port-channel1`, `Tunnel100`, `Vlan10` — because cisco_iosxe declares
-      `"ports"` in `unsupported_rename_categories`: its `classify_port_name`
-      is the inherited `CodecBase` no-op.  Running the port-rename mesh
-      changes nothing (measured: 10 warnings, 0 renames applied, 0 dropped).
-      `good` here means "the string round-trips", which is what the fidelity
-      harness scores.  It does not mean the names are AOS-CX-shaped — they are
-      not, and that has a downstream consequence recorded under
-      `interfaces[].interface_type`.
+      Preserved on all 11 records of the one cell.  The comparison translates
+      no port name, so the AOS-CX render emits the Cisco names verbatim --
+      `GigabitEthernet0/0/0`, `Loopback0`, `Port-channel1`, `Tunnel100`,
+      `Vlan10` -- and `good` here means "the string round-trips", which is
+      what the fidelity harness scores.  It does not mean the names are
+      AOS-CX-shaped -- they are not, and that has a downstream consequence
+      recorded under `interfaces[].interface_type`.  A plan endpoint does
+      translate them: the NETCONF codec reads a port name with the IOS-XE CLI
+      codec's classifier.  Measured on this cell, the translator renames 10 of
+      the 11 (`1/1/3`, `loopback 0`, `lag 1`, `vlan 10` ...), leaves
+      `Tunnel100` out with a warning that a tunnel needs porting by hand, and
+      warns that `GigabitEthernet0/0/0` and `GigabitEthernet0/0/1` both map to
+      `1/1/1`: a port map says which port each is.
     references: [iosxe-aoscx-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved verbatim on all 10 records, including the one interface whose
-      description is empty.  Both matrices declare
+      Preserved verbatim on all 11 records, including the two whose
+      description is empty (`GigabitEthernet0/0/3.100` and
+      `GigabitEthernet0/0/4`).  Both matrices declare
       `/interfaces/interface/config/description` supported, and here the
       declaration and the measurement agree.
     references: [iosxe-aoscx-surface]
@@ -196,9 +202,9 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Preserved on all 10 records.  Specifically exercised rather than
+      Preserved on all 11 records.  Specifically exercised rather than
       inferred: the one administratively-down port in the fixture renders as
-      `shutdown` and re-parses as `enabled == False`, while the other nine
+      `shutdown` and re-parses as `enabled == False`, while the other ten
       render `no shutdown` and re-parse `True`.  Admin state survives the
       migration.
     references: [iosxe-aoscx-surface]
@@ -220,17 +226,23 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on all 10 records, and this is the strongest positive result
-      on the pair.  Multi-address ports round-trip intact: the fixture's
-      three-address port and its two-address port both re-parse with every
-      address and prefix length matching, in order.  Both matrices declare
-      `/interfaces/interface/ipv4/address/ip` and `prefix-length` supported.
+      Preserved on 10 of the 11 records.  The three-address port
+      (`GigabitEthernet0/0/1`) re-parses with every address and prefix length
+      matching, in order, and the sub-interface `GigabitEthernet0/0/3.100`
+      keeps its /24.  The eleventh is `GigabitEthernet0/0/3` itself, which
+      that sub-interface hangs off: its own /30 is not written.  aruba_aoscx
+      declares `/interfaces/interface/address-beside-sub-interfaces`
+      unsupported, citing HPE's sub-interface guide (an L3 interface that has
+      sub-interfaces takes no IP address), and the stanza gives the address in
+      a comment line; the run counts the drift as that declaration's.  Both
+      matrices declare `/interfaces/interface/ipv4/address/ip` and
+      `prefix-length` supported.
     references: [iosxe-aoscx-surface]
 
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved on all 10 records.  Exercised on four interfaces in the one
+      Preserved on all 11 records.  Exercised on four interfaces in the one
       cell — a /64 on a routed port, two /128s on a loopback, a /126 on the
       port-channel and a /64 on the SVI — and every address and prefix length
       re-parses unchanged.  This is a measurement, not an inference from the
@@ -240,28 +252,30 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      The one real per-attribute loss on this pair.  Measured: all 10 source
-      records carry a specific IANA ident (`ianaift:ethernetCsmacd`,
-      `softwareLoopback`, `tunnel`, `l2vlan`, `ieee8023adLag`) and all 10
-      re-parse as `ianaift:other` — a total collapse of the type surface, with
-      the record itself fully intact.  Cause, verified against the codec
-      rather than guessed: aruba_aoscx declares
-      `/interfaces/interface/config/type` LOSSY because AOS-CX config carries
-      no IANA ifType at all; the codec infers it from the interface-name
-      SHAPE (`1/1/1` -> ethernetCsmacd, `vlan N` -> l3ipvlan, `lag N` ->
-      ieee8023adLag, `loopback N` -> softwareLoopback) and falls back to
-      `ianaift:other` when nothing matches.  Since the Cisco names pass
-      through verbatim (see `interfaces[].name`), nothing matches — for any
-      port, including the loopbacks and the port-channel that would classify
-      cleanly under AOS-CX naming.  Ten records is ONE cause counted ten
-      times, not ten independent observations.  Recorded `lossy` rather than
+      The widest per-attribute loss on this pair (an MTU and one address are
+      the others: `interfaces[].mtu`, `interfaces[].ipv4_addresses`).
+      Measured: all 11 source records carry a specific IANA ident
+      (`ianaift:ethernetCsmacd`, `softwareLoopback`, `tunnel`, `l2vlan`,
+      `ieee8023adLag`) and 10 of them re-parse as `ianaift:other`, `Vlan10` as
+      `ianaift:l3ipvlan` — a collapse of the type surface, with the record
+      itself fully intact.  Cause, verified against the codec rather than
+      guessed: aruba_aoscx declares `/interfaces/interface/config/type` LOSSY
+      because AOS-CX config carries no IANA ifType at all; the codec infers it
+      from the interface-name SHAPE (`1/1/1` -> ethernetCsmacd, `vlan N` ->
+      l3ipvlan, `lag N` -> ieee8023adLag, `loopback N` -> softwareLoopback)
+      and falls back to `ianaift:other` when nothing matches.  Since the Cisco
+      names pass through verbatim (see `interfaces[].name`), nothing matches
+      but `Vlan10`, which the AOS-CX classifier reads as a VLAN interface —
+      not even the loopbacks or the port-channel, which would classify cleanly
+      under AOS-CX naming.  Ten records is ONE cause counted ten times, not
+      ten independent observations.  Recorded `lossy` rather than
       `unsupported` because the interface record and all its forwarding state
-      survive; only the classification metadata degrades.  What to do: this
-      is not fixable by enabling port-name translation — cisco_iosxe declares
-      `"ports"` unsupported as a rename category, so the mesh is a no-op with
-      this source.  If downstream tooling keys off interface type, either
-      re-name the ports to AOS-CX shape with an explicit rename map, or use
-      cisco_iosxe_cli as the source codec.
+      survive; only the classification metadata degrades.  What to do: the
+      comparison translates no port name, and a plan endpoint does
+      (`interfaces[].name`).  Measured with the ports mapped to AOS-CX names,
+      the five ports, the two loopbacks and the LAG come back with their own
+      type; the sub-interface comes back `ianaift:other` and `Vlan10`
+      `ianaift:l3ipvlan`.
     references: [iosxe-aoscx-surface]
 
   "interfaces[].lag_member_of":

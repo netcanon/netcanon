@@ -1412,6 +1412,20 @@ timestamp if your timezone matters for an audit.
   reads the 2 VLAN interfaces of the output back as VLAN records, and
   one carries the description of its interface.
 
+- **And the interfaces of the IOS-XE NETCONF kitchen sink.**  Since a
+  sub-interface became an interface of its own, the kitchen sink parses
+  to 11 interface records, and `GigabitEthernet0/0/3` holds one address
+  where it held two.  The notes of that source onto AOS-CX, IOS XR,
+  NX-OS, OPNsense and VyOS counted 10, and said the port held both.
+  They count 11 now.  Onto AOS-CX the note on IPv4 said every address
+  came back: the address of the port the sub-interface hangs off is not
+  written, since AOS-CX takes none beside sub-interfaces, and the note
+  says so.  Two notes there said the codec translates no port name; it
+  has read port names with the IOS-XE CLI classifier since September,
+  and they say what a plan endpoint does with these.  Onto NX-OS the
+  note on tunnel types says what the output now writes for a tunnel of
+  no kind, and that NX-OS reads it back as GRE.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

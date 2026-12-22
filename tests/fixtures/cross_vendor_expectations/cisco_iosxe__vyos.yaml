@@ -22,10 +22,10 @@
 # and NO top-level VLAN database at all.
 #
 # The three real results on this pair:
-#   1. The interface INVENTORY is fully preserved — 10 records in, 10 out,
+#   1. The interface INVENTORY is fully preserved — 11 records in, 11 out,
 #      identical name sets — so every surviving interface sub-field is `good`
 #      on its own measurement and none is dragged down by a vanishing parent.
-#      The single interface loss is the IANA type hint, on all 10 records.
+#      The single interface loss is the IANA type hint, on all 11 records.
 #   2. The VLAN record vanishes.  It was a SYNTHESISED projection of the
 #      `Vlan10` SVI, and that SVI plus both of its addresses survive — so the
 #      loss is the VLAN declaration, not the L3.
@@ -154,7 +154,7 @@ per_field_expectation:
 
   # -- Interfaces -- inventory intact, exactly one attribute lost ------------
   #
-  # The measured record count is the headline: 10 interface records in, 10
+  # The measured record count is the headline: 11 interface records in, 11
   # after parse -> render -> re-parse, with IDENTICAL name sets.  Cisco-shaped
   # names (GigabitEthernet0/0/0), Loopback0/1, Tunnel100, Port-channel1 and
   # the Vlan10 SVI all survive the VyOS render verbatim.  Nothing below is a
@@ -164,25 +164,24 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on the single cell: 10 source interface records, 10 after
-      the round-trip, same names, verified as a set comparison rather than a
+      Preserved on the single cell: 11 source interface records, 11 after the
+      round-trip, same names, verified as a set comparison rather than a
       count.  Both matrices declare `/interfaces/interface/name` supported.
-      The VyOS render does not collapse, rename or drop the loopback,
-      tunnel, port-channel or SVI records.
+      The VyOS render does not collapse, rename or drop the loopback, tunnel,
+      port-channel or SVI records.
     references: [iosxe-vyos-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved: 9 of the 10 records carry a description and ZERO differ.
-      Both matrices declare `/interfaces/interface/config/description`
-      supported.
+      Preserved: 9 of the 11 records carry a description and ZERO differ. Both
+      matrices declare `/interfaces/interface/config/description` supported.
       Worth stating precisely, because there is a known VyOS-target hazard
       here.  The vyos render REWRITES free text — `_q()` in
-      `netcanon/migration/codecs/vyos/render.py` replaces an embedded `"`
-      with an apostrophe, because VyOS rejects embedded quotes in value
-      strings even when backslash-escaped (vyos.dev/T1246).  A description
-      can therefore return with altered PUNCTUATION while its TEXT survives.
+      `netcanon/migration/codecs/vyos/render.py` replaces an embedded `"` with
+      an apostrophe, because VyOS rejects embedded quotes in value strings
+      even when backslash-escaped (vyos.dev/T1246).  A description can
+      therefore return with altered PUNCTUATION while its TEXT survives.
       Measured on this cell: 0 of the 9 descriptions contain an embedded
       double-quote, so the rewrite does not fire and this `good` is a real
       clean round-trip rather than a rewrite that went unmeasured.  On a
@@ -193,7 +192,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 10 of 10 records — zero differing, including
+      Admin state preserved on 11 of 11 records — zero differing, including
       the single administratively-down port (`GigabitEthernet0/0/2`), which
       renders as `disable` inside its `ethernet` block and re-parses back to
       disabled.  Both matrices declare `/interfaces/interface/config/enabled`
@@ -211,10 +210,10 @@ per_field_expectation:
   "interfaces[].ipv6_addresses":
     disposition: good
     note: >
-      Preserved: IPv6 is populated on 4 of the 10 records and every address
+      Preserved: IPv6 is populated on 4 of the 11 records and every address
       plus prefix-length survives — zero differing, including the two
-      addresses on `Loopback1` (a `2001:db8::` global and an `fd00::` ULA)
-      and the SVI's `2001:db8:10::1/64`.  Both matrices declare
+      addresses on `Loopback1` (a `2001:db8::` global and an `fd00::` ULA) and
+      the SVI's `2001:db8:10::1/64`.  Both matrices declare
       `/interfaces/interface/ipv6/address/ip` and `.../prefix-length`
       supported.
     references: [iosxe-vyos-surface]
@@ -222,53 +221,50 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved: IPv4 is populated on 7 of the 10 records and every address
+      Preserved: IPv4 is populated on 8 of the 11 records and every address
       plus prefix-length survives — zero differing, including the three
       addresses stacked on `GigabitEthernet0/0/1`.  Both matrices declare
       `/interfaces/interface/ipv4/address/ip` and `.../prefix-length`
       supported.  This is the field the migration most depends on and it is
-      clean.
-      Note in passing that the SVI addressing the vanished VLAN record also
-      carried lives HERE, on `Vlan10`, and survives — see `vlans[].id`.
+      clean. Note in passing that the SVI addressing the vanished VLAN record
+      also carried lives HERE, on `Vlan10`, and survives — see `vlans[].id`.
     references: [iosxe-vyos-surface]
 
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      The single interface loss on this pair, and it is uniform: ALL 10
-      records lose the IANA type hint to the empty string.  Source census —
-      5 `ianaift:ethernetCsmacd`, 2 `ianaift:softwareLoopback`, 1
+      The single interface loss on this pair, and it is uniform: ALL 11
+      records lose the IANA type hint to the empty string.  Source census — 6
+      `ianaift:ethernetCsmacd`, 2 `ianaift:softwareLoopback`, 1
       `ianaift:tunnel`, 1 `ianaift:l2vlan`, 1 `ianaift:ieee8023adLag` — every
-      one of them returns empty.
-      The mechanism is visible in the render: every interface is emitted
-      under the `ethernet` netdev class regardless of what it was
-      (`ethernet Loopback0`, `ethernet Tunnel100`, `ethernet Vlan10`,
-      `ethernet Port-channel1`).  The vyos matrix declares
+      one of them returns empty. The mechanism is visible in the render: every
+      interface is emitted under the `ethernet` netdev class regardless of
+      what it was (`ethernet Loopback0`, `ethernet Tunnel100`, `ethernet
+      Vlan10`, `ethernet Port-channel1`).  The vyos matrix declares
       `/interfaces/interface/config/type` LOSSY and states the cause — VyOS
       carries no IANA ifType, so the codec re-derives it from the
       interface-NAME shape (`ethN` -> ethernetCsmacd, `lo`/`dumN` ->
       softwareLoopback, `bondN` -> ieee8023adLag).  A Cisco-shaped name
       matches none of those, so the inference returns empty for every record.
       This is the difference from the cisco_iosxr__arista_eos pair, where
-      loopbacks kept their type: here nothing is recoverable from the name,
-      so the drop is total rather than type-selective.
-      Recorded `lossy` and not `unsupported`: the interface record, its
-      addressing and its admin state are unaffected.  This is a lost hint,
-      not lost forwarding state.
+      loopbacks kept their type: here nothing is recoverable from the name, so
+      the drop is total rather than type-selective. Recorded `lossy` and not
+      `unsupported`: the interface record, its addressing and its admin state
+      are unaffected.  This is a lost hint, not lost forwarding state.
     references: [iosxe-vyos-surface]
 
   "interfaces[].lag_member_of":
     disposition: not_applicable
     note: >
-      Source-side gap, measured rather than assumed: the OpenConfig stub
-      walks only name / description / enabled / type / ipv4 / ipv6, so the
-      membership pointer is never populated — 0 of 10 records carry a value,
-      and `Port-channel1` arrives as an ordinary interface record with its
-      own addressing rather than as a bundle head.
-      vyos declares `/interfaces/interface/lag-member-of` SUPPORTED, so
-      re-binding members to a bond on the target will stick.  See `lags` for
-      the same gap seen from the LAG record's end — ONE mechanism, not two
-      findings; neither is cited as evidence for the other.
+      Source-side gap, measured rather than assumed: the OpenConfig stub walks
+      only name / description / enabled / type / ipv4 / ipv6, so the
+      membership pointer is never populated — 0 of 11 records carry a value,
+      and `Port-channel1` arrives as an ordinary interface record with its own
+      addressing rather than as a bundle head. vyos declares
+      `/interfaces/interface/lag-member-of` SUPPORTED, so re-binding members
+      to a bond on the target will stick.  See `lags` for the same gap seen
+      from the LAG record's end — ONE mechanism, not two findings; neither is
+      cited as evidence for the other.
     references: [iosxe-vyos-surface]
 
   "interfaces[].vrrp_groups":
@@ -278,9 +274,9 @@ per_field_expectation:
       but the vyos matrix declares `/interfaces/interface/vrrp-groups/group`
       and all seven of its sub-paths unsupported: VyOS VRRP / VRRPv3 is not
       modelled by the codec and the group is dropped on migration.  Measured:
-      0 of 10 records populate it.  Re-authoring first-hop redundancy on the
-      VyOS side will NOT stick through this codec: recover FHRP from the source
-      config by hand and configure it outside the migration.
+      0 of 11 records populate it.  Re-authoring first-hop redundancy on the
+      VyOS side will NOT stick through this codec: recover FHRP from the
+      source config by hand and configure it outside the migration.
     references: [iosxe-vyos-surface]
 
   # -- VLANs -- a synthesised projection, not a VLAN database ----------------

@@ -261,17 +261,16 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
-      cisco_iosxe parser walks `<subinterface><ipv4><addresses>`;
-      OPNsense target render emits `<ipaddr>` + `<subnet>` (CIDR
-      prefix length).  Multiple IPv4 addresses per Cisco interface
-      degrade to the primary only on the canonical model (one
-      address per interface) — `opnsense/render.py` only emits
-      `iface.ipv4_addresses[0]`, declared as a one-IP-per-zone
-      modelling limit in the codec docstring.  In the kitchen_sink
-      fixture, GigabitEthernet0/0/1 (3 addrs) and 0/0/3 (2 addrs)
-      both collapse to the primary.  Bridging into OPNsense
-      `<virtualip>` blocks for secondaries is a feature ask, not a
-      bug fix.
+      cisco_iosxe parser walks `<subinterface><ipv4><addresses>`; OPNsense
+      target render emits `<ipaddr>` + `<subnet>` (CIDR prefix length).
+      Multiple IPv4 addresses per Cisco interface degrade to the primary only
+      on the canonical model (one address per interface) —
+      `opnsense/render.py` only emits `iface.ipv4_addresses[0]`, declared as a
+      one-IP-per-zone modelling limit in the codec docstring.  In the
+      kitchen_sink fixture GigabitEthernet0/0/1 (3 addrs) collapses to the
+      primary; GigabitEthernet0/0/3 holds one, and its sub-interface
+      GigabitEthernet0/0/3.100 keeps its own.  Bridging into OPNsense
+      `<virtualip>` blocks for secondaries is a feature ask, not a bug fix.
     references: [oc-if-ip, opnsense-interfaces]
 
   "interfaces[].ipv6_addresses":
