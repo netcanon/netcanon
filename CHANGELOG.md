@@ -1804,6 +1804,16 @@ timestamp if your timezone matters for an audit.
   VLAN or membership is written, and with port names translated no VLAN
   interface either.
 
+- **And the notes from FortiOS onto OS10 say what the check measures.**
+  Eight reasons said that the anchor renders and the value does not
+  survive the round trip, seven of them nothing more.  Measured on the
+  code now: OS10 types an interface by its name, so only a name given an
+  OS10 form keeps its type; a LAG comes back only where its aggregate is
+  given a port-channel name; no account is written, each left out under
+  a comment line, whether it has a FortiOS password hash or a remote
+  server checks its login; the SNMPv3 users, whose keys FortiOS
+  encrypts, are left out the same way; and no input has a VRRP group.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

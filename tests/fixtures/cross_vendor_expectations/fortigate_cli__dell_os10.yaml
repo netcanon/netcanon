@@ -143,13 +143,19 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 4
-      cells: drifted on 4, preserved on 0, both sides empty on 0.
+      The OS10 parser types an interface by its name (`ethernet`, `mgmt`,
+      `port-channel`, `loopback`, `vlan`), so on this path, where the 86
+      interfaces on 4 inputs keep their FortiOS names, 83 read back as `other`
+      and 2 with a type.  With port names translated, a port or a management
+      port given an OS10 name, and an aggregate given a port-channel name,
+      reads back with its type; a name the translator gives no OS10 form (a
+      tunnel, a loopback under a FortiOS name, `ssl.root`) is listed, and the
+      job is `partial`.  A job's validation result lists the type as lossy.
+      On 1 cell an aggregate whose name holds a space is written as `interface
+      <name>`, which the OS10 parser does not read, and the check counts the
+      missing interface against `interfaces[].description` (STRUCTURAL_ONLY).
+      Measured over 4 cells: drifted on 4, preserved on 0, both sides empty on
+      0.
     references: [fortigate-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -178,9 +184,15 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 3, preserved on 0, both
-      sides empty on 1.
+      OS10 writes a member's `channel-group` line only for a LAG whose name it
+      reads as a port-channel, and on this path a FortiOS aggregate keeps its
+      own name, so none of the 12 memberships, on 3 inputs, is written.  With
+      port names translated the 4 memberships of the 1 input whose aggregates
+      are given port-channel names come back; on the other 2 the name of the
+      LAG is listed and the job is `partial` (see `lags`).  On 1 cell the
+      check counts the change against `interfaces[].description`
+      (STRUCTURAL_ONLY; see `interfaces[].interface_type`).  Measured over 4
+      cells: drifted on 3, preserved on 0, both sides empty on 1.
     references: [fortigate-os10-surface]
 
   interfaces[].mtu:
@@ -209,41 +221,54 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 1, preserved on 0, both
-      sides empty on 3.
+      None of the 4 inputs has a VRRP group.  On 1 cell the check counts the
+      missing interface against `interfaces[].description` (STRUCTURAL_ONLY;
+      see `interfaces[].interface_type`).  Measured over 4 cells: drifted on
+      1, preserved on 0, both sides empty on 3.
     references: [fortigate-os10-surface]
 
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 4, preserved on 0, both
-      sides empty on 0. Sample drift: all 2 lags dropped.
+      The OS10 parser reads a LAG from a `port-channel<N>` interface and its
+      members' `channel-group` lines, and on this path a FortiOS aggregate
+      keeps its own name, so none of the 7 LAGs, on 4 inputs, comes back (see
+      `interfaces[].lag_member_of`).  With port names translated the 2
+      aggregates of 1 input are given port-channel names and come back with
+      their mode and members; of the other 5, 3 are given a port's name that
+      another source port is given too, and 2 are not translated, each listed,
+      and the job is `partial`.  Measured over 4 cells: drifted on 4,
+      preserved on 0, both sides empty on 0.
     references: [fortigate-os10-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 4, preserved on 0, both
-      sides empty on 0.
+      None of the 8 accounts, on 4 inputs, is written, on either path, and
+      each is left out under a comment line: 6 have a FortiOS password hash,
+      which OS10 cannot re-use, and 2 have their login checked by a remote
+      (RADIUS) server, where OS10 would be given a local account.  A job's
+      validation result lists the role as lossy, and an account's trusted
+      hosts and remote login as unsupported.  Measured over 4 cells: drifted
+      on 4, preserved on 0, both sides empty on 0.
     references: [fortigate-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 4, preserved on 0, both
-      sides empty on 0.
+      No account is written (see `local_users`): the 6 FortiOS password hashes
+      are left out with their accounts, and the 2 accounts whose login a
+      remote server checks have none.  Measured over 4 cells: drifted on 4,
+      preserved on 0, both sides empty on 0.
     references: [fortigate-os10-surface]
 
   local_users[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 4, preserved on 0, both
-      sides empty on 0.
+      No account is written (see `local_users`), and the check counts the
+      dropped list against `local_users[].hashed_password` (STRUCTURAL_ONLY).
+      Measured over 4 cells: drifted on 4, preserved on 0, both sides empty on
+      0.
     references: [fortigate-os10-surface]
 
   local_users[].role:
@@ -346,9 +371,11 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 4 cells: drifted on 1, preserved on 0, both
-      sides empty on 3.
+      The 2 SNMPv3 users, on 1 input, are left out, each under a comment line:
+      FortiOS keeps their keys encrypted (`ENC`) by the source device, and
+      OS10 cannot re-use them.  A job's validation result lists their
+      protocols and passphrases as lossy.  Measured over 4 cells: drifted on
+      1, preserved on 0, both sides empty on 3.
     references: [fortigate-os10-surface]
 
   static_routes:
