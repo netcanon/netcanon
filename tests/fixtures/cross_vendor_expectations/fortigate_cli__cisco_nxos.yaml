@@ -121,25 +121,29 @@ per_field_expectation:
       destinations on the target by hand.
     references: [fg-nxos-surface]
 
-  # -- Interfaces.  Top-level key omitted deliberately: no interface record is
-  # ever dropped (source and target counts match on all 4 cells -- 21/21,
-  # 19/19, 34/34, 12/12) and the loss is confined to the four sub-fields
-  # below. --
+  # -- Interfaces.  Top-level key omitted deliberately: one interface record
+  # is dropped, on one cell (34 -> 33, the name with a space), and that is
+  # claimed once, under `interfaces[].name`; the counts match on the other
+  # three cells (21/21, 19/19, 12/12), and every other loss is in the
+  # sub-fields below. --
 
   "interfaces[].name":
     disposition: lossy
     reason: >
-      Drifts on 1 cell, and it is a truncation rather than a rename:
+      Drifts on 1 cell, and the record is dropped rather than renamed:
       `user_contrib_fg100e` carries an aggregate interface literally named
-      `lacp trunk`, NX-OS emits `interface lacp trunk`, and the re-parse reads
-      the first token only -- `lacp`.  FortiOS permits spaces in interface
-      names and NX-OS does not, so ANY FortiGate interface name containing
-      whitespace loses everything after the first space, and every reference
-      keyed on the full name (its LAG entry included) stops resolving.
-      Rename such interfaces on the FortiGate, or via the orchestrator's
-      port-rename layer, before migrating.  Space-free names are carried
-      verbatim -- native translation (`port1` -> `Ethernet1/1`) is the rename
-      layer's job and this path does not engage it.
+      `lacp trunk`, NX-OS emits `interface lacp trunk`, and the NX-OS parser
+      reads a header as one word or as a type and its number -- `trunk` is no
+      number -- so this header names no interface: the stanza is kept as a
+      section row it does not translate, and the cell comes back one record
+      short (34 -> 33).  FortiOS permits spaces in interface names and NX-OS
+      does not, so a FortiGate interface name containing whitespace does not
+      come back under that name -- this one comes back as no interface at all
+      -- and every reference keyed on the full name (its LAG entry included)
+      stops resolving. Rename such interfaces on the FortiGate, or via the
+      orchestrator's port-rename layer, before migrating.  Space-free names
+      are carried verbatim -- native translation (`port1` -> `Ethernet1/1`) is
+      the rename layer's job and this path does not engage it.
     references: [fg-nxos-surface]
 
   "interfaces[].description":
@@ -171,12 +175,14 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifts on all 4 cells and, unlike the switch-to-switch pairs where this
-      is confined to one management port, it hits EVERY record: 21, 19, 33 and
-      11 interfaces respectively all come back `ianaift:other`.  NX-OS infers
-      the IANA ifType from the interface NAME prefix (`Ethernet`, `loopback`,
-      `Vlan`, `port-channel`, `nve`, `mgmt`) and no FortiGate name -- `port1`,
-      `wan1`, `dmz`, `LO_BGP`, `cluster-vlan`, `agg1` -- matches any of them.
-      Source types lost this way include `ianaift:ethernetCsmacd`,
+      is confined to one management port, it hits every record but two: 21,
+      19, 32 and 11 interfaces respectively come back `ianaift:other`.  NX-OS
+      infers the IANA ifType from the interface NAME prefix (`Ethernet`,
+      `loopback`, `Vlan`, `port-channel`, `nve`, `mgmt`).  Two FortiGate names
+      begin with one and keep their type -- `loopback0` of the kitchen-sink
+      configuration and one port of `user_contrib_fg100e` -- and no other --
+      `port1`, `wan1`, `dmz`, `LO_BGP`, `cluster-vlan`, `agg1` -- matches any
+      of them. Source types lost this way include `ianaift:ethernetCsmacd`,
       `ianaift:ieee8023adLag` and `ianaift:l3ipvlan`.  The interface, its
       addressing, description and admin state all survive, so this is cosmetic
       on the device -- but any tooling that branches on `interface_type` (LAG
@@ -344,8 +350,8 @@ per_field_expectation:
       changes silently.
     references: [fg-nxos-surface]
 
-  # -- VLANs.  Top-level key omitted: the record round-trips on every
-  # populated cell (2/2, 5/5, 3/3) with no sub-field drift anywhere. --
+  # -- VLANs.  Top-level key omitted: no cell holds a VLAN record on either
+  # side (see `vlans[].id`). --
 
   "vlans[].id":
     disposition: good
@@ -364,7 +370,10 @@ per_field_expectation:
 
   "vlans[].name":
     disposition: good
-    note: "The VLAN name round-trips as NX-OS `vlan <id> / name <name>`."
+    note: >
+      Empty on both sides of all 4 cells (see `vlans[].id`).  By the codecs'
+      mapping the VLAN name is written as NX-OS `vlan <id> / name <name>`
+      and read back from it.
     references: [fg-nxos-surface]
 
   "vlans[].description":

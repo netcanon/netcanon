@@ -1484,6 +1484,18 @@ timestamp if your timezone matters for an audit.
   went to none.  The notes of that source onto AOS-CX, IOS XR, IOS-XE,
   NX-OS, RouterOS and VyOS say so now.
 
+- **And the FortiOS notes onto NX-OS and VyOS.**  An aggregate whose
+  FortiOS name has a space in it is no longer read back from the NX-OS
+  output as its first word: the NX-OS parser reads an interface header
+  as one word or as a type and its number, so the header names no
+  interface, its stanza is a section row, and that cell comes back with
+  33 records, not 34.  The notes had a truncated name and the counts
+  matching on every cell.  The type note said every record comes back as
+  `other`: a loopback and a port whose names begin with an NX-OS prefix
+  keep their type, so that cell has 32, not 33.  No FortiOS input holds
+  a VLAN record, and the NX-OS and VyOS comments still counted ten; they
+  say so now.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

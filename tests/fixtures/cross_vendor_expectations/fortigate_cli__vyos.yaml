@@ -20,10 +20,12 @@
 # all 4 cells — so every `interfaces[].*` loss below is a genuine
 # per-attribute loss standing on its own measurement, and the interface
 # sub-fields that survive are `good` rather than dragged down by a vanishing
-# parent. The VLAN half is the opposite: all 10 VLAN records vanish
-# together, so that ONE disappearance is claimed exactly once, under
-# `vlans[].id`, and the five sibling `vlans[].*` keys are `good` so a single
-# structural loss is not counted six times.
+# parent. The VLAN half holds no record on either side: every VLAN
+# interface of the committed configurations rides on a port or an
+# aggregate, which the FortiGate parser reads as a sub-interface of it, so
+# what VyOS does with a VLAN record is claimed once, under `vlans[].id`,
+# from the declarations, and the five sibling `vlans[].*` keys are `good`
+# so a single structural loss is not counted six times.
 #
 # The real losses on this pair are the LAG surface, the VLAN database,
 # DHCP pools, RADIUS, the IANA
@@ -291,21 +293,20 @@ per_field_expectation:
       on this pair, re-authoring it on the target will not stick either.
     references: [fgt-vyos-surface]
 
-  # -- VLANs -- a real VLAN database, and it does not cross ------------------
+  # -- VLANs -- no VLAN record on either side --------------------------------
   #
-  # 3 of 4 cells populate `vlans`, 10 records in total.  Every one carries
-  # an id and a name (`VL_100`, `user-vlan`, `cluster-vlan`, `iot-vlan`,
-  # `agg1.100`, `VL_200` …); description, addressing and port membership are
-  # empty on all 10.  All 10 vanish.  That is ONE structural loss with ONE
-  # cause, so it is claimed exactly once — here, on `vlans[].id` — and the
-  # five sibling keys below are `good`.  Recording a loss on each of them
-  # would count one disappearance six times and could never be evidenced
-  # independently.
+  # No cell populates `vlans`: every VLAN interface of the committed
+  # configurations rides on a port or an aggregate, which the FortiGate
+  # parser reads as a sub-interface of its parent, its tag on the interface,
+  # with no VLAN record.  What VyOS does with a VLAN record that does arrive
+  # is one loss with one cause, so it is claimed exactly once — here, on
+  # `vlans[].id`, from the declarations — and the five sibling keys below
+  # are `good`.  Recording a loss on each of them would count one
+  # disappearance six times and could never be evidenced independently.
   #
-  # Worth being precise about what DOES survive: the FortiGate VLAN
-  # child-interface `VL_100` comes back as an interface record called
-  # `VL_100` with its prefix intact.  The INTERFACE survives; the VLAN
-  # DATABASE RECORD does not.
+  # Worth being precise about what DOES survive: each VLAN interface comes
+  # back as an interface record under its own name (`VL_200` as `VL_200`,
+  # `agg1.100` as `agg1.100`); its tag does not (see `vlans[].id`).
 
   "vlans[].id":
     disposition: unsupported
