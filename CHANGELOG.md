@@ -1237,6 +1237,26 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Each IPv4 active gateway of an AOS-CX interface is read onto its own
+  address.**  AOS-CX states an interface's IPv4 active gateway as
+  `active-gateway ip <vip>`, one line a gateway.  The parser kept one
+  gateway an interface, the last line's, and put it on the interface's
+  first address whatever its network: with a gateway for a secondary
+  address, the primary was read with another subnet's gateway and the
+  secondary with none, onto every target, and a gateway no address of
+  the interface holds was lost with nothing said.  Each gateway now goes
+  on the first address whose network holds it; a second gateway of one
+  address, one no address holds, and a word that is not an IPv4 address
+  are each left out, and an `interface active-gateway ip:` row says so.
+  So an anycast gateway on a secondary address from EOS or NX-OS now
+  comes back from an AOS-CX output as it went.  On the committed inputs
+  every such interface has one address and one gateway in its network,
+  and their trees are as they were.  Guarded by
+  `test_an_ipv4_active_gateway_per_address.py`, which places each
+  gateway of the text by a walk of its own over the addresses, over
+  every committed input and each form typed by hand, and is handed the
+  parse as it was.
+
 - **A layer-2 routing instance written as a VRF is said.**  An EVPN
   MAC-VRF (EOS `router bgp` / `vlan`, Junos `instance-type mac-vrf`) or
   a Junos virtual switch is a routing instance that is not a routing

@@ -311,8 +311,9 @@ class ArubaAOSCXCodec(CodecBase):
             "/snmp/trap-host/community",
             "/snmp/trap-host/trap-only-community",
             # ── Phase 3: active-gateway anycast (VSX/EVPN distributed
-            # gateway) — `active-gateway ip <vip>` mirrors into
-            # virtual_gateway_address + `active-gateway ip mac <mac>`. ──
+            # gateway) — `active-gateway ip <vip>` goes on the address
+            # whose network holds it, one an address
+            # (``parse._gateways_of_v4``), + `active-gateway ip mac <mac>`. ──
             "/interfaces/interface/ipv4/address/virtual-gateway-address",
             # The same on a VLAN record's address: the interface written
             # for it (synthesize_svis_from_vlan_l3) holds the record whole.

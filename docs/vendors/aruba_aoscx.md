@@ -214,8 +214,14 @@ interface vlan 100
 
 Canonical mapping:
 
-- `active-gateway ip <vip>` mirrors into
-  `CanonicalIPv4Address.virtual_gateway_address`.
+- `active-gateway ip <vip>` goes on the first IPv4 address of the
+  interface whose network holds it
+  (`CanonicalIPv4Address.virtual_gateway_address`), one gateway an
+  address, and is written after that address.  A second gateway of
+  one address, a gateway no address holds, or a word that is not an
+  IPv4 address is an `interface active-gateway ip:` row.  ⚠️ Up to
+  0.8.2 the last such line went on the interface's first address,
+  whatever its network.
 - `active-gateway ipv6 <vip>` goes on the first global IPv6 address
   of the interface whose network holds it
   (`CanonicalIPv6Address.virtual_gateway_address`), and is written

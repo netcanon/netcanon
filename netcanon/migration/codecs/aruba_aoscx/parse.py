@@ -372,8 +372,8 @@ _SNMP_HOST_RE = re.compile(
 # style — the VIP is distinct from the SVI's own `ip address`, unlike
 # NX-OS DAG where they coincide).  Maps onto the shared anycast canonical
 # surface: `active-gateway ip <vip>` -> virtual_gateway_address on the
-# SVI's primary address; the first `active-gateway ip mac <mac>` ->
-# CanonicalIntent.anycast_gateway_mac.
+# address of the SVI whose network holds it (_gateways_of_v4); the first
+# `active-gateway ip mac <mac>` -> CanonicalIntent.anycast_gateway_mac.
 _ACTIVE_GW_MAC_RE = re.compile(
     r"^\s+active-gateway\s+ip\s+mac\s+(\S+)\s*$", re.IGNORECASE,
 )
@@ -472,6 +472,11 @@ _NOT_READ: dict[str, str] = {
     "vrrp": (
         "the VRRP groups of {count} interface(s) ({names}) that are not a "
         "`vrrp <id> address-family ipv4|ipv6` block are not translated"
+    ),
+    "active-gateway ip": (
+        "an IPv4 active gateway of {count} interface(s) ({names}) that no "
+        "address of the interface holds, or that a second gateway shares an "
+        "address with, is not translated"
     ),
     "active-gateway ipv6": (
         "the IPv6 active gateway of {count} interface(s) ({names}) is not translated"
@@ -1536,10 +1541,10 @@ def _new_iface_scratch(name: str) -> dict:
         "lag_member_of": None,
         # The 802.1Q tag of a sub-interface (``encapsulation dot1q``).
         "dot1q_vlan": None,
-        # Active-gateway anycast: the per-SVI `active-gateway ip <vip>`
-        # mirrors into virtual_gateway_address in
-        # _build_canonical_interface.
-        "active_gw_ip": None,
+        # Active-gateway anycast: every per-SVI `active-gateway ip
+        # <vip>`, in order, each put on the address that holds it in
+        # _build_canonical_interface (_gateways_of_v4).
+        "active_gw_ips": [],
         # ``active-gateway ipv6 <vip>``: on the first global IPv6
         # address that holds it (_build_canonical_interface).
         "active_gw_ip6": None,
@@ -2080,7 +2085,7 @@ def _on_a_gateway_line(
         return True
     agi = _ACTIVE_GW_IP_RE.match(line)
     if agi:
-        current["active_gw_ip"] = agi.group(1)
+        current["active_gw_ips"].append(agi.group(1))
         return True
     if _ACTIVE_GW_V6_RE.match(line):
         _on_an_ipv6_gateway(current, line, switch_mac, noted)
@@ -2093,9 +2098,10 @@ def _building(
     vrrp: _VrrpRead,
 ) -> Callable[[dict], CanonicalInterface]:
     """The build step of :func:`_parse_interfaces`: the interface of
-    a stanza's scratch, its trunk kept by *trunks*, its IPv6 active
-    gateway noted in *noted* where no address of it holds the gateway
-    (:func:`_gateway_of_v6`), a tunnel noted there
+    a stanza's scratch, its trunk kept by *trunks*, an IPv4 active
+    gateway that no address of it takes (:func:`_gateways_of_v4`) and
+    its IPv6 active gateway where no address of it holds the gateway
+    (:func:`_gateway_of_v6`) noted in *noted*, a tunnel noted there
     (:func:`_is_a_tunnel`), and its VRRP groups made by *vrrp*."""
 
     def build(scratch: dict) -> CanonicalInterface:
@@ -2103,6 +2109,9 @@ def _building(
         iface.vrrp_groups = vrrp.groups(scratch)
         if _is_a_tunnel(scratch["name"]):
             noted.setdefault("tunnel", {})[scratch["name"]] = None
+        placed = sum(1 for a in iface.ipv4_addresses if a.virtual_gateway_address)
+        if len(scratch.get("active_gw_ips", ())) > placed:
+            noted.setdefault("active-gateway ip", {})[scratch["name"]] = None
         if scratch.get("active_gw_ip6") and not any(
             a.virtual_gateway_address for a in iface.ipv6_addresses
         ):
@@ -2168,6 +2177,49 @@ def _gateway_of_v6(raw: dict) -> int | None:
     return None
 
 
+def _gateways_of_v4(raw: dict) -> dict[int, str]:
+    """Where each ``active-gateway ip <vip>`` of the interface *raw*
+    goes: the index of the first IPv4 address whose network holds it,
+    mapped to the gateway.  The tree holds one gateway an address, so a
+    second gateway of an address, one no address holds, and a word that
+    is not an IPv4 address are left out -- each is then not translated,
+    and a row says so (:func:`_building`).
+
+    Up to 0.8.2 the last such line went on the interface's first
+    address whatever it was: with a gateway for a secondary address,
+    the primary was read with that gateway and the secondary with none.
+
+    An address is found by its network at each prefix length the
+    interface has, not by a walk of its addresses for every gateway.
+    """
+    first_at: dict[ipaddress.IPv4Network, int] = {}
+    lengths: set[int] = set()
+    for idx, a in enumerate(raw.get("ipv4", [])):
+        try:
+            network = ipaddress.IPv4Interface(f"{a['ip']}/{a['prefix_length']}").network
+        except ValueError:
+            continue
+        first_at.setdefault(network, idx)
+        lengths.add(network.prefixlen)
+    placed: dict[int, str] = {}
+    for vip in raw.get("active_gw_ips", ()):
+        try:
+            gateway = ipaddress.IPv4Address(vip)
+        except ValueError:
+            continue
+        held = [
+            first_at[net]
+            for net in (
+                ipaddress.IPv4Network((gateway, length), strict=False)
+                for length in lengths
+            )
+            if net in first_at
+        ]
+        if held and min(held) not in placed:
+            placed[min(held)] = str(gateway)
+    return placed
+
+
 def _build_canonical_interface(raw: dict) -> CanonicalInterface:
     """Convert the parse-time scratch dict into a CanonicalInterface.
 
@@ -2177,6 +2229,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
     read (:class:`.._helpers.TrunksByName`).
     """
     v6_gateway_at = _gateway_of_v6(raw)
+    v4_gateways = _gateways_of_v4(raw)
     return CanonicalInterface(
         name=raw["name"],
         description=raw.get("description", ""),
@@ -2195,11 +2248,9 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
                 ip=a["ip"],
                 prefix_length=a["prefix_length"],
                 is_secondary=a.get("is_secondary", False),
-                # Active-gateway anycast: the `active-gateway ip <vip>`
-                # attaches to the SVI's PRIMARY (first) address.
-                virtual_gateway_address=(
-                    (raw.get("active_gw_ip") or "") if idx == 0 else ""
-                ),
+                # Active-gateway anycast: an `active-gateway ip <vip>`
+                # goes on the first address whose network holds it.
+                virtual_gateway_address=v4_gateways.get(idx, ""),
             )
             for idx, a in enumerate(raw.get("ipv4", []))
         ],

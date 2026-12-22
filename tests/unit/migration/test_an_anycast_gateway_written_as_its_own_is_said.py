@@ -65,12 +65,6 @@ WRITES_IT_AS_ITS_OWN = frozenset({
 #: the output writes a form for it or says it in words of its own, with
 #: which.
 WRITTEN_OR_SAID_OTHERWISE = {
-    "aruba_aoscx": (
-        "writes `active-gateway ip` beside each address; its parser puts "
-        "the last such line of an interface on the interface's first "
-        "address, so with two the first is read back with the second's "
-        "gateway and the second with none -- still open"
-    ),
     "cisco_iosxe_cli": (
         "writes `mac-address`, and a review line of its own where the "
         "source states no MAC or the interface's VLAN no VNI; its parser "

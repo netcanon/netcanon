@@ -191,23 +191,22 @@ per_field_expectation:
     references: [arista-aoscx-surface]
 
   "interfaces[].ipv4_addresses":
-    disposition: lossy
-    reason: >
-      Drifts on 2 cells, 3 records, in two populations.  The first (1 record)
-      is an SVI with two `ip address virtual` lines, the second of them
-      `secondary`.  Each is the interface's own address and its anycast
-      gateway in one, and the AOS-CX render writes both: `ip address <X>/<n>`
-      and `active-gateway ip <X>`, twice.  The AOS-CX parser keeps one IPv4
-      active gateway an interface, the last, on its first address, so both
-      entries read back with another `virtual_gateway_address` than they had.
-      Neither address is lost, and an SVI with one gateway reads back whole.
-      The second (2 records, one cell) is a routed port that has
-      sub-interfaces: HPE gives such
-      an interface no address of its own, so the AOS-CX render writes the
-      address in a `! review:` line of its stanza instead, and the job is
-      `partial` (`/interfaces/interface/address-beside-sub-interfaces`,
-      declared unsupported).
-      Put the address on a sub-interface or another port.
+    disposition: good
+    note: >
+      Each address comes back with its prefix length and its anycast gateway
+      on every record but two, on one cell.  Those two are routed ports that
+      have sub-interfaces: HPE gives such an interface no address of its
+      own, so the AOS-CX render writes the address in a `! review:` line of
+      its stanza instead, and the job is `partial`.  aruba_aoscx declares
+      `/interfaces/interface/address-beside-sub-interfaces` unsupported, and
+      the run counts the drift as that declaration's.  Put the address on a
+      sub-interface or another port.  An SVI with two `ip address virtual`
+      lines, the second of them `secondary`, reads back whole: each is the
+      interface's own address and its anycast gateway in one, the AOS-CX
+      render writes `ip address <X>/<n>` and `active-gateway ip <X>` for
+      each, and the AOS-CX parser puts each gateway on the address whose
+      network holds it.  Up to 0.8.2 it put the last gateway on the first
+      address, that SVI drifted, and this field was declared lossy.
     references: [arista-aoscx-surface]
 
   "interfaces[].interface_type":
