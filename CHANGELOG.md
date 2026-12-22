@@ -1662,6 +1662,19 @@ timestamp if your timezone matters for an audit.
   with a comment line.  Each VRF comes back with its name alone, and a
   MAC-VRF is written as a VRF.
 
+- **And the AOS-S notes onto OS10 say what the check measures.**  Eleven
+  reasons said only that the value does not survive the round trip.
+  Measured on the code now: no description, address or interface record
+  is lost, and no input states an MTU or a VRRP group; an SVI comes back
+  under OS10's lower-case name, and a named VLAN gains an SVI.  On the
+  path the check runs, which does not translate port names, an AOS-S
+  trunk keeps its name, from which OS10 reads no port-channel number:
+  none of 3 LAGs and none of 6 memberships comes back; with port names
+  translated all of them do.  Of 7 accounts, 6 are left out with a
+  comment line, 3 for no secret and 3 for a SHA-1 one.  Both SNMPv3
+  users come back, written into a group the output does not declare,
+  which a comment line says.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

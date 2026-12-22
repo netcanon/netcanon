@@ -133,9 +133,15 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 4, preserved on 3, both sides
-      empty on 0.
+      The anchor renders, and no description is lost on this corpus: each of
+      the 47 the inputs state comes back on its own interface, an SVI's under
+      OS10's spelling of its name (see `interfaces[].name`). Measured over 7
+      cells: drifted on 4, preserved on 3, both sides empty on 0. On those 4
+      cells the `interfaces` list gains records, 6 in all, which the check
+      counts against this field: OS10's one label for a VLAN is its SVI's
+      description (see `vlans[].description`), so a named VLAN with no SVI of
+      its own is given one, with the VLAN's name as its `description` (6 of
+      6).
     references: [aoss-os10-surface]
 
   interfaces[].enabled:
@@ -192,73 +198,119 @@ per_field_expectation:
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 4, preserved on 0, both
-      sides empty on 3.
+      The anchor renders, and no address is lost on this corpus: one input
+      states IPv6 addresses, the kitchen sink, and all 3 come back on their
+      own interface. Measured over 7 cells: drifted on 4, preserved on 0, both
+      sides empty on 3. The drift on those 4 cells is the `interfaces` list
+      gaining records (see `interfaces[].description`), which the check counts
+      against this field too.
     references: [aoss-os10-surface]
 
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 5, preserved on 0, both
-      sides empty on 2.
+      The anchor renders, and on this path no membership comes back. Measured
+      over 7 cells: drifted on 5, preserved on 0, both sides empty on 2. Two
+      inputs have LAG members, 6 ports in all, and each is written with no
+      `channel-group` line: see `lags`. On 4 cells the `interfaces` list also
+      gains records (see `interfaces[].description`), which the check counts
+      against this field too; 3 of those have no LAG. With port names
+      translated, as every API endpoint does (an absent port map is read as an
+      empty one), each of the 6 is a member of its port-channel on the target.
     references: [aoss-os10-surface]
 
   interfaces[].mtu:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 4, preserved on 0, both
-      sides empty on 3.
+      The anchor renders, and no MTU is lost on this corpus: no interface of
+      the 7 inputs states one. Measured over 7 cells: drifted on 4, preserved
+      on 0, both sides empty on 3. The drift on those 4 cells is the
+      `interfaces` list gaining records (see `interfaces[].description`),
+      which the check counts against this field too.
     references: [aoss-os10-surface]
 
   interfaces[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both sides
-      empty on 0.
+      The anchor renders, and on this path each SVI comes back under OS10's
+      spelling of its name. Measured over 7 cells: drifted on 7, preserved on
+      0, both sides empty on 0. No record is lost. Every input has SVIs, 26 in
+      all, which the AOS-S parser names `Vlan<N>` and the OS10 parser
+      `vlan<N>`, since this check renders without port-name translation; every
+      port comes back under its AOS-S name (see
+      `interfaces[].interface_type`). On 4 cells the list also gains records,
+      6 in all (see `interfaces[].description`). With port names translated,
+      as every API endpoint does (an absent port map is read as an empty one),
+      each of the 315 comes back under the name it is written with; on two
+      inputs 5 of those names are each given to two source ports (on the
+      5-member stack, `1/1` and `1/A1` both to `ethernet1/1/1`), and the job
+      is `partial` and lists them.
     references: [aoss-os10-surface]
 
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 4, preserved on 0, both
-      sides empty on 3.
+      The anchor renders, and no VRRP group is lost on this corpus: none of
+      the 7 inputs has a `vrrp` line. Measured over 7 cells: drifted on 4,
+      preserved on 0, both sides empty on 3. The drift on those 4 cells is the
+      `interfaces` list gaining records (see `interfaces[].description`),
+      which the check counts against this field too.
     references: [aoss-os10-surface]
 
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 2, preserved on 0, both
-      sides empty on 5. Sample drift: all 1 lags dropped.
+      The anchor renders, and on this path no LAG comes back as one. Measured
+      over 7 cells: drifted on 2, preserved on 0, both sides empty on 5.
+      Sample drift: all 1 lags dropped. Two inputs have LAGs, 3 in all. This
+      check renders without port-name translation, so a trunk keeps its AOS-S
+      name (`trk1`), from which OS10 reads no port-channel number: its member
+      ports are written with no `channel-group` line, and where the input has
+      an interface stanza for the trunk (the kitchen sink) it is written
+      `interface trk1`, which the OS10 parser reads as an interface and not as
+      a port-channel. With port names translated, as every API endpoint does
+      (an absent port map is read as an empty one), each member is written
+      `channel-group <N>`, and all 3 LAGs come back with every member, 6 of 6
+      (measured 2026-12-22). On the 5-member stack, which has no interface
+      stanza for its trunk, the output has no `interface port-channel1` stanza
+      either, and the LAG comes back from its members' `channel-group` lines
+      alone; whether OS10 takes such a line for a port-channel the config does
+      not create is not established.
     references: [aoss-os10-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 5, preserved on 0, both
-      sides empty on 2.
+      The anchor renders, and on this path an account is written only where
+      OS10 can be given its secret. Measured over 7 cells: drifted on 5,
+      preserved on 0, both sides empty on 2. Of the 7 accounts on those 5
+      cells, 6 are not written, each with a comment line and a warning that
+      say why: 3 are `password manager` or `password operator` accounts for
+      which no secret is read from the input, which written without one could
+      log in with none, and 3 are `manager` accounts whose secret is a SHA-1
+      digest, which OS10 cannot re-use. The kitchen sink's plaintext
+      `operator` account is written and comes back, with `role netoperator`
+      (see `local_users[].role`).
     references: [aoss-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 5, preserved on 0, both
-      sides empty on 2.
+      The anchor renders, and the one secret OS10 can be given comes back.
+      Measured over 7 cells: drifted on 5, preserved on 0, both sides empty on
+      2. The 6 accounts that are not written take their secrets with them (see
+      `local_users`). The one that is, the kitchen sink's plaintext `operator`
+      secret, comes back as the line states it, without the tree's
+      `plaintext:` mark, which the OS10 parser does not add.
     references: [aoss-os10-surface]
 
   local_users[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 5, preserved on 0, both
-      sides empty on 2.
+      The anchor renders, and an account that is written comes back under its
+      own name. Measured over 7 cells: drifted on 5, preserved on 0, both
+      sides empty on 2. The drift is the 6 accounts that are not written (see
+      `local_users`); the one that is comes back under its own name.
     references: [aoss-os10-surface]
 
   local_users[].role:
@@ -355,9 +407,16 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 1, preserved on 0, both
-      sides empty on 6.
+      The anchor renders, and both users of the one input that has any come
+      back; what differs is two values. Measured over 7 cells: drifted on 1,
+      preserved on 0, both sides empty on 6. The AOS-S parser reads `priv aes`
+      as `aes128`, which the OS10 renderer writes `aes` and the OS10 parser
+      reads back as `aes`. And each user is written into its group,
+      `managerpriv`, which the output does not declare, since the input states
+      no grant of that group the tree can carry: the OS10 parser reads a user
+      whose group the config does not declare as one that meets no entry
+      (`group_access: none`), and the output says so in a comment line, and
+      the job in a warning.
     references: [aoss-os10-surface]
 
   static_routes:
