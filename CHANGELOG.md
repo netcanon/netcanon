@@ -1771,6 +1771,16 @@ timestamp if your timezone matters for an audit.
   it; a route's description and an SNMPv3 user with SHA-256 are not
   written; and a VLAN's description comes back as its name.
 
+- **And the notes from OS10 onto FortiOS say what the check measures.**
+  Ten reasons said that the anchor renders and the value does not
+  survive the round trip, eight of them nothing more, and one said a VRF
+  is written, which none is.  Measured on the code now: every
+  description comes back, some cut to the 25 characters of an alias; LAG
+  memberships, IPv6 addresses and VRRP groups come back whole; no VRF is
+  written; every VLAN is written as an interface, and one placed on a
+  port-channel comes back as a sub-interface of it; and a VLAN's name
+  comes back as its description.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

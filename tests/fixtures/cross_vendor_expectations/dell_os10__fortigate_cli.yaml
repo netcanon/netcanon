@@ -117,10 +117,14 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. FortiOS limits alias to 25 characters; longer descriptions
-      from other vendors will be truncated. Measured over 10 cells:
-      drifted on 10, preserved on 0, both sides empty on 0.
+      Every description comes back (237): 190 whole and 47 cut to 25
+      characters, since FortiOS limits an interface's alias to 25.  The codec
+      declares the description lossy, and a job's validation result lists it.
+      The interface list, which this key owns as the first key of the list,
+      grows on every input (248 to 294): FortiOS holds a VLAN as an interface,
+      so one is made for each of the 45 VLANs that have none, and an aggregate
+      for the 1 LAG that has no interface record of its own.  Measured over 10
+      cells: drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-fortigate-surface]
 
   interfaces[].enabled:
@@ -162,17 +166,19 @@ per_field_expectation:
   interfaces[].ipv6_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      Both IPv6 addresses, on 1 input, come back.  The drift is the size of
+      the interface list, which the check counts against
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-fortigate-surface]
 
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      All 19 memberships, on 8 inputs, come back on their ports.  The drift is
+      the size of the interface list, which the check counts against
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 10 cells:
+      drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-fortigate-surface]
 
   interfaces[].mtu:
@@ -202,9 +208,10 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      All 18 VRRP groups, on 3 inputs, come back with every field as it was.
+      The drift is the size of the interface list, which the check counts
+      against `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 10
+      cells: drifted on 10, preserved on 0, both sides empty on 0.
     references: [os10-fortigate-surface]
 
   lags:
@@ -303,26 +310,31 @@ per_field_expectation:
   routing_instances:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7. Sample drift: all 2 routing_instances dropped.
+      No VRF is written: FortiOS names a VRF by a number, which a VRF's name
+      does not give, and the output puts nothing in a VRF.  None of the 4 VRFs
+      on 3 inputs is in the output, the 8 interfaces the source places in one
+      come back in none, and the 4 routes of a VRF are left out under a `#
+      review:` line.  A job's validation result lists the VRFs, an interface's
+      VRF and a route's VRF as unsupported.  Measured over 10 cells: drifted
+      on 3, preserved on 0, both sides empty on 7.
     references: [os10-fortigate-surface]
 
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. The OS10 `ip vrf <name>` stanza carries no description
-      line; the VRF renders, its description does not. Measured over 10
-      cells: drifted on 3, preserved on 0, both sides empty on 7.
+      No VRF is written (see `routing_instances`), and none of the 4 has a
+      description.  This is the first key of the instance list, so the check
+      counts the dropped list here.  Measured over 10 cells: drifted on 3,
+      preserved on 0, both sides empty on 7.
     references: [os10-fortigate-surface]
 
   routing_instances[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 3, preserved on 0, both
-      sides empty on 7.
+      No VRF is written (see `routing_instances`), and the check counts the
+      dropped list against `routing_instances[].description`
+      (STRUCTURAL_ONLY).  Measured over 10 cells: drifted on 3, preserved on
+      0, both sides empty on 7.
     references: [os10-fortigate-surface]
 
   snmp.communities:
@@ -372,8 +384,13 @@ per_field_expectation:
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 1, preserved on 0, both
+      Of 2 SNMPv3 users, on 1 input, 1 comes back.  The user with a passphrase
+      (SHA, AES) is written in no group, under a comment line: its group
+      grants it no access, and FortiOS lets the user read as any user does.
+      Read back, its privacy protocol reads as AES-128.  The user with a
+      localised key (MD5, DES) is left out under a comment line: such a key is
+      derived from the source device's engine ID and cannot be used on another
+      device.  Measured over 10 cells: drifted on 1, preserved on 0, both
       sides empty on 9.
     references: [os10-fortigate-surface]
 
@@ -440,17 +457,34 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 8, preserved on 0, both
-      sides empty on 2.
+      No address is lost.  OS10 holds a VLAN's address on its interface, and
+      its parser also reads the address onto the VLAN's record; FortiOS holds
+      it on the interface only.  So the 20 VLANs, on 2 inputs, that come back
+      with an address on the source's record hold none on theirs, and each of
+      their interfaces keeps its address.  The drift is the size of the VLAN
+      list (127 to 72), which the check counts against `vlans[].description`
+      (STRUCTURAL_ONLY).  Every VLAN is written as an interface, and the 55
+      whose interface is placed on a port-channel, on 8 inputs, come back as a
+      tagged sub-interface of it, with their tag and any address and no VLAN
+      record, as the FortiOS parser reads a VLAN interface on an aggregate.  A
+      VLAN's ports are not written, since FortiOS has no VLAN of switch ports,
+      and a job's validation result lists them as unsupported.  Measured over
+      10 cells: drifted on 8, preserved on 0, both sides empty on 2.
     references: [os10-fortigate-surface]
 
   vlans[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 10 cells: drifted on 10, preserved on 0, both
-      sides empty on 0.
+      Every VLAN that comes back (72 of 127) is named `vlan<N>`: the FortiOS
+      parser names a VLAN by its interface, and its one label, the interface's
+      alias, is the VLAN's description.  The source's name, the description of
+      its interface on OS10, comes back as that description on the 68 named
+      VLANs that come back: 50 whole and 18 cut to 25 characters.  A job's
+      validation result lists the name as lossy.  On the 8 cells where the
+      VLAN list shrinks, the check counts the change against
+      `vlans[].description` (STRUCTURAL_ONLY; see `vlans[].ipv4_addresses`).
+      Measured over 10 cells: drifted on 10, preserved on 0, both sides empty
+      on 0.
     references: [os10-fortigate-surface]
 
   vlans[].tagged_ports:
