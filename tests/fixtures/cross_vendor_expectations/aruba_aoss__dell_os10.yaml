@@ -219,13 +219,14 @@ per_field_expectation:
     references: [aoss-os10-surface]
 
   interfaces[].mtu:
-    disposition: lossy
-    reason: >
-      The anchor renders, and no MTU is lost on this corpus: no interface of
-      the 7 inputs states one. Measured over 7 cells: drifted on 4, preserved
-      on 0, both sides empty on 3. The drift on those 4 cells is the
-      `interfaces` list gaining records (see `interfaces[].description`),
-      which the check counts against this field too.
+    disposition: not_applicable
+    note: >
+      AOS-S sets the frame size of a VLAN (``jumbo``) or of the whole
+      switch, not of a port, so ``CanonicalInterface.mtu`` is empty on an
+      AOS-S parse and no OS10 ``mtu`` line has a value to carry: graded
+      as the other targets of AOS-S that grade this field.  The drift the
+      check measures on this field on some inputs is the ``interfaces``
+      list gaining records (see ``interfaces[].description``), not an MTU.
     references: [aoss-os10-surface]
 
   interfaces[].name:

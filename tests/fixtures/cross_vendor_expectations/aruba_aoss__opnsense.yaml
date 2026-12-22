@@ -281,12 +281,13 @@ per_field_expectation:
     references: [aruba-interfaces, opnsense-interfaces]
 
   interfaces[].mtu:
-    disposition: lossy
-    reason: >
-      Aruba codec does not currently parse ``mtu N`` directives
-      (capability matrix gap; field always empty on Aruba parse).
-      OPNsense target supports ``<mtu>`` on render but has nothing
-      to write.
+    disposition: not_applicable
+    note: >
+      AOS-S sets the frame size of a VLAN (``jumbo``) or of the whole
+      switch, not of a port, so ``CanonicalInterface.mtu`` is empty on an
+      AOS-S parse and the OPNsense ``<mtu>`` element has no value to
+      carry.  The drift the check measures on this field on some inputs is
+      the ``interfaces`` list gaining records, not an MTU.
     references: [opnsense-interfaces]
 
   interfaces[].ipv4_addresses:

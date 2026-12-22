@@ -169,13 +169,15 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: not_applicable
     note: >
-      Source-side gap.  The aruba_aoss matrix declares no
-      `/interfaces/interface/config/mtu` path at all — neither supported,
-      lossy nor unsupported — and no committed cell populates the field, so
-      nothing reaches the target.  aruba_aoscx declares it SUPPORTED and its
-      renderer emits `mtu <n>`, so a jumbo-frame setting re-authored on the
-      target will stick.  Worth doing by hand on any uplink that carried a
-      non-default MTU on the AOS-S box.
+      Source-side.
+      AOS-S sets the frame size of a VLAN (``jumbo``) or of the whole
+      switch, not of a port, so ``CanonicalInterface.mtu`` is empty on an
+      AOS-S parse and no cell populates the field; the
+      aruba_aoss matrix declares `/interfaces/interface/config/mtu`
+      unsupported as a target for the same reason.  aruba_aoscx declares it
+      SUPPORTED and its renderer emits `mtu <n>`, so a jumbo-frame setting
+      re-authored on the target will stick.  Worth doing by hand on any
+      uplink that carried a non-default MTU on the AOS-S box.
     references: [aoss-aoscx-surface]
 
   "interfaces[].ipv4_addresses":

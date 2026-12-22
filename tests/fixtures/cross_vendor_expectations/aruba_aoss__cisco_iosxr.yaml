@@ -159,10 +159,14 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: not_applicable
     note: >
-      Source-side gap: aruba_aoss declares no `/interfaces/interface/config/
-      mtu` path at all and no committed AOS-S cell populates an interface
-      MTU, so nothing reaches the target.  cisco_iosxr declares it SUPPORTED
-      — re-author MTU on any uplink or transit link on the XR side.
+      Source-side.
+      AOS-S sets the frame size of a VLAN (``jumbo``) or of the whole
+      switch, not of a port, so ``CanonicalInterface.mtu`` is empty on an
+      AOS-S parse and no committed AOS-S cell populates an
+      interface MTU, so nothing reaches the target; the aruba_aoss matrix
+      declares `/interfaces/interface/config/mtu` unsupported as a target
+      for the same reason.  cisco_iosxr declares it SUPPORTED -- re-author
+      MTU on any uplink or transit link on the XR side.
     references: [aoss-iosxr-surface]
 
   "interfaces[].ipv6_addresses":

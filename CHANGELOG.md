@@ -1996,6 +1996,22 @@ timestamp if your timezone matters for an audit.
   until its pin is lowered.  The IOS XR and Junos notes that the bullet
   above mends would each have failed it.
 
+- **And a field the source never fills does not apply, on six more
+  keys.**  AOS-S sets the frame size of a VLAN or of the whole switch,
+  not of a port, so its parser fills no interface MTU: the notes onto
+  OS10 and OPNsense called that field lossy, and the one onto VyOS
+  called it good, which rested on nothing measured.  The OPNsense
+  parser fills no port list and no address on a VLAN: onto AOS-S both
+  were lossy, and onto FortiGate the address was, under a note that
+  said FortiOS writes no address on a VLAN interface, which it does.
+  All six now say the field does not apply, as the other pairs that
+  grade them already did.  The MTU notes onto AOS-CX and IOS XR no
+  longer say that AOS-S declares nothing for the field (it declares it
+  unsupported); the VLAN name and description notes from OPNsense onto
+  AOS-S say what a VLAN record the parser makes comes back as; and the
+  note onto FortiGate says that a VLAN which states no name is given
+  `vlan<id>`.  No compared field of any cell moved.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

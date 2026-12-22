@@ -200,15 +200,14 @@ per_field_expectation:
     references: [aoss-vyos-surface]
 
   "interfaces[].mtu":
-    disposition: good
+    disposition: not_applicable
     note: >
-      Zero drift on 315 of 315 records — but the honest reading is that this
-      field is untested here, not proven.  NO source record on any of the 7
-      cells carries an MTU, so both sides are empty everywhere and the
-      measurement is trivially clean.  The disposition therefore rests on
-      declarations: vyos declares `/interfaces/interface/config/mtu` supported
-      and its renderer emits an `mtu <n>` leaf; aruba_aoss declares no path
-      for it either way.  Stated that way rather than implied.
+      AOS-S sets the frame size of a VLAN (``jumbo``) or of the whole
+      switch, not of a port, so ``CanonicalInterface.mtu`` is empty on an
+      AOS-S parse: no input of this pair carries an MTU, and a ``good``
+      here would rest on nothing measured.  vyos declares
+      `/interfaces/interface/config/mtu` supported and its renderer emits
+      an `mtu <n>` leaf, so a frame size re-authored on the target holds.
     references: [aoss-vyos-surface]
 
   "interfaces[].ipv6_addresses":

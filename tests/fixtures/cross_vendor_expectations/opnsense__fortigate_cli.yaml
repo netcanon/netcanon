@@ -424,7 +424,9 @@ per_field_expectation:
       has no name of its own), which FortiOS writes as the VLAN interface's
       name.  A VLAN the parser makes (a device on a bridge) is written and
       read back under the same name (checked on a small configuration, not
-      measured).  The operator's label (`USER VLAN`) is the VLAN's
+      measured).  A `<vlan>` with no device states no name, and FortiOS,
+      which needs one, writes `vlan<id>`: nothing is lost, and a name is
+      supplied.  The operator's label (`USER VLAN`) is the VLAN's
       description: see `vlans[].description`.
     references: [opn-vlans, fgt-vlans]
 
@@ -460,15 +462,13 @@ per_field_expectation:
     references: [opn-vlans, fgt-vlans]
 
   vlans[].ipv4_addresses:
-    disposition: lossy
-    reason: >
-      OPNsense doesn't have a first-class SVI concept; the closest
-      equivalent is a zone interface (``<opt2>``) referencing the
-      VLAN's ``<vlanif>`` device name with the IP on the zone.
-      The opnsense codec does not currently project the zone-side
-      IP back onto a ``CanonicalVlan.ipv4_addresses`` record;
-      cross-pair render emits the FortiGate VLAN-child interface
-      without an SVI L3 line pending wire-up.
+    disposition: not_applicable
+    note: >
+      The OPNsense parser sets no address on any VLAN record: a zone
+      interface (``<opt2>``) references the VLAN's ``<vlanif>`` device, and
+      the address stays on the zone's interface record, named after the
+      device.  The FortiGate render writes it as ``set ip`` on the VLAN
+      interface, and it is graded under ``interfaces[].ipv4_addresses``.
     references: [opn-vlans, fgt-vlans]
 
   static_routes:

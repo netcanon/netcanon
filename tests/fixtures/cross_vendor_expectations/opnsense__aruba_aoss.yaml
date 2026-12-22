@@ -383,27 +383,37 @@ per_field_expectation:
   vlans[].name:
     disposition: lossy
     reason: >
-      An OPNsense `<vlan>` is parsed as a sub-interface, not a VLAN record,
-      and the VLAN the output writes for it carries no `name` line: neither
-      the `<descr>` of the `<vlan>` nor the zone's (the sub-interface's
-      description) reaches it.  Re-author the VLAN names on the target.
+      An OPNsense `<vlan>` on a port is parsed as a sub-interface, not a
+      VLAN record, and the VLAN the output writes for it carries no `name`
+      line: neither the `<descr>` of the `<vlan>` nor the zone's (the
+      sub-interface's description) reaches it.  Where the parser does make
+      a VLAN record (a `<vlan>` with no device, or one whose device rides a
+      bridge), its name is the device's (`vlan0.10`) or empty, and AOS-S,
+      which has one label for a VLAN, writes the `<descr>` there instead:
+      the name comes back as the description's value (checked on a small
+      configuration, not measured).  Re-author the VLAN names on the target.
     references: [opnsense-vlans, aruba-vlans]
 
   vlans[].description:
     disposition: lossy
     reason: >
-      No VLAN record holds one on the source side (an OPNsense `<vlan>` is a
-      sub-interface), and an AOS-S VLAN has one label, its `name`, and no
-      description; AOS-S declares `/vlans/vlan/description` lossy.
+      On the committed inputs no VLAN record holds one on the source side
+      (an OPNsense `<vlan>` on a port is a sub-interface).  Where the parser
+      makes a VLAN record, its `<descr>` is the description, and an AOS-S
+      VLAN has one label, its `name`, and no description: the label is
+      written as the name and the description reads back empty (checked on
+      a small configuration, not measured).  AOS-S declares
+      `/vlans/vlan/description` lossy.
     references: [opnsense-vlans]
 
   vlans[].tagged_ports:
-    disposition: lossy
-    reason: >
-      OPNsense populates no per-VLAN port list: the tag is the
-      sub-interface's, on its parent.  The output writes that tag where
-      AOS-S has it, as the parent in the VLAN's `tagged` list, so a VLAN
-      the source did not have comes back with a tagged port.
+    disposition: not_applicable
+    note: >
+      The OPNsense parser sets no per-VLAN port list on any VLAN record:
+      the tag is the sub-interface's, on its parent.  The output writes that
+      tag where AOS-S has it, as the parent in the VLAN's `tagged` list, so
+      a VLAN the source did not have comes back with a tagged port; that
+      VLAN is counted under `vlans` and `vlans[].id`.
     references: [switchport-absent, opnsense-vlans]
 
   vlans[].untagged_ports:
@@ -413,17 +423,14 @@ per_field_expectation:
     references: [switchport-absent, opnsense-vlans]
 
   vlans[].ipv4_addresses:
-    disposition: lossy
-    reason: >
-      OPNsense doesn't have a first-class SVI concept; the closest
-      equivalent is a zone interface (``<opt2>``) referencing the
-      VLAN's ``<vlanif>`` device name with the IP on the zone.
-      The opnsense codec does not project the zone-side IP onto a
-      ``CanonicalVlan.ipv4_addresses`` record: it puts it on the
-      zone's interface record, named after the device, which the
-      AOS-S render writes in the VLAN's stanza (``vlan 20`` /
-      ``ip address 192.168.20.1/24`` on the kitchen sink).  The
-      address reaches the output; the VLAN record holds none.
+    disposition: not_applicable
+    note: >
+      The OPNsense parser sets no address on any VLAN record: a zone
+      interface (``<opt2>``) references the VLAN's ``<vlanif>`` device, and
+      the address stays on the zone's interface record, named after the
+      device, which the AOS-S render writes in the VLAN's stanza (``vlan
+      20`` / ``ip address 192.168.20.1/24`` on the kitchen sink).  The
+      address is graded under ``interfaces[].ipv4_addresses``.
     references: [opnsense-vlans, aruba-vlans]
 
   static_routes:
