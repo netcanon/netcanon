@@ -10,12 +10,11 @@
 #
 # Every disposition below is authored from a MEASUREMENT, not from the
 # capability matrices alone: a full in-process `tools/run_full_mesh.py` pass
-# over the committed corpus, filtered to this pair (6 fixture cells, 0 render
-# errors, 0 re-parse errors).  A field that never drifts is `good` even where
-# the target matrix declares a lossy path, and a field that drifts is `lossy`
-# even where both matrices call it supported.  The counts, the per-cell
-# sub-field drift and the handful of dispositions that rest on a matrix
-# declaration instead of an observation are all recorded in
+# over the committed corpus, filtered to this pair.  A field that never drifts
+# is `good` even where the target matrix declares a lossy path, and a field
+# that drifts is `lossy` even where both matrices call it supported.  The
+# counts, the per-cell sub-field drift and the handful of dispositions that
+# rest on a matrix declaration instead of an observation are all recorded in
 # `docs/vendor-references/arista_eos_to_cisco_nxos/canonical_surface.md`.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
@@ -39,7 +38,7 @@ meta:
   references:
     - id: eos-nxos-surface
       path: docs/vendor-references/arista_eos_to_cisco_nxos/canonical_surface.md
-      title: "Arista EOS -> Cisco NX-OS: measured canonical surface (6 fixture cells)"
+      title: "Arista EOS -> Cisco NX-OS: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-20"
 

@@ -29,14 +29,13 @@
 # static-route VRF scope, SNMPv3 algorithm strength, syslog,
 # DHCP pools — and local-user roles, which fail OPEN.
 #
-# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
-# and hand round-trips of the committed corpus (6 fixture cells, 0 render
-# errors, 0 re-parse errors), resolved through the audit's own
-# `actual_disposition()` so this file and the ratchet cannot disagree.
-# Every loss recorded below was re-derived by parsing the fixture with
-# arista_eos, rendering with vyos and re-parsing the render — not inferred
-# from the drift shape. Two fields where the drift shape actively lies
-# (`static_routes`, `lags`) are called out in the reference doc.
+# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
+# hand round-trips of the committed corpus, resolved through the audit's own
+# `actual_disposition()` so this file and the ratchet cannot disagree. Every
+# loss recorded below was re-derived by parsing the fixture with arista_eos,
+# rendering with vyos and re-parsing the render — not inferred from the drift
+# shape. Two fields where the drift shape actively lies (`static_routes`,
+# `lags`) are called out in the reference doc.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/arista_eos_to_vyos/
@@ -62,7 +61,7 @@ meta:
   references:
     - id: arista-vyos-surface
       path: docs/vendor-references/arista_eos_to_vyos/canonical_surface.md
-      title: "Arista EOS -> VyOS: measured canonical surface (6 fixture cells)"
+      title: "Arista EOS -> VyOS: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

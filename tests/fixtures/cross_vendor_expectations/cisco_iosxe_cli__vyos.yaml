@@ -26,9 +26,9 @@
 # VRF static route landing in the global table.
 #
 # Dispositions are grounded in the two codecs' `CapabilityMatrix`
-# declarations and a hand round-trip of all 15 committed fixture cells
-# (`cisco_iosxe_cli.parse()` -> `vyos.render()` -> `vyos.parse()`;
-# 0 render errors, 0 re-parse errors), resolved through the audit's own
+# declarations and a hand round-trip of the committed fixture cells
+# (`cisco_iosxe_cli.parse()` -> `vyos.render()` -> `vyos.parse()`),
+# resolved through the audit's own
 # `actual_disposition()` so this file and the ratchet cannot disagree.
 # Every record comparison is keyed by the audit's own identity key
 # (`_LIST_ID_KEYS`), never by list position — a positional read of this
@@ -61,7 +61,7 @@ meta:
   references:
     - id: iosxecli-vyos-surface
       path: docs/vendor-references/cisco_iosxe_cli_to_vyos/canonical_surface.md
-      title: "IOS-XE CLI -> VyOS: measured canonical surface (15 fixture cells)"
+      title: "IOS-XE CLI -> VyOS: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

@@ -31,10 +31,9 @@
 # tree read back holds it an address and not once for the switch.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations, a
-# full `run_full_mesh.py` pass over the committed corpus (7 fixture cells,
-# 0 render errors, 0 re-parse errors) resolved through the audit's own
-# `actual_disposition()`, and a direct parse -> render -> re-parse round-trip
-# of all 7 cells run while authoring this file.
+# full `run_full_mesh.py` pass over the committed corpus resolved through the
+# audit's own `actual_disposition()`, and a direct parse -> render -> re-parse
+# round-trip of all 7 cells run while authoring this file.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/aruba_aoscx_to_juniper_junos/
@@ -60,7 +59,7 @@ meta:
   references:
     - id: aoscx-junos-surface
       path: docs/vendor-references/aruba_aoscx_to_juniper_junos/canonical_surface.md
-      title: "AOS-CX -> Juniper Junos: measured canonical surface (7 fixture cells)"
+      title: "AOS-CX -> Juniper Junos: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

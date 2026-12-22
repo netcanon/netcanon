@@ -32,13 +32,12 @@
 #   3. hostname DRIFTS rather than being absent: the vyos render substitutes
 #      the factory default `vyos` for an empty source hostname.
 #
-# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
-# and a `run_full_mesh.py` pass over the committed corpus (1 fixture cell,
-# 0 render errors, 0 re-parse errors), resolved through the audit's own
-# `actual_disposition()` so this file and the ratchet cannot disagree.  Every
-# loss recorded below was additionally re-derived by hand, by parsing the
-# fixture with cisco_iosxe, rendering with vyos and re-parsing the render —
-# not inferred from the drift shape.
+# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
+# a `run_full_mesh.py` pass over the committed corpus, resolved through the
+# audit's own `actual_disposition()` so this file and the ratchet cannot
+# disagree.  Every loss recorded below was additionally re-derived by hand, by
+# parsing the fixture with cisco_iosxe, rendering with vyos and re-parsing the
+# render — not inferred from the drift shape.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/cisco_iosxe_to_vyos/
@@ -65,7 +64,7 @@ meta:
   references:
     - id: iosxe-vyos-surface
       path: docs/vendor-references/cisco_iosxe_to_vyos/canonical_surface.md
-      title: "IOS-XE (NETCONF/OpenConfig) -> VyOS: measured canonical surface (1 fixture cell)"
+      title: "IOS-XE (NETCONF/OpenConfig) -> VyOS: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

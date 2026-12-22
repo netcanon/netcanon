@@ -1262,6 +1262,21 @@ timestamp if your timezone matters for an audit.
   populated cells" -- is checked by nothing, and many of those are
   older than the inputs they count.
 
+- **A pair's reference title and its header comment count no cells.**
+  Each expectation YAML named its reference document "measured
+  canonical surface (13 fixture cells)", and most header comments
+  gave the cells, render errors and re-parse errors of the run they
+  were written from, some a tally of the file's own dispositions as
+  well.  None was held to a run, and many counted fewer inputs than
+  there are now: one said 37 interface records are added on a pair
+  whose output now holds 49 more than its source.  They are taken out
+  of the 100 files, and each comment paragraph that held one is
+  wrapped again; a comment that said a hand round-trip covered "all
+  15" inputs says it covered the committed ones.  No disposition,
+  reason or note changes.  `test_no_title_or_comment_counts_the_cells_of_one_run`
+  (`tests/unit/audit/test_refresh_measured_counts.py`) fails for such
+  a count written again.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

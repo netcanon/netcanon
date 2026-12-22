@@ -17,9 +17,8 @@
 # therefore carries INDEPENDENT signal and was judged on its own evidence —
 # four are `good`, and the two that drift do so for two unrelated reasons.
 #
-# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
-# and the committed mesh corpus for this pair (11 fixture cells, 0 render
-# errors, 0 re-parse errors), resolved through the audit's own
+# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
+# the committed mesh corpus for this pair, resolved through the audit's own
 # `actual_disposition()` so this file and the ratchet cannot disagree. Where
 # the drift shape and the target's declaration disagreed, the round-trip was
 # re-driven by hand and the OUTPUT decided — noted per key where it applied.
@@ -47,7 +46,7 @@ meta:
   references:
     - id: junos-aoscx-surface
       path: docs/vendor-references/juniper_junos_to_aruba_aoscx/canonical_surface.md
-      title: "Junos -> AOS-CX: measured canonical surface (11 fixture cells)"
+      title: "Junos -> AOS-CX: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

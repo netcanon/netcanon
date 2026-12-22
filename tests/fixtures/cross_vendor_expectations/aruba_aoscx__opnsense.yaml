@@ -29,12 +29,10 @@
 # users, and every local account.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations, a
-# full `run_full_mesh.py` pass over the committed corpus (7 fixture cells, 0
-# render errors, 0 re-parse errors), and direct
-# parse -> render -> re-parse round-trips over all 7 cells for the calls the
-# drift shape alone could not settle.  Every key was resolved through the
-# audit's own `actual_disposition()` so this file and the ratchet cannot
-# disagree.
+# full `run_full_mesh.py` pass over the committed corpus, and direct parse ->
+# render -> re-parse round-trips over all 7 cells for the calls the drift
+# shape alone could not settle.  Every key was resolved through the audit's
+# own `actual_disposition()` so this file and the ratchet cannot disagree.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/aruba_aoscx_to_opnsense/
@@ -62,7 +60,7 @@ meta:
   references:
     - id: aoscx-opnsense-surface
       path: docs/vendor-references/aruba_aoscx_to_opnsense/canonical_surface.md
-      title: "AOS-CX -> OPNsense: measured canonical surface (7 fixture cells)"
+      title: "AOS-CX -> OPNsense: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

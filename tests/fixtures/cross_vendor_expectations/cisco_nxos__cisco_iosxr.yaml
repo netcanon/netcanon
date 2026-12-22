@@ -26,11 +26,10 @@
 # not lossy (#436).
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
-# a full `run_full_mesh.py` pass over the committed corpus (13 fixture cells,
-# 0 render errors, 0 re-parse errors), resolved through the audit's own
-# `actual_disposition()` so this file and the ratchet cannot disagree.  Four
-# claims that go beyond that table were reproduced by hand; the vendor
-# reference records the script and its output.
+# a full `run_full_mesh.py` pass over the committed corpus, resolved through
+# the audit's own `actual_disposition()` so this file and the ratchet cannot
+# disagree.  Four claims that go beyond that table were reproduced by hand;
+# the vendor reference records the script and its output.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/cisco_nxos_to_cisco_iosxr/
@@ -57,7 +56,7 @@ meta:
   references:
     - id: nxos-iosxr-surface
       path: docs/vendor-references/cisco_nxos_to_cisco_iosxr/canonical_surface.md
-      title: "NX-OS -> IOS-XR: measured canonical surface (13 fixture cells)"
+      title: "NX-OS -> IOS-XR: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

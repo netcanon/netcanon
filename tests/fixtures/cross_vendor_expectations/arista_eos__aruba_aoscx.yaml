@@ -28,14 +28,12 @@
 # (`vlans[].untagged_ports`, `vlans[].tagged_ports`); the inferred IANA type
 # is what the verbatim names still cost.
 #
-# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
-# and a full `run_full_mesh.py` pass over the committed corpus (6 fixture
-# cells — 5 real captures + 1 synthetic kitchen-sink, 0 render errors, 0
-# re-parse errors), resolved through the audit's own `actual_disposition()`
-# so this file and the ratchet cannot disagree. Every ambiguous
-# lossy-vs-unsupported call was settled by re-running
-# `aruba_aoscx.parse(aruba_aoscx.render(arista_eos.parse(raw)))` by hand and
-# reading the rendered text, never by reasoning from grammar.
+# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
+# a full `run_full_mesh.py` pass over the committed corpus, resolved through
+# the audit's own `actual_disposition()` so this file and the ratchet cannot
+# disagree. Every ambiguous lossy-vs-unsupported call was settled by
+# re-running `aruba_aoscx.parse(aruba_aoscx.render(arista_eos.parse(raw)))` by
+# hand and reading the rendered text, never by reasoning from grammar.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/arista_eos_to_aruba_aoscx/
@@ -60,7 +58,7 @@ meta:
   references:
     - id: arista-aoscx-surface
       path: docs/vendor-references/arista_eos_to_aruba_aoscx/canonical_surface.md
-      title: "Arista EOS -> AOS-CX: measured canonical surface (6 fixture cells)"
+      title: "Arista EOS -> AOS-CX: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

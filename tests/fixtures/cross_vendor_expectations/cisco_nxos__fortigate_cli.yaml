@@ -13,10 +13,9 @@
 #
 # Every disposition here is authored from a MEASUREMENT, not from the two
 # capability matrices: an in-process `tools/run_full_mesh.py` pass over the
-# committed corpus (13 fixture cells, 0 render errors, 0 re-parse errors),
-# read per-field AND per-sub-field.  A field that never drifts on the corpus
-# is `good` even where a matrix declares a caveat; a field that does drift is
-# never called `good`.  The measurement is cached in
+# committed corpus, read per-field AND per-sub-field.  A field that never
+# drifts on the corpus is `good` even where a matrix declares a caveat; a
+# field that does drift is never called `good`.  The measurement is cached in
 # `docs/vendor-references/cisco_nxos_to_fortigate_cli/canonical_surface.md`.
 #
 # Ordering note: seven cells show a wholesale `interfaces` list-count drift
@@ -47,7 +46,7 @@ meta:
   references:
     - id: nxos-fortigate-surface
       path: docs/vendor-references/cisco_nxos_to_fortigate_cli/canonical_surface.md
-      title: "NX-OS -> FortiGate CLI: measured canonical surface (13 fixture cells)"
+      title: "NX-OS -> FortiGate CLI: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-20"
 

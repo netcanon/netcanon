@@ -27,14 +27,13 @@
 # STRUCTURAL_ONLY rule, and each says plainly that this is bookkeeping and
 # not a claim that VLAN names survive.
 #
-# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
-# and a full `run_full_mesh.py` pass over the committed corpus (11 fixture
-# cells, 0 render errors, 0 re-parse errors), resolved through the audit's
-# own `actual_disposition()` and the reconciler's STRUCTURAL_ONLY collapse
-# so this file and the ratchet cannot disagree.  Every loss recorded below
-# was additionally re-derived by hand, by parsing the fixture with
-# juniper_junos, rendering with vyos and re-parsing the render — not
-# inferred from the drift shape.
+# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
+# a full `run_full_mesh.py` pass over the committed corpus, resolved through
+# the audit's own `actual_disposition()` and the reconciler's STRUCTURAL_ONLY
+# collapse so this file and the ratchet cannot disagree.  Every loss recorded
+# below was additionally re-derived by hand, by parsing the fixture with
+# juniper_junos, rendering with vyos and re-parsing the render — not inferred
+# from the drift shape.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/juniper_junos_to_vyos/
@@ -63,7 +62,7 @@ meta:
   references:
     - id: junos-vyos-surface
       path: docs/vendor-references/juniper_junos_to_vyos/canonical_surface.md
-      title: "Junos -> VyOS: measured canonical surface (11 fixture cells)"
+      title: "Junos -> VyOS: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

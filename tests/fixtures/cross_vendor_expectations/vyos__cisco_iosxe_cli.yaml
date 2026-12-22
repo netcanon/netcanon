@@ -39,8 +39,7 @@
 # cells with no structural change at all.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
-# a full mesh pass over the committed corpus (13 fixture cells, 0 render
-# errors, 0 re-parse errors), resolved through the audit's own
+# a full mesh pass over the committed corpus, resolved through the audit's own
 # `actual_disposition()` with the reconciler's STRUCTURAL_ONLY collapse
 # replayed, so this file and the ratchet cannot disagree. Every loss recorded
 # below was additionally re-derived by hand, by parsing the fixture with vyos,
@@ -70,7 +69,7 @@ meta:
   references:
     - id: vyos-iosxe-cli-surface
       path: docs/vendor-references/vyos_to_cisco_iosxe_cli/canonical_surface.md
-      title: "VyOS -> Cisco IOS-XE (CLI): measured canonical surface (13 fixture cells)"
+      title: "VyOS -> Cisco IOS-XE (CLI): measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

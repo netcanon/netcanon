@@ -247,3 +247,39 @@ def test_every_measured_over_sentence_is_read():
                 unread.append((path.name, text[i:i + 60].split("\n")[0]))
             i = text.find("Measured over", i + 1)
     assert unread == []
+
+
+#: A count of the cells of one run, in a reference's title or the file's
+#: comments: "(6 fixture cells)", "# Measured: 1 fixture cell, 0 render
+#: errors, 0 re-parse errors.", "# Dispositions: {'good': 21, ...}".  The
+#: script does not refresh them and the guard does not read them, so each
+#: one was the count of the run the file was written from.  A line break
+#: and the "#" of the next comment line may come between two words.
+_A_PAST_RUNS_COUNT = re.compile(
+    r"\d+(?:\s|\n#)+fixture(?:\s|\n#)+cells?\b"
+    r"|\d+(?:\s|\n#)+(?:render|re-parse)(?:\s|\n#)+errors?\b"
+    r"|Dispositions:\s*\{"
+)
+
+
+def test_no_title_or_comment_counts_the_cells_of_one_run():
+    """The counts the files keep are the ones the script writes and the
+    guard holds to the run; none other is written beside them."""
+    found = []
+    for path in sorted(tool._EXPECTATIONS_DIR.glob("*.yaml")):
+        text = path.read_text(encoding="utf-8")
+        found += [(path.name, m.group(0)) for m in _A_PAST_RUNS_COUNT.finditer(text)]
+    assert found == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '      title: "VyOS -> OPNsense: measured canonical surface (13 fixture cells)"\n',
+        "# Measured: 1 fixture cell, 0 render errors, 0 re-parse errors.\n",
+        "# Dispositions: {'unsupported': 7, 'good': 21}\n",
+        "# a pass over the committed corpus (6 fixture\n# cells, 0 render errors)\n",
+    ],
+)
+def test_a_past_runs_count_is_found(text):
+    assert _A_PAST_RUNS_COUNT.search(text)

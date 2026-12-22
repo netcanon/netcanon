@@ -130,7 +130,10 @@ omitted, so the coverage gap is explicit.
     and after a change that moves them run it again; a sentence it
     names as untrue whatever its numbers is rewritten by hand.  A count
     in other words is checked by nothing, so give one only where
-    nothing would ever need to change it.
+    nothing would ever need to change it.  A reference's `title` and
+    the file's header comments count no cells of a run ("6 fixture
+    cells", "0 render errors", a tally of the dispositions):
+    `tests/unit/audit/test_refresh_measured_counts.py` fails for one.
 5.  Honest classification beats optimistic.  When you can't decide
     after ~5 minutes, mark `lossy` with `reason: "deferred to
     subsequent audit pass"` and move on — `meta.certainty` already

@@ -13,9 +13,6 @@
 # as surely as missing a real loss does.  The matrices supply
 # only the MECHANISM prose for a loss the corpus exhibits.
 #
-# Measured: 7 fixture cells, 0 render errors, 0 re-parse errors.
-# Dispositions: {'unsupported': 10, 'good': 18, 'lossy': 17, 'not_applicable': 1}
-#
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/aruba_aoscx_to_dell_os10/
 #
@@ -36,7 +33,7 @@ meta:
   references:
     - id: aoscx-os10-surface
       path: docs/vendor-references/aruba_aoscx_to_dell_os10/canonical_surface.md
-      title: "AOS-CX -> Dell OS10: measured canonical surface (7 fixture cells)"
+      title: "AOS-CX -> Dell OS10: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-09-21"
 

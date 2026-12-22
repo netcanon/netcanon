@@ -26,9 +26,8 @@
 # local-user credential material — the last of which is a defect, not just a
 # gap, and is documented in full in the reference note.
 #
-# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations
-# and a full mesh pass over the committed corpus (13 fixture cells, 0 render
-# errors, 0 re-parse errors), resolved through the audit's own
+# Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
+# a full mesh pass over the committed corpus, resolved through the audit's own
 # `actual_disposition()` so this file and the ratchet cannot disagree. Every
 # loss recorded below was additionally re-derived by hand, by parsing the
 # fixture with vyos, rendering with opnsense and re-parsing the render — not
@@ -60,7 +59,7 @@ meta:
   references:
     - id: vyos-opnsense-surface
       path: docs/vendor-references/vyos_to_opnsense/canonical_surface.md
-      title: "VyOS -> OPNsense: measured canonical surface (13 fixture cells)"
+      title: "VyOS -> OPNsense: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

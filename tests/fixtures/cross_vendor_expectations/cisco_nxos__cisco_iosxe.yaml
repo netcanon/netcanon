@@ -19,9 +19,8 @@
 #
 # Dispositions are grounded in two in-repo sources rather than asserted: each
 # codec's `CapabilityMatrix`, and a full `tools/run_full_mesh.py` pass over
-# the committed corpus (13 fixture cells, 0 render errors, 0 re-parse
-# errors).  The per-field and per-sub-field measurement is cached in
-# `docs/vendor-references/cisco_nxos_to_cisco_iosxe/canonical_surface.md`.
+# the committed corpus.  The per-field and per-sub-field measurement is cached
+# in `docs/vendor-references/cisco_nxos_to_cisco_iosxe/canonical_surface.md`.
 #
 # For a real Nexus-to-Catalyst migration, route through `cisco_iosxe_cli`
 # instead — that target emits the full canonical surface.
@@ -55,7 +54,7 @@ meta:
   references:
     - id: nxos-iosxe-surface
       path: docs/vendor-references/cisco_nxos_to_cisco_iosxe/canonical_surface.md
-      title: "NX-OS -> Cisco IOS-XE (NETCONF/OpenConfig): measured canonical surface (13 fixture cells)"
+      title: "NX-OS -> Cisco IOS-XE (NETCONF/OpenConfig): measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-20"
 

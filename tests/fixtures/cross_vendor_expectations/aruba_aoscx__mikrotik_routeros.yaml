@@ -12,11 +12,11 @@
 # model do not.
 #
 # The dominant finding on this pair is the MIRROR IMAGE of aruba_aoscx ->
-# arista_eos.  There the interface list shrank; here it GROWS.  Measured over
-# the 7 committed cells: 0 of 157 source interface records is dropped, and 37
+# arista_eos.  There the interface list shrank; here it GROWS.  Over the
+# committed cells the output holds more interface records than the source:
 # records are ADDED (one `bridge1`, plus one synthetic `vlanN` L3 interface
-# per VLAN).  So every `interfaces[].*` key still measures as drifted on all 7
-# cells and every one below still records a loss — but the cause is insertion,
+# per VLAN).  So every `interfaces[].*` key still measures as drifted on every
+# cell and every one below still records a loss — but the cause is insertion,
 # not deletion, and four of those keys additionally lose real per-attribute
 # data.  Each entry states which of the two applies to it, because reading the
 # record-count drift as corroboration for an attribute loss (or the reverse)
@@ -29,12 +29,11 @@
 # this pair, it is gone.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
-# a full `run_full_mesh.py` pass over the committed corpus (7 fixture cells,
-# 0 render errors, 0 re-parse errors), resolved through the audit's own
-# `actual_disposition()` so this file and the ratchet cannot disagree.  Every
-# ambiguous lossy-vs-unsupported call below was settled by parsing the fixture
-# with aruba_aoscx and rendering it with mikrotik_routeros, not by reading
-# grammar.
+# a full `run_full_mesh.py` pass over the committed corpus, resolved through
+# the audit's own `actual_disposition()` so this file and the ratchet cannot
+# disagree.  Every ambiguous lossy-vs-unsupported call below was settled by
+# parsing the fixture with aruba_aoscx and rendering it with
+# mikrotik_routeros, not by reading grammar.
 #
 # Schema spec: tests/fixtures/cross_vendor_expectations/README.md
 # Vendor reference cache: docs/vendor-references/aruba_aoscx_to_mikrotik_routeros/
@@ -58,7 +57,7 @@ meta:
   references:
     - id: aoscx-routeros-surface
       path: docs/vendor-references/aruba_aoscx_to_mikrotik_routeros/canonical_surface.md
-      title: "AOS-CX -> MikroTik RouterOS: measured canonical surface (7 fixture cells)"
+      title: "AOS-CX -> MikroTik RouterOS: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 

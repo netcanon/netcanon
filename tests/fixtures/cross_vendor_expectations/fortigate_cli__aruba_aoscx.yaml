@@ -27,10 +27,9 @@
 # citing each other as corroboration.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
-# the committed `run_full_mesh.py` pass over the corpus (4 fixture cells, 0
-# render errors, 0 re-parse errors), resolved through the audit's own
-# `actual_disposition()` so this file and the ratchet cannot disagree. The
-# ambiguous calls — `lags`, `snmp.trap_hosts`, `static_routes`,
+# the committed `run_full_mesh.py` pass over the corpus, resolved through the
+# audit's own `actual_disposition()` so this file and the ratchet cannot
+# disagree. The ambiguous calls — `lags`, `snmp.trap_hosts`, `static_routes`,
 # `local_users[].name` — were settled by round-tripping the fixtures and
 # reading the rendered config, not by reasoning from grammar.
 #
@@ -58,7 +57,7 @@ meta:
   references:
     - id: fgt-aoscx-surface
       path: docs/vendor-references/fortigate_cli_to_aruba_aoscx/canonical_surface.md
-      title: "FortiGate CLI -> AOS-CX: measured canonical surface (4 fixture cells)"
+      title: "FortiGate CLI -> AOS-CX: measured canonical surface"
       source_url: "https://github.com/netcanon/netcanon"
       retrieved: "2026-08-25"
 
