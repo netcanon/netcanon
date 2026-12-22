@@ -1706,6 +1706,19 @@ timestamp if your timezone matters for an audit.
   configuration group's content is read where it applies; the group
   itself is not written.
 
+- **And the NX-OS notes onto OS10 say what the check measures.**  Eleven
+  reasons said only that the value does not survive the round trip, or
+  described another target or what the code no longer does.  Measured on
+  the code now: every interface, description and address comes back; an
+  SVI comes back as `vlan<N>`, and one with no description of its own is
+  labelled with its VLAN's name.  An anycast gateway is written as the
+  switch's own address under a comment line, and an HSRP group as a VRRP
+  group, without its authentication key.  Every account comes back with
+  the same crypt; 11 of 12 SNMPv3 users, whose keys are localised, are
+  left out with a comment line.  Each VRF comes back as `ip vrf <name>`,
+  without route distinguisher, route targets, L3 VNI or description, and
+  VLAN 1, which has no name or address, is not written.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
