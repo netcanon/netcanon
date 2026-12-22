@@ -136,13 +136,18 @@ per_field_expectation:
   interfaces[].interface_type:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OS10 interface-type is inferred from the name prefix
-      (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
-      ieee8023adLag, loopback -> softwareLoopback, mgmt ->
-      ethernetCsmacd). Inference is best-effort and will not recover
-      every IANA type a cross-vendor source carried. Measured over 8
-      cells: drifted on 8, preserved on 0, both sides empty on 0.
+      The OPNsense parser gives a port no type, and a VLAN device the type of
+      an Ethernet port; the OS10 parser types an interface by its name.  On
+      this path, where the 33 interfaces on 8 inputs keep their OPNsense
+      names, all 33 come back: the 23 with no type read back as `other`, and
+      the 10 VLAN devices as VLAN interfaces (`l3ipvlan`), OS10 reading the
+      `vlan` at the start of their names.  With port names translated, ports
+      are given `ethernet` names, a VLAN device on a port a sub-interface of
+      it, and the LAG a port-channel name; the 7 names the translator gives no
+      OS10 form (`mismatch<N>`, on 3 inputs, and 1 more) are listed, and the
+      job is `partial`.  A job's validation result lists the type as lossy.
+      Measured over 8 cells: drifted on 8, preserved on 0, both sides empty on
+      0.
     references: [opnsense-os10-surface]
 
   interfaces[].ipv4_addresses:
@@ -164,8 +169,11 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 1, preserved on 0, both
+      OS10 writes a member's `channel-group` line only for a LAG whose name it
+      reads as a port-channel, and on this path the 1 LAG, on 1 input, keeps
+      its OPNsense name (`lagg0`), so neither of its 2 memberships is written.
+      With port names translated the LAG is given a port-channel name and both
+      come back.  Measured over 8 cells: drifted on 1, preserved on 0, both
       sides empty on 7.
     references: [opnsense-os10-surface]
 
@@ -187,44 +195,49 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. OPNsense's <virtualip> hosts CARP-only HA groups in the v1
-      wire-up. CanonicalVRRPGroup records with mode='vrrp' or
-      mode='hsrp' are not written on render, and a review comment
-      under <virtualip> says so — OPNsense has no native HSRP
-      wire protocol, and its pure-VRRP mode under <virtualip> is
-      rarely deployed and not yet emitted by this codec. Only
-      mode='carp' round-trips. Additionally, the advskew↔priority
-      mapping (priority = 254 - advskew) preserves relative HA-pair
-      ordering but not exact election timing — VRRP priorities are
-      advisory weights, CARP advskews are advertisement-interval
-      offsets, so cross-protocol migration loses the timing semantics.
-      Measured over 8 cells: drifted on 2, preserved on 0, both sides
-      empty on 6.
+      The 4 CARP groups, on 2 inputs, come back as VRRP groups with their
+      group id, addresses, priority, preemption and advertisement interval.
+      Their mode changes from CARP to VRRP; their description is not written;
+      and their authentication key is not written either, under a comment
+      line, OS10 taking one only while the switch runs VRRP version 2.  A
+      job's validation result lists the mode and the description as lossy and
+      the key as unsupported.  Measured over 8 cells: drifted on 2, preserved
+      on 0, both sides empty on 6.
     references: [opnsense-os10-surface]
 
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 1, preserved on 0, both
-      sides empty on 7. Sample drift: all 1 lags dropped.
+      The OS10 parser reads a LAG from a `port-channel<N>` interface and its
+      members' `channel-group` lines, and on this path the 1 LAG, on 1 input,
+      keeps its OPNsense name, so it does not come back (see
+      `interfaces[].lag_member_of`).  With port names translated it is given a
+      port-channel name and comes back with its mode and both members.
+      Measured over 8 cells: drifted on 1, preserved on 0, both sides empty on
+      7.
     references: [opnsense-os10-surface]
 
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 7, preserved on 0, both
-      sides empty on 1.
+      Of the 14 accounts, on 7 inputs, 2 come back, one on each of 2 inputs:
+      the OPNsense parser tags their hash `bcrypt:` over a SHA-512 crypt
+      string, the string decides, and OS10 is given the same SHA-512 digest,
+      as `sysadmin` at privilege 15.  The other 12 are left out, each under a
+      comment line: 8 have a bcrypt hash, which OS10 cannot re-use, and 4 have
+      no password, and an OS10 account written without one could log in with
+      none.  Measured over 8 cells: drifted on 7, preserved on 0, both sides
+      empty on 1.
     references: [opnsense-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 8 cells: drifted on 7, preserved on 0, both
-      sides empty on 1.
+      On the 2 inputs whose account comes back, the digest is the same SHA-512
+      crypt string, written without the `bcrypt:` tag the OPNsense parser puts
+      before it, and the check counts the dropped tag as a change.  On the
+      other 5 the accounts are left out (see `local_users`).  Measured over 8
+      cells: drifted on 7, preserved on 0, both sides empty on 1.
     references: [opnsense-os10-surface]
 
   local_users[].name:
@@ -341,18 +354,12 @@ per_field_expectation:
   static_routes:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Parse harvests routes (the <gateways> default route +
-      <staticroutes>/<route> entries, resolving named gateways to
-      their IP; promotion #15), but the config.xml renderer emits no
-      <staticroutes>/<route> block, so the ENTIRE route is dropped on
-      render. Declared unsupported (block): the record does not
-      survive, which is not a lossy round-trip (audit f92e97a T0-1;
-      severity corrected in the scope re-weight wave). Measured over 8
-      cells: drifted on 1, preserved on 2, both sides empty on 5.
-      Sample drift: {"static_routes[0] {'destination':
-      '172.16.0.0/12'}": {'description': {'source': 'Corporate
-      transit', 'target': ''}}}.
+      The 3 static routes, on 3 inputs, come back with their destination and
+      gateway.  OS10's `ip route` has no description, so the 1 route that has
+      one comes back without it, and a job's validation result lists the
+      description as lossy; the 2 routes with none are preserved whole.
+      Measured over 8 cells: drifted on 1, preserved on 2, both sides empty on
+      5.
     references: [opnsense-os10-surface]
 
   syslog_servers:

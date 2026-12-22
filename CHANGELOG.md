@@ -1814,6 +1814,18 @@ timestamp if your timezone matters for an audit.
   server checks its login; the SNMPv3 users, whose keys FortiOS
   encrypts, are left out the same way; and no input has a VRRP group.
 
+- **And the notes from OPNsense onto OS10 say what the check measures.**
+  Seven reasons said that the anchor renders and the value does not
+  survive the round trip, five of them nothing more; the CARP and the
+  static-route reasons spoke of what an OPNsense output does, where
+  OPNsense is the source.  Measured on the code now: OS10 types an
+  interface by its name; the LAG comes back only once its name is
+  translated; CARP groups come back as VRRP groups, with no description
+  and no key; an account whose hash is SHA-512 under the parser's
+  `bcrypt:` tag comes back with the same digest, and every other account
+  is left out under a comment line; and every static route comes back,
+  with no description.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
