@@ -65,6 +65,15 @@ field ("the 4 cells that populate SNMP"), is none of these, and
 nothing reads it.
 Nor is a sentence in a comment line read: a comment holds no field.
 
+A count of cells that none of these sentences holds ("STRUCTURAL_ONLY
+on the 4 cells with a VLAN") goes stale with nothing to say so.
+:func:`unread_counts` finds each one, and
+``tests/unit/audit/test_refresh_measured_counts.py`` pins how many each
+pair's notes give, compared for equality: a new one fails until it is
+written as a sentence this script reads (or the pin is raised, which is
+then a line of the diff), and one taken out fails until its pin is
+lowered.
+
 A sentence that the run shows to be false whatever its numbers -- "every
 cell is empty" of a field some cell is not empty on, "no cell drifts" of
 a field that drifts, "the whole list drifted" of a drift the reconciler
@@ -115,6 +124,13 @@ _FIELD_KEY = re.compile(
     r"""^  (?P<q>["']?)(?P<key>[^\s"'#][^"'\r\n]*?)(?P=q):[ \t]*(?:\#.*)?\r?$""",
     re.MULTILINE,
 )
+
+#: A number of cells in words of a note's own: "4 cells", "the 9
+#: committed cells", "on those 7 populated cells".  Where no sentence of
+#: ``SHAPES`` holds it, nothing reads it (:func:`unread_counts`).  The
+#: look-behind starts it at the first digit of a number, and the words
+#: between are at most two.
+_A_CELL_COUNT = re.compile(r"(?<![\w.])\d+(?:\s+[a-z-]+){0,2}?\s+cells?\b")
 
 _CLASSES = ("drifted", "preserved", "trivially_preserved")
 #: The reconciler's class for a drift of a whole list, filed against
@@ -436,6 +452,45 @@ def _sentences(text: str) -> list[tuple[Shape, re.Match[str]]]:
     for (_, a), (_, b) in itertools.pairwise(found):
         if b.start() < a.end():
             raise ValueError(f"two sentences overlap: {a.group(0)!r} {b.group(0)!r}")
+    return found
+
+
+def unread_counts(text: str) -> list[tuple[str | None, str]]:
+    """The counts of cells in *text* that no sentence of ``SHAPES`` holds.
+
+    A note may give a count of cells in words of its own ("STRUCTURAL_ONLY
+    on the 4 cells with a VLAN"), or count some of the cells ("on 2 of 5
+    cells that carry data").  This script does not refresh such a count
+    and the guard does not hold it to a run, so it goes stale with
+    nothing to say so.  ``tests/unit/audit/test_refresh_measured_counts.py``
+    holds how many the committed YAMLs give, a number that may fall and
+    never rise.
+
+    Args:
+        text: an expectation YAML's text.
+
+    Returns:
+        For each such count, in the order of the text: the field key it
+        stands under (``None`` above the first), and its words, white
+        space made single.  A count on a comment line is not one.
+    """
+    keys = [(m.start(), m.group("key")) for m in _FIELD_KEY.finditer(text)]
+    held = [m.span() for _, m in _sentences(text)]
+    found: list[tuple[str | None, str]] = []
+    k = h = 0
+    field = None
+    for m in _A_CELL_COUNT.finditer(text):
+        at = m.start()
+        while k < len(keys) and keys[k][0] <= at:
+            field = keys[k][1]
+            k += 1
+        while h < len(held) and held[h][1] <= at:
+            h += 1
+        if h < len(held) and held[h][0] <= at:
+            continue
+        if _in_a_comment(text, at):
+            continue
+        found.append((field, " ".join(m.group(0).split())))
     return found
 
 

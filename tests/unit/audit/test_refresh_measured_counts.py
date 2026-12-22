@@ -5,7 +5,8 @@ mesh; the cross-mesh guard (``tests/integration/test_cross_mesh_ci_guard.py``)
 holds the committed YAMLs to its own run.  These pin how the script
 writes: the digits and nothing else, a sentence that is untrue whatever
 its numbers named and left as it was, and a sentence it cannot place
-refused.
+refused; and how many counts of cells each pair's notes give that no
+sentence it reads holds.
 """
 
 from __future__ import annotations
@@ -403,3 +404,215 @@ def test_no_title_or_comment_counts_the_cells_of_one_run():
 )
 def test_a_past_runs_count_is_found(text):
     assert _A_PAST_RUNS_COUNT.search(text)
+
+
+#: How many counts of cells each pair's notes give in words of their
+#: own (:func:`unread_counts`): a count that no sentence the script reads
+#: holds, which nothing compares with a run.  Measured on the files as
+#: they stood when this table was added.  Compared for equality, so that
+#: a new one fails here, and so does one taken out until its number is
+#: lowered.  Write a new count as a sentence the script reads; a number
+#: raised here is a line of the diff for whoever reads it.
+_UNREAD_COUNTS = {
+    "arista_eos__aruba_aoscx": 3,
+    "arista_eos__aruba_aoss": 1,
+    "arista_eos__cisco_iosxr": 1,
+    "arista_eos__cisco_nxos": 3,
+    "arista_eos__dell_os10": 8,
+    "arista_eos__fortigate_cli": 2,
+    "arista_eos__juniper_junos": 1,
+    "arista_eos__mikrotik_routeros": 2,
+    "arista_eos__opnsense": 3,
+    "arista_eos__vyos": 8,
+    "aruba_aoscx__arista_eos": 4,
+    "aruba_aoscx__aruba_aoss": 16,
+    "aruba_aoscx__cisco_iosxe": 16,
+    "aruba_aoscx__cisco_iosxe_cli": 5,
+    "aruba_aoscx__cisco_iosxr": 9,
+    "aruba_aoscx__cisco_nxos": 9,
+    "aruba_aoscx__dell_os10": 8,
+    "aruba_aoscx__fortigate_cli": 20,
+    "aruba_aoscx__juniper_junos": 7,
+    "aruba_aoscx__mikrotik_routeros": 10,
+    "aruba_aoscx__opnsense": 16,
+    "aruba_aoscx__vyos": 12,
+    "aruba_aoss__arista_eos": 1,
+    "aruba_aoss__aruba_aoscx": 8,
+    "aruba_aoss__cisco_iosxe_cli": 1,
+    "aruba_aoss__cisco_iosxr": 5,
+    "aruba_aoss__cisco_nxos": 6,
+    "aruba_aoss__dell_os10": 9,
+    "aruba_aoss__fortigate_cli": 1,
+    "aruba_aoss__juniper_junos": 5,
+    "aruba_aoss__mikrotik_routeros": 1,
+    "aruba_aoss__opnsense": 3,
+    "aruba_aoss__vyos": 8,
+    "cisco_iosxe__cisco_nxos": 1,
+    "cisco_iosxe_cli__aruba_aoscx": 11,
+    "cisco_iosxe_cli__aruba_aoss": 1,
+    "cisco_iosxe_cli__cisco_iosxr": 5,
+    "cisco_iosxe_cli__cisco_nxos": 12,
+    "cisco_iosxe_cli__fortigate_cli": 1,
+    "cisco_iosxe_cli__mikrotik_routeros": 1,
+    "cisco_iosxe_cli__opnsense": 2,
+    "cisco_iosxe_cli__vyos": 6,
+    "cisco_iosxr__arista_eos": 6,
+    "cisco_iosxr__aruba_aoscx": 4,
+    "cisco_iosxr__aruba_aoss": 7,
+    "cisco_iosxr__cisco_iosxe": 12,
+    "cisco_iosxr__cisco_iosxe_cli": 11,
+    "cisco_iosxr__cisco_nxos": 20,
+    "cisco_iosxr__dell_os10": 2,
+    "cisco_iosxr__fortigate_cli": 10,
+    "cisco_iosxr__juniper_junos": 9,
+    "cisco_iosxr__mikrotik_routeros": 17,
+    "cisco_iosxr__opnsense": 9,
+    "cisco_iosxr__vyos": 8,
+    "cisco_nxos__arista_eos": 8,
+    "cisco_nxos__aruba_aoscx": 12,
+    "cisco_nxos__aruba_aoss": 12,
+    "cisco_nxos__cisco_iosxe": 21,
+    "cisco_nxos__cisco_iosxe_cli": 10,
+    "cisco_nxos__cisco_iosxr": 15,
+    "cisco_nxos__dell_os10": 6,
+    "cisco_nxos__fortigate_cli": 12,
+    "cisco_nxos__juniper_junos": 7,
+    "cisco_nxos__mikrotik_routeros": 10,
+    "cisco_nxos__opnsense": 15,
+    "cisco_nxos__vyos": 12,
+    "dell_os10__arista_eos": 2,
+    "dell_os10__aruba_aoscx": 3,
+    "dell_os10__aruba_aoss": 7,
+    "dell_os10__cisco_iosxe": 6,
+    "dell_os10__cisco_iosxe_cli": 1,
+    "dell_os10__cisco_nxos": 1,
+    "dell_os10__fortigate_cli": 10,
+    "dell_os10__juniper_junos": 2,
+    "dell_os10__mikrotik_routeros": 7,
+    "dell_os10__opnsense": 6,
+    "dell_os10__vyos": 4,
+    "fortigate_cli__arista_eos": 1,
+    "fortigate_cli__aruba_aoscx": 7,
+    "fortigate_cli__aruba_aoss": 1,
+    "fortigate_cli__cisco_iosxe_cli": 1,
+    "fortigate_cli__cisco_iosxr": 4,
+    "fortigate_cli__cisco_nxos": 14,
+    "fortigate_cli__dell_os10": 3,
+    "fortigate_cli__juniper_junos": 1,
+    "fortigate_cli__mikrotik_routeros": 1,
+    "fortigate_cli__opnsense": 1,
+    "fortigate_cli__vyos": 10,
+    "juniper_junos__arista_eos": 2,
+    "juniper_junos__aruba_aoscx": 12,
+    "juniper_junos__aruba_aoss": 1,
+    "juniper_junos__cisco_iosxe": 1,
+    "juniper_junos__cisco_iosxe_cli": 1,
+    "juniper_junos__cisco_iosxr": 12,
+    "juniper_junos__cisco_nxos": 24,
+    "juniper_junos__dell_os10": 5,
+    "juniper_junos__fortigate_cli": 2,
+    "juniper_junos__mikrotik_routeros": 2,
+    "juniper_junos__opnsense": 2,
+    "juniper_junos__vyos": 15,
+    "mikrotik_routeros__arista_eos": 2,
+    "mikrotik_routeros__aruba_aoscx": 3,
+    "mikrotik_routeros__aruba_aoss": 1,
+    "mikrotik_routeros__cisco_iosxe_cli": 2,
+    "mikrotik_routeros__cisco_iosxr": 7,
+    "mikrotik_routeros__cisco_nxos": 5,
+    "mikrotik_routeros__dell_os10": 4,
+    "mikrotik_routeros__fortigate_cli": 2,
+    "mikrotik_routeros__juniper_junos": 1,
+    "mikrotik_routeros__opnsense": 1,
+    "mikrotik_routeros__vyos": 9,
+    "opnsense__arista_eos": 1,
+    "opnsense__aruba_aoscx": 14,
+    "opnsense__aruba_aoss": 1,
+    "opnsense__cisco_iosxe_cli": 1,
+    "opnsense__cisco_iosxr": 7,
+    "opnsense__cisco_nxos": 9,
+    "opnsense__dell_os10": 2,
+    "opnsense__fortigate_cli": 1,
+    "opnsense__juniper_junos": 1,
+    "opnsense__mikrotik_routeros": 1,
+    "opnsense__vyos": 7,
+    "vyos__arista_eos": 13,
+    "vyos__aruba_aoscx": 7,
+    "vyos__aruba_aoss": 5,
+    "vyos__cisco_iosxe": 19,
+    "vyos__cisco_iosxe_cli": 10,
+    "vyos__cisco_iosxr": 7,
+    "vyos__cisco_nxos": 11,
+    "vyos__dell_os10": 1,
+    "vyos__fortigate_cli": 7,
+    "vyos__juniper_junos": 12,
+    "vyos__mikrotik_routeros": 6,
+    "vyos__opnsense": 6,
+}
+
+
+def test_no_note_gives_a_new_count_of_cells_in_words_of_its_own():
+    measured = {}
+    listed = {}
+    for path in sorted(tool._EXPECTATIONS_DIR.glob("*.yaml")):
+        found = tool.unread_counts(path.read_text(encoding="utf-8"))
+        if found:
+            measured[path.stem] = len(found)
+            listed[path.stem] = found
+    rose = {
+        pair: (n, _UNREAD_COUNTS.get(pair, 0))
+        for pair, n in measured.items()
+        if n > _UNREAD_COUNTS.get(pair, 0)
+    }
+    assert not rose, (
+        "a note gives a count of cells that the script does not read, and"
+        " nothing would say when a run moved it; write it as a sentence the"
+        " script lists (pair: (counts now, pinned)): "
+        + "; ".join(
+            f"{pair} {counts}: {listed[pair]}" for pair, counts in sorted(rose.items())
+        )
+    )
+    fell = {
+        pair: (measured.get(pair, 0), pinned)
+        for pair, pinned in _UNREAD_COUNTS.items()
+        if measured.get(pair, 0) < pinned
+    }
+    assert not fell, f"lower the pins in _UNREAD_COUNTS (pair: (counts now, pinned)): {fell}"
+
+
+def test_a_count_of_cells_in_words_of_its_own_is_found():
+    text = _entries(**{
+        "vlans[].name": (
+            "STRUCTURAL_ONLY on the 4 cells with a VLAN and trivially empty"
+            " on the\r\n      other 8."
+        ),
+        "interfaces[].mtu": "On 2 of 5 cells that carry data the list grows.",
+        "hostname": "On those 7 populated cells it drifts; on 1 cell it does not.",
+    })
+    assert tool.unread_counts(text) == [
+        ("vlans[].name", "4 cells"),
+        ("interfaces[].mtu", "5 cells"),
+        ("hostname", "7 populated cells"),
+        ("hostname", "1 cell"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Measured over 12 cells: drifted on 4, preserved on 0, both sides\r\n"
+        "      empty on 8.",
+        "Preserved on 5 of 8 cells; no cell drifts.",
+        "Preserved on all 5 cells that populate it.",
+        "Drifts on 2 of the 5 populated cells.",
+        "Up to 0.8.2 a second cell arrived with no hostname.",
+        "None of the 4 inputs has one.",
+    ],
+)
+def test_a_count_the_script_reads_or_no_count_of_cells_is_not_found(note):
+    assert tool.unread_counts(_entries(hostname=note)) == []
+
+
+def test_a_count_of_cells_on_a_comment_line_is_not_found():
+    text = _entries(hostname="Kept.") + "  # On 4 cells, as a comment.\r\n"
+    assert tool.unread_counts(text) == []

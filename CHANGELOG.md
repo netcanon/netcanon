@@ -1961,6 +1961,15 @@ timestamp if your timezone matters for an audit.
   say so.  Each states its count again in the sentence the count check
   holds to the measurement.
 
+- **And the count check holds how many counts of cells the notes give in
+  words of their own.**  Such a count ("on the 4 cells with a VLAN") is
+  held to no run, so a later measurement can move it with nothing to say
+  so.  The count check's unit test now pins how many each pair's notes
+  give, compared for equality: a new one fails until it is written as
+  one of the sentences the count check reads, and one taken out fails
+  until its pin is lowered.  The IOS XR and Junos notes that the bullet
+  above mends would each have failed it.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

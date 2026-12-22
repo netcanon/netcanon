@@ -139,11 +139,15 @@ omitted, so the coverage gap is explicit.
     Write them with `python tools/refresh_measured_counts.py --write`,
     and after a change that moves them run it again; a sentence it
     names as untrue whatever its numbers is rewritten by hand.  A count
-    in other words is checked by nothing, so give one only where
-    nothing would ever need to change it.  A reference's `title` and
-    the file's header comments count no cells of a run ("6 fixture
-    cells", "0 render errors", a tally of the dispositions):
-    `tests/unit/audit/test_refresh_measured_counts.py` fails for one.
+    of cells in other words ("on the 4 cells with a VLAN") is held to
+    no run, so give one only where nothing would ever need to change
+    it.  `tests/unit/audit/test_refresh_measured_counts.py` pins how
+    many each pair's notes give, compared for equality: a new one fails
+    there until it is written as one of these sentences, and one taken
+    out until its pin is lowered.  A reference's `title` and the file's
+    header comments count no cells of a run ("6 fixture cells", "0
+    render errors", a tally of the dispositions): the same test module
+    fails for one.
 5.  Honest classification beats optimistic.  When you can't decide
     after ~5 minutes, mark `lossy` with `reason: "deferred to
     subsequent audit pass"` and move on — `meta.certainty` already
