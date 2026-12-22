@@ -242,7 +242,8 @@ per_field_expectation:
       Every account of the corpus is refused for its secret (see
       `local_users`).  This key carries the record-count collapse, and the
       name key is reclassified STRUCTURAL_ONLY against it.  No secret value is
-      quoted here; only kinds and counts.
+      quoted here; only kinds and counts.  Measured over 12 cells: drifted on
+      9, preserved on 0, both sides empty on 3.
     references: [iosxr-os10-surface]
 
   local_users[].name:
@@ -250,8 +251,9 @@ per_field_expectation:
     reason: >
       The names go with the accounts: none of 14 is written (see
       `local_users`).  The check counts the emptied list against
-      `local_users[].hashed_password`, so this key is STRUCTURAL_ONLY on the 9
-      cells with an account and trivially empty on the other 3.
+      `local_users[].hashed_password`, so this key is STRUCTURAL_ONLY on the
+      cells with an account and trivially empty on the others.  Measured over
+      12 cells: drifted on 9, preserved on 0, both sides empty on 3.
     references: [iosxr-os10-surface]
 
   local_users[].role:
@@ -439,8 +441,9 @@ per_field_expectation:
     reason: >
       No VLAN of this source is written (see `vlans[].description`), and the
       check counts the emptied list against that key, the first of the list:
-      this one is STRUCTURAL_ONLY on the 4 cells with a VLAN and trivially
-      empty on the other 8.  The 4 ids are tags of sub-interfaces.
+      this one is STRUCTURAL_ONLY on the cells with a VLAN and trivially empty
+      on the others.  Measured over 12 cells: drifted on 4, preserved on 0,
+      both sides empty on 8.  The 4 ids are tags of sub-interfaces.
     references: [iosxr-os10-surface]
 
   vlans[].ipv4_addresses:
@@ -450,8 +453,9 @@ per_field_expectation:
       it from a sub-interface tag, and an address stays on the sub-interface
       that carries it.  No VLAN of this source is written (see
       `vlans[].description`), and the check counts the emptied list against
-      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
-      cells with a VLAN and trivially empty on the other 8.
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the
+      cells with a VLAN and trivially empty on the others.  Measured over 12
+      cells: drifted on 4, preserved on 0, both sides empty on 8.
     references: [iosxr-os10-surface]
 
   vlans[].name:
@@ -460,8 +464,9 @@ per_field_expectation:
       A VLAN record of this source has no name: the IOS XR parser makes it
       from a sub-interface tag.  No VLAN of this source is written (see
       `vlans[].description`), and the check counts the emptied list against
-      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
-      cells with a VLAN and trivially empty on the other 8.
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the
+      cells with a VLAN and trivially empty on the others.  Measured over 12
+      cells: drifted on 4, preserved on 0, both sides empty on 8.
     references: [iosxr-os10-surface]
 
   vlans[].tagged_ports:
@@ -470,8 +475,9 @@ per_field_expectation:
       A VLAN record of this source has no member port: the IOS XR parser makes
       it from a sub-interface tag.  No VLAN of this source is written (see
       `vlans[].description`), and the check counts the emptied list against
-      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
-      cells with a VLAN and trivially empty on the other 8.
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the
+      cells with a VLAN and trivially empty on the others.  Measured over 12
+      cells: drifted on 4, preserved on 0, both sides empty on 8.
     references: [iosxr-os10-surface]
 
   vlans[].untagged_ports:
@@ -480,8 +486,9 @@ per_field_expectation:
       A VLAN record of this source has no member port: the IOS XR parser makes
       it from a sub-interface tag.  No VLAN of this source is written (see
       `vlans[].description`), and the check counts the emptied list against
-      that key, the first of the list: this one is STRUCTURAL_ONLY on the 4
-      cells with a VLAN and trivially empty on the other 8.
+      that key, the first of the list: this one is STRUCTURAL_ONLY on the
+      cells with a VLAN and trivially empty on the others.  Measured over 12
+      cells: drifted on 4, preserved on 0, both sides empty on 8.
     references: [iosxr-os10-surface]
 
   vxlan_vnis:

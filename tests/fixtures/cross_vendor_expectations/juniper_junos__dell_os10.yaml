@@ -206,12 +206,14 @@ per_field_expectation:
       The anchor renders, and on this path no membership comes back.  Five
       inputs have LAG members, 25 ports in all, each written with no
       `channel-group` line (see `lags`).  The check counts the drift against
-      `interfaces[].description` on the 7 cells whose interfaces list grows
-      (STRUCTURAL_ONLY) and finds this key empty on the other 4.  With port
-      names translated, as every API endpoint does (an absent port map is read
-      as an empty one), 23 of the 25 come back as members of a port-channel.
-      The other 2 are on one input where the translator gives two LAGs, and
-      their member ports in pairs, one OS10 name each, which the job lists.
+      `interfaces[].description` on the cells whose interfaces list grows
+      (STRUCTURAL_ONLY) and finds this key empty on the others.  Measured over
+      11 cells: drifted on 7, preserved on 0, both sides empty on 4.  With
+      port names translated, as every API endpoint does (an absent port map is
+      read as an empty one), 23 of the 25 come back as members of a
+      port-channel. The other 2 are on one input where the translator gives
+      two LAGs, and their member ports in pairs, one OS10 name each, which the
+      job lists.
     references: [junos-os10-surface]
 
   interfaces[].mtu:
@@ -250,8 +252,9 @@ per_field_expectation:
       No input states a VRRP group.  The drift this key shows is the
       interfaces list growing by a record for each VLAN (see
       `interfaces[].description`), which the check counts against that key:
-      this one is STRUCTURAL_ONLY on those 7 cells and trivially empty on the
-      other 4.
+      this one is STRUCTURAL_ONLY on those cells and trivially empty on the
+      others.  Measured over 11 cells: drifted on 7, preserved on 0, both
+      sides empty on 4.
     references: [junos-os10-surface]
 
   lags:

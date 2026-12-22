@@ -1954,6 +1954,13 @@ timestamp if your timezone matters for an audit.
   loss that no input reaches, since the AOS-S parser fills no VLAN
   description, and now says so.
 
+- **And nine of those notes keep their count where the count check reads
+  it.**  Seven notes from IOS XR onto OS10 and two from Junos onto OS10
+  had put their cell counts in words of their own, and one had lost its
+  count, so a later measurement could have moved them with nothing to
+  say so.  Each states its count again in the sentence the count check
+  holds to the measurement.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
