@@ -12,14 +12,14 @@
 # campus L2 edge survives almost completely while everything AOS-CX gained over
 # AOS-S is dropped whole.
 #
-# The dominant structural effect: the interface record list shrinks on 5 of
+# The dominant structural effect: the interface record list shrinks on 3 of
 # the 7 cells.  On those the reconciler gives the record-count drift to the
 # first `interfaces[].*` key (`name`) and folds every other sub-field into
-# STRUCTURAL_ONLY; the other 2 cells compare record by record.  No physical
-# port, LAG, loopback or SVI is ever dropped: the only records lost are 5
+# STRUCTURAL_ONLY; the other 4 cells compare record by record.  No physical
+# port, LAG, loopback or SVI is ever dropped: the only records lost are 3
 # `mgmt`, and 10 loopbacks (`loopback 0` -> `loopback0`) and 18 SVIs
 # (`vlan 101` -> `Vlan101`) come back renamed.  So the reasons below say per
-# key what fails on the 152 of 157 records that come back, instead of citing
+# key what fails on the 154 of 157 records that come back, instead of citing
 # the sibling keys as if they corroborated each other.
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
@@ -134,58 +134,65 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      The interface record list shrinks on 5 of the 7 cells (9->8, 9->8,
-      18->17, 42->41, 13->12), each by its `mgmt` port; on the other 2 (22->22,
-      44->44) `mgmt` comes back too.  Measured by re-running the round trip and
-      comparing record by record, those 5 are the only records lost: NO
-      physical port, LAG, loopback or SVI is among them.  28 come back under
-      another name, which the comparator pairs by the addresses they hold: 10
-      loopbacks (`loopback 0` -> `loopback0`, the record AOS-S reads
-      `interface loopback 0` as) and 18 SVIs (`vlan 101` -> `Vlan101`,
-      re-mounted from the VLAN record).  An SVI or a loopback that is shut on
-      AOS-CX is not written: an AOS-S VLAN cannot be disabled, and no AOS-S
-      form is known for a loopback that is down, so each is left out under a
-      `; review:` line and a warning in the job (measured on a config made
-      for it; no committed capture has one).  Re-author `mgmt` on the target.
+      The interface record list shrinks on 3 of the 7 cells (18->17, 42->41,
+      13->12), each by its `mgmt` port; on the other 4 (9->9, 9->9, 22->22,
+      44->44) `mgmt` comes back too.  The two leaf cells' has come back since
+      2026-12-06, when the AOS-CX parser began to read its static address: the
+      AOS-S render writes it under `interface mgmt`, beneath a `; review:`
+      line that says AOS-S holds an address in a VLAN, on a loopback or on the
+      OOBM port.  The two cells that shut theirs get `disable`, and a `;
+      review:` line for the DHCP client the render does not write there.  The
+      3 still lost are up with no static address -- the two core cells' take
+      one by DHCP, and the kitchen sink's states nothing -- and nothing is
+      written for them.  Measured by re-running the round trip and comparing
+      record by record, those 3 are the only records lost: NO physical port,
+      LAG, loopback or SVI is among them.  28 come back under another name,
+      which the comparator pairs by the addresses they hold: 10 loopbacks
+      (`loopback 0` -> `loopback0`, the record AOS-S reads `interface loopback
+      0` as) and 18 SVIs (`vlan 101` -> `Vlan101`, re-mounted from the VLAN
+      record).  An SVI or a loopback that is shut on AOS-CX is not written: an
+      AOS-S VLAN cannot be disabled, and no AOS-S form is known for a loopback
+      that is down, so each is left out under a `; review:` line and a warning
+      in the job (measured on a config made for it; no committed capture has
+      one).  Re-author `mgmt` on the target.
     references: [aoscx-aoss-surface]
 
   "interfaces[].description":
     disposition: lossy
     reason: >
-      Both matrices declare `/interfaces/interface/config/description` supported
-      and 123 of the 152 records that come back agree.  The 29 that do not are
-      of two kinds.  12 are SVI records: AOS-S re-mounts the SVI from the VLAN
-      record, so the SVI's own description is replaced by the VLAN name
-      (measured: `PROD-WEB-SVI` -> `PROD-WEB`).  17 are LAGs whose description
-      does not come back.  Physical-port and loopback descriptions survive
-      intact.  Capture SVI and LAG descriptions before migrating; port
+      Both matrices declare `/interfaces/interface/config/description`
+      supported and 125 of the 154 records that come back agree.  The 29 that
+      do not are of two kinds.  12 are SVI records: AOS-S re-mounts the SVI
+      from the VLAN record, so the SVI's own description is replaced by the
+      VLAN name (measured: `PROD-WEB-SVI` -> `PROD-WEB`).  17 are LAGs whose
+      description does not come back.  Physical-port and loopback descriptions
+      survive intact.  Capture SVI and LAG descriptions before migrating; port
       descriptions need no action.
     references: [aoscx-aoss-surface]
 
   "interfaces[].enabled":
     disposition: good
     note: >
-      On every record that comes back the admin state is the source's: none
-      of the 152 differs.  Every interface of the committed captures is up; a
-      port that is shut is written `disable` and read back down (measured on
-      a config made for it).  An SVI or a loopback that is shut is not
-      written at all -- an AOS-S VLAN cannot be disabled, and no AOS-S form is
-      known for a loopback that is down -- and is left out under a `; review:`
-      line and a warning in the job: the record is lost, which
-      `interfaces[].name` counts, rather than arriving up.  (This key once
-      said a shut SVI arrived up, which it did until the AOS-S renderer
-      refused it; and before that it counted 16 SVIs that moved `False` ->
-      `True`, because the AOS-CX parser read every VLAN interface as shut.)
+      On every record that comes back the admin state is the source's: none of
+      the 154 differs.  A port that is shut is written `disable` and read back
+      down: the `mgmt` port of the two cells that shut it, and a port of the
+      kitchen sink.  An SVI or a loopback that is shut is not written at all
+      -- an AOS-S VLAN cannot be disabled, and no AOS-S form is known for a
+      loopback that is down -- and is left out under a `; review:` line and a
+      warning in the job: the record is lost, which `interfaces[].name`
+      counts, rather than arriving up.  (This key once said a shut SVI arrived
+      up, which it did until the AOS-S renderer refused it; and before that it
+      counted 16 SVIs that moved `False` -> `True`, because the AOS-CX parser
+      read every VLAN interface as shut.)
     references: [aoscx-aoss-surface]
 
   "interfaces[].mtu":
     disposition: lossy
     reason: >
-      An independent loss, not the record-count effect: 50 of the 152 records
+      An independent loss, not the record-count effect: 50 of the 154 records
       that come back disagree, and all 50 are the same transition on a
-      physical port —
-      MTU `9198` arrives unset.  Every jumbo-framed uplink in the corpus silently
-      reverts to the target default. aruba_aoss declares
+      physical port — MTU `9198` arrives unset.  Every jumbo-framed uplink in
+      the corpus silently reverts to the target default. aruba_aoss declares
       `/interfaces/interface/config/mtu` lossy for this. Re-apply jumbo MTU on
       every uplink after cutover.
     references: [aoscx-aoss-surface]
@@ -193,15 +200,18 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Declared supported on both sides at `/interfaces/interface/ipv4/address/ip`
-      + `prefix-length`, and every address on a record that comes back keeps
-      its address and prefix.  What is lost is the anycast companion:
-      aruba_aoss declares
+      Declared supported on both sides at
+      `/interfaces/interface/ipv4/address/ip` + `prefix-length`, and every
+      address on a record that comes back keeps its address and prefix.  What
+      is lost is the anycast companion: aruba_aoss declares
       `/interfaces/interface/ipv4/address/virtual-gateway-address`
       unsupported, and the AOS-CX `active-gateway ip` that 15 of the 18 SVIs
       carry on their address does not come back -- the same 15 that
-      `vlans[].ipv4_addresses` measures on the VLAN mount.  On the 2 cells that
-      compare record by record that is the drift this key records.
+      `vlans[].ipv4_addresses` measures on the VLAN mount.  Of the 4 cells
+      that compare record by record, that is the drift this key records on the
+      2 whose SVIs carry it (`canu_csm17_spine001_ipv6_vrf`,
+      `netutils_aoscx_snmpv3_glcx1009`); the 2 leaf cells' addresses come back
+      whole, the `mgmt` port's among them.
     references: [aoscx-aoss-surface]
 
   "interfaces[].ipv6_addresses":
@@ -232,17 +242,16 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      44 of the 152 records that come back disagree, all of them ports, and
-      every difference is the same
-      rename: `lag 1` -> `trk1`.  The membership itself is intact — no port loses
-      its bundle.  `tools/run_phase4_reconciliation.py::_canonical_lag_name`
-      exists to forgive exactly this class of rename on this key, but its regex
-      accepts `trk<N>` and not AOS-CX's native `lag <N>` spelling with the space,
-      so the pair falls through to raw equality; and in any case the parent
-      record list drifts on 5 of the 7 cells, which forces every sub-field
+      44 of the 154 records that come back disagree, all of them ports, and
+      every difference is the same rename: `lag 1` -> `trk1`.  The membership
+      itself is intact — no port loses its bundle.
+      `tools/run_phase4_reconciliation.py::_canonical_lag_name` exists to
+      forgive exactly this class of rename on this key, but its regex accepts
+      `trk<N>` and not AOS-CX's native `lag <N>` spelling with the space, so
+      the pair falls through to raw equality; and in any case the parent
+      record list drifts on 3 of the 7 cells, which forces every sub-field
       drifted there regardless of the equivalence.  Treat this as a
-      naming-shape finding, not
-      lost membership.
+      naming-shape finding, not lost membership.
     references: [aoscx-aoss-surface]
 
   "interfaces[].vrrp_groups":

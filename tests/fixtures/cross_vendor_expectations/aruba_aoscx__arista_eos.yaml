@@ -10,15 +10,21 @@
 # addressing, port membership, LAGs, local users, SNMP — and NOT the fabric
 # surface EOS is built around.
 #
-# The dominant loss on this pair is structural, not per-attribute: the
-# interface list shrinks (9 -> 5 on the representative cell).  Where it
-# does, the harness charges the loss to `interfaces[].name` and measures
-# every later `interfaces[].*` sub-field as STRUCTURAL_ONLY, whatever it is
+# The dominant loss on this pair was structural, not per-attribute: the
+# interface list shrank (9 -> 5 on the representative cell).  Since
+# 2026-11-12 a LAG or a loopback comes back under its name without the
+# space (`lag 1` -> `lag1`), and since 2026-12-06 a `mgmt` port with an
+# address or a DHCP client comes back too, so the list keeps its length
+# on six of the seven cells; the kitchen sink's `mgmt`, which states
+# nothing the render writes, is lost (13 -> 12).  Where a list shrinks,
+# the harness charges the loss to `interfaces[].name` and measures every
+# later `interfaces[].*` sub-field as STRUCTURAL_ONLY, whatever it is
 # declared.  So each sub-field below is declared on what a record that
-# survives carries: description, admin state, MTU and IPv6 arrive intact on
-# the cells whose records line up, and are `good`; the type, IPv4 and LAG
-# membership are lossy on their own merits, and `interfaces[].vrrp_groups`
-# is `unsupported` (AOS-CX declares that whole subtree unsupported).
+# survives carries: description, admin state, MTU, IPv4 and IPv6 arrive
+# intact on the cells whose records line up, and are `good`; the type and
+# LAG membership are lossy on their own merits, and
+# `interfaces[].vrrp_groups` is `unsupported` (AOS-CX declares that whole
+# subtree unsupported).
 #
 # Dispositions are grounded in the codecs' `CapabilityMatrix` declarations and
 # a full `run_full_mesh.py` pass over the committed corpus, resolved through
@@ -124,60 +130,65 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      The interface inventory shrinks across this pair — 9 interfaces in the
-      AOS-CX source against 5 in the EOS render on the representative cell.
-      AOS-CX enumerates every physical campus port in `show running-config`,
-      including ports carrying only default configuration; the EOS render
-      emits the interfaces the canonical model considers configured.  Ports
-      that vanish take their whole record with them: the loss is charged
+      Drifts on all 7 cells.  On six every record comes back, and the EOS
+      parser reads an AOS-CX name with the space taken out (`lag 1` -> `lag1`,
+      `loopback 0` -> `loopback0`, `vlan 101` -> `vlan101`).  Until 2026-11-12
+      a LAG or a loopback did not come back at all, and neither did a `mgmt`
+      port that is up, so the representative cell went 9 -> 5.  Since
+      2026-12-06 the `mgmt` port comes back on those six: the two leaf cells'
+      static address since the AOS-CX parser began to read it, and the two
+      core cells' DHCP client since it began to read `ip dhcp` and the EOS
+      render to write `ip address dhcp`; on the two cells that shut it, it
+      came back already.  The kitchen sink's `mgmt` states nothing the render
+      writes, so that cell loses that record (13 -> 12): the loss is charged
       here, and the sub-fields below say what a record that survives keeps.
-      Inventory the source port list before cutover if port-by-port parity
-      matters.
+      Build the port-name mapping before cutover, and plan the out-of-band
+      management port separately.
     references: [aoscx-arista-surface]
 
   "interfaces[].description":
     disposition: good
     note: >
       Both matrices declare `/interfaces/interface/config/description`
-      supported, and a record that survives keeps its description intact
-      (both cells whose records line up).  A record that does not survive
-      takes it along — that loss is `interfaces[].name`'s.
+      supported, and a record that survives keeps its description intact (the
+      six cells whose records line up).  A record that does not survive takes
+      it along — that loss is `interfaces[].name`'s.
     references: [aoscx-arista-surface]
 
   "interfaces[].enabled":
     disposition: good
     note: >
       Admin state is declared supported on both sides and is preserved on
-      every surviving record (both cells whose records line up).  A dropped
+      every surviving record (the six cells whose records line up).  A dropped
       port takes its shutdown/no-shutdown state with it, so a port that was
-      administratively down on AOS-CX is absent on EOS rather than down —
-      the loss of `interfaces[].name`.
+      administratively down on AOS-CX is absent on EOS rather than down — the
+      loss of `interfaces[].name`.
     references: [aoscx-arista-surface]
 
   "interfaces[].mtu":
     disposition: good
     note: >
       `/interfaces/interface/config/mtu` is supported on both sides and a
-      record that survives keeps its MTU (both cells whose records line up).
-      Re-check MTU on any uplink after cutover — a dropped record leaves the
-      target at its default, which is the loss of `interfaces[].name`.
+      record that survives keeps its MTU (the six cells whose records line
+      up). Re-check MTU on any uplink after cutover — a dropped record leaves
+      the target at its default, which is the loss of `interfaces[].name`.
     references: [aoscx-arista-surface]
 
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
       Routed-port addressing is declared supported on both sides
-      (`/interfaces/interface/ipv4/address/ip` + `prefix-length`) and rides
-      on the interface record; every cell whose records line up keeps
-      each address.  An active-gateway address beside the interface's own
-      is written `ip address <own>` and then `ip virtual-router address
-      <gateway>`, and reads back as the one record it was (up to 0.8.2 it
-      was written `ip address virtual` and read back as two).  The
-      AOS-CX parser reads one active-gateway MAC for the switch
-      (`anycast_gateway_mac`; the AOS-CX matrix declares the per-address
-      MAC lossy), a loss of the source parse that no cell of this pair
-      can show.  The cells that drift are those whose interface count
-      differs (the loss of `interfaces[].name`).
+      (`/interfaces/interface/ipv4/address/ip` + `prefix-length`) and rides on
+      the interface record; every cell whose records line up keeps each
+      address.  An active-gateway address beside the interface's own is
+      written `ip address <own>` and then `ip virtual-router address
+      <gateway>`, and reads back as the one record it was (up to 0.8.2 it was
+      written `ip address virtual` and read back as two).  The AOS-CX parser
+      reads one active-gateway MAC for the switch (`anycast_gateway_mac`; the
+      AOS-CX matrix declares the per-address MAC lossy), a loss of the source
+      parse that no cell of this pair can show.  The one cell that drifts, the
+      kitchen sink, is the one whose interface count differs (the loss of
+      `interfaces[].name`).
     references: [aoscx-arista-surface]
 
   "interfaces[].ipv6_addresses":
@@ -195,19 +206,21 @@ per_field_expectation:
     reason: >
       aruba_aoscx declares `/interfaces/interface/config/type` LOSSY in its
       own right — the AOS-CX port-type distinction does not survive the
-      canonical round-trip intact — and the record drop compounds it.  Two
-      independent causes, one disposition.
+      canonical round-trip intact — and on the kitchen sink, which loses its
+      `mgmt` record, the record drop compounds it.  Two independent causes,
+      one disposition.
     references: [aoscx-arista-surface]
 
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
       The audit applies LAG-name canonicalisation to this key, so a pure
-      `lag1` <-> `Port-Channel1` rename would NOT count as drift.  It
-      drifts on the cells whose records line up as well, so the loss is this
-      key's own and not only the record count's.  The round-trip in `lags`
-      shows it: the member interface `1/1/32` is not among the 5 survivors
-      and the render emits no channel-group.
+      `lag1` <-> `Port-Channel1` rename would NOT count as drift.  It drifts
+      on the six cells whose records line up as well, so the loss is this
+      key's own and not only the record count's: all 44 member ports of the
+      corpus come back, and not one with a LAG.  The round-trip in `lags`
+      shows why: the member interface `1/1/32` comes back, and the render
+      emits no channel-group.
     references: [aoscx-arista-surface]
 
   "interfaces[].vrrp_groups":

@@ -14,14 +14,15 @@
 # position, and the Junos re-parse reads only the first token.  So every
 # `lag <n>` collapses into one record named `lag`, every `loopback <n>` into
 # one named `loopback`, every `vlan <n>` into one named `vlan`.  Measured over
-# the corpus: 157 source interfaces -> 109, of which 90 are name-matched
-# survivors (88 physical `1/1/x` ports + the 2 `mgmt` records that survive)
-# and 19 are collapsed placeholders standing in for 67 source records.
+# the corpus: 157 source interfaces -> 113, of which 94 are name-matched
+# survivors (88 physical `1/1/x` ports + the 6 `mgmt` records that survive)
+# and 19 are collapsed placeholders standing in for the 62 logical records;
+# the kitchen sink's `mgmt` is lost.
 #
 # Consequence: EVERY `interfaces[].*` sub-field is measured as drifted on all
 # 7 cells, so declaring any of them `good` would manufacture a CODEC_BUG —
-# even though on the 90 surviving records `description`, `enabled`, `mtu` and
-# `ipv4_addresses` are identical 90/90, 90/90, 90/90 and 13/13.
+# even though on the 94 surviving records `description`, `enabled`, `mtu` and
+# `ipv4_addresses` are identical 94/94, 94/94, 94/94 and 15/15.
 #
 # What is genuinely BETTER here than on the aruba_aoscx -> arista_eos pair:
 # LAG membership survives on 6 of 7 cells.  What is WORSE: the interface
@@ -139,19 +140,20 @@ per_field_expectation:
     reason: >
       Interface identity, not inventory size, is what breaks here.  AOS-CX
       names its logical interfaces with an embedded space; the Junos render
-      emits that name verbatim (`set interfaces lag 1 description "..."`,
-      `set interfaces loopback 0 unit 0 family inet address ...`) and the
-      Junos re-parse reads the name as the first token only.  Every `lag <n>`
+      emits that name verbatim (`set interfaces lag 1 description "..."`, `set
+      interfaces loopback 0 unit 0 family inet address ...`) and the Junos
+      re-parse reads the name as the first token only.  Every `lag <n>`
       therefore collapses into one record named `lag`, every `loopback <n>`
       into one `loopback`, every `vlan <n>` into one `vlan`.  Measured across
-      the 7 cells: 157 source interfaces -> 109, comprising 90 name-matched
-      survivors and 19 collapsed placeholders standing in for 67 source
+      the 7 cells: 157 source interfaces -> 113, comprising 94 name-matched
+      survivors and 19 collapsed placeholders standing in for the 62 logical
       records.  Physical `1/1/x` ports survive one-for-one on every cell;
-      `mgmt` survives on only 2 of 7 — exactly the two where it is
-      administratively down, which is what gives the render something to emit.
-      Inventory the
-      logical interfaces before cutover and re-create them on the target with
-      Junos-native names (`ae1`, `lo0`, `irb.101`).
+      `mgmt` survives on 6 of 7: the two where it is administratively down,
+      and since 2026-12-06, when the AOS-CX parser began to read them, the two
+      leaf cells' (a static address) and the two core cells' (a DHCP client).
+      The kitchen sink's states nothing the render writes, and is lost.
+      Inventory the logical interfaces before cutover and re-create them on
+      the target with Junos-native names (`ae1`, `lo0`, `irb.101`).
     references: [aoscx-junos-surface]
 
   "interfaces[].description":
@@ -159,7 +161,7 @@ per_field_expectation:
     reason: >
       Both matrices declare `/interfaces/interface/config/description`
       supported, and the measurement agrees on every record that keeps its
-      identity — descriptions are identical on all 90 surviving name-matched
+      identity — descriptions are identical on all 94 surviving name-matched
       records.  It is lossy here only because the record it belongs to may not
       survive; see `interfaces[].name`.  Practically: descriptions on physical
       ports migrate, descriptions on LAG / loopback / SVI interfaces do not.
@@ -169,7 +171,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Admin state is declared supported on both sides and is identical on all
-      90 surviving name-matched records; lossy on this pair because the record
+      94 surviving name-matched records; lossy on this pair because the record
       set loses identity (`interfaces[].name`).  A logical interface that was
       administratively down on AOS-CX does not arrive as down on Junos — it
       arrives as part of a collapsed placeholder record, or not at all.
@@ -179,22 +181,23 @@ per_field_expectation:
     disposition: lossy
     reason: >
       `/interfaces/interface/config/mtu` is supported on both sides and is
-      identical on all 90 surviving name-matched records; lossy here for the
-      same structural reason as the rest of the interface sub-fields.
-      Re-check MTU on any aggregated uplink after cutover — a `lag <n>` record
-      that loses its identity silently reverts the target to its default.
+      identical on all 94 surviving name-matched records; lossy here for the
+      same structural reason as the rest of the interface sub-fields. Re-check
+      MTU on any aggregated uplink after cutover — a `lag <n>` record that
+      loses its identity silently reverts the target to its default.
     references: [aoscx-junos-surface]
 
   "interfaces[].ipv4_addresses":
     disposition: lossy
     reason: >
       Routed-port addressing is supported on both sides and survives intact on
-      every surviving record that carries it (13 of 13 records with data are
-      byte-identical).  Lossy because routed addressing on AOS-CX
-      predominantly rides on the `vlan <n>` and `loopback <n>` records, which
-      are exactly the class that loses identity.  Note the VLAN-level SVI
-      surface is a separate and much better story — see
-      `vlans[].ipv4_addresses`, which is `good` on this pair.
+      every surviving record that carries it (15 of 15 records with data are
+      byte-identical, the two leaf cells' `mgmt` among them since 2026-12-06).
+      Lossy because routed addressing on AOS-CX predominantly rides on the
+      `vlan <n>` and `loopback <n>` records, which are exactly the class that
+      loses identity.  Note the VLAN-level SVI surface is a separate and much
+      better story — see `vlans[].ipv4_addresses`, which is `good` on this
+      pair.
     references: [aoscx-junos-surface]
 
   "interfaces[].ipv6_addresses":
@@ -213,12 +216,12 @@ per_field_expectation:
     disposition: lossy
     reason: >
       This one has an INDEPENDENT cause, measured separately from the record
-      collapse: on all 90 surviving name-matched records the canonical type
+      collapse: on all 94 surviving name-matched records the canonical type
       changes from `ianaift:ethernetCsmacd` to the empty string.  These are
       records that survive intact in every other respect, so the attribute is
       dropped in its own right — and aruba_aoscx independently declares
-      `/interfaces/interface/config/type` lossy in its own matrix.  Two causes,
-      one disposition.
+      `/interfaces/interface/config/type` lossy in its own matrix.  Two
+      causes, one disposition.
     references: [aoscx-junos-surface]
 
   "interfaces[].lag_member_of":

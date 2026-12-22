@@ -20,8 +20,9 @@
 # every LAG, and the anycast gateway surface.
 #
 # READ THIS BEFORE COMPARING WITH `aruba_aoscx__arista_eos.yaml`: same source,
-# opposite structural shape.  There the interface list shrank (9 -> 5) and
-# dragged every `interfaces[].*` sub-field into a loss.  Here the interface
+# another structural shape.  There the interface list shrank (9 -> 5 on the
+# representative cell) until 2026-11-12, and a name still changes on every
+# cell (`lag 1` -> `lag1`).  Here the interface
 # inventory is FULLY PRESERVED: 157 records in, 157 out, identical name sets on
 # all 7 cells.  Every interface loss below is therefore a genuine per-attribute
 # loss standing on its own measurement, and the interface sub-fields that

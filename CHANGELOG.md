@@ -1507,6 +1507,24 @@ timestamp if your timezone matters for an audit.
   gave the earlier totals, and so did the NX-OS notes, which quote the
   EOS one; they give these now.
 
+- **And the AOS-CX notes onto EOS, AOS-S, IOS-XE, Junos and VyOS.**
+  Since 2026-12-06 the AOS-CX parser reads the static address and the
+  `ip dhcp` of a management port, and EOS writes a DHCP client's `ip
+  address dhcp`, so the `mgmt` port of six of the seven inputs comes
+  back onto EOS, IOS-XE and Junos, and of four onto AOS-S, which writes
+  nothing for one that is up with only a DHCP client; the Junos and
+  AOS-S notes said two, and the IOS-XE header said five inputs lost
+  theirs.  On EOS a LAG or a loopback has come back since 2026-11-12,
+  under its name without the space, where the notes still said 9 records
+  came back as 5.  The totals are 156 of 157 records onto EOS and
+  IOS-XE, 154 onto AOS-S, and 113 onto Junos, 94 of them under their own
+  name.  The EOS header no longer counts IPv4 among the lossy fields,
+  which it has not been since 2026-12-06, and the VyOS header, which
+  sets itself beside the EOS notes, says what they show now.  The AOS-S
+  note on admin state said every interface of the inputs is up, which
+  was wrong when it was written: two inputs shut their `mgmt` port, and
+  it comes back down.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of
