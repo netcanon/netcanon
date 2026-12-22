@@ -1577,6 +1577,16 @@ timestamp if your timezone matters for an audit.
   And the IOS-XE CLI note counted one IPv6 record where there are two:
   both come back.
 
+- **And the AOS-CX notes onto OS10 say what the check measures.**  Five
+  reasons said only that the value does not survive the round trip.  On
+  the path the check runs, which does not translate port names, an
+  AOS-CX LAG is written under its own name, which OS10 reads as an
+  interface: none of 34 LAGs and none of 44 memberships comes back, and
+  a LAG's VLAN entries come back as `lagN`.  Every other VLAN entry
+  comes back but VLAN 1's on two inputs, and no interface record is
+  lost.  With port names translated, as every API endpoint does, all 34
+  LAGs and all 44 memberships come back.
+
 - **An interface of several IPv4 addresses keeps them all, and its
   primary one.**  EOS, NX-OS, IOS XR, AOS-CX and OS10 keep one primary
   address an interface: a line without `secondary` takes the place of

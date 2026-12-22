@@ -175,9 +175,12 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both
-      sides empty on 0.
+      The anchor renders, and on this path no membership comes back. Measured
+      over 7 cells: drifted on 7, preserved on 0, both sides empty on 0.
+      Every cell has LAG members, 44 ports in all, and each is written with no
+      `channel-group` line: see `lags`.  With port names translated, as every
+      API endpoint does (an absent port map is read as an empty one), every
+      one is a member of its port-channel on the target (44 of 44).
     references: [aoscx-os10-surface]
 
   interfaces[].mtu:
@@ -196,9 +199,19 @@ per_field_expectation:
   interfaces[].name:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both
-      sides empty on 0.
+      The anchor renders, and on this path a name with a space in it comes
+      back without the space. Measured over 7 cells: drifted on 7, preserved
+      on 0, both sides empty on 0.  No record is lost.  Of the 157, 95 come
+      back under their own name and 62 with the space taken out of it: the 34
+      LAGs (`lag 1` -> `lag1`), 18 SVIs (`vlan 4000` -> `vlan4000`) and 10
+      loopbacks (`loopback 0` -> `loopback0`), each written under its AOS-CX
+      name, since this check renders without port-name translation.  With port
+      names translated, as every API endpoint does (an absent port map is read
+      as an empty one), each is written in OS10's own form and all 157 come
+      back.  On 5 cells the list also gains a record, 7 in all: OS10's one
+      label for a VLAN is its SVI's description (see `vlans[].name`), so a
+      named VLAN with no SVI of its own is given one (`interface vlan11` with
+      the name as its `description`).
     references: [aoscx-os10-surface]
 
   interfaces[].vrrp_groups:
@@ -214,9 +227,18 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both
-      sides empty on 0. Sample drift: all 1 lags dropped.
+      The anchor renders, and on this path no LAG comes back as one. Measured
+      over 7 cells: drifted on 7, preserved on 0, both sides empty on 0.
+      Sample drift: all 1 lags dropped.  Every cell has a LAG, 34 in all.
+      This check renders without port-name translation, so an AOS-CX LAG is
+      written under its own name (`interface lag 1`), which the OS10 parser
+      reads as an interface (`lag1`, see `interfaces[].name`) and not as a
+      port-channel, and each of its member ports is written with no
+      `channel-group` line, since OS10 reads no port-channel number from `lag
+      1`.  With port names translated, as every API endpoint does (an absent
+      port map is read as an empty one), each is written `interface
+      port-channel<N>` and comes back as a LAG with every member: 34 of 34
+      LAGs, and 44 of 44 memberships (measured 2026-12-22).
     references: [aoscx-os10-surface]
 
   local_users:
@@ -454,17 +476,28 @@ per_field_expectation:
   vlans[].tagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both
-      sides empty on 0.
+      The anchor renders, and every tagged port comes back but VLAN 1's on two
+      cells. Measured over 7 cells: drifted on 7, preserved on 0, both sides
+      empty on 0.  Of 126 entries, 12 come back as they were and 112 are a
+      LAG, read back under the name it is written with on this path (`lag 1`
+      -> `lag1`; see `lags`), in every cell.  The other 2 are VLAN 1's one
+      port on the two `aoscx_dcn_arch3_*leaf1a` cells, which goes with the
+      VLAN (see `vlans[].id`).  With port names translated, as every API
+      endpoint does (an absent port map is read as an empty one), each LAG
+      entry comes back under its `port-channel<N>` name.
     references: [aoscx-os10-surface]
 
   vlans[].untagged_ports:
     disposition: lossy
     reason: >
-      The anchor renders but the value does not survive the round
-      trip. Measured over 7 cells: drifted on 7, preserved on 0, both
-      sides empty on 0.
+      The anchor renders, and every untagged port comes back. Measured over 7
+      cells: drifted on 7, preserved on 0, both sides empty on 0.  Of 51
+      entries, 29 come back as they were and 22 are a LAG, read back under the
+      name it is written with on this path (`lag 1` -> `lag1`; see `lags`).
+      On the two `aoscx_dcn_arch3_*leaf1a` cells the drift is the record count
+      (VLAN 1, see `vlans[].id`).  With port names translated, as every API
+      endpoint does (an absent port map is read as an empty one), each LAG
+      entry comes back under its `port-channel<N>` name.
     references: [aoscx-os10-surface]
 
   vxlan_vnis:
