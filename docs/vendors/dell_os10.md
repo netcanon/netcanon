@@ -219,6 +219,25 @@ This matters in both directions:
   what stood after it was not read either, with nothing said, so a group
   whose `track` line came before its `priority` line was written with
   priority 100.  Check the priorities of the groups in jobs run then.
+- **A line indented under a group is the group's.**  A line indented
+  deeper than the `vrrp-group` (or `vrrp-ipv6-group`) line is the
+  group's, whatever its word, and never the interface's.  Whether
+  OS10's VRRP mode takes `shutdown` is not established: the words the
+  parser takes in a group are the user guide's for that mode
+  (`virtual-address`, `priority`, `preempt`, `advertise-interval`,
+  `track`, `authentication`), and `shutdown` is not among them.  A
+  running-config prints only lines the switch took, so a group with
+  `shutdown` indented under it is read as not in force: it is left
+  out, in a row that names its interface and group number.  Read the
+  other way, a live gateway would answer for its address on the
+  target, which is the worse error.  `no shutdown` there and any other
+  word are said in a row and the group is kept; what is under a
+  `vrrp-ipv6-group` is said by that group's row.  A line at the indent
+  of the `vrrp-group` line is read as before: a word of the group is
+  the group's, and any other word ends the group and is the
+  interface's.  ⚠️ Up to 0.8.2 a `shutdown` indented under a group
+  shut the interface on every target, and a `description` there
+  replaced the interface's, with nothing said.
 
 ⚠️ **One parsing subtlety worth knowing if you read the configs
 yourself:** OS10 device dumps separate an SVI's L3 block from its

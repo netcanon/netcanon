@@ -149,6 +149,7 @@ from ..._tier3_detection import (
     IN_NO_STANZA_RUNS_SHOWN,
     in_no_stanza_row,
     is_a_dellos10_section_line,
+    left_out_rows,
     unread_top_level_rows,
 )
 from ..._time_zones import offset_zone, unread_zone_row, zone_name
@@ -319,12 +320,14 @@ _CHANNEL_GROUP_RE = re.compile(
 #       no preempt
 #
 #: ``vrrp-group <1-255>`` opens a group.  Sub-command indent is NOT stable
-#: (``virtual-address`` appears at both one and two spaces across the
-#: corpus), so the block is tracked by state in the scratch rather than by
-#: measuring indent depth: a line that begins with one of these words is
-#: the open group's, and any other word closes it
-#: (:func:`_on_vrrp_line`).  The words are those of Dell's OS10 user
-#: guide for the INTERFACE-VRRP mode, and are compared whole:
+#: (``virtual-address`` is printed both deeper than the ``vrrp-group``
+#: line and at its own indent across the corpus), so the block is tracked
+#: by state in the scratch: a line that begins with one of these words is
+#: the open group's at any depth, a line of any other word that is
+#: indented deeper than the ``vrrp-group`` line is the group's too, and
+#: any other line closes it (:func:`_on_vrrp_line`).  The words are those
+#: of Dell's OS10 user guide for the INTERFACE-VRRP mode, and are compared
+#: whole:
 #: ``priority-flow-control mode on`` is on 24 ordinary data ports of the
 #: corpus.  A guide's example types ``authentication simple-text``, its
 #: command page ``authentication-type simple-text``.
@@ -1635,6 +1638,9 @@ def _new_iface_scratch(name: str) -> dict:
         # interval}}.
         "vrrp_groups": {},
         "_vrrp_gid": None,   # active group while inside a vrrp-group block
+        # The indent of the ``vrrp-group`` or ``vrrp-ipv6-group`` line
+        # whose block is open; ``None`` where none is.
+        "_vrrp_indent": None,
     }
 
 
@@ -1691,12 +1697,29 @@ def _on_vrrp_line(current: dict, line: str, unread: Unread) -> bool:
     """Read *line* of the stanza *current* if it is of a VRRP group, and
     say whether it was one.
 
-    Tracked by scratch state rather than indent depth: the sub-command
-    indent is not stable across the corpus.  A statement of the group that
-    is not read leaves the group open and has a row.  Up to 0.8.2 it
-    closed the group with nothing said, and what the group states after
-    it was read by nobody: the priority after a ``track`` line, for one,
-    so that the group had priority 100.
+    Tracked by scratch state, and by depth only where depth says it: the
+    sub-command indent is not stable across the corpus, and four inputs
+    print a group's ``virtual-address`` at the indent of its
+    ``vrrp-group`` line.  A statement of the group that is not read
+    leaves the group open and has a row.  Up to 0.8.2 it closed the group
+    with nothing said, and what the group states after it was read by
+    nobody: the priority after a ``track`` line, for one, so that the
+    group had priority 100.
+
+    A line indented deeper than the line that opened the block is the
+    block's, whatever its word, and is never handed back to the
+    interface's readers.  Up to 0.8.2 a word the group does not take
+    closed it, and the interface read the line: a ``shutdown`` indented
+    under a group shut the port on every target, a ``description`` there
+    was the interface's, and every line under a ``vrrp-ipv6-group`` went
+    to the interface.  Whether OS10's VRRP mode takes ``shutdown`` is not
+    established; a running-config prints only lines the device took, so
+    a group with ``shutdown`` under it is read as not in force, and is
+    left out and said (:func:`_parse_interfaces`): a live gateway on the
+    target would be the worse error.  ``no shutdown`` there and any other
+    word have a row, and the group stays open.  A line at the indent of
+    the block's own line, or shallower, that is not one of the group's
+    words closes the block and is the interface's, as before.
 
     Args:
         current: The scratch of the interface.
@@ -1706,7 +1729,10 @@ def _on_vrrp_line(current: dict, line: str, unread: Unread) -> bool:
     """
     words = line.split()
     word = words[0].lower() if words else "!"
+    # As the readers count it: any white space is indentation.
+    indent = len(line) - len(line.lstrip())
     if word == "vrrp-group" and len(words) == 2:
+        current["_vrrp_indent"] = indent
         current["_vrrp_gid"] = gid = group_number(words[1])
         if gid is None:
             unread.add(current["name"], [("a group number above 4095", None)])
@@ -1718,11 +1744,21 @@ def _on_vrrp_line(current: dict, line: str, unread: Unread) -> bool:
         return True
     if word == "vrrp-ipv6-group":
         # A group of its own, with statements of the same names.
+        current["_vrrp_indent"] = indent
         current["_vrrp_gid"] = None
         unread.add(current["name"], [("ipv6 group", group_number(words[-1]))])
         return True
+    block = current["_vrrp_indent"]
+    if block is None:
+        return False
+    deeper = indent > block
     gid = current["_vrrp_gid"]
     if gid is None:
+        # An IPv6 group, or a group whose number is not read: what is
+        # indented under it is said by the block's own row.
+        if deeper:
+            return True
+        current["_vrrp_indent"] = None
         return False
     if word.startswith("!"):
         return True
@@ -1730,8 +1766,17 @@ def _on_vrrp_line(current: dict, line: str, unread: Unread) -> bool:
     if not stated:
         word = words[1].lower()
     if word not in _VRRP_STATEMENTS:
-        current["_vrrp_gid"] = None
-        return False
+        if not deeper:
+            current["_vrrp_gid"] = current["_vrrp_indent"] = None
+            return False
+        if word == "shutdown" and len(words) == (1 if stated else 2):
+            if stated:
+                current["vrrp_groups"][gid]["shutdown"] = True
+            else:
+                unread.add(current["name"], [("no shutdown", gid)])
+            return True
+        unread.add(current["name"], [("another statement", gid)])
+        return True
     group, rest = current["vrrp_groups"][gid], words[1:]
     if word == "preempt" and len(words) == (1 if stated else 2):
         group["preempt"] = stated
@@ -1766,9 +1811,13 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
 
     Returns:
         The interfaces, and the rows of ``dropped_tier3_sections`` for the
-        statements of their VRRP groups that are not read.
+        statements of their VRRP groups that are not read, and for each
+        group with a ``shutdown`` indented under it, which is left out
+        (:func:`_on_vrrp_line`).
     """
     vrrp_unread = Unread("vrrp")
+    # ``("disabled-vrrp", path)`` for each group that is left out.
+    vrrp_left_out: list[tuple[str, tuple[str, ...]]] = []
     # What each interface states about its trunk, by the name its
     # header writes: a stanza can be met twice, and the list is the
     # interface's.
@@ -1875,14 +1924,21 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
             current["lag_member_of"] = f"port-channel{int(cgm.group(1))}"
             return
 
+    def _build(scratch: dict) -> CanonicalInterface:
+        for gid, group in sorted(scratch["vrrp_groups"].items()):
+            if group.get("shutdown"):
+                vrrp_left_out.append((
+                    "disabled-vrrp",
+                    ("interface", scratch["name"], "vrrp-group", str(gid)),
+                ))
+        return trunks.made(scratch["trunk_key"], _build_canonical_interface(scratch))
+
     interfaces = scan_stanzas(
         raw.splitlines(),
         is_header=_IFACE_RE.match,
         open_scratch=_open,
         on_line=_on_line,
-        build=lambda scratch: trunks.made(
-            scratch["trunk_key"], _build_canonical_interface(scratch),
-        ),
+        build=_build,
         is_terminator=_column_zero_terminator,
     )
     # A trunk with no allowed line carries what the platform's trunk
@@ -1897,7 +1953,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
             iface.trunk_allowed_vlans = trunk_list_read(
                 _VENDOR, iface.trunk_allowed_vlans, iface.trunk_native_vlan,
             )
-    return interfaces, vrrp_unread.rows()
+    return interfaces, vrrp_unread.rows() + left_out_rows(vrrp_left_out)
 
 
 def _build_canonical_interface(raw: dict) -> CanonicalInterface:
@@ -1936,7 +1992,9 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
     # VRRP groups (Phase 3b) → CanonicalVRRPGroup(mode="vrrp").  OS10 runs
     # real VRRP, so the canonical mode is the wire protocol, not a
     # normalisation.  Sorted by group id for deterministic ordering (the
-    # round-trip invariant does not normalise vrrp_groups order).
+    # round-trip invariant does not normalise vrrp_groups order).  A
+    # group with a ``shutdown`` under it is not in force, and is left out
+    # (its row is made by :func:`_parse_interfaces`).
     vrrp_groups = [
         CanonicalVRRPGroup(
             group_id=gid,
@@ -1947,6 +2005,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
             advertisement_interval=g.get("interval", 1),
         )
         for gid, g in sorted(raw.get("vrrp_groups", {}).items())
+        if not g.get("shutdown")
     ]
 
     return CanonicalInterface(

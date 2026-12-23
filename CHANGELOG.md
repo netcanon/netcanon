@@ -1251,6 +1251,31 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A line indented under an OS10 `vrrp-group` is the group's, never
+  the interface's.**  Up to 0.8.2 the parser ended a group at the first
+  word it does not take in a group and handed the line to the
+  interface: a `shutdown` indented under a group shut the port on every
+  target, a `description` there replaced the interface's, and every
+  line under a `vrrp-ipv6-group` was read as the interface's, in jobs
+  that said nothing.  A line indented deeper than the `vrrp-group` or
+  `vrrp-ipv6-group` line that opened the block is now the block's,
+  whatever its word.  Whether OS10's VRRP mode takes `shutdown` is not
+  established (the words the parser takes in a group are the user
+  guide's for that mode, and `shutdown` is not among them); a
+  running-config prints only lines the switch took, so a group with
+  `shutdown` indented under it is read as not in force: it is left out
+  and said in a row, since a live gateway on the target would be the
+  worse error.  `no shutdown` there and any other word are said in a
+  row and the group is kept; a line under an IPv6 group is said by that
+  group's row.  A line at the indent of the `vrrp-group` line is read
+  as before: a word of the group is the group's (four committed inputs
+  print a group's statements at that indent), and any other word ends
+  the group and is the interface's.  No committed input has such a
+  line, and no output of the cross-mesh check moved.  Guarded by
+  `test_a_line_under_a_group_is_the_groups.py`, which holds the output
+  on every target to that of the same configuration with the group
+  taken out by hand.
+
 - **NX-OS writes and reads a VRRP group of version 3 in its `vrrpv3`
   form.**  Up to 0.8.2 a VRRP group of version 3 onto NX-OS was written
   as HSRP, with every other VRRP group of its interface, under a comment
