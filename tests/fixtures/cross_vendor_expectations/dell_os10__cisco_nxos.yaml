@@ -172,20 +172,22 @@ per_field_expectation:
     references: [os10-nxos-surface]
 
   interfaces[].vrrp_groups:
-    disposition: lossy
-    reason: >
-      18 VRRP groups, on 3 inputs.  The 2 groups of the synthetic input,
-      of VRRP version 2, are written in NX-OS's own form, `vrrp <id>` with
-      its `address`, `priority`, `preempt` and `no shutdown`, and come back
-      the same.  The 16 groups of the two TOR inputs run VRRP version 3,
-      which NX-OS states in a `vrrpv3` group the renderer does not write:
-      each is written as an HSRP group (`hsrp <id>`, with its virtual
-      address, its priority and, where set, `preempt`) and comes back as
-      HSRP, every other field of the group the same, the virtual address
-      included.  A comment line in each such group says that the protocol
-      changed, and a warning of the job says it too, which holds the job
-      `partial`; up to 0.8.2 neither said it.  Measured over 10 cells:
-      drifted on 2, preserved on 1, both sides empty on 7.
+    disposition: good
+    note: >
+      Preserved on 3 of 10 cells; no cell drifts.  18 VRRP groups, on 3
+      inputs, and each comes back the same.  The 2 groups of the synthetic
+      input, of VRRP version 2, are written in NX-OS's `vrrp <id>` form,
+      with its `address`, `priority`, `preempt` and `no shutdown`.  The 16
+      groups of the two TOR inputs, of version 3 (each input states
+      `vrrp version 3` once, for the whole switch), are written in its
+      `vrrpv3 <id> address-family ipv4` form under `feature vrrpv3`, with
+      `address ... primary`, `priority`, `no preempt` and `no shutdown`.
+      Up to 0.8.2 a group of version 3 was written as an HSRP group and
+      came back as HSRP.  What NX-OS's forms do not take none of these
+      groups states: a priority of 0 or 255, a key, or a group of IPv6
+      addresses (each said in a comment line in the output where a source
+      has it), and a description or a tracked interface (which the
+      capability matrix declares, and the output does not say).
     references: [os10-nxos-surface]
 
   lags:

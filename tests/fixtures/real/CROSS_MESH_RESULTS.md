@@ -76,8 +76,8 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | OK 21/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/azlocal_tor1.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
 | dell_os10/azlocal_tor2.txt | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 20/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 |
-| dell_os10/azsupport_TOR1_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
-| dell_os10/azsupport_TOR2_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
+| dell_os10/azsupport_TOR1_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
+| dell_os10/azsupport_TOR2_Sample.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/canu_sw-leaf-bmc-001.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | dell_os10/dellgeos_S5212F-TOR1-Universal.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | OK 21/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
@@ -176,7 +176,7 @@ Same roll-up but restricted to the synthetic kitchen-sink cells.  These pairs se
 
 ## Per-cell drill-downs — real captures
 
-One section per non-OK real-capture cell (1154 total).  Sections are ordered by source fixture then target codec.
+One section per non-OK real-capture cell (1152 total).  Sections are ordered by source fixture then target codec.
 
 ### arista_eos/batfish_duplicateprivate_eos4211.txt → aruba_aoscx  (WARN 19/21)
 
@@ -5899,12 +5899,6 @@ One section per non-OK real-capture cell (1154 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "description": "... | [] | all 13 vlans dropped |
 | lags | DRIFT | [{"name": "port-channel102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "port-channel50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "ba... | [{"name": "Bundle-Ether102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "Bundle-Ether50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "ba... | {"lags[0] {'name': 'port-channel102'}": {"name": {"source": "port-channel102", "target": "Bundle-Ether102"}}, "lags[1] {'name': 'port-channel50'}": {"name": {"source": "port-channel50", "target": "... |
 
-### dell_os10/azsupport_TOR1_Sample.cfg → cisco_nxos  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu":... | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu":... | {"interfaces[17] {'name': 'vlan101'}": {"vrrp_groups": {"source": [{"group_id": 11, "mode": "vrrp", "virtual_ips": ["172.22.56.1"], "virtual_ipv6s": [], "virtual_mac": "", "priority": 150, "preempt... |
-
 ### dell_os10/azsupport_TOR1_Sample.cfg → fortigate_cli  (WARN 19/21)
 
 | Field | Disposition | Source | Target | Drift |
@@ -5994,12 +5988,6 @@ One section per non-OK real-capture cell (1154 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu":... | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:other", "mtu": 9194, "ip_mtu": null, "ipv6_mtu": null, "i... | {"interfaces[0] {'name': 'ethernet1/1/1:1'}": {"interface_type": {"source": "ianaift:ethernetCsmacd", "target": "ianaift:other"}, "switchport_mode": {"source": "trunk", "target": null}, "trunk_allo... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["ethernet1/1/3:2"], "ipv4_addresses": []}, {"id": 101, "name": "Edge_Transport_Management_Network", "description": "... | [] | all 13 vlans dropped |
 | lags | DRIFT | [{"name": "port-channel102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "port-channel50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "ba... | [{"name": "Bundle-Ether102", "members": ["ethernet1/1/33"], "mode": "active", "balancing": "hash"}, {"name": "Bundle-Ether50", "members": ["ethernet1/1/25", "ethernet1/1/26"], "mode": "active", "ba... | {"lags[0] {'name': 'port-channel102'}": {"name": {"source": "port-channel102", "target": "Bundle-Ether102"}}, "lags[1] {'name': 'port-channel50'}": {"name": {"source": "port-channel50", "target": "... |
-
-### dell_os10/azsupport_TOR2_Sample.cfg → cisco_nxos  (WARN 20/21)
-
-| Field | Disposition | Source | Target | Drift |
-|---|---|---|---|---|
-| interfaces | DRIFT | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu":... | [{"name": "ethernet1/1/1:1", "default_name": "", "description": "SharePoint_Node1_MSU_Cluster", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9194, "ip_mtu": null, "ipv6_mtu":... | {"interfaces[17] {'name': 'vlan101'}": {"vrrp_groups": {"source": [{"group_id": 11, "mode": "vrrp", "virtual_ips": ["172.22.56.1"], "virtual_ipv6s": [], "virtual_mac": "", "priority": 100, "preempt... |
 
 ### dell_os10/azsupport_TOR2_Sample.cfg → fortigate_cli  (WARN 19/21)
 
