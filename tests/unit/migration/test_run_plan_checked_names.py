@@ -2659,8 +2659,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (0, 0, 14, 0, 0, 0, 0): onto NX-OS, the jobs of the two
     # azsupport TOR inputs are `partial` before a name is checked, for
     # the review line NX-OS writes for each of their eight `vrrp-group`
-    # stanzas, written as HSRP (-2 a hardware port dropped).
-    "dell_os10": (0, 0, 12, 0, 0, 0, 0),
+    # stanzas, written as HSRP (-2 a hardware port dropped).  And back
+    # from (0, 0, 12, 0, 0, 0, 0): NX-OS writes each of those groups in
+    # its vrrpv3 form, under no review line, so the two jobs are
+    # `partial` for their names alone (+2 a hardware port dropped).
+    "dell_os10": (0, 0, 14, 0, 0, 0, 0),
     # From (0, 0, 0, 0, 0, 11): AOS-S writes a DHCP pool, and
     # `/dhcp-servers/pool` is supported there.  Onto AOS-S the job of
     # a capture with one pool had been `partial` for that path alone;
@@ -2978,9 +2981,11 @@ class TestEveryCommittedCapture:
         """What the documents say moved, kept true by the table."""
         by_reason = [sum(row[i] for row in _MOVES.values()) for i in range(7)]
         # From [41, 0, 36, 2, 22, 16, 0] and 117: -2 at index 2, the OS10
-        # row (its two azsupport TOR jobs onto NX-OS, held by their HSRP lines).
-        assert by_reason == [41, 0, 34, 2, 22, 16, 0]
-        assert sum(by_reason) == 115
+        # row (its two azsupport TOR jobs onto NX-OS, held by their HSRP
+        # lines).  And back, +2 at index 2: those groups are written in
+        # NX-OS's vrrpv3 form, and the jobs are held by their names alone.
+        assert by_reason == [41, 0, 36, 2, 22, 16, 0]
+        assert sum(by_reason) == 117
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

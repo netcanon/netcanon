@@ -393,14 +393,17 @@ class CiscoNXOSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/mode",
                 reason=(
-                    "NX-OS writes a VRRP group of version 2 (or of no stated "
-                    "version) as a `vrrp` group, and HSRP as HSRP; a CARP "
-                    "group, a VRRP group its `vrrp` form does not hold "
-                    "(version 3, an IPv6 address, a number past 255) and "
-                    "every VRRP group of an interface that has such a group "
-                    "or an HSRP one is written as HSRP, under a `! review:` "
-                    "line in the group that says so -- the FHRP protocol "
-                    "changes, verify the redundancy intent survived."
+                    "NX-OS writes a VRRP group as a `vrrp` group (version "
+                    "2) or a `vrrpv3 <N> address-family ipv4` group (version "
+                    "3) -- one version for the switch, the one most groups "
+                    "state, a group of the other version written in it under "
+                    "a `! review:` line -- and HSRP as HSRP; a CARP group, a "
+                    "VRRP group neither form holds (an IPv6 address, a "
+                    "number past 255) and every VRRP group of an interface "
+                    "that has such a group or an HSRP one is written as "
+                    "HSRP, under a `! review:` line in the group that says "
+                    "so -- the FHRP protocol changes, verify the redundancy "
+                    "intent survived."
                 ),
                 severity="warn",
             ),
@@ -408,8 +411,10 @@ class CiscoNXOSCodec(CodecBase):
                 path="/interfaces/interface/vrrp-groups/group/advertisement-interval",
                 reason=(
                     "A `vrrp` group is written with its advertisement "
-                    "interval (1 to 255 seconds; another is said in a "
-                    "`! review:` line).  An HSRP group is written with no "
+                    "interval (1 to 255 seconds), a `vrrpv3` group with "
+                    "`timers advertise` in milliseconds (1 to 40 seconds); "
+                    "another is said in a `! review:` line.  An HSRP group "
+                    "is written with no "
                     "hello timer: the interval is dropped (the target uses "
                     "its default)."
                 ),
@@ -420,8 +425,9 @@ class CiscoNXOSCodec(CodecBase):
                 reason=(
                     "The codec writes IPv4 virtual IPs only: IPv6 virtual "
                     "addresses, which NX-OS states in an `hsrp <group> "
-                    "ipv6` group or a `vrrpv3` group, are not written, and "
-                    "a `! review:` line in the group says so."
+                    "ipv6` group or a `vrrpv3 <group> address-family ipv6` "
+                    "group, are not written, and a `! review:` line in the "
+                    "group says so."
                 ),
                 severity="warn",
             ),
@@ -430,7 +436,9 @@ class CiscoNXOSCodec(CodecBase):
                 reason=(
                     "An HSRP group is written with every virtual IPv4 "
                     "address (the first as `ip <address>`, the others "
-                    "`secondary`).  A `vrrp` group takes one virtual IPv4 "
+                    "`secondary`), and so is a `vrrpv3` group (`address "
+                    "<ip> primary`, then `address <ip> secondary`).  A "
+                    "`vrrp` group takes one virtual IPv4 "
                     "address: the first is written, and a `! review:` line "
                     "in the group names the others, which are not in the "
                     "output."
@@ -441,8 +449,10 @@ class CiscoNXOSCodec(CodecBase):
                 path="/interfaces/interface/vrrp-groups/group/description",
                 reason=(
                     "Neither the NX-OS HSRP group nor the `vrrp` group the "
-                    "codec writes carries a description; the group renders "
-                    "but the operator description is dropped."
+                    "codec writes carries a description, and the codec "
+                    "writes none in a `vrrpv3` group, which has a "
+                    "`description` statement; the group renders but the "
+                    "operator description is dropped."
                 ),
                 severity="warn",
             ),
@@ -652,34 +662,43 @@ class CiscoNXOSCodec(CodecBase):
                     "NX-OS writes a VRRP group of version 2 as a `vrrp` "
                     "group (`vrrp N / priority / authentication text / "
                     "advertisement-interval / address <vip> / no "
-                    "shutdown`) and an HSRP group as an `hsrp` block.  A "
-                    "CARP group, a VRRP group of version 3, with an IPv6 "
-                    "address or numbered past 255, and every VRRP group "
+                    "shutdown`), a VRRP group of version 3 as a `vrrpv3 N "
+                    "address-family ipv4` group (`address <vip> primary / "
+                    "address <vip> secondary / priority / preempt / timers "
+                    "advertise / no shutdown`), and an HSRP group as an "
+                    "`hsrp` block.  The switch runs one VRRP version, the "
+                    "one most groups state; a group of the other version, "
+                    "or of none stated, is written in it under a `! "
+                    "review:` line.  A CARP group, a VRRP group with an "
+                    "IPv6 address or numbered past 255, and every VRRP group "
                     "of an interface that has such a group or an HSRP "
                     "one (NX-OS takes one first-hop protocol on an "
                     "interface) is written as HSRP, under a `! review:` "
                     "line in the group that says so -- the redundancy "
                     "intent for the virtual IP survives, but the wire "
-                    "protocol changes.  In a `vrrp` group, what NX-OS "
-                    "does not take (a priority of 0 or 255, an MD5 key, "
-                    "a second virtual address) is said in a `! review:` "
-                    "line.  A statement of a group the parser does not "
-                    "read (timers, a preempt delay, a type-7 key, an "
-                    "IPv6 or a `vrrpv3` group, tracking) is said in a "
-                    "row of the job, and a `vrrp` group that is not "
-                    "enabled is left out and said; the virtual MAC and "
-                    "tracked interfaces are not written."
+                    "protocol changes.  What NX-OS does not take (a "
+                    "priority of 0 or 255; in a `vrrp` group an MD5 key or "
+                    "a second virtual address; in a `vrrpv3` group any key "
+                    "or an interval past 40 seconds) is said in a `! "
+                    "review:` line.  A statement of a group the parser does "
+                    "not read (timers of a `vrrp` group, a preempt delay, a "
+                    "type-7 key, an interval of no whole second, an IPv6 "
+                    "group, tracking) is said in a row of the job, and a "
+                    "group that is not enabled is left out and said; the "
+                    "virtual MAC and tracked interfaces are not written."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/vrrp-version",
                 reason=(
-                    "NX-OS's `vrrp` group is VRRP version 2, and the "
-                    "codec writes no `vrrpv3` group: a group of version 3 "
-                    "is written as HSRP, which has no VRRP version, and a "
-                    "group whose source states no version is written as "
-                    "version 2 under a `! review:` line that says so."
+                    "NX-OS's `vrrp` group is VRRP version 2 and its "
+                    "`vrrpv3` group version 3, and a switch runs one of "
+                    "them: the codec writes the version most of the groups "
+                    "it writes in a VRRP form state (3 where as many state "
+                    "each, 2 where none states one), and a group whose "
+                    "source states the other version, or none, is written "
+                    "in it under a `! review:` line that says so."
                 ),
                 severity="warn",
             ),

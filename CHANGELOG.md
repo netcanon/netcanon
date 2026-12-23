@@ -1251,6 +1251,52 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **NX-OS writes and reads a VRRP group of version 3 in its `vrrpv3`
+  form.**  Up to 0.8.2 a VRRP group of version 3 onto NX-OS was written
+  as HSRP, with every other VRRP group of its interface, under a comment
+  line, and the parser read no `vrrpv3` block.  NX-OS states version 3
+  as `vrrpv3 <group> address-family ipv4` after `feature vrrpv3`
+  (Cisco's Nexus 9000 NX-OS Unicast Routing Configuration Guide,
+  Release 10.6(x), "Configure VRRPv3"), and such a group is now written
+  so: `address <ip> primary`, then `address <ip> secondary` for each
+  address after it, `priority` where it is not 100, `preempt` or `no
+  preempt` (both written: no page of Cisco's that was read says what a
+  group does with neither), `timers advertise <milliseconds>` where the
+  interval is not one second, and `no shutdown`.  `no shutdown` is
+  written under no comment line; that form is inferred from NX-OS's
+  `no` convention and was not seen in a printed running-config, and a
+  group is written running whatever its source says of it, the tree
+  holding no state for a group (no committed OS10 input states
+  `shutdown` in a `vrrp-group` block).  "When VRRPv3 is in use, VRRPv2
+  is unavailable": the switch is written in one version, the one most
+  of its groups state, 3 where as many state each and 2 where none
+  states one -- the rule OS10 has for its own switch -- and a group
+  whose source states the other version, or none, is written in it
+  under a comment line that holds the job `partial`.  A priority of 0
+  or 255, an interval past 40 seconds and any key (Cisco gives
+  authentication for version 2 alone; the line says where, never the
+  key) are not written, each said in a comment line.  A group of IPv6
+  addresses is still written as HSRP.  The parser reads a `vrrpv3
+  <group> address-family ipv4` block onto a group of version 3: its
+  addresses, `priority`, `preempt` and `no preempt`, `timers advertise`
+  of whole seconds, and `shutdown` / `no shutdown`.  Such a group is in
+  force unless it states `shutdown` (Cisco's version 3 examples run a
+  group that states neither), and one that states no `preempt` is read
+  as preempting, RFC 5798's default (inferred).  What it does not read
+  -- a preempt delay, an interval of no whole second, a description,
+  `object-track`, `vrrp2`, an IPv6 group, and a block of the other
+  version with a number the interface has already opened -- is said in
+  rows, never with a value.  **Behaviour change:** onto NX-OS, the VRRP
+  groups of the two OS10 TOR inputs, of version 3, are written as
+  `vrrpv3` groups under no comment line, and with their port names
+  settled those jobs are `completed`.  Translate again an OS10
+  configuration of VRRP version 3 that was translated to NX-OS before
+  this change: its groups were HSRP, which does not peer with the OS10
+  routers of the group.  Guarded by `test_a_vrrpv3_group.py`, which
+  types the form from Cisco's pages and reads each output by its lines
+  and back with the parser, and by
+  `test_an_fhrp_group_is_written_or_said.py`.
+
 - **A VRRP group keeps the version its source states.**  Routers of one
   VRRP group that run version 2 and version 3 do not peer.  Up to 0.8.2
   the tree held no version, so the version a config stated was lost on
@@ -1395,9 +1441,9 @@ timestamp if your timezone matters for an audit.
   MD5 key ("VRRP supports two authentication functions: no
   authentication and plain text authentication"; the line says where,
   never the key), and a version the source does not state, which is
-  written as 2.  A group the form does not hold -- version 3, which
-  NX-OS states in a `vrrpv3` group the codec does not write, an IPv6
-  virtual address, a number past 255 -- is written as HSRP as before,
+  written as 2.  A group the form does not hold -- version 3 (written
+  in NX-OS's `vrrpv3` form since the entry above), an IPv6 virtual
+  address, a number past 255 -- is written as HSRP as before,
   and so is every other VRRP group of its interface, NX-OS taking one
   first-hop protocol on an interface ("Do not configure more than one
   first-hop redundancy protocol on the same interface"); the comment
@@ -1410,7 +1456,8 @@ timestamp if your timezone matters for an audit.
   Of the committed inputs, the Batfish IOS-XE VRRP configuration onto
   NX-OS is now `completed`, and the two VRRP groups of the synthetic
   OS10 configuration are written as VRRP; the groups of the two OS10
-  TOR inputs are version 3 and stay HSRP.  Guarded by
+  TOR inputs are version 3, written in the `vrrpv3` form by the entry
+  above.  Guarded by
   `test_a_vrrp_group_stays_vrrp.py`, which reads each output by the
   lines of each interface's block, typed in the test, and back with the
   parser, and by `test_an_fhrp_group_is_written_or_said.py`.
@@ -1429,8 +1476,9 @@ timestamp if your timezone matters for an audit.
   never a value.  That is a reading of Cisco's "disabled by default"
   (Release 10.1(x)), not verified on a device: the `show
   running-config vrrp` reference (Release 10.5(x)) gives its syntax
-  alone.  A `vrrpv3` group, `track`, a second address, a forwarding
-  threshold and any other statement are said in rows, one a kind,
+  alone.  A `vrrpv3` group (read since, by the first entry of this
+  section), `track`, a second address, a forwarding threshold and any
+  other statement are said in rows, one a kind,
   never with a value.  No committed NX-OS input has a VRRP group.
   Guarded by `test_a_vrrp_group_stays_vrrp.py`.
 

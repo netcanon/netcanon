@@ -12,8 +12,8 @@ numbers and the priorities):
   text`` and no other scheme ("no authentication and plain text
   authentication");
 * ``no shutdown``: a group "is disabled by default";
-* VRRP version 2 -- version 3 is the ``vrrpv3`` form, which the
-  renderer does not write;
+* VRRP version 2 -- version 3 is the ``vrrpv3`` form, held in
+  ``test_a_vrrpv3_group.py``, and a switch runs one of the two;
 * one first-hop redundancy protocol an interface.
 
 Each output is read twice: as text, by the lines of each interface's
@@ -172,10 +172,13 @@ class TestWhatTheFormDoesNotTake:
 
 
 class TestOneProtocolAnInterface:
-    def test_a_group_beside_one_of_version_3_is_written_as_hsrp_with_it(self) -> None:
+    def test_a_group_beside_one_of_ipv6_is_written_as_hsrp_with_it(self) -> None:
         """No interface of the output opens a ``vrrp`` group: the group of
-        version 2 goes to HSRP with its neighbour, and its line says why."""
-        job = _run(_tree([_group(5), _group(6, version=3, virtual_ips=["198.51.100.5"])]))
+        version 2 goes to HSRP with its neighbour, whose IPv6 address the
+        ``vrrp`` form does not take, and its line says why.  Up to 0.8.2 a
+        neighbour of version 3 did the same; that one is now written in
+        the ``vrrpv3`` form."""
+        job = _run(_tree([_group(5), _group(6, virtual_ips=[], virtual_ipv6s=["2001:db8::5"])]))
         block = _block(job.rendered, "Ethernet1/1")
         assert _opened(block, "vrrp") == []
         assert _opened(block, "hsrp") == ["5", "6"]

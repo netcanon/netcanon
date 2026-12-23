@@ -263,9 +263,9 @@ and so is `no shutdown`, a group being "disabled by default"
 (Release 10.1(x)).  What the form does not take is not written, and a
 `! review:` line in the group says so and holds the job `partial`:
 
-- a group whose source states no VRRP version: it is written as
-  version 2, and a router of the group that runs version 3 does not
-  peer with it;
+- a group whose source states no VRRP version, or version 3, on a
+  switch written in version 2 (below): it is written as version 2, and
+  a router of the group that runs version 3 does not peer with it;
 - a priority of 0 or 255 (NX-OS takes 1 to 254) or an interval past
   255 seconds: the group is written with the default;
 - an MD5 key: "VRRP supports two authentication functions: no
@@ -276,11 +276,53 @@ and so is `no shutdown`, a group being "disabled by default"
 - a virtual address after the first: an NX-OS `vrrp` group takes one
   virtual IPv4 address.
 
-A group the form does not hold at all is written as HSRP, with every
-other VRRP group of its interface: one of version 3 (NX-OS states
-version 3 in a `vrrpv3` group, which the codec does not write), one
-with an IPv6 virtual address, one numbered past 255, or any VRRP group
-of an interface that also has an HSRP group.  Its line gives the
+A VRRP group of version 3 is written in NX-OS's `vrrpv3` form, after a
+`feature vrrpv3` line ("Configure VRRPv3", Release 10.6(x); the ranges
+are from the command reference of Release 10.1(x)):
+
+```text
+interface Vlan10
+  vrrpv3 10 address-family ipv4
+    address 10.1.10.1 primary
+    address 10.1.10.2 secondary
+    priority 110
+    preempt
+    timers advertise 3000
+    no shutdown
+```
+
+Every virtual address is written, the first `primary` and the others
+`secondary`.  The priority is written where it is not 100, and the
+interval in milliseconds (`timers advertise`, 100 to 40950) where it is
+not one second.  `preempt` or `no preempt` is always written: no page
+of Cisco's that was read says what a version 3 group does with neither.
+`no shutdown` is always written, with no `! review:` line: it leaves
+the group running whichever default a group has.  That form is
+inferred from NX-OS's `no` convention, and was not seen in a printed
+running-config.  A group is written running whatever its source says
+of it: the tree holds no state for a group.  No committed OS10 input
+states `shutdown` inside a `vrrp-group` block, so no OS10 group is
+written running that its source held shut.  What the form does not
+take is not written, under a `! review:` line that holds the job
+`partial`: a priority of 0 or 255; an interval past 40 seconds; and any
+key -- Cisco gives authentication for version 2 alone, and the line
+says where, never the key.  A description, tracking and a virtual MAC
+are not written, as for a `vrrp` group.
+
+NX-OS runs one version at a time: "When VRRPv3 is in use, VRRPv2 is
+unavailable; you must disable any VRRPv2 configuration before
+configuring VRRPv3" (10.6(x)).  So the switch is written in one
+version: the one most of the groups written in a VRRP form state, 3
+where as many state each, and 2 where none states one -- the rule the
+OS10 renderer has for its switch-wide `vrrp version`.  A group whose
+source states the other version, or none, is written in the switch's
+version under a `! review:` line that says so.  ⚠️ Up to 0.8.2 every
+group of version 3 was written as HSRP.
+
+A group neither form holds is written as HSRP, with every other VRRP
+group of its interface: one with an IPv6 virtual address (a `vrrpv3
+<N> address-family ipv6` group is not written), one numbered past 255,
+or any VRRP group of an interface that also has an HSRP group.  Its line gives the
 reason; a group of version 2 moved there by a neighbour's says
 "another group of this interface is written as HSRP".
 
@@ -292,8 +334,22 @@ not its interface's.  A group is read as in force only where it states
 out and said in a row (`disabled:`) that names its interface and group
 number and never a value.  That is a reading of Cisco's "disabled by
 default", not verified on a device.  Every other statement -- `track`,
-a forwarding threshold, a second address, a `vrrpv3` group -- is said
-in a row, one for each kind, never with its value.  ⚠️ Up to 0.8.2
+a forwarding threshold, a second address -- is said in a row, one for
+each kind, never with its value.
+
+What the parser reads of a `vrrpv3 <N> address-family ipv4` group:
+`address <ip> [primary]` and `address <ip> secondary`, `priority`,
+`preempt` and `no preempt` (a `delay minimum` is said in a row),
+`timers advertise` where it is a whole number of seconds (another is
+said in a row, and the group advertises every second), and `shutdown` /
+`no shutdown`.  A version 3 group is read as in force unless it states
+`shutdown`: Cisco's version 3 examples configure a group with neither
+and show it running, and the sentence on a disabled default is in the
+version 2 section alone.  A group that states no `preempt` is read as
+preempting, RFC 5798's default (inferred).  An IPv6 group, a
+`description`, `object-track` and `vrrp2` are said in rows, and so is
+a block of the other version whose number the interface has already
+opened, which is not read.  ⚠️ Up to 0.8.2
 the parser read no `vrrp` or `vrrpv3` block: each group was dropped
 and nothing said so, and a group's `no shutdown` was read as its
 interface's, so an interface the config shuts came out enabled.
@@ -328,12 +384,13 @@ identical IPv6-anycast deferral).
 ## Lossy paths
 
 - **`/interfaces/interface/vrrp-groups/group`** — a VRRP group of
-  version 2 is written as a `vrrp` group and an HSRP group as an
-  `hsrp` block; a CARP group, a VRRP group the `vrrp` form does not
-  hold, and every other VRRP group of its interface are written as
-  HSRP (see above).  A statement of a group the parser does not read
-  (timers, a preempt delay, a type-7 key, an IPv6 group, a `vrrpv3`
-  group, tracking) is said in a row of the job.  Each of the
+  version 2 is written as a `vrrp` group, one of version 3 as a
+  `vrrpv3` group, in the switch's one version, and an HSRP group as an
+  `hsrp` block; a CARP group, a VRRP group neither form holds, and
+  every other VRRP group of its interface are written as HSRP (see
+  above).  A statement of a group the parser does not read (timers of
+  a `vrrp` group, a preempt delay, a type-7 key, an interval of no
+  whole second, an IPv6 group, tracking) is said in a row of the job.  Each of the
   two fields is declared lossy on its own
   (`vrrp-groups/group/{track-interfaces,virtual-mac}`): the group is
   written tracking no interface, and with its protocol's own MAC.
@@ -341,12 +398,14 @@ identical IPv6-anycast deferral).
   — each is lossy on its own as well: a group written as HSRP from
   another protocol is under a `! review:` line that says so, with
   HSRP's default timers (a `vrrp` group keeps an interval of 1 to 255
-  seconds); IPv6 virtual addresses are
-  not written (the codec writes IPv4 ones only; NX-OS states them in
-  an `hsrp <group> ipv6` or a `vrrpv3` group), under a `! review:`
-  line in the group that holds the job `partial`; no description
-  (neither group has one); and a group of version 3 is written as
-  HSRP, which has no VRRP version.
+  seconds, a `vrrpv3` group one of 1 to 40); IPv6 virtual addresses
+  are not written (the codec writes IPv4 ones only; NX-OS states them
+  in an `hsrp <group> ipv6` or a `vrrpv3 <group> address-family ipv6`
+  group), under a `! review:` line in the group that holds the job
+  `partial`; no description (the `vrrp` and HSRP groups have none, and
+  none is written in a `vrrpv3` group); and a group of the version the
+  switch is not written in is written in the switch's, under a
+  `! review:` line.
 - **`/interfaces/interface/ipv4/address/virtual-gateway-address`** —
   a Distributed Anycast Gateway, the gateway that is the interface's
   own address, is written (above); a virtual address of its own beside
@@ -877,12 +936,17 @@ translate it again from `show running-config` as the switch prints it.
   allowed list is not what I wrote").  The vendors' own sentences
   are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
-- **VRRP version 3 and CARP are written as HSRP.**  A VRRP group of
-  version 2 is written as VRRP (see [VRRP](#vrrp)); a CARP group, a
-  VRRP group of version 3, with an IPv6 virtual address or numbered
-  past 255, and every VRRP group of an interface that has such a
-  group or an HSRP one render as `hsrp` blocks, each under a
-  `! review:` line that says so.  A VRRP group's MD5 key is not
+- **CARP and an IPv6 VRRP group are written as HSRP; the switch runs
+  one VRRP version.**  A VRRP group of version 2 is written as a
+  `vrrp` group and one of version 3 as a `vrrpv3` group (see
+  [VRRP](#vrrp)), in the version most of the groups state, a group of
+  the other version under a `! review:` line; a CARP group, a VRRP
+  group with an IPv6 virtual address or numbered past 255, and every
+  VRRP group of an interface that has such a group or an HSRP one
+  render as `hsrp` blocks, each under a `! review:` line that says
+  so.  A `vrrpv3` group is written `no shutdown` whatever its source
+  says of it (the tree holds no state for a group), and that form is
+  inferred, not seen in a printed running-config.  A VRRP group's MD5 key is not
   written: NX-OS's `vrrp` group takes a text key alone.  Same-vendor
   HSRP round-trips but for the statements the parser says in rows
   (see [HSRP](#hsrp-fhrp)), and a `vrrp` group but for what

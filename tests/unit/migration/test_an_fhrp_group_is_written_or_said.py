@@ -23,8 +23,8 @@ It asks the renderer nothing.  What it does not see: a virtual address
 written on a line of the wrong meaning.
 
 A group written as ANOTHER protocol is read the same way.  NX-OS writes
-as HSRP every group its ``vrrp`` form does not hold, and OS10 every
-group as VRRP; HSRP, VRRP and CARP do not peer.  Up to 0.8.2 NX-OS
+as HSRP every group its ``vrrp`` and ``vrrpv3`` forms do not hold, and
+OS10 every group as VRRP; HSRP, VRRP and CARP do not peer.  Up to 0.8.2 NX-OS
 wrote every group as HSRP, and both wrote such a group with nothing to
 say so: the capability matrix declares the group's mode lossy, which a job
 whose only loss it was did not show (an OS10 config onto NX-OS, its
@@ -222,18 +222,34 @@ _WRITES_GROUPS_AS = {
 #: group of ``_another``'s shape (one IPv4 virtual address, a number
 #: below 256, no version stated), typed from the vendor's guide:
 #: NX-OS's ``vrrp`` group (Cisco's Nexus 9000 Unicast Routing guide,
-#: Release 10.6(x), "Configure VRRP").
+#: Release 10.6(x), "Configure VRRP") and its ``vrrpv3`` group
+#: ("Configure VRRPv3").
 _ALSO_WRITES: dict[str, set[str]] = {"cisco_nxos": {"vrrp"}, "dell_os10": set()}
 
 
 def _nxos_vrrp_form(group: CanonicalVRRPGroup) -> bool:
-    """Whether NX-OS's ``vrrp`` group holds *group*, typed from the
-    guide: a VRRP group of version 2 (or of none stated), with no IPv6
-    virtual address, numbered from 1 to 255."""
+    """Whether NX-OS's ``vrrp`` or ``vrrpv3 <N> address-family ipv4``
+    group holds *group*, typed from the guide: a VRRP group of either
+    version (or of none stated), with no IPv6 virtual address, numbered
+    from 1 to 255."""
     return (
-        (group.mode or "vrrp") == "vrrp" and group.vrrp_version in (None, 2)
+        (group.mode or "vrrp") == "vrrp" and group.vrrp_version in (None, 2, 3)
         and not group.virtual_ipv6s and 1 <= group.group_id <= 255
     )
+
+
+def _nxos_switch_version(interfaces: list[list[CanonicalVRRPGroup]]) -> int:
+    """The VRRP version NX-OS is written to for *interfaces* (each
+    interface's groups), typed from the rule: "When VRRPv3 is in use,
+    VRRPv2 is unavailable" (10.6(x)), so one version for the switch --
+    the one most groups NX-OS writes in a VRRP form state, 3 on a tie,
+    2 where none states one."""
+    stated = [
+        g.vrrp_version for groups in interfaces if all(_nxos_vrrp_form(g) for g in groups)
+        for g in groups if g.vrrp_version is not None
+    ]
+    twos, threes = stated.count(2), stated.count(3)
+    return 3 if threes and threes >= twos else 2
 
 
 def _written_as_another(target: str, interfaces: list[list[CanonicalVRRPGroup]]) -> list[str]:
@@ -383,8 +399,10 @@ def test_a_group_written_as_another_protocol_is_said() -> None:
 def test_the_committed_inputs_say_each_such_group() -> None:
     """Every committed input with a group that a target of the table
     writes as its own protocol, onto that target, with no port map; and
-    every VRRP group NX-OS's ``vrrp`` form holds, on an interface whose
-    groups it all holds, is opened by a ``vrrp`` line of its number."""
+    every VRRP group NX-OS's VRRP forms hold, on an interface whose
+    groups they all hold, is opened by a line of its number in the form
+    of the switch's version: ``vrrp <N>`` or ``vrrpv3 <N>
+    address-family ipv4``."""
     problems: list[str] = []
     reached: set[tuple[str, str]] = set()
     native: set[tuple[str, str]] = set()
@@ -405,12 +423,17 @@ def test_the_committed_inputs_say_each_such_group() -> None:
                 problems += [f"{name} -> {target}: {problem}" for problem in _unsaid(job, target, other)]
             if own:
                 native.add((codec, target))
-                opened = re.findall(r"(?m)^  vrrp (\d+)$", job.rendered or "")
+                opens = (
+                    r"(?m)^  vrrpv3 (\d+) address-family ipv4$"
+                    if _nxos_switch_version(groups) == 3 else r"(?m)^  vrrp (\d+)$"
+                )
+                opened = re.findall(opens, job.rendered or "")
                 if sorted(opened) != sorted(map(str, own)):
                     problems.append(f"{name} -> {target}: vrrp groups {opened}, not {own}")
     assert problems == []
+    # The OS10 groups onto NX-OS are each of a form NX-OS has: none is
+    # written as HSRP since the vrrpv3 form is written.
     assert {
-        ("dell_os10", "cisco_nxos"),
         ("opnsense", "cisco_nxos"),
         ("cisco_nxos", "dell_os10"),
         ("opnsense", "dell_os10"),
@@ -418,25 +441,34 @@ def test_the_committed_inputs_say_each_such_group() -> None:
     assert {("cisco_iosxe_cli", "cisco_nxos"), ("dell_os10", "cisco_nxos")} <= native
 
 
-def test_an_input_whose_names_are_settled_is_held_by_its_groups(
+def test_an_input_whose_names_are_settled_completes_with_its_groups_native(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """OS10 TOR1 onto NX-OS, with a port map that settles every name the
     first job lists: up to 0.8.2 that job said ``completed`` with each of
-    its VRRP groups written as HSRP.  Each group is said, and it is the
-    groups that hold the job: with the line taken out, it completes."""
+    its VRRP groups written as HSRP, and then each group was said, as
+    HSRP, and held the job.  Its groups state version 3, and each is now
+    opened by a ``vrrpv3`` line of its own, under no comment line, and
+    the job completes.  The groups would hold it were they written as
+    HSRP: with the ``vrrpv3`` form taken out, each is said and the job
+    is not ``completed``."""
     source, target = get_codec("dell_os10"), get_codec("cisco_nxos")
     text = _SETTLED.read_text(encoding="utf-8")
-    modes = [group.mode for iface in source.parse(text).interfaces for group in iface.vrrp_groups]
+    groups = [group for iface in source.parse(text).interfaces for group in iface.vrrp_groups]
     first = run_plan_with_checked_names(source, target, text, port_rename_map={})
     settle: dict[str, str | None] = dict.fromkeys([*first.unresolved_ports, *first.untranslated_ports])
     job = run_plan_with_checked_names(source, target, text, port_rename_map=settle)
-    assert modes and settle
+    assert groups and settle and {g.vrrp_version for g in groups} == {3}
     assert not (job.fused_ports or job.unresolved_ports or job.untranslated_ports)
-    assert _unsaid(job, "cisco_nxos", modes) == []
-    monkeypatch.setattr(nxos_render, "written_as_another_protocol", lambda *a: "")
-    silent = run_plan_with_checked_names(source, target, text, port_rename_map=settle)
-    assert silent.status is COMPLETED
+    opened = re.findall(r"(?m)^  vrrpv3 (\d+) address-family ipv4$", job.rendered or "")
+    assert sorted(opened) == sorted(str(g.group_id) for g in groups)
+    assert not re.search(r"(?m)^\s*hsrp \d", job.rendered or "")
+    assert not [w for w in job.warnings if w.startswith("Review:")]
+    assert job.status is COMPLETED
+    monkeypatch.setattr(nxos_render, "_writes_vrrp", lambda iface: False)
+    as_hsrp = run_plan_with_checked_names(source, target, text, port_rename_map=settle)
+    assert _unsaid(as_hsrp, "cisco_nxos", [g.mode for g in groups]) == []
+    assert as_hsrp.status is not COMPLETED
 
 
 class TestTheCheckCanFail:

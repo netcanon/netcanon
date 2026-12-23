@@ -1079,6 +1079,47 @@ def _a_vrrp_group_nxos_holds_in_part() -> CanonicalIntent:
     )
 
 
+def _vrrp_groups_of_version_2_beside_one_of_3() -> CanonicalIntent:
+    """Two VRRP groups whose source states version 2 and one that states
+    version 3.  NX-OS and OS10 run one version for the switch, the one
+    most groups state, and say so in the group of the other: here the
+    one of version 3, written in NX-OS's ``vrrp`` form."""
+    return CanonicalIntent(
+        hostname="s33",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/33",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[
+                CanonicalVRRPGroup(group_id=33, mode="vrrp", virtual_ips=["192.0.2.33"], vrrp_version=2),
+                CanonicalVRRPGroup(group_id=34, mode="vrrp", virtual_ips=["192.0.2.34"], vrrp_version=2),
+                CanonicalVRRPGroup(group_id=35, mode="vrrp", virtual_ips=["192.0.2.35"], vrrp_version=3),
+            ],
+        )],
+    )
+
+
+def _a_vrrp_group_of_version_3_nxos_holds_in_part() -> CanonicalIntent:
+    """A VRRP group of version 3 that NX-OS writes in its ``vrrpv3``
+    form, with a priority of 255 and an interval of 300 seconds, which
+    that form does not take (1 to 254, and 100 to 40950 milliseconds),
+    and beside it a group whose source states no version, which NX-OS
+    writes in the switch's version, 3."""
+    return CanonicalIntent(
+        hostname="r36",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/36",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[
+                CanonicalVRRPGroup(
+                    group_id=36, mode="vrrp", vrrp_version=3, virtual_ips=["192.0.2.36"],
+                    priority=255, advertisement_interval=300,
+                ),
+                CanonicalVRRPGroup(group_id=37, mode="vrrp", virtual_ips=["192.0.2.37"]),
+            ],
+        )],
+    )
+
+
 def _vrrp_groups_of_two_versions() -> CanonicalIntent:
     """VRRP groups whose source states version 3 for two and version 2
     for one, a key on one of version 3.  OS10 has one version for the
@@ -1340,6 +1381,8 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a VRRP key longer than Junos takes": _a_vrrp_key_longer_than_junos_takes,
     "a VRRP group NX-OS holds in part": _a_vrrp_group_nxos_holds_in_part,
     "VRRP groups of two versions": _vrrp_groups_of_two_versions,
+    "VRRP groups of version 2 beside one of 3": _vrrp_groups_of_version_2_beside_one_of_3,
+    "a VRRP group of version 3 NX-OS holds in part": _a_vrrp_group_of_version_3_nxos_holds_in_part,
     "an IPv6 VRRP group of a version": _an_ipv6_vrrp_group_of_a_version,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
     "two gateway MACs on one interface": _two_gateway_macs_on_one_interface,

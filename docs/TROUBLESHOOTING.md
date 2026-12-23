@@ -2095,7 +2095,8 @@ it.  For example:
   that holds white space or a quote, which the target does not read
   as one value; a VRRP group of a protocol the target does not run; a
   group written as another protocol (NX-OS writes a CARP group, and a
-  VRRP group its `vrrp` form does not hold, as HSRP; OS10 every group
+  VRRP group neither its `vrrp` nor its `vrrpv3` form holds, as HSRP;
+  OS10 every group
   as VRRP; and neither peers with a router of the
   group left on its own protocol: replace every router of the group,
   or change the protocol by hand); a VLAN FortiOS can give no parent.

@@ -1654,14 +1654,16 @@ def _vrrp_line(line: str, current: dict) -> bool:
     """Read *line* if it is of a ``vrrp`` or ``vrrpv3`` group; ``True`` if
     it was.
 
-    ``vrrp <N>`` opens the block of a group of VRRP version 2, and the
-    lines indented deeper than it are the group's statements, in "VRRP
-    configuration mode" (:mod:`.vrrp`).  ``vrrpv3 <N> address-family
-    <family>`` opens a group of version 3, which is not read: its block
-    is said, and none of its lines is the interface's.  So is a ``vrrp``
-    line of another form, or of a group outside 1-255.  Up to 0.8.2 none of
-    these lines was read, and a group's ``no shutdown`` was taken for
-    the interface's.
+    ``vrrp <N>`` opens the block of a group of VRRP version 2, and
+    ``vrrpv3 <N> address-family ipv4`` one of version 3; the lines
+    indented deeper than it are the group's statements, in its
+    configuration mode (:mod:`.vrrp`).  A group of IPv6 addresses
+    (``vrrpv3 <N> address-family ipv6``) is not read: its block is said,
+    and none of its lines is the interface's.  So is a ``vrrp`` or
+    ``vrrpv3`` line of another form, of a group outside 1-255, or of a
+    number the interface has opened a group of the other version with.
+    Up to 0.8.2 none of these lines was read, and a group's ``no
+    shutdown`` was taken for the interface's.
     """
     words = line.split()
     if not words:
@@ -1685,15 +1687,36 @@ def _vrrp_line(line: str, current: dict) -> bool:
     number = words[1]
     numbered = number.isascii() and number.isdigit() and len(number) <= 4
     if keyword == "vrrpv3":
-        groups.left_out("vrrpv3 group", int(number) if numbered else None)
+        family = (
+            words[3].lower()
+            if len(words) == 4 and words[2].lower() == "address-family" else ""
+        )
+        if family == "ipv4" and numbered and int(number) in _vrrp.GROUP_IDS:
+            _open_vrrp(current, groups, int(number), 3)
+        elif family == "ipv4" and number.isdigit():
+            groups.left_out("vrrpv3 a group number outside 1-255")
+        elif family == "ipv6":
+            groups.left_out("vrrpv3 ipv6 group", int(number) if numbered else None)
+        else:
+            groups.left_out("vrrpv3 group", int(number) if numbered else None)
     elif len(words) == 2 and numbered and int(number) in _vrrp.GROUP_IDS:
-        groups.open(int(number))
-        current["_vrrp_gid"] = int(number)
+        _open_vrrp(current, groups, int(number), 2)
     elif len(words) == 2 and number.isdigit():
         groups.left_out("a group number outside 1-255")
     else:
         groups.left_out("another statement")
     return True
+
+
+def _open_vrrp(current: dict, groups: _vrrp.Groups, gid: int, version: int) -> None:
+    """Open the block of group *gid* of VRRP *version*, unless the
+    interface has opened one of the other version with that number,
+    which is said and not read (:meth:`.vrrp.Groups.open`)."""
+    if groups.open(gid, version):
+        current["_vrrp_gid"] = gid
+    else:
+        prefix = "vrrpv3 " if version == 3 else ""
+        groups.left_out(prefix + "a group number of both versions", gid)
 
 
 def _an_ipv6_address(line: str) -> dict | None:

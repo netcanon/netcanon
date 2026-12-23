@@ -373,6 +373,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     stated = native_vlan_stated(tree.interfaces)
     ordered = _sort_interfaces_nxos([*tree.interfaces, *synth_svis])
     no_room = _dhcp_clients_past_the_limit(ordered)
+    vrrp_version = _switch_vrrp_version(ordered)
     for iface in ordered:
         # A unit of two tags has no form here; under its outer tag
         # alone it would take another VLAN's frames.
@@ -382,7 +383,7 @@ def render_intent(tree: CanonicalIntent) -> str:
             continue
         lines.extend(_render_interface(
             iface, lag_mode_by_name, not tag_every_native and iface.name not in stated,
-            dhcp_room=iface.name not in no_room,
+            dhcp_room=iface.name not in no_room, vrrp_version=vrrp_version,
         ))
 
     # ── VTEP (interface nve1) — Phase 4 VXLAN-EVPN ──
@@ -403,8 +404,9 @@ def _derive_features(
 
     NX-OS feature-gates are derived from the canonical-tree shape (not a
     canonical primitive — see ``03-canonical-mapping.md`` § 5): any SVI →
-    ``interface-vlan``, any LAG → ``lacp``, a group written in the
-    ``vrrp`` form → ``vrrp`` and one written as HSRP → ``hsrp``
+    ``interface-vlan``, any LAG → ``lacp``, a group written in a VRRP
+    form → ``vrrp`` or ``vrrpv3``, by the version the switch is written
+    to (:func:`_switch_vrrp_version`), and one written as HSRP → ``hsrp``
     (:func:`_writes_vrrp`), and
     any VXLAN VNI / L3VNI → ``nv overlay`` + ``vn-segment-vlan-based``.
 
@@ -441,7 +443,8 @@ def _derive_features(
     if any(i.vrrp_groups and not _writes_vrrp(i) for i in tree.interfaces):
         features.add("hsrp")
     if any(_writes_vrrp(i) for i in tree.interfaces):
-        features.add("vrrp")
+        version = _switch_vrrp_version([*tree.interfaces, *synth_svis])
+        features.add("vrrpv3" if version == 3 else "vrrp")
     if tree.vxlan_vnis or any(
         ri.l3_vni is not None for ri in tree.routing_instances
     ):
@@ -961,10 +964,12 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
 
 def _render_interface(
     iface, lag_mode_by_name: dict, may_review: bool = False, dhcp_room: bool = True,
+    vrrp_version: int = 2,
 ) -> list[str]:
     """Render one interface stanza (*may_review*: see
     :func:`_render_switchport_lines`; *dhcp_room*: see
-    :func:`_dhcp_client_lines`).
+    :func:`_dhcp_client_lines`; *vrrp_version*: the VRRP version the
+    switch is written to, :func:`_switch_vrrp_version`).
 
     Switchport handling is kind-aware: only physical / LAG ports take
     ``switchport`` config.  A routed physical/LAG port (no switchport
@@ -1026,15 +1031,15 @@ def _render_interface(
     block.extend(_tunnel_end_lines(iface))
 
     # ── First-hop groups ── an interface whose groups are each a VRRP
-    # group NX-OS's ``vrrp`` form holds is written in that form
-    # (:func:`_writes_vrrp`, :func:`_vrrp_lines`).  Any other
+    # group NX-OS's VRRP forms hold is written in the form of the
+    # switch's version (:func:`_writes_vrrp`, :func:`_vrrp_lines`).  Any other
     # interface's groups are written as NX-OS ``hsrp`` blocks, and a
     # group of another protocol says so, and why, in a review line
     # (:func:`.._helpers.written_as_another_protocol`): HSRP does not
     # peer with VRRP or CARP.
     if _writes_vrrp(iface):
         for group in iface.vrrp_groups:
-            block.extend(_vrrp_lines(iface.name, group))
+            block.extend(_vrrp_lines(iface.name, group, vrrp_version))
         hsrp_groups = []
     else:
         hsrp_groups = iface.vrrp_groups
@@ -1181,7 +1186,7 @@ _ONE_PROTOCOL_AN_INTERFACE = (
 )
 
 #: What the review line of a group whose source states no VRRP version
-#: says (``vrrp_version`` None).
+#: says (``vrrp_version`` None), on a switch written to version 2.
 _NO_VERSION_STATED = (
     "the source states no VRRP version for the group; it is written in "
     "NX-OS's vrrp form, which is VRRP version 2, and a router of the group "
@@ -1189,38 +1194,74 @@ _NO_VERSION_STATED = (
     "group's other routers run"
 )
 
+#: The same, on a switch written to version 3.
+_NO_VERSION_STATED_V3 = (
+    "the source states no VRRP version for the group; it is written in "
+    "NX-OS's vrrpv3 form, which is VRRP version 3, as most of the groups "
+    "here state, and a router of the group that runs version 2 does not "
+    "peer with it -- check the version the group's other routers run"
+)
+
+
+def _switch_vrrp_version(interfaces) -> int:
+    """The VRRP version the output sets the switch to: the version most
+    of the groups written in a VRRP form state (``vrrp_version``), 3
+    where as many state 2 as 3, and 2 where none states one.
+
+    NX-OS runs one version at a time: "When VRRPv3 is in use, VRRPv2 is
+    unavailable; you must disable any VRRPv2 configuration before
+    configuring VRRPv3" (Cisco's Nexus 9000 NX-OS Unicast Routing
+    Configuration Guide, Release 10.6(x), "Configure VRRPv3").  A group
+    whose source states the other version is written in the switch's
+    form, under a review line that says so (:func:`_vrrp_lines`); a
+    group that states none is written so too, under the line of
+    :data:`_NO_VERSION_STATED` or :data:`_NO_VERSION_STATED_V3`.  The
+    rule is OS10's, which has one version for the whole switch as well.
+    Only the groups of an interface written in a VRRP form
+    (:func:`_writes_vrrp`) count: one written as HSRP runs no VRRP.
+    """
+    stated = [
+        group.vrrp_version for iface in interfaces if _writes_vrrp(iface)
+        for group in iface.vrrp_groups if group.vrrp_version is not None
+    ]
+    if not stated:
+        return 2
+    return max((stated.count(version), version) for version in set(stated))[1]
+
 
 def _no_vrrp_form(group: CanonicalVRRPGroup) -> str:
-    """Why NX-OS's ``vrrp`` form does not hold *group*; ``""`` where it
-    does.
+    """Why NX-OS's VRRP forms do not hold *group*; ``""`` where they
+    do.
 
-    The form is VRRP version 2 (``feature vrrp``, "the VRRPv2
-    configuration" of Cisco's guide, Release 10.1(x)): a group of
-    numbers 1 to 255 with "one virtual IPv4 address" (10.6(x)).  A group
-    of version 3, or with an IPv6 virtual address, is NX-OS's ``vrrpv3``
-    form, which is not written; CARP is no protocol of NX-OS.  An HSRP
+    The forms are VRRP version 2 (``feature vrrp``, "the VRRPv2
+    configuration" of Cisco's guide, Release 10.1(x)) and version 3 of
+    IPv4 addresses (``feature vrrpv3``, ``vrrpv3 <1-255>
+    address-family ipv4``, 10.6(x)): a group numbered 1 to 255.  A group
+    with an IPv6 virtual address is not written in either: the version 2
+    form takes none, and the renderer writes no ``vrrpv3 ...
+    address-family ipv6`` group.  CARP is no protocol of NX-OS.  An HSRP
     group is not a VRRP group, and has a reason too: it is written as
     HSRP, under no line (:func:`.._helpers.written_as_another_protocol`
-    says nothing of a group of its own protocol).
+    says nothing of a group of its own protocol).  Whether the group
+    runs version 2 or 3 is no reason: the switch's version decides its
+    form (:func:`_switch_vrrp_version`).
     """
     mode = group.mode or "vrrp"
     if mode != "vrrp":
         return f"NX-OS has no {mode.upper()}" if mode != "hsrp" else "an HSRP group"
-    if group.vrrp_version == 3:
-        return (
-            "the source runs VRRP version 3, which NX-OS states in a vrrpv3 "
-            "group, and the renderer writes no vrrpv3 group"
-        )
     if group.virtual_ipv6s:
-        return "NX-OS's vrrp group takes no IPv6 virtual address"
+        return (
+            "NX-OS's vrrp group takes no IPv6 virtual address, and the "
+            "renderer writes no vrrpv3 group of IPv6 addresses"
+        )
     if group.group_id not in _vrrp.GROUP_IDS:
-        return "NX-OS numbers a vrrp group from 1 to 255"
+        return "NX-OS numbers a VRRP group from 1 to 255"
     return ""
 
 
 def _writes_vrrp(iface) -> bool:
-    """Whether the groups of *iface* are written in NX-OS's ``vrrp``
-    form: it has some, and the form holds each (:func:`_no_vrrp_form`).
+    """Whether the groups of *iface* are written in a VRRP form of
+    NX-OS: it has some, and the forms hold each (:func:`_no_vrrp_form`).
 
     One protocol an interface: where one group is written as HSRP, each
     is ("Do not configure more than one first-hop redundancy protocol on
@@ -1232,12 +1273,15 @@ def _writes_vrrp(iface) -> bool:
     )
 
 
-def _vrrp_lines(name: str, group: CanonicalVRRPGroup) -> list[str]:
-    """The ``vrrp <group>`` block of *group*, a group of interface *name*
-    that NX-OS's ``vrrp`` form holds, and a review line, which holds the
-    job, for what the form does not take.
+def _vrrp_lines(name: str, group: CanonicalVRRPGroup, version: int = 2) -> list[str]:
+    """The block of *group*, a group of interface *name* that NX-OS's
+    VRRP forms hold, in the form of *version*, the switch's
+    (:func:`_switch_vrrp_version`): the ``vrrp`` block below, or the
+    ``vrrpv3`` one (:func:`_vrrpv3_lines`).  A group whose source states
+    the other version says so in a review line, which holds the job.
 
-    The statements are in the order of Cisco's example (Release 10.6(x),
+    The ``vrrp <group>`` block's statements are in the order of Cisco's
+    example (Release 10.6(x),
     "Configure VRRP"): ``priority``, ``authentication text``,
     ``advertisement-interval``, ``address``, ``no shutdown`` -- a group
     "is disabled by default" (10.1(x)).  Each is written only where it
@@ -1245,8 +1289,9 @@ def _vrrp_lines(name: str, group: CanonicalVRRPGroup) -> list[str]:
     "Advertisement interval 1 second", "No authentication").  What the
     form does not take is said, and not written:
 
-    * a group whose source states no version: it is written as version
-      2, which the source's other routers may not run;
+    * a group whose source states no version, or version 3: it is
+      written as version 2, which the source's other routers may not
+      run;
     * a priority of 0 or 255: NX-OS takes 1 to 254;
     * an MD5 key: "VRRP supports two authentication functions: no
       authentication and plain text authentication" (10.6(x));
@@ -1257,10 +1302,14 @@ def _vrrp_lines(name: str, group: CanonicalVRRPGroup) -> list[str]:
     A tracked interface, a virtual MAC and a description are not
     written, as for an HSRP group (the capability matrix declares them).
     """
+    if version == 3:
+        return _vrrpv3_lines(name, group)
     where = f"interface {name}, vrrp {group.group_id}"
     block = [f"  vrrp {group.group_id}"]
     if group.vrrp_version is None:
         block.append("    ! review: " + review(_NO_VERSION_STATED, where))
+    elif group.vrrp_version != 2:
+        block.append("    ! review: " + review(_other_version(group.vrrp_version, 2), where))
     if group.priority != 100:
         if group.priority in _vrrp.PRIORITIES:
             block.append(f"    priority {group.priority}")
@@ -1319,6 +1368,95 @@ def _vrrp_lines(name: str, group: CanonicalVRRPGroup) -> list[str]:
             f"the virtual addresses of the group after its first "
             f"({', '.join(group.virtual_ips[1:])}) are not written: an NX-OS "
             f"vrrp group takes one virtual IPv4 address",
+            where,
+        ))
+    block.append("    no shutdown")
+    return block
+
+
+def _other_version(stated: int, written: int) -> str:
+    """The words of the review line of a group whose source states VRRP
+    version *stated*, written to a switch of version *written*."""
+    return (
+        f"the source states VRRP version {stated} for the group, and the "
+        f"switch is written to version {written}: NX-OS runs one VRRP "
+        f"version at a time, written as the version most of the groups "
+        f"here state, so the other routers of this group have to run "
+        f"version {written} too"
+    )
+
+
+def _vrrpv3_lines(name: str, group: CanonicalVRRPGroup) -> list[str]:
+    """The ``vrrpv3 <group> address-family ipv4`` block of *group*, a
+    group of interface *name* that NX-OS's VRRP forms hold, and a review
+    line, which holds the job, for what the form does not take.
+
+    The statements are those of Cisco's "Configure VRRPv3" (Release
+    10.6(x)), in the order of its task: ``address <ip> primary`` and
+    ``address <ip> secondary`` for each address after it (a secondary
+    address needs a primary one first), ``priority`` where it is not the
+    default, 100, ``preempt`` or ``no preempt`` -- both written, as no
+    page of Cisco's read says what a version 3 group does where neither
+    is stated -- ``timers advertise <milliseconds>`` where the interval
+    is not the default, 1000, and ``no shutdown``.  ``no shutdown`` is
+    written with no review line: it leaves the group running whichever
+    default a group has, which Cisco's version 3 pages do not state; the
+    form itself is inferred from NX-OS's ``no`` convention and was not
+    seen in a printed running-config.  What the form does not take is
+    said, and not written:
+
+    * a group whose source states no version, or version 2: it is
+      written as version 3, which the source's other routers may not
+      run;
+    * a priority of 0 or 255: NX-OS takes 1 to 254;
+    * any key: Cisco gives authentication for version 2 alone;
+    * an interval past 40 seconds: ``timers advertise`` takes 100 to
+      40950 milliseconds.
+
+    A tracked interface, a virtual MAC and a description are not
+    written, as for a ``vrrp`` group (the capability matrix declares
+    them).
+    """
+    where = f"interface {name}, vrrpv3 {group.group_id}"
+    block = [f"  vrrpv3 {group.group_id} address-family ipv4"]
+    if group.vrrp_version is None:
+        block.append("    ! review: " + review(_NO_VERSION_STATED_V3, where))
+    elif group.vrrp_version != 3:
+        block.append("    ! review: " + review(_other_version(group.vrrp_version, 3), where))
+    block.extend(
+        f"    address {vip} " + ("secondary" if idx else "primary")
+        for idx, vip in enumerate(group.virtual_ips)
+    )
+    if group.priority != 100:
+        if group.priority in _vrrp.PRIORITIES:
+            block.append(f"    priority {group.priority}")
+        else:
+            block.append("    ! review: " + review(
+                f"priority {group.priority} is not written: NX-OS takes a "
+                f"VRRP priority from 1 to 254, and the group has the "
+                f"default, 100",
+                where,
+            ))
+    block.append("    preempt" if group.preempt else "    no preempt")
+    if group.advertisement_interval != 1:
+        if group.advertisement_interval in _vrrp.V3_INTERVALS:
+            block.append(
+                f"    timers advertise {group.advertisement_interval * 1000}"
+            )
+        else:
+            block.append("    ! review: " + review(
+                f"an advertisement interval of "
+                f"{group.advertisement_interval} seconds is not written: "
+                f"NX-OS's vrrpv3 group takes 100 to 40950 milliseconds, "
+                f"and the group has the default, 1 second",
+                where,
+            ))
+    if group.authentication:
+        # The value is a secret: the line says where, never what.
+        block.append("    ! review: " + review(
+            "the group's key is not written: Cisco gives authentication "
+            "for a VRRP group of version 2 alone, and the group is "
+            "written with none",
             where,
         ))
     block.append("    no shutdown")

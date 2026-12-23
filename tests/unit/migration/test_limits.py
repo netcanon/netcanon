@@ -2208,6 +2208,15 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
     ("cisco_nxos/vrrp.py", "<module>", "range(1, 256)"):
         "the group numbers and intervals a VRRP group takes, asked for membership "
         "and never walked",
+    ("cisco_nxos/vrrp.py", "<module>", "range(100, 40951)"):
+        "the milliseconds a VRRP version 3 interval takes, asked for membership "
+        "and never walked",
+    ("cisco_nxos/vrrp.py", "<module>", "range(1, 41)"):
+        "the seconds of a VRRP version 3 interval the renderer writes, asked for "
+        "membership and never walked",
+    ("cisco_nxos/vrrp.py", "<module>", "range(3601)"):
+        "the seconds a VRRP version 3 preemption delay takes, asked for membership "
+        "and never walked",
     ("dell_os10/parse.py", "_range_ports", "range(first, last + 1)"): "charged",
     ("fortigate_cli/parse.py", "<module>", "range(1, 11)"):
         "the names of the ten trusted hosts of each family, made once",

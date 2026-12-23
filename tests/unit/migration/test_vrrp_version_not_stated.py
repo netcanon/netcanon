@@ -182,8 +182,9 @@ def test_a_parser_that_does_not_apply_its_row_is_caught(monkeypatch: pytest.Monk
 
 
 class TestNXOS:
-    """NX-OS's ``vrrp`` group is version 2, and its renderer writes no
-    ``vrrpv3`` group."""
+    """NX-OS's ``vrrp`` group is version 2, and its ``vrrpv3 <N>
+    address-family ipv4`` group version 3; the renderer writes the switch
+    in one version, the one most groups state."""
 
     codec = get_codec("cisco_nxos")
 
@@ -200,24 +201,39 @@ class TestNXOS:
         assert all("states no VRRP version" in r for r in reviews), reviews
         assert _versions(self.codec.parse(job.rendered)) == [2, 2]
 
-    def test_a_group_of_3_is_written_as_hsrp_and_said(self) -> None:
+    def test_a_group_of_3_is_written_as_vrrpv3_and_read_back(self) -> None:
+        """Up to 0.8.2 such a group was written as HSRP."""
         text = "fhrp version vrrp v3\n" + IOS.replace(
             " vrrp 1 ip 10.0.0.1\n",
             " vrrp 1 address-family ipv4\n  address 10.0.0.1 primary\n exit-vrrp\n",
         )
         job = run_plan(get_codec("cisco_iosxe_cli"), self.codec, text)
-        assert "  hsrp " in job.rendered and "  vrrp " not in job.rendered
-        assert "runs VRRP version 3" in job.rendered
+        lines = job.rendered.splitlines()
+        assert "feature vrrpv3" in lines and "  vrrpv3 1 address-family ipv4" in lines
+        assert "  hsrp " not in job.rendered and "  vrrp " not in job.rendered
+        assert "review:" not in job.rendered
+        assert _versions(self.codec.parse(job.rendered)) == [3]
 
-    def test_a_vrrpv3_group_is_said_and_not_read(self) -> None:
-        text = NXOS_VRRP.replace(
+    def test_a_vrrpv3_group_is_read_as_3(self) -> None:
+        text = NXOS_VRRP.replace("feature vrrp\n", "feature vrrpv3\n").replace(
             "  vrrp 10\n    address 10.0.0.1\n",
             "  vrrpv3 10 address-family ipv4\n    address 10.0.0.1 primary\n",
         )
         tree = self.codec.parse(text)
-        assert _versions(tree) == []
-        assert [r for r in tree.dropped_tier3_sections if r.startswith("vrrpv3 group:")]
+        assert _versions(tree) == [3]
+        assert not [r for r in tree.dropped_tier3_sections if r.startswith("vrrpv3")]
         # Its ``no shutdown`` is the group's, not the interface's.
+        assert tree.interfaces[0].enabled is True
+
+    def test_a_vrrpv3_group_of_ipv6_addresses_is_said_and_not_read(self) -> None:
+        text = NXOS_VRRP.replace(
+            "  vrrp 10\n    address 10.0.0.1\n    no shutdown\n",
+            "  vrrpv3 10 address-family ipv6\n    address fe80::1 primary\n    shutdown\n",
+        )
+        tree = self.codec.parse(text)
+        assert _versions(tree) == []
+        assert [r for r in tree.dropped_tier3_sections if r.startswith("vrrpv3 ipv6 group:")]
+        # Its ``shutdown`` is the group's, not the interface's.
         assert tree.interfaces[0].enabled is True
 
 

@@ -33,7 +33,8 @@ whose form is no longer written, or now stands in a committed config.
 
 **What the tables are worth.**  The pages were found, and are quoted, by
 web searches of the vendors' own documentation (December 2026); none was
-opened.  A page that has the statement says the platform takes it; it
+opened, except where an entry's key says its pages were read.  A page
+that has the statement says the platform takes it; it
 does not say on which release or model, or that the line does what the
 source's did, and the search did not always show the block a page has it
 in.  A form of :data:`NOT_ESTABLISHED` or :data:`OURS_ALONE` is not known
@@ -206,6 +207,7 @@ KEYWORDS_WITH_A_DIGIT = frozenset({
     "ipaddrv6", "ipv4", "ipv6", "l2vpn", "l3-interface", "l3vni", "md5", "privacy-aes128",
     "second-dot1q", "sha1", "sha256", "snmpv3", "subnetv6", "v1", "v2c", "v3", "v3-protocol=",
     "ver1", "ver2c", "ver3", "virtual-inet6-address", "vrip6", "vrrp-inet6-group", "vrrp6",
+    "vrrpv3",
 })
 
 #: The words after which a config has a name somebody chose.
@@ -629,6 +631,13 @@ DOCUMENTED: dict[str, dict[str, str]] = {
         "NX-API REST SDK guide, Configuring VRFs (its CLI column)": """
             vrf context <v> > description <v>
         """,
+        "Nexus 9000 Unicast Routing guide 10.6(x), Configure VRRPv3, and command reference "
+        "10.1(x), A and P commands (pages read, December 2026)": """
+            feature vrrpv3
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv4
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv4 > address <v> primary
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv4 > preempt
+        """,
     },
     "dell_os10": {
         "OS10 User Guide 10.5, interfaces and VRRP": """
@@ -913,6 +922,11 @@ NOT_ESTABLISHED: dict[str, dict[str, str]] = {
         """,
         "a loopback is created with its address; `no shutdown` under one was in no result": """
             interface loopback<v> > no shutdown
+        """,
+        "the 10.6(x) guide gives `shutdown` in a vrrpv3 group's mode; the S commands of the "
+        "10.1(x) and 10.3(x) references, which would print `[no] shutdown` there, were cut off "
+        "before it, and no printed running-config with the line was seen": """
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv4 > no shutdown
         """,
     },
     "juniper_junos": {
