@@ -419,6 +419,11 @@ set system login user ops class readonly
     hostname="r10", users={"ops": ""}, rows=["set system login class"],
 )
 
+# ``display max-depth`` prints a block it does not show as ``name { ...
+# }``.  The set form has no line for one: its twin is the bare path, an
+# empty block.  So the two forms give one tree and not one list of rows:
+# each block not shown is a row of the printed form (``printed_rows``),
+# and of the set form only the bare ``set protocols`` is (``rows``).
 _pair(
     "display max-depth",
     r"""
@@ -439,7 +444,8 @@ set interfaces ge-0/0/0 unit 0 family inet
 set system host-name r14
 set protocols
 """,
-    hostname="r14", interfaces={"ge-0/0/0": []}, absent=["..."], rows=["set protocols"],
+    hostname="r14", interfaces={"ge-0/0/0": []}, absent=["..."],
+    printed_rows=["set interfaces", "set protocols"], rows=["set protocols"],
 )
 
 _pair(
@@ -552,7 +558,9 @@ set snmp community fakeCommunity authorization read-only
 _pair(
     # The sample under ``show configuration`` in the CLI reference: a
     # version in quotes, a secret the viewer is not shown, and ``...``
-    # where the page leaves lines out.
+    # where the page leaves lines out.  What it leaves out of
+    # ``interfaces`` is not in the text, and is a row of the printed
+    # form; the set form's bare ``set interfaces`` is an empty block.
     "the vendor's sample of the command",
     r"""
 ## Last commit: 2024-01-01 00:00:00 UTC by admin
@@ -604,6 +612,10 @@ set policy-options policy-statement "direct routes" from protocol direct
 set policy-options policy-statement "direct routes" then accept
 """,
     hostname="r41", version="8.2I0 [builder]", dns=["192.0.2.254", "192.0.2.249"], absent=["..."],
+    printed_rows=[
+        "set system services telnet", "set system tacplus-server", "set interfaces", "set protocols isis",
+        'set policy-options policy-statement "direct',
+    ],
     rows=[
         "set system services telnet", "set system tacplus-server", "set protocols isis",
         'set policy-options policy-statement "direct',
@@ -1829,6 +1841,9 @@ def test_both_forms_give_one_tree(name: str) -> None:
     if "only_printed_rows" in holds:
         assert from_printed.pop("dropped_tier3_sections") == holds["only_printed_rows"]
         assert from_set.pop("dropped_tier3_sections") == []
+    if "printed_rows" in holds:
+        assert from_printed.pop("dropped_tier3_sections") == holds["printed_rows"]
+        assert from_set.pop("dropped_tier3_sections") == holds["rows"]
     for tree in (from_printed, from_set):
         if "dropped_tier3_sections" in tree:
             tree["dropped_tier3_sections"] = _first_line(tree["dropped_tier3_sections"], "?")
@@ -1900,7 +1915,13 @@ def test_the_tree_holds_what_the_text_says(name: str, form: str) -> None:
         elif key == "rows":
             if form == "set" and "set_first" in holds:
                 value = _first_line(value, holds["set_first"])
+            if form == "printed" and "printed_rows" in holds:
+                value = holds["printed_rows"]
             assert tree.dropped_tier3_sections == value
+        elif key == "printed_rows":
+            # Read with "rows": the printed form's rows, where a block
+            # it does not show has a row the set form cannot have.
+            assert "rows" in holds
         elif key == "set_first":
             # Read with "rows": the first line in no hierarchy level, as
             # the set form numbers it.

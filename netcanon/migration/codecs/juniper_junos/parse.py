@@ -331,6 +331,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # of the set form comes from; None for set-form input, whose lines
     # are its own.
     line_numbers: list[int] | None = None
+    # For hierarchical input, the lines of the set form (from 0) that
+    # stand for a block ``display max-depth`` does not show
+    # (``name { ... }``); none in a set-form text, which shows every
+    # statement.
+    elided_at: frozenset[int] = frozenset()
     # Detect block-form input: first non-comment meaningful
     # content contains a curly-brace at a sensible location.
     # We convert block-form → set-form here and feed the
@@ -340,8 +345,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # hierarchical config was taken for a document's root element.
     if _looks_like_blockform(raw):
         converted: list[int] = []
+        elided: list[int] = []
         try:
-            set_lines, left_out = _blockform_convert(raw, numbers=converted)
+            set_lines, left_out = _blockform_convert(
+                raw, numbers=converted, elided=elided,
+            )
         except (ParseError, LimitExceeded):
             # A refusal is not a conversion that failed: the handler
             # below would tell the operator to run `display set` on a
@@ -357,6 +365,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             ) from e
         raw = "\n".join(set_lines) + ("\n" if set_lines else "")
         line_numbers = _numbers_of_lines(set_lines, converted)
+        elided_at = frozenset(elided)
     elif detect_input_shape(raw) == "xml":
         # Shape sanity — Round-4.2 shared helper tolerates leading
         # shell-echo / banner framing.
@@ -495,6 +504,15 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         detector takes has the detector's row."""
         path = _what_no_reader_takes(tokens)
         shown = at(number)
+        if path is None and number in elided_at:
+            # A block ``display max-depth`` does not show, at a level
+            # a reader takes in whole or in part: what is in it is not
+            # in the text, and no reader takes it.  Two such blocks
+            # that end at one label are one row, as every row is.
+            label = "set " + " ".join(_elided_path(tokens))
+            if shown < rows.get(label, shown + 1):
+                rows[label] = shown
+            return
         if path is None:
             if _applied_below(tokens) is not None:
                 # An ``apply-groups`` (or ``-except``) under a level a
@@ -2646,8 +2664,21 @@ def _blockform_to_setform(raw: str) -> str:
     return "\n".join(out_lines) + ("\n" if out_lines else "")
 
 
+def _write_leaf(
+    out_lines: list[str], path: list[str], words: list[str], elided: list[int] | None,
+) -> None:
+    """Write the set commands of the leaf *words* under *path* onto
+    *out_lines* (:func:`_leaf_lines`), and note in *elided*, where it
+    is given, the index of the line that stands for a block ``display
+    max-depth`` does not show (``{ ... }``)."""
+    if elided is not None and words == ["..."] and path:
+        elided.append(len(out_lines))
+    out_lines.extend(_leaf_lines(path, words))
+
+
 def _blockform_convert(
     raw: str, *, numbers: list[int] | None = None,
+    elided: list[int] | None = None,
 ) -> tuple[list[str], dict[tuple[str, ...], tuple[str, tuple[str, ...]]]]:
     """Convert Junos block-form config text to set-form lines.
 
@@ -2670,6 +2701,13 @@ def _blockform_convert(
             counts lines names the first by it
             (``_tier3_detection.no_level_row``), so that a line is
             named as the text that was given numbers it.
+        elided: An empty list to fill, when given, with the index in
+            the lines returned (from 0) of each line that stands for a
+            block ``display max-depth`` does not show (``family inet
+            { ... }``): the block's bare path, whose statements are not
+            in the text.  The set form has no such line of its own --
+            a bare ``set <path>`` there is an empty block -- so the
+            reader is told which they are.
 
     Returns:
         The lines, and for each ``deactivate`` line written: its
@@ -2809,7 +2847,7 @@ def _blockform_convert(
             # where the ``;`` is missing -- the brace then closes that
             # block and no other; or by the end of the text.
             if not kind or hold_back(kind, words, leaf=True):
-                out_lines.extend(_leaf_lines(path_stack, words))
+                _write_leaf(out_lines, path_stack, words, elided)
             _number_the_lines(numbers, out_lines, token_lines, start)
             if closer == ";":
                 pos += 1
@@ -3049,11 +3087,33 @@ _READ_IN_PART: frozenset[tuple[str, ...]] = frozenset({
 #: ``set protocols`` in set form, and the statements of that block are
 #: not in the text: no reader takes them.  Before ``version-3`` was
 #: read, such a line was a row, and it still is.  (A bare line of
-#: another level read in part says nothing, an elided block of
-#: ``display max-depth`` included; that is not mended here.)
+#: another level read in part says nothing: in a set form it is an
+#: empty block.  A block ``display max-depth`` does not show is a row
+#: wherever it is, told apart by the converter: :func:`_elided_path`.)
 _SAID_WHEN_BARE: frozenset[tuple[str, ...]] = frozenset({
     ("protocols",), ("protocols", "vrrp"),
 })
+
+
+def _elided_path(tokens: list[str]) -> tuple[str, ...]:
+    """What a row names of a block ``display max-depth`` does not show
+    (``name { ... }``) at the path *tokens*, a path a reader takes in
+    whole or in part: the path down to the deepest level of
+    :data:`_READ` and :data:`_READ_IN_PART`, the name of a VLAN or a
+    routing instance standing as ``<name>``.  Never a word below that
+    level: it may be a name an operator chose, or a secret -- an SNMP
+    community's name is both, and has a keyword's shape.  So two
+    interfaces whose units are not shown are one row, ``set
+    interfaces``."""
+    if tokens[0] in _NAMED_LEVELS and len(tokens) > 1:
+        tokens = [tokens[0], _A_NAME, *tokens[2:]]
+    depth = 1
+    while depth < len(tokens) and (
+        tuple(tokens[:depth + 1]) in _READ or tuple(tokens[:depth + 1]) in _READ_IN_PART
+    ):
+        depth += 1
+    return tuple(tokens[:depth])
+
 
 #: A word a row may show: a word of Junos's own, lower case with
 #: digits and hyphens, beginning with a letter.  An address, a quoted

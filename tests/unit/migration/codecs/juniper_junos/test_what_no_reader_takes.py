@@ -45,6 +45,16 @@ made both levels counted as read, and what their readers left out was
 in no output and no row.  A VLAN with no number (``vlan-id none``) is
 no record of the tree, and is in one row by its name.
 
+A block ``display max-depth`` does not show (``family inet { ... }``)
+is written as its bare path, the line an empty block is written as, and
+what is in it is not in the text.  The parser is told which lines those
+are, and each is a row wherever it is: ``set`` and the path down to the
+deepest level a reader takes in whole or in part, never a word below it
+(``set snmp community``, not the community, whose name is a secret);
+two such blocks that end at one label are one row.  The check reads
+which blocks are not shown from the hierarchical text, by hand.  A bare
+line of a set form is an empty block, and says nothing.
+
 Not reached: a statement under a level a reader takes that the reader
 then does not take (``set interfaces ge-0/0/0 unit 0 family
 ethernet-switching storm-control ...``); a ``delete`` line, which the
@@ -574,10 +584,62 @@ def _path(words: list[str]) -> tuple[str, ...] | None:
     return tuple(words[:depth])
 
 
-def _by_hand(set_text: str) -> tuple[list[str], list[int], set[int]]:
+def _elided_label(words: list[str]) -> str:
+    """The row of a block ``display max-depth`` does not show, at the
+    path *words*: the path down to the deepest level of READ or IN_PART,
+    a VLAN's or a routing instance's name as ``<name>``, and no word
+    below."""
+    words = _under_a_name(words)
+    depth = 1
+    while depth < len(words) and (tuple(words[: depth + 1]) in READ or tuple(words[: depth + 1]) in IN_PART):
+        depth += 1
+    return "set " + " ".join(words[:depth])
+
+
+_A_TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|[{};]|[^\s{};"]+')
+
+
+def _elided_paths(text: str) -> frozenset[tuple[str, ...]]:
+    """The path of each block ``display max-depth`` does not show
+    (``name { ... }``) in the hierarchical *text*, read by hand: the
+    words of each block it is in, then its own.  A ``#`` comment line,
+    a ``/* */`` comment and a marker that ends in a colon
+    (``inactive:``) are no words of a path."""
+    if "..." not in text or not jp._looks_like_blockform(text):
+        return frozenset()
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.DOTALL)
+    text = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    found: set[tuple[str, ...]] = set()
+    open_blocks: list[list[str]] = []
+    words: list[str] = []
+    for token in _A_TOKEN.findall(text):
+        if token == "{":
+            open_blocks.append(words)
+            words = []
+        elif token == "}":
+            if words == ["..."]:
+                found.add(tuple(word for block in open_blocks for word in block))
+            words = []
+            if open_blocks:
+                open_blocks.pop()
+        elif token == ";":
+            words = []
+        elif not words and token.endswith(":"):
+            continue
+        else:
+            words.append(token[1:-1] if len(token) > 1 and token[0] == token[-1] == '"' else token)
+    return frozenset(found)
+
+
+def _by_hand(
+    set_text: str, elided: frozenset[tuple[str, ...]] = frozenset(),
+) -> tuple[list[str], list[int], set[int]]:
     """The rows of *set_text* that the parser gives for what no reader
     takes, in the order of the first line each is on; the numbers of the
-    lines in no level; and the numbers of every line either names."""
+    lines in no level; and the numbers of every line either names.
+    *elided* holds the paths of the blocks ``display max-depth`` does
+    not show (:func:`_elided_paths`): the line each is written as is
+    read, and what is in the block is said by a row."""
     lines = set_text.splitlines()
     inactive: set[tuple[str, ...]] = set()
     for line in lines:
@@ -596,9 +658,14 @@ def _by_hand(set_text: str) -> tuple[list[str], list[int], set[int]]:
     applied: list[str] = []
     in_groups: list[tuple[str, int, list[str]]] = []
 
-    def note(words: list[str], number: int, at_the_top: str | None) -> None:
+    def note(
+        words: list[str], number: int, at_the_top: str | None, as_written: tuple[str, ...] = (),
+    ) -> None:
         path = _path(words)
         if path is None:
+            if (as_written or tuple(words)) in elided:
+                label = _elided_label(words)
+                rows[label] = min(rows.get(label, number), number)
             return
         named.add(number)
         if not path:
@@ -626,7 +693,7 @@ def _by_hand(set_text: str) -> tuple[list[str], list[int], set[int]]:
             continue
         if words[0] == "groups" and len(words) > 2:
             if not under_inactive(words[2:]):
-                in_groups.append((words[1], number, words[2:]))
+                in_groups.append((words[1], number, words))
             continue
         if words[0] == "apply-groups" and len(words) > 1:
             applied += [word for word in words[1:] if word not in ("[", "]")]
@@ -634,7 +701,7 @@ def _by_hand(set_text: str) -> tuple[list[str], list[int], set[int]]:
         note(words, number, line)
     for group, number, words in in_groups:
         if group in applied:
-            note(words, number, None)
+            note(words[2:], number, None, tuple(words))
     return sorted(rows, key=rows.__getitem__), sorted(nowhere), named
 
 
@@ -658,7 +725,7 @@ def _check_every_unread_statement_is_said(text: str, first: int | None = None) -
     hierarchical text's numbering).  Past ``LEFT_OUT_ROWS_SHOWN`` rows
     the rest are counted in one row.  Returns the rows of this kind."""
     tree, _as_read = jp.read_intent(text)
-    expected, nowhere, _named = _by_hand(_set_form(text))
+    expected, nowhere, _named = _by_hand(_set_form(text), _elided_paths(text))
     if len(expected) > LEFT_OUT_ROWS_SHOWN:
         unlisted = len(expected) - LEFT_OUT_ROWS_SHOWN
         expected[LEFT_OUT_ROWS_SHOWN:] = [f"({unlisted} more hierarchy levels not read; not listed)"]
@@ -790,6 +857,109 @@ def test_a_bare_protocols_line_keeps_its_row(text: str, rows: list[str]) -> None
     before that statement was read, and the statement is no row."""
     assert jp.read_intent(text)[0].dropped_tier3_sections == rows
     _check_every_unread_statement_is_said(text)
+
+
+#: A config as ``show configuration | display max-depth`` prints it,
+#: typed by hand: a block it does not show at each kind of level -- one
+#: a reader takes whole (``interfaces``, twice), one under a level read
+#: whole whose next word is a secret (``snmp community``), one read in
+#: part (``system login user``), a routing instance's name, and
+#: ``protocols``, which is said when bare.
+MAX_DEPTH = "\n".join((
+    "system {",
+    "    host-name r1;",
+    "    login {",
+    "        user ops { ... }",
+    "    }",
+    "}",
+    "interfaces {",
+    "    ge-0/0/0 {",
+    "        unit 0 {",
+    "            family inet { ... }",
+    "        }",
+    "    }",
+    "    ge-0/0/1 {",
+    "        unit 0 { ... }",
+    "    }",
+    "}",
+    "snmp {",
+    "    community fakeCommunity { ... }",
+    "}",
+    "routing-instances {",
+    "    blue { ... }",
+    "}",
+    "protocols { ... }",
+    "",
+))
+
+
+def test_a_block_max_depth_does_not_show_is_a_row() -> None:
+    """Up to 0.8.2 only ``protocols { ... }`` was said: every other
+    block ``display max-depth`` does not show was read as an empty
+    block, and what it held was in no output and no row."""
+    rows = jp.read_intent(MAX_DEPTH)[0].dropped_tier3_sections
+    assert rows == [
+        "set system login user",
+        "set interfaces",
+        "set snmp community",
+        "set routing-instances <name>",
+        "set protocols",
+    ]
+    assert not {"ops", "fakeCommunity", "blue", "ge-0/0/0", "ge-0/0/1"} & {
+        word for row in rows for word in row.split()
+    }
+    _check_every_unread_statement_is_said(MAX_DEPTH)
+
+
+def test_the_blocks_not_shown_are_read_by_hand() -> None:
+    """The check's own reader of the text finds each block, so that a
+    check that found none would not pass for agreement."""
+    assert _elided_paths(MAX_DEPTH) == {
+        ("system", "login", "user", "ops"),
+        ("interfaces", "ge-0/0/0", "unit", "0", "family", "inet"),
+        ("interfaces", "ge-0/0/1", "unit", "0"),
+        ("snmp", "community", "fakeCommunity"),
+        ("routing-instances", "blue"),
+        ("protocols",),
+    }
+
+
+def test_two_blocks_not_shown_at_one_label_are_one_row() -> None:
+    """Two interfaces whose units are not shown are one row, ``set
+    interfaces``, as two statements of one label are: a row says what
+    kind of thing is left out, and the interface it is under is a name
+    an operator chose."""
+    rows = jp.read_intent(MAX_DEPTH)[0].dropped_tier3_sections
+    assert rows.count("set interfaces") == 1
+    one = "interfaces {\n    ge-0/0/1 {\n        unit 0 { ... }\n    }\n}\nsystem {\n    host-name r1;\n}\n"
+    assert jp.read_intent(one)[0].dropped_tier3_sections == ["set interfaces"]
+
+
+def test_a_bare_line_of_a_set_form_is_an_empty_block() -> None:
+    """The set form has no line for a block that is not shown: ``set
+    <path>`` with nothing after it is an empty block, and says nothing
+    where the level is read."""
+    text = "\n".join((
+        "set system host-name r1",
+        "set system login user ops",
+        "set interfaces ge-0/0/0 unit 0 family inet",
+        "set snmp community fakeCommunity",
+        "",
+    ))
+    assert jp.read_intent(text)[0].dropped_tier3_sections == []
+    _check_every_unread_statement_is_said(text)
+
+
+def test_a_block_not_shown_in_a_group_is_a_row_where_it_is_applied() -> None:
+    """A group's block that is not shown is said where the group is
+    applied, as the group's statements are, and not where it is not."""
+    group = "groups {\n    g1 {\n        snmp { ... }\n    }\n}\n"
+    host = "system {\n    host-name r1;\n}\n"
+    applied = group + "apply-groups g1;\n" + host
+    assert jp.read_intent(applied)[0].dropped_tier3_sections == ["set snmp"]
+    _check_every_unread_statement_is_said(applied)
+    assert "set snmp" not in jp.read_intent(group + host)[0].dropped_tier3_sections
+    _check_every_unread_statement_is_said(group + host)
 
 
 def test_a_word_that_is_no_keyword_is_not_shown() -> None:
@@ -1189,6 +1359,25 @@ def test_the_check_fails_for_lines_left_uncounted(monkeypatch: pytest.MonkeyPatc
     )
     with pytest.raises(AssertionError):
         _check_every_unread_statement_is_said(CONFIG)
+
+
+def test_the_check_fails_without_the_blocks_not_shown(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With the converter telling the reader of no block that is not
+    shown, the check fails."""
+    real = jp._blockform_convert
+    monkeypatch.setattr(
+        jp, "_blockform_convert", lambda raw, *, numbers=None, elided=None: real(raw, numbers=numbers),
+    )
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(MAX_DEPTH)
+
+
+def test_the_check_fails_for_a_block_not_shown_named_below_its_level(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A row that shows a word below the level a reader takes -- the
+    community's name -- fails the check."""
+    monkeypatch.setattr(jp, "_elided_path", lambda tokens: tuple(tokens))
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(MAX_DEPTH)
 
 
 def test_the_tree_check_fails_for_a_line_that_is_read() -> None:

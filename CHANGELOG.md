@@ -1251,6 +1251,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos block that `display max-depth` does not show is a row,
+  wherever it is.**  Junos prints `name { ... }` for a block below the
+  depth asked for, and its own sample of `show configuration` writes
+  `...` where the page leaves lines out.  The parser writes such a
+  block as its bare path, the line an empty block is written as, and up
+  to 0.8.2 said so only for `protocols`: what an `interfaces { ... }`,
+  a `family inet { ... }`, a `system login user <name> { ... }` or an
+  `snmp community <name> { ... }` held was in no output and no row, and
+  nothing in the job said it was missing.  Each is now a row: `set`
+  and the path down to the deepest level the parser reads, never a word
+  below it -- `set interfaces`, `set system login user`, `set snmp
+  community` -- and two such blocks that end at one label are one row,
+  as two statements of one label are.  A bare line of a set form is an
+  empty block and says nothing, as before.  No committed input has such
+  a block.
+
 - **An OPNsense `<vlan>` with no `<vlanif>` says that its parent is not
   translated.**  OPNsense makes the device a `<vlan>` names; one that
   names none is a VLAN with nothing on it, and the parser keeps it so,

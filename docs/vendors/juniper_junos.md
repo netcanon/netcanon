@@ -633,6 +633,14 @@ Every lossy path is severity `warn`.
   level gives its level what the group holds there; it is a row, `set
   <path> apply-groups`, only where it gives nothing (see "Common
   gotchas").
+  A block `display max-depth` does not show (`name { ... }`, or `...`
+  where a page leaves lines out) is a row wherever it is, since what
+  it holds is not in the text: `set` and the path down to the deepest
+  level the parser reads, never a word below it -- `set interfaces`,
+  `set system login user`, `set snmp community`, `set routing-instances
+  <name>` -- and two such blocks that end at one label are one row.  A
+  bare `set <path>` line is an empty block, and has none.  ⚠️ Up to
+  0.8.2 only `protocols { ... }` was a row.
   A line in no hierarchy level
   this parser knows (a line that is no statement, or a statement
   whose first word is no top-level statement) is counted in one row
@@ -1281,7 +1289,8 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
     blocks of `display inheritance` and `display detail`,
     annotations (`/* */` above a statement, or `#`), `{ /* OMITTED
     */ }`, the `{ ... }` of `display max-depth` (what it elides is
-    not in the text), a block with nothing in it;
+    not in the text, and each such block is a row: see "Everything
+    else no reader takes"), a block with nothing in it;
   - the tags ahead of a statement: `inactive:` and `protect:`,
     which a device prints, and the operators of a load file, which
     no device prints — `replace:`, `active:` and `unprotect:` are
