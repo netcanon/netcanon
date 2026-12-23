@@ -619,7 +619,8 @@ class MigrationJob(BaseModel):
             parser may add a section of its own: an ``interface
             range`` or ``interface breakout`` header in a text
             read as IOS-XE or IOS XR, an OPNsense DHCP pool left
-            out because its zone has no device.
+            out because its zone has no device, an OPNsense VLAN
+            kept with no device and so without its parent.
             See also ``scope_advisories``, which reports the TARGET
             platform rather than the source.
             Populated by every codec's ``parse()``; see

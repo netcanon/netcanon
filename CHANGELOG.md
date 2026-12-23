@@ -1251,6 +1251,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OPNsense `<vlan>` with no `<vlanif>` says that its parent is not
+  translated.**  OPNsense makes the device a `<vlan>` names; one that
+  names none is a VLAN with nothing on it, and the parser keeps it so,
+  without the port its `<if>` names.  Up to 0.8.2 nothing said so, and
+  a target that writes such a VLAN as an interface gave it a parent and
+  a name of its own -- FortiOS `edit "vlan20"` on the port it chose,
+  RouterOS `name=vlan20` on a bridge, OPNsense the device of a port it
+  chose -- in jobs that said nothing of the parent the source states.
+  A row in the job now names the VLAN and its `<if>`, on every target.
+  A `<vlan>` that names its device is unchanged.  No committed input
+  has such a `<vlan>`.
+
 - **A line indented under an OS10 `vrrp-group` is the group's, never
   the interface's.**  Up to 0.8.2 the parser ended a group at the first
   word it does not take in a group and handed the line to the

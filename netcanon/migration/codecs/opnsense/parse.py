@@ -1863,10 +1863,23 @@ def _parse_vlan_devices(
         if not device:
             # No device: OPNsense makes none (it creates the device
             # named by <vlanif>), so there is a VLAN and nothing on it.
+            # The port its <if> names is not carried, and a row says
+            # so: a target that writes the VLAN as an interface puts
+            # it on a parent of its own choosing, under a name of its
+            # own.
             intent.vlans.append(CanonicalVlan(
                 id=entry["tag"], description=entry["descr"],
             ))
             read.append((("vlans", "vlan"), entry["element"], _VLAN_TAKES))
+            on = (
+                f"on {entry['parent']}" if entry["parent"]
+                else "on no <if>"
+            )
+            intent.dropped_tier3_sections.append(
+                f"{_where(entry)} (VLAN {entry['tag']}, {on}): OPNsense "
+                f"makes no device for it -- the VLAN is kept with nothing "
+                f"on it, and its parent is not translated"
+            )
             continue
         if device in made:
             intent.dropped_tier3_sections.append(

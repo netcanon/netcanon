@@ -725,7 +725,13 @@ Provenance in
   bridge or a zone's key it is typed
   `ianaift:l3ipvlan`, and
   the VLAN is named after the device, its `<descr>` the VLAN's
-  description.  The renderer writes each VLAN
+  description.  A `<vlan>` with no `<vlanif>` makes no device: it
+  is kept as a VLAN with nothing on it, without the port its `<if>`
+  names, and a row in the job names the VLAN and that `<if>`.  A
+  target that writes such a VLAN as an interface gives it a parent
+  and a name of its own (FortiOS and RouterOS write `vlan<id>` on
+  the parent they choose).  ⚠️ Up to 0.8.2 nothing said the parent
+  was not translated.  The renderer writes each VLAN
   interface as the device of that name on its parent, and no zone for
   a device that holds nothing a zone holds.  A name OPNsense's VLAN
   form would refuse (`Vlan.php`: `vlan0` and digits and dots, `qinq0`
