@@ -23,9 +23,10 @@ It asks the renderer nothing.  What it does not see: a virtual address
 written on a line of the wrong meaning.
 
 A group written as ANOTHER protocol is read the same way.  NX-OS writes
-every group as HSRP, and OS10 every group as VRRP; HSRP, VRRP and CARP
-do not peer.  Up to 0.8.2 both wrote such a group with nothing to say
-so: the capability matrix declares the group's mode lossy, which a job
+as HSRP every group its ``vrrp`` form does not hold, and OS10 every
+group as VRRP; HSRP, VRRP and CARP do not peer.  Up to 0.8.2 NX-OS
+wrote every group as HSRP, and both wrote such a group with nothing to
+say so: the capability matrix declares the group's mode lossy, which a job
 whose only loss it was did not show (an OS10 config onto NX-OS, its
 port names settled, said ``completed`` with each of its VRRP groups
 written as HSRP).  For each target that writes a group of another
@@ -206,15 +207,50 @@ def test_the_cells_held_without_the_group_are_the_ones_named() -> None:
 # A group written as another protocol
 # ---------------------------------------------------------------------------
 
-#: The targets that write a group of any protocol as one of their own,
-#: with that protocol and the line that opens such a group, typed here
-#: from each target's grammar: NX-OS ``hsrp <id>`` under the interface,
-#: OS10 ``vrrp-group <id>``.  Every other public codec writes a group of
-#: a protocol it has no form for as nothing (the checks above).
-_WRITES_EVERY_GROUP_AS = {
+#: The targets that write a group of a protocol they have no form for
+#: as one of their own, with that protocol and the line that opens such
+#: a group, typed here from each target's grammar: NX-OS ``hsrp <id>``
+#: under the interface, OS10 ``vrrp-group <id>``.  Every other public
+#: codec writes a group of a protocol it has no form for as nothing (the
+#: checks above).
+_WRITES_GROUPS_AS = {
     "cisco_nxos": ("hsrp", re.compile(r"^\s*hsrp (\d+)\s*$")),
     "dell_os10": ("vrrp", re.compile(r"^\s*vrrp-group (\d+)\s*$")),
 }
+
+#: The modes each of those targets also has a form of its own for, for a
+#: group of ``_another``'s shape (one IPv4 virtual address, a number
+#: below 256, no version stated), typed from the vendor's guide:
+#: NX-OS's ``vrrp`` group (Cisco's Nexus 9000 Unicast Routing guide,
+#: Release 10.6(x), "Configure VRRP").
+_ALSO_WRITES: dict[str, set[str]] = {"cisco_nxos": {"vrrp"}, "dell_os10": set()}
+
+
+def _nxos_vrrp_form(group: CanonicalVRRPGroup) -> bool:
+    """Whether NX-OS's ``vrrp`` group holds *group*, typed from the
+    guide: a VRRP group of version 2 (or of none stated), with no IPv6
+    virtual address, numbered from 1 to 255."""
+    return (
+        (group.mode or "vrrp") == "vrrp" and group.vrrp_version in (None, 2)
+        and not group.virtual_ipv6s and 1 <= group.group_id <= 255
+    )
+
+
+def _written_as_another(target: str, interfaces: list[list[CanonicalVRRPGroup]]) -> list[str]:
+    """The modes of the groups of *interfaces* (each interface's groups)
+    that *target* writes as a group of its own protocol, one entry a
+    group.  NX-OS takes one first-hop protocol on an interface ("Do not
+    configure more than one first-hop redundancy protocol on the same
+    interface"), so a VRRP group its ``vrrp`` form holds is written as
+    HSRP too where another group of its interface is HSRP."""
+    protocol = _WRITES_GROUPS_AS[target][0]
+    found: list[str] = []
+    for groups in interfaces:
+        if target == "cisco_nxos" and all(_nxos_vrrp_form(g) for g in groups):
+            continue
+        found += [g.mode or "vrrp" for g in groups if (g.mode or "vrrp") != protocol]
+    return found
+
 
 #: The renderer module of each, for the checks handed a renderer that
 #: says nothing.
@@ -238,7 +274,7 @@ def _opened_as_another(target: str, rendered: str) -> list[str]:
     """The modes of the groups of ``_MODES`` that *rendered* opens under
     *target*'s own protocol where they are of another.  The ids of
     ``_MODES`` differ, so the id on the line says which group it is."""
-    protocol, opens = _WRITES_EVERY_GROUP_AS[target]
+    protocol, opens = _WRITES_GROUPS_AS[target]
     mode_of = {str(gid): mode for mode, gid in _MODES.items()}
     return [
         mode_of[m.group(1)]
@@ -252,7 +288,7 @@ def _unsaid(job: Any, target: str, modes: list[str]) -> list[str]:
     each written as *target*'s protocol: a comment line of the output
     and a warning of the job for each group, in words that name both
     protocols, and the job not ``completed``."""
-    protocol = _WRITES_EVERY_GROUP_AS[target][0]
+    protocol = _WRITES_GROUPS_AS[target][0]
     lines = [
         line for line in (job.rendered or "").splitlines()
         if line.strip().startswith(_COMMENT) and "review" in line
@@ -276,9 +312,9 @@ def _unsaid(job: Any, target: str, modes: list[str]) -> list[str]:
 def _another() -> dict[tuple[str, str, str], tuple[list[str], list[str]]]:
     """``{(target, kind, mode): (opened as another, unsaid)}``: one group
     of each mode, with one IPv4 virtual address, onto each target of
-    ``_WRITES_EVERY_GROUP_AS``."""
+    ``_WRITES_GROUPS_AS``."""
     found: dict[tuple[str, str, str], tuple[list[str], list[str]]] = {}
-    for target in _WRITES_EVERY_GROUP_AS:
+    for target in _WRITES_GROUPS_AS:
         for kind in _KINDS:
             for mode in _MODES:
                 job = _run(target, _tree(kind, _group(mode, "one v4")))
@@ -294,10 +330,10 @@ _NAMES_A_GROUP = re.compile(r"(?i)vrrp|hsrp|carp|standby")
 
 
 @functools.cache
-def _inputs_with_groups() -> list[tuple[str, str, str, list[str]]]:
-    """``(name, codec, text, modes)`` of every committed input whose
-    tree holds a group, *modes* one entry a group."""
-    found: list[tuple[str, str, str, list[str]]] = []
+def _inputs_with_groups() -> list[tuple[str, str, str, list[list[CanonicalVRRPGroup]]]]:
+    """``(name, codec, text, groups)`` of every committed input whose
+    tree holds a group, *groups* those of each interface that has one."""
+    found: list[tuple[str, str, str, list[list[CanonicalVRRPGroup]]]] = []
     for codec, path in _captures():
         text = path.read_text(encoding="utf-8", errors="replace")
         if not _NAMES_A_GROUP.search(text):
@@ -306,24 +342,33 @@ def _inputs_with_groups() -> list[tuple[str, str, str, list[str]]]:
             tree = get_codec(codec).parse(text)
         except Exception:  # an input another guard refuses
             continue
-        modes = [group.mode or "vrrp" for iface in tree.interfaces for group in iface.vrrp_groups]
-        if modes:
-            found.append((path.name, codec, text, modes))
+        groups = [iface.vrrp_groups for iface in tree.interfaces if iface.vrrp_groups]
+        if groups:
+            found.append((path.name, codec, text, groups))
     return found
 
 
 def test_each_target_writes_a_group_of_another_protocol_as_its_own() -> None:
     """The reader finds every group of another protocol and none of the
-    target's own: the table says what the targets do."""
+    target's own: the tables say what the targets do."""
     measured = {cell for cell, (another, _) in _another().items() if another}
     expected = {
         (target, kind, mode)
-        for target, (protocol, _) in _WRITES_EVERY_GROUP_AS.items()
+        for target, (protocol, _) in _WRITES_GROUPS_AS.items()
         for kind in _KINDS
         for mode in _MODES
-        if mode != protocol
+        if mode != protocol and mode not in _ALSO_WRITES[target]
     }
     assert measured == expected
+
+
+def test_nxos_writes_a_vrrp_group_in_its_own_form() -> None:
+    """Up to 0.8.2 NX-OS wrote every group as HSRP."""
+    for kind in _KINDS:
+        job = _run("cisco_nxos", _tree(kind, _group("vrrp", "one v4")))
+        lines = (job.rendered or "").splitlines()
+        assert "  vrrp 10" in lines and "    address 10.0.1.1" in lines, job.rendered
+        assert not [line for line in lines if line.strip().startswith("hsrp")]
 
 
 def test_a_group_written_as_another_protocol_is_said() -> None:
@@ -336,28 +381,41 @@ def test_a_group_written_as_another_protocol_is_said() -> None:
 
 
 def test_the_committed_inputs_say_each_such_group() -> None:
-    """Every committed input with a group of another protocol than a
-    target of the table writes, onto that target, with no port map."""
+    """Every committed input with a group that a target of the table
+    writes as its own protocol, onto that target, with no port map; and
+    every VRRP group NX-OS's ``vrrp`` form holds, on an interface whose
+    groups it all holds, is opened by a ``vrrp`` line of its number."""
     problems: list[str] = []
     reached: set[tuple[str, str]] = set()
-    for name, codec, text, modes in _inputs_with_groups():
-        for target, (protocol, _) in _WRITES_EVERY_GROUP_AS.items():
-            other = [mode for mode in modes if mode != protocol]
-            if not other or codec == target:
+    native: set[tuple[str, str]] = set()
+    for name, codec, text, groups in _inputs_with_groups():
+        for target in _WRITES_GROUPS_AS:
+            other = _written_as_another(target, groups)
+            own = [
+                g.group_id for gs in groups if target == "cisco_nxos" and codec != target
+                and all(_nxos_vrrp_form(g) for g in gs) for g in gs
+            ]
+            if not (other or own) or codec == target:
                 continue
-            reached.add((codec, target))
             job = run_plan_with_checked_names(
                 get_codec(codec), get_codec(target), text, port_rename_map={},
             )
-            problems += [f"{name} -> {target}: {problem}" for problem in _unsaid(job, target, other)]
+            if other:
+                reached.add((codec, target))
+                problems += [f"{name} -> {target}: {problem}" for problem in _unsaid(job, target, other)]
+            if own:
+                native.add((codec, target))
+                opened = re.findall(r"(?m)^  vrrp (\d+)$", job.rendered or "")
+                if sorted(opened) != sorted(map(str, own)):
+                    problems.append(f"{name} -> {target}: vrrp groups {opened}, not {own}")
     assert problems == []
     assert {
         ("dell_os10", "cisco_nxos"),
         ("opnsense", "cisco_nxos"),
-        ("cisco_iosxe_cli", "cisco_nxos"),
         ("cisco_nxos", "dell_os10"),
         ("opnsense", "dell_os10"),
     } <= reached
+    assert {("cisco_iosxe_cli", "cisco_nxos"), ("dell_os10", "cisco_nxos")} <= native
 
 
 def test_an_input_whose_names_are_settled_is_held_by_its_groups(
@@ -414,7 +472,7 @@ class TestTheCheckCanFail:
         job = _run("juniper_junos", _tree("routed", _group("hsrp", "one v4")))
         assert _hidden(job, ["10.0.1.1"]) == ["10.0.1.1"]
 
-    @pytest.mark.parametrize("target", sorted(_WRITES_EVERY_GROUP_AS))
+    @pytest.mark.parametrize("target", sorted(_WRITES_GROUPS_AS))
     def test_a_group_written_as_another_and_not_said_is_found(
         self, target: str, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -422,8 +480,8 @@ class TestTheCheckCanFail:
         written as the target's in a completed job that says nothing,
         and the check finds each part of it."""
         monkeypatch.setattr(_RENDERER[target], "written_as_another_protocol", lambda *a: "")
-        protocol = _WRITES_EVERY_GROUP_AS[target][0]
-        for mode in (mode for mode in _MODES if mode != protocol):
+        protocol = _WRITES_GROUPS_AS[target][0]
+        for mode in (m for m in _MODES if m != protocol and m not in _ALSO_WRITES[target]):
             job = _run(target, _tree("routed", _group(mode, "one v4")))
             another = _opened_as_another(target, job.rendered or "")
             assert another == [mode]

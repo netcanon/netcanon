@@ -174,14 +174,18 @@ per_field_expectation:
   interfaces[].vrrp_groups:
     disposition: lossy
     reason: >
-      18 VRRP groups, on 3 inputs.  The NX-OS renderer writes every group as
-      an HSRP group (`hsrp <id>`, with its virtual address, its priority and,
-      where set, `preempt`), whatever the source's mode, and each comes back
-      as HSRP: every other field of the group is the same, the virtual address
-      included.  A comment line in each group says that the protocol changed,
-      and a warning of the job says it too, which holds the job `partial`; up
-      to 0.8.2 neither said it.  Measured over 10 cells: drifted on 3,
-      preserved on 0, both sides empty on 7.
+      18 VRRP groups, on 3 inputs.  The 2 groups of the synthetic input,
+      of VRRP version 2, are written in NX-OS's own form, `vrrp <id>` with
+      its `address`, `priority`, `preempt` and `no shutdown`, and come back
+      the same.  The 16 groups of the two TOR inputs run VRRP version 3,
+      which NX-OS states in a `vrrpv3` group the renderer does not write:
+      each is written as an HSRP group (`hsrp <id>`, with its virtual
+      address, its priority and, where set, `preempt`) and comes back as
+      HSRP, every other field of the group the same, the virtual address
+      included.  A comment line in each such group says that the protocol
+      changed, and a warning of the job says it too, which holds the job
+      `partial`; up to 0.8.2 neither said it.  Measured over 10 cells:
+      drifted on 2, preserved on 1, both sides empty on 7.
     references: [os10-nxos-surface]
 
   lags:

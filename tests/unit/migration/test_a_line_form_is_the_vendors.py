@@ -603,13 +603,16 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             snmp-server user <v> network-admin auth sha <v> priv aes-128 <v> localizedkey
         """,
         "Nexus 9000 configuration guides, Unicast Routing": """
+            feature vrrp
             interface <v> > hsrp <v>
             interface <v> > hsrp <v> > {ip|priority} <v>
             interface <v> > hsrp <v> > preempt
             interface <v> > hsrp version <v>
-            interface {<v>|vlan<v>} > hsrp <v> > authentication text <v>
-            interface {<v>|vlan<v>} > hsrp <v> > ip <v> secondary
             interface {<v>|vlan<v>} > ip address <p> secondary
+            interface {<v>|vlan<v>} > vrrp <v>
+            interface {<v>|vlan<v>} > vrrp <v> > {address|advertisement-interval|priority} <v>
+            interface {<v>|vlan<v>} > vrrp <v> > authentication text <v>
+            interface {<v>|vlan<v>} > vrrp <v> > no shutdown
             ip name-server <v>
         """,
         "Nexus 9000 configuration guides, Interfaces": """

@@ -256,21 +256,24 @@ def anycast_said(addresses: Iterable[object], where: str) -> list[str]:
     return said
 
 
-#: What a renderer that writes every first-hop redundancy group under
-#: one protocol says of a group of another: NX-OS writes each group as
-#: HSRP, OS10 each as VRRP.  HSRP, VRRP and CARP do not peer with one
+#: What a renderer that writes a first-hop redundancy group under a
+#: protocol of its own says of a group of another: OS10 writes each
+#: group as VRRP, and NX-OS writes as HSRP each group its ``vrrp`` form
+#: does not hold.  HSRP, VRRP and CARP do not peer with one
 #: another, so a router of the source's group that keeps its protocol
 #: and the switch given the output would each take the gateway.  Up to
 #: 0.8.2 both renderers wrote such a group so and said nothing: the
 #: capability matrix declares the group's mode lossy, which a job whose
 #: only loss it was did not show.
 _WRITTEN_AS_ANOTHER_PROTOCOL = (
-    "{a} {source} group is written as {b} {target} group, the one "
-    "first-hop protocol written here; {target} does not peer with "
-    "{source}, so a router of the group left on {source} and this switch "
-    "would both take the gateway -- replace every router of the group, "
-    "or change the protocol by hand"
+    "{a} {source} group is written as {b} {target} group{why}; {target} "
+    "does not peer with {source}, so a router of the group left on "
+    "{source} and this switch would both take the gateway -- replace "
+    "every router of the group, or change the protocol by hand"
 )
+
+#: The reason the line gives where its renderer gives none.
+_THE_ONE_PROTOCOL = ", the one first-hop protocol written here"
 
 
 def _article(acronym: str) -> str:
@@ -280,20 +283,26 @@ def _article(acronym: str) -> str:
     return "an" if acronym[:1] in "AEFHILMNORSX" else "a"
 
 
-def written_as_another_protocol(group: object, protocol: str, where: str) -> str:
-    """The words of a review line for *group*, written by a renderer that
-    writes every first-hop redundancy group as *protocol*, said as a
-    warning of the job (:func:`netcanon.migration._said.review`); ``""``
-    for a group of *protocol*.  The words name the group's own protocol,
-    so that the operator knows which routers will not peer with it.
+def written_as_another_protocol(
+    group: object, protocol: str, where: str, why: str = "",
+) -> str:
+    """The words of a review line for *group*, written by a renderer as
+    a group of *protocol*, said as a warning of the job
+    (:func:`netcanon.migration._said.review`); ``""`` for a group of
+    *protocol*.  The words name the group's own protocol, so that the
+    operator knows which routers will not peer with it.
 
     Args:
         group: A first-hop redundancy group record (its ``mode`` names
             its protocol; an empty one is VRRP, the tree's default).
-        protocol: The protocol the renderer writes every group as
+        protocol: The protocol the renderer writes the group as
             (``"hsrp"``, ``"vrrp"``).
         where: What the line is in (``interface <name>, hsrp <id>``);
             the warning names it.
+        why: Why the group is written so, where the renderer has a form
+            of the group's protocol that does not hold it (NX-OS's
+            ``vrrp``); by default, that *protocol* is the one first-hop
+            protocol the renderer writes.
 
     Returns:
         The words, without a marker, or ``""``.
@@ -305,6 +314,7 @@ def written_as_another_protocol(group: object, protocol: str, where: str) -> str
     return review(
         _WRITTEN_AS_ANOTHER_PROTOCOL.format(
             a=_article(source), source=source, b=_article(target), target=target,
+            why=f": {why}" if why else _THE_ONE_PROTOCOL,
         ),
         where,
     )
@@ -654,8 +664,8 @@ def trunk_list_read(
 #: * NX-OS: 2, for a group of ``feature vrrp``.  Cisco's Nexus 9000
 #:   NX-OS unicast routing configuration guide, release 10.1(x),
 #:   "Configure VRRP": "use the no feature vrrp command ... to remove
-#:   the VRRPv2 configuration".  The parser reads no group of that
-#:   feature (its groups are HSRP's), so the row is not applied yet.
+#:   the VRRPv2 configuration".  The parser reads a ``vrrp <N>``
+#:   group with it; a ``vrrpv3`` group is not read, and said.
 #: * FortiOS: None.  Fortinet's CLI reference row for ``set version``
 #:   could not be read, and a Technical Tip of 2017 that prints ``set
 #:   version 2`` in a default config is not the reference for the

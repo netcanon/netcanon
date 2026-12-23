@@ -314,22 +314,26 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: lossy
     reason: >
-      The redundancy group survives -- same `group_id`, same virtual IP, same
-      `priority` and `preempt` -- but the PROTOCOL changes: `mode` goes
-      `vrrp -> hsrp` on the one cell with a first-hop redundancy group.  The
-      cisco_nxos matrix declares `/interfaces/interface/vrrp-groups/group`
-      lossy for exactly this: the codec renders every CanonicalVRRPGroup as an
-      `hsrp` block regardless of the source mode.  The consequence is a
-      mixed-protocol gateway pair during a phased cutover -- a migrated Nexus
-      speaking HSRP will not form an election with an un-migrated IOS-XE peer
-      still speaking VRRP, and both will claim the virtual IP.  Convert the
-      pair together, or re-declare `vrrp <id>` on the target.  The same matrix
-      also declares the group's advertisement interval, IPv6 virtual
-      addresses and description lossy, and its VRRP version: the group,
-      of the classic form, is version 2 from the IOS-XE CLI parser
-      (IOS-XE's default) and comes back with none, HSRP having no VRRP
-      version.  No fixture here populates the other three, so the
-      protocol swap and the version are what is measured.
+      A group of VRRP version 2 -- the classic `vrrp <id> ip <address>`
+      form, which the IOS-XE CLI parser reads as version 2, IOS-XE's
+      default -- is written in NX-OS's own form, `vrrp <id>` with its
+      `address`, `priority`, `preempt` and `no shutdown`, and comes back
+      the same: on the one cell with a first-hop redundancy group nothing
+      of the group drifts, and the job is `completed`.  The cisco_nxos
+      matrix still declares `/interfaces/interface/vrrp-groups/group`
+      lossy, for the groups that form cannot hold.  A group of version 3
+      (IOS-XE's `fhrp version vrrp v3` block) or with an IPv6 virtual
+      address is written as HSRP, with a comment line that says so, and
+      so is every other group of its interface, NX-OS taking one
+      first-hop protocol an interface.  A migrated Nexus speaking HSRP
+      will not form an election with an un-migrated IOS-XE peer still
+      speaking VRRP, and both will claim the virtual IP: convert such a
+      pair together.  In the `vrrp` form a second virtual address, an MD5
+      key, a priority outside 1-254 and an interval outside 1-255 are left
+      out, each with a comment line, and a tracked interface, a virtual
+      MAC and a description are not written.  No committed input of this
+      pair has any of these, so what is measured is narrower than what is
+      declared.
     references: [iosxecli-nxos-surface]
 
   "interfaces[].dot1q_inner_vlan":

@@ -98,6 +98,13 @@ def _fortios(*settings: str) -> str:
     )
 
 
+#: A group of NX-OS's ``vrrp`` form (Cisco's Nexus 9000 Unicast Routing
+#: guide, Release 10.6(x), "Configure VRRP").
+NXOS_VRRP = (
+    "feature vrrp\n!\ninterface Vlan10\n  no shutdown\n  ip address 10.0.0.2/24\n"
+    "  vrrp 10\n    address 10.0.0.1\n    no shutdown\n!\n"
+)
+
 #: A text of each codec of the table whose VRRP group states no version.
 UNSTATED: dict[str, str] = {
     "arista_eos": "hostname sw\n!\ninterface Vlan10\n   ip address 10.0.0.2/24\n   vrrp 1 ipv4 10.0.0.1\n!\n",
@@ -121,15 +128,8 @@ UNSTATED: dict[str, str] = {
     "juniper_junos": JUNOS,
     "mikrotik_routeros": ROS7,
     "opnsense": _CARP_MIN.replace("<mode>carp</mode>", "<mode>vrrp</mode>"),
+    "cisco_nxos": NXOS_VRRP,
 }
-
-#: The row the parser does not apply yet: the NX-OS parser makes no group
-#: of ``feature vrrp`` (its groups are HSRP's).
-NOT_APPLIED_YET = {"cisco_nxos"}
-NXOS_VRRP = (
-    "feature vrrp\n!\ninterface Vlan10\n  no shutdown\n  ip address 10.0.0.2/24\n"
-    "  vrrp 10\n    address 10.0.0.1\n    no shutdown\n!\n"
-)
 
 
 def _versions(tree: CanonicalIntent) -> list[int | None]:
@@ -170,22 +170,55 @@ def test_the_codecs_named_make_no_vrrp_group(codec: str) -> None:
         assert "vrrp_groups" not in text and "CanonicalVRRPGroup" not in text, source.name
 
 
-@pytest.mark.parametrize("codec", sorted(set(EXPECTED) - NOT_APPLIED_YET))
+@pytest.mark.parametrize("codec", sorted(EXPECTED))
 def test_each_parser_applies_its_row(codec: str) -> None:
     assert set(_unstated_versions(codec)) == {EXPECTED[codec]}
-
-
-def test_the_row_not_applied_yet_makes_no_group() -> None:
-    """NX-OS's row is not applied: its parser makes no group of
-    ``feature vrrp``.  The change that reads one applies the row and
-    empties ``NOT_APPLIED_YET``."""
-    assert _versions(get_codec("cisco_nxos").parse(NXOS_VRRP)) == []
 
 
 def test_a_parser_that_does_not_apply_its_row_is_caught(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(iosxe_parse, "_vrrp_version_of", lambda group, classic: None)
     with pytest.raises(AssertionError):
         test_each_parser_applies_its_row("cisco_iosxe_cli")
+
+
+class TestNXOS:
+    """NX-OS's ``vrrp`` group is version 2, and its renderer writes no
+    ``vrrpv3`` group."""
+
+    codec = get_codec("cisco_nxos")
+
+    def test_a_group_of_2_is_written_with_no_version_and_read_back(self) -> None:
+        out = self.codec.render(self.codec.parse(NXOS_VRRP))
+        assert "  vrrp 10\n" in out and "review:" not in out
+        assert _versions(self.codec.parse(out)) == [2]
+
+    def test_a_group_of_no_version_is_written_as_2_and_said(self) -> None:
+        job = run_plan(get_codec("juniper_junos"), self.codec, JUNOS)
+        assert "  vrrp " in job.rendered
+        reviews = [w for w in job.warnings if w.startswith("Review:")]
+        assert len(reviews) == 2, reviews
+        assert all("states no VRRP version" in r for r in reviews), reviews
+        assert _versions(self.codec.parse(job.rendered)) == [2, 2]
+
+    def test_a_group_of_3_is_written_as_hsrp_and_said(self) -> None:
+        text = "fhrp version vrrp v3\n" + IOS.replace(
+            " vrrp 1 ip 10.0.0.1\n",
+            " vrrp 1 address-family ipv4\n  address 10.0.0.1 primary\n exit-vrrp\n",
+        )
+        job = run_plan(get_codec("cisco_iosxe_cli"), self.codec, text)
+        assert "  hsrp " in job.rendered and "  vrrp " not in job.rendered
+        assert "runs VRRP version 3" in job.rendered
+
+    def test_a_vrrpv3_group_is_said_and_not_read(self) -> None:
+        text = NXOS_VRRP.replace(
+            "  vrrp 10\n    address 10.0.0.1\n",
+            "  vrrpv3 10 address-family ipv4\n    address 10.0.0.1 primary\n",
+        )
+        tree = self.codec.parse(text)
+        assert _versions(tree) == []
+        assert [r for r in tree.dropped_tier3_sections if r.startswith("vrrpv3 group:")]
+        # Its ``no shutdown`` is the group's, not the interface's.
+        assert tree.interfaces[0].enabled is True
 
 
 class TestIOSXE:

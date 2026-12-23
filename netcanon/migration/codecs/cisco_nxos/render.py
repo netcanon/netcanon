@@ -95,6 +95,7 @@ from .._helpers import (
 )
 from .._hsrp import V1_GROUP_MAX
 from . import port_names as _port_names
+from . import vrrp as _vrrp
 
 #: Written where a native line would be, on a trunk that carries no
 #: VLAN untagged and whose list holds VLAN 1, in an output that cannot
@@ -402,7 +403,9 @@ def _derive_features(
 
     NX-OS feature-gates are derived from the canonical-tree shape (not a
     canonical primitive — see ``03-canonical-mapping.md`` § 5): any SVI →
-    ``interface-vlan``, any LAG → ``lacp``, any FHRP group → ``hsrp``, and
+    ``interface-vlan``, any LAG → ``lacp``, a group written in the
+    ``vrrp`` form → ``vrrp`` and one written as HSRP → ``hsrp``
+    (:func:`_writes_vrrp`), and
     any VXLAN VNI / L3VNI → ``nv overlay`` + ``vn-segment-vlan-based``.
 
     Args:
@@ -435,8 +438,10 @@ def _derive_features(
         features.add("tunnel")
     if tree.lags:
         features.add("lacp")
-    if any(i.vrrp_groups for i in tree.interfaces):
+    if any(i.vrrp_groups and not _writes_vrrp(i) for i in tree.interfaces):
         features.add("hsrp")
+    if any(_writes_vrrp(i) for i in tree.interfaces):
+        features.add("vrrp")
     if tree.vxlan_vnis or any(
         ri.l3_vni is not None for ri in tree.routing_instances
     ):
@@ -1020,11 +1025,19 @@ def _render_interface(
         )
     block.extend(_tunnel_end_lines(iface))
 
-    # ── HSRP groups (Phase 2c) ── every FHRP group normalises to an
-    # NX-OS ``hsrp`` block (the mode discriminator is declared lossy),
-    # and a group of another protocol says so in a review line
+    # ── First-hop groups ── an interface whose groups are each a VRRP
+    # group NX-OS's ``vrrp`` form holds is written in that form
+    # (:func:`_writes_vrrp`, :func:`_vrrp_lines`).  Any other
+    # interface's groups are written as NX-OS ``hsrp`` blocks, and a
+    # group of another protocol says so, and why, in a review line
     # (:func:`.._helpers.written_as_another_protocol`): HSRP does not
     # peer with VRRP or CARP.
+    if _writes_vrrp(iface):
+        for group in iface.vrrp_groups:
+            block.extend(_vrrp_lines(iface.name, group))
+        hsrp_groups = []
+    else:
+        hsrp_groups = iface.vrrp_groups
     # "HSRP version 1 supports group numbers from 0 to 255" (Cisco's
     # Nexus HSRP guide), so a group above it needs ``hsrp version 2``,
     # a statement of the interface, which is written as well where a
@@ -1034,13 +1047,14 @@ def _render_interface(
     # one primary address.
     if any(
         g.hsrp_version == 2 or g.group_id > V1_GROUP_MAX
-        for g in iface.vrrp_groups
+        for g in hsrp_groups
     ):
         block.append("  hsrp version 2")
-    for group in iface.vrrp_groups:
+    for group in hsrp_groups:
         block.append(f"  hsrp {group.group_id}")
         said = written_as_another_protocol(
             group, "hsrp", f"interface {iface.name}, hsrp {group.group_id}",
+            _no_vrrp_form(group) or _ONE_PROTOCOL_AN_INTERFACE,
         )
         if said:
             block.append(f"    ! review: {said}")
@@ -1155,6 +1169,160 @@ def _dhcp_client_lines(iface, room: bool) -> list[str]:
     else:
         return ["  ip address dhcp"]
     return ["  ! review: " + review(text, f"interface {iface.name}")]
+
+
+#: Why a VRRP group the ``vrrp`` form holds is written as HSRP all the
+#: same: another group of its interface is written as HSRP, and Cisco's
+#: guidelines for VRRP say "Do not configure more than one first-hop
+#: redundancy protocol on the same interface." (10.6(x)).
+_ONE_PROTOCOL_AN_INTERFACE = (
+    "another group of this interface is written as HSRP, and NX-OS takes "
+    "one first-hop redundancy protocol on an interface"
+)
+
+#: What the review line of a group whose source states no VRRP version
+#: says (``vrrp_version`` None).
+_NO_VERSION_STATED = (
+    "the source states no VRRP version for the group; it is written in "
+    "NX-OS's vrrp form, which is VRRP version 2, and a router of the group "
+    "that runs version 3 does not peer with it -- check the version the "
+    "group's other routers run"
+)
+
+
+def _no_vrrp_form(group: CanonicalVRRPGroup) -> str:
+    """Why NX-OS's ``vrrp`` form does not hold *group*; ``""`` where it
+    does.
+
+    The form is VRRP version 2 (``feature vrrp``, "the VRRPv2
+    configuration" of Cisco's guide, Release 10.1(x)): a group of
+    numbers 1 to 255 with "one virtual IPv4 address" (10.6(x)).  A group
+    of version 3, or with an IPv6 virtual address, is NX-OS's ``vrrpv3``
+    form, which is not written; CARP is no protocol of NX-OS.  An HSRP
+    group is not a VRRP group, and has a reason too: it is written as
+    HSRP, under no line (:func:`.._helpers.written_as_another_protocol`
+    says nothing of a group of its own protocol).
+    """
+    mode = group.mode or "vrrp"
+    if mode != "vrrp":
+        return f"NX-OS has no {mode.upper()}" if mode != "hsrp" else "an HSRP group"
+    if group.vrrp_version == 3:
+        return (
+            "the source runs VRRP version 3, which NX-OS states in a vrrpv3 "
+            "group, and the renderer writes no vrrpv3 group"
+        )
+    if group.virtual_ipv6s:
+        return "NX-OS's vrrp group takes no IPv6 virtual address"
+    if group.group_id not in _vrrp.GROUP_IDS:
+        return "NX-OS numbers a vrrp group from 1 to 255"
+    return ""
+
+
+def _writes_vrrp(iface) -> bool:
+    """Whether the groups of *iface* are written in NX-OS's ``vrrp``
+    form: it has some, and the form holds each (:func:`_no_vrrp_form`).
+
+    One protocol an interface: where one group is written as HSRP, each
+    is ("Do not configure more than one first-hop redundancy protocol on
+    the same interface", Cisco's guidelines for VRRP, 10.6(x)), and each
+    VRRP group says why in its review line.
+    """
+    return bool(iface.vrrp_groups) and not any(
+        _no_vrrp_form(group) for group in iface.vrrp_groups
+    )
+
+
+def _vrrp_lines(name: str, group: CanonicalVRRPGroup) -> list[str]:
+    """The ``vrrp <group>`` block of *group*, a group of interface *name*
+    that NX-OS's ``vrrp`` form holds, and a review line, which holds the
+    job, for what the form does not take.
+
+    The statements are in the order of Cisco's example (Release 10.6(x),
+    "Configure VRRP"): ``priority``, ``authentication text``,
+    ``advertisement-interval``, ``address``, ``no shutdown`` -- a group
+    "is disabled by default" (10.1(x)).  Each is written only where it
+    is not the default ("Priority 100", "Preemption Enabled",
+    "Advertisement interval 1 second", "No authentication").  What the
+    form does not take is said, and not written:
+
+    * a group whose source states no version: it is written as version
+      2, which the source's other routers may not run;
+    * a priority of 0 or 255: NX-OS takes 1 to 254;
+    * an MD5 key: "VRRP supports two authentication functions: no
+      authentication and plain text authentication" (10.6(x));
+    * an interval past 255 seconds;
+    * a virtual address after the first: "You can configure one virtual
+      IPv4 address for a VRRP group" (10.6(x)).
+
+    A tracked interface, a virtual MAC and a description are not
+    written, as for an HSRP group (the capability matrix declares them).
+    """
+    where = f"interface {name}, vrrp {group.group_id}"
+    block = [f"  vrrp {group.group_id}"]
+    if group.vrrp_version is None:
+        block.append("    ! review: " + review(_NO_VERSION_STATED, where))
+    if group.priority != 100:
+        if group.priority in _vrrp.PRIORITIES:
+            block.append(f"    priority {group.priority}")
+        else:
+            block.append("    ! review: " + review(
+                f"priority {group.priority} is not written: NX-OS takes a "
+                f"VRRP priority from 1 to 254, and the group has the "
+                f"default, 100",
+                where,
+            ))
+    if not group.preempt:
+        block.append("    no preempt")
+    if group.authentication:
+        scheme, _, key = group.authentication.partition(":")
+        if scheme == "md5" and key:
+            # The value is a secret: the line says where, never what.
+            block.append("    ! review: " + review(
+                "the group's MD5 key is not written: NX-OS authenticates a "
+                "VRRP group by a text key alone, and the group is written "
+                "with no key",
+                where,
+            ))
+        elif scheme == "plain" and splits(key):
+            # The key is one word; the group is kept without it.
+            block.append(
+                "    ! " + left_out(
+                    f"vrrp {group.group_id} authentication", "Cisco NX-OS",
+                )
+            )
+        elif scheme == "plain" and key:
+            block.append(f"    authentication text {key}")
+        else:
+            block.append(
+                f"    ! vrrp {group.group_id} authentication -- review: "
+                + review(
+                    why_not_written(group.authentication, "NX-OS"),
+                    f"{where} authentication",
+                )
+            )
+    if group.advertisement_interval != 1:
+        if group.advertisement_interval in _vrrp.INTERVALS:
+            block.append(
+                f"    advertisement-interval {group.advertisement_interval}"
+            )
+        else:
+            block.append("    ! review: " + review(
+                f"an advertisement interval of "
+                f"{group.advertisement_interval} seconds is not written: "
+                f"NX-OS takes 1 to 255, and the group has the default, 1",
+                where,
+            ))
+    if group.virtual_ips:
+        block.append(f"    address {group.virtual_ips[0]}")
+    if len(group.virtual_ips) > 1:
+        block.append("    ! review: " + review(
+            f"the virtual addresses of the group after its first "
+            f"({', '.join(group.virtual_ips[1:])}) are not written: an NX-OS "
+            f"vrrp group takes one virtual IPv4 address",
+            where,
+        ))
+    block.append("    no shutdown")
+    return block
 
 
 def _ipv6_virtual_addresses_left_out(

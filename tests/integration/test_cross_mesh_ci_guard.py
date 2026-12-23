@@ -706,6 +706,20 @@ def test_expectation_yaml_coverage_not_reduced(mesh_and_recon, baseline):
 # no drift to it; the loss is real, declared, and pinned by
 # ``tests/unit/migration/codecs/mikrotik_routeros/test_a_list_of_gateways.py``
 # and ``tests/unit/migration/codecs/juniper_junos/test_a_routes_preference.py``.
+#
+# Raised for ``interfaces[].vrrp_groups`` when NX-OS began to write a VRRP
+# group of version 2 in its own form, where it had written every VRRP group
+# as HSRP: cisco_iosxe_cli__cisco_nxos (1 to 2).  The one committed IOS-XE
+# input with a group (version 2, one address) now comes back whole.  The
+# loss is real and no committed input of the pair shows it; each part is
+# pinned in
+# ``tests/unit/migration/codecs/cisco_nxos/test_a_vrrp_group_stays_vrrp.py``.
+# A group of version 3 is written as HSRP, and so is every other group of
+# its interface (``test_a_group_beside_one_of_version_3_is_written_as_hsrp_with_it``).
+# A second address, an MD5 key, a priority of 255 and an interval of 300
+# seconds are left out, each under a comment line
+# (``test_it_is_said_and_not_written``, one case each).  The YAML's reason
+# says no committed cell shows it.
 # ---------------------------------------------------------------------------
 
 _UNEVIDENCED_BASELINE: dict[str, int] = {
@@ -731,7 +745,7 @@ _UNEVIDENCED_BASELINE: dict[str, int] = {
     "cisco_iosxe__mikrotik_routeros": 2,
     "cisco_iosxe_cli__arista_eos": 1,
     "cisco_iosxe_cli__cisco_iosxe": 1,
-    "cisco_iosxe_cli__cisco_nxos": 1,
+    "cisco_iosxe_cli__cisco_nxos": 2,
     "cisco_iosxe_cli__fortigate_cli": 3,
     "cisco_iosxe_cli__juniper_junos": 4,
     "cisco_iosxe_cli__mikrotik_routeros": 2,

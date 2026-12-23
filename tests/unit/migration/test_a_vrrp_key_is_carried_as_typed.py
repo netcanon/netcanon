@@ -101,8 +101,10 @@ def _groups(codec: str, text: str) -> list[CanonicalVRRPGroup]:
 #:   key-string 0 <key>}`` (Arista, "VRRP and VARP").
 #: * IOS-XE: ``vrrp <group> authentication {text <key> | md5 key-string
 #:   <key>}`` (Cisco, "vrrp authentication").
-#: * NX-OS: the group is an HSRP one, ``authentication {text <key> | md5
-#:   key-string 0 <key>}`` (Cisco, "Configuring HSRP").
+#: * NX-OS: ``vrrp <group>`` / ``authentication text <key>`` (Cisco,
+#:   Nexus 9000 Unicast Routing guide, Release 10.6(x), "Configure
+#:   VRRP": "no authentication and plain text authentication"); it
+#:   has no statement for a key that makes a digest (``_DIGEST_SAID``).
 #: * Junos: ``authentication-type {simple | md5}``, ``authentication-key``
 #:   (Juniper, "authentication-type (Interfaces)").
 #: * RouterOS: ``authentication=simple|ah``, of version 2 alone (MikroTik,
@@ -118,7 +120,7 @@ _WRITTEN: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "cisco_nxos": (
         (f"authentication text {_KEY}",),
-        (f"authentication md5 key-string 0 {_KEY}",),
+        (),
     ),
     "juniper_junos": (
         ("authentication-type simple", f"authentication-key {_KEY}"),
@@ -132,13 +134,26 @@ _WRITTEN: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 
 #: The targets in ``_WRITTEN`` that write a VRRP group as a group of
 #: another protocol, typed by hand: the protocol, and the line of the
-#: group that the comment line saying so follows.  NX-OS writes every
-#: group as an HSRP one.  Its job is held for that line and for nothing
-#: else; a writer that learns another protocol, or a target that starts
-#: to write one, fails ``test_the_targets_that_write_another_protocol``.
-ANOTHER_PROTOCOL: dict[str, tuple[str, str]] = {
-    "cisco_nxos": ("HSRP", "hsrp 7"),
-}
+#: group that the comment line saying so follows.  None does: NX-OS
+#: wrote every group as an HSRP one up to 0.8.2, and writes a group of
+#: version 2, or of no stated version, in its own ``vrrp`` form now
+#: (the groups it still writes as HSRP are
+#: ``test_an_fhrp_group_is_written_or_said``'s).  A target that starts
+#: to write one fails ``test_the_targets_that_write_another_protocol``.
+ANOTHER_PROTOCOL: dict[str, tuple[str, str]] = {}
+
+#: The targets in ``_WRITTEN`` that write the group and say, in a
+#: comment line of it, that its key is not written where the key makes
+#: a digest, with the words they say it in: NX-OS authenticates a
+#: ``vrrp`` group by a text key alone.
+_DIGEST_SAID = {"cisco_nxos": "the group's MD5 key is not written"}
+
+#: The targets in ``_WRITTEN`` that say, in a comment line of the
+#: group, that its source states no VRRP version, with the words they
+#: say it in: NX-OS writes such a group as version 2, which a router
+#: of the group that runs version 3 does not peer with.  A Junos
+#: group states none (``VRRP_VERSION_NOT_STATED``).
+VERSION_SAID = {"cisco_nxos": "the source states no VRRP version for the group"}
 
 #: What a comment line or a warning says of such a group.
 _WRITTEN_AS = re.compile(r"\ba VRRP group is written as an? (\w+) group\b")
@@ -175,19 +190,23 @@ def test_a_typed_key_is_written_in_the_targets_statement(source, target, digest)
     lines = [line.strip() for line in job.rendered.splitlines()]
     for wanted in _WRITTEN[target][digest]:
         assert [line for line in lines if line.endswith(wanted)], (wanted, job.rendered)
-    # Held where the target writes the group as another protocol, for
-    # the one line that says so in the group's stanza, and for nothing
-    # else anywhere.
+    # Held where the target says, in the group's stanza, that its key
+    # or its version is not written as the source has it, once for
+    # each, and for nothing else anywhere.
+    said = [
+        *([VERSION_SAID[target]] if source == "juniper_junos" and target in VERSION_SAID else []),
+        *([_DIGEST_SAID[target]] if digest and target in _DIGEST_SAID else []),
+    ]
     reviews = [w for w in job.warnings if w.startswith("Review:")]
-    if target in ANOTHER_PROTOCOL:
-        protocol, header = ANOTHER_PROTOCOL[target]
-        assert _protocols_said(job) == ([protocol], [(protocol, header)]), job.rendered
-        assert len(reviews) == 1, reviews
-        assert job.status is MigrationJobStatus.partial
-    else:
-        assert _protocols_said(job) == ([], []), job.rendered
-        assert reviews == [], reviews
-        assert job.status is MigrationJobStatus.completed
+    assert _protocols_said(job) == ([], []), job.rendered
+    assert len(reviews) == len(said), reviews
+    assert all(any(words in r for r in reviews) for words in said), reviews
+    assert job.status is (
+        MigrationJobStatus.partial if said else MigrationJobStatus.completed
+    )
+    if digest and target in _DIGEST_SAID:
+        assert _KEY not in job.rendered
+        assert not any(_KEY in w for w in job.warnings)
 
 
 def test_the_targets_that_write_another_protocol():

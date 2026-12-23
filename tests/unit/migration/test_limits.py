@@ -2203,6 +2203,11 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
     ("arista_eos/dhcp_pools.py", "<module>", "range(33)"): "the 33 IPv4 masks, made once",
     ("aruba_aoscx/parse.py", "_on_line", "vlan_id_run(1, 4094)"): "charged",
     ("aruba_aoss/parse.py", "_expand_port_range", "range(num_lo, num_hi + 1)"): "charged",
+    ("cisco_nxos/vrrp.py", "<module>", "range(1, 255)"):
+        "the priorities a VRRP group takes, asked for membership and never walked",
+    ("cisco_nxos/vrrp.py", "<module>", "range(1, 256)"):
+        "the group numbers and intervals a VRRP group takes, asked for membership "
+        "and never walked",
     ("dell_os10/parse.py", "_range_ports", "range(first, last + 1)"): "charged",
     ("fortigate_cli/parse.py", "<module>", "range(1, 11)"):
         "the names of the ten trusted hosts of each family, made once",

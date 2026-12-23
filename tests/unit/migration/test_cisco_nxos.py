@@ -373,8 +373,9 @@ class TestRoundTrip:
 
     def test_render_emits_full_phase2_surface(self, codec):
         """A cross-vendor tree renders the full Phase-2 surface (L2
-        switchport / LAG / SNMP / HSRP) — every FHRP group normalises to
-        an `hsrp` block — without crashing or leaking unknown stanzas."""
+        switchport / LAG / SNMP / VRRP) — a VRRP group is written in
+        NX-OS's `vrrp` form — without crashing or leaking unknown
+        stanzas."""
         tree = CanonicalIntent(hostname="X", source_vendor="arista_eos")
         tree.interfaces = [
             CanonicalInterface(
@@ -408,10 +409,12 @@ class TestRoundTrip:
         assert "no switchport" in out                      # 2a routed
         assert "channel-group 1 mode active" in out        # 2a LAG
         assert "snmp-server community public" in out       # 2b
-        # 2c: the source VRRP group normalises to an NX-OS HSRP block.
-        assert "hsrp 5" in out
-        assert "    ip 1.1.1.254" in out
-        assert "feature hsrp" in out
+        # The source VRRP group is an NX-OS vrrp group; it states no
+        # version, which a comment line of the group says.
+        assert "  vrrp 5\n" in out
+        assert "    priority 120\n" in out
+        assert "    address 1.1.1.254\n" in out
+        assert "feature vrrp" in out and "hsrp" not in out
         assert "vrf context MGMT" in out
         # And it must re-parse without error.
         assert codec.parse(out).hostname == "X"

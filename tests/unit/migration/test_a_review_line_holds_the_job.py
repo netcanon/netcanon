@@ -1060,6 +1060,25 @@ def _a_vrrp_key_longer_than_junos_takes() -> CanonicalIntent:
     )
 
 
+def _a_vrrp_group_nxos_holds_in_part() -> CanonicalIntent:
+    """A VRRP group of version 2 that NX-OS writes in its ``vrrp`` form,
+    with a priority of 255 and an interval of 300 seconds, which that
+    form does not take (1 to 254, and 1 to 255).  The other group that
+    has them is written as HSRP there, its interface having a group
+    numbered past 255."""
+    return CanonicalIntent(
+        hostname="r1",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/1",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[CanonicalVRRPGroup(
+                group_id=1, mode="vrrp", vrrp_version=2, virtual_ips=["192.0.2.1"],
+                priority=255, advertisement_interval=300,
+            )],
+        )],
+    )
+
+
 def _vrrp_groups_of_two_versions() -> CanonicalIntent:
     """VRRP groups whose source states version 3 for two and version 2
     for one, a key on one of version 3.  OS10 has one version for the
@@ -1319,6 +1338,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "VRRP groups EOS cannot write whole": _vrrp_groups_eos_cannot_write_whole,
     "VRRP groups AOS-S cannot write whole": _vrrp_groups_aos_s_cannot_write_whole,
     "a VRRP key longer than Junos takes": _a_vrrp_key_longer_than_junos_takes,
+    "a VRRP group NX-OS holds in part": _a_vrrp_group_nxos_holds_in_part,
     "VRRP groups of two versions": _vrrp_groups_of_two_versions,
     "an IPv6 VRRP group of a version": _an_ipv6_vrrp_group_of_a_version,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,

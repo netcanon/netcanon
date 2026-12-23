@@ -69,7 +69,7 @@ from netcanon.services.migration_pipeline import (
     run_plan_with_models,
     run_plan_with_overrides,
 )
-from tests.unit.migration.test_a_vrrp_key_is_carried_as_typed import ANOTHER_PROTOCOL
+from tests.unit.migration.test_a_vrrp_key_is_carried_as_typed import VERSION_SAID
 
 pytestmark = pytest.mark.unit
 
@@ -1023,16 +1023,16 @@ class TestWhatIsNotASecondInterface:
     def test_unit_0_beside_its_interface(self, target_name: str) -> None:
         """Junos refers to ``lo0`` as ``lo0.0``.  Both names end on
         the target's loopback, and they are one interface.  (The VRRP
-        group that tracks ``lo0.0`` is written as an HSRP one on NX-OS,
-        and the job there is held for that and for nothing else.)"""
+        group that tracks ``lo0.0`` states no version, which NX-OS
+        says in a comment line of the group, and the job there is held
+        for that and for nothing else.)"""
         job = _checked("juniper_junos", target_name, _JUNOS_UNIT_0)
         assert job.port_renames["lo0.0"] == job.port_renames["lo0"]
         assert job.fused_ports == {} and NOT_SETTLED not in (job.error or "")
         reviews = [w for w in job.warnings if w.startswith("Review:")]
-        if target_name in ANOTHER_PROTOCOL:
-            protocol = ANOTHER_PROTOCOL[target_name][0]
+        if target_name in VERSION_SAID:
             assert len(reviews) == 1, reviews
-            assert re.search(rf"\bwritten as an? {protocol} group\b", reviews[0]), reviews
+            assert VERSION_SAID[target_name] in reviews[0], reviews
             assert job.status == PARTIAL
         else:
             assert (reviews, job.status, job.error) == ([], COMPLETED, None)

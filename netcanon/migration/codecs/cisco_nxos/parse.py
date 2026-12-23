@@ -126,6 +126,7 @@ from .._scanner import (
 )
 from .._vtep import Replication, Vtep
 from ..base import ParseError
+from . import vrrp as _vrrp
 
 logger = logging.getLogger(__name__)
 
@@ -900,7 +901,8 @@ def _anycast_mac_read(raw: str) -> re.Match[str] | None:
 
 
 #: The features whose configuration a reader of this module takes: an
-#: SVI (``interface-vlan``), a LAG (``lacp``), an HSRP group, a tunnel,
+#: SVI (``interface-vlan``), a LAG (``lacp``), an HSRP group, a VRRP
+#: group of version 2 (``vrrp``; not ``vrrpv3``), a tunnel,
 #: VXLAN (``nv overlay``, ``vn-segment-vlan-based``) and the anycast
 #: gateway (``fabric forwarding``).  A ``feature`` line enables what
 #: other lines configure, and goes where they go: no other platform
@@ -912,7 +914,7 @@ def _anycast_mac_read(raw: str) -> re.Match[str] | None:
 #: service of the switch the target has to be given by hand.
 _FEATURES_READ = frozenset({
     "fabric forwarding", "hsrp", "interface-vlan", "lacp", "nv overlay",
-    "tunnel", "vn-segment-vlan-based",
+    "tunnel", "vn-segment-vlan-based", "vrrp",
 })
 
 
@@ -1257,13 +1259,18 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # An HSRP statement the tree does not hold is said, a row for each
     # kind (``hsrp timers``, ``hsrp authentication md5 key-string 7``).
     hsrp_unread = Unread("hsrp")
+    # And a VRRP one, and a group that is not in force (:mod:`.vrrp`).
+    vrrp_read = _vrrp.Read()
     unread_tunnel: dict[str, dict[str, None]] = {}
     modes = ModesNotHeld(
         "the port is written in no mode, and on most targets in no VLAN",
         "cisco_nxos",
     )
-    intent.interfaces = _parse_interfaces(raw, hsrp_unread, unread_tunnel, modes)
+    intent.interfaces = _parse_interfaces(
+        raw, hsrp_unread, unread_tunnel, modes, vrrp_read=vrrp_read,
+    )
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
+    intent.dropped_tier3_sections.extend(vrrp_read.rows())
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
 
@@ -1591,6 +1598,11 @@ def _new_iface_scratch(name: str) -> dict:
         # ``_UNREAD_GROUP``, or ``None``; and the indent of its line.
         "_hsrp_gid": None,
         "_hsrp_indent": 0,
+        # VRRP: the interface's ``vrrp`` groups (:mod:`.vrrp`), and the
+        # block the lines are in, as for HSRP.
+        "vrrp": _vrrp.Groups(),
+        "_vrrp_gid": None,
+        "_vrrp_indent": 0,
     }
 
 
@@ -1638,6 +1650,52 @@ def _hsrp_line(line: str, current: dict) -> bool:
     return True
 
 
+def _vrrp_line(line: str, current: dict) -> bool:
+    """Read *line* if it is of a ``vrrp`` or ``vrrpv3`` group; ``True`` if
+    it was.
+
+    ``vrrp <N>`` opens the block of a group of VRRP version 2, and the
+    lines indented deeper than it are the group's statements, in "VRRP
+    configuration mode" (:mod:`.vrrp`).  ``vrrpv3 <N> address-family
+    <family>`` opens a group of version 3, which is not read: its block
+    is said, and none of its lines is the interface's.  So is a ``vrrp``
+    line of another form, or of a group outside 1-255.  Up to 0.8.2 none of
+    these lines was read, and a group's ``no shutdown`` was taken for
+    the interface's.
+    """
+    words = line.split()
+    if not words:
+        return False
+    indent = len(line) - len(line.lstrip())
+    groups: _vrrp.Groups = current["vrrp"]
+    block = current["_vrrp_gid"]
+    if block is not None and indent > current["_vrrp_indent"]:
+        # A ``!`` line is a comment (a review line the codec writes
+        # among them), not a statement of the group.
+        if isinstance(block, int) and not words[0].startswith("!"):
+            negated = words[0].lower() == "no" and len(words) > 1
+            groups.statement(block, words[1:] if negated else words, negated=negated)
+        return True
+    current["_vrrp_gid"] = None
+    keyword = words[0].lower()
+    if keyword not in ("vrrp", "vrrpv3") or len(words) < 2:
+        return False
+    current["_vrrp_indent"] = indent
+    current["_vrrp_gid"] = _UNREAD_GROUP
+    number = words[1]
+    numbered = number.isascii() and number.isdigit() and len(number) <= 4
+    if keyword == "vrrpv3":
+        groups.left_out("vrrpv3 group", int(number) if numbered else None)
+    elif len(words) == 2 and numbered and int(number) in _vrrp.GROUP_IDS:
+        groups.open(int(number))
+        current["_vrrp_gid"] = int(number)
+    elif len(words) == 2 and number.isdigit():
+        groups.left_out("a group number outside 1-255")
+    else:
+        groups.left_out("another statement")
+    return True
+
+
 def _an_ipv6_address(line: str) -> dict | None:
     """The IPv6 address *line* states (:data:`_IPV6_LINK_LOCAL_RE`,
     :data:`_IPV6_CIDR_RE`).  An address of ``fe80::/10`` is link-local
@@ -1661,6 +1719,8 @@ def _parse_interfaces(  # noqa: C901
     hsrp_unread: Unread | None = None,
     unread_tunnel: dict[str, dict[str, None]] | None = None,
     modes: ModesNotHeld | None = None,
+    *,
+    vrrp_read: _vrrp.Read | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from NX-OS config text.
 
@@ -1683,6 +1743,9 @@ def _parse_interfaces(  # noqa: C901
         modes: Given each ``switchport mode`` line, for the row the
             caller makes of a mode the tree does not hold
             (:class:`.._helpers.ModesNotHeld`).
+        vrrp_read: Given what each interface's ``vrrp`` and
+            ``vrrpv3`` lines did not read, and each group not in
+            force, for the rows (:class:`.vrrp.Read`).
 
     Returns:
         The interfaces, in the order of their stanzas.
@@ -1723,6 +1786,9 @@ def _parse_interfaces(  # noqa: C901
         # (``_hsrp_gid``), so it stays in this cascade rather than the
         # shared scanner.
         if _hsrp_line(line, current):
+            return
+        # ``vrrp <N>`` and ``vrrpv3 <N> ...`` blocks, the same way.
+        if _vrrp_line(line, current):
             return
 
         dm = _DESC_RE.match(line)
@@ -1860,6 +1926,11 @@ def _parse_interfaces(  # noqa: C901
     def _build(scratch: dict) -> CanonicalInterface:
         if hsrp_unread is not None:
             hsrp_unread.add(scratch["name"], scratch["hsrp"].kinds_left_out())
+        # The groups in force; a group that is not is left out, and said.
+        scratch["vrrp_groups"], not_in_force = scratch["vrrp"].built(scratch["name"])
+        if vrrp_read is not None:
+            vrrp_read.add(scratch["name"], scratch["vrrp"].unread)
+            vrrp_read.left_out.extend(not_in_force)
         return trunks.made(scratch["trunk_key"], _build_canonical_interface(scratch))
 
     interfaces = scan_stanzas(
@@ -1908,8 +1979,11 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
 
     # HSRP groups (Phase 2c) -> CanonicalVRRPGroup(mode="hsrp"), sorted by
     # group id for deterministic ordering (the round-trip invariant does
-    # not normalise vrrp_groups order).
-    vrrp_groups = raw["hsrp"].built() if "hsrp" in raw else []
+    # not normalise vrrp_groups order); then the VRRP groups in force.
+    vrrp_groups = [
+        *(raw["hsrp"].built() if "hsrp" in raw else []),
+        *raw.get("vrrp_groups", []),
+    ]
 
     return CanonicalInterface(
         name=name,

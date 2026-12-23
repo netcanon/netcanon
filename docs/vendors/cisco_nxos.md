@@ -12,7 +12,8 @@ NX-OS is a distinct grammar from IOS-XE — it gets its own codec, its
 own `CapabilityMatrix`, and its own render path.  The codec targets
 the NX-OS 9.x+ data-center surface (Nexus 3000/9000-class): L2
 switchport + VLAN database, port-channel LAGs, VRFs with RD /
-route-target, VXLAN-EVPN (L2VNI + symmetric-IRB L3VNI), HSRP, and the
+route-target, VXLAN-EVPN (L2VNI + symmetric-IRB L3VNI), HSRP, VRRP
+version 2, and the
 IPv4 Distributed Anycast Gateway.
 
 ## What translates well
@@ -183,11 +184,12 @@ translatable with caveats:
 > established: the 10.2(x) guide allows up to eight characters, the
 > 9.3(x) guide three.
 
-## L3 redundancy: HSRP + IPv4 Distributed Anycast Gateway
+## L3 redundancy: HSRP, VRRP + IPv4 Distributed Anycast Gateway
 
 ### HSRP (FHRP)
 
-NX-OS expresses first-hop redundancy as HSRP, nested under the SVI:
+NX-OS states first-hop redundancy as HSRP or as VRRP, each nested
+under its interface:
 
 ```text
 interface Vlan10
@@ -198,16 +200,22 @@ interface Vlan10
 ```
 
 The canonical model is vendor-neutral (`CanonicalVRRPGroup` with a
-`mode in {"vrrp", "hsrp", "carp"}` discriminator).  On render, the
-codec emits **every** group as an `hsrp` block regardless of the
-source `mode` — so a cross-vendor VRRP / CARP group normalises to
-HSRP on NX-OS.  The operator's redundancy intent for the virtual IP
+`mode in {"vrrp", "hsrp", "carp"}` discriminator).  On render, an
+HSRP group is an `hsrp` block, and a VRRP group a `vrrp` group where
+NX-OS's `vrrp` form holds it ([VRRP](#vrrp), below).  A CARP group, a
+VRRP group that form does not hold, and every other VRRP group of the
+same interface are written as `hsrp` blocks: NX-OS takes one
+first-hop redundancy protocol on an interface ("Do not configure more
+than one first-hop redundancy protocol on the same interface", Cisco's
+Nexus 9000 NX-OS Unicast Routing Configuration Guide, Release
+10.6(x)).  The operator's redundancy intent for the virtual IP
 survives; the wire protocol changes (this is declared
 [lossy](#lossy-paths)), and a `! review:` line in the group says so:
 HSRP does not peer with VRRP or CARP, so replace every router of the
 group together, or change the protocol by hand.  The line holds the
-job `partial` (⚠️ up to 0.8.2 nothing said it, and a job whose
-only loss it was said `completed`).
+job `partial` (⚠️ up to 0.8.2 every group was written as HSRP, a VRRP
+group among them, nothing said it, and a job whose only loss it was
+said `completed`).
 
 What the parser reads of a group's block: `ip <address> [secondary]`,
 `priority`, `preempt`, `authentication text <key>` and
@@ -230,6 +238,65 @@ preemption, key and version; nothing states version 1, which is
 the default (Cisco's HSRP guides: "Version 1 is the default version
 of HSRP").  Up to 0.8.2 a version 2 that no group needed was not
 kept, and a row said so.
+
+### VRRP
+
+A VRRP group of version 2 is written in NX-OS's own form, after a
+`feature vrrp` line (Cisco's Nexus 9000 NX-OS Unicast Routing
+Configuration Guide, Release 10.6(x), "Configure VRRP"):
+
+```text
+interface Vlan10
+  vrrp 10
+    priority 110
+    authentication text <key>
+    advertisement-interval 3
+    address 10.1.10.1
+    no shutdown
+```
+
+The priority, the interval and a key are written only where the group
+is not at Cisco's default (priority 100, an interval of one second, no
+authentication), and `no preempt` only for a group that does not
+preempt (a group preempts by default); the address is always written,
+and so is `no shutdown`, a group being "disabled by default"
+(Release 10.1(x)).  What the form does not take is not written, and a
+`! review:` line in the group says so and holds the job `partial`:
+
+- a group whose source states no VRRP version: it is written as
+  version 2, and a router of the group that runs version 3 does not
+  peer with it;
+- a priority of 0 or 255 (NX-OS takes 1 to 254) or an interval past
+  255 seconds: the group is written with the default;
+- an MD5 key: "VRRP supports two authentication functions: no
+  authentication and plain text authentication" (10.6(x)), so the
+  group is written with no key, and the line says where, never the
+  key.  An HSRP group's MD5 key is written as before
+  (`authentication md5 key-string 0`);
+- a virtual address after the first: an NX-OS `vrrp` group takes one
+  virtual IPv4 address.
+
+A group the form does not hold at all is written as HSRP, with every
+other VRRP group of its interface: one of version 3 (NX-OS states
+version 3 in a `vrrpv3` group, which the codec does not write), one
+with an IPv6 virtual address, one numbered past 255, or any VRRP group
+of an interface that also has an HSRP group.  Its line gives the
+reason; a group of version 2 moved there by a neighbour's says
+"another group of this interface is written as HSRP".
+
+What the parser reads of a `vrrp` group: `address`, `priority`,
+`preempt` and `no preempt`, `advertisement-interval`, `authentication
+text <key>`, and `shutdown` / `no shutdown`, which are the group's,
+not its interface's.  A group is read as in force only where it states
+`no shutdown`; one under `shutdown`, or that states neither, is left
+out and said in a row (`disabled:`) that names its interface and group
+number and never a value.  That is a reading of Cisco's "disabled by
+default", not verified on a device.  Every other statement -- `track`,
+a forwarding threshold, a second address, a `vrrpv3` group -- is said
+in a row, one for each kind, never with its value.  ⚠️ Up to 0.8.2
+the parser read no `vrrp` or `vrrpv3` block: each group was dropped
+and nothing said so, and a group's `no shutdown` was read as its
+interface's, so an interface the config shuts came out enabled.
 
 ### IPv4 Distributed Anycast Gateway
 
@@ -260,22 +327,26 @@ identical IPv6-anycast deferral).
 
 ## Lossy paths
 
-- **`/interfaces/interface/vrrp-groups/group`** — VRRP / CARP groups
-  normalise to HSRP on render (see above); a statement of a group the
-  parser does not read (timers, a preempt delay, a type-7 key, an IPv6
-  group) is said in a row of the job, and the version is kept only
-  where a group needs it.  Each of the
+- **`/interfaces/interface/vrrp-groups/group`** — a VRRP group of
+  version 2 is written as a `vrrp` group and an HSRP group as an
+  `hsrp` block; a CARP group, a VRRP group the `vrrp` form does not
+  hold, and every other VRRP group of its interface are written as
+  HSRP (see above).  A statement of a group the parser does not read
+  (timers, a preempt delay, a type-7 key, an IPv6 group, a `vrrpv3`
+  group, tracking) is said in a row of the job.  Each of the
   two fields is declared lossy on its own
   (`vrrp-groups/group/{track-interfaces,virtual-mac}`): the group is
-  written tracking no interface, and with HSRP's own MAC.
-- **`/interfaces/interface/vrrp-groups/group/{mode,advertisement-interval,virtual-ipv6s,description}`**
-  — each is lossy on its own as well: a VRRP or CARP group is written
-  as HSRP under a `! review:` line that says so, with HSRP's default
-  timers, its IPv6 virtual addresses
+  written tracking no interface, and with its protocol's own MAC.
+- **`/interfaces/interface/vrrp-groups/group/{mode,advertisement-interval,virtual-ipv6s,description,vrrp-version}`**
+  — each is lossy on its own as well: a group written as HSRP from
+  another protocol is under a `! review:` line that says so, with
+  HSRP's default timers (a `vrrp` group keeps an interval of 1 to 255
+  seconds); IPv6 virtual addresses are
   not written (the codec writes IPv4 ones only; NX-OS states them in
-  an `hsrp <group> ipv6` group), under a `! review:` line in the group
-  that holds the job `partial`, and no description
-  (HSRP's group has none).
+  an `hsrp <group> ipv6` or a `vrrpv3` group), under a `! review:`
+  line in the group that holds the job `partial`; no description
+  (neither group has one); and a group of version 3 is written as
+  HSRP, which has no VRRP version.
 - **`/interfaces/interface/ipv4/address/virtual-gateway-address`** —
   a Distributed Anycast Gateway, the gateway that is the interface's
   own address, is written (above); a virtual address of its own beside
@@ -472,8 +543,8 @@ kind, however many lines it has.  A `feature` line is a row where
 nothing reads what it enables (`feature bgp`, `feature ssh`, `feature
 vpc`); one whose configuration the parser reads (`feature
 interface-vlan`, `feature lacp`, `feature hsrp`, `feature tunnel`,
-`feature nv overlay`, `feature vn-segment-vlan-based`, `feature fabric
-forwarding`) is not: what it enables is translated, and the renderer
+`feature vrrp`, `feature nv overlay`, `feature vn-segment-vlan-based`,
+`feature fabric forwarding`) is not: what it enables is translated, and the renderer
 writes its own `feature` lines from the tree -- none for the anycast
 gateway, which Cisco's VXLAN BGP EVPN design guide configures with no
 `feature fabric forwarding` line.
@@ -806,11 +877,16 @@ translate it again from `show running-config` as the switch prints it.
   allowed list is not what I wrote").  The vendors' own sentences
   are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
-- **HSRP is the FHRP, not VRRP.**  Cross-vendor VRRP / CARP groups
-  render as `hsrp` blocks, each under a `! review:` line that says so;
-  same-vendor HSRP round-trips but for the
-  version and the statements the parser says in rows (see
-  [HSRP](#hsrp-fhrp)).
+- **VRRP version 3 and CARP are written as HSRP.**  A VRRP group of
+  version 2 is written as VRRP (see [VRRP](#vrrp)); a CARP group, a
+  VRRP group of version 3, with an IPv6 virtual address or numbered
+  past 255, and every VRRP group of an interface that has such a
+  group or an HSRP one render as `hsrp` blocks, each under a
+  `! review:` line that says so.  A VRRP group's MD5 key is not
+  written: NX-OS's `vrrp` group takes a text key alone.  Same-vendor
+  HSRP round-trips but for the statements the parser says in rows
+  (see [HSRP](#hsrp-fhrp)), and a `vrrp` group but for what
+  [VRRP](#vrrp) lists.
 - **`nve1` is the VTEP, not a routed port.**  The codec intercepts
   `interface nve1` as the VXLAN tunnel-endpoint container (`tunnel`
   kind), not an L3 interface.

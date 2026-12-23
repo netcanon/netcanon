@@ -127,16 +127,17 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/ipv4/address/virtual-gateway-mac",),
     ),
     (
-        "The HSRP group the codec writes tracks no interface: the "
-        "interfaces a group tracks are dropped.",
+        "The first-hop group the codec writes, HSRP or VRRP, tracks no "
+        "interface: the interfaces a group tracks are dropped.",
         (
             "/interfaces/interface/vrrp-groups/group/track-interfaces",
             "/interfaces/interface/vrrp-groups/group/track-decrements",
         ),
     ),
     (
-        "The HSRP group the codec writes has no virtual MAC: a MAC the "
-        "source set is dropped, and HSRP uses its own.",
+        "The first-hop group the codec writes, HSRP or VRRP, has no "
+        "virtual MAC: a MAC the source set is dropped, and the group "
+        "uses its protocol's own.",
         ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
     ),
 )
@@ -392,37 +393,56 @@ class CiscoNXOSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/mode",
                 reason=(
-                    "NX-OS renders only HSRP; a cross-family source mode "
-                    "(VRRP / CARP) is written as HSRP on render, under a "
-                    "`! review:` line in the group that says so -- the FHRP "
-                    "protocol changes, verify the redundancy intent survived."
+                    "NX-OS writes a VRRP group of version 2 (or of no stated "
+                    "version) as a `vrrp` group, and HSRP as HSRP; a CARP "
+                    "group, a VRRP group its `vrrp` form does not hold "
+                    "(version 3, an IPv6 address, a number past 255) and "
+                    "every VRRP group of an interface that has such a group "
+                    "or an HSRP one is written as HSRP, under a `! review:` "
+                    "line in the group that says so -- the FHRP protocol "
+                    "changes, verify the redundancy intent survived."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/advertisement-interval",
                 reason=(
-                    "The NX-OS HSRP codec does not model the advertisement / "
-                    "hello timer; the group renders but the interval is dropped "
-                    "(the target uses its default)."
+                    "A `vrrp` group is written with its advertisement "
+                    "interval (1 to 255 seconds; another is said in a "
+                    "`! review:` line).  An HSRP group is written with no "
+                    "hello timer: the interval is dropped (the target uses "
+                    "its default)."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/virtual-ipv6s",
                 reason=(
-                    "The NX-OS HSRP codec writes IPv4 virtual IPs only: "
-                    "IPv6 virtual addresses, which NX-OS states in an "
-                    "`hsrp <group> ipv6` group, are not written, and a "
-                    "`! review:` line in the group says so."
+                    "The codec writes IPv4 virtual IPs only: IPv6 virtual "
+                    "addresses, which NX-OS states in an `hsrp <group> "
+                    "ipv6` group or a `vrrpv3` group, are not written, and "
+                    "a `! review:` line in the group says so."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
+                path="/interfaces/interface/vrrp-groups/group/virtual-ips",
+                reason=(
+                    "An HSRP group is written with every virtual IPv4 "
+                    "address (the first as `ip <address>`, the others "
+                    "`secondary`).  A `vrrp` group takes one virtual IPv4 "
+                    "address: the first is written, and a `! review:` line "
+                    "in the group names the others, which are not in the "
+                    "output."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/description",
                 reason=(
-                    "The NX-OS HSRP group grammar carries no description; the "
-                    "group renders but the operator description is dropped."
+                    "Neither the NX-OS HSRP group nor the `vrrp` group the "
+                    "codec writes carries a description; the group renders "
+                    "but the operator description is dropped."
                 ),
                 severity="warn",
             ),
@@ -629,28 +649,37 @@ class CiscoNXOSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group",
                 reason=(
-                    "NX-OS expresses FHRP as HSRP (`interface VlanN / "
-                    "hsrp N / ip <vip> / priority / preempt`).  The codec "
-                    "renders EVERY CanonicalVRRPGroup as an `hsrp` block "
-                    "regardless of the source `mode` discriminator, so a "
-                    "cross-vendor VRRP / CARP group is written as HSRP on "
-                    "NX-OS, under a `! review:` line in the group that "
-                    "says so — the operator's redundancy intent for the "
-                    "virtual IP survives, but the wire protocol changes.  "
-                    "A statement of a group the parser does not read "
-                    "(timers, a preempt delay, a type-7 key, an IPv6 "
-                    "group, a group past 4095) is said in a row of the "
-                    "job; the virtual MAC and tracked interfaces are not "
-                    "written."
+                    "NX-OS writes a VRRP group of version 2 as a `vrrp` "
+                    "group (`vrrp N / priority / authentication text / "
+                    "advertisement-interval / address <vip> / no "
+                    "shutdown`) and an HSRP group as an `hsrp` block.  A "
+                    "CARP group, a VRRP group of version 3, with an IPv6 "
+                    "address or numbered past 255, and every VRRP group "
+                    "of an interface that has such a group or an HSRP "
+                    "one (NX-OS takes one first-hop protocol on an "
+                    "interface) is written as HSRP, under a `! review:` "
+                    "line in the group that says so -- the redundancy "
+                    "intent for the virtual IP survives, but the wire "
+                    "protocol changes.  In a `vrrp` group, what NX-OS "
+                    "does not take (a priority of 0 or 255, an MD5 key, "
+                    "a second virtual address) is said in a `! review:` "
+                    "line.  A statement of a group the parser does not "
+                    "read (timers, a preempt delay, a type-7 key, an "
+                    "IPv6 or a `vrrpv3` group, tracking) is said in a "
+                    "row of the job, and a `vrrp` group that is not "
+                    "enabled is left out and said; the virtual MAC and "
+                    "tracked interfaces are not written."
                 ),
                 severity="warn",
             ),
             LossyPath(
                 path="/interfaces/interface/vrrp-groups/group/vrrp-version",
                 reason=(
-                    "A VRRP group is written as an HSRP group, which has "
-                    "no VRRP version: the version its source states is "
-                    "not written."
+                    "NX-OS's `vrrp` group is VRRP version 2, and the "
+                    "codec writes no `vrrpv3` group: a group of version 3 "
+                    "is written as HSRP, which has no VRRP version, and a "
+                    "group whose source states no version is written as "
+                    "version 2 under a `! review:` line that says so."
                 ),
                 severity="warn",
             ),
