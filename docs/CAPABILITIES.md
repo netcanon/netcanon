@@ -1625,7 +1625,12 @@ and true of the same sentence — they are not in the output:
   the text was a config: a text that gives that row and nothing
   else is `partial`, "No source constructs were recognized", as
   one that gives no row.  An indented line of a stanza the parser
-  reads that the stanza's reader does not take has no row.  Until
+  reads that the stanza's reader does not take has no row.  On OS10
+  an indented line in NO stanza (under a `!` in column 0, or before
+  the first line in column 0) is counted in one row, `<n> lines
+  indented under no stanza this parser reads (line <k> <word>, ...)`,
+  which names the first line of the first runs and no value, and is
+  no sign that the text was a config either.  Until
   2026-11-12 (OS10) and 2026-11-13 (EOS, NX-OS, AOS-CX, IOS XR,
   AOS-S, IOS-XE) such lines were in no output and no row.
 * **A menu's path** (RouterOS) — each menu that has lines and that

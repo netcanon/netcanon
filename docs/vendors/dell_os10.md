@@ -227,6 +227,15 @@ treats any bare `!` as a stanza terminator drops the entire VRRP group.
 This codec closes a stanza only on a column-0 line, which is why the
 groups above survive.
 
+⚠️ **A group printed after the column-0 `!` that ends its interface is
+not read.**  Four committed inputs (the `dellgeos_S5212F` pair, in two
+variants each) print a `vrrp-group` and its `virtual-address`, at one
+depth, after the `!` in column 0 that ends an `interface Vlan` stanza.
+Such a line is in no stanza, and whether the switch runs it in the mode
+the lines above it opened is not established, so it is not read; one
+row says it (see [What we don't do](#what-we-dont-do)).  Up to 0.8.2
+nothing said so.
+
 ## SNMPv3 keys — read this before migrating users
 
 An SNMPv3 USM key is localised against **the agent's own engine ID**, and
@@ -335,7 +344,20 @@ the rest -- the VXLAN overlay and the management-plane scalars
 among them -- were in no output and no row, in jobs that said
 `completed`.  Not reached: an indented line of a stanza the parser
 reads (an interface's `spanning-tree` or `lldp` lines, say) that
-the stanza's reader does not take has no row.
+the stanza's reader does not take has no row.  An indented line in
+NO stanza -- under a `!` in column 0, or before the first line in
+column 0 -- is counted in one row, `<n> lines indented under no
+stanza this parser reads (line <k> <word>, ...)`, which names the
+first line of each of the first five runs of them, by its first word
+only where that is a word of the OS10 grammar the parser lists, and
+never a value.  Whether the switch runs such a line in the mode the
+lines above it opened is not established, so the lines are not read.
+The row is no sign that the text was a config.  An indented
+`interface range` header is read as a header.  The four inputs that
+hold such lines also hold, under a `!`, a policy-map's `class` lines
+and single lines of exec mode (`clock`, `clear logging`, `write`),
+which suggests a text written by hand rather than one a switch
+printed.
 
 - **VXLAN / EVPN.**  OS10 reaches an overlay through a
   `virtual-network <vnid>` indirection that is deferred past v1.

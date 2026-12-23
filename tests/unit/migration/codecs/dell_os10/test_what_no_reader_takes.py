@@ -154,6 +154,9 @@ _COUNTS_UNKNOWN = re.compile(r"begins? with no command this parser knows")
 _READ_AND_LEFT_OUT = re.compile(r"^(snmp-server (?:community|user)): (\d+) ")
 #: The row of a ``clock timezone`` line whose zone is not read.
 _ZONE_ROW = re.compile(r"^clock timezone: .* -- the time zone is not translated$")
+#: The row of indented lines in no stanza, which says no line in column
+#: 0 (``test_lines_in_no_stanza.py``).
+_IN_NO_STANZA = "indented under no stanza this parser reads"
 
 CONFIG = (
     "hostname tor1\n"  # 1
@@ -280,6 +283,7 @@ def _check_every_unread_line_is_said(text: str) -> None:
         row for row in tree.dropped_tier3_sections
         if row not in elsewhere and not row.startswith(("interface ", "("))
         and not _READ_AND_LEFT_OUT.match(row) and not _ZONE_ROW.match(row)
+        and _IN_NO_STANZA not in row
     ]
     zone_rows = [row for row in tree.dropped_tier3_sections if _ZONE_ROW.match(row)]
     assert len(zone_rows) <= 1

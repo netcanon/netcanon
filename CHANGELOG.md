@@ -1454,6 +1454,31 @@ timestamp if your timezone matters for an audit.
   every committed input and each form typed by hand, and is handed the
   parse as it was.
 
+- **An OS10 line indented under no stanza is said.**  The OS10
+  readers read a stanza's lines under its header, and a line in column
+  0 ends the stanza, a `!` among them, so an indented line after such
+  a `!` is in no stanza and no reader takes it.  Up to 0.8.2 nothing
+  said so: four committed inputs print a `vrrp-group` and its
+  `virtual-address` after the `!` that ends an `interface Vlan`
+  stanza, and those groups were in no record and no row.  Now such
+  lines -- under a `!` in column 0, or before the first line in column
+  0 -- are counted in one row, `<n> lines indented under no stanza
+  this parser reads (line <k> <word>, ...)`, which names the first
+  line of each of the first five runs, by its first word only where
+  that is a word of the OS10 grammar the parser lists, and never a
+  value.  The lines are not read: whether the switch runs such a line
+  in the mode the lines above it opened is not established.  The row
+  is no sign that the text was a config and holds no job, and no cell
+  of the cross-vendor check moves: neither tree holds those groups, so
+  their cells are still both sides empty.  An indented `interface
+  range` header is read as a header, as before.  The four inputs'
+  other such lines are a policy-map's `class` lines and single lines
+  of exec mode (`clock`, `clear logging`), which suggests a text
+  written by hand rather than one a switch printed.  Guarded by
+  `tests/unit/migration/codecs/dell_os10/test_lines_in_no_stanza.py`,
+  which reads the text by hand and takes each counted line out to show
+  that no reader takes it.
+
 - **A layer-2 routing instance written as a VRF is said.**  An EVPN
   MAC-VRF (EOS `router bgp` / `vlan`, Junos `instance-type mac-vrf`) or
   a Junos virtual switch is a routing instance that is not a routing

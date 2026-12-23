@@ -1500,26 +1500,38 @@ BEFORE: dict[str, str] = {
     # (test_a_header_names_one_interface.py): was "34857fa6db7b".  And
     # again, by the ranges' ports and nothing else: each has a record with
     # its range's lines, in its LAG and its VLANs, and the rows are gone
-    # (codecs/dell_os10/test_interface_range.py): was "35449cd3a9a2".
-    "real/dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg": "c94b20e9e87f",
+    # (codecs/dell_os10/test_interface_range.py): was "35449cd3a9a2".  And
+    # again, by one row and nothing else: its indented lines under a `!`,
+    # which no reader takes, are said
+    # (codecs/dell_os10/test_lines_in_no_stanza.py): was "c94b20e9e87f".
+    "real/dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg": "92979ed39e91",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "621b35863c2d".  And
     # again, by the ranges' ports and nothing else (the same): was
-    # "b27ce66b0b75".
-    "real/dell_os10/dellgeos_S5212F-TOR1-Universal.cfg": "4715570ab1e7",
+    # "b27ce66b0b75".  And
+    # again, by one row and nothing else: its indented lines under a `!`,
+    # which no reader takes, are said
+    # (codecs/dell_os10/test_lines_in_no_stanza.py): was "4715570ab1e7".
+    "real/dell_os10/dellgeos_S5212F-TOR1-Universal.cfg": "19b05f580c47",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "a115f3940371".  And
     # again, by the ranges' ports and nothing else (the same): was
-    # "6c9745752293".
-    "real/dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg": "476261bfdd89",
+    # "6c9745752293".  And
+    # again, by one row and nothing else: its indented lines under a `!`,
+    # which no reader takes, are said
+    # (codecs/dell_os10/test_lines_in_no_stanza.py): was "476261bfdd89".
+    "real/dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg": "51f2d030f97f",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "c6abd209a7bc".  And
     # again, by the ranges' ports and nothing else (the same): was
-    # "36d87c78fda1".
-    "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "635f162610d4",
+    # "36d87c78fda1".  And
+    # again, by one row and nothing else: its indented lines under a `!`,
+    # which no reader takes, are said
+    # (codecs/dell_os10/test_lines_in_no_stanza.py): was "635f162610d4".
+    "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "a4fd2c1033f5",
     # Moved on purpose, by its two SNMPv3 users and nothing else: each is
     # in a group the config does not declare, which grants it no access,
     # and the tree says so (`group_access` "none",

@@ -59,7 +59,9 @@ Public functions:
       line), each a command's words; :func:`no_command_row` /
       :func:`is_no_command_row` — the row that counts such lines that
       begin with no command the parser knows, and the test that tells
-      it from the others.
+      it from the others; :func:`in_no_stanza_row` — the OS10
+      parser's row for indented lines in no stanza, which
+      :func:`is_no_command_row` knows as well.
     * :func:`unread_menu_rows` — the rows for the RouterOS menus that
       have lines and that no handler of its parser reads, each a
       menu's path, and the row that counts the lines in no menu
@@ -664,6 +666,61 @@ def no_level_row(count: int, first: int) -> str:
     )
 
 
+#: How many runs of lines the row of :func:`in_no_stanza_row` names by
+#: the number of their first line; it counts the rest.
+IN_NO_STANZA_RUNS_SHOWN = 5
+
+
+def in_no_stanza_row(count: int, runs: list[tuple[int, str]], more: int) -> str:
+    """The row that counts the *count* indented lines of a text that are
+    in no stanza its parser reads -- lines under a comment line in
+    column 0, or before the first line in column 0 -- with the number
+    of the first line of each of the first runs of them, and *more*
+    runs past those.
+
+    Whether the device runs such a line in the mode the lines above it
+    opened is not established, so it is said and not read.  The row
+    shows a run's first word only where the parser lists it as a word
+    of its grammar (the caller passes ``""`` otherwise): any other word
+    can be anything that was pasted.  Like :func:`no_command_row`, it
+    is no sign that the text was a config (:func:`is_no_command_row`):
+    any text with an indented line in such a place gives it.
+
+    Args:
+        count: How many lines, every run together.
+        runs: ``(line, word)`` for the first line of each run shown, at
+            most :data:`IN_NO_STANZA_RUNS_SHOWN`, in the order they
+            come; *word* is ``""`` where the line's first word is not
+            one the parser lists.
+        more: How many runs are not shown.
+
+    Returns:
+        The row's words.
+    """
+    where = ", ".join(f"line {line} {word}" if word else f"line {line}" for line, word in runs)
+    if more:
+        where += f", and {more} more run{'s' if more > 1 else ''}"
+    lines = "a line" if count == 1 else f"{count} lines"
+    it = "it" if count == 1 else "them"
+    return (
+        f"{lines} indented under no stanza this parser reads ({where}): "
+        f"whether the device runs {it} in the mode the lines above {it} "
+        "opened is not established; not translated"
+    )
+
+
+#: The row :func:`in_no_stanza_row` makes, whole.  The repeat names the
+#: runs after the first: one fewer than :data:`IN_NO_STANZA_RUNS_SHOWN`.
+_IN_NO_STANZA_ROW = re.compile(
+    r"(?:a line|[1-9][0-9]* lines) indented under no stanza this parser reads"
+    r" \(line [1-9][0-9]*(?: [a-z][a-z0-9-]*)?"
+    r"(?:, line [1-9][0-9]*(?: [a-z][a-z0-9-]*)?){0,4}"
+    r"(?:, and [1-9][0-9]* more runs?)?\)"
+    r": whether the device runs (?:it|them) in the mode the lines above (?:it|them)"
+    r" opened is not established; not translated\Z"
+)
+
+
 _NO_COMMAND_ROW = re.compile(
     r"(?:(?:(?:a line|[1-9][0-9]* lines) in column 0 that begins? with no command"
     r"|(?:a statement|[1-9][0-9]* statements) in no config block"
@@ -679,13 +736,14 @@ _NO_COMMAND_ROW = re.compile(
 def is_no_command_row(label: str) -> bool:
     """Whether *label* is a row made by :func:`no_command_row`,
     :func:`no_block_row`, :func:`closes_nothing_row`,
-    :func:`no_node_row` or :func:`no_level_row`.
+    :func:`no_node_row`, :func:`no_level_row` or
+    :func:`in_no_stanza_row`.
 
     A reader of ``dropped_tier3_sections`` that takes a row for a sign
     that the parser recognised something has to ask this, as it asks
     :func:`is_left_out_row`: ``lorem ipsum`` given to the OS10 parser
     is such a row and nothing else."""
-    return bool(_NO_COMMAND_ROW.match(label))
+    return bool(_NO_COMMAND_ROW.match(label) or _IN_NO_STANZA_ROW.match(label))
 
 
 def is_a_dellos10_section_line(line: str) -> bool:

@@ -252,7 +252,9 @@ def _input_not_recognized(raw_text: str, tree: Any, job: MigrationJob) -> bool:
         lines in no configuration node, made by
         ``_tier3_detection.no_node_row``, and the Junos parser's for
         lines in no hierarchy level, made by
-        ``_tier3_detection.no_level_row``): any text that is not a
+        ``_tier3_detection.no_level_row``), nor the OS10 parser's row
+        for indented lines in no stanza, made by
+        ``_tier3_detection.in_no_stanza_row``: any text that is not a
         config gives it.
 
     Mirrors the UI's ``isEmptyCompleted`` zero-path test, plus the Tier-3

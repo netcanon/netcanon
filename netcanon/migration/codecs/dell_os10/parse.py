@@ -146,6 +146,8 @@ from bisect import bisect_left
 from collections.abc import Callable
 
 from ..._tier3_detection import (
+    IN_NO_STANZA_RUNS_SHOWN,
+    in_no_stanza_row,
     is_a_dellos10_section_line,
     unread_top_level_rows,
 )
@@ -1223,6 +1225,86 @@ def _taken(line: str) -> bool:
     return is_a_dellos10_section_line(line)
 
 
+#: Words an OS10 line inside a stanza begins with, which the row of
+#: lines in no stanza may show beside :data:`_COMMAND_WORDS`
+#: (:func:`_rows_for_lines_in_no_stanza`).  A word missing here costs a
+#: run its word in the row, never the row.
+_STANZA_WORDS = frozenset({
+    "advertise-interval", "bandwidth", "channel-group", "class",
+    "description", "ets", "flowcontrol", "mtu", "no", "pause", "pfc-cos",
+    "preempt", "priority", "priority-flow-control", "service-policy",
+    "shutdown", "switchport", "virtual-address", "vrf", "vrrp-group",
+})
+
+
+def _rows_for_lines_in_no_stanza(raw: str) -> list[str]:
+    """The row of ``dropped_tier3_sections`` for the indented lines of
+    *raw* that are in no stanza: under a comment line in column 0 (a
+    ``!``), or before the first line in column 0.
+
+    The readers read a stanza's lines under its header, and a line in
+    column 0 ends the stanza (:func:`_column_zero_terminator`), so an
+    indented line after a ``!`` there is in no stanza, and no reader
+    takes it.  Four committed inputs hold such lines: a ``vrrp-group``
+    and its ``virtual-address`` after the ``!`` that ends an
+    ``interface Vlan`` stanza, the ``class`` lines of a policy-map
+    after the ``!`` that ends it, and single lines.  Up to 0.8.2 they
+    were in no record and no row.  Whether the switch runs such a line
+    in the mode the lines above it opened is not established (no
+    vendor page found says how OS10 takes the indentation of a pasted
+    text), so the lines are not read: ONE row counts them
+    (``_tier3_detection.in_no_stanza_row``), and names the first line
+    of each of the first runs of them by its number and, where it is a
+    word of :data:`_COMMAND_WORDS` or :data:`_STANZA_WORDS`, its first
+    word -- never another word, which can be anything that was pasted.
+    A run is the lines under one such ``!``.  A line that does not
+    begin with a letter and a word of a session (:data:`_SESSION_WORDS`)
+    are not counted, as in column 0
+    (:func:`_rows_for_what_no_reader_takes`).  The row is no sign that
+    the text was a config.
+
+    Args:
+        raw: The text with its banners emptied and each indented
+            ``interface range`` header moved to column 0
+            (:func:`_range_header_at_column_0`, which has the range's
+            lines read and said elsewhere), whose lines have the
+            numbers they have in the text that was pasted.
+
+    Returns:
+        One row, or none.
+    """
+    count = 0
+    runs: list[tuple[int, str]] = []
+    more = 0
+    # Before the first line in column 0, a line is in no stanza too.
+    in_none = True
+    in_run = False
+    for number, line in enumerate(ticked(raw.splitlines()), start=1):
+        if not line[:1].isspace():
+            if line:
+                in_none = line.startswith("!")
+                in_run = False
+            continue
+        if not in_none:
+            continue
+        words = line.split(None, 1)
+        if not words or not words[0][:1].isalpha():
+            continue
+        word = words[0].lower()
+        if word in _SESSION_WORDS:
+            continue
+        count += 1
+        if in_run:
+            continue
+        in_run = True
+        if len(runs) < IN_NO_STANZA_RUNS_SHOWN:
+            known = word in _COMMAND_WORDS or word in _STANZA_WORDS
+            runs.append((number, word if known else ""))
+        else:
+            more += 1
+    return [in_no_stanza_row(count, runs, more)] if count else []
+
+
 def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
     """The rows of ``dropped_tier3_sections`` for the lines in column
     0 that nothing translates.
@@ -1248,7 +1330,8 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
     jobs that said ``completed``.  So every line is asked, not a list
     of kinds: a list says nothing of a kind nobody put on it.  Not
     reached: a line of a stanza (indented) that the stanza's reader
-    does not take.
+    does not take.  An indented line in NO stanza is the row of
+    :func:`_rows_for_lines_in_no_stanza`.
 
     Args:
         raw: The text the readers are given, before any stanza is
@@ -1307,6 +1390,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # A line in column 0 that no reader below takes is a row, after
     # the others; counted here, where every line has its number.
     unread = _rows_for_what_no_reader_takes(raw)
+    # And an indented line in no stanza (under a ``!`` in column 0, or
+    # before the first line in column 0): one row, after those.
+    unread += _rows_for_lines_in_no_stanza(_range_header_at_column_0(raw))
 
     # A header that names no one interface (``interface range ...``,
     # ``interface breakout ...``, a range where a name goes) has its
