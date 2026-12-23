@@ -48,22 +48,27 @@ COMPLETED = MigrationJobStatus.completed
 PARTIAL = MigrationJobStatus.partial
 
 
+#: The subnet of interface 1 and of interface 2, both from the ranges kept
+#: for documentation (RFC 5737); a third interface has none.
+_SUBNETS = ("198.51.100", "203.0.113")
+
+
 def _group(gid: int = 5, *, n: int = 1, version: int | None = 2, **fields: Any) -> CanonicalVRRPGroup:
     """A VRRP group of interface *n*, with its one virtual address in the
     interface's subnet unless *fields* says otherwise."""
-    fields.setdefault("virtual_ips", [f"192.0.{n}.1"])
+    fields.setdefault("virtual_ips", [f"{_SUBNETS[n - 1]}.1"])
     return CanonicalVRRPGroup(group_id=gid, mode="vrrp", vrrp_version=version, **fields)
 
 
 def _tree(*interfaces: list[CanonicalVRRPGroup]) -> CanonicalIntent:
     """One routed port for each list of groups, ``Ethernet1/<n>`` with
-    ``192.0.<n>.2/24``."""
+    ``.2/24`` in the *n*-th of ``_SUBNETS``."""
     return CanonicalIntent(
         hostname="r1",
         interfaces=[
             CanonicalInterface(
                 name=f"Ethernet1/{n}",
-                ipv4_addresses=[CanonicalIPv4Address(ip=f"192.0.{n}.2", prefix_length=24)],
+                ipv4_addresses=[CanonicalIPv4Address(ip=f"{_SUBNETS[n - 1]}.2", prefix_length=24)],
                 vrrp_groups=groups,
             )
             for n, groups in enumerate(interfaces, start=1)
@@ -120,17 +125,17 @@ class TestTheForm:
             "    no preempt",
             "    authentication text k3y",
             "    advertisement-interval 3",
-            "    address 192.0.1.1",
+            "    address 198.51.100.1",
             "    no shutdown",
         ]
-        assert _read_back(job) == [(5, "vrrp", 2, 120, False, "plain:k3y", 3, ["192.0.1.1"])]
+        assert _read_back(job) == [(5, "vrrp", 2, 120, False, "plain:k3y", 3, ["198.51.100.1"])]
 
     def test_a_default_is_not_written(self) -> None:
         job = _run(_tree([_group()]))
         assert job.status is COMPLETED, job.warnings
         block = _block(job.rendered, "Ethernet1/1")
-        assert block[block.index("  vrrp 5"):] == ["  vrrp 5", "    address 192.0.1.1", "    no shutdown"]
-        assert _read_back(job) == [(5, "vrrp", 2, 100, True, "", 1, ["192.0.1.1"])]
+        assert block[block.index("  vrrp 5"):] == ["  vrrp 5", "    address 198.51.100.1", "    no shutdown"]
+        assert _read_back(job) == [(5, "vrrp", 2, 100, True, "", 1, ["198.51.100.1"])]
 
 
 #: What the form does not take, each with the words of the line that
@@ -143,7 +148,7 @@ _NOT_TAKEN = {
     ),
     "an MD5 key": ({"authentication": "md5:s3cretkey"}, "MD5 key is not written", r"    authentication .*"),
     "a second address": (
-        {"virtual_ips": ["192.0.1.1", "192.0.1.3"]}, "after its first", r"    address 192\.0\.1\.3",
+        {"virtual_ips": ["198.51.100.1", "198.51.100.3"]}, "after its first", r"    address 198\.51\.100\.3",
     ),
 }
 
@@ -170,7 +175,7 @@ class TestOneProtocolAnInterface:
     def test_a_group_beside_one_of_version_3_is_written_as_hsrp_with_it(self) -> None:
         """No interface of the output opens a ``vrrp`` group: the group of
         version 2 goes to HSRP with its neighbour, and its line says why."""
-        job = _run(_tree([_group(5), _group(6, version=3, virtual_ips=["192.0.1.5"])]))
+        job = _run(_tree([_group(5), _group(6, version=3, virtual_ips=["198.51.100.5"])]))
         block = _block(job.rendered, "Ethernet1/1")
         assert _opened(block, "vrrp") == []
         assert _opened(block, "hsrp") == ["5", "6"]
@@ -184,7 +189,7 @@ class TestOneProtocolAnInterface:
         assert job.status is PARTIAL
 
     def test_the_rule_is_each_interfaces(self) -> None:
-        hsrp = CanonicalVRRPGroup(group_id=7, mode="hsrp", virtual_ips=["192.0.1.7"])
+        hsrp = CanonicalVRRPGroup(group_id=7, mode="hsrp", virtual_ips=["198.51.100.7"])
         job = _run(_tree([_group(5), hsrp], [_group(9, n=2)]))
         first, second = _block(job.rendered, "Ethernet1/1"), _block(job.rendered, "Ethernet1/2")
         assert (_opened(first, "hsrp"), _opened(first, "vrrp")) == (["5", "7"], [])
