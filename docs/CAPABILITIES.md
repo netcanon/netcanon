@@ -37,7 +37,7 @@ A codec's **primary device class** — the `Primary class` column below, and
 the first entry in its `device_classes` — is the authoritative scope
 declaration for that platform: `firewall`-primary codecs are translated at
 the L2/L3 layer only.  The two-clause test for setting it lives in
-[`../AGENTS.md`](../AGENTS.md) § Hard Rules; the term is defined in
+[`hard-rules/primary-device-class.md`](hard-rules/primary-device-class.md), a Hard Rule of [`../AGENTS.md`](../AGENTS.md); the term is defined in
 [`glossary.md`](glossary.md); the boundary is guarded by
 [`../tests/unit/migration/test_scope_boundary.py`](../tests/unit/migration/test_scope_boundary.py).
 

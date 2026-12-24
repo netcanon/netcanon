@@ -731,6 +731,26 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **Each Hard Rule of the contributor rules is its statement and what
+  checks it; its history is one link away.** `AGENTS.md` is read at the
+  start of every session, and its Hard Rules had grown to most of its
+  length: each rule carried the failure that made it, what hid that
+  failure and every corollary found since.  Twenty-eight rules now keep
+  their statement, word for word, a `Check:` line naming the tests that
+  hold them by path, and a `History:` link to a page under
+  `docs/hard-rules/`, where the rest was moved word for word.  The
+  other rules were short already and stay whole, as does the review
+  before a push, a list read at the moment of the push.  The file went
+  from 2,344 lines to 586.  `tests/unit/test_the_rules_link_their_history.py`
+  holds the shape: every link of `AGENTS.md` and of the pages resolves,
+  to a heading where it names one; every path a `Check:` names exists;
+  every page is linked from one rule and holds what the rule states; a
+  rule with no page stays short.  Each of those checks is handed the
+  defect it is for.  The places that cited a moved rule's text (the
+  capabilities page, the glossary, the methodology, the codec authoring
+  guide, the architecture, the scope test's messages and the pull
+  request template) now point at its page.
+
 - **The comment line and the warning for a refused Cisco type 5 or type
   10 account name the crypt.** Where a target takes neither the type nor
   the crypt, they now say `md5crypt hash` or `sha512 hash` where they

@@ -103,7 +103,9 @@ by concern and listed alphabetically within each section.
   the list is load-bearing, not cosmetic.  A `firewall`-primary codec
   (`fortigate_cli`, `opnsense`) is one Netcanon translates at the
   L2/L3 layer only, and one that does not front the product — see the
-  two-clause scope test in [`AGENTS.md`](../AGENTS.md) § Hard Rules,
+  two-clause scope test in
+  [`hard-rules/primary-device-class.md`](hard-rules/primary-device-class.md),
+  a Hard Rule of [`AGENTS.md`](../AGENTS.md),
   guarded by
   [`tests/unit/migration/test_scope_boundary.py`](../tests/unit/migration/test_scope_boundary.py).
   Distinct from the *set* of device classes, which is only used by the

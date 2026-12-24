@@ -42,7 +42,8 @@ from netcanon.tools.demo import SCENARIOS
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # The scope line.  Membership here is a PRODUCT decision, not a refactor --
-# see the two-clause test in AGENTS.md § Hard Rules before changing it.
+# see the two-clause test in docs/hard-rules/primary-device-class.md (a
+# Hard Rule of AGENTS.md) before changing it.
 _FIREWALL_PRIMARY = {"fortigate_cli", "opnsense"}
 
 # Firewall-primary scenarios in `netcanon/tools/demo.py`.  The rule allows AT
@@ -69,7 +70,8 @@ class TestScopeLine:
         """Changing this set is a product decision, not a refactor.
 
         If you are here because you added a codec: apply the two-clause scope
-        test in AGENTS.md § Hard Rules and record the reasoning in the PR body.
+        test in docs/hard-rules/primary-device-class.md (a Hard Rule of
+        AGENTS.md) and record the reasoning in the PR body.
         If you are here because you *re-ordered* an existing codec's
         ``device_classes``, stop -- that silently moves the platform between
         scope tiers and changes what the landing page promises.
@@ -78,7 +80,7 @@ class TestScopeLine:
         assert live == _FIREWALL_PRIMARY, (
             f"firewall-primary roster changed: {live} != {_FIREWALL_PRIMARY}. "
             "device_classes[0] is the project's scope declaration -- see "
-            "AGENTS.md Hard Rules."
+            "docs/hard-rules/primary-device-class.md, a Hard Rule of AGENTS.md."
         )
 
     @pytest.mark.parametrize("codec_name", sorted(list_codecs()))

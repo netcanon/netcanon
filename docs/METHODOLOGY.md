@@ -465,7 +465,10 @@ real artefact rather than an abstract claim.
 
 > **Pattern:** Hard-rule structure with rationale.
 > **Live example:** [`AGENTS.md` § Hard Rules (Never Break)](../AGENTS.md#hard-rules-never-break) — the
-> "Hard Rules" section.  Each rule has a one-line rationale; the
+> "Hard Rules" section.  Each rule is its statement and what checks
+> it, and a rule with a history links its page under
+> [`hard-rules/`](hard-rules/README.md) (the failure that made it,
+> what hid that failure, its corollaries); the
 > `type_key` rule explicitly cites the two
 > independent rediscoveries that motivated promoting it from
 > implicit-knowledge to hard-rule.

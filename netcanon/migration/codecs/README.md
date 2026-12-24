@@ -537,7 +537,9 @@ for the reference pattern).
    unique to your vendor's wire format.  A probe — and everything
    `parse` does — reads whatever was pasted, so its cost has to fit the
    text's length.  Five shapes have each shipped and been mended (the
-   Hard Rule in `AGENTS.md` has them): under `re.MULTILINE` write
+   page of that Hard Rule of `AGENTS.md`,
+   [`docs/hard-rules/untrusted-text-cost.md`](../../../docs/hard-rules/untrusted-text-cost.md),
+   has them): under `re.MULTILINE` write
    `^[^\S\n]+keyword`, never `^\s+keyword` (`\s` crosses newlines); a
    value before trailing white space is `(\S(?:.*\S)?)\s*$`, never a
    lazy `(\S.*?)\s*$`; a trailing number is `(?<!\d)(\d+)$`; lines

@@ -187,7 +187,8 @@ A parser reads a config as its DEVICE places the lines, not as the
 printer happens to lay them out, and what it cannot place it refuses in
 words rather than guesses.  Three rules of one idea, each grounded in
 what the vendor documents (or said to be inferred where it does not),
-and each in `AGENTS.md`'s Hard Rules:
+and each in `AGENTS.md`'s Hard Rules (their detail is on that rule's
+page, [`docs/hard-rules/statements-not-in-force.md`](docs/hard-rules/statements-not-in-force.md)):
 
 * **A stanza ends where the device ends it.**  AOS-S ends a context at
   its `exit`, an `end`, or a line in column 0 that enters another
