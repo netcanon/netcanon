@@ -1792,9 +1792,29 @@ class TestABlankTarget:
     being an entry -- cleared the ``partial`` a dropped port holds a
     job in.  So was a target that draws nothing: a zero-width
     space is not white space, and ``interface`` followed by one is
-    an interface nobody can see the name of."""
+    an interface nobody can see the name of.
+
+    The refusal is one validator, on the body every plan endpoint
+    takes (``MigrationPlanRequest``).  So the endpoints are varied
+    against one blank, and the blanks on one endpoint: each endpoint
+    is shown to read its map through the check, and each blank to be
+    refused by it.  The whole product (every endpoint by every blank,
+    with and without devices) held nothing more, and
+    ``test_every_plan_endpoint_takes_the_one_body`` fails the day an
+    endpoint takes another body.  What counts as blank is
+    ``names_a_target``'s, tested on its own in the unit tier."""
+
+    #: The blank every endpoint is asked about.  ``strip()`` does not
+    #: empty it, so an endpoint whose check is only that fails here.
+    _ON_EVERY_ENDPOINT = "\u200b"
 
     @pytest.mark.parametrize("declared", [False, True], ids=["no-devices", "devices"])
+    @pytest.mark.parametrize("path", _PLAN_PATHS)
+    def test_it_is_a_422_on_every_plan_endpoint(
+        self, client: TestClient, path: str, declared: bool,
+    ) -> None:
+        self._is_refused(client, path, self._ON_EVERY_ENDPOINT, declared)
+
     @pytest.mark.parametrize(
         "blank",
         ["", "   ", "\t", "\u200b", "\u0000", "\ufeff\u2060", " \u200b\t\u00ad"],
@@ -1803,10 +1823,38 @@ class TestABlankTarget:
             "byte-order mark and word joiner", "mixed",
         ],
     )
-    @pytest.mark.parametrize("path", _PLAN_PATHS)
-    def test_it_is_a_422_on_every_plan_endpoint(
-        self, client: TestClient, path: str, blank: str, declared: bool,
-    ) -> None:
+    def test_every_blank_is_refused(self, client: TestClient, blank: str) -> None:
+        self._is_refused(client, "/plan", blank, declared=False)
+
+    def test_every_plan_endpoint_takes_the_one_body(self, client: TestClient) -> None:
+        """The blanks are varied on one endpoint because every plan
+        endpoint reads its map through the same body, and so the same
+        validator.  An endpoint that takes another body needs the
+        blanks asked of it as well: this fails until that is
+        decided."""
+        import inspect
+
+        from fastapi.routing import APIRoute
+        from pydantic import BaseModel
+
+        from netcanon.models.migration import MigrationPlanRequest
+
+        bodies: dict[str, list[type]] = {}
+        for route in client.app.routes:
+            if not isinstance(route, APIRoute) or "POST" not in route.methods:
+                continue
+            path = route.path.removeprefix("/api/v1/migration")
+            if path not in _PLAN_PATHS:
+                continue
+            signature = inspect.signature(route.endpoint, eval_str=True)
+            bodies[path] = [
+                p.annotation for p in signature.parameters.values()
+                if isinstance(p.annotation, type) and issubclass(p.annotation, BaseModel)
+            ]
+        assert bodies == {path: [MigrationPlanRequest] for path in _PLAN_PATHS}
+
+    @staticmethod
+    def _is_refused(client: TestClient, path: str, blank: str, declared: bool) -> None:
         body = _models_body() if declared else {
             "source": "cisco_nxos", "target": "cisco_iosxe_cli", "raw_text": _NXOS_WITH_MGMT,
         }

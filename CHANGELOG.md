@@ -1072,6 +1072,16 @@ timestamp if your timezone matters for an audit.
   The `cross_mesh` marker's 30-second bound, which nothing timed, is
   gone from its description.
 
+- **The test of a blank port-map target asks each endpoint once.**
+  Every plan endpoint takes the same request body, and that body's one
+  validator refuses a target that draws nothing.  The test asked every
+  endpoint every blank, with and without devices: 168 cases.  It now
+  asks every endpoint one blank, with and without devices, and asks one
+  endpoint every blank: 31 cases.  A new test fails the day a plan
+  endpoint takes another body.  With the validator weakened to
+  `strip()`, 28 of the 31 fail; with one endpoint given another body,
+  the new test names it.
+
 - **OPNsense writes static routes.**  Up to 0.8.2 the OPNsense
   renderer wrote no route, and every route of a migration into
   OPNsense was declared unsupported: the firewall came up with its
