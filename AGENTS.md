@@ -274,11 +274,11 @@ a rule to its page, not here.
   Check: no automated check; the Feature Parity Checklist above is the procedure.
 - **Never** use `terminal length 0` for Cisco paging.  Use space-injection
   via `connection.cisco_more_paging: true` in the YAML definition.
-  Check: `tests/unit/definitions/test_*_definition.py` and
-  `tests/unit/test_aruba_aoss_definition.py` pin each definition's paging
-  flag, and three of them (AOS-CX, IOS XR, NX-OS) look for `terminal length`
-  in its commands.  None loads the IOS-XE 17.x or 17.12, FortiOS, RouterOS
-  or OPNsense definition: for those there is no automated check.
+  Check: `tests/unit/definitions/test_every_definition_pages_by_the_rule.py`
+  reads every shipped definition: no Cisco definition sends `terminal
+  length`, and each IOS or IOS-XE one sets the flag.  The per-definition
+  tests pin their own, and `tests/integration/test_definitions_api.py`
+  reads the shipped IOS-XE definition as the server serves it.
 - **Never** commit real credentials, device IPs, or secrets.
   Check: `.github/workflows/secret-scan.yml` for secrets, and
   `.github/workflows/pii-guard.yml` with `.github/scripts/pii_guard.py` for

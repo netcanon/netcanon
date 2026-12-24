@@ -59,6 +59,29 @@ class TestListDefinitions:
         assert cisco["connection"]["cisco_more_paging"] is True
 
 
+class TestTheShippedCiscoDefinition:
+    """The class above reads the sample definition the test conftest writes.
+    This reads the shipped library, as the server serves it."""
+
+    def test_cisco_connection_flags(self, tmp_path):
+        from fastapi.testclient import TestClient
+
+        from netcanon.config import Settings
+        from netcanon.definitions import LIBRARY_DIR
+        from netcanon.main import create_app
+
+        configs = tmp_path / "configs"
+        configs.mkdir()
+        settings = Settings(definitions_dir=LIBRARY_DIR, configs_dir=configs, backup_concurrency=1)
+        with TestClient(create_app(settings)) as client:
+            resp = client.get("/api/v1/definitions/Cisco")
+        assert resp.status_code == 200
+        cisco = resp.json()
+        assert (cisco["vendor"], cisco["os"]) == ("Cisco", "IOS-XE")
+        assert cisco["connection"]["needs_enable"] is True
+        assert cisco["connection"]["cisco_more_paging"] is True
+
+
 class TestGetDefinition:
     def test_known_key_returns_200(self, client):
         resp = client.get("/api/v1/definitions/Cisco")

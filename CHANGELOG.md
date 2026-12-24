@@ -731,6 +731,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The paging rule is checked over every shipped definition.**  A
+  test reads each device definition the library ships, found by glob,
+  and fails for a Cisco definition that sends `terminal length` or an
+  IOS or IOS-XE one that does not set `connection.cisco_more_paging:
+  true`; before it, no test loaded the two IOS-XE definitions the rule
+  is about.  It fails as well for a library it finds too few
+  definitions in, or a Cisco definition of an OS it does not know.
+  The rule's `Check:` names it, and a test of the API now reads the
+  shipped IOS-XE definition as the server serves it, beside the one
+  that reads the test sample.
+
 - **Every Hard Rule says what checks it, or that nothing does.**  The
   rules of `AGENTS.md` kept whole, with no page under
   `docs/hard-rules/`, named no test, though some of them had one.  Each
