@@ -11,6 +11,9 @@ This module holds that shape:
 
 * every link in ``AGENTS.md`` and in those pages resolves, to a file or
   a directory in the repository, and to a heading where it names one;
+* every rule ends with a ``Check:`` (its ``History:`` aside) that names
+  its tests by path or says, in these words, "no automated check" -- so
+  that one search finds every rule nothing checks;
 * every path a ``Check:`` names exists (one with a ``*`` matches a file);
 * every page is linked from one rule, and the rule states, word for
   word, what the page's rule states;
@@ -43,6 +46,14 @@ _KEPT_WHOLE = {
         "the review it asks for before a push is a list of what to look for, read at the moment of the push"
     ),
 }
+
+#: What a rule nothing checks says, word for word.
+_NO_CHECK = "no automated check"
+
+#: What checks a rule is a short list.  A ``Check:`` longer than this has
+#: more of the rule after it: it was put in the middle of the rule, and
+#: the rule's own text would be read as what checks it.
+_CHECK_LINES = 8
 
 _LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 _CODE = re.compile(r"`([^`\n]+)`")
@@ -110,9 +121,26 @@ def history(rule: str) -> str | None:
     return match[1] if match else None
 
 
-def checked_paths(rule: str) -> list[str]:
+def check_text(rule: str) -> str | None:
+    """What the rule's ``Check:`` says, up to its ``History:``."""
     match = re.search(r"\bCheck:(.*?)(?:\bHistory:|\Z)", rule, re.S)
-    return [code for code in _CODE.findall(match[1]) if "/" in code] if match else []
+    return match[1] if match else None
+
+
+def checked_paths(rule: str) -> list[str]:
+    text = check_text(rule)
+    return [code for code in _CODE.findall(text) if "/" in code] if text else []
+
+
+def says_what_checks_it(rule: str) -> bool:
+    """The rule has one ``Check:``, at its end, and it names a path or
+    says that nothing checks the rule, in the words of ``_NO_CHECK``."""
+    text = check_text(rule)
+    if text is None or rule.count("Check:") != 1:
+        return False
+    if text.strip().count("\n") + 1 > _CHECK_LINES:
+        return False
+    return bool(checked_paths(rule)) or _NO_CHECK in _words(text)
 
 
 def missing_paths(paths: list[str]) -> list[str]:
@@ -164,6 +192,12 @@ class TestEveryRule:
         assert len(_RULES) > 30 and len(_PAGE_FILES) > 20
 
     @pytest.mark.parametrize("rule", _RULES, ids=_rule_id)
+    def test_it_says_what_checks_it(self, rule: str) -> None:
+        assert says_what_checks_it(rule), (
+            f'a Hard Rule ends with a `Check:` that names its tests by path or says "{_NO_CHECK}"'
+        )
+
+    @pytest.mark.parametrize("rule", _RULES, ids=_rule_id)
     def test_what_checks_it_exists(self, rule: str) -> None:
         assert missing_paths(checked_paths(rule)) == []
 
@@ -205,6 +239,20 @@ class TestEachCheckFindsItsDefect:
         absent = ["tests/unit/test_no_such_thing.py", "tests/unit/test_*_no_such.py"]
         rule = "- **Never** x.\n  Check: `tests/unit/test_ruff_pin_is_exact.py`, " + ", ".join(f"`{p}`" for p in absent)
         assert missing_paths(checked_paths(rule)) == absent
+
+    def test_a_rule_that_does_not_say_what_checks_it(self) -> None:
+        assert says_what_checks_it("- **Never** x.\n  Check: `tests/unit/test_ruff_pin_is_exact.py`.")
+        assert says_what_checks_it(f"- **Never** x.\n  Check: {_NO_CHECK}; nothing can.")
+        assert says_what_checks_it("- **Never** x.\n  Check: for the rest there is no automated\n  check.")
+        assert says_what_checks_it("- **Never** x.\n  Check: `a/b`.\n  History: [p](docs/hard-rules/p.md).")
+        assert not says_what_checks_it("- **Never** x.")
+        assert not says_what_checks_it("- **Never** x.\n  Check: not checked automatically.")
+        assert not says_what_checks_it("- **Never** x.\n  Check: `a/b`.\n  Check: `c/d`.")
+
+    def test_a_check_in_the_middle_of_a_rule(self) -> None:
+        rest = "\n".join(["  more of the rule."] * _CHECK_LINES)
+        assert says_what_checks_it(f"- **Never** x.\n{rest}\n  Check: {_NO_CHECK}.")
+        assert not says_what_checks_it(f"- **Never** x.\n  Check: {_NO_CHECK}.\n{rest}")
 
     def test_a_statement_its_page_does_not_hold(self) -> None:
         page = "# t\n\n- **Never** do one thing.  Because.\n"

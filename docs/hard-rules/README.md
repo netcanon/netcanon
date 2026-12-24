@@ -15,8 +15,10 @@ change.  A new rule gets a page when there is more to say than a few lines
 
 `tests/unit/test_the_rules_link_their_history.py` checks every link in
 `AGENTS.md` and in these pages, every path a rule's `Check:` names, that
-each page is linked from one rule and states what that rule states, and
-that a rule with no page stays short.
+every rule ends with a `Check:` that names its tests or says "no
+automated check" in those words, that each page is linked from one rule
+and states what that rule states, and that a rule with no page stays
+short.
 
 ---
 

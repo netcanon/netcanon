@@ -182,7 +182,7 @@ mapping below is concrete; audit every applicable row before you run
 | A target-profile gains `modules:` (migrates to module-variant shape) | Add its `{vendor}/{model}` key to the canonical allowlist at `tests/fixtures/module_variants.py`.  Both the unit-tier and integration-tier tests import from there; a CI-guard (`test_module_variant_allowlist_shared_with_integration_tier`) enforces the single-source invariant so no manual sync is required. |
 | A new canonical field on `CanonicalIntent` / `CanonicalInterface` / etc. | `docs/adding-a-canonical-field.md` — the MTU wire-through is the reference worked example.  A field that holds a PORT NAME also goes in `_swept_names` (see the Hard Rule on port names), and — where the config only REFERS to an interface there, as a route does — in `_only_referred_to` in `netcanon/migration/canonical/port_names.py`.  A name the translator cannot read holds the job in either place; left out of that function, the field's names are taken for names the config configures, and a unit of one sent with no tag is listed as well, which is the side that says more.  And a field the walker yields needs a probe in `PROBES` in `tests/unit/migration/test_a_supported_path_is_written.py` (`test_the_probes_hold_every_walkable_path` fails until it has one), its record in that module's `OWNER`, and — on every codec whose render does not write it — a line in that codec's `_NOT_RENDERED` or `_DROPPED` (see the Hard Rule on what a matrix calls supported) |
 | A new route, endpoint, or public function in a module whose top-of-file docstring enumerates contents (e.g. `netcanon/api/routes/migration.py`, `netcanon/services/migration_pipeline.py`) | The module docstring itself — if it lists endpoints / phases / public surface, your addition changes that list.  "Phase 2 *will* add …" comments become lies the instant Phase 2 lands.  Module docstrings that describe *intent* rather than *inventory* are unaffected. |
-| A new hard rule / cross-cutting invariant surfaced by a bug | This file (`AGENTS.md`) — add to the "Hard Rules (Never Break)" section the rule's statement and what checks it (`Check:`, the tests by path).  When there is more to say than a few lines -- the failure that made the rule, what hid it, its corollaries -- that goes on a page of its own under [`docs/hard-rules/`](docs/hard-rules/README.md), linked from the rule (`History:`).  What a later bug teaches about an existing rule goes on its page.  `tests/unit/test_the_rules_link_their_history.py` checks every link and every path a `Check:` names, that each page states what its rule states, and that a rule with no page stays short |
+| A new hard rule / cross-cutting invariant surfaced by a bug | This file (`AGENTS.md`) — add to the "Hard Rules (Never Break)" section the rule's statement and what checks it, last (`Check:`, the tests by path, or "no automated check" in those words).  When there is more to say than a few lines -- the failure that made the rule, what hid it, its corollaries -- that goes on a page of its own under [`docs/hard-rules/`](docs/hard-rules/README.md), linked from the rule (`History:`).  What a later bug teaches about an existing rule goes on its page.  `tests/unit/test_the_rules_link_their_history.py` checks every link and every path a `Check:` names, that every rule ends with a `Check:`, that each page states what its rule states, and that a rule with no page stays short |
 | A codec is promoted to `best_effort` or `certified` | `tests/fixtures/real/RESULTS.md` — update the coverage matrix and certification decision; ARCHITECTURE.md's cert paragraph intentionally defers to RESULTS.md as source of truth |
 | A new real-capture fixture under `tests/fixtures/real/<vendor>/` | (1) `tests/fixtures/real/NOTICE.md` — provenance + attribution row; (2) `tests/fixtures/real/RESULTS.md` — per-codec coverage matrix row + Summary table count refresh; (3) `tests/fixtures/real/WANTED.md` — "Current corpus snapshot" count if the new fixture changes it (`tests/unit/test_fixture_counts_docs_truth.py` fails until these two counts and the NOTICE.md row agree with the directory); (4) `docs/vendors/<vendor>.md` — fixtures-section enumeration (if the new fixture exercises a notable grammar surface — e.g. a new VRRP form, a new EVPN type, the first MSI-build example); (5) the pinned table `_MOVES` in `tests/unit/migration/test_run_plan_checked_names.py` when a job of the new capture, onto any codec, is `partial` for its port names where the validation report alone would have passed it, and `_STANDS` beside it when the translator leaves a name of the capture that is not listed because it is the target's own — the test fails with the numbers it found; for `_STANDS`, read the line of the output the name is on before changing the table.  Item (4) is here because fixtures have landed in NOTICE/RESULTS without reaching their vendor page. |
 | A new pytest marker in `pyproject.toml` (`[tool.pytest.ini_options] markers = [...]`) or a new conftest fixture that meaningfully changes how a whole test tier runs | `tests/README.md` — the markers table and/or the "Running Tests" section.  Markers without doc entries are invisible to contributors running `pytest -m <name>`. |
@@ -271,10 +271,21 @@ a rule to its page, not here.
 
 - **Never** add a feature to one platform without adding it to the other
   (unless explicitly listed under Platform-Specific Exceptions above).
+  Check: no automated check; the Feature Parity Checklist above is the procedure.
 - **Never** use `terminal length 0` for Cisco paging.  Use space-injection
   via `connection.cisco_more_paging: true` in the YAML definition.
+  Check: `tests/unit/definitions/test_*_definition.py` and
+  `tests/unit/test_aruba_aoss_definition.py` pin each definition's paging
+  flag, and three of them (AOS-CX, IOS XR, NX-OS) look for `terminal length`
+  in its commands.  None loads the IOS-XE 17.x or 17.12, FortiOS, RouterOS
+  or OPNsense definition: for those there is no automated check.
 - **Never** commit real credentials, device IPs, or secrets.
+  Check: `.github/workflows/secret-scan.yml` for secrets, and
+  `.github/workflows/pii-guard.yml` with `.github/scripts/pii_guard.py` for
+  the maintainer's identifiers and the deployment names it is given; for a
+  device IP it is not given there is no automated check.
 - **Never** skip `data-testid` attributes on new interactive template elements.
+  Check: no automated check; `tests/testid_reference.md` is the inventory.
 - **Never** author a `type_key` containing `_` or `.` in a device-definition
   YAML.  These characters are the separators the file-store filename grammar
   uses (`{type_key}_{safe_host}_{ts}.{ext}`), so an underscore or dot inside
@@ -285,6 +296,8 @@ a rule to its page, not here.
   at load time and by the file-store regex at parse time — both BD-Aruba
   and BD-Arista independently rediscovered this trap before the validator
   existed (commit `ba72502`), which is why the rule lives here now.
+  Check: `tests/unit/test_schema.py` (the validator) and
+  `tests/unit/test_storage.py` (the filename round trip).
 - **Never** land a code change without updating the docs it renders stale.
   The "Documentation Sync Checklist" above is concrete — if a row applies
   to your change, touch the listed doc in the same commit.  Follow-up
@@ -293,6 +306,8 @@ a rule to its page, not here.
   shipped without its docs.  Stale docs are a bug; they just don't crash
   loud enough to be caught by CI, which is why the discipline has to live
   in the workflow.
+  Check: no automated check of the rule as a whole; a row of the checklist
+  that has a test names it.
 - **Never** hard-code a count, LOC figure, or test tally in prose
   documentation (`README.md`, `ARCHITECTURE.md`, sub-READMEs) unless the
   same commit adds a CI or test guard that keeps the number honest.
@@ -304,9 +319,11 @@ a rule to its page, not here.
   encouraged — removal counts as fixing.  Archival records in
   `CHANGELOG.md` (as-of-this-commit pass counts, historical LOC deltas)
   are exempt — they're timestamps, not current-state claims.
+  Check: no automated check.
 - **Never** patch `ConnectHandler` or `paramiko.SSHClient` directly in tests —
   patch `netcanon.api.routes.backups.get_collector` instead (the single
   factory used by the backup route).
+  Check: no automated check.
 - **Never** assert on the POST `/api/v1/backups` response body for final job
   state — it always returns `pending` (the job runs in the background).  Since
   #27 the job runs on a dedicated executor (`backup_runner.submit_backup_job`),
@@ -315,15 +332,20 @@ a rule to its page, not here.
   until the status is terminal (`completed`/`partial`/`failed`): use the
   `wait_for_job(client, job_id)` helper in `tests/conftest.py` (the integration
   `client` fixture applies it automatically after a backups POST).
+  Check: `tests/unit/test_wait_for_job.py`, for the helper; nothing looks for
+  an assertion on the POST body, and of that there is no automated check.
 - **Never** change the signatures of the existing pipeline-stage functions
   in `netcanon/services/migration_pipeline.py`.  API routes and dozens of
   tests depend on their exact shape.  Later phases add NEW public
   functions; existing stages stay frozen.  See the module docstring.
+  Check: `tests/unit/migration/test_pipeline_signature_freeze.py`.
 - **Never** commit real credential hashes to test fixtures.  Synthetic
   hashes in test input should LOOK like real hashes but be obviously
   fake (e.g. `$9$fake$hash`, `ENC fakeEncodedHash==`).  Third-party
   real captures from published repos are OK — their hashes are already
   public.  See `tests/fixtures/real/NOTICE.md` for provenance conventions.
+  Check: no automated check; a scan cannot tell a published third-party
+  hash from a real one.
 - **Never** ship a user-facing feature or capability change without
   updating the operator-facing docs that describe it.  The doc-sync
   table's "user-facing feature ships or changes" row enumerates the
@@ -334,6 +356,7 @@ a rule to its page, not here.
   "the docs lied to me" is what differentiates Netcanon's
   matrix-honesty discipline from the over-claiming alternatives in
   this space.
+  Check: no automated check.
 - **Never** let a failable step sit between publishing an artifact and
   signing it.
   Check: `tests/unit/test_docker_publish_signing_window.py`.
@@ -389,8 +412,8 @@ a rule to its page, not here.
   to it and freezes the tool instead), and have the workflow DERIVE the
   value rather than restate it — a duplicated constraint is what makes a
   dependency-bump PR inert, since the gate and the declared dependency can
-  disagree with nothing noticing.  Guarded by
-  `tests/unit/test_ruff_pin_is_exact.py`.
+  disagree with nothing noticing.
+  Check: `tests/unit/test_ruff_pin_is_exact.py`.
 - **Never** author or change a codec's `device_classes[0]` without applying
   the scope test.
   Check: `tests/unit/migration/test_scope_boundary.py`.
@@ -541,6 +564,9 @@ a rule to its page, not here.
   break tests in subtle ways (renamed fields, redacted-marker
   introduction in narrative-asserting tests).  Always verify
   rather than assume.
+  Check: `.github/workflows/pii-guard.yml` and
+  `.github/workflows/secret-scan.yml` for what a scan sees; for the rest of
+  the list above there is no automated check.
 
 ---
 
@@ -563,7 +589,7 @@ peers' reports for cross-phase comms, and returns only a short pointer/summary;
 the main thread writes the `00-blackboard.md` seed up front and the
 `99-synthesis.md` reconciliation after, then actuates under the Hard Rules
 above and the actuation rules of `docs/agent-workflow.md` (pseudonym identity,
-explicit staging, the cross-mesh proof bar, confirm-before-merge). The runner bakes the read-only contract in so it can't
+explicit staging, the [proof bar](docs/agent-workflow.md#stage-2-actuation--netcanon-rules), confirm-before-merge). The runner bakes the read-only contract in so it can't
 drift. See [`docs/agent-workflow.md`](docs/agent-workflow.md) § Ultracode runs.
 
 ---

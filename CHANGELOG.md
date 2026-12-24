@@ -731,6 +731,21 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **Every Hard Rule says what checks it, or that nothing does.**  The
+  rules of `AGENTS.md` kept whole, with no page under
+  `docs/hard-rules/`, named no test, though some of them had one.  Each
+  now ends with a `Check:` line that names its tests by path, or says
+  "no automated check" in those words, so that one search finds every
+  rule nothing checks.  Where a test covers part of a rule, the line
+  says which part: the paging rule's definition tests load neither
+  IOS-XE definition, and nothing looks for an assertion on the body of
+  a backup's POST.  The ruff-pin rule's guard, named in its prose, moved
+  to its `Check:`, and the Ultracode section's "proof bar" now links
+  where `docs/agent-workflow.md` defines it.
+  `tests/unit/test_the_rules_link_their_history.py` fails for a rule
+  with no `Check:`, with two, with one in the middle of the rule, or
+  with one that names no path and does not say "no automated check".
+
 - **Each Hard Rule of the contributor rules is its statement and what
   checks it; its history is one link away.** `AGENTS.md` is read at the
   start of every session, and its Hard Rules had grown to most of its
