@@ -52,7 +52,6 @@ tests/
     ├── test_window.py       WebViewWindow lifecycle and _handle_close()
     ├── test_settings.py     Path resolution in frozen vs. dev mode
     ├── test_installed_layout_desktop.py  The installer's file layout, started as installed
-    ├── test_backups_<vendor>_desktop.py  Per-vendor embedded-server smoke tests
     └── …                    (etc. — see tests/desktop/ for the full set)
 ```
 
@@ -208,7 +207,11 @@ No test patches `ConnectHandler` or `paramiko.SSHClient` directly.
    `tests/fixtures/target_profiles/` and `tests/fixtures/model_families/`
    and are copied into the tier's definitions directory.
 
-4. **Desktop**: add a `test_*.py` file under `tests/desktop/`.  Use the
+4. **Desktop**: add a `test_*.py` file under `tests/desktop/` for the
+   desktop's own code (`netcanon_desktop/`, `setup_desktop.py`); a
+   server behaviour is tested in `tests/integration/`, since the
+   embedded server serves the same app and
+   `test_installed_layout_desktop.py` starts it as installed.  Use the
    `mock_pyside6`, `mock_pystray`, and `mock_generate_tray_image` fixtures
    from `tests/desktop/conftest.py` to keep tests headless and fast.
    A test of real Qt widgets runs them in a process of its own, under

@@ -443,6 +443,23 @@ class TestScheduleRetention:
         (listed,) = client.get("/api/v1/schedules/").json()
         assert listed["retention"] == {"keep_newest": 2, "keep_days": None}
 
+    def test_a_keep_days_rule_is_returned_and_replaced_whole(self, client):
+        """A ``keep_days`` rule comes back as it was posted, and a
+        ``keep_newest`` rule put over it replaces it whole
+        (moved from the desktop tier, which served the same app)."""
+        rule = {"keep_newest": None, "keep_days": 30}
+        body = _create_schedule(client, self._payload(keep_days=30))
+        assert body["retention"] == rule
+        listed = client.get("/api/v1/schedules/")
+        assert listed.status_code == 200
+        assert [s["retention"] for s in listed.json()] == [rule]
+        resp = client.put(
+            f"/api/v1/schedules/{body['id']}/retention",
+            json={"retention": {"keep_newest": 3}},
+        )
+        assert resp.status_code == 200
+        assert resp.json()["retention"] == {"keep_newest": 3, "keep_days": None}
+
     def test_a_schedule_without_a_rule_has_none(self, client):
         assert _create_schedule(client)["retention"] is None
 
@@ -506,6 +523,9 @@ class TestScheduleRetention:
         assert resp.status_code == 200
         assert resp.json()["retention"] is None
         assert client.app.state.schedule_store.load_all()[sid].retention is None
+        listed = client.get("/api/v1/schedules/")
+        assert listed.status_code == 200
+        assert [s["retention"] for s in listed.json()] == [None]
 
     @pytest.mark.parametrize(
         "body",

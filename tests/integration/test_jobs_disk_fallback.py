@@ -113,6 +113,7 @@ class TestPagingTheList:
             resp = client.get(f"/api/v1/backups/?limit=2&offset={offset}")
             assert resp.status_code == 200
             assert resp.headers["X-Total-Count"] == "5"
+            assert resp.headers["X-Jobs-Recorded"] == "5"
             pages.append([j["id"] for j in resp.json()])
         assert pages == [five[0:2], five[2:4], five[4:5]]
 

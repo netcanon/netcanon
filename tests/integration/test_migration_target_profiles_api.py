@@ -53,6 +53,18 @@ class TestTargetProfilesList:
         assert body["lags"]["max"] == 60
         assert body["lags"]["prefix"] == "Trk"
 
+    def test_a_capture_backed_profile_names_its_fixture(self, client: TestClient):
+        """A profile graded ``capture`` names the fixture that proves it
+        and the deployment state its port names describe, and both
+        reach the client (moved from the desktop tier, which served the
+        same app)."""
+        resp = client.get("/api/v1/migration/target-profiles/cisco_iosxe/C9300-24UX")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["evidence"] == "capture"
+        assert body["evidence_ref"].startswith("tests/fixtures/real/")
+        assert body["deployment_state"]
+
     @pytest.mark.usefixtures("unverified_profile_installed")
     def test_unverified_profile_serialises_its_grade_and_caveat(
         self, client: TestClient,

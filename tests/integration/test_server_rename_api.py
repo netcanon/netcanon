@@ -82,6 +82,16 @@ class TestThePanes:
             in job["warnings"]
         )
 
+    def test_dns_drops(self, client) -> None:
+        resp = client.post("/api/v1/migration/plan/dns", json={
+            **_BODY, "dns_server_rename_map": {"192.0.2.54": None},
+        })
+        assert resp.status_code == 200
+        job = resp.json()
+        assert job["dns_server_drops"] == ["192.0.2.54"]
+        assert job["source_dns_servers"] == ["192.0.2.53", "192.0.2.54"]
+        assert _lines(job, "name-server") == ["set system name-server 192.0.2.53"]
+
     def test_syslog_renames_and_drops(self, client) -> None:
         resp = client.post("/api/v1/migration/plan/syslog", json={
             **_BODY, "syslog_server_rename_map": {"192.0.2.81": "logs.example.net", "192.0.2.82": None},
@@ -128,6 +138,13 @@ class TestThePanes:
         assert job["source_ntp_servers"] == ["192.0.2.1", "192.0.2.2"]
         assert job["source_dns_servers"] == ["192.0.2.53", "192.0.2.54"]
         assert job["source_syslog_servers"] == ["192.0.2.81", "192.0.2.82"]
+
+    def test_the_migrate_page_has_each_panes_rail_and_pane(self, client) -> None:
+        resp = client.get("/migrate")
+        assert resp.status_code == 200
+        for pane in ("ntp", "dns", "syslog", "radius", "snmp-trap-hosts"):
+            assert f'data-testid="migrate-rename-rail-{pane}"' in resp.text, pane
+            assert f'data-testid="migrate-rename-{pane}-pane"' in resp.text, pane
 
 
 _IOSXE_RADIUS = """hostname r1
@@ -254,6 +271,7 @@ class TestTheTrapHostPane:
         hosts = _lines(job, "snmp-server host")
         assert not [line for line in hosts if "192.0.2.161" in line or "192.0.2.162" in line]
         assert sum(line.startswith("snmp-server host 2001:db8::161 ") for line in hosts) == 2
+        assert "snmp-server host 2001:db8::161 version 2c FakeTrapCommunityA" in hosts
         assert (
             "snmp_trap_host_rename: the SNMP trap host '192.0.2.161' is now '2001:db8::161' "
             "and is sent what it was sent: the receiver at '2001:db8::161' has to accept "
@@ -301,6 +319,7 @@ class TestTheTrapHostPane:
         # Its own address, and no address as Python reads one: both.
         ({"192.0.2.161": "192.000.002.161"}, (1, 0, 1)),
         ({"2001:DB8::1": "2001:db8:0::1"}, (1, 0, 0)),
+        ({"192.0.2.161": "192.0.2.161"}, (1, 0, 0)),
         ({"192.0.2.161": "198.51.100.1", "192.000.2.161": None}, (0, 1, 0)),
         ({"192.0.2.161": "traps.example.net"}, (0, 0, 1)),
         ({"192.0.2.161": "010.0.0.1"}, (0, 0, 1)),

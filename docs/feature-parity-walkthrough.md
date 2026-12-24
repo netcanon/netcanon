@@ -216,7 +216,7 @@ suspicion.
 | Meta-guards | Always | `tests/unit/migration/test_bidirectionality_invariants.py` should still pass |
 | API integration | If API endpoint added | `tests/integration/test_migration_api.py` |
 | E2E | If web UI surface added | `tests/e2e/` |
-| Desktop tests | If server behaviour changed | `tests/desktop/` |
+| Desktop tests | If desktop code or the installer's layout changed (server behaviour is the integration tier's) | `tests/desktop/` |
 | Module docstrings | If module enumerates endpoints / phases | the docstring inventory at the top of the file |
 | Architecture doc | At commit 3-5 of a thematic series | `ARCHITECTURE.md` |
 | Doc-sync table | Always | the "Documentation Sync Checklist" in `AGENTS.md` |

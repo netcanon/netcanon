@@ -1,51 +1,40 @@
 """
-Desktop smoke test — the embedded server does model-to-model port
-mapping exactly as the web platform does.
+Model-to-model translation as an operator meets it, request by request:
+the shipped families loaded and served, an inventory compiled, the
+source device read from a config, a plan with both devices declared,
+and the names a run did not settle -- each as the job states it and
+as the migrate page reads it.
 
-Device-model families are data and the mapping is server logic, so the
-desktop platform needs no code of its own.  What it does need is for
-the embedded ``ServerThread`` to load the families at startup, serve
-them, compile an inventory, read the source device out of a config and
-run a plan with both devices declared.
-This proves each, so a change that wires the feature into the web
-app only (a lifespan step the desktop build skips, say) fails on the
-desktop tier and not only on the web tier.
+These tests ran in the desktop tier, against the embedded server; that
+server serves this same app, and
+``tests/desktop/test_installed_layout_desktop.py`` now starts it as
+installed, so they run here through ``TestClient``, every assertion as
+it was.
 
-Complements ``tests/integration/test_migration_models_api.py``
-(TestClient).
+Complements ``tests/integration/test_migration_models_api.py``.
 """
 
 from __future__ import annotations
 
-import json
 import logging
 import shutil
-import socket
-import urllib.error
-import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 
 from netcanon.config import Settings
 from netcanon.definitions import LIBRARY_DIR
 from netcanon.main import create_app
-from netcanon_desktop.server import ServerThread
 from tests.conftest import FakeCollector
 
-pytestmark = pytest.mark.desktop
+pytestmark = pytest.mark.integration
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CAPTURE_2930F = (
     REPO_ROOT / "tests/fixtures/real/aruba_aoss/hpe_community_2930f_wc1607_intervlan.cfg"
 ).read_text(encoding="utf-8")
-
-
-def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 def _settings(tmp_path: Path) -> Settings:
@@ -61,58 +50,37 @@ def _settings(tmp_path: Path) -> Settings:
     )
 
 
-def _get(port: int, path: str) -> object:
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as resp:
-        assert resp.status == 200, path
-        return json.loads(resp.read().decode("utf-8"))
+def _get(client: TestClient, path: str) -> object:
+    resp = client.get(path)
+    assert resp.status_code == 200, path
+    return resp.json()
 
 
-def _get_text(port: int, path: str) -> str:
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as resp:
-        assert resp.status == 200, path
-        return resp.read().decode("utf-8")
+def _get_text(client: TestClient, path: str) -> str:
+    resp = client.get(path)
+    assert resp.status_code == 200, path
+    return resp.text
 
 
-def _post(port: int, path: str, body: dict) -> object:
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}{path}",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=30) as resp:
-        assert resp.status == 200, path
-        return json.loads(resp.read().decode("utf-8"))
+def _post(client: TestClient, path: str, body: dict) -> object:
+    resp = client.post(path, json=body)
+    assert resp.status_code == 200, path
+    return resp.json()
 
 
-def _post_job(port: int, path: str, body: dict) -> tuple[str, dict]:
+def _post_job(client: TestClient, path: str, body: dict) -> tuple[str, dict]:
     """POST a plan request; return the job disposition the response
     header carries, and the job."""
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}{path}",
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=30) as resp:
-        assert resp.status == 200, path
-        return resp.headers["X-Netcanon-Job-Status"], json.loads(resp.read().decode("utf-8"))
+    resp = client.post(path, json=body)
+    assert resp.status_code == 200, path
+    return resp.headers["X-Netcanon-Job-Status"], resp.json()
 
 
-def _post_raw(port: int, path: str, body: bytes) -> tuple[int, object]:
+def _post_raw(client: TestClient, path: str, body: bytes) -> tuple[int, object]:
     """POST bytes as they are; return the status and the decoded body,
     whatever the status."""
-    request = urllib.request.Request(
-        f"http://127.0.0.1:{port}{path}",
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=30) as resp:
-            return resp.status, json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        return exc.code, json.loads(exc.read().decode("utf-8"))
+    resp = client.post(path, content=body, headers={"Content-Type": "application/json"})
+    return resp.status_code, resp.json()
 
 
 _EOS_ONE_ROUTED_PORT = """hostname sw
@@ -187,13 +155,12 @@ def _stanzas_of(rendered: str) -> dict[str, list[str]]:
     return out
 
 
-class TestModelTranslationServedByEmbeddedServer:
+class TestModelTranslationRequestByRequest:
     def test_families_inventory_and_a_declared_plan(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture,
     ) -> None:
         caplog.set_level(logging.WARNING, logger="netcanon.migration.device_models")
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         target = {
             "mode": "stacked",
             "members": [{"model": "JL322A", "modules": {"A": "JL083A"}}],
@@ -201,43 +168,36 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                families = _get(port, "/api/v1/migration/model-families")
-                migrate_page = _get_text(port, "/migrate")
-                inventory = _post(port, "/api/v1/migration/inventory", {
-                    "codec": "aruba_aoss", "deployment": target,
-                })
-                proposal = _post(port, "/api/v1/migration/detect-deployment", {
-                    "source": "aruba_aoss", "raw_text": CAPTURE_2930F,
-                })
-                unstated = _post(port, "/api/v1/migration/detect-deployment", {
-                    "source": "aruba_aoss", "raw_text": 'hostname "sw"\n',
-                })
-                # A source device chosen by hand, checked as the
-                # proposal is: the 24-port model, against a 48-port
-                # config.
-                declared = _post(port, "/api/v1/migration/detect-deployment", {
-                    "source": "aruba_aoss", "raw_text": CAPTURE_2930F,
-                    "deployment": {
-                        "mode": "standalone", "members": [{"model": "2930F-24G-4SFP"}],
-                    },
-                })["declared"]
-                job = _post(port, "/api/v1/migration/plan", {
-                    "source": "aruba_aoss",
-                    "target": "aruba_aoss",
-                    "raw_text": CAPTURE_2930F,
-                    "source_deployment": {
-                        "mode": "standalone", "members": [{"model": "JL260A"}],
-                    },
-                    "target_deployment": target,
-                })
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            families = _get(client, "/api/v1/migration/model-families")
+            migrate_page = _get_text(client, "/migrate")
+            inventory = _post(client, "/api/v1/migration/inventory", {
+                "codec": "aruba_aoss", "deployment": target,
+            })
+            proposal = _post(client, "/api/v1/migration/detect-deployment", {
+                "source": "aruba_aoss", "raw_text": CAPTURE_2930F,
+            })
+            unstated = _post(client, "/api/v1/migration/detect-deployment", {
+                "source": "aruba_aoss", "raw_text": 'hostname "sw"\n',
+            })
+            # A source device chosen by hand, checked as the
+            # proposal is: the 24-port model, against a 48-port
+            # config.
+            declared = _post(client, "/api/v1/migration/detect-deployment", {
+                "source": "aruba_aoss", "raw_text": CAPTURE_2930F,
+                "deployment": {
+                    "mode": "standalone", "members": [{"model": "2930F-24G-4SFP"}],
+                },
+            })["declared"]
+            job = _post(client, "/api/v1/migration/plan", {
+                "source": "aruba_aoss",
+                "target": "aruba_aoss",
+                "raw_text": CAPTURE_2930F,
+                "source_deployment": {
+                    "mode": "standalone", "members": [{"model": "JL260A"}],
+                },
+                "target_deployment": target,
+            })
 
         # The shipped families are loaded.  The definitions directory
         # here IS a copy of the library, as on an installed desktop:
@@ -318,7 +278,6 @@ class TestModelTranslationServedByEmbeddedServer:
         its port and took no tag with it.  And the page the desktop
         window shows reads the first and has a section for it."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         lag = (
             "; JL260A Configuration Editor; Created on release #WC.16.07.0002\n"
             'hostname "sw"\ntrunk 51-52 trk1 lacp\n'
@@ -333,38 +292,31 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                migrate_page = _get_text(port, "/migrate")
-                same = _post(port, "/api/v1/migration/plan", {
-                    "source": "aruba_aoss", "target": "aruba_aoss", "raw_text": lag,
-                })
-                renamed = _post(port, "/api/v1/migration/plan", {
-                    "source": "aruba_aoss", "target": "aruba_aoss", "raw_text": lag,
-                    "port_rename_map": {"trk1": "trk7"},
-                })
-                moved = _post(port, "/api/v1/migration/plan", {
-                    "source": "aruba_aoscx", "target": "arista_eos", "raw_text": unit,
-                    "source_profile": "aruba_aoscx/6300M-48G-PoE4-SFP56",
-                    "target_profile": "arista_eos/DCS-7050SX-64",
-                })
-                other_case = _post(port, "/api/v1/migration/plan", {
-                    "source": "cisco_iosxe_cli", "target": "arista_eos",
-                    "raw_text": "\n".join([
-                        "!", "version 17.9", "hostname r1", "!",
-                        "interface GigabitEthernet1/0/1", " description PARENT", "!",
-                        "interface gigabitethernet1/0/1.54", " encapsulation dot1Q 54",
-                        " ip address 10.54.0.1 255.255.255.0", "!", "end", "",
-                    ]),
-                    "source_profile": "cisco_iosxe/C9300-24P",
-                    "target_profile": "arista_eos/DCS-7050SX-64",
-                })
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            migrate_page = _get_text(client, "/migrate")
+            same = _post(client, "/api/v1/migration/plan", {
+                "source": "aruba_aoss", "target": "aruba_aoss", "raw_text": lag,
+            })
+            renamed = _post(client, "/api/v1/migration/plan", {
+                "source": "aruba_aoss", "target": "aruba_aoss", "raw_text": lag,
+                "port_rename_map": {"trk1": "trk7"},
+            })
+            moved = _post(client, "/api/v1/migration/plan", {
+                "source": "aruba_aoscx", "target": "arista_eos", "raw_text": unit,
+                "source_profile": "aruba_aoscx/6300M-48G-PoE4-SFP56",
+                "target_profile": "arista_eos/DCS-7050SX-64",
+            })
+            other_case = _post(client, "/api/v1/migration/plan", {
+                "source": "cisco_iosxe_cli", "target": "arista_eos",
+                "raw_text": "\n".join([
+                    "!", "version 17.9", "hostname r1", "!",
+                    "interface GigabitEthernet1/0/1", " description PARENT", "!",
+                    "interface gigabitethernet1/0/1.54", " encapsulation dot1Q 54",
+                    " ip address 10.54.0.1 255.255.255.0", "!", "end", "",
+                ]),
+                "source_profile": "cisco_iosxe/C9300-24P",
+                "target_profile": "arista_eos/DCS-7050SX-64",
+            })
 
         assert same["port_renames"] == {} and same["source_other_names"] == ["trk1"]
         assert renamed["port_renames"] == {"trk1": "trk7"}
@@ -398,7 +350,6 @@ class TestModelTranslationServedByEmbeddedServer:
         window shows has the strip that says so, the marks, and the
         link that acknowledges a drop."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         body = {
             "source": "juniper_junos", "target": "cisco_iosxe_cli",
             "raw_text": "\n".join([
@@ -443,39 +394,32 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                migrate_page = _get_text(port, "/migrate")
-                said, job = _post_job(port, "/api/v1/migration/plan", body)
-                pane_said, pane = _post_job(port, "/api/v1/migration/plan/vlans", body)
-                settled_said, settled = _post_job(port, "/api/v1/migration/plan", decided)
-                pane_settled_said, pane_settled = _post_job(
-                    port, "/api/v1/migration/plan/snmp", decided,
-                )
-                unread_said, unread_job = _post_job(port, "/api/v1/migration/plan", unread)
-                kept_said, kept_job = _post_job(port, "/api/v1/migration/plan/ports", kept)
-                untagged_said, untagged_job = _post_job(
-                    port, "/api/v1/migration/plan", untagged,
-                )
-                unit_kept_said, unit_kept_job = _post_job(
-                    port, "/api/v1/migration/plan/vlans", unit_kept,
-                )
-                blank_status, blank = _post_raw(
-                    port, "/api/v1/migration/plan",
-                    b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
-                    b'"port_rename_map":{"1":""}}',
-                )
-                unseen_status, unseen = _post_raw(
-                    port, "/api/v1/migration/plan",
-                    b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
-                    b'"port_rename_map":{"1":"\\u200b"}}',
-                )
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            migrate_page = _get_text(client, "/migrate")
+            said, job = _post_job(client, "/api/v1/migration/plan", body)
+            pane_said, pane = _post_job(client, "/api/v1/migration/plan/vlans", body)
+            settled_said, settled = _post_job(client, "/api/v1/migration/plan", decided)
+            pane_settled_said, pane_settled = _post_job(
+                client, "/api/v1/migration/plan/snmp", decided,
+            )
+            unread_said, unread_job = _post_job(client, "/api/v1/migration/plan", unread)
+            kept_said, kept_job = _post_job(client, "/api/v1/migration/plan/ports", kept)
+            untagged_said, untagged_job = _post_job(
+                client, "/api/v1/migration/plan", untagged,
+            )
+            unit_kept_said, unit_kept_job = _post_job(
+                client, "/api/v1/migration/plan/vlans", unit_kept,
+            )
+            blank_status, blank = _post_raw(
+                client, "/api/v1/migration/plan",
+                b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
+                b'"port_rename_map":{"1":""}}',
+            )
+            unseen_status, unseen = _post_raw(
+                client, "/api/v1/migration/plan",
+                b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
+                b'"port_rename_map":{"1":"\\u200b"}}',
+            )
 
         assert unread_said == "partial"
         assert unread_job["untranslated_ports"] == ["GigabitEthernet1"]
@@ -536,7 +480,6 @@ class TestModelTranslationServedByEmbeddedServer:
         a port: the job lists it and is ``partial``, an entry that names
         the hardware settles it, and the page draws it."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         body = {
             "source": "juniper_junos", "target": "mikrotik_routeros",
             "raw_text": (
@@ -548,19 +491,12 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                migrate_page = _get_text(port, "/migrate")
-                said, job = _post_job(port, "/api/v1/migration/plan", body)
-                settled_said, settled_job = _post_job(
-                    port, "/api/v1/migration/plan/ports", settled,
-                )
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            migrate_page = _get_text(client, "/migrate")
+            said, job = _post_job(client, "/api/v1/migration/plan", body)
+            settled_said, settled_job = _post_job(
+                client, "/api/v1/migration/plan/ports", settled,
+            )
 
         assert said == "partial" and job["unbound_ports"] == {"et-0/0/48": "qsfpplus48"}
         assert "no line of the output finds the port by" in job["error"]
@@ -577,7 +513,6 @@ class TestModelTranslationServedByEmbeddedServer:
         interface the name of one of a VLAN there is not holds the job,
         and the page has what draws it."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         body = {
             "source": "cisco_iosxe_cli", "target": "arista_eos",
             "raw_text": (
@@ -590,17 +525,10 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                migrate_page = _get_text(port, "/migrate")
-                said, job = _post_job(port, "/api/v1/migration/plan/ports", body)
-                kept_said, kept_job = _post_job(port, "/api/v1/migration/plan/ports", kept)
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            migrate_page = _get_text(client, "/migrate")
+            said, job = _post_job(client, "/api/v1/migration/plan/ports", body)
+            kept_said, kept_job = _post_job(client, "/api/v1/migration/plan/ports", kept)
 
         assert said == "partial" and list(job["unshown_entries"]) == ["Vlan10"]
         assert "are not what the output shows" in job["error"]
@@ -618,7 +546,6 @@ class TestModelTranslationServedByEmbeddedServer:
         they do with none, and an entry settles each.  And the page
         draws them beside the plan's own account."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         two_on_one = {
             "source": "juniper_junos", "target": "arista_eos",
             "source_profile": "juniper_junos/EX4300-48T",
@@ -652,19 +579,12 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                migrate_page = _get_text(port, "/migrate")
-                fused_said, fused = _post_job(port, "/api/v1/migration/plan", two_on_one)
-                dropped_said, dropped = _post_job(port, "/api/v1/migration/plan/ports", one_dropped)
-                left_said, left_job = _post_job(port, "/api/v1/migration/plan", left)
-                named_said, named_job = _post_job(port, "/api/v1/migration/plan", named)
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            migrate_page = _get_text(client, "/migrate")
+            fused_said, fused = _post_job(client, "/api/v1/migration/plan", two_on_one)
+            dropped_said, dropped = _post_job(client, "/api/v1/migration/plan/ports", one_dropped)
+            left_said, left_job = _post_job(client, "/api/v1/migration/plan", left)
+            named_said, named_job = _post_job(client, "/api/v1/migration/plan", named)
 
         assert fused_said == "partial"
         assert fused["port_mapping_plan"]["applied"]
@@ -691,7 +611,6 @@ class TestModelTranslationServedByEmbeddedServer:
         through the embedded server: the members pair in the order
         listed, and a member whose number changes is said."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         # Not a capture: no committed capture names a port of a second
         # member.  The names are the ones the family's VSF mode gives.
         fabric = (
@@ -726,16 +645,9 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                job = _post(port, "/api/v1/migration/plan", body)
-                partial = _post(port, "/api/v1/migration/plan", short)
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            job = _post(client, "/api/v1/migration/plan", body)
+            partial = _post(client, "/api/v1/migration/plan", short)
 
         assert job["status"] == "completed"
         assert {k: v for k, v in job["port_renames"].items() if "/" in k} == {
@@ -771,7 +683,6 @@ class TestModelTranslationServedByEmbeddedServer:
         received two ports -- and a body that cannot be echoed as
         UTF-8 is refused with a 422, not a 500."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         declared = {
             "source": "aruba_aoss",
             "target": "aruba_aoss",
@@ -788,20 +699,13 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                job = _post(port, "/api/v1/migration/plan", declared)
-                status, refused = _post_raw(
-                    port, "/api/v1/migration/plan",
-                    b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
-                    b'"source_deployment":{"members":[{"model":"JL\\ud800"}]}}',
-                )
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            job = _post(client, "/api/v1/migration/plan", declared)
+            status, refused = _post_raw(
+                client, "/api/v1/migration/plan",
+                b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
+                b'"source_deployment":{"members":[{"model":"JL\\ud800"}]}}',
+            )
 
         plan = job["port_mapping_plan"]
         assert job["port_renames"]["52"] == "1/A1"
@@ -824,7 +728,6 @@ class TestModelTranslationServedByEmbeddedServer:
         and the plan says where its hardware is.  And a name in a
         rename map that cannot be written back is a 422."""
         app = create_app(_settings(tmp_path))
-        port = _free_port()
         routeros = (
             "/interface ethernet\n"
             'set [ find default-name=ether1 ] comment="wan"\n'
@@ -839,77 +742,70 @@ class TestModelTranslationServedByEmbeddedServer:
         with patch(
             "netcanon.api.routes.backups.get_collector",
             return_value=FakeCollector(output="! noop\n"),
-        ):
-            server = ServerThread(app, port=port, log_level="critical")
-            server.start()
-            try:
-                server.wait_ready(timeout=10.0)
-                named = _post(port, "/api/v1/migration/plan", {
-                    **base, "port_rename_map": {"ether1": "WAN"},
-                })
-                moved = _post(port, "/api/v1/migration/plan", {
-                    **base,
-                    "source_profile": "mikrotik_routeros/CRS310-8G+2S+",
-                    "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
-                })
-                # From another vendor too: a named port is found by the
-                # hardware it was paired with, not by its name.
-                foreign = _post(port, "/api/v1/migration/plan", {
-                    "source": "arista_eos", "target": "mikrotik_routeros",
-                    "raw_text": (
-                        "hostname sw\n!\ninterface Ethernet1\n   no switchport\n"
-                        "   ip address 192.0.2.1/24\n!\nend\n"
-                    ),
-                    "source_profile": "arista_eos/DCS-7050SX-64",
-                    "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
-                    "port_rename_map": {"Ethernet1": "WAN"},
-                })
-                # ...and a name RouterOS writes no line for is reported,
-                # not said to be on the hardware.
-                unbound = _post(port, "/api/v1/migration/plan", {
-                    "source": "arista_eos", "target": "mikrotik_routeros",
-                    "raw_text": _EOS_ONE_ROUTED_PORT,
-                    "source_profile": "arista_eos/DCS-7050SX-64",
-                    "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
-                    "port_rename_map": {"Ethernet1": "bridge-uplink"},
-                })
-                # ...while a member of an OPNsense lagg, a NIC assigned
-                # to nothing, has a record of its own: named by an
-                # entry, it is looked up by the hardware it was paired
-                # with.
-                loose = _post(port, "/api/v1/migration/plan", {
-                    "source": "opnsense", "target": "mikrotik_routeros",
-                    "raw_text": _OPNSENSE_LAGG,
-                    "source_profile": "opnsense/Protectli-FW4B-IGB",
-                    "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
-                    "port_rename_map": {"igb0": "up-a"},
-                })
-                # An AOS-S port has no stanza either unless it has a
-                # setting of its own, and its parser gives it a record:
-                # a trunk member an entry names is found by its hardware,
-                listed = _post(port, "/api/v1/migration/plan", {
-                    "source": "aruba_aoss", "target": "mikrotik_routeros",
-                    "raw_text": _AOSS_NO_STANZA,
-                    "source_deployment": {
-                        "mode": "standalone", "members": [{"model": "JL259A"}],
-                    },
-                    "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
-                    "port_rename_map": {"1": "up-a"},
-                })
-                # and with no devices declared every port a VLAN lists
-                # is in the output of a port-centric target, on its VLANs.
-                switch = _post(port, "/api/v1/migration/plan", {
-                    "source": "aruba_aoss", "target": "cisco_nxos",
-                    "raw_text": _AOSS_NO_STANZA,
-                })
-                status, refused = _post_raw(
-                    port, "/api/v1/migration/plan",
-                    b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
-                    b'"port_rename_map":{"1":"\\ud800"}}',
-                )
-            finally:
-                server.stop()
-                server.join(timeout=5.0)
+        ), TestClient(app) as client:
+            named = _post(client, "/api/v1/migration/plan", {
+                **base, "port_rename_map": {"ether1": "WAN"},
+            })
+            moved = _post(client, "/api/v1/migration/plan", {
+                **base,
+                "source_profile": "mikrotik_routeros/CRS310-8G+2S+",
+                "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
+            })
+            # From another vendor too: a named port is found by the
+            # hardware it was paired with, not by its name.
+            foreign = _post(client, "/api/v1/migration/plan", {
+                "source": "arista_eos", "target": "mikrotik_routeros",
+                "raw_text": (
+                    "hostname sw\n!\ninterface Ethernet1\n   no switchport\n"
+                    "   ip address 192.0.2.1/24\n!\nend\n"
+                ),
+                "source_profile": "arista_eos/DCS-7050SX-64",
+                "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
+                "port_rename_map": {"Ethernet1": "WAN"},
+            })
+            # ...and a name RouterOS writes no line for is reported,
+            # not said to be on the hardware.
+            unbound = _post(client, "/api/v1/migration/plan", {
+                "source": "arista_eos", "target": "mikrotik_routeros",
+                "raw_text": _EOS_ONE_ROUTED_PORT,
+                "source_profile": "arista_eos/DCS-7050SX-64",
+                "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
+                "port_rename_map": {"Ethernet1": "bridge-uplink"},
+            })
+            # ...while a member of an OPNsense lagg, a NIC assigned
+            # to nothing, has a record of its own: named by an
+            # entry, it is looked up by the hardware it was paired
+            # with.
+            loose = _post(client, "/api/v1/migration/plan", {
+                "source": "opnsense", "target": "mikrotik_routeros",
+                "raw_text": _OPNSENSE_LAGG,
+                "source_profile": "opnsense/Protectli-FW4B-IGB",
+                "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
+                "port_rename_map": {"igb0": "up-a"},
+            })
+            # An AOS-S port has no stanza either unless it has a
+            # setting of its own, and its parser gives it a record:
+            # a trunk member an entry names is found by its hardware,
+            listed = _post(client, "/api/v1/migration/plan", {
+                "source": "aruba_aoss", "target": "mikrotik_routeros",
+                "raw_text": _AOSS_NO_STANZA,
+                "source_deployment": {
+                    "mode": "standalone", "members": [{"model": "JL259A"}],
+                },
+                "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
+                "port_rename_map": {"1": "up-a"},
+            })
+            # and with no devices declared every port a VLAN lists
+            # is in the output of a port-centric target, on its VLANs.
+            switch = _post(client, "/api/v1/migration/plan", {
+                "source": "aruba_aoss", "target": "cisco_nxos",
+                "raw_text": _AOSS_NO_STANZA,
+            })
+            status, refused = _post_raw(
+                client, "/api/v1/migration/plan",
+                b'{"source":"aruba_aoss","target":"aruba_aoss","raw_text":"x",'
+                b'"port_rename_map":{"1":"\\ud800"}}',
+            )
 
         assert 'set [ find default-name=ether1 ] name=WAN comment="wan"' in named["rendered"]
         assert named["port_mapping_plan"] is None

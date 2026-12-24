@@ -8,6 +8,7 @@ and marked with the adapter it was translated from.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -47,6 +48,24 @@ class TestSaveATranslation:
         assert record["schedule_id"] is None and record["device_profile_id"] is None
         assert client.get(f"/api/v1/configs/{record['filename']}").text == "hostname new-sw\n"
         assert _listed(client)[record["filename"]]["translated_from"] == "aruba_aoss"
+
+    def test_it_is_written_under_its_device_type_and_host(self, client, test_settings) -> None:
+        """The file is on disk where the store files that device's configs,
+        and the list holds it and nothing else
+        (moved from the desktop tier, which served the same app)."""
+        resp = _save(client, target="aruba_aoscx", source="cisco_iosxe_cli", host="sw1")
+        assert resp.status_code == 200, resp.text
+        record = resp.json()
+        assert (record["device_type"], record["host"], record["translated_from"]) == (
+            "ArubaCX", "sw1", "cisco_iosxe_cli",
+        )
+        written = Path(test_settings.configs_dir) / "ArubaCX" / "sw1" / record["filename"]
+        assert written.read_text(encoding="utf-8") == "hostname new-sw\n"
+        listed = client.get("/api/v1/configs/")
+        assert listed.status_code == 200
+        assert [(c["filename"], c["translated_from"]) for c in listed.json()] == [
+            (record["filename"], "cisco_iosxe_cli"),
+        ]
 
     def test_a_backup_is_not_marked(self, client) -> None:
         backup = _backup(client)

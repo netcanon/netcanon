@@ -138,6 +138,27 @@ def _device_payload(host: str = "10.10.10.1") -> dict:
     }
 
 
+class TestJunosDefinitionServed:
+    """The definition reaches a client as the YAML states it: the
+    driver, and the command that asks for set form with no pager
+    (moved from the desktop tier, which served the same app; the
+    values themselves are pinned in the unit definition test)."""
+
+    def test_listed_in_definitions(self, junos_client):
+        resp = junos_client.get("/api/v1/definitions/")
+        assert resp.status_code == 200
+        assert "Juniper" in {d["type_key"] for d in resp.json()}
+
+    def test_get_by_key(self, junos_client):
+        resp = junos_client.get("/api/v1/definitions/Juniper")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["collector"]["strategy"] == "netmiko"
+        assert body["collector"]["netmiko_device_type"] == "juniper_junos"
+        assert "| display set" in body["commands"]["config"]
+        assert "| no-more" in body["commands"]["config"]
+
+
 class TestJunosBackupRoute:
     def test_post_accepts_juniper_type_key(self, junos_client):
         resp = junos_client.post(

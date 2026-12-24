@@ -177,6 +177,7 @@ class TestPruneConfigs:
         resp = client.post(
             "/api/v1/configs/prune", json={"keep_newest": 1, "dry_run": False},
         )
+        assert resp.status_code == 200
         body = resp.json()
         assert body["dry_run"] is False
         assert body["deleted"] == names[1:]

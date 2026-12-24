@@ -1292,6 +1292,25 @@ timestamp if your timezone matters for an audit.
 
 ### Removed
 
+- **The desktop tier no longer repeats the integration tier.**  Eleven
+  desktop test modules started the embedded server on a plain
+  configuration and sent it requests the integration tier already
+  sends to the same application: the Arista, Aruba and Juniper backup
+  definitions, the job list's pages and its recorded jobs, a prune of
+  stored configs, a saved translation, a schedule's retention rule,
+  the server rename panes, the target profiles and model-to-model
+  translation.  They are removed.  Each of their checks was matched to
+  a test elsewhere that sends the same request and asserts the same
+  thing; a check with no such test moved to the integration tier, and
+  the model-to-model module moved there whole
+  (`tests/integration/test_model_translation_api.py`), every assertion
+  as it was.  That the embedded server starts and serves the
+  application is proved once, on the installed layout
+  (`tests/desktop/test_installed_layout_desktop.py`); the module for
+  the config size limit stays, since it tests the desktop's own
+  preference.  The contributor rules no longer ask for a desktop test
+  for each new device definition or each new server behaviour.
+
 - **Nothing is published from GitHub any more.**  GitHub holds a mirror
   of the repository; releases are made on GitLab.com, and images are on
   GitLab.com's registry and Docker Hub.  The workflows that published
