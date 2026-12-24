@@ -788,6 +788,9 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             set interfaces {<v>|irb} unit <v> family inet6 address <p> vrrp-inet6-group <v> \
                 virtual-link-local-address <v>
         """,
+        "High Availability guide, the version-3 statement at [edit protocols vrrp] (Junos OS 12.2 and later)": """
+            set protocols vrrp <v>
+        """,
         "Routing policy guide, static route selection": """
             set routing-options static route <p> discard
             set routing-options static route <p> preference <v>
