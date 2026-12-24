@@ -24,7 +24,9 @@ VACM groups), apply-groups + group-content for round-trip
 fidelity (GAP 9b), **VRRP groups** (nested under ``family inet
 address X vrrp-group N`` with priority / preempt / track / auth /
 timers; each under the one address of its unit whose subnet holds
-it, :func:`_vrrp_placement`), and **anycast-gateway** (``family inet address X/M
+it, :func:`_vrrp_placement`; ``protocols vrrp version-3`` for every
+group of the device where no fewer of them state version 3 than 2,
+:func:`_vrrp_version_3`), and **anycast-gateway** (``family inet address X/M
 virtual-gateway-address Y`` and the IPv6 sibling form, plus
 per-unit ``virtual-gateway-v4-mac`` / ``virtual-gateway-v6-mac``
 after the address block; a gateway that is the unit's own address
@@ -531,6 +533,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     }
 
     # --- interfaces ---
+    # One VRRP version for every group of the device
+    # (:func:`_vrrp_version_3`); its statement follows the LAG stanzas.
+    version_3 = _vrrp_version_3(tree)
     for iface in tree.interfaces:
         name = iface.name
         has_renderable_attr = (
@@ -628,7 +633,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 # The VRRP groups this address is the anchor of
                 # (``_vrrp_placement``), right after it.
                 _emit_vrrp_groups_for_address(
-                    out, parent, unit_num, addr, groups,
+                    out, parent, unit_num, addr, groups, version_3,
                 )
             out.extend(_primary_line(
                 f"set interfaces {parent} unit {unit_num}", iface.ipv4_addresses,
@@ -649,6 +654,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 )
             _say_vrrp6_unplaced(out, parent, unit_num, unplaced6)
             _say_fhrp_left_out(out, parent, unit_num, iface)
+            _say_vrrp_version(out, parent, unit_num, iface, version_3)
             # The MACs of the unit's gateways.
             out.extend(_gateway_mac_lines(
                 f"set interfaces {parent} unit {unit_num}",
@@ -727,7 +733,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.append(_address_line(f"set interfaces {name} unit 0", "inet", addr))
             # The VRRP groups this address is the anchor of.
             _emit_vrrp_groups_for_address(
-                out, name, 0, addr, groups,
+                out, name, 0, addr, groups, version_3,
             )
         out.extend(_primary_line(f"set interfaces {name} unit 0", iface.ipv4_addresses))
         # GAP-EVPN-3: IPv6 addresses also emit under unit 0.
@@ -740,6 +746,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             _emit_vrrp6_groups_for_address(out, name, 0, v6, groups6)
         _say_vrrp6_unplaced(out, name, 0, unplaced6)
         _say_fhrp_left_out(out, name, 0, iface)
+        _say_vrrp_version(out, name, 0, iface, version_3)
         # The MACs of the gateways on the device's unit 0.
         out.extend(_gateway_mac_lines(
             f"set interfaces {name} unit 0",
@@ -863,6 +870,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             out.extend(_layer2_lines(
                 lag_ae_by_canonical_name[bundle], member, vlan_name_by_id,
             ))
+
+    # --- the VRRP version of every group (:func:`_vrrp_version_3`) ---
+    if version_3:
+        out.append("set protocols vrrp version-3")
 
     # --- vlans + VLAN-to-VNI mappings (GAP 6) ---
     # Pre-index VXLAN VNIs by vlan_id for matched emission.
@@ -1720,6 +1731,7 @@ def _emit_vrrp_groups_for_address(
     unit_num: int,
     addr: Any,
     vrrp_groups: list[_Placed],
+    version_3: bool = False,
 ) -> None:
     """Emit the Junos ``vrrp-group`` set-lines of the groups
     :func:`_vrrp_placement` put under the IPv4 address *addr*.
@@ -1729,6 +1741,12 @@ def _emit_vrrp_groups_for_address(
     address is the group's anchor.  A group written under an
     address whose subnet does not hold a virtual address of it is
     preceded by a review line that says so.
+
+    *version_3* is whether the output states ``protocols vrrp
+    version-3`` (:func:`_vrrp_version_3`).  Version 3 has no
+    authentication (RFC 5798 took it out of the protocol), so on such a
+    device a group's key is not written, and a review line says so:
+    written, it would have read as a key in force.
     """
     if not vrrp_groups:
         return
@@ -1773,6 +1791,14 @@ def _emit_vrrp_groups_for_address(
             f"{prefix} vrrp-group {group.group_id}", group,
             f"interfaces {parent} unit {unit_num}",
         ))
+        if version_3 and group.authentication:
+            out.append("# review: " + review(
+                f"vrrp-group {group.group_id} is written without its key: the "
+                f"output states protocols vrrp version-3, and VRRP version 3 "
+                f"has no authentication (RFC 5798)",
+                f"interfaces {parent} unit {unit_num}",
+            ))
+            continue
         out.extend(_vrrp_key_lines(
             f"{prefix} vrrp-group {group.group_id}", group.authentication,
             f"interfaces {parent} unit {unit_num}, vrrp-group {group.group_id}",
@@ -2024,6 +2050,82 @@ def _say_fhrp_left_out(
                 f"a vrrp-group under an IPv4 address of the unit, and the "
                 f"unit has none",
                 f"interfaces {parent} unit {unit_num}",
+            ))
+
+
+def _written_vrrp_groups(iface: Any) -> list[Any]:
+    """The VRRP groups of *iface* that a line of the output writes:
+    those :func:`_vrrp_placement` puts under an IPv4 address of it, and
+    those :func:`_vrrp6_placement` puts under an IPv6 one."""
+    placed = _vrrp_placement(iface.ipv4_addresses, iface.vrrp_groups)
+    placed6, _ = _vrrp6_placement(iface.ipv6_addresses, iface.vrrp_groups)
+    written = {id(group) for groups in placed for group, _ in groups}
+    written |= {id(group) for groups in placed6 for group in groups}
+    return [group for group in iface.vrrp_groups if id(group) in written]
+
+
+def _vrrp_version_3(tree: Any) -> bool:
+    """Whether the output states ``protocols vrrp version-3``.
+
+    Junos turns version 3 on for every VRRP group of the device at once
+    (``set protocols vrrp version-3``, which the parser reads), so one
+    version is chosen for all of them: version 3 where as many of the
+    groups written state 3 as state 2 or more (``vrrp_version``), as
+    the NX-OS and OS10 renderers choose; and no statement where none
+    states 3 or more state 2.  What Junos runs without the statement is
+    not established (``VRRP_VERSION_NOT_STATED``), so a group of
+    version 2 is written as before, and the matrix declares the path.
+    Every group whose source states another version than the output, or
+    none on a device written to version 3, is said
+    (:func:`_say_vrrp_version`).
+    """
+    stated = [
+        group.vrrp_version for iface in tree.interfaces
+        # A member link is written as its bundle's member alone.
+        if not iface.lag_member_of
+        for group in _written_vrrp_groups(iface) if group.vrrp_version is not None
+    ]
+    return bool(stated) and stated.count(3) >= stated.count(2)
+
+
+def _say_vrrp_version(
+    out: list[str], parent: str, unit_num: int, iface: Any, version_3: bool,
+) -> None:
+    """A review line, which holds the job, for each VRRP group of
+    *iface* the output writes in another version than its source
+    states, or in version 3 where its source states none
+    (:func:`_vrrp_version_3`).  A group of version 2, or one that
+    states none, on a device written without ``version-3`` is the
+    matrix's to declare, and not said here."""
+    where = f"interfaces {parent} unit {unit_num}"
+    for group in _written_vrrp_groups(iface):
+        if version_3 and group.vrrp_version == 2:
+            out.append("# review: " + review(
+                f"the source states VRRP version 2 for group "
+                f"{group.group_id}; the output states protocols vrrp "
+                f"version-3, as no fewer groups here state 3 than 2, and "
+                f"Junos runs one version for every group -- a router of the "
+                f"group that runs version 2 does not peer with it",
+                where,
+            ))
+        elif version_3 and group.vrrp_version is None:
+            out.append("# review: " + review(
+                f"the source states no VRRP version for group "
+                f"{group.group_id}; the output states protocols vrrp "
+                f"version-3, as no fewer groups here state 3 than 2, so the "
+                f"group runs version 3 -- check the version the group's other "
+                f"routers run",
+                where,
+            ))
+        elif not version_3 and group.vrrp_version == 3:
+            out.append("# review: " + review(
+                f"the source states VRRP version 3 for group "
+                f"{group.group_id}; the output does not state protocols "
+                f"vrrp version-3, as more groups here state 2 than 3, and "
+                f"Junos runs one version for every group -- a "
+                f"router of the group that runs version 3 does not peer "
+                f"with it",
+                where,
             ))
 
 

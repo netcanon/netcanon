@@ -91,9 +91,13 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
     ),
     (
-        "The codec writes no VRRP version: a group whose source states "
-        "version 2 or 3 runs the target's own default, and a router of "
-        "version 2 and one of version 3 of one group do not peer.",
+        "Junos runs one VRRP version for every group of the device: the "
+        "codec writes `protocols vrrp version-3` where most of the groups "
+        "state version 3, and otherwise no version, so a group whose source "
+        "states version 2 runs Junos's default, which is not established.  "
+        "A group of the other version is written under a review line, and "
+        "a router of version 2 and one of version 3 of one group do not "
+        "peer.",
         ("/interfaces/interface/vrrp-groups/group/vrrp-version",),
     ),
     (

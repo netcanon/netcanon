@@ -28,6 +28,7 @@ from netcanon.migration.canonical.intent import CanonicalIntent
 from netcanon.migration.codecs._helpers import VRRP_VERSION_NOT_STATED
 from netcanon.migration.codecs.cisco_iosxe import codec as netconf_codec
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as iosxe_parse
+from netcanon.migration.codecs.juniper_junos import render as junos_render
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan
@@ -365,6 +366,140 @@ class TestJunos:
     def test_version_3_is_not_a_row(self) -> None:
         tree = self.codec.parse(JUNOS + "set protocols vrrp version-3\n")
         assert not [row for row in tree.dropped_tier3_sections if "vrrp" in row]
+
+
+#: An IOS-XE group of a VRRPv3 block: version 3.
+IOS_V3 = (
+    "hostname r1\nfhrp version vrrp v3\n!\ninterface GigabitEthernet1\n"
+    " ip address 10.0.0.2 255.255.255.0\n"
+    " vrrp 1 address-family ipv4\n  address 10.0.0.1 primary\n exit-vrrp\n!\n"
+)
+VERSION_3 = "set protocols vrrp version-3"
+
+
+def _fortios_groups(*versions: int | None) -> str:
+    """One FortiOS port a group: group *n* on ``port<n>``, stating the
+    version given (none for None)."""
+    body = ""
+    for n, version in enumerate(versions, start=1):
+        stated = f"                set version {version}\n" if version else ""
+        body += (
+            f'    edit "port{n}"\n'
+            f"        set ip 10.0.{n}.2 255.255.255.0\n"
+            "        config vrrp\n"
+            f"            edit {n}\n"
+            f"                set vrip 10.0.{n}.1\n"
+            f"{stated}"
+            "            next\n"
+            "        end\n"
+            "    next\n"
+        )
+    return "config system interface\n" + body + "end\n"
+
+
+def _said(rendered: str) -> list[str]:
+    return [ln for ln in rendered.splitlines() if ln.startswith("# review:") and "VRRP version" in ln]
+
+
+class TestJunosAsTarget:
+    """Junos turns VRRP version 3 on for every group of the device
+    (``set protocols vrrp version-3``), so one version is written for
+    all of them: version 3 where as many groups state 3 as state 2 or
+    more, no statement otherwise.  A group the output gives another
+    version than its source states -- or version 3 where its source
+    states none -- is said in a review line, and the job is
+    ``partial``.  Up to 0.8.2 no version was written: a group of
+    version 3 ran Junos's default, which is not established, and
+    ``version-3`` was lost from Junos to Junos."""
+
+    codec = get_codec("juniper_junos")
+
+    def _job(self, source: str, text: str):
+        job = run_plan(get_codec(source), self.codec, text)
+        assert job.rendered is not None, job.error
+        return job
+
+    def test_a_group_of_3_is_written_with_version_3_and_read_back(self) -> None:
+        job = self._job("cisco_iosxe_cli", IOS_V3)
+        assert VERSION_3 in job.rendered.splitlines()
+        assert "review" not in job.rendered
+        assert job.status == MigrationJobStatus.completed
+        assert _versions(self.codec.parse(job.rendered)) == [3]
+
+    def test_version_3_goes_from_junos_to_junos(self) -> None:
+        out = self.codec.render(self.codec.parse(JUNOS + VERSION_3 + "\n"))
+        assert out.splitlines().count(VERSION_3) == 1
+        assert _versions(self.codec.parse(out)) == [3, 3]
+
+    def test_groups_of_2_and_of_none_are_written_as_before(self) -> None:
+        job = self._job("fortigate_cli", _fortios_groups(2, None))
+        assert VERSION_3 not in job.rendered
+        assert not _said(job.rendered)
+        assert job.status == MigrationJobStatus.completed
+        lossy = [p.path for p in job.validation.lossy_paths]
+        assert "/interfaces/interface/vrrp-groups/group/vrrp-version" in lossy
+
+    def test_as_many_groups_of_3_as_of_2_write_version_3_and_the_group_of_2_is_said(self) -> None:
+        job = self._job("fortigate_cli", _fortios_groups(3, 2))
+        assert VERSION_3 in job.rendered.splitlines()
+        said = _said(job.rendered)
+        assert len(said) == 1 and "states VRRP version 2 for group 2" in said[0], said
+        assert job.status == MigrationJobStatus.partial
+        assert [w for w in job.warnings if "VRRP version 2 for group 2" in w]
+        assert _versions(self.codec.parse(job.rendered)) == [3, 3]
+
+    def test_more_groups_of_2_write_no_version_and_the_group_of_3_is_said(self) -> None:
+        job = self._job("fortigate_cli", _fortios_groups(2, 2, 3))
+        assert VERSION_3 not in job.rendered
+        said = _said(job.rendered)
+        assert len(said) == 1 and "states VRRP version 3 for group 3" in said[0], said
+        assert job.status == MigrationJobStatus.partial
+        assert _versions(self.codec.parse(job.rendered)) == [None, None, None]
+
+    def test_a_group_of_none_beside_a_group_of_3_is_said(self) -> None:
+        job = self._job("fortigate_cli", _fortios_groups(3, None))
+        assert VERSION_3 in job.rendered.splitlines()
+        said = _said(job.rendered)
+        assert len(said) == 1 and "states no VRRP version for group 2" in said[0], said
+        assert job.status == MigrationJobStatus.partial
+
+    def test_a_key_is_not_written_under_version_3(self) -> None:
+        """Version 3 has no authentication (RFC 5798): a key written
+        under it would read as a key in force.  (A RouterOS 7 group runs
+        version 3 with its key, as the device does; FortiOS keeps no
+        key in the tree.)"""
+        job = self._job("mikrotik_routeros", ROS7_KEYED)
+        assert VERSION_3 in job.rendered.splitlines()
+        assert "fakeKey1" not in job.rendered and "authentication-key" not in job.rendered
+        assert [ln for ln in job.rendered.splitlines() if ln.startswith("# review:") and "without its key" in ln]
+        assert job.status == MigrationJobStatus.partial
+
+    def test_a_key_is_written_without_version_3(self) -> None:
+        group = "set interfaces ge-0/0/1 unit 0 family inet address 10.0.0.2/24 vrrp-group 1"
+        keyed = JUNOS + f"{group} authentication-type simple\n" + f'{group} authentication-key "fakeKey1"\n'
+        out = self.codec.render(self.codec.parse(keyed))
+        assert VERSION_3 not in out
+        assert "authentication-key" in out
+        assert "without its key" not in out
+
+    def test_a_renderer_that_writes_no_version_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(junos_render, "_vrrp_version_3", lambda tree: False)
+        with pytest.raises(AssertionError):
+            self.test_a_group_of_3_is_written_with_version_3_and_read_back()
+
+    def test_a_renderer_that_says_nothing_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(junos_render, "_say_vrrp_version", lambda *args: None)
+        with pytest.raises(AssertionError):
+            self.test_as_many_groups_of_3_as_of_2_write_version_3_and_the_group_of_2_is_said()
+
+    def test_a_renderer_that_writes_the_key_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        real = junos_render._emit_vrrp_groups_for_address
+        monkeypatch.setattr(
+            junos_render, "_emit_vrrp_groups_for_address",
+            lambda out, parent, unit, addr, groups, version_3=False: real(out, parent, unit, addr, groups),
+        )
+        with pytest.raises(AssertionError):
+            self.test_a_key_is_not_written_under_version_3()
 
 
 #: An element of one of Cisco's own IOS-XE models: the document saying it

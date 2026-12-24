@@ -377,8 +377,20 @@ attach to the same address.
 group of the device, and is read so: each group of such a config
 holds version 3 (`vrrp_version`).  A group of a config without it
 holds none: Juniper's pages say how version 3 is turned on, and not
-what a group runs without it.  No version is written yet: the path
-is declared `lossy`, and the job says so where a group holds one.
+what a group runs without it.
+
+The renderer writes `set protocols vrrp version-3` where as many of
+the groups it writes state version 3 as state version 2, or more (the
+rule NX-OS and OS10 follow, each with one version for the switch), and
+no version otherwise.  A group whose source states the other version,
+or that states none on an output with `version-3`, is written under a
+`# review:` line that says so, and the job is `partial`: a router of
+version 2 and one of version 3 of one group do not peer.  Under
+`version-3` a group's key is not written, and a review line says so:
+VRRP version 3 has no authentication (RFC 5798).  A group of version 2
+runs what Junos runs without `version-3`, which is not established, so
+the path stays declared `lossy`.  ⚠️ Up to 0.8.2 no version was
+written, and `version-3` was lost even from Junos to Junos.
 
 ### Anycast-gateway (virtual-gateway-address)
 

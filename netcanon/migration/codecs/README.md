@@ -1065,7 +1065,11 @@ the policy locally:
   only version 3 has IPv6.  The vendors' sentences are in the
   comment above it.  A renderer leaves a
   version out only where its own parser reads the same value back
-  (RouterOS 7 to RouterOS 7, version 3).  Held by
+  (RouterOS 7 to RouterOS 7, version 3), or where its target has no
+  statement for it: Junos writes `protocols vrrp version-3` for every
+  group where as many state 3 as state 2, or more, and nothing for
+  version 2, its
+  path declared `lossy`.  Held by
   `tests/unit/migration/test_vrrp_version_not_stated.py`.
 
 * **`netcanon/migration/_route_distances.py`** — what a static route

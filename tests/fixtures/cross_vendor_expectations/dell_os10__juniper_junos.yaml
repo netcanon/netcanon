@@ -181,14 +181,17 @@ per_field_expectation:
     references: [os10-junos-surface]
 
   interfaces[].vrrp_groups:
-    disposition: lossy
-    reason: >
-      A VRRP group is written, and its version is not: the Junos codec
-      writes no VRRP version, so a group whose source states version 3 runs
-      the target's own default, and a router of version 2 and one of
-      version 3 of one group do not peer.  Measured over 10 cells: drifted
-      on 2, preserved on 1, both sides empty on 7.  On the 2 the groups
-      state `vrrp version 3`, which the target's tree does not hold.
+    disposition: good
+    note: >
+      Preserved on 3 of 10 cells, and empty on both sides on the other 7.
+      OS10 states one VRRP version for the switch (`vrrp version`), and
+      Junos runs one for the device: the groups of the 2 inputs that state
+      `vrrp version 3` are written under `set protocols vrrp version-3`,
+      which the Junos parser reads back as version 3 on every group.  A
+      config that states `vrrp version 2` would be written with no version
+      (Junos has no statement for it, and what it runs without one is not
+      established), which the Junos matrix declares; no committed input
+      states it.
     references: [os10-junos-surface]
 
   lags:

@@ -1428,6 +1428,33 @@ timestamp if your timezone matters for an audit.
   on every target to that of the same configuration with the group
   taken out by hand.
 
+- **Junos writes VRRP version 3 as `protocols vrrp version-3`.**
+  Junos runs one VRRP version for every
+  group of the device, turned to 3 by `set protocols vrrp version-3`,
+  which the parser read and the renderer never wrote: up to 0.8.2 a
+  group of version 3 from any source ran Junos's default, which is not
+  established, and `version-3` was lost even from Junos to Junos, with
+  the path declared `lossy` and nothing else said.  The renderer now
+  writes the statement where as many of the groups it writes state
+  version 3 as version 2, or more (as NX-OS and OS10 choose their
+  switch's one version), and no version otherwise.  A group whose
+  source states the other version, or that states none on an output
+  with `version-3`, is written under a comment line that says so, and
+  the job is `partial`: a router of version 2 and one of version 3 of
+  one group do not peer.  Under `version-3` a group's key is not
+  written, and a comment line says so: VRRP version 3 has no
+  authentication (RFC 5798).  The path stays `lossy`, since a group of
+  version 2 runs what Junos runs without the statement.  Over the
+  committed inputs, the groups of the two OS10 configs that state
+  `vrrp version 3` now keep their version onto Junos, and the
+  expectation for that pair says so.
+  **Behaviour change:** a job onto Junos whose groups state version 3
+  writes `set protocols vrrp version-3` and leaves their keys out, and
+  one whose groups state two versions is `partial`.  Guarded by
+  `test_vrrp_version_not_stated.py`, which holds each case by its lines
+  and read back, and hands each check a renderer that writes no
+  version, one that says nothing and one that writes the key.
+
 - **An IOS-XE NETCONF document that holds a VRRP group of IPv6 is
   version 3 on every group.**  OpenConfig's VRRP group has no version,
   and up to 0.8.2 every group the NETCONF codec read held none: onto
@@ -1590,7 +1617,8 @@ timestamp if your timezone matters for an audit.
   * Junos reads `set protocols vrrp version-3` as version 3 on every
     VRRP group of the config; a config without it holds none, since
     Juniper's pages do not say what a group runs then.  Junos writes
-    no version yet (`lossy`).
+    `set protocols vrrp version-3` where no fewer groups state version
+    3 than 2, and no version otherwise (`lossy`; an entry above).
   * FortiOS reads and writes `set version` (the next entry).
   * A group of version 3 with a key -- stated, or RouterOS 7's default
     -- is not written onto RouterOS or the IOS-XE CLI: version 3

@@ -1081,9 +1081,10 @@ def _a_vrrp_group_nxos_holds_in_part() -> CanonicalIntent:
 
 def _vrrp_groups_of_version_2_beside_one_of_3() -> CanonicalIntent:
     """Two VRRP groups whose source states version 2 and one that states
-    version 3.  NX-OS and OS10 run one version for the switch, the one
-    most groups state, and say so in the group of the other: here the
-    one of version 3, written in NX-OS's ``vrrp`` form."""
+    version 3.  NX-OS, OS10 and Junos run one version for the device,
+    the one most groups state, and say so in the group of the other:
+    here the one of version 3, written in NX-OS's ``vrrp`` form and on
+    a Junos output with no ``version-3``."""
     return CanonicalIntent(
         hostname="s33",
         interfaces=[CanonicalInterface(
@@ -1122,10 +1123,10 @@ def _a_vrrp_group_of_version_3_nxos_holds_in_part() -> CanonicalIntent:
 
 def _vrrp_groups_of_two_versions() -> CanonicalIntent:
     """VRRP groups whose source states version 3 for two and version 2
-    for one, a key on one of version 3.  OS10 has one version for the
-    switch, and says so in the group of the other; RouterOS and the
-    IOS-XE CLI do not write a group of version 3 with a key, version 3
-    having no authentication.  No committed input holds a key beside
+    for one, a key on one of version 3.  OS10 and Junos have one version
+    for the device, and say so in the group of the other; RouterOS and
+    the IOS-XE CLI do not write a group of version 3 with a key, nor
+    Junos the key, version 3 having no authentication.  No committed input holds a key beside
     version 3, or groups of two versions."""
     return CanonicalIntent(
         hostname="s30",
@@ -1145,6 +1146,24 @@ def _vrrp_groups_of_two_versions() -> CanonicalIntent:
                     group_id=32, mode="vrrp", virtual_ips=["192.0.2.32"],
                     vrrp_version=2,
                 ),
+            ],
+        )],
+    )
+
+
+def _a_vrrp_group_of_no_version_beside_one_of_3() -> CanonicalIntent:
+    """A VRRP group whose source states version 3 and one that states
+    none.  Junos turns version 3 on for every group of the device, so
+    the group that states none runs it too, and says so; NX-OS and OS10
+    say so likewise."""
+    return CanonicalIntent(
+        hostname="s36",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/36",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.2", prefix_length=24)],
+            vrrp_groups=[
+                CanonicalVRRPGroup(group_id=36, mode="vrrp", virtual_ips=["192.0.2.36"], vrrp_version=3),
+                CanonicalVRRPGroup(group_id=37, mode="vrrp", virtual_ips=["192.0.2.37"]),
             ],
         )],
     )
@@ -1382,6 +1401,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a VRRP group NX-OS holds in part": _a_vrrp_group_nxos_holds_in_part,
     "VRRP groups of two versions": _vrrp_groups_of_two_versions,
     "VRRP groups of version 2 beside one of 3": _vrrp_groups_of_version_2_beside_one_of_3,
+    "a VRRP group of no version beside one of 3": _a_vrrp_group_of_no_version_beside_one_of_3,
     "a VRRP group of version 3 NX-OS holds in part": _a_vrrp_group_of_version_3_nxos_holds_in_part,
     "an IPv6 VRRP group of a version": _an_ipv6_vrrp_group_of_a_version,
     "zone keys OPNsense cannot keep": _zone_keys_opnsense_cannot_keep,
