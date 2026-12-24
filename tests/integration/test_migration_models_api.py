@@ -1831,27 +1831,32 @@ class TestABlankTarget:
         endpoint reads its map through the same body, and so the same
         validator.  An endpoint that takes another body needs the
         blanks asked of it as well: this fails until that is
-        decided."""
-        import inspect
+        decided.
 
-        from fastapi.routing import APIRoute
-        from pydantic import BaseModel
-
+        The body is read from the application's own schema
+        (``app.openapi()``), never from the framework's route table: a
+        newer FastAPI does not keep ``app.routes`` flat, and a walk of
+        it for ``APIRoute`` found no endpoint there.  An endpoint with
+        no body, or with a body of another model or of more than one
+        (which FastAPI writes as a model of its own), has another
+        title, and a path not found has none, so finding nothing
+        fails."""
         from netcanon.models.migration import MigrationPlanRequest
 
-        bodies: dict[str, list[type]] = {}
-        for route in client.app.routes:
-            if not isinstance(route, APIRoute) or "POST" not in route.methods:
-                continue
-            path = route.path.removeprefix("/api/v1/migration")
-            if path not in _PLAN_PATHS:
-                continue
-            signature = inspect.signature(route.endpoint, eval_str=True)
-            bodies[path] = [
-                p.annotation for p in signature.parameters.values()
-                if isinstance(p.annotation, type) and issubclass(p.annotation, BaseModel)
-            ]
-        assert bodies == {path: [MigrationPlanRequest] for path in _PLAN_PATHS}
+        schema = client.app.openapi()
+        schemas = schema.get("components", {}).get("schemas", {})
+
+        def body_of(path: str) -> str | None:
+            post = schema["paths"].get(f"/api/v1/migration{path}", {}).get("post", {})
+            ref = (
+                post.get("requestBody", {}).get("content", {})
+                .get("application/json", {}).get("schema", {}).get("$ref", "")
+            )
+            return schemas.get(ref.removeprefix("#/components/schemas/"), {}).get("title")
+
+        assert {path: body_of(path) for path in _PLAN_PATHS} == dict.fromkeys(
+            _PLAN_PATHS, MigrationPlanRequest.__name__,
+        )
 
     @staticmethod
     def _is_refused(client: TestClient, path: str, blank: str, declared: bool) -> None:
