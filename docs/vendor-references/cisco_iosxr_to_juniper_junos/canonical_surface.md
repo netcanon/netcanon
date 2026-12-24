@@ -233,6 +233,9 @@ the pair re-parses once.
 
 ## Credential material
 
+<!-- crypt-by-its-id -->
+> **Update 2026-12-24 — a type 10 secret is read as the SHA-512 crypt it holds.** Up to 0.8.2 an IOS XR type 10 account was left out with a comment line. It is now written with its crypt byte for byte as `encrypted-password`, as a type 5 one is. Measured after the change: 9 of 14 accounts are written (6 MD5 type 5, 3 SHA-512 type 10); the 5 left out hold a type 7 password, the "bare plaintext token" below. The job warns of each account written with an MD5 crypt, a weak hash.
+
 Two distinct things happen to `local_users`, and they must not be conflated.
 
 **Accounts without an encrypted secret are dropped entirely.** On

@@ -643,7 +643,10 @@ the policy locally:
   `is_migratable(hashed, target_vendor)`, `format_review_comment(
   user_name, algorithm, comment_syntax, target_label)`,
   `holds_no_secret(hashed)`, `format_empty_hash_comment(user_name,
-  comment_syntax, target_label)`.  Each target codec asks
+  comment_syntax, target_label)`, and `weak_hash_warnings(users,
+  rendered, target_label)`, which the pipeline calls after the render
+  (no codec does): a warning for each account the rendered output
+  carries an MD5 crypt for.  Each target codec asks
   `holds_no_secret()` first and writes `format_empty_hash_comment(...)`
   in place of an account that has no password; then calls
   `is_migratable()` before emitting a password line, and on a miss

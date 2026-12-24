@@ -422,26 +422,38 @@ per_field_expectation:
 
   # -- Identity -- where the credentials go ----------------------------------
 
-  "local_users[].name":
+  "local_users[].hashed_password":
     disposition: lossy
     reason: >
-      Accounts vanish, but only a specific subset, and the rule is clean
-      enough to act on.  9 of 12 cells populate local users; on 4 of them a
-      total of 5 user records disappear from the render.  Every dropped
-      account is one whose IOS-XR secret is TYPE-7 (the reversible
-      vendor-obfuscated form); every account with a type-5 or type-10 secret
-      survives with its name intact.  On `batfish_vpnv4_pe1.txt` the single
-      type-7 account is the only user, and the render emits zero `username`
-      lines.
-      Recorded `lossy` rather than `unsupported` deliberately: arista_eos
-      declares `/local-users/user/name` SUPPORTED and does emit users, so
-      this is a partial record loss inside a concept the target models — not
-      the concept-level gap that `lags` is.  The #436 rule that forces
-      `unsupported` applies where the target cannot express the thing at
-      all.
-      Before cutover, list the source accounts and diff them against the
-      render: a silently missing admin account is how a migration locks you
-      out.
+      9 of 14 accounts are written, and each carries its crypt byte for
+      byte. The shared secret check
+      (`netcanon/migration/_user_secrets.py`) reads a Cisco type number by
+      the crypt id of its payload. 6 hold an MD5 crypt behind type 5,
+      written `secret 5`; 3 hold a SHA-512 crypt behind type 10, written
+      `secret sha512`. The EOS parser reads each back under its own
+      `arista:` tag, so the canonical value differs while the credential
+      does not. The other 5 hold a type 7 password, a reversible Cisco
+      encoding EOS cannot take, and are left out with a comment line and a
+      warning; on one input that is the only account, and the output has
+      no `username` line. This key carries that record-count collapse, and
+      the name key is counted against it. Measured over 12 cells: drifted
+      on 9, preserved on 0, both sides empty on 3. An MD5 crypt is a weak
+      hash: the job says so for each account the output carries one for,
+      and that password should be set anew on the device. No hash body is
+      quoted here or in the reference doc; only the crypt-scheme marker.
+    references: [iosxr-arista-surface]
+
+  "local_users[].name":
+    disposition: good
+    note: >
+      An account that is written keeps its name. Preserved on 5 of 12
+      cells. On 4 further cells the whole `local_users` list drifted at
+      once (records added or dropped), and the reconciler attributes that
+      single structural event to `local_users[].hashed_password` rather
+      than counting it against every sibling. The loss is the accounts
+      left out for a type 7 password, recorded there. Before cutover, list
+      the source accounts and diff them against the render: a missing
+      admin account is how a migration locks you out.
     references: [iosxr-arista-surface]
 
   "local_users[].role":
@@ -452,28 +464,6 @@ per_field_expectation:
       block names is not carried.  EOS is given `role network-admin` at
       privilege 15 and `role network-operator` below it, chosen from the
       privilege level.
-    references: [iosxr-arista-surface]
-
-  "local_users[].hashed_password":
-    disposition: lossy
-    reason: >
-      Drifts on all 9 cells that populate local users, and the two failure
-      modes are different enough that both need stating.
-      TYPE-5 (crypt `$1$`): the hash body survives intact but is re-encoded
-      with an EOS-side `arista:5:` prefix, so the canonical value differs
-      while the credential itself is carried.  Recoverable.
-      TYPE-10 (crypt `$6$`, SHA-512): the credential does NOT survive.  The
-      render emits the account with the EOS CLEARTEXT secret marker —
-      `username <name> … secret 0 10 <hash>` — where `secret 0` means
-      plaintext and the token EOS reads as the password is the literal
-      string `10`, the leftover IOS-XR type marker.  Re-parsing that line
-      yields a canonical `hashed_password` of exactly `arista:0:10`; the
-      SHA-512 body is gone.  Measured on 4 records across 2 cells
-      (`iosxr_design_cst_pa3_xr752.cfg`, `kitchen_sink.cfg`).
-      Treat every migrated account as having no usable credential and set
-      passwords on the target before cutover.  Actual hash bodies are
-      deliberately NOT quoted anywhere in this file or its reference doc —
-      only the crypt-scheme marker and the length are described.
     references: [iosxr-arista-surface]
 
   radius_servers:

@@ -906,7 +906,7 @@ interface GigabitEthernet1/0/1
         assert [w.split('"')[1] for w in said] == [
             "admin", "operator", "svc-backup-2019",
         ]
-        assert all("hash (5)" in w for w in said)
+        assert all("hash (md5crypt)" in w for w in said)
 
     def test_rename_is_applied(self, client):
         resp = client.post(

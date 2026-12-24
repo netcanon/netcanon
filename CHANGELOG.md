@@ -28,6 +28,17 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **A job warns of each account written with an MD5 crypt.** An MD5
+  crypt (`$1$`) is a weak hash, and a target that takes one writes the
+  account with it as the source holds it. The job now has a warning for
+  each account whose password its output carries as an MD5 crypt, from
+  any source, which names the account and never the hash and says to set
+  a new password on the device. It is read from the rendered output, so
+  an account a renderer left out is not said to be carried, and two
+  accounts that hold one password are named in one sentence that says
+  how often the output carries it. It is a warning, not a status: it
+  does not make the job `partial`.
+
 - **A release asks its own image what the landing page says it prints.**
   netcanon.net prints commands to paste, and says above each of its two
   hero panes that the pane is a command's unedited output.  The unit
@@ -698,6 +709,13 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The comment line and the warning for a refused Cisco type 5 or type
+  10 account name the crypt.** Where a target takes neither the type nor
+  the crypt, they now say `md5crypt hash` or `sha512 hash` where they
+  said `5 hash` or `10 hash`, for a type 5 secret that holds an MD5
+  crypt and a type 10 one that holds a SHA-512 crypt. Anything that
+  searches job output for the old wording has to look for the new.
+
 - **`requirements.lock` is resolved with uv**, for the platform the
   image runs on.  `tools/gen_requirements_lock.sh` reads the CPython
   version and the Debian release from the base image's tag and runs
@@ -1264,6 +1282,27 @@ timestamp if your timezone matters for an audit.
   stay documented, for verifying them.
 
 ### Fixed
+
+- **A Cisco type 5 or type 10 secret is read as the crypt it holds.**
+  The Cisco parsers keep a secret's type number in front of it, and the
+  secret check read a `5` before an MD5 crypt (`$1$`) and a `10` before
+  a SHA-512 crypt (`$6$`) by the number alone. A target that takes the
+  crypt but lists no Cisco type left the account out under a comment
+  line, with a warning, and the job was `partial` for it: an IOS-XE,
+  NX-OS or IOS XR type 5 account onto OS10, and an IOS XR type 10
+  account onto EOS, OS10, Junos and OPNsense. Such a secret is now the
+  crypt its payload names (`md5crypt`, `sha512`), as a type 5 that holds
+  a SHA-256 or SHA-512 crypt already was, and is written wherever the
+  target takes that crypt. A job is no longer `partial` for such an
+  account. Over the committed configurations three jobs changed this
+  way, all onto OS10, and each is still `partial` for its port names, so
+  its status from the API is unchanged; the bare pipeline, which the
+  cross-mesh check runs, now calls them `completed`. Only those two
+  forms are newly recognised: no secret that was refused is now written
+  as a password as typed or as another kind, and a target that takes
+  neither the type nor the crypt still leaves the account out. An EOS
+  `secret 5` is held under a tag of its own and is not read this way:
+  onto OS10 it is still left out.
 
 - **A Junos block that `display max-depth` does not show is a row,
   wherever it is.**  Junos prints `name { ... }` for a block below the

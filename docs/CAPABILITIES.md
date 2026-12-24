@@ -2236,6 +2236,23 @@ in rendered output find every such site.
      names is one the target does not ship, or ships with rights
      of its own.  `/local-users/user/role` is lossy on every public
      codec that writes local users (IOS-XE NETCONF writes none).
+  9. A Cisco type number says how the device stored a secret; the crypt
+     id at the head of the payload says what the hash is. A type 5
+     secret that holds an MD5 crypt (`$1$`) and a type 10 one that holds
+     a SHA-512 crypt (`$6$`) are read as `md5crypt` and `sha512`, so the
+     account is written wherever the target takes that crypt: OS10 now
+     writes both, and EOS, Junos and OPNsense a type 10 (up to 0.8.2
+     each was left out with a review line). A target that takes neither
+     still leaves the account out, and its review line names the crypt
+     (`md5crypt hash from source vendor ...`) where it named the type
+     number (`5 hash`, `10 hash`). An EOS `secret 5` is held under a tag
+     of its own and is not read this way: onto OS10 it is still left
+     out. An MD5 crypt is a weak hash: for each account an output
+     carries one for, from any source, the job has a warning that names
+     the account (never the hash) and says to set a new password on the
+     device. The warning is read from the rendered text, so an account
+     left out is not said to be carried, and it does not make the job
+     `partial`: the account is written as the source holds it.
 
 * **SNMPv3 USM key portability**
   ([`vyos/render.py`](../netcanon/migration/codecs/vyos/render.py)).  A v3 auth

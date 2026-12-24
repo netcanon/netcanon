@@ -38,7 +38,8 @@ def test_classify_hash_cisco_type_9() -> None:
 def test_classify_hash_cisco_type_5() -> None:
     """Cisco IOS shape: ``5 $1$<md5crypt>``."""
     alg, payload = classify_hash("5 $1$saltsalt$hash")
-    assert alg == "5"
+    # The number defers to the crypt id of its payload: an MD5 crypt.
+    assert alg == "md5crypt"
     assert payload == "$1$saltsalt$hash"
 
 

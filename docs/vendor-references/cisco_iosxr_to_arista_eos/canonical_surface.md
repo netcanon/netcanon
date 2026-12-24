@@ -163,6 +163,9 @@ belongs to a codec change rather than to this file.
 
 ### 2. Accounts disappear, and which ones is predictable
 
+<!-- crypt-by-its-id -->
+> **Update 2026-12-24 — a type 10 secret is read as the SHA-512 crypt it holds.** The two sections below describe an earlier render; up to 0.8.2 a type 10 account was left out with a comment line, as a type 7 one is. It is now written `secret sha512` with its crypt byte for byte, and a type 5 one `secret 5`. Measured after the change: 9 of 14 accounts are written (6 MD5 type 5, 3 SHA-512 type 10), and the 5 that hold a type 7 password are left out with a comment line and a warning. The job warns of each account written with an MD5 crypt, a weak hash.
+
 9 of 12 cells populate local users. On 4 of them, **5 user records vanish from
 the render**. The rule is clean:
 

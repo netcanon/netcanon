@@ -131,11 +131,11 @@ _SHAPES = [
     ("bcrypt:$6$saltsalt$" + "h" * 86, "sha512"),
     ("sha1:" + "0123456789abcdef" * 2 + "01234567", "sha1"),
     ("plaintext:h0rse", "plaintext"),
-    ("5 $1$saltsalt$" + "h" * 22, "5"),
+    ("5 $1$saltsalt$" + "h" * 22, "md5crypt"),
     ("5 $5$saltsalt$" + "h" * 43, "sha256crypt"),
     ("7 0822455D0A16", "7"),
     ("9 $9$" + "s" * 14 + "$" + "h" * 43, "9"),
-    ("10 $6$saltsalt$" + "h" * 86, "10"),
+    ("10 $6$saltsalt$" + "h" * 86, "sha512"),
     ("h0rse", "plaintext"),
 ]
 
@@ -145,6 +145,11 @@ def test_each_shape_is_faked_as_its_kind(original, kind) -> None:
     assert classify_hash(original)[0] == kind
     fake = sanitize._SubstitutionTable().redact_hash(original)
     assert classify_hash(fake)[0] == kind
+    # A Cisco type number is not in the kind (it defers to the payload's
+    # crypt id), and a fake keeps it all the same.
+    head = original.split(" ", 1)[0]
+    if head.isdigit():
+        assert fake.split(" ", 1)[0] == head
     payload = classify_hash(original)[1]
     assert len(payload) < 6 or payload not in fake
 

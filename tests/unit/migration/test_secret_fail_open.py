@@ -117,6 +117,7 @@ def test_sha256crypt_is_not_confused_with_aruba_hex_sha256() -> None:
     ("hashed", "target", "label"),
     [
         (_SHA512CRYPT, "arista_eos", "EOS consumes $6$ as `secret sha512`"),
+        (_IOSXR_T10, "arista_eos", "an IOS-XR type 10 is a $6$: `secret sha512`"),
         (_SHA512CRYPT, "juniper_junos", "Junos commit-hasher accepts $6$"),
         (_MD5CRYPT, "arista_eos", "EOS consumes $1$ as `secret 5`"),
         (_MD5CRYPT, "cisco_iosxe_cli", "IOS-XE consumes $1$ as `secret 5`"),
@@ -142,7 +143,6 @@ def test_recognised_crypt_forms_stay_migratable_where_the_target_can_take_them(
         (_SHA512CRYPT, "fortigate_cli"),
         (_SHA256CRYPT, "arista_eos"),
         (_YESCRYPT, "arista_eos"),
-        (_IOSXR_T10, "arista_eos"),
         (_AOSCX_ENC, "aruba_aoss"),
         (_AOSCX_ENC, "arista_eos"),
         (_UNKNOWN_CRYPT, "arista_eos"),
@@ -402,7 +402,8 @@ def test_nxos_type5_is_classified_by_its_payload_not_as_md5crypt() -> None:
     """
     assert classify_hash("5 " + _SHA256CRYPT) == ("sha256crypt", _SHA256CRYPT)
     assert classify_hash("5 " + _SHA512CRYPT) == ("sha512", _SHA512CRYPT)
-    assert classify_hash("5 " + _MD5CRYPT) == ("5", _MD5CRYPT)  # IOS type 5 unchanged
+    # IOS type 5 is an MD5 crypt, by its payload's id too.
+    assert classify_hash("5 " + _MD5CRYPT) == ("md5crypt", _MD5CRYPT)
     for target in ("arista_eos", "cisco_iosxe_cli"):
         assert not is_migratable("5 " + _SHA256CRYPT, target), target
     for target in ("cisco_nxos", "vyos"):
@@ -721,3 +722,214 @@ def test_an_iosxe_nopassword_account_is_a_review_line_everywhere(target) -> None
     assert said, f"{target} says nothing of the account"
     written = [line for line in _outside_comments(out) if "zqnp" in line]
     assert written == [], f"{target} wrote the account: {written[:2]}"
+
+
+# ---------------------------------------------------------------------------
+# A type number defers to the crypt id of its payload
+# ---------------------------------------------------------------------------
+#
+# A Cisco type number says how the platform stored a value; the crypt(3) id
+# at the front of the payload says what the value is.  ``5 $1$`` stayed
+# "5" and IOS XR's ``10 $6$`` stayed "10", and Dell OS10 -- whose accept
+# set names the crypt and no number -- refused both, though OS10 takes the
+# crypt as it stands: from IOS XR, 14 accounts on 9 inputs were left out
+# that way.  Each is routed by its id now (md5crypt, sha512); a target that
+# took the number takes the name, and writes the same line.  An MD5 crypt
+# that is carried is a weak hash, and the job says so, from the output.
+
+_IOS_T5 = "5 " + _MD5CRYPT
+
+#: Each user-rendering target that takes a type 5 MD5 crypt, and a type 10
+#: SHA-512 crypt, written out by hand.
+_TAKES_T5 = frozenset({
+    "arista_eos", "cisco_iosxe_cli", "cisco_iosxr", "cisco_nxos",
+    "dell_os10", "juniper_junos", "vyos",
+})
+_TAKES_T10 = frozenset({
+    "arista_eos", "cisco_iosxr", "dell_os10", "juniper_junos", "opnsense",
+    "vyos",
+})
+
+#: An IOS XR config with one account of each, as the router prints it.
+_SHA_BODY = "$6$" + "S" * 8 + "$" + "C" * 86
+_IOSXR_ACCOUNTS = (
+    "hostname r1\n"
+    "username zqmd\n group root-lr\n secret 5 " + _MD5CRYPT + "\n!\n"
+    "username zqsha\n group root-lr\n secret 10 " + _SHA_BODY + "\n!\n"
+    "end\n"
+)
+
+
+def test_a_type_number_defers_to_the_crypt_id_of_its_payload() -> None:
+    assert classify_hash(_IOS_T5) == ("md5crypt", _MD5CRYPT)
+    assert classify_hash(_IOSXR_T10) == ("sha512", _SHA512CRYPT)
+    # A number whose payload carries no crypt id it is known for keeps
+    # its number: nothing says what it is.
+    assert classify_hash("5 " + "Q" * 30)[0] == "5"
+    assert classify_hash("10 " + "Q" * 30)[0] == "10"
+    assert classify_hash("10 " + _MD5CRYPT)[0] == "10"
+
+
+@pytest.mark.parametrize("target", _USER_RENDERING_TARGETS)
+def test_which_targets_take_a_type_5_md5_crypt_and_a_type_10(target) -> None:
+    """Asked as the renderer asks (``takes_password``), against the table
+    above: OS10 now takes both, EOS, Junos and OPNsense a type 10, and an
+    MD5 crypt stays refused on every target that cannot take one."""
+    from netcanon.migration.codecs.registry import get_codec
+
+    codec = get_codec(target)
+    assert codec.takes_password(_IOS_T5) is (target in _TAKES_T5)
+    assert codec.takes_password(_IOSXR_T10) is (target in _TAKES_T10)
+
+
+@pytest.mark.parametrize("target", _USER_RENDERING_TARGETS)
+def test_each_crypt_is_read_back_by_the_targets_parser_or_left_out(target) -> None:
+    """What each target writes for the two, read back with its own
+    parser: the same crypt where it takes it, and otherwise a review line
+    and no trace of the value."""
+    from netcanon.migration.codecs.registry import get_codec
+
+    codec = get_codec(target)
+    out = codec.render(_intent_with_users(_IOS_T5, _IOSXR_T10))
+    back = {u.name: u.hashed_password for u in codec.parse(out).local_users}
+    for name, hashed, payload, takes in (
+        ("u0", _IOS_T5, _MD5CRYPT, _TAKES_T5),
+        ("u1", _IOSXR_T10, _SHA512CRYPT, _TAKES_T10),
+    ):
+        if target in takes:
+            assert name in back, f"{target} did not write {name}"
+            assert classify_hash(back[name])[1] == payload, (
+                f"{target} read {name} back as another value"
+            )
+        else:
+            assert name not in back, f"{target} wrote {name}: {hashed[:6]}"
+            assert payload not in out
+            assert any(
+                f'"{name}"' in line and "review" in line
+                for line in out.splitlines()
+            ), f"{target} left {name} out unsaid"
+
+
+def _weak_said(job, carried: set[str], payloads: list[str]) -> list[str]:
+    """What is wrong with *job*'s weak-hash warnings: each account in
+    *carried* (by name) has one, no other account has one, and no warning
+    of the job holds a password of *payloads* or a crypt id."""
+    wrong: list[str] = []
+    weak = [w for w in job.warnings if "weak hash" in w]
+    named = {w.split('"')[1] for w in weak}
+    if named != carried:
+        wrong.append(f"weak hash said of {sorted(named)}, carried {sorted(carried)}")
+    for warning in job.warnings:
+        if any(p in warning for p in payloads) or "$1$" in warning or "$6$" in warning:
+            wrong.append("a warning holds a password")
+    return wrong
+
+
+def _iosxr_job(target: str):
+    import netcanon.migration.codecs as _c  # noqa: F401
+    from netcanon.migration.codecs.registry import get_codec
+    from netcanon.services.migration_pipeline import run_plan
+
+    return run_plan(get_codec("cisco_iosxr"), get_codec(target), _IOSXR_ACCOUNTS)
+
+
+@pytest.mark.parametrize("target", _USER_RENDERING_TARGETS)
+def test_a_carried_md5_crypt_is_said_to_be_weak(target) -> None:
+    """Through the pipeline, from an IOS XR config: the weak-hash warning
+    is given where the MD5 crypt is in the output, and only there, and no
+    warning holds a password."""
+    job = _iosxr_job(target)
+    out = job.rendered or ""
+    assert (_MD5CRYPT in out) is (target in _TAKES_T5)
+    assert (_SHA_BODY in out) is (target in _TAKES_T10)
+    carried = {"zqmd"} if target in _TAKES_T5 else set()
+    assert _weak_said(job, carried, [_MD5CRYPT, _SHA_BODY]) == []
+
+
+def test_a_weak_hash_is_said_between_two_configs_of_one_platform() -> None:
+    """Wherever an MD5 crypt is carried: the platform's own included."""
+    job = _iosxr_job("cisco_iosxr")
+    assert _weak_said(job, {"zqmd"}, [_MD5CRYPT, _SHA_BODY]) == []
+
+
+def test_a_weak_hash_is_a_warning_and_not_a_status() -> None:
+    """The account is written as the source states it: the job is not
+    held ``partial`` for it."""
+    from netcanon.models.migration import MigrationJobStatus
+
+    assert _iosxr_job("dell_os10").status == MigrationJobStatus.completed
+
+
+def test_an_account_left_out_is_not_said_to_be_carried() -> None:
+    """A name IOS XR cannot write as one word leaves the account out
+    under a review line; the weak-hash warning, read from the output,
+    does not speak of it."""
+    import netcanon.migration.codecs as _c  # noqa: F401
+    from netcanon.migration._user_secrets import weak_hash_warnings
+    from netcanon.migration.codecs.registry import get_codec
+
+    other = "5 $1$" + "T" * 8 + "$" + "B" * 22
+    intent = _intent_with_users(other, _IOS_T5)
+    intent.local_users[0].name = "zq left"
+    out = get_codec("cisco_iosxr").render(intent)
+    said = weak_hash_warnings(intent.local_users, out, "Cisco IOS-XR")
+    assert [w.split('"')[1] for w in said] == ["u1"]
+
+
+def test_accounts_that_share_a_password_are_not_each_said_to_be_carried() -> None:
+    """Two accounts hold one password and one of them is left out: the
+    output carries the password once, and the text cannot say whose it
+    is.  One sentence names both and says how often it is carried."""
+    import netcanon.migration.codecs as _c  # noqa: F401
+    from netcanon.migration._user_secrets import weak_hash_warnings
+    from netcanon.migration.codecs.registry import get_codec
+
+    intent = _intent_with_users(_IOS_T5, _IOS_T5)
+    intent.local_users[0].name = "zq left"
+    out = get_codec("cisco_iosxr").render(intent)
+    said = weak_hash_warnings(intent.local_users, out, "Cisco IOS-XR")
+    assert len(said) == 1
+    assert '"zq left", "u1"' in said[0] and "1 time(s)" in said[0]
+    assert _MD5CRYPT not in said[0]
+    # Both written: each is named alone.
+    intent.local_users[0].name = "u0"
+    out = get_codec("cisco_iosxr").render(intent)
+    said = weak_hash_warnings(intent.local_users, out, "Cisco IOS-XR")
+    assert [w.split('"')[1] for w in said] == ["u0", "u1"]
+
+
+def test_the_take_check_fails_on_the_old_classifier(monkeypatch) -> None:
+    """Handed the classifier as it was, OS10 refuses both again."""
+    import netcanon.migration._user_secrets as secrets
+
+    real = secrets.classify_hash
+
+    def old(hashed: str) -> tuple[str, str]:
+        head, _, tail = hashed.partition(" ")
+        if (head, tail[:3]) in {("5", "$1$"), ("10", "$6$")}:
+            return head, tail
+        return real(hashed)
+
+    monkeypatch.setattr(secrets, "classify_hash", old)
+    with pytest.raises(AssertionError):
+        test_which_targets_take_a_type_5_md5_crypt_and_a_type_10("dell_os10")
+
+
+def test_the_weak_hash_check_fails_without_the_warning(monkeypatch) -> None:
+    """With the warning taken out of the pipeline, the check fails."""
+    import netcanon.services.migration_pipeline as pipeline
+
+    monkeypatch.setattr(pipeline, "weak_hash_warnings", lambda *a, **k: [])
+    job = _iosxr_job("dell_os10")
+    assert _weak_said(job, {"zqmd"}, [_MD5CRYPT, _SHA_BODY])
+
+
+def test_the_weak_hash_check_fails_on_a_warning_that_holds_the_hash() -> None:
+    """Handed a job whose warning holds the password, the check fails."""
+    job = _iosxr_job("dell_os10")
+    job.warnings = [
+        w.replace("a weak hash", f"a weak hash ({_MD5CRYPT})") for w in job.warnings
+    ]
+    assert _weak_said(job, {"zqmd"}, [_MD5CRYPT, _SHA_BODY]) == [
+        "a warning holds a password",
+    ]

@@ -119,7 +119,7 @@ elided for length):
   <hostname>nxos-kitchensink</hostname>
   <user>
     <name>admin</name>
-    <!-- user "admin" - review: 5 hash from source
+    <!-- user "admin" - review: sha256crypt hash from source
          vendor cannot be re-used on OPNsense; reset this user password
          manually -->
     <scope>system</scope>
@@ -227,7 +227,7 @@ render — which is exactly what the whole-record drops below measure.
   absent from the migrated config.
 * **`local_users[].hashed_password` never survives.** All 10 populated user
   records re-parse with an empty hash: shape `5 $5$<salt>$<digest>` -> `""`.
-  The render emits a review comment in place of the credential ("5 hash from
+  The render emits a review comment in place of the credential ("sha256crypt hash from
   source vendor cannot be re-used on OPNsense; reset this user password
   manually"), so every migrated account arrives with no password.
 * **`local_users[].role` is remapped onto OPNsense's binary group model.**

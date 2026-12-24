@@ -895,7 +895,12 @@ path asks `holds_no_secret(hashed)`: an account with no password at
 all is a `format_empty_hash_comment(...)` line in place of the
 account on every target, and `CodecBase.render_warnings` gives the
 job a warning for each, worded with the codec's
-`local_user_target_label`.
+`local_user_target_label`.  A Cisco type number is read with the crypt id of its payload (`5 $1$` is
+an MD5 crypt, `10 $6$` a SHA-512 one). After the render the pipeline
+adds `weak_hash_warnings(...)`: one for each account the OUTPUT carries
+an MD5 crypt for, read from the text so that an account a renderer left
+out is not said to be carried, and kept out of the job's status, since
+the account is written as the source holds it.
 
 **A role crosses only within a platform** (`netcanon/migration/_roles.py`).
 A local user's role is a name the device looks up among the roles it

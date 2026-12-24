@@ -126,7 +126,9 @@ captures of one are welcome (see
   `secret 5 $1$`.  A hash is carried only where the target takes
   that crypt form: `$6$` onto Junos, OS10, VyOS, IOS XR and
   OPNsense, `$1$` onto IOS-XE CLI, NX-OS, Junos, VyOS and IOS XR,
-  and both back onto EOS.  On any other target the account is left
+  and both back onto EOS (`secret 5` is held under a tag of its own,
+  and OS10, which takes an MD5 crypt, still leaves it out).  On any
+  other target the account is left
   out, beside a `review:` line, and the job is `partial` (IOS-XE
   NETCONF takes no local user at all).  A
   `nopassword` account is a `review:` line on every target, EOS
@@ -137,7 +139,10 @@ captures of one are welcome (see
   row.  ⚠️ Up to 0.7.7 such a line was read as a second account of
   that name with no password, and every target said that no password
   was read for it -- on Junos, OS10, IOS XR and VyOS beside the
-  account they had written with its secret
+  account they had written with its secret.  As a target, EOS writes
+  a Cisco type 10 secret that holds a SHA-512 crypt as `secret
+  sha512` (up to 0.8.2 such an account was left out), and the job
+  warns of each account it writes with an MD5 crypt, a weak hash
 - VRF definitions (`vrf instance ...`), and the route distinguisher
   and route targets of a VRF or an EVPN VLAN under `router bgp`.  The
   two blocks take two statements (Arista, "EVPN and VCS Commands"): a

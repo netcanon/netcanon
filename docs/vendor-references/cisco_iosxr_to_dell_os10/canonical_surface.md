@@ -141,6 +141,9 @@ Drifted on 4 of 12 cells (preserved on 0, both sides empty on 8).
 
 Sample: `all 2 lags dropped`
 
+<!-- crypt-by-its-id -->
+> **Update 2026-12-24 — a type 5 or type 10 secret is read as the crypt it holds.** The counts below were measured when every IOS XR account was left out on OS10. OS10 takes an MD5 or SHA-512 crypt, and 9 of 14 accounts are now written with theirs, without the Cisco type number (6 type 5, 3 type 10); the 5 that hold a type 7 password are left out with a comment line and a warning. `local_users[].name` is now recorded `good`: an account that is written keeps its name. The job warns of each account written with an MD5 crypt, a weak hash.
+
 ### `local_users` — lossy
 
 Drifted on 9 of 12 cells (preserved on 0, both sides empty on 3).

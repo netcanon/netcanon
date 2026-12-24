@@ -1177,7 +1177,7 @@ to the code's.
 `netcanon/tools/sanitize.py`, `netcanon/migration/codecs/_scanner.py`,
 `netcanon/migration/codecs/fortigate_cli/parse.py`,
 `netcanon/migration/_user_secrets.py` (`holds_no_secret`,
-`classify_hash`, `AOSS_ENCRYPTED`),
+`classify_hash`, `weak_hash_warnings`, `AOSS_ENCRYPTED`),
 `netcanon/migration/codecs/aruba_aoss/accounts.py`
 
 A translation writes the source config's text values -- descriptions,
@@ -1324,6 +1324,19 @@ refused on every target, IOS-XE's own included, and any other type
 number is refused as unknown, as an unmodelled `$id$` crypt string
 is.  Guarded by `tests/unit/migration/test_secret_fail_open.py`,
 which reads every target's output for the ciphertext.
+
+A type number is read with the crypt id after it. A type 5 secret that
+holds an MD5 crypt (`$1$`) and a type 10 one that holds a SHA-512
+crypt (`$6$`) are the crypt the payload names, and are written
+wherever the target takes that crypt; up to 0.8.2 each was refused on
+a target that takes the crypt and lists no Cisco type (OS10, and for a
+type 10 EOS, Junos and OPNsense). Only those two exact forms are newly
+recognised, so no secret that was refused falls through to a password
+as typed or to another kind. An MD5 crypt is weak: a job whose output
+carries one has a warning for each account that holds it, read from
+the rendered text so that an account left out is not said to be
+carried, naming the account and never the hash. Guarded by
+`tests/unit/migration/test_secret_fail_open.py`.
 
 An AOS-S `encrypted-password` line is a password, not a hash.  A
 switch prints its accounts in that form once `encrypt-credentials`

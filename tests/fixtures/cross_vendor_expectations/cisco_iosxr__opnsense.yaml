@@ -471,24 +471,39 @@ per_field_expectation:
   # under-declaration on this surface; that is a codec-level observation and
   # is left for a codec change rather than fixed here.
 
-  "local_users[].name":
-    disposition: unsupported
+  "local_users[].hashed_password":
+    disposition: lossy
     reason: >
-      No account arrives: 0 of 14 across all 9 cells that populate local users.
-      The stored secrets on this corpus: 6 MD5 crypt (Cisco type 5), 5 Cisco
-      type-7 reversible obfuscation, 3 IOS-XR type-10 SHA-512 crypt. OPNsense
-      can consume bcrypt (`$2y$` / `$2b$`) or SHA-512 crypt (`$6$`) in
-      `<password>`, or a genuine plaintext password; anything else is refused
-      with a review comment naming the account, in place of the account. Up to
-      0.7.7 such an account was written as a `<user>` element with no
-      `<password>`; a refused secret now drops the whole account, as on every
-      other target. Recorded `unsupported` rather than `lossy` because the
-      record vanishes entirely (#436) and a `lossy` warning would understate a
-      target with no local accounts. It is a property of the source's secret
-      form, not a gap in the OPNsense user model: an account whose secret
-      OPNsense can consume would still migrate. Create a console admin on the
-      target out of band before cutover, then re-create every account with a
-      native credential.
+      3 of 14 accounts are written: those holding a SHA-512 crypt behind
+      type 10, which OPNsense takes in `<password>` and which carry the
+      crypt byte for byte. The shared secret check
+      (`netcanon/migration/_user_secrets.py`) reads a Cisco type number by
+      the crypt id of its payload. The OPNsense parser tags every password
+      it reads `bcrypt:`, whatever the crypt, so the canonical value
+      differs while the credential does not; the shared check reads the
+      payload's own crypt id ahead of that tag, so the account is routed
+      as SHA-512. The other 11 are left out, each with a comment line and
+      a warning: 6 hold an MD5 crypt behind type 5 and 5 a type 7
+      password, neither of which OPNsense takes (it takes bcrypt, SHA-512
+      crypt or a genuine plaintext password). This key carries that
+      record-count collapse, and the name key is counted against it.
+      Measured over 12 cells: drifted on 9, preserved on 0, both sides
+      empty on 3. No secret value is quoted here or in the reference doc;
+      only shapes and counts.
+    references: [iosxr-opnsense-surface]
+
+  "local_users[].name":
+    disposition: good
+    note: >
+      An account that is written keeps its name. Preserved on 1 of 12
+      cells. On 8 further cells the whole `local_users` list drifted at
+      once (records added or dropped), and the reconciler attributes that
+      single structural event to `local_users[].hashed_password` rather
+      than counting it against every sibling. The loss is the accounts
+      left out for their secret, recorded there; on most inputs that is
+      every account, so create a console admin on the target out of band
+      before cutover, then re-create each account with a native
+      credential.
     references: [iosxr-opnsense-surface]
 
   "local_users[].role":
@@ -499,22 +514,6 @@ per_field_expectation:
       `username` block names is not carried.  OPNsense puts the account in
       `admins` at privilege 15 and in `users` below it, chosen from the
       privilege level, and its parser reads no role back.
-    references: [iosxr-opnsense-surface]
-
-  "local_users[].hashed_password":
-    disposition: good
-    note: >
-      No secret is written in a form OPNsense cannot consume. 14 accounts are
-      refused for their secret (6 MD5 crypt (Cisco type 5), 5 Cisco type-7
-      reversible obfuscation, 3 IOS-XR type-10 SHA-512 crypt) and vanish with
-      it; that loss is recorded once, under `local_users[].name`. No account
-      with a stored secret arrives, so there is no value to compare. Recorded
-      `good` rather than `lossy`: the only drift on this key is the parent
-      record-count collapse, which the audit attributes to `local_users[].name`
-      and reclassifies STRUCTURAL_ONLY here. Up to 0.7.7 such an account was
-      written as a `<user>` element with no `<password>`; a refused secret now
-      drops the whole account, as on every other target. No secret value is
-      quoted here or in the reference doc; only shapes and counts.
     references: [iosxr-opnsense-surface]
 
   radius_servers:

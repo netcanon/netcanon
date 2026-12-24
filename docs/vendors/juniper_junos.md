@@ -308,7 +308,10 @@ output is the EX / QFX form: a bundle's members are written under
   `encrypted-password` is written as it was, whatever its form
   (`$1$`, `$5$`, `$6$`, `$9$`).  From another platform an MD5 crypt
   (`$1$`) or SHA-512 crypt (`$6$`) hash is written as
-  `encrypted-password`; any other form, a SHA-256 crypt (`$5$`)
+  `encrypted-password` (a Cisco type 5 or type 10 secret too, read
+  by the crypt id of its payload; up to 0.8.2 a type 10 was left
+  out), and the job warns of each MD5 crypt it carries, a weak hash;
+  any other form, a SHA-256 crypt (`$5$`)
   included, is a `review:` line in place of the user.  A `$9$` secret
   is Junos's own reversible form, and no other target takes it.  A
   user with no `authentication` (a

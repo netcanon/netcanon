@@ -705,6 +705,18 @@ written without the password it had would be an account with none.
 password with the target's native CLI (`username ... secret`, `set
 system login user ... authentication plain-text-password`, etc.).
 
+### "The job warns that a password is a weak hash"
+
+An account was written with the password the source holds, and that
+password is an MD5 crypt (`$1$`: a Cisco type 5 secret, or another
+platform's MD5 crypt). The target takes it, so the account logs in as
+it did on the source, but an MD5 crypt is weak against an offline
+guess. The warning names the account, never the hash, and does not
+make the job `partial`.
+
+**Action:** after loading the output, set a new password for each
+account the job names, with the target's own command.
+
 ### "review: a value of it holds white space or a quote"
 
 The source holds a credential -- a password, an SNMP community, an

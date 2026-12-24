@@ -2577,7 +2577,14 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # and writes one under a review line, so the batfish interface
     # capture's job onto AOS-S is `partial` for that before a name is
     # checked (-1 several).
-    "cisco_iosxe_cli": (6, 0, 0, 0, 11, 4, 0),
+    # And from (6, 0, 0, 0, 11, 4, 0): a type 5 secret is read by the
+    # crypt id of its payload, and OS10 takes an MD5 crypt, so the
+    # racc CSR1000v capture's job onto OS10 writes the account it left
+    # out under a review line.  `partial` for that alone before a name
+    # was checked, it passes the validation report and lists the names
+    # it leaves as the source has them: still `partial`, for its names
+    # (+1 a name left as the source has it).
+    "cisco_iosxe_cli": (6, 0, 0, 0, 12, 4, 0),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
@@ -2639,7 +2646,15 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # may be those of an MPLS VPN.  The jobs of the two eBGP border
     # routers and of the XRd SR and SRv6 routers are `partial` for that
     # before a name is checked (-4 a name shared with a hardware port).
-    "cisco_iosxr": (11, 0, 11, 2, 0, 0, 0),
+    # And from (11, 0, 11, 2, 0, 0, 0): a type 5 or type 10 secret is
+    # read by the crypt id of its payload, and OS10 takes both crypts,
+    # so the jobs of the border router and of the route reflector of
+    # the iBGP design onto OS10 write the accounts they left out under
+    # review lines.  `partial` for those alone before a name was
+    # checked, they pass the validation report and list their names:
+    # still `partial`, for their names (+2 a name shared with a
+    # hardware port).
+    "cisco_iosxr": (13, 0, 11, 2, 0, 0, 0),
     # And from (0, 0, 11, 0, 0, 0): a job whose target refuses a credential
     # (a password, an SNMPv3 key, a RADIUS secret) is `partial` for
     # that before a name is checked (-9).
@@ -2984,8 +2999,11 @@ class TestEveryCommittedCapture:
         # row (its two azsupport TOR jobs onto NX-OS, held by their HSRP
         # lines).  And back, +2 at index 2: those groups are written in
         # NX-OS's vrrpv3 form, and the jobs are held by their names alone.
-        assert by_reason == [41, 0, 36, 2, 22, 16, 0]
-        assert sum(by_reason) == 117
+        # And from [41, 0, 36, 2, 22, 16, 0] and 117: +2 at index 0 and +1
+        # at index 4, three jobs onto OS10 that wrote a Cisco type 5 or 10
+        # account they had left out, and are held by their names alone.
+        assert by_reason == [43, 0, 36, 2, 23, 16, 0]
+        assert sum(by_reason) == 120
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

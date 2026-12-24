@@ -176,6 +176,7 @@ from ..migration._roles import with_admins_only_where_the_role_is_one
 from ..migration._said import said_while_rendering
 from ..migration._snmp_clients import restricted_communities_said
 from ..migration._tier3_detection import is_left_out_row, is_no_command_row
+from ..migration._user_secrets import weak_hash_warnings
 from ..migration._vlan_labels import vlan_labels_as_names
 from ..migration._vlan_parents import vlan_parents_lost
 from ..migration.codecs.base import CodecBase, ParseError, RenderError
@@ -492,6 +493,18 @@ def run_plan(
             job.rendered = target.render(tree)
         job.warnings.extend(rewritten)
         target_said = [*target_said, *rewritten]
+        # And each account the output carries with an MD5 crypt
+        # password: a weak hash, to be reset on the device.  Read from
+        # the output, which is the only place that says the account
+        # was carried (`netcanon.migration._user_secrets`).  A warning
+        # and not a status: the account is written as the source
+        # states it, so it is not in ``target_said``, which holds the
+        # job ``partial`` for a record left out or written otherwise.
+        job.warnings.extend(weak_hash_warnings(
+            getattr(tree, "local_users", None) or [],
+            job.rendered,
+            target.local_user_target_label or target.name,
+        ))
 
     except LimitExceeded as exc:
         # Not a fault and not a parse failure: the config was read and

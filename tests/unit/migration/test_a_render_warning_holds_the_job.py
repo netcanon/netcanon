@@ -301,6 +301,13 @@ def _disagreements(job: Any, token: str) -> list[str]:
     review = [line for line in lines if "review:" in line and _named(token, line)]
     said = [w for w in job.warnings if _named(token, w)]
     wrong = []
+    # A weak hash is said of an account the output CARRIES: it stands
+    # for no review line, and is held to the opposite evidence -- no
+    # review line names the account.
+    weak = [w for w in said if "a weak hash" in w]
+    said = [w for w in said if w not in weak]
+    if weak and review:
+        wrong.append(f"{token}: said to be written with a weak hash and a review line")
     if review and not said:
         wrong.append(f"{token}: a review line and no warning")
     if review and job.status is not MigrationJobStatus.partial:
@@ -330,7 +337,9 @@ _REVIEWED = {
     "cisco_iosxe_cli": 19,
     "cisco_iosxr": 5,
     "cisco_nxos": 14,
-    "dell_os10": 12,
+    # 11 since a Cisco type 5 is read by the crypt id of its payload: OS10
+    # takes an MD5 crypt, and writes the account (-1).
+    "dell_os10": 11,
     "fortigate_cli": 19,
     "juniper_junos": 13,
     "mikrotik_routeros": 22,
@@ -382,6 +391,25 @@ class TestTheGuardCanFail:
         token, source, tree = _credential_cases()[0]
         job = _run(_Silent(get_codec("arista_eos"), []), source, tree)
         assert f"{token}: a review line and no warning" in _disagreements(job, token)
+
+    def test_a_weak_hash_said_of_an_account_left_out(self) -> None:
+        """A weak-hash note beside a review line for the same account:
+        the note does not stand for the review line, and the two are
+        seen to disagree."""
+        from types import SimpleNamespace
+
+        job = SimpleNamespace(
+            rendered='! user "zedw" -- review: left out\n',
+            warnings=[
+                'Local user "zedw" is written for X with an MD5 crypt '
+                "password (md5crypt), a weak hash: set a new password for "
+                "it on the device."
+            ],
+            status=MigrationJobStatus.partial,
+        )
+        wrong = _disagreements(job, "zedw")
+        assert "zedw: said to be written with a weak hash and a review line" in wrong
+        assert "zedw: a review line and no warning" in wrong
 
     def test_a_review_line_in_a_completed_job(self) -> None:
         token, source, tree = _credential_cases()[0]

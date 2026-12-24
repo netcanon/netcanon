@@ -59,7 +59,12 @@ Netcanon translates the shared-network-function subset.
 - Local users — `<user>` blocks with bcrypt `<password>` hash
   form-preserving migration; `<groupname>` mappings.  A `<user>` with
   no `<password>` is a `review:` comment on every target, OPNsense
-  included: no target writes an account with no password
+  included: no target writes an account with no password.  The
+  parser keeps every `<password>` under a `bcrypt:` tag, whatever its
+  crypt; the secret check reads the payload's own crypt id ahead of that
+  tag, so a SHA-512 crypt is routed as one. As a target, OPNsense takes
+  a bcrypt or SHA-512 crypt, a Cisco type 10 secret that holds one
+  included (left out up to 0.8.2)
 - SNMP v1/v2c as the settings of the os-net-snmp plugin
   (`<OPNsense><netsnmp><general>`: `enabled`, `community`,
   `syslocation`, `syscontact`), under a comment that says the plugin

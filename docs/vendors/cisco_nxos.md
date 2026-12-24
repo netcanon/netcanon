@@ -153,7 +153,11 @@ translatable with caveats:
   host in the global table, to port 162: up to 0.8.2 such a host
   was written there.
 - Local users — named NX-OS `role` (network-admin / network-operator
-  / custom) + hashed password, form-preserving
+  / custom) + hashed password, form-preserving.  A `password 5` is
+  read by the crypt id of its payload, so one that holds an MD5
+  crypt is written onto OS10 as well (up to 0.8.2 it was left out
+  there), and the job warns of each account an output carries an
+  MD5 crypt for, a weak hash
 - VRFs — name, description, route-distinguisher, route-target
   import/export
 - VXLAN-EVPN — VLAN↔VNI binding (`vlan N / vn-segment`), the `nve1`

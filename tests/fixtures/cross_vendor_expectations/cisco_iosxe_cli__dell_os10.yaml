@@ -230,33 +230,39 @@ per_field_expectation:
   local_users:
     disposition: lossy
     reason: >
-      One account of 11 comes back; the other 10 are left out, each under a
-      comment line.  Measured over 14 cells: drifted on 7, preserved on 0,
-      both sides empty on 7.  The shared check
+      4 accounts of 11 come back; the other 7 are left out, each under a
+      comment line. Measured over 14 cells: drifted on 7, preserved on 0,
+      both sides empty on 7. The shared check
       (`netcanon/migration/_user_secrets.py`) takes a secret onto OS10 in
-      clear text, or as an MD5, SHA-256 or SHA-512 crypt with no type number.
-      The one account whose secret the source states in clear comes back with
-      it, and with OS10's role `sysadmin` where the source names none, which
-      is its drift.  The other 10, on 6 inputs, hold IOS-XE secrets of type 5
-      (3), 7 (1), 8 (1) and 9 (5), which the check refuses onto OS10; each is
-      left out under a comment line that says so.  Add those accounts on the
-      device.
+      clear text, or as an MD5, SHA-256 or SHA-512 crypt, and reads a
+      Cisco type number by the crypt id of its payload. The one account
+      whose secret the source states in clear comes back with it, and 3
+      that hold an MD5 crypt behind type 5 come back with the crypt and
+      without the number; each is given OS10's role `sysadmin` where the
+      source names none. The other 7, on 5 inputs, hold IOS-XE secrets of
+      type 7 (1), 8 (1) and 9 (5), which the check refuses onto OS10; each
+      is left out under a comment line that says so. Add those accounts on
+      the device. An MD5 crypt is a weak hash: the job says so for each
+      account the output carries one for, and that password should be set
+      anew on the device.
     references: [iosxe-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      The one secret that is written comes back as it was; the drift is the
-      accounts left out.  Measured over 14 cells: drifted on 6, preserved on
-      1, both sides empty on 7.  On every drifted cell each account is left
-      out (see `local_users`), and the check counts the missing secrets here
-      as well.  No secret value is quoted here; only kinds and counts.
+      A secret that is written comes back as the credential it was: the
+      clear-text one as it was, and each MD5 crypt byte for byte without
+      the type number in front of it, which OS10 does not write. The rest
+      of the drift is the accounts left out (see `local_users`), which the
+      check counts here as well. Measured over 14 cells: drifted on 6,
+      preserved on 1, both sides empty on 7. No secret value is quoted
+      here; only kinds and counts.
     references: [iosxe-os10-surface]
 
   local_users[].name:
     disposition: good
     note: >
-      Preserved on 1 of 14 cells. On 6 further cells the whole
+      Preserved on 2 of 14 cells. On 5 further cells the whole
       `local_users` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every

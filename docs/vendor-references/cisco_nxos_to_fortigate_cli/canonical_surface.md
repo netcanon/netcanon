@@ -126,7 +126,7 @@ sub-field of the same parent is preserved on every cell that exercises it, so
   claimed by a key that genuinely declares a loss.
 * **`local_users[].hashed_password` never survives.** The render emits no
   password line at all, only a review comment
-  (`# user "admin" -- review: 5 hash from source vendor
+  (`# user "admin" -- review: sha256crypt hash from source vendor
   cannot be re-used on FortiOS; the account is left out: add it on the device and set its password there`). Shape of
   the loss: `5 $5$<salt>$<digest>` -> `""`. Every migrated admin account lands
   on the FortiGate with no credential.

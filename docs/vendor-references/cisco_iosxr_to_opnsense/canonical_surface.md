@@ -239,6 +239,9 @@ unsupported. The nearest target declaration is silence, not a block.
 
 ## Credential material
 
+<!-- crypt-by-its-id -->
+> **Update 2026-12-24 — a type 10 secret is read as the SHA-512 crypt it holds.** Up to 0.8.2 every IOS XR account was left out on OPNsense, a type 10 one included. OPNsense takes a SHA-512 crypt, and the 3 type 10 accounts are now written with it byte for byte; the OPNsense parser reads each back under the `bcrypt:` tag it gives every password. The 6 MD5 type 5 and 5 type 7 accounts are still left out, each with a comment line and a warning.
+
 <!-- account-goes-with-its-secret -->
 > **Update 2026-10-20 — a refused secret now drops the whole account.**  Up to 0.7.7 the OPNsense render wrote such an account as a `<user>` element with no `<password>`.  Measured after the change: **0 of 14** local accounts arrive across the 9 cells that populate users; 14 are refused for a secret OPNsense cannot consume (6 MD5 crypt (Cisco type 5), 5 Cisco type-7 reversible obfuscation, 3 IOS-XR type-10 SHA-512 crypt), and the render writes a `review:` comment naming the account IN PLACE of the account.  Any statement below that such an account arrives without its password, or that the review comment sits inside it, describes the render before that change.  Current dispositions are in `tests/fixtures/cross_vendor_expectations/cisco_iosxr__opnsense.yaml`.
 

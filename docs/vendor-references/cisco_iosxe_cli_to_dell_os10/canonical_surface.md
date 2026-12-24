@@ -144,6 +144,9 @@ Drifted on 3 of 15 cells (preserved on 0, both sides empty on 12).
 
 Sample: `{"lags[0] {'name': 'Port-channel1'}": {'name': {'source': 'Port-channel1', 'target': 'port-channel1'}}}`
 
+<!-- crypt-by-its-id -->
+> **Update 2026-12-24 — a type 5 secret is read as the MD5 crypt it holds.** Up to 0.8.2 an IOS-XE account whose type 5 secret holds an MD5 crypt was left out on OS10. OS10 takes the crypt, and such an account is now written with it, without the type number: 4 accounts of 11 are written (3 type 5, 1 password as typed), and the 7 that hold a type 7, 8 or 9 secret are left out with a comment line. The job warns of each account written with an MD5 crypt, a weak hash.
+
 ### `local_users` — lossy
 
 Drifted on 6 of 15 cells (preserved on 1, both sides empty on 8).

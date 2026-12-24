@@ -75,6 +75,9 @@ Public surface:
   password at all?  Such an account is not written on any target.
 * :func:`format_empty_hash_comment` — the review line written in its
   place; :func:`empty_hash_warnings` — the job's warning for each.
+* :func:`weak_hash_warnings` — the job's warning for each account
+  whose MD5 crypt password the rendered output carries: a weak hash,
+  to be reset on the device.
 
 Configuration surface:
 
@@ -94,6 +97,8 @@ Configuration surface:
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from collections.abc import Callable
 
 from ._comments import comment
@@ -351,23 +356,41 @@ def classify_hash(hashed: str) -> tuple[str, str]:
     # Bare leading-digit Cisco form: ``5 $1$...`` / ``9 $9$...``.
     # ``10`` is IOS-XR's sha512crypt wrapper.  It is recognised here (rather
     # than left to fall through) because the whole string — type number and
-    # all — was previously treated as a plaintext password, which made the
-    # literal ``10`` the credential on the target.  No accept set contains
-    # "10": the payload is a portable ``$6$`` and COULD be re-tagged for a
-    # target that takes sha512, but that is a migration improvement rather
-    # than a security fix, so this change refuses and leaves the operator a
-    # review comment instead of guessing.
+    # all — was once treated as a plaintext password, which made the
+    # literal ``10`` the credential on the target.
     head, sep, tail = hashed.partition(" ")
     if sep and head in {"5", "7", "8", "9", "10"}:
+        # A type number says how the platform stored the value; the
+        # crypt(3) id at the front of the payload says what the value IS,
+        # and it is the id a target that takes the crypt as it stands
+        # (no type number of its own: OS10, Junos, OPNsense) reads.  So a
+        # payload with a crypt id is routed by that id, never by the
+        # number (the #462 corollary: a tag defers to the payload).
+        #
         # Type 5 is NOT always md5crypt.  IOS / IOS-XE / IOS-XR / EOS put a
         # ``$1$`` behind it, but NX-OS writes EVERY crypt(3) variant under
         # ``password 5`` — and its default is ``$5$`` (sha256crypt; 10 of 10
         # corpus records).  Tagging that "5" told EOS and IOS-XE it was
         # md5crypt, so ``secret 5 $5$...`` passed the gate and produced an
-        # account nobody could log in to.  Route by the payload's own id.
+        # account nobody could log in to.
+        #
+        # ``5 $1$`` is md5crypt and ``10 $6$`` is sha512.  Left as the
+        # bare numbers they were refused on OS10, whose accept set names
+        # the crypt and no number, while OS10 takes the crypt as it
+        # stands.  Every renderer that keyed on "5" or "10" maps the
+        # family name to the same form (``secret 5`` on IOS-XE and EOS,
+        # ``password 5`` on NX-OS, ``secret 10`` on IOS XR), so a
+        # target that took the number takes the name.  An md5crypt that
+        # is carried is said to be weak (:func:`weak_hash_warnings`).
+        # A number with any other payload keeps its number: a ``5``
+        # that holds no ``$1$`` is not known to be md5crypt.
+        if head == "5" and tail.startswith("$1$"):
+            return "md5crypt", tail
         if head == "5" and tail.startswith("$5$"):
             return "sha256crypt", tail
         if head == "5" and tail.startswith("$6$"):
+            return "sha512", tail
+        if head == "10" and tail.startswith("$6$"):
             return "sha512", tail
         return head, tail
     if sep and head in _CISCO_TYPES_NO_TARGET_TAKES:
@@ -606,5 +629,82 @@ def unmigratable_hash_warnings(
             f'Local user "{user.name}" is not written for {target_label}: '
             f"{why}.  It is a review comment; add it on the device and set "
             f"its password there."
+        )
+    return said
+
+
+#: An MD5 crypt string as an output holds it: ``$1$`` and what follows up
+#: to the first character that ends a value in some target's grammar
+#: (white space, a quote, an XML tag).  A crypt payload is drawn from
+#: ``[./0-9A-Za-z$]``, none of which ends it.  One literal and one run
+#: that cannot fail: read once, in time linear in the output.
+_MD5_CRYPT_IN_OUTPUT = re.compile(r"\$1\$[^\s\"'<>]*")
+
+
+def weak_hash_warnings(users, rendered: str, target_label: str) -> list[str]:
+    """The job's warning for each of ``users`` whose password the
+    rendered output carries as an MD5 crypt (``$1$``): a weak hash,
+    which the operator should replace on the device.
+
+    Read from the OUTPUT, not from the tree: an account is carried
+    where its password is in the text, and a renderer leaves an
+    account out for reasons of its own (a name it cannot write as one
+    word, a role below an administrator, a password it does not take),
+    each said where it is made.  A warning built from the tree alone
+    would say of such an account that it was carried.  Whatever tag
+    the tree holds the password under (``5 $1$``, ``md5crypt:``,
+    ``junos:``, a bare crypt string) the payload is the same.
+
+    Two accounts can hold one password (a hash copied from one to the
+    other, or a sanitised placeholder), and the text cannot say which
+    of them a line is: each is named alone only where the output
+    carries the password at least as often as accounts hold it, and
+    otherwise one sentence names them all and says how often it is
+    carried.  A password is found where the output holds it whole,
+    ended by a character that ends a value (:data:`_MD5_CRYPT_IN_OUTPUT`);
+    one written with another character after it is not found, and is
+    not said.
+
+    Args:
+        users: The tree's ``local_users``; an account whose login a
+            remote server checks is passed over, as everywhere else.
+        rendered: The target's rendered output.
+        target_label: The target's name in the sentence ("Dell OS10").
+
+    Returns:
+        One sentence an account, or one for the accounts that share a
+        password, naming them and never the password.
+    """
+    holders: dict[str, list[str]] = {}
+    for user in users:
+        if getattr(user, "remote_login", None) is not None:
+            continue
+        if holds_no_secret(user.hashed_password):
+            continue
+        payload = classify_hash(user.hashed_password)[1]
+        if payload.startswith("$1$"):
+            holders.setdefault(payload, []).append(user.name)
+    if not holders:
+        return []
+    carried = Counter(_MD5_CRYPT_IN_OUTPUT.findall(rendered or ""))
+    said: list[str] = []
+    for payload, names in holders.items():
+        times = carried.get(payload, 0)
+        if not times:
+            continue
+        if times >= len(names):
+            said += [
+                f'Local user "{name}" is written for {target_label} with an '
+                f"MD5 crypt password (md5crypt), a weak hash: set a new "
+                f"password for it on the device."
+                for name in names
+            ]
+            continue
+        listed = ", ".join(f'"{name}"' for name in names)
+        said.append(
+            f"Local users {listed} hold one MD5 crypt password (md5crypt), "
+            f"a weak hash, and the output for {target_label} carries it "
+            f"{times} time(s): set a new password on the device for each "
+            f"of them that is written."
         )
     return said

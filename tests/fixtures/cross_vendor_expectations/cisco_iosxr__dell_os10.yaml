@@ -225,35 +225,45 @@ per_field_expectation:
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders, and no account is written.  Measured over 12 cells:
-      drifted on 9, preserved on 0, both sides empty on 3.  Of 14 accounts,
-      none is written.  Each is left out with a comment line and a warning
-      that say why.  5 hold a type 7 password, a reversible Cisco encoding
-      that OS10 cannot take.  The other 9 hold a crypt that OS10 takes as it
-      stands: 6 an MD5 crypt behind type 5, and 3 a SHA-512 crypt behind type
-      10.  The shared secret check (`netcanon/migration/_user_secrets.py`)
-      names these by their type number, which OS10's accepted set does not
-      list, so they are refused too.  Re-create each account on the device.
+      The anchor renders, and 9 of 14 accounts are written. Measured over
+      12 cells: drifted on 9, preserved on 0, both sides empty on 3. The
+      shared secret check (`netcanon/migration/_user_secrets.py`) reads a
+      Cisco type number by the crypt id of its payload. The 9 hold a crypt
+      that OS10 takes as it stands, and are written with it and without
+      the type number: 6 an MD5 crypt behind type 5, 3 a SHA-512 crypt
+      behind type 10. The other 5 hold a type 7 password, a reversible
+      Cisco encoding that OS10 cannot take; each is left out with a
+      comment line and a warning that say why, and one input's only
+      account is among them. Re-create those accounts on the device. An
+      MD5 crypt is a weak hash: the job says so for each account the
+      output carries one for, and that password should be set anew on the
+      device.
     references: [iosxr-os10-surface]
 
   local_users[].hashed_password:
     disposition: lossy
     reason: >
-      Every account of the corpus is refused for its secret (see
-      `local_users`).  This key carries the record-count collapse, and the
-      name key is reclassified STRUCTURAL_ONLY against it.  No secret value is
-      quoted here; only kinds and counts.  Measured over 12 cells: drifted on
-      9, preserved on 0, both sides empty on 3.
+      Each crypt that is written comes back byte for byte, without the
+      Cisco type number in front of it, which OS10 does not write: the
+      canonical value differs and the credential does not. The accounts
+      left out for a type 7 password (see `local_users`) drift here as
+      well: this key carries the record-count collapse, and the name key
+      is counted against it. No secret value is quoted here; only kinds
+      and counts. Measured over 12 cells: drifted on 9, preserved on 0,
+      both sides empty on 3.
     references: [iosxr-os10-surface]
 
   local_users[].name:
-    disposition: lossy
-    reason: >
-      The names go with the accounts: none of 14 is written (see
-      `local_users`).  The check counts the emptied list against
-      `local_users[].hashed_password`, so this key is STRUCTURAL_ONLY on the
-      cells with an account and trivially empty on the others.  Measured over
-      12 cells: drifted on 9, preserved on 0, both sides empty on 3.
+    disposition: good
+    note: >
+      An account that is written keeps its name. Preserved on 5 of 12
+      cells. On 4 further cells the whole `local_users` list drifted at
+      once (records added or dropped), and the reconciler attributes that
+      single structural event to `local_users[].hashed_password` rather
+      than counting it against every sibling. The loss is the accounts
+      left out for a type 7 password, recorded there and under
+      `local_users`; declaring it here as well would claim a second loss
+      the corpus does not show.
     references: [iosxr-os10-surface]
 
   local_users[].role:

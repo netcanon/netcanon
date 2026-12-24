@@ -54,7 +54,14 @@ translatable with caveats:
   `5`, `8`, `9` or `10`, or `password 7` (a `$1$` digest from another
   platform as `secret 5`, a `$6$` one as `secret 10`); an account with
   no secret, or with a secret in a form IOS XR cannot take, is a
-  comment line (`! user "<name>" -- review: ...`) and not an account
+  comment line (`! user "<name>" -- review: ...`) and not an account.
+  As a source, a type 5 secret that holds an MD5 crypt and a type 10 one
+  that holds a SHA-512 crypt are read by that crypt id, and the account
+  is written wherever the target takes it: type 5 onto IOS-XE, NX-OS,
+  EOS, OS10, Junos and VyOS, type 10 onto EOS, OS10, Junos, OPNsense and
+  VyOS (up to 0.8.2 a type 10 reached only VyOS, and neither reached
+  OS10). The job warns of each account an output carries an MD5 crypt
+  for, a weak hash: set a new password for it on the device
 - SNMP — `snmp-server community <c> [RO | RW]` (read-only where no
   access is stated, as Cisco says), `snmp-server location`,
   `snmp-server contact`, and a v1/v2c trap host.  A community

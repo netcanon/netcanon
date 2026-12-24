@@ -177,7 +177,14 @@ translatable with caveats:
   The committed inputs that have a v3 user give its group the
   internet subtree (`1.3.6.1`), which leaves out the IEEE MIBs, and
   the user and the host sent as it are left out.
-- Local users — name, role, `priv-lvl`, hashed password
+- Local users — name, role, `priv-lvl`, hashed password.  As a
+  target, OS10 takes a password as typed or an MD5, SHA-256 or SHA-512
+  crypt, written without a Cisco type number in front of it. A Cisco
+  type 5 or type 10 secret is read by the crypt id of its payload, so an
+  IOS-XE, NX-OS or IOS XR account that holds such a crypt is written (up
+  to 0.8.2 it was left out with a review line); an EOS `secret 5` is
+  still left out. The job warns of each account the output carries an
+  MD5 crypt for, a weak hash
 - **VRRP** — group ID, priority, preempt, advertise interval, virtual
   addresses
 

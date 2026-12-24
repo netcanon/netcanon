@@ -1534,10 +1534,14 @@ translate it again from `show running-config` as the device prints it.
   target takes that form, and is otherwise left out under a
   `review:` line in the output, and the job is `partial` with a
   warning that names the account:
-  type 5 (`$1$`) onto EOS, NX-OS, IOS-XR, Junos and VyOS; type 7, 8
+  type 5 (`$1$`) onto EOS, NX-OS, IOS-XR, OS10, Junos and VyOS; type 7, 8
   and 9 onto IOS-XR (and back onto IOS-XE); a typed password
   (`password 0`) onto every target that takes one.  IOS-XE takes no
-  `$5$` or `$6$` hash from another platform.  A type 6 password (AES
+  `$5$` or `$6$` hash from another platform.  A type 5 secret is
+  read by the crypt id of its payload (up to 0.8.2 OS10 left it
+  out), and the job warns of each account an output carries an MD5
+  crypt for: a weak hash, whose password should be set anew on the
+  device.  A type 6 password (AES
   under the device's master key) and a type 4 secret are left out on
   every target, IOS-XE included: up to 0.7.7 a type 6 value was
   taken for a typed password, and onto VyOS, FortiOS, RouterOS and
