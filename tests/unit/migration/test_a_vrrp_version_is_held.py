@@ -12,13 +12,15 @@ Read: OS10 `vrrp version 2|3` (the switch's, held on each group of the
 config); an IOS-XE `vrrp <id> address-family` block (version 3 alone;
 one that states `vrrpv2` is held with none, and said); RouterOS
 `version=` (and `v3-protocol=ipv6`, which only version 3 has); FortiOS
-`set version 2|3`; Junos `protocols vrrp version-3`.  A group that
-states none runs its platform's own where a vendor page says what that
-is (`test_vrrp_version_not_stated.py`).
+`set version 2|3`; Junos `protocols vrrp version-3`; EOS `vrrp <id>
+ipv4 version 2|3`.  A group that states none runs its platform's own
+where a vendor page says what that is (`test_vrrp_version_not_stated.py`).
 
 Written: OS10 `vrrp version N`, once, as most groups state it, a group
 of the other version said; RouterOS `version=N`; IOS-XE version 3, for
-a group of version 3; FortiOS `set version N`.  A group of version 3
+a group of version 3; FortiOS `set version N`; Junos `protocols vrrp
+version-3`, as most groups state it; EOS `vrrp <id> ipv4 version 3`, for
+a group of version 3 that has an IPv4 address.  A group of version 3
 with a key is not written onto RouterOS (but from RouterOS 7, as its
 device runs it) or IOS-XE, where version 3 has no key, and says so; nor
 a group of version 2 with an IPv6 address onto RouterOS.  A group of no
@@ -58,8 +60,17 @@ STORED_FROM = (
     " vrrp-group 30\n  virtual-address 10.30.0.1\n!\n"
 )
 PATH = "/interfaces/interface/vrrp-groups/group/vrrp-version"
-#: The codecs that write a VRRP version.
+#: The codecs that write a VRRP version, and declare the path supported.
 WRITES = {"cisco_iosxe_cli", "dell_os10", "fortigate_cli", "mikrotik_routeros"}
+#: The codecs that write a stated version 3, and declare the path lossy
+#: for the case they cannot write, which is given.
+WRITES_3: dict[str, str] = {
+    "arista_eos": "a group of version 2 that has an IPv6 address: EOS runs those addresses in version 3",
+    "juniper_junos": (
+        "a group of version 2: Junos runs one version for the device, and what it runs "
+        "without version-3 is not established"
+    ),
+}
 KEY = "plain:fakeKey"
 
 
@@ -247,6 +258,9 @@ class TestThroughThePipeline:
         unsupported = {p.path for p in job.validation.unsupported_paths}
         if target in WRITES:
             assert PATH not in lossy | unsupported
+            assert set(_versions(get_codec(target).parse(job.rendered))) == {3}
+        elif target in WRITES_3:
+            assert PATH in lossy
             assert set(_versions(get_codec(target).parse(job.rendered))) == {3}
         else:
             assert PATH in lossy | unsupported

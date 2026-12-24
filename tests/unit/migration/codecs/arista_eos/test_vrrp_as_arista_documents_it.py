@@ -8,7 +8,9 @@ of 1 through 254, an ``advertisement interval`` of 1 through 255
 seconds, a ``session description`` of at most 80 characters, a ``peer
 authentication`` key, and tracking by an OBJECT with an action (``vrrp
 <id> tracked-object <object> decrement <n>`` or ``shutdown``), the
-object made by ``track <object> interface <name> line-protocol``.
+object made by ``track <object> interface <name> line-protocol``, and
+the version of a group's IPv4 addresses (``vrrp <id> ipv4 version
+2|3``, 2 where none is stated; IPv6 "only supports version 3").
 
 Up to 0.8.2 the renderer wrote each address of a group with no
 ``secondary``, so that the switch kept the last one alone, and ``vrrp
@@ -49,6 +51,7 @@ _1_254 = r"(?:[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-4])"
 #: prints it (``[no] vrrp <1-255> ...`` in an interface's stanza).
 DOCUMENTED = tuple(re.compile(rf"   {form}") for form in (
     rf"vrrp {_1_255} ipv4 {_IP4}(?: secondary)?",
+    rf"vrrp {_1_255} ipv4 version [23]",
     rf"vrrp {_1_255} ipv6 [0-9a-f:.]+",
     rf"vrrp {_1_255} priority-level {_1_254}",
     rf"no vrrp {_1_255} preempt",
@@ -87,7 +90,7 @@ def _what_is_wrong(output: str) -> list[str]:
             continue
         if not any(form.fullmatch(line) for form in DOCUMENTED):
             wrong.append(line)
-        elif words[2] == "ipv4":
+        elif words[2] == "ipv4" and words[3] != "version":
             group = (stanza, words[1])
             if (words[-1] == "secondary") is not (group in primaries):
                 wrong.append(line)
@@ -158,6 +161,21 @@ class TestTheRenderer:
         output = get_codec(EOS).render(_tree(FULL))
         assert _lines(output) == FULL_LINES
         assert _what_is_wrong(output) == []
+
+    def test_a_group_of_version_3(self) -> None:
+        """Its version is stated after its IPv4 addresses, and its key is
+        not written: version 3 has no authentication (RFC 5798)."""
+        output = get_codec(EOS).render(_tree(FULL.model_copy(update={"vrrp_version": 3})))
+        assert _lines(output) == [
+            *FULL_LINES[:5], "   vrrp 10 ipv4 version 3", *FULL_LINES[5:-1],
+            "   ! review: vrrp 10 is written without its key: EOS runs the group "
+            "in VRRP version 3, which has no authentication (RFC 5798)",
+        ]
+        assert _what_is_wrong(output) == []
+
+    def test_a_group_of_version_2_states_none(self) -> None:
+        output = get_codec(EOS).render(_tree(FULL.model_copy(update={"vrrp_version": 2})))
+        assert _lines(output) == FULL_LINES
 
     def test_the_md5_key_is_said_to_be_clear_text(self) -> None:
         output = get_codec(EOS).render(_tree(_group(authentication="md5:zzkey")))
@@ -243,7 +261,9 @@ class TestTheParser:
         codec = get_codec(EOS)
         tree = codec.parse(codec.render(_tree(FULL)))
         (iface,) = [i for i in tree.interfaces if i.name == "Vlan30"]
-        assert iface.vrrp_groups == [FULL]
+        # A group that states no version is read as EOS runs it: version 2,
+        # its IPv4 addresses' default.
+        assert iface.vrrp_groups == [FULL.model_copy(update={"vrrp_version": 2})]
         assert tree.dropped_tier3_sections == []
 
     @pytest.mark.parametrize(("line", "field", "value"), [
@@ -264,9 +284,12 @@ class TestTheParser:
     def test_both_forms_of_a_statement(self, line: str, field: str, value: object) -> None:
         group, _ = _read("vrrp 10 ipv4 10.0.30.254", line)
         assert getattr(group, field) == value
+        # The group of the config as the parser gives it: one of IPv4
+        # addresses that states no version, which EOS runs in version 2.
+        bare = _group(vrrp_version=2)
         others = {
             name for name in CanonicalVRRPGroup.model_fields
-            if getattr(group, name) != getattr(_group(), name)
+            if getattr(group, name) != getattr(bare, name)
         }
         assert others - {field} <= {"track_interfaces"}
 

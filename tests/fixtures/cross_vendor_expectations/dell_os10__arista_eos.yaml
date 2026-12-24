@@ -217,17 +217,19 @@ per_field_expectation:
     references: [os10-eos-surface]
 
   interfaces[].vrrp_groups:
-    disposition: lossy
-    reason: >
-      A VRRP group is written, and its version is not: the EOS codec writes
-      no VRRP version, so a group whose source states version 3 runs the
-      target's own default, and a router of version 2 and one of version 3
-      of one group do not peer.  Measured over 10 cells: drifted on 3,
-      preserved on 1, both sides empty on 6.  On 2 of the 3 the groups
-      state `vrrp version 3`, which the target's tree does not hold; on the
-      third the whole `interfaces` list drifted at once (records added or
-      dropped), an event the check counts against one owner field and not
-      as a loss of this one.
+    disposition: good
+    note: >
+      Preserved on 3 of 10 cells. On 1 further cell the whole `interfaces`
+      list drifted at once (records added or dropped), an event the check
+      counts against one owner field and not as a loss of this one; both
+      sides are empty on the other 6.  OS10 states one VRRP version for the
+      switch (`vrrp version`), and EOS one for each group's IPv4 addresses:
+      the groups of the 2 inputs that state `vrrp version 3` are written
+      `vrrp <id> ipv4 version 3`, which the EOS parser reads back as
+      version 3.  A group of version 2 is written with no version line,
+      EOS's default for IPv4.  EOS runs a group's IPv6 addresses in
+      version 3 whatever is stated, which the EOS matrix declares; no
+      committed input has a group of version 2 with an IPv6 address.
     references: [os10-eos-surface]
 
   lags:

@@ -126,7 +126,10 @@ class TestTheParser:
             ["Ethernet1"], {}, [_DECREMENT],
         ),
         (["vrrp 10 shutdown"], (), [], {}, [_OTHER]),
-        (["vrrp 10 ipv4 version 3"], (), [], {}, [_OTHER]),
+        # The version is read (``test_vrrp_version_not_stated.py``);
+        # one EOS does not have is a statement of another kind.
+        (["vrrp 10 ipv4 version 3"], (), [], {}, []),
+        (["vrrp 10 ipv4 version 4"], (), [], {}, [_OTHER]),
         (["vrrp 10 ipv4 10.0.30.253 secondary"], (), [], {}, []),
         (
             [

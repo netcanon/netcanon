@@ -481,6 +481,12 @@ def _vrrp_group_lines(
     router's primary IP address"), so each address after the first is a
     ``secondary``.  Up to 0.8.2 each was a line of its own with no
     ``secondary``, and the switch kept the last alone.
+
+    A group of version 3 that has an IPv4 address is written ``vrrp
+    <id> ipv4 version 3``; version 2 is EOS's default for IPv4, and a
+    group's IPv6 addresses run version 3 alone, so neither has a line
+    (:func:`_vrrp_version_line`).  Nor is a key written for a group EOS
+    runs in version 3 (:func:`_runs_version_3`): a comment line says so.
     """
     gid = group.group_id
     where = f"interface {name}"
@@ -493,6 +499,7 @@ def _vrrp_group_lines(
         f"   vrrp {gid} ipv4 {vip}" + (" secondary" if at else "")
         for at, vip in enumerate(group.virtual_ips)
     ]
+    lines += _vrrp_version_line(group)
     lines += [f"   vrrp {gid} ipv6 {vip6}" for vip6 in group.virtual_ipv6s]
     priority = group.priority
     if not 1 <= priority <= _PRIORITY_MAX:
@@ -536,7 +543,30 @@ def _vrrp_group_lines(
             "statement sets: the group answers with the MAC VRRP gives it",
             where,
         ))
+    if group.authentication and _runs_version_3(group):
+        return [*lines, "   ! review: " + review(
+            f"vrrp {gid} is written without its key: EOS runs the group in "
+            "VRRP version 3, which has no authentication (RFC 5798)",
+            where,
+        )]
     return lines + _vrrp_key_line(group, where)
+
+
+def _vrrp_version_line(group: Any) -> list[str]:
+    """``vrrp <id> ipv4 version 3`` for a group of version 3 that has an
+    IPv4 address, and no line for any other (:func:`_vrrp_group_lines`)."""
+    if group.virtual_ips and group.vrrp_version == 3:
+        return [f"   vrrp {group.group_id} ipv4 version 3"]
+    return []
+
+
+def _runs_version_3(group: Any) -> bool:
+    """Whether EOS runs *group* in VRRP version 3: a group the tree holds
+    as version 3, and a group of IPv6 addresses alone, which EOS runs in
+    version 3 whatever is stated (EOS User Manual 4.37.1F, "VRRP and
+    VARP").  EOS takes a key for version 2 alone: its manual gives ``peer
+    authentication`` to VRRPv2, IPv4 only."""
+    return group.vrrp_version == 3 or bool(group.virtual_ipv6s and not group.virtual_ips)
 
 
 def render_intent(tree: Any) -> str:  # noqa: C901

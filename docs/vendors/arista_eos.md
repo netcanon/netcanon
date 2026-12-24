@@ -277,6 +277,26 @@ interface Vlan30
 | interval | `advertisement interval <1-255>` | `timers advertise` |
 | tracking | `tracked-object <object> decrement <1-254>` and the object's `track` line | `track <interface> [decrement <n>]` |
 | key | `peer authentication text <key>` or `peer authentication ietf-md5 key-string 0 <key>` | the same without `peer` or `ietf-`, or without the `0` |
+| version | `ipv4 version 3` for a group of version 3 that has an IPv4 address; no line for version 2, EOS's default, nor for a group of IPv6 addresses alone | `ipv4 version 2`, and `no vrrp <id> ipv4 version`, which goes back to 2 |
+
+EOS states a version for a group's IPv4 addresses alone (the manual
+4.37.1F): a group of IPv4 runs version 2 unless `vrrp <id> ipv4
+version 3` is stated, and IPv6 "only supports version 3".  So the
+parser gives a group of IPv4 that states no version 2, and a group of
+IPv6 addresses alone 3, whatever is stated.  A group EOS runs in
+version 3 is written without its key: VRRP version 3 has no
+authentication (RFC 5798).  A `! review:` line says so, and the job is
+`partial`.
+
+⚠️ **A group of both families holds one version.**  The tree has one
+version for a group, and a group of IPv4 and IPv6 addresses holds the
+version of its IPv4 addresses.  The switch runs its IPv6 addresses in
+version 3 all the same.  So a group of version 2 with an IPv6 address,
+from any source, runs those addresses in version 3 on EOS, and it does
+not peer for them with a router of version 2.  No line of the output
+says so, and the matrix keeps the version lossy for it.  The other way
+round, an EOS group of both families states version 2 for both on a
+target that gives a group one version.
 
 A group has one primary address: Arista says "subsequent vrrp ipv4
 commands reassign the virtual router's primary IP address".  So of two
@@ -309,10 +329,14 @@ in a row of the job.  A row also names each group whose `tracked-object`
 line has a `shutdown` action, or names an object that tracks anything
 other than an interface's line protocol (or no object the config
 defines), and each group with a `vrrp` statement of another kind (a
-`shutdown`, a version, a delay): none of those is translated, nor is
-the `track` line of an object no group tracks.  ⚠️ Up to 0.8.2 the
-decrement was dropped, a `tracked-object` line was not read, the other
-statements were eaten, and nothing said so.
+`shutdown`, a version other than 2 or 3, a delay): none of those is
+translated, nor is the `track` line of an object no group tracks.
+⚠️ Up to 0.8.2 the decrement was dropped, a `tracked-object` line was
+not read, the other statements were eaten, and nothing said so.  And a
+`vrrp <id> ipv4 version` line was a row of the parse: a group held no
+version, and a group of version 3 from any source was written with no
+version line and with its key, so EOS ran it in version 2.  Translate
+again a config whose groups state version 3.
 
 What EOS has no statement for is a `! review:` line in the group's
 interface: a MAC a source gives one group, a group number over 255 and

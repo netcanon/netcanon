@@ -1466,6 +1466,55 @@ timestamp if your timezone matters for an audit.
   and read back, and hands each check a renderer that writes no
   version, one that says nothing and one that writes the key.
 
+- **EOS writes VRRP version 3 as `vrrp <id> ipv4 version 3`.**  EOS
+  states a version for a group's IPv4 addresses alone (EOS User Manual
+  4.37.1F, "VRRP and VARP"): they run version 2 unless `vrrp <id> ipv4
+  version 3` is stated, and its IPv6 runs version 3 alone.  Up to 0.8.2
+  the parser named that line in a row as a statement of another kind,
+  a group held no version, and the renderer wrote none, so a group of
+  version 3 from any source ran in version 2 on EOS, with its key, and
+  did not peer with the other routers of its group; the path was
+  declared `lossy` and nothing else said.  The parser now reads `vrrp
+  <id> ipv4 version 2|3`, and `no vrrp <id> ipv4 version`, which goes
+  back to 2.  It gives a group that states none EOS's default: 2 for a
+  group with an IPv4 address, and 3 for a group of IPv6 addresses
+  alone, whatever it states.  The renderer writes the line for a group
+  of version 3 that has an IPv4 address, and no line for version 2 or
+  for a group of IPv6 alone.  A group EOS runs in version 3 is written
+  without its key, under a comment line, and the job is `partial`:
+  VRRP version 3 has no authentication (RFC 5798).  Still open, so the
+  path stays `lossy`: the tree has one version for a group, and a
+  group of IPv4 and IPv6 addresses holds the version of its IPv4
+  addresses.  EOS runs that group's IPv6 addresses in version 3 all
+  the same, so a group of version 2 with an IPv6 address, from any
+  source, runs those addresses in version 3 on EOS, and no line says
+  so (the EOS vendor page does).  Over the committed inputs, the
+  groups of the two OS10 configs that state `vrrp version 3` now keep
+  their version onto EOS, and the expectation for that pair says good.
+  No committed EOS input has a VRRP group.
+  **Behaviour change:** a job onto EOS whose groups state version 3
+  writes the version line, and is `partial` where a key is left out.
+  From EOS, a group now holds a version, and the targets that write
+  one write it.  RouterOS writes `version=2` for a group of IPv4,
+  where it wrote none: RouterOS 7 runs version 3 where nothing is
+  said, so the group ran a version its EOS pair does not run, and the
+  job said `completed`.  A group of both families holds 2, so RouterOS
+  leaves it out under its comment line for a group of version 2 with
+  an IPv6 address, where it wrote the group in version 3; the job is
+  `partial`.  OS10, NX-OS, IOS-XE and Junos give the device one
+  version and count these groups when they choose it, so the version
+  an output is written in can change, and a group of the other version
+  is written under a comment line, as from any source; NX-OS no longer
+  says that the source states no version.  Guarded by
+  `test_vrrp_version_not_stated.py`, which holds each case by its lines
+  and read back, sends every source that states version 3 onto EOS,
+  pins what each target that reads a version makes of an EOS group of
+  IPv4, of IPv6 alone and of both, and hands each check a parser that
+  gives no default and a renderer
+  that writes no line, one that writes it for a group of IPv6 alone
+  and one that writes the key; and by the EOS codec's
+  `test_vrrp_as_arista_documents_it.py`.
+
 - **An IOS-XE NETCONF document that holds a VRRP group of IPv6 is
   version 3 on every group.**  OpenConfig's VRRP group has no version,
   and up to 0.8.2 every group the NETCONF codec read held none: onto

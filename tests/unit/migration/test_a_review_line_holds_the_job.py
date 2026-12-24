@@ -1126,8 +1126,9 @@ def _vrrp_groups_of_two_versions() -> CanonicalIntent:
     for one, a key on one of version 3.  OS10 and Junos have one version
     for the device, and say so in the group of the other; RouterOS and
     the IOS-XE CLI do not write a group of version 3 with a key, nor
-    Junos the key, version 3 having no authentication.  No committed input holds a key beside
-    version 3, or groups of two versions."""
+    Junos and EOS the key, version 3 having no authentication.  No
+    committed input holds a key beside version 3, or groups of two
+    versions."""
     return CanonicalIntent(
         hostname="s30",
         interfaces=[CanonicalInterface(

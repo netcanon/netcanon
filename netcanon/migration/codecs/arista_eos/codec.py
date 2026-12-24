@@ -78,9 +78,12 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/vrrp-groups/group/hsrp-version",),
     ),
     (
-        "The codec writes no VRRP version: a group whose source states "
-        "version 2 or 3 runs the target's own default, and a router of "
-        "version 2 and one of version 3 of one group do not peer.",
+        "EOS states a VRRP version for a group's IPv4 addresses alone: a "
+        "group of version 3 is written `vrrp <id> ipv4 version 3`, and one "
+        "of version 2, EOS's default, with no line.  EOS runs a group's "
+        "IPv6 addresses in version 3 whatever is stated, so a group of "
+        "version 2 that has an IPv6 address runs those in version 3, and a "
+        "router of version 2 and one of version 3 of one group do not peer.",
         ("/interfaces/interface/vrrp-groups/group/vrrp-version",),
     ),
     (

@@ -84,6 +84,7 @@ from ...canonical.intent import (
 from ...limits import charge, ticked
 from .._helpers import (
     VLAN_IDS,
+    VRRP_VERSION_NOT_STATED,
     Communities,
     GrowingIndex,
     ModesNotHeld,
@@ -553,6 +554,30 @@ def _vrrp_group_for(
     g = CanonicalVRRPGroup(group_id=gid, mode=mode)
     iface.vrrp_groups.append(g)
     return g
+
+
+def _vrrp_versions_settled(interfaces: list[CanonicalInterface]) -> None:
+    """Give each VRRP group the version EOS runs it in, once the whole
+    config is read.
+
+    EOS runs a group's IPv4 addresses in version 2 unless ``vrrp <id>
+    ipv4 version 3`` says otherwise, and its IPv6 addresses in version 3
+    alone (EOS User Manual 4.37.1F, "VRRP and VARP": the IPv6 version
+    "is not configurable").  So a group whose lines state no version
+    holds the row of ``VRRP_VERSION_NOT_STATED``, and a group of IPv6
+    addresses alone holds 3, whatever its IPv4 version line says: that
+    line has no address there to act on.  The tree holds one version for
+    a group, so a group of both families holds its IPv4 addresses'
+    version, and its IPv6 addresses run 3 on the switch all the same (a
+    known limitation).
+    """
+    for iface in interfaces:
+        for group in iface.vrrp_groups:
+            if group.virtual_ipv6s and not group.virtual_ips:
+                group.vrrp_version = 3
+            elif group.vrrp_version is None:
+                group.vrrp_version = VRRP_VERSION_NOT_STATED["arista_eos"]
+
 
 # VLAN stanza: ``vlan <id>`` optionally followed by ``   name <name>``.
 _VLAN_HEADER_RE = re.compile(r"^vlan\s+(\d+)\s*$")
@@ -1645,6 +1670,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
         _tracked_objects_resolved(raw, vrrp_said, once)
     )
     intent.dropped_tier3_sections.extend(modes.rows())
+    _vrrp_versions_settled(intent.interfaces)
 
     # GAP-EVPN-2 post-pass: stamp every CanonicalVxlan record we
     # produced with the switch-level source-interface + udp-port we
@@ -2674,6 +2700,15 @@ def _apply_iface_subcommand(  # noqa: C901
             return
         # The group's number, not the word: ``010`` and ``10`` are one.
         where = f"{iface.name} vrrp {int(gid)}"
+        # ``vrrp <gid> ipv4 version 2|3``, and ``no vrrp <gid> ipv4
+        # version``, which goes back to the default: version 2, given
+        # once the whole config is read (:func:`_vrrp_versions_settled`).
+        if words[0] == "vrrp" and words[2:4] == ["ipv4", "version"] and words[4:] in (["2"], ["3"]):
+            _vrrp_group_for(iface, int(gid), mode="vrrp").vrrp_version = int(words[4])
+            return
+        if words[0] == "no" and words[3:5] == ["ipv4", "version"] and words[5:] in ([], ["2"], ["3"]):
+            _vrrp_group_for(iface, int(gid), mode="vrrp").vrrp_version = None
+            return
         # ``vrrp <gid> ipv4 <ip> [secondary]`` (modern) or ``vrrp <gid>
         # ip <ip>`` (legacy).
         m = re.match(
@@ -2817,8 +2852,9 @@ def _apply_iface_subcommand(  # noqa: C901
             g.authentication = f"md5:{m.group(2)}"
             return
         # Any other ``vrrp <gid> ...`` sub-command (``shutdown``, a
-        # version, a delay, a key the switch has coded) is not
-        # translated, and a row names its group.  Up to 0.8.2 such a
+        # version other than 2 or 3, a delay, a key the switch has
+        # coded) is not translated, and a row names its group.  Up to
+        # 0.8.2 such a
         # line was eaten here, and nothing said so: a group that was
         # shut down came out as a group that runs.
         states_a_key = words[0] == "vrrp" and "authentication" in words[2:4]

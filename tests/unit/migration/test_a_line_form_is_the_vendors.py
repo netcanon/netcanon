@@ -392,6 +392,10 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             interface vlan<v> > {ip|ipv6} virtual-router address <v>
             track <v> interface <v> line-protocol
         """,
+        "EOS User Manual 4.37.1F, VRRP and VARP, the version of a group's IPv4 addresses "
+        "(vrrp <id> ipv4 version 2|3; IPv6 supports version 3 alone) (chapter read, December 2026)": """
+            interface {<v>|vlan<v>} > vrrp <v> ipv4 version <v>
+        """,
         "EOS User Manual, IPv4 (eos-ipv4)": """
             interface {<v>|vlan<v>} > ip address <p> secondary
             ip route <p> <v> <v>

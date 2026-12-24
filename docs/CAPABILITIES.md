@@ -664,9 +664,10 @@ gotchas").
 
 | Path | Class | Reason |
 |---|---|---|
-| `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Parses and renders a group a line a statement, as Arista's manual has them: `vrrp <N> ipv4 <VIP>` (each further address `secondary`), `priority-level`, `preempt`, `session description`, `advertisement interval`, `peer authentication`, `tracked-object`; the older `ip`, `priority`, `description`, `timers advertise` and `authentication` are read too.  ⚠️ Up to 0.8.2 each address was written without `secondary`, and EOS keeps the last such line alone.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `! review:` line in its interface says so, and the redundancy has to be made again on the target.  A group's tracking is read from `vrrp <N> track <interface>` and from `vrrp <N> tracked-object <object>`, through the object's `track <object> interface <name> line-protocol` line.  Its decrement is held and written (`…/group/track-decrements`; EOS takes 1 through 254, so 254 is written for 255, under a `! review:` line); a decrement outside 1 through 255, a `shutdown` action, an object that tracks anything else and every other `vrrp` statement are named in a row of the job, and not translated.  ⚠️ Up to 0.8.2 none of those was said, and a `tracked-object` line was not read.  ⚠️ Up to 0.7.7 the group was declared supported. |
+| `/interfaces/interface/vrrp-groups/group` | Lossy (warn) | Parses and renders a group a line a statement, as Arista's manual has them: `vrrp <N> ipv4 <VIP>` (each further address `secondary`), `priority-level`, `preempt`, `session description`, `advertisement interval`, `peer authentication`, `tracked-object`, `ipv4 version 2|3`; the older `ip`, `priority`, `description`, `timers advertise` and `authentication` are read too.  ⚠️ Up to 0.8.2 each address was written without `secondary`, and EOS keeps the last such line alone.  IETF VRRP only: a group of another protocol (HSRP, CARP) is not written, a `! review:` line in its interface says so, and the redundancy has to be made again on the target.  A group's tracking is read from `vrrp <N> track <interface>` and from `vrrp <N> tracked-object <object>`, through the object's `track <object> interface <name> line-protocol` line.  Its decrement is held and written (`…/group/track-decrements`; EOS takes 1 through 254, so 254 is written for 255, under a `! review:` line); a decrement outside 1 through 255, a `shutdown` action, an object that tracks anything else and every other `vrrp` statement are named in a row of the job, and not translated.  ⚠️ Up to 0.8.2 none of those was said, and a `tracked-object` line was not read.  ⚠️ Up to 0.7.7 the group was declared supported. |
 | `/interfaces/interface/vrrp-groups/group/track-interfaces` | Lossy (warn) | EOS tracks an object by a decrement or a shutdown (`vrrp <N> tracked-object <object> decrement <n>`): an interface the source tracks by a decrement is written, with the `track <object> interface <name> line-protocol` line it needs, and one it tracks by none is not; a `! review:` line says so.  ⚠️ Up to 0.8.2 it was written `vrrp <N> track <interface>`, a form Arista's manual does not have. |
 | `/interfaces/interface/vrrp-groups/group/virtual-mac` | Lossy (warn) | No EOS statement gives a group a MAC of its own: the group is written, and answers with the MAC VRRP gives it; a `! review:` line says so.  ⚠️ Up to 0.8.2 a line `vrrp <N> mac-address` was written, which the manual does not have. |
+| `/interfaces/interface/vrrp-groups/group/vrrp-version` | Lossy (warn) | EOS states a version for a group's IPv4 addresses alone (`vrrp <N> ipv4 version 2|3`, EOS User Manual 4.37.1F, "VRRP and VARP"): a group of version 3 that has an IPv4 address is written `vrrp <N> ipv4 version 3`, and one of version 2, EOS's default, with no line.  The parser gives a group of IPv4 that states no version 2, and one of IPv6 addresses alone 3, which is all EOS's IPv6 runs.  A group EOS runs in version 3 is written without its key, which version 3 does not have (RFC 5798), under a `! review:` line.  Lossy because EOS runs a group's IPv6 addresses in version 3 whatever is stated: a group of version 2 that has an IPv6 address runs those in version 3, and does not peer for them with a router of version 2; no line says so.  ⚠️ Up to 0.8.2 the version line was a row of the parse, a group held no version, and a group of version 3 was written with no version line and with its key, so EOS ran it in version 2. |
 | `/interfaces/interface/dhcp-client` | Supported | `ip address dhcp`, read and written (Arista's AVD writes it as the interface's `ip address` line).  Beside a static address it is not written, and a review line says so, which holds the job.  Up to 0.8.2 it was neither read nor written, and the interface came out with no address. |
 | `/interfaces/interface/dhcp-client-v6` | Lossy (warn) | `ipv6 address auto-config`, an address made from router advertisements, is read and written.  Arista's manual has no DHCPv6 client: an interface that takes its address from a DHCPv6 server is written without it, under a `! review:` line that holds the job, unless an EOS config stated `ipv6 address dhcp`.  ⚠️ Up to 0.8.2 both were written in IOS-XE's words (`autoconfig`, `dhcp`), and `auto-config` was not read. |
 | `/interfaces/interface/{tunnel-source-address,tunnel-source-interface,tunnel-destination}` | Supported | A tunnel's ends as AVD writes them: `tunnel source interface <name>` or `tunnel source <address>`, `tunnel destination <address>`.  Another form is a row; a destination that is a host name is a `! review:` line onto EOS.  Up to 0.8.2 the three paths were unsupported, and an EOS tunnel came out with no ends. |
@@ -4889,25 +4890,33 @@ into routinely:
   version 3 do not peer, so the version a source states is held on the
   group (`vrrp-version`): OS10 states it for the whole switch (`vrrp
   version 3`), as Junos does (`protocols vrrp version-3`), RouterOS
-  and FortiOS on each group (`version=3`, `set version 3`), and an
+  and FortiOS on each group (`version=3`, `set version 3`), EOS for a
+  group's IPv4 addresses (`vrrp <id> ipv4 version 3`), and an
   IOS-XE group of a VRRPv3 block, and an NX-OS `vrrpv3` group, is
   version 3.  Where a config states
   none, the group holds its platform's default where a vendor page
   says what it is: version 2 for an IOS-XE group of the classic form
-  in a config with no `fhrp version vrrp v3` and for an NX-OS `vrrp`
-  group, version 3 for a group of a RouterOS 7 export.  An IOS-XE
+  in a config with no `fhrp version vrrp v3`, for an NX-OS `vrrp`
+  group and for an EOS group of IPv4 addresses, version 3 for a group
+  of a RouterOS 7 export and for an EOS group of IPv6 addresses alone,
+  whatever it states (EOS's IPv6 "only supports version 3").  An IOS-XE
   NETCONF document that holds a VRRP group of IPv6 and says it is
   IOS-XE's (an element of a `Cisco-IOS-XE-` model) holds version 3 on
   every group, those of IPv4 alone included: IOS-XE runs one version
   for the device, and only version 3 has IPv6 (Cisco's "VRRPv3
   Protocol Support").  A document of OpenConfig alone does not say
   whose it is, and holds none.  Elsewhere it holds none, and is written in the
-  target's default, as before: a group of IPv6 from EOS, AOS-CX,
-  AOS-S, OS10, Junos or a FortiOS `config vrrp6` holds none, since no
+  target's default, as before: a group of IPv6 from AOS-CX, AOS-S,
+  OS10, Junos or a FortiOS `config vrrp6` holds none, since no
   vendor page read says which version it runs.  OS10, RouterOS, FortiOS and the IOS-XE
   CLI write the version.  Every other codec declares the path, `lossy`
-  where the group is written with no version (EOS, AOS-S, OPNsense and
-  the IOS-XE NETCONF codec) or in the device's one version (NX-OS,
+  where the group is written with no version (AOS-S, OPNsense and
+  the IOS-XE NETCONF codec), for its IPv4 addresses alone (EOS, which
+  writes `vrrp <id> ipv4 version 3` for a group of version 3 and no
+  line for version 2, its default, and runs a group's IPv6 addresses
+  in version 3 whatever is stated, so a group of version 2 with an
+  IPv6 address runs those in version 3 and does not peer for them
+  with a router of version 2) or in the device's one version (NX-OS,
   which writes the version most of the groups state, and a group of
   the other version in it under a review line; Junos, which writes
   `protocols vrrp version-3` where as many groups state 3 as 2 or
@@ -4919,7 +4928,10 @@ into routinely:
   RouterOS or IOS-XE, where a key is version 2's alone: RFC 5798
   gives version 3 no authentication, so the key had no effect on the
   wire.  A comment line says so, and to write the group by hand
-  without the key if that is meant; the job is `partial`.  From
+  without the key if that is meant; the job is `partial`.  EOS writes
+  such a group, and any group of IPv6 addresses alone, without its
+  key, as Junos does under `version-3`; a comment line says so, and
+  the job is `partial`.  From
   RouterOS 7 to RouterOS 7 such a group is written with the words of
   its source, in the renderer's fixed order, which is the group the
   device runs.

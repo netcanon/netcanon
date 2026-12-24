@@ -677,8 +677,14 @@ def trunk_list_read(
 #:   (``protocols vrrp version-3``, for every group of the device),
 #:   which is read, and not what a group runs without it -- a group of
 #:   IPv6 included.
-#: * EOS, AOS-CX, AOS-S, OS10: None.  No vendor page was read for it,
-#:   for a group of IPv4 or of IPv6.
+#: * EOS: 2.  Arista's EOS User Manual, 4.37.1F, "VRRP and VARP": a
+#:   group of IPv4 runs VRRPv2 unless ``vrrp <id> ipv4 version 3`` is
+#:   stated (``no vrrp <id> ipv4 version`` goes back to 2), and IPv6
+#:   "only supports version 3".  The parser gives a group of IPv6
+#:   addresses alone 3, whatever this table says; a group of both
+#:   families holds the version of its IPv4 addresses.
+#: * AOS-CX, AOS-S, OS10: None.  No vendor page was read for it, for a
+#:   group of IPv4 or of IPv6.
 #: * IOS-XE NETCONF: None, for a document with no VRRP group of IPv6.
 #:   OpenConfig's VRRP group has no version, and the codec reads no
 #:   ``fhrp version vrrp v3``, so a group of the classic form cannot be
@@ -697,7 +703,7 @@ def trunk_list_read(
 #: ``tests/unit/migration/test_vrrp_version_not_stated.py``, which holds
 #: each row to a value typed by hand and each parser to its row.
 VRRP_VERSION_NOT_STATED: dict[str, int | None] = {
-    "arista_eos": None,
+    "arista_eos": 2,
     "aruba_aoscx": None,
     "aruba_aoss": None,
     "cisco_iosxe": None,

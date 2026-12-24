@@ -1056,10 +1056,12 @@ the policy locally:
 * **`netcanon/migration/codecs/_helpers.py::VRRP_VERSION_NOT_STATED`**
   — the VRRP version a group runs where its config states none, by
   codec: 2 on `cisco_iosxe_cli` (a group of the classic form, in a
-  config with no `fhrp version vrrp v3`) and on `cisco_nxos` (a
-  group of `feature vrrp`), 3 on `mikrotik_routeros` (a group of an
-  export of RouterOS 7), `None` -- not established -- on every other
-  codec.  `cisco_iosxe` (NETCONF) fills 3 for every group of a
+  config with no `fhrp version vrrp v3`), on `cisco_nxos` (a
+  group of `feature vrrp`) and on `arista_eos` (a group with an IPv4
+  address; the parser gives a group of IPv6 addresses alone 3,
+  whatever it states, since EOS's IPv6 runs version 3 alone), 3 on
+  `mikrotik_routeros` (a group of an export of RouterOS 7), `None` --
+  not established -- on every other codec.  `cisco_iosxe` (NETCONF) fills 3 for every group of a
   document that holds a group of IPv6 and says it is IOS-XE's,
   whatever its row says: IOS-XE runs one version for the device, and
   only version 3 has IPv6.  The vendors' sentences are in the
@@ -1069,7 +1071,10 @@ the policy locally:
   statement for it: Junos writes `protocols vrrp version-3` for every
   group where as many state 3 as state 2, or more, and nothing for
   version 2, its
-  path declared `lossy`.  Held by
+  path declared `lossy`; EOS writes `vrrp <id> ipv4 version 3` for a
+  group of version 3 that has an IPv4 address, and nothing for
+  version 2, its path declared `lossy` for a group of both families,
+  whose IPv6 addresses EOS runs in version 3.  Held by
   `tests/unit/migration/test_vrrp_version_not_stated.py`.
 
 * **`netcanon/migration/_route_distances.py`** — what a static route

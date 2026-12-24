@@ -24,8 +24,15 @@ from pathlib import Path
 import pytest
 
 from netcanon.migration._tier3_detection import is_left_out_row
-from netcanon.migration.canonical.intent import CanonicalIntent
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalIPv4Address,
+    CanonicalVRRPGroup,
+)
 from netcanon.migration.codecs._helpers import VRRP_VERSION_NOT_STATED
+from netcanon.migration.codecs.arista_eos import parse as eos_parse
+from netcanon.migration.codecs.arista_eos import render as eos_render
 from netcanon.migration.codecs.cisco_iosxe import codec as netconf_codec
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as iosxe_parse
 from netcanon.migration.codecs.juniper_junos import render as junos_render
@@ -40,9 +47,11 @@ from tests.unit.migration.test_opnsense import _CARP_MIN
 #: for a group of the classic form ("By default, the VRRP version is set
 #: to version 2."), NX-OS 2 (``no feature vrrp`` removes "the VRRPv2
 #: configuration"), RouterOS 7 3 ("Which VRRP version to use. Default:
-#: `3`."), and no default established for the others.
+#: `3`."), EOS 2 for a group of IPv4 (Arista's EOS User Manual,
+#: 4.37.1F, "VRRP and VARP": VRRPv2 unless ``vrrp <id> ipv4 version 3``
+#: is stated), and no default established for the others.
 EXPECTED: dict[str, int | None] = {
-    "arista_eos": None,
+    "arista_eos": 2,
     "aruba_aoscx": None,
     "aruba_aoss": None,
     "cisco_iosxe": None,
@@ -731,3 +740,342 @@ class TestIOSXENetconf:
 
 def _versions_of(iface) -> list[int | None]:
     return [g.vrrp_version for g in iface.vrrp_groups if g.mode == "vrrp"]
+
+
+# ---------------------------------------------------------------------------
+# EOS: ``vrrp <id> ipv4 version 2|3``
+# ---------------------------------------------------------------------------
+
+#: The line of Arista's EOS User Manual, 4.37.1F, "VRRP and VARP", for
+#: the version of a group's IPv4 addresses, typed from its syntax
+#: (``vrrp <group> ipv4 version <2|3>``), as the parser reads it in an
+#: interface and the renderer writes it.
+EOS_V3_LINE = "   vrrp 1 ipv4 version 3"
+EOS = UNSTATED["arista_eos"]
+EOS_V3 = EOS.replace("   vrrp 1 ipv4 10.0.0.1\n", "   vrrp 1 ipv4 10.0.0.1\n" + EOS_V3_LINE + "\n")
+#: A group of IPv6 addresses alone, which EOS runs in version 3: "IPv6
+#: version is not configurable as it only supports version 3".
+EOS_V6 = "hostname sw\n!\ninterface Vlan10\n   ipv6 address 2001:db8::2/64\n   vrrp 1 ipv6 2001:db8::1\n!\n"
+EOS_BOTH = EOS.replace("   vrrp 1 ipv4 10.0.0.1\n", "   vrrp 1 ipv4 10.0.0.1\n   vrrp 1 ipv6 2001:db8::1\n")
+EOS_KEY = "plain:fakeKey"
+
+#: NX-OS's ``vrrpv3`` group of IPv4: version 3.
+NXOS_V3 = NXOS_VRRP.replace("feature vrrp\n", "feature vrrpv3\n").replace(
+    "  vrrp 10\n    address 10.0.0.1\n", "  vrrpv3 10 address-family ipv4\n    address 10.0.0.1 primary\n",
+)
+
+#: A text of each codec whose parser holds a VRRP version, each group of
+#: it version 3 (an IOS-XE NETCONF document: by its group of IPv6).
+STATES_3: dict[str, str] = {
+    "arista_eos": EOS_V3,
+    "cisco_iosxe": _with(IOSXE_NATIVE, _two_ports(V4_GROUP, V6_GROUP)),
+    "cisco_iosxe_cli": IOS_V3,
+    "cisco_nxos": NXOS_V3,
+    "dell_os10": UNSTATED["dell_os10"].replace("hostname tor1\n!\n", "hostname tor1\n!\nvrrp version 3\n!\n"),
+    "fortigate_cli": _fortios("set version 3"),
+    "juniper_junos": JUNOS + VERSION_3 + "\n",
+    "mikrotik_routeros": ROS7,
+}
+
+#: The codecs of the table whose parser holds no version of a group, with
+#: the reason.
+STATES_NONE: dict[str, str] = {
+    "aruba_aoscx": "the parser reads no VRRP version",
+    "aruba_aoss": "the parser reads no VRRP version",
+    "opnsense": "a CARP group has no VRRP version, and no OPNsense page describes its vrrp mode",
+}
+
+
+def test_each_codec_that_holds_a_version_is_a_source_of_version_3() -> None:
+    assert set(STATES_3) | set(STATES_NONE) == set(EXPECTED)
+    assert not set(STATES_3) & set(STATES_NONE)
+    for codec in STATES_3:
+        assert set(_versions(get_codec(codec).parse(STATES_3[codec]))) == {3}, codec
+
+
+def _eos_tree(*groups: CanonicalVRRPGroup) -> CanonicalIntent:
+    """Each group on a routed port of its own."""
+    return CanonicalIntent(hostname="r1", source_vendor="dell_os10", interfaces=[
+        CanonicalInterface(
+            name=f"Ethernet{n}", enabled=True,
+            ipv4_addresses=[CanonicalIPv4Address(ip=f"10.{n}.0.2", prefix_length=24)],
+            vrrp_groups=[group],
+        )
+        for n, group in enumerate(groups, start=1)
+    ])
+
+
+def _eos_group(gid: int, **fields) -> CanonicalVRRPGroup:
+    fields.setdefault("virtual_ips", [f"10.{gid}.0.1"])
+    return CanonicalVRRPGroup(group_id=gid, mode="vrrp", **fields)
+
+
+def _version_lines(rendered: str) -> list[str]:
+    return [ln for ln in rendered.splitlines() if " ipv4 version " in ln and "review" not in ln]
+
+
+class TestEOS:
+    """EOS states the version of a group's IPv4 addresses (``vrrp <id>
+    ipv4 version 2|3``, version 2 where none is stated) and runs its IPv6
+    addresses in version 3 alone.  Up to 0.8.2 the line was a row of the
+    parse, and a group held no version."""
+
+    codec = get_codec("arista_eos")
+
+    def test_the_line_of_the_manual_is_read(self) -> None:
+        tree = self.codec.parse(EOS_V3)
+        assert _versions(tree) == [3]
+        assert not [row for row in tree.dropped_tier3_sections if "vrrp" in str(row)]
+
+    def test_version_2_is_read(self) -> None:
+        assert _versions(self.codec.parse(EOS_V3.replace("version 3", "version 2"))) == [2]
+
+    def test_the_no_form_goes_back_to_2(self) -> None:
+        text = EOS_V3.replace(EOS_V3_LINE + "\n", EOS_V3_LINE + "\n   no vrrp 1 ipv4 version\n")
+        assert _versions(self.codec.parse(text)) == [2]
+
+    def test_a_version_eos_does_not_have_is_a_row(self) -> None:
+        tree = self.codec.parse(EOS_V3.replace("version 3", "version 4"))
+        assert _versions(tree) == [2]
+        rows = [str(row) for row in tree.dropped_tier3_sections if "Vlan10 vrrp 1" in str(row)]
+        assert len(rows) == 1 and "of another kind" in rows[0], rows
+
+    @pytest.mark.parametrize("stated", ["", "   vrrp 1 ipv4 version 2\n"], ids=["none", "2"])
+    def test_a_group_of_ipv6_alone_is_3(self, stated: str) -> None:
+        text = EOS_V6.replace("   vrrp 1 ipv6", stated + "   vrrp 1 ipv6")
+        assert _versions(self.codec.parse(text)) == [3]
+
+    def test_a_group_of_both_families_holds_the_version_of_its_ipv4_addresses(self) -> None:
+        """A known limitation: the tree holds one version for a group,
+        and the switch runs the group's IPv6 addresses in version 3 all
+        the same."""
+        assert _versions(self.codec.parse(EOS_BOTH)) == [2]
+        both_v3 = EOS_BOTH.replace("   vrrp 1 ipv6", EOS_V3_LINE + "\n   vrrp 1 ipv6")
+        assert _versions(self.codec.parse(both_v3)) == [3]
+
+    def test_a_parser_that_gives_no_default_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(eos_parse, "_vrrp_versions_settled", lambda interfaces: None)
+        with pytest.raises(AssertionError):
+            test_each_parser_applies_its_row("arista_eos")
+        with pytest.raises(AssertionError):
+            self.test_a_group_of_ipv6_alone_is_3("")
+
+
+class TestEOSAsTarget:
+    """A group of version 3 that has an IPv4 address is written ``vrrp
+    <id> ipv4 version 3``; a group of version 2, of none, or of IPv6
+    addresses alone has no line, and the parser reads back what EOS runs.
+    A group EOS runs in version 3 is written without its key, under a
+    comment line: VRRP version 3 has no authentication (RFC 5798), and
+    EOS gives ``peer authentication`` to version 2 alone."""
+
+    codec = get_codec("arista_eos")
+
+    def test_a_group_of_3_is_written_with_the_line_and_read_back(self) -> None:
+        out = self.codec.render(_eos_tree(_eos_group(1, vrrp_version=3)))
+        assert _version_lines(out) == [EOS_V3_LINE]
+        assert "review" not in out
+        assert _versions(self.codec.parse(out)) == [3]
+
+    def test_groups_of_2_and_of_none_have_no_line_and_read_back_2(self) -> None:
+        out = self.codec.render(_eos_tree(_eos_group(1, vrrp_version=2), _eos_group(2)))
+        assert _version_lines(out) == []
+        assert _versions(self.codec.parse(out)) == [2, 2]
+
+    def test_a_group_of_ipv6_alone_has_no_line_and_reads_back_3(self) -> None:
+        out = self.codec.render(_eos_tree(
+            _eos_group(1, virtual_ips=[], virtual_ipv6s=["2001:db8:1::1"], vrrp_version=3),
+        ))
+        assert "   vrrp 1 ipv6 2001:db8:1::1" in out.splitlines()
+        assert _version_lines(out) == []
+        assert _versions(self.codec.parse(out)) == [3]
+
+    def test_version_3_goes_from_eos_to_eos(self) -> None:
+        out = self.codec.render(self.codec.parse(EOS_V3))
+        assert _version_lines(out) == [EOS_V3_LINE]
+        assert _versions(self.codec.parse(out)) == [3]
+
+    @pytest.mark.parametrize("source", sorted(STATES_3))
+    def test_version_3_goes_from_each_source_that_states_one(self, source: str) -> None:
+        job = run_plan(get_codec(source), self.codec, STATES_3[source])
+        assert job.rendered is not None, job.error
+        back = self.codec.parse(job.rendered)
+        assert _versions(back) and set(_versions(back)) == {3}, job.rendered
+        of_ipv4 = [g for i in back.interfaces for g in i.vrrp_groups if g.virtual_ips]
+        assert of_ipv4, job.rendered
+        assert len(_version_lines(job.rendered)) == len(of_ipv4), job.rendered
+
+    def test_a_key_is_not_written_for_version_3(self) -> None:
+        out = self.codec.render(_eos_tree(_eos_group(1, vrrp_version=3, authentication=EOS_KEY)))
+        assert "fakeKey" not in out and "peer authentication" not in out
+        said = [ln for ln in out.splitlines() if "review" in ln and "without its key" in ln]
+        assert len(said) == 1 and "vrrp 1" in said[0] and "version 3" in said[0], out
+        assert _version_lines(out) == [EOS_V3_LINE]
+
+    def test_a_key_is_not_written_for_a_group_of_ipv6_alone(self) -> None:
+        out = self.codec.render(_eos_tree(
+            _eos_group(1, virtual_ips=[], virtual_ipv6s=["2001:db8:1::1"], authentication=EOS_KEY),
+        ))
+        assert "fakeKey" not in out
+        assert [ln for ln in out.splitlines() if "review" in ln and "without its key" in ln], out
+
+    def test_a_key_is_written_for_version_2(self) -> None:
+        out = self.codec.render(_eos_tree(_eos_group(1, vrrp_version=2, authentication=EOS_KEY)))
+        assert "   vrrp 1 peer authentication text fakeKey" in out.splitlines()
+        assert "without its key" not in out
+
+    def test_a_keyed_group_of_3_holds_the_job(self) -> None:
+        job = run_plan(get_codec("mikrotik_routeros"), self.codec, ROS7_KEYED)
+        assert job.rendered is not None, job.error
+        assert "fakeKey1" not in job.rendered
+        assert [w for w in job.warnings if "without its key" in w], job.warnings
+        assert job.status == MigrationJobStatus.partial
+
+    def test_a_renderer_that_writes_no_line_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(eos_render, "_vrrp_version_line", lambda group: [])
+        with pytest.raises(AssertionError):
+            self.test_a_group_of_3_is_written_with_the_line_and_read_back()
+
+    def test_a_renderer_that_writes_the_line_for_ipv6_alone_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(
+            eos_render, "_vrrp_version_line",
+            lambda group: [f"   vrrp {group.group_id} ipv4 version 3"] if group.vrrp_version == 3 else [],
+        )
+        with pytest.raises(AssertionError):
+            self.test_a_group_of_ipv6_alone_has_no_line_and_reads_back_3()
+
+    def test_a_renderer_that_writes_the_key_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(eos_render, "_runs_version_3", lambda group: False)
+        with pytest.raises(AssertionError):
+            self.test_a_key_is_not_written_for_version_3()
+        with pytest.raises(AssertionError):
+            self.test_a_key_is_not_written_for_a_group_of_ipv6_alone()
+
+
+#: An EOS config of a group of IPv4 addresses, one of IPv6 addresses
+#: alone and one of both, none stating a version: EOS runs the first in
+#: version 2, the second in version 3, and the IPv4 addresses of the
+#: third in version 2 and its IPv6 addresses in version 3.
+EOS_FAMILIES = (
+    "hostname eos1\n!\n"
+    "interface Vlan10\n   ip address 10.0.10.1/24\n   vrrp 10 ipv4 10.0.10.254\n!\n"
+    "interface Vlan20\n   ipv6 address 2001:db8:20::1/64\n   vrrp 20 ipv6 2001:db8:20::fe\n!\n"
+    "interface Vlan30\n   ip address 10.0.30.1/24\n   ipv6 address 2001:db8:30::1/64\n"
+    "   vrrp 30 ipv4 10.0.30.254\n   vrrp 30 ipv6 2001:db8:30::fe\n!\n"
+    "end\n"
+)
+
+#: What each target that reads a group's version makes of EOS_FAMILIES,
+#: typed from the outputs the change was measured on (up to 0.8.2 the
+#: groups held no version): the job's status, each interface's groups'
+#: versions as the target's parser reads the output back, lines the
+#: output holds, and text it must not hold.
+#:
+#: * RouterOS writes ``version=2`` where it wrote none (RouterOS 7 runs
+#:   version 3 where nothing is said), and leaves the group of both
+#:   families out under the line that names it, since a group of version
+#:   2 has no IPv6 address; up to 0.8.2 that group was written in
+#:   version 3 and the job said ``completed``.
+#: * Junos, OS10, IOS-XE and FortiOS count the groups' versions: a line
+#:   says which group runs the other version.
+#: * NX-OS no longer says the source states no version.
+FROM_EOS: dict[str, tuple[MigrationJobStatus, dict[str, list[int | None]], tuple[str, ...], tuple[str, ...]]] = {
+    "arista_eos": (
+        MigrationJobStatus.completed,
+        {"Vlan10": [2], "Vlan20": [3], "Vlan30": [2]},
+        (),
+        (" ipv4 version ",),
+    ),
+    "mikrotik_routeros": (
+        MigrationJobStatus.partial,
+        {"Vlan10": [2], "Vlan20": [3]},
+        (
+            "add interface=Vlan10 name=vrrp10 vrid=10 version=2",
+            "add interface=Vlan20 name=vrrp20 vrid=20 version=3 v3-protocol=ipv6",
+            "# review: VRRP group 30 of 'Vlan30' is not written: its source states VRRP version 2 and an "
+            "IPv6 virtual address, and version 2 has no IPv6 address",
+        ),
+        ("vrid=30",),
+    ),
+    "juniper_junos": (
+        MigrationJobStatus.partial,
+        {"Vlan10": [None], "Vlan20": [None], "Vlan30": [None]},
+        (
+            "# review: the source states VRRP version 3 for group 20; the output does not state protocols "
+            "vrrp version-3, as more groups here state 2 than 3, and Junos runs one version for every "
+            "group -- a router of the group that runs version 3 does not peer with it",
+        ),
+        ("set protocols vrrp version-3",),
+    ),
+    "dell_os10": (
+        MigrationJobStatus.partial,
+        {"vlan10": [2], "vlan20": [2], "vlan30": [2]},
+        (
+            "vrrp version 2",
+            "! review: the source states VRRP version 3 for the group, and the switch is written to "
+            "version 2: OS10 has one VRRP version for the whole switch, written as the version most of "
+            "the groups here state, so the other routers of this group have to run version 2 too",
+        ),
+        (),
+    ),
+    "cisco_iosxe_cli": (
+        MigrationJobStatus.partial,
+        {"Vlan10": [3], "Vlan30": [3]},
+        (
+            "fhrp version vrrp v3",
+            "! review: every VRRP group here is version 3: the source states version 3 for a group, and "
+            "IOS-XE has one version for the whole device, so the other routers of each IPv4 group have to "
+            "run version 3 too; the source states version 2 for Vlan10 vrrp 10, Vlan30 vrrp 30",
+        ),
+        (),
+    ),
+    "cisco_nxos": (
+        MigrationJobStatus.partial,
+        {"Vlan10": [2], "Vlan20": [None], "Vlan30": [None]},
+        (),
+        ("the source states no VRRP version",),
+    ),
+    "fortigate_cli": (
+        MigrationJobStatus.partial,
+        {"Vlan10": [2], "Vlan20": [None], "Vlan30": [2]},
+        (
+            "# review: the group runs VRRP version 3, and FortiOS's config vrrp6 is written with no "
+            "version: its other routers must run the version FortiOS runs",
+        ),
+        (),
+    ),
+}
+
+
+class TestEOSAsSource:
+    """A group from EOS holds the version EOS runs it in, so each target
+    that writes a version writes that one, or says the group runs
+    another.  Each target's output is pinned whole for the lines that
+    moved, and each pin is shown to depend on the default."""
+
+    codec = get_codec("arista_eos")
+
+    def test_each_target_that_reads_a_version_is_named(self) -> None:
+        assert set(FROM_EOS) <= set(list_public_codecs())
+
+    @pytest.mark.parametrize("target", sorted(FROM_EOS))
+    def test_what_each_target_makes_of_the_groups(self, target: str) -> None:
+        status, versions, lines, absent = FROM_EOS[target]
+        codec = get_codec(target)
+        job = run_plan(self.codec, codec, EOS_FAMILIES)
+        assert job.rendered is not None, job.error
+        back = {i.name: [g.vrrp_version for g in i.vrrp_groups] for i in codec.parse(job.rendered).interfaces
+                if i.vrrp_groups}
+        assert back == versions, job.rendered
+        written = {ln.strip() for ln in job.rendered.splitlines()}
+        assert [ln for ln in lines if ln not in written] == [], job.rendered
+        assert [text for text in absent if text in job.rendered] == [], job.rendered
+        assert job.status == status, (job.status, job.warnings)
+
+    @pytest.mark.parametrize("target", sorted(FROM_EOS))
+    def test_a_parser_that_gives_no_default_fails_each_pin(
+        self, target: str, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(eos_parse, "_vrrp_versions_settled", lambda interfaces: None)
+        with pytest.raises(AssertionError):
+            self.test_what_each_target_makes_of_the_groups(target)
