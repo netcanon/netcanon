@@ -323,7 +323,10 @@ a rule to its page, not here.
 - **Never** patch `ConnectHandler` or `paramiko.SSHClient` directly in tests —
   patch `netcanon.api.routes.backups.get_collector` instead (the single
   factory used by the backup route).
-  Check: no automated check.
+  Check: `tests/unit/test_device_clients_are_not_patched.py` reads every
+  Python file under `tests/` and fails for a patch of either name, by
+  `patch`, `patch.object`, `monkeypatch.setattr`, `setattr` or an
+  assignment; a target built when the test runs is not seen.
 - **Never** assert on the POST `/api/v1/backups` response body for final job
   state — it always returns `pending` (the job runs in the background).  Since
   #27 the job runs on a dedicated executor (`backup_runner.submit_backup_job`),

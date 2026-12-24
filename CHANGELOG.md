@@ -731,6 +731,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **The rule against patching a device client in tests is checked.**
+  A test reads every Python file under `tests/` as a syntax tree and
+  fails for a patch of `ConnectHandler` or `SSHClient` -- by `patch`
+  (a call or a decorator, under any name it is imported as),
+  `patch.object`, `monkeypatch.setattr`, `setattr` or an assignment --
+  where the rule asks for `get_collector` to be patched instead.  It
+  fails as well for a test tree it finds too few files in, and if it
+  does not see the patch of `get_collector` the integration conftest
+  makes.  Making a real `SSHClient` is not a patch, and is allowed.
+  The rule's `Check:` names the test.
+
 - **The paging rule is checked over every shipped definition.**  A
   test reads each device definition the library ships, found by glob,
   and fails for a Cisco definition that sends `terminal length` or an
