@@ -1391,6 +1391,41 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Two LAGs are no longer written onto Junos as one bundle, and a job
+  says where a LAG keeps a name that is no bundle's.**  A Junos bundle
+  is `ae<N>`, and the renderer takes the number a LAG's name ends in.
+  A name with no digits was numbered by a count of its own, which did
+  not look at the numbers taken: a RouterOS `bond0` beside a
+  `bond-wan` was `ae0` twice, one bundle of the ports of two.  With no
+  entry for `bond-wan` the job was `partial` and listed the name, and
+  did not say the two were merged; with the name mapped to itself it
+  was `completed`.  Now a LAG named `ae<N>` keeps its number, a name
+  that ends in digits takes its own where no bundle and no interface
+  of the tree has it, and each other LAG takes the lowest free number,
+  whatever the order of the LAGs.  A name mapped to itself also left
+  the LAG's address on `bond-wan` while its ports were in the bundle:
+  where a line of the output has a LAG by a name that is not its
+  `ae<N>`, a comment line and a warning of the job name both, with the
+  port map entry that moves the lines, and the job is `partial`.  A
+  LAG no other line refers to is not said.  A name of more than eight
+  words is not looked for in the output, and is said to be one other
+  lines may have: with no such bound, 625,000 characters of LAG names
+  made of the word `interface` took this check 52 seconds, and a plan
+  request may hold 10,000,000.  Of the committed inputs,
+  three FortiOS configs gain such comment lines onto Junos and nothing
+  else, in jobs that were `partial` already; every other output is
+  unchanged, and no job's status changes.  `docs/vendors/juniper_junos.md`
+  says so.  Guarded by
+  `tests/unit/migration/codecs/juniper_junos/test_a_bundle_number_is_its_own.py`:
+  the numbers, in either order of the LAGs; each answer an operator
+  can give (another name, the name itself, null), each output read for
+  the ports of each bundle and the device of each address; the entry
+  the warning offers, taken from its words and used; the lines that
+  have a LAG's old name beside those that hold the same word for a
+  VLAN or a description; how many names are looked for on a line,
+  counted; and a request whose time runs out in this check, which is
+  refused and holds no output.
+
 - **Two VRRP groups with one id are no longer written onto RouterOS
   under one name, and the old output lost one of them.**  RouterOS
   writes a VRRP group as an interface of its own, in `/interface

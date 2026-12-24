@@ -112,6 +112,18 @@ output is the EX / QFX form: a bundle's members are written under
   `completed` -- and any word after `802.3ad` was taken for a
   bundle's name, so `802.3ad lacp force-up` moved the port into a
   bundle called `lacp`.  Translate such a config again.
+  Written from another vendor, a LAG takes the number its name ends
+  in (`Port-Channel10` is `ae10`) where no other bundle and no
+  interface of the config has it, and otherwise the lowest free one;
+  no two LAGs have one number.  An address, a VRF or a DHCP pool
+  follows the LAG by its name in the port map: where the LAG has kept
+  a name that is no bundle's (`bond-wan` mapped to itself), those
+  lines have the old name while the member ports are in `ae<N>`.  A
+  `# review:` line and a warning of the job say so, with the number,
+  and the job is `partial`; an entry from the LAG's name in the source
+  to that `ae<N>` moves them.  ⚠️ Up to 0.8.2 a LAG whose name has no
+  digits could be given another LAG's number, and the ports of both
+  were one bundle: translate such a config again.
   A member link is written with its own physical settings and its
   bundle, and with no logical unit: the unit -- its family, its VLANs,
   its addresses -- is the bundle's, on `ae<N>`.  Juniper's examples

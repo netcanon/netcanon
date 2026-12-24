@@ -76,6 +76,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
+from collections.abc import Iterator
 from typing import Any, NamedTuple
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
@@ -120,7 +121,7 @@ from ...canonical.transforms import (
     is_every_vlan,
     vlan_interfaces_by_another_name,
 )
-from ...limits import charge
+from ...limits import charge, ticked
 from .._helpers import (
     V3_NO_ACCESS,
     a_few_named,
@@ -438,38 +439,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # passive`` or static (no LACP).  LAG name is the canonical-side
     # vendor-native name (Cisco/Arista ``Port-Channel10``,
     # Aruba/AOS-S ``Trk1``, MikroTik ``bond1``).  Map to Junos's
-    # ``ae<N>`` form via :func:`_lag_name_to_ae`.
+    # ``ae<N>`` form, one number a bundle (:func:`_bundle_numbers`).
     lag_mode_by_canonical_name = {
         lag.name: (lag.mode or "active") for lag in tree.lags
     }
-    lag_ae_by_canonical_name: dict[str, str] = {}
-    _used_ae_ids: set[int] = set()
-    _next_ae_fallback_state = [0]  # list-of-one so closures can mutate
-    for lag in tree.lags:
-        ae_name, ae_id = _lag_name_to_ae(
-            lag.name, _used_ae_ids, _next_ae_fallback_state[0],
-        )
-        if ae_id is not None:
-            _used_ae_ids.add(ae_id)
-        else:
-            _next_ae_fallback_state[0] += 1
-        lag_ae_by_canonical_name[lag.name] = ae_name
-
-    def _ae_for(bundle: str) -> str:
-        """The ``ae<N>`` of the bundle *bundle* (a ``lag_member_of``),
-        made where the tree has no LAG record of that name (parser
-        drift or partial input), so that a member is still wired up."""
-        ae_name = lag_ae_by_canonical_name.get(bundle)
-        if ae_name is None:
-            ae_name, ae_id = _lag_name_to_ae(
-                bundle, _used_ae_ids, _next_ae_fallback_state[0],
-            )
-            if ae_id is not None:
-                _used_ae_ids.add(ae_id)
-            else:
-                _next_ae_fallback_state[0] += 1
-            lag_ae_by_canonical_name[bundle] = ae_name
-        return ae_name
+    ae_numbers = _bundle_numbers(tree)
+    lag_ae_by_canonical_name = {
+        bundle: f"ae{number}" for bundle, number in ae_numbers.items()
+    }
 
     # A member link of an aggregated Ethernet bundle takes no logical
     # unit: Junos refuses a ``unit`` on a port that has ``802.3ad
@@ -689,7 +666,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # Map the canonical LAG name (Cisco/Arista ``Port-Channel10``,
         # Aruba ``Trk1``, MikroTik ``bond1``) to its ``ae<N>``.
         if iface.lag_member_of:
-            ae_name = _ae_for(iface.lag_member_of)
+            ae_name = lag_ae_by_canonical_name[iface.lag_member_of]
             alone = _what_a_member_states_alone(
                 iface, bundle_layer2.get(iface.lag_member_of),
             )
@@ -831,16 +808,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # Junos requires:
     #   * ``set chassis aggregated-devices ethernet device-count <N>``
     #     once at the chassis level — N must be at least the highest
-    #     ae<id> in use; we use ``max(used_ae_ids) + 1``.
+    #     ae<id> in use; we use the highest number given, plus one.
     #   * ``set interfaces ae<N> aggregated-ether-options lacp <mode>``
     #     per LAG.  Member binding lives on the child via
     #     ``ether-options 802.3ad ae<N>`` (emitted inside the iface
     #     loop above).
+    bundles_at = len(out)
     if tree.lags:
-        if _used_ae_ids:
-            device_count = max(_used_ae_ids) + 1
-        else:
-            device_count = max(len(tree.lags), 1)
+        device_count = max(ae_numbers.values()) + 1
         out.append(
             f"set chassis aggregated-devices ethernet device-count "
             f"{device_count}"
@@ -1335,6 +1310,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # source's own (``${node}``) that the target is not given.
         if tree.group_content.get(gname):
             out.append(f"set apply-groups {_quote_if_needed(gname)}")
+
+    # A bundle whose name is not its ``ae<N>``, where a line written
+    # above has it by that name.  Asked of the lines, so that a name
+    # nothing in the output refers to is not said.
+    out[bundles_at:bundles_at] = [
+        "# review: " + review(
+            f"the LAG {bundle} is written as {ae_name}, and other lines of "
+            f"this output {'may ' if len(bundle.split()) > _WORDS_LOOKED_FOR else ''}"
+            f"have it as {bundle}, which is no bundle on Junos: "
+            f"an entry in the port map from the name the LAG has in the "
+            f"source to {ae_name} moves them"
+        )
+        for bundle, ae_name in _bundles_by_another_name(out, lag_ae_by_canonical_name)
+    ]
 
     result = "\n".join(out)
     if result:
@@ -2475,42 +2464,116 @@ _LOGICAL_SVI_NAME_RE = re.compile(
 _LAG_DIGIT_SUFFIX_RE = re.compile(r"(?<!\d)(\d+)\s*$")
 
 
-def _lag_name_to_ae(
-    name: str,
-    used_ae_ids: set[int],
-    fallback_index: int,
-) -> tuple[str, int | None]:
-    """Map a canonical LAG name to a Junos ``ae<N>`` interface name.
-
-    Phase 4 rank-4 helper.  Strategy:
-
-    * Extract the trailing digit run from *name* (e.g. ``Port-Channel10``
-      -> ``10``, ``Trk1`` -> ``1``, ``bond5`` -> ``5``).  If the
-      resulting numeric id is not already in *used_ae_ids*, return
-      ``(f"ae{N}", N)``.
-    * Otherwise, fall back to ``(f"ae{fallback_index}", None)`` —
-      caller is expected to bump its fallback counter on receiving
-      ``None``.  This handles edge cases where two distinct canonical
-      LAG names happen to extract the same digit suffix (e.g.
-      ``Port-Channel1`` colliding with ``bond1``).
-
-    Returns:
-        Tuple ``(ae_name, ae_id_or_None)``.  ``ae_id_or_None`` is the
-        integer id when the digit suffix was usable; ``None`` when we
-        fell back to enumeration.
-    """
-    if not name:
-        return (f"ae{fallback_index}", None)
+def _number_a_name_ends_in(name: str) -> int | None:
+    """``10`` for ``Port-Channel10``, ``1`` for ``Trk1``; ``None`` for
+    a name that ends in no digits, or in more than an integer is
+    converted from."""
     m = _LAG_DIGIT_SUFFIX_RE.search(name)
     if m is None:
-        return (f"ae{fallback_index}", None)
+        return None
     try:
-        ae_id = int(m.group(1))
+        return int(m.group(1))
     except ValueError:
-        return (f"ae{fallback_index}", None)
-    if ae_id in used_ae_ids:
-        return (f"ae{fallback_index}", None)
-    return (f"ae{ae_id}", ae_id)
+        return None
+
+
+def _bundle_numbers(tree: CanonicalIntent) -> dict[str, int]:
+    """The ``ae`` number of each bundle of *tree*, by the name the tree
+    gives it: every LAG, then every bundle that only a member names
+    (``lag_member_of``).
+
+    No two bundles have one number.  A bundle named ``ae<N>`` is that
+    one.  Then a bundle whose name ends in digits takes that number, the
+    first of two that end in the same one, where it is free: no bundle
+    has it, and no ``ae<N>`` among the tree's interfaces.  Only then
+    does each other bundle take the lowest free number.  Numbered in one
+    pass, with a count of their own, the others were given a number a
+    LAG's name had taken or took later: ``bond0`` and ``bond-wan`` were
+    both ``ae0``, one bundle of the ports of two.
+    """
+    names = list(dict.fromkeys([
+        *(lag.name for lag in tree.lags),
+        *(iface.lag_member_of for iface in tree.interfaces if iface.lag_member_of),
+    ]))
+    ending = {name: _number_a_name_ends_in(name) for name in names}
+    numbers = {
+        name: number for name, number in ending.items()
+        if number is not None and name == f"ae{number}"
+    }
+    taken = set(numbers.values())
+    devices = {iface.name.partition(".")[0] for iface in tree.interfaces}
+    for name, number in ending.items():
+        if (
+            number is not None and name not in numbers
+            and number not in taken and f"ae{number}" not in devices
+        ):
+            numbers[name] = number
+            taken.add(number)
+    free = 0
+    for name in names:
+        if name in numbers:
+            continue
+        while free in taken or f"ae{free}" in devices:
+            free += 1
+        numbers[name] = free
+        taken.add(free)
+    return numbers
+
+
+#: A word of an output line: a quoted text is one word, quotes and all.
+_OUTPUT_WORD_RE = re.compile(r'"[^"]*"|[^\s"]+')
+
+#: The most words of a LAG's name that the output's lines are searched
+#: for.  A config is whatever was pasted: with no such bound a name of
+#: each length, and a line as long, cost the square of the text.
+_WORDS_LOOKED_FOR = 8
+
+
+def _bundles_by_another_name(
+    lines: list[str], ae_by_bundle: dict[str, str],
+) -> list[tuple[str, str]]:
+    """Each bundle, and its ``ae<N>``, that a line of *lines* has by the
+    tree's name for it where that is not its ``ae<N>``.
+
+    A line has an interface's name after ``set interfaces`` or after the
+    word ``interface`` (a routing instance's, a DHCP group's, a tracked
+    one), with a unit or without.  The same word elsewhere is no such
+    name: a VLAN can be called ``uplink`` beside a LAG ``uplink``.  A
+    name of several words (``lacp trunk``) is written as it stands, with
+    no quotes, and is read as that many words.  A name of more than
+    :data:`_WORDS_LOOKED_FOR` words is not looked for and is always in
+    the answer.
+    """
+    others = {bundle: ae for bundle, ae in ae_by_bundle.items() if bundle != ae}
+    sizes = sorted({
+        size for size in (len(bundle.split()) for bundle in others)
+        if size <= _WORDS_LOOKED_FOR
+    })
+    found: set[str] = set()
+    for line in ticked(lines):
+        if not sizes or line.startswith("#"):
+            continue
+        for name in _names_a_line_may_have(line, sizes):
+            device, _, unit = name.rpartition(".")
+            found.update({name, device} if unit.isdecimal() else {name})
+    return [
+        (bundle, ae) for bundle, ae in others.items()
+        if len(bundle.split()) > _WORDS_LOOKED_FOR or " ".join(bundle.split()) in found
+    ]
+
+
+def _names_a_line_may_have(line: str, sizes: list[int]) -> Iterator[str]:
+    """The words of *line* that stand where an interface's name does, as
+    one name of each number of words in *sizes* (in rising order) that
+    the line has."""
+    words = _OUTPUT_WORD_RE.findall(line)
+    for start, word in enumerate(words, 1):
+        if word != "interface" and not (start == 2 and words[:2] == ["set", "interfaces"]):
+            continue
+        for size in sizes:
+            if start + size > len(words):
+                break
+            yield " ".join(words[start:start + size])
 
 
 #: The protocol MTU of a Junos Ethernet device that states no ``mtu``

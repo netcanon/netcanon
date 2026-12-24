@@ -59,6 +59,7 @@ from netcanon.migration.canonical.intent import (
     CanonicalInterface,
     CanonicalIPv4Address,
     CanonicalIPv6Address,
+    CanonicalLAG,
     CanonicalRoutingInstance,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
@@ -1333,6 +1334,19 @@ def _a_link_local_address_of_another_length() -> CanonicalIntent:
     )
 
 
+def _a_lag_under_its_sources_name() -> CanonicalIntent:
+    """A LAG with an address, under a name that is no bundle's on Junos:
+    an entry of the port map that keeps the name makes one."""
+    return CanonicalIntent(
+        hostname="s27",
+        lags=[CanonicalLAG(name="uplink", members=["GigabitEthernet1/0/1"])],
+        interfaces=[
+            CanonicalInterface(name="GigabitEthernet1/0/1", lag_member_of="uplink"),
+            CanonicalInterface(name="uplink", ipv4_addresses=[_address("192.0.2.1", 24)]),
+        ],
+    )
+
+
 def _vlan_interfaces_under_other_names() -> CanonicalIntent:
     """The interface of VLAN 10 called ``users``, which Junos and OS10
     have no VLAN interface of that name for, and one that is a VLAN's by
@@ -1428,6 +1442,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a VRF's VNI with a group": _a_vrfs_vni_with_a_group,
     "an MTU past a target's largest": _an_mtu_past_a_targets_largest,
     "a link-local address of another length": _a_link_local_address_of_another_length,
+    "a LAG under its source's name": _a_lag_under_its_sources_name,
     **{
         f"an account in a role its {codec} config defines": (
             _an_account_in_a_role_its_config_defines(codec)
