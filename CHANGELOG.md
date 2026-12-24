@@ -1443,13 +1443,24 @@ timestamp if your timezone matters for an audit.
   the job is `partial`: a router of version 2 and one of version 3 of
   one group do not peer.  Under `version-3` a group's key is not
   written, and a comment line says so: VRRP version 3 has no
-  authentication (RFC 5798).  The path stays `lossy`, since a group of
+  authentication (RFC 5798).  Under `version-3` a group's interval is
+  written `fast-interval`, in milliseconds: Juniper's "Configuring
+  VRRP" says that once VRRPv3 is on, `advertise-interval` does not
+  set the interval and `fast-interval` does.  An interval longer than
+  the 40,950 milliseconds `fast-interval` takes is not written, under
+  a comment line that names it, and the job is `partial`.  The parser
+  reads a `fast-interval` of whole seconds (up to 0.8.2 every `fast-interval`
+  was dropped, the default kept, and nothing said), and names one that
+  is not.  Whether an IPv6 group's `inet6-advertise-interval` still
+  applies under `version-3` is not established, and it is written as
+  before.  The path stays `lossy`, since a group of
   version 2 runs what Junos runs without the statement.  Over the
   committed inputs, the groups of the two OS10 configs that state
   `vrrp version 3` now keep their version onto Junos, and the
   expectation for that pair says so.
   **Behaviour change:** a job onto Junos whose groups state version 3
-  writes `set protocols vrrp version-3` and leaves their keys out, and
+  writes `set protocols vrrp version-3`, writes their intervals as
+  `fast-interval` and leaves their keys out, and
   one whose groups state two versions is `partial`.  Guarded by
   `test_vrrp_version_not_stated.py`, which holds each case by its lines
   and read back, and hands each check a renderer that writes no

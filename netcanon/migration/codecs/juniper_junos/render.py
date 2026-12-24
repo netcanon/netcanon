@@ -1782,11 +1782,10 @@ def _emit_vrrp_groups_for_address(
             out.append(
                 f"{prefix} vrrp-group {group.group_id} no-preempt"
             )
-        if group.advertisement_interval not in (0, 1):
-            out.append(
-                f"{prefix} vrrp-group {group.group_id} "
-                f"advertise-interval {group.advertisement_interval}"
-            )
+        out.extend(_vrrp_interval_lines(
+            f"{prefix} vrrp-group {group.group_id}", group, version_3,
+            f"interfaces {parent} unit {unit_num}",
+        ))
         out.extend(_track_lines(
             f"{prefix} vrrp-group {group.group_id}", group,
             f"interfaces {parent} unit {unit_num}",
@@ -1803,6 +1802,54 @@ def _emit_vrrp_groups_for_address(
             f"{prefix} vrrp-group {group.group_id}", group.authentication,
             f"interfaces {parent} unit {unit_num}, vrrp-group {group.group_id}",
         ))
+
+
+#: The longest IPv4 advertisement interval Junos takes under VRRP
+#: version 3, in whole seconds (Juniper's ``fast-interval``: 10 through
+#: 40,950 milliseconds under version 3).
+_LONGEST_FAST_INTERVAL = 40
+
+
+def _vrrp_interval_lines(
+    path: str, group: Any, version_3: bool, where: str,
+) -> list[str]:
+    """The advertisement interval of the IPv4 *group*, each line on the
+    group's *path*.
+
+    Juniper's "Configuring VRRP" (High Availability guide): once
+    ``protocols vrrp version-3`` is set, ``advertise-interval`` cannot
+    set the interval, and ``fast-interval`` does, in milliseconds (10
+    through 40,950).  So on an output of version 3
+    (:func:`_vrrp_version_3`) the interval is written as
+    ``fast-interval``, and one longer than it takes is said in a review
+    line that holds the job; on any other output it is
+    ``advertise-interval``, in seconds.  The default (1) is not
+    written.
+
+    Args:
+        path: ``set interfaces ... vrrp-group <gid>``.
+        group: The group.
+        version_3: Whether the output states ``protocols vrrp
+            version-3``.
+        where: The unit, for the review line.
+
+    Returns:
+        The lines; none for the default interval.
+    """
+    interval = group.advertisement_interval
+    if interval in (0, 1):
+        return []
+    if not version_3:
+        return [f"{path} advertise-interval {interval}"]
+    if interval <= _LONGEST_FAST_INTERVAL:
+        return [f"{path} fast-interval {interval * 1000}"]
+    return ["# review: " + review(
+        f"vrrp-group {group.group_id} is written without its advertisement "
+        f"interval of {interval} seconds: the output states protocols vrrp "
+        f"version-3, where Junos sets it with fast-interval, at most 40,950 "
+        f"milliseconds",
+        where,
+    )]
 
 
 #: The ``authentication-type`` of each scheme of a typed key, and the

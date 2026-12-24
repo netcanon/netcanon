@@ -358,7 +358,8 @@ set interfaces ge-0/0/0 unit 0 family inet address 10.1.1.5/24 vrrp-group 10 tra
 ```
 
 Sub-commands handled: `virtual-address`, `priority` and
-`advertise-interval` (up to 255), `preempt` / `no-preempt`,
+`advertise-interval` (up to 255), a `fast-interval` of whole
+seconds (`fast-interval 2000` is two seconds), `preempt` / `no-preempt`,
 `accept-data` (no canonical form),
 `authentication-type` + `authentication-key` (merged into the
 canonical `<scheme>:<value>` form), `track interface` with its
@@ -366,8 +367,8 @@ canonical `<scheme>:<value>` form), `track interface` with its
 outside Juniper's 1 through 254 is not read, and a row names the
 group).  A group has no `description` in Juniper's syntax: the one of
 another platform's group is not written (⚠️ up to 0.8.2 it was, as a
-statement no Juniper page found has; the parser still reads it).  Any other statement of a group -- `fast-interval`
-(sub-second, where the tree holds whole seconds), `preempt hold-time`,
+statement no Juniper page found has; the parser still reads it).  Any other statement of a group -- a `fast-interval`
+that is not whole seconds (a row of its own: the tree holds seconds), `preempt hold-time`,
 `track route`, `track priority-hold-time` -- is not read, and a row
 names the group; the group is translated without it.  ⚠️ Up to 0.8.2
 such a statement was dropped with nothing said.  Multiple groups can
@@ -387,7 +388,14 @@ or that states none on an output with `version-3`, is written under a
 `# review:` line that says so, and the job is `partial`: a router of
 version 2 and one of version 3 of one group do not peer.  Under
 `version-3` a group's key is not written, and a review line says so:
-VRRP version 3 has no authentication (RFC 5798).  A group of version 2
+VRRP version 3 has no authentication (RFC 5798).  Under `version-3`
+a group's interval is written `fast-interval`, in milliseconds:
+Juniper's [Configuring VRRP](https://www.juniper.net/documentation/us/en/software/junos/high-availability/topics/topic-map/vrrp-configuring.html)
+says that once VRRPv3 is on, `advertise-interval` does not set the
+interval and `fast-interval` does (10 through 40,950 milliseconds).
+The default of one second is not written, as without `version-3`.
+An interval longer than 40 seconds is not written, under a `# review:`
+line that names it, and the job is `partial`.  A group of version 2
 runs what Junos runs without `version-3`, which is not established, so
 the path stays declared `lossy`.  ⚠️ Up to 0.8.2 no version was
 written, and `version-3` was lost even from Junos to Junos.
@@ -466,8 +474,13 @@ Canonical mapping:
   tree holds no decrement for is written `track interface <name>` with
   no `priority-cost`; Juniper's YANG gives the leaf no default, and
   whether Junos commits such a line is not established.
-- **Sub-second `fast-interval`** drops to canonical
-  `advertisement_interval=1` (lossy).
+- **A `fast-interval` that is not whole seconds** is not read: a
+  row names the group, which keeps the default of one second.
+- **An IPv6 group under `version-3`.**  Whether a
+  `vrrp-inet6-group`'s `inet6-advertise-interval` still sets its
+  interval under `version-3` is not established (the part of
+  Juniper's page that would say was not read); it is written as
+  without `version-3`.
 - **Only IETF VRRP is written.**  A group of another protocol (HSRP
   from IOS-XE or NX-OS, CARP from OPNsense) is not written as Junos,
   and a `# review:` line in its unit says so, which holds the job

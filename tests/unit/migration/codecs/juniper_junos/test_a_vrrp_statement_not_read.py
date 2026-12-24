@@ -6,7 +6,11 @@ it knows and dropped the rest -- ``preempt hold-time``,
 with no row, in a job that said ``completed``.  The ``vrrp-inet6-group``
 reader already named such a statement; the IPv4 one now names it the
 same way (``_a_vrrp_statement_read``), and the group is translated
-without it.  The lines and rows below are typed by hand.
+without it.  A ``fast-interval`` -- how Junos states the interval under
+``protocols vrrp version-3``, in milliseconds (Juniper's "Configuring
+VRRP") -- is read where it is whole seconds, the tree's unit, and is a
+row of its own where it is not.  The lines and rows below are typed by
+hand.
 """
 
 from __future__ import annotations
@@ -27,6 +31,10 @@ _UNREAD = (
     "interfaces ge-0/0/1 vrrp-group 7: a statement of another kind -- "
     "not read, so the group is translated without it"
 )
+_NOT_WHOLE = (
+    "interfaces ge-0/0/1 vrrp-group 7: a fast-interval that is not whole "
+    "seconds -- the tree holds seconds, so the group is translated without it"
+)
 
 
 def _config(*lines: str) -> str:
@@ -46,7 +54,8 @@ def _group(text: str):
 
 class TestNamed:
     @pytest.mark.parametrize("statement", [
-        "fast-interval 100",
+        "fast-interval fast",
+        "fast-interval 2000 3",
         "preempt hold-time 30",
         "priority high",
         "priority 300",
@@ -62,6 +71,12 @@ class TestNamed:
     def test_a_statement_not_read_is_a_row(self, statement: str) -> None:
         assert _vrrp_rows(_config(_VIP, f"{_G} {statement}")) == [_UNREAD]
 
+    @pytest.mark.parametrize("milliseconds", ["100", "1500", "0"])
+    def test_a_fast_interval_that_is_not_whole_seconds_is_a_row(self, milliseconds: str) -> None:
+        text = _config(_VIP, f"{_G} fast-interval {milliseconds}")
+        assert _vrrp_rows(text) == [_NOT_WHOLE]
+        assert _group(text).advertisement_interval == 1
+
     def test_the_group_is_read_without_it(self) -> None:
         group = _group(_config(_VIP, f"{_G} priority 300", f"{_G} preempt hold-time 30"))
         assert (group.virtual_ips, group.priority, group.preempt) == (
@@ -75,14 +90,21 @@ class TestNamed:
         ]
 
     def test_a_row_names_a_few_groups_and_counts_the_rest(self) -> None:
-        lines = [f"{_PREFIX} vrrp-group {gid} fast-interval 100" for gid in range(1, 6)]
+        lines = [f"{_PREFIX} vrrp-group {gid} preempt hold-time 30" for gid in range(1, 6)]
         assert _vrrp_rows(_config(*lines)) == [
             "interfaces ge-0/0/1 vrrp-group 1, ge-0/0/1 vrrp-group 2, "
             "ge-0/0/1 vrrp-group 3 and 2 more: a statement of another kind "
             "-- not read, so the group is translated without it",
         ]
 
-    def test_the_block_form_is_named_the_same(self) -> None:
+    @pytest.mark.parametrize(("statement", "rows", "interval"), [
+        ("preempt { hold-time 30; }", [_UNREAD], 1),
+        ("fast-interval 100;", [_NOT_WHOLE], 1),
+        ("fast-interval 2000;", [], 2),
+    ], ids=["hold-time", "fast-interval-100", "fast-interval-2000"])
+    def test_the_block_form_is_named_the_same(
+        self, statement: str, rows: list[str], interval: int,
+    ) -> None:
         text = (
             "system { host-name r1; }\n"
             "interfaces {\n"
@@ -92,7 +114,7 @@ class TestNamed:
             "                address 192.0.2.2/24 {\n"
             "                    vrrp-group 7 {\n"
             "                        virtual-address 192.0.2.1;\n"
-            "                        fast-interval 100;\n"
+            f"                        {statement}\n"
             "                    }\n"
             "                }\n"
             "            }\n"
@@ -100,7 +122,8 @@ class TestNamed:
             "    }\n"
             "}\n"
         )
-        assert _vrrp_rows(text) == [_UNREAD]
+        assert _vrrp_rows(text) == rows
+        assert _group(text).advertisement_interval == interval
 
 
 class TestRead:
@@ -127,6 +150,14 @@ class TestRead:
             "uplink to core", "junos:md5:$9$fake$hash",
         )
 
+    @pytest.mark.parametrize(("milliseconds", "seconds"), [
+        ("1000", 1), ("2000", 2), ("40000", 40),
+    ])
+    def test_a_fast_interval_of_whole_seconds_is_read(self, milliseconds: str, seconds: int) -> None:
+        text = _config(_VIP, f"{_G} fast-interval {milliseconds}")
+        assert _vrrp_rows(text) == []
+        assert _group(text).advertisement_interval == seconds
+
     def test_a_priority_cost_is_held(self) -> None:
         text = _config(_VIP, f"{_G} track interface ge-0/0/2 priority-cost 20")
         assert _vrrp_rows(text) == []
@@ -137,3 +168,8 @@ class TestTheChecksCanFail:
     def test_a_parser_that_reads_every_statement_names_nothing(self, monkeypatch) -> None:
         monkeypatch.setattr(junos_parse, "_a_vrrp_statement_read", lambda words: True)
         assert _vrrp_rows(_config(_VIP, f"{_G} fast-interval 100")) == []
+
+    def test_a_parser_that_reads_no_fast_interval_is_seen(self, monkeypatch) -> None:
+        monkeypatch.setattr(junos_parse, "_fast_interval_seconds", lambda words: None)
+        text = _config(_VIP, f"{_G} fast-interval 2000")
+        assert (_vrrp_rows(text), _group(text).advertisement_interval) == ([_NOT_WHOLE], 1)

@@ -482,6 +482,105 @@ class TestJunosAsTarget:
         assert "authentication-key" in out
         assert "without its key" not in out
 
+    @staticmethod
+    def _v3_timer(milliseconds: int) -> str:
+        """:data:`IOS_V3` with ``timers advertise``, which a VRRPv3 block
+        states in milliseconds."""
+        return IOS_V3.replace(" exit-vrrp\n", f"  timers advertise {milliseconds}\n exit-vrrp\n")
+
+    @staticmethod
+    def _intervals(rendered: str) -> list[str]:
+        """The ``set`` lines that state an interval (a review line names
+        ``fast-interval`` too)."""
+        return [
+            ln for ln in rendered.splitlines()
+            if ln.startswith("set ") and ("advertise-interval" in ln or "fast-interval" in ln)
+        ]
+
+    def test_an_interval_under_version_3_is_written_as_fast_interval_and_read_back(self) -> None:
+        """Juniper's "Configuring VRRP": once version 3 is on,
+        ``advertise-interval`` does not set the interval, and
+        ``fast-interval`` does, in milliseconds."""
+        job = self._job("cisco_iosxe_cli", self._v3_timer(3000))
+        assert VERSION_3 in job.rendered.splitlines()
+        (line,) = self._intervals(job.rendered)
+        assert line.endswith(" vrrp-group 1 fast-interval 3000"), line
+        assert "review" not in job.rendered
+        assert job.status == MigrationJobStatus.completed
+        (group,) = [g for i in self.codec.parse(job.rendered).interfaces for g in i.vrrp_groups]
+        assert (group.vrrp_version, group.advertisement_interval) == (3, 3)
+
+    @pytest.mark.parametrize("source", ["cisco_iosxe_cli", "juniper_junos"])
+    def test_the_default_interval_under_version_3_has_no_line_and_reads_back(self, source: str) -> None:
+        """One second is ``fast-interval``'s default (Juniper's statement
+        page), so it is not written, as ``advertise-interval``'s is not,
+        and the output reads back as one second."""
+        group = "set interfaces ge-0/0/1 unit 0 family inet address 10.0.0.2/24 vrrp-group 1"
+        text = {
+            "cisco_iosxe_cli": self._v3_timer(1000),
+            "juniper_junos": JUNOS + VERSION_3 + "\n" + f"{group} fast-interval 1000\n",
+        }[source]
+        job = self._job(source, text)
+        assert VERSION_3 in job.rendered.splitlines()
+        assert self._intervals(job.rendered) == []
+        assert "review" not in job.rendered
+        assert job.status == MigrationJobStatus.completed
+        groups = [g for i in self.codec.parse(job.rendered).interfaces for g in i.vrrp_groups]
+        assert {(g.vrrp_version, g.advertisement_interval) for g in groups} == {(3, 1)}
+
+    def test_a_fast_interval_goes_from_junos_to_junos(self) -> None:
+        group = "set interfaces ge-0/0/1 unit 0 family inet address 10.0.0.2/24 vrrp-group 1"
+        out = self.codec.render(self.codec.parse(JUNOS + VERSION_3 + "\n" + f"{group} fast-interval 2000\n"))
+        assert self._intervals(out) == [f"{group} fast-interval 2000"]
+
+    def test_an_interval_longer_than_version_3_takes_is_said(self) -> None:
+        """``fast-interval`` takes at most 40,950 milliseconds under
+        version 3, so 45 seconds has no line, and a review line says
+        so."""
+        job = self._job("cisco_iosxe_cli", self._v3_timer(45000))
+        assert VERSION_3 in job.rendered.splitlines()
+        assert self._intervals(job.rendered) == []
+        why = (
+            "vrrp-group 1 is written without its advertisement interval of 45 "
+            "seconds: the output states protocols vrrp version-3, where Junos "
+            "sets it with fast-interval, at most 40,950 milliseconds"
+        )
+        said = [ln for ln in job.rendered.splitlines() if ln.startswith("# review:") and "interval" in ln]
+        assert said == [f"# review: {why}"], said
+        assert job.status == MigrationJobStatus.partial
+        assert [w for w in job.warnings if why in w]
+
+    def test_an_interval_without_version_3_is_written_in_seconds(self) -> None:
+        group = "set interfaces ge-0/0/1 unit 0 family inet address 10.0.0.2/24 vrrp-group 1"
+        out = self.codec.render(self.codec.parse(JUNOS + f"{group} advertise-interval 3\n"))
+        assert VERSION_3 not in out
+        assert self._intervals(out) == [f"{group} advertise-interval 3"]
+
+    def test_a_renderer_that_writes_seconds_under_version_3_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        real = junos_render._vrrp_interval_lines
+        monkeypatch.setattr(
+            junos_render, "_vrrp_interval_lines",
+            lambda path, group, version_3, where: real(path, group, False, where),
+        )
+        with pytest.raises(AssertionError):
+            self.test_an_interval_under_version_3_is_written_as_fast_interval_and_read_back()
+
+    def test_a_renderer_that_writes_the_default_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        real = junos_render._vrrp_interval_lines
+        monkeypatch.setattr(
+            junos_render, "_vrrp_interval_lines",
+            lambda path, group, version_3, where: (
+                real(path, group, version_3, where) or [f"{path} fast-interval 1000"]
+            ),
+        )
+        with pytest.raises(AssertionError):
+            self.test_the_default_interval_under_version_3_has_no_line_and_reads_back("juniper_junos")
+
+    def test_a_renderer_that_writes_past_the_range_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(junos_render, "_LONGEST_FAST_INTERVAL", 255)
+        with pytest.raises(AssertionError):
+            self.test_an_interval_longer_than_version_3_takes_is_said()
+
     def test_a_renderer_that_writes_no_version_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(junos_render, "_vrrp_version_3", lambda tree: False)
         with pytest.raises(AssertionError):

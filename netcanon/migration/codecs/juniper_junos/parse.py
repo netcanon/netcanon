@@ -95,7 +95,8 @@ emits these lines in arbitrary order relative to the per-VLAN
 
 Wave B + C: also handles **VRRP groups** nested under
 ``family inet address X vrrp-group N <sub>`` (priority / preempt /
-no-preempt / advertise-interval / track interface /
+no-preempt / advertise-interval / fast-interval of whole seconds /
+track interface /
 authentication-type+key / description / accept-data), and IPv6
 VRRP groups under ``family inet6 address X vrrp-inet6-group N <sub>``
 (:func:`_apply_vrrp6_group_sub`; what it does not read is a row), and
@@ -3842,6 +3843,8 @@ def _apply_interfaces(  # noqa: C901
                                 tokens[9:],
                                 addr_anchor=pair, once=once,
                             )
+                        elif _a_fast_interval(tokens[9:]):
+                            _say_a_vrrp_statement(_VRRP_FAST_INTERVAL, found, at)
                         else:
                             _say_a_vrrp_statement(_VRRP6_UNREAD, found, at)
                 except ValueError:
@@ -6484,6 +6487,9 @@ def _apply_vrrp_group_sub(
     * ``no-preempt`` / ``preempt no`` — set ``preempt=False``.
     * ``accept-data`` — Junos enable-bit; informational, ignored.
     * ``advertise-interval <N>`` — heartbeat seconds.
+    * ``fast-interval <ms>`` — the same, in milliseconds, which is how
+      version 3 states it; read where it is whole seconds
+      (:func:`_fast_interval_seconds`).
     * ``track interface <iface>`` — append to ``track_interfaces``;
       a ``priority-cost <N>`` after it is the interface's entry in
       ``track_decrements``.
@@ -6543,6 +6549,11 @@ def _apply_vrrp_group_sub(
             g["advertisement_interval"] = int(rest_tokens[1])
         except ValueError:
             pass
+        return
+    if sub == "fast-interval":
+        seconds = _fast_interval_seconds(rest_tokens)
+        if seconds is not None:
+            g["advertisement_interval"] = seconds
         return
     if (
         sub == "track"
@@ -6634,6 +6645,10 @@ _VRRP6_UNREAD = (
 _VRRP6_INTERVAL = (
     "an inet6-advertise-interval that is not whole seconds -- the tree "
     "holds seconds, so the group is translated without it"
+)
+_VRRP_FAST_INTERVAL = (
+    "a fast-interval that is not whole seconds -- the tree holds "
+    "seconds, so the group is translated without it"
 )
 _VRRP6_DIFFERS = (
     "a priority, preemption, interval or tracking other than the "
@@ -6793,22 +6808,53 @@ def _a_track_read(words: list[str]) -> bool:
 _VRRP_NUMBER_RE = re.compile(r"[0-9]{1,3}")
 
 
+def _a_fast_interval(words: list[str]) -> bool:
+    """Whether *words* are a ``fast-interval`` of a ``vrrp-group``: a
+    number of milliseconds, in ASCII digits."""
+    return (
+        len(words) == 2 and words[0] == "fast-interval"
+        and _VRRP6_MS_RE.fullmatch(words[1]) is not None
+    )
+
+
+def _fast_interval_seconds(words: list[str]) -> int | None:
+    """The advertisement interval a ``fast-interval`` of a
+    ``vrrp-group`` states, in the whole seconds the tree holds, or
+    ``None`` for one that is not (:func:`_a_fast_interval`).
+
+    Juniper's "Configuring VRRP" (High Availability guide): under
+    ``protocols vrrp version-3`` the interval is set with
+    ``fast-interval``, in milliseconds, and ``advertise-interval``
+    does not set it.  So ``fast-interval 2000`` is two seconds, and
+    ``fast-interval 1500`` is a time the tree cannot hold.
+    """
+    if not _a_fast_interval(words):
+        return None
+    milliseconds = int(words[1])
+    if milliseconds and milliseconds % 1000 == 0:
+        return milliseconds // 1000
+    return None
+
+
 def _a_vrrp_statement_read(words: list[str]) -> bool:
     """Whether :func:`_apply_vrrp_group_sub` reads *words*, the words
     after a ``vrrp-group`` id under ``family inet``, whole.
 
     Read: ``virtual-address``, ``virtual-inet6-address``, ``priority``
-    and ``advertise-interval`` (a number up to 255),
+    and ``advertise-interval`` (a number up to 255), a
+    ``fast-interval`` of whole seconds (:func:`_fast_interval_seconds`),
     ``preempt`` / ``no-preempt``, ``accept-data`` (no canonical form),
     ``track interface <name>`` with or without a ``priority-cost``
     (:func:`_a_track_read`), ``authentication-type``,
     ``authentication-key`` and ``description``.  Anything else --
-    ``preempt hold-time``, ``fast-interval``, ``track route``,
-    ``track priority-hold-time``, a priority that is not a number --
-    the caller names in a row (:func:`_vrrp6_rows`).  Up to 0.8.2 such
-    a statement was dropped and nothing said so, in a job that said
-    ``completed``.
+    ``preempt hold-time``, a ``fast-interval`` that is not whole
+    seconds, ``track route``, ``track priority-hold-time``, a priority
+    that is not a number -- the caller names in a row
+    (:func:`_vrrp6_rows`).  Up to 0.8.2 such a statement was dropped
+    and nothing said so, in a job that said ``completed``.
     """
+    if _fast_interval_seconds(words) is not None:
+        return True
     if not words or words in (
         ["preempt"], ["no-preempt"], ["preempt-disable"], ["accept-data"],
     ):

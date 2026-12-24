@@ -303,10 +303,12 @@ def stands(target: str, wanted: str, *, ours: bool = False) -> bool:
 def _more(target: str, shape: str) -> Iterator[CanonicalIntent]:
     """Trees no probe builds, each for a line a probe does not reach: a
     VRRP group with a link-local virtual address, which IOS-XE needs to
-    write one, an address by router advertisement, and for NX-OS a
-    group of IPv6 addresses that states version 3, which it writes in a
+    write one, an address by router advertisement, for NX-OS a group of
+    IPv6 addresses that states version 3, which it writes in a
     ``vrrpv3`` group of IPv6 addresses (the statements of the CLI
-    example of Cisco's NX-API REST guide, 10.6(x))."""
+    example of Cisco's NX-API REST guide, 10.6(x)), and for Junos a
+    group of version 3 with an interval, which it writes as
+    ``fast-interval`` (Juniper's "Configuring VRRP")."""
     svi = shape == "svi"
     here = {
         "name": "Vlan10" if svi else "Ethernet1",
@@ -334,6 +336,15 @@ def _more(target: str, shape: str) -> Iterator[CanonicalIntent]:
             vrrp_groups=[CanonicalVRRPGroup(
                 group_id=7, mode="vrrp", vrrp_version=3,
                 virtual_ipv6s=["fe80::7", "2001:db8:7::fe"], priority=120, preempt=False,
+            )],
+        )])
+    if target == "juniper_junos":
+        yield CanonicalIntent(hostname="zzhost", interfaces=[CanonicalInterface(
+            **here,
+            ipv4_addresses=[CanonicalIPv4Address(ip="10.7.7.1", prefix_length=24)],
+            vrrp_groups=[CanonicalVRRPGroup(
+                group_id=7, mode="vrrp", vrrp_version=3, virtual_ips=["10.7.7.254"],
+                advertisement_interval=3,
             )],
         )])
 
@@ -788,8 +799,13 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             set interfaces {<v>|irb} unit <v> family inet6 address <p> vrrp-inet6-group <v> \
                 virtual-link-local-address <v>
         """,
-        "High Availability guide, the version-3 statement at [edit protocols vrrp] (Junos OS 12.2 and later)": """
+        "High Availability guide, the version-3 statement at [edit protocols vrrp] (Junos OS 12.2 and later) "
+        "(page read, December 2026)": """
             set protocols vrrp <v>
+        """,
+        "High Availability guide, Configuring VRRP (under VRRPv3 the interval is set with fast-interval, "
+        "not advertise-interval), and the fast-interval statement (pages read, December 2026)": """
+            set interfaces {<v>|irb} unit <v> family inet address <p> vrrp-group <v> fast-interval <v>
         """,
         "Routing policy guide, static route selection": """
             set routing-options static route <p> discard
