@@ -1778,10 +1778,21 @@ def _render_vrrp(
        VIPs ride the same section as regular interface addresses.
     3. ``v6_rows`` — IPv6 VIPs for the ``/ipv6 address`` section.
 
-    Pseudo-interface naming is deterministic: ``vrrp<vrid>`` so the
-    round-trip parse → render → parse is stable.  Cross-vendor sources
-    that supplied a non-MikroTik canonical tree (Cisco / Junos / etc.)
-    get the same shape.
+    Each instance has a name of its own (:func:`_vrrp_instance_name`):
+    the first group of an id, in the order of the tree, is
+    ``vrrp<vrid>`` as it always was, and a later group of the same id
+    is ``vrrp<vrid>-<parent>``, then ``-2``, ``-3``.  RouterOS puts a
+    virtual address on an instance by its NAME, so two instances of one
+    name are one interface to every line that names it: until 0.8.2
+    every instance was ``vrrp<vrid>``, and two groups with one id on
+    two interfaces -- one id for each VLAN -- read back as one group,
+    on the second interface, holding both addresses.  A name is free
+    where no instance and no interface of the tree has it, and a tree
+    whose names collide all the same is refused (``RenderError``)
+    rather than written.  The trade-off: a group added LATER in the
+    tree renames nothing, while one added ahead of the first group of
+    its id takes ``vrrp<vrid>`` from it.  A RouterOS source's own
+    instance names are not kept: the tree has no field for them.
 
     Groups carrying ``mode != "vrrp"`` (HSRP, CARP, anycast) cannot
     be rendered to RouterOS — they emit a ``# review:`` comment in
@@ -1800,6 +1811,10 @@ def _render_vrrp(
     """
     vrrp_lines: list[str] = []
     v4_rows: list[tuple[str, int, str]] = []
+    # The names an instance may not take: every interface of the tree,
+    # and each instance's own once it is chosen.
+    taken = {iface.name for iface in tree.interfaces}
+    numbers: dict[str, int] = {}
     # An output of RouterOS 7 from RouterOS 7: its header (the
     # same-vendor echo) tells the parser that a group with no
     # ``version=`` runs RouterOS 7's own.
@@ -1830,11 +1845,21 @@ def _render_vrrp(
                     held, f"interface {iface.name}, vrrp {group.group_id}",
                 ))
                 continue
-            pseudo_name = f"vrrp{group.group_id}"
+            pseudo_name = _vrrp_instance_name(group.group_id, iface.name, taken, numbers)
+            if pseudo_name in taken:
+                # Two interfaces of one name would carry each other's
+                # addresses.  No interface name is said: a refusal is
+                # logged.
+                raise RenderError(
+                    f"the name chosen for VRRP group {group.group_id} is "
+                    "already the name of another VRRP instance or of an "
+                    "interface of the output"
+                )
+            taken.add(pseudo_name)
             parts = [
                 "add",
                 f"interface={_quote_if_needed(iface.name)}",
-                f"name={pseudo_name}",
+                f"name={_quote_if_needed(pseudo_name)}",
                 f"vrid={group.group_id}",
             ]
             # ``priority=100`` is the IETF default; omit when equal so
@@ -1888,6 +1913,34 @@ def _render_vrrp(
             for vip6 in group.virtual_ipv6s:
                 v6_rows.append((vip6, v6_prefix, pseudo_name))
     return vrrp_lines, v4_rows, v6_rows
+
+
+def _vrrp_instance_name(
+    vrid: int, parent: str, taken: set[str], numbers: dict[str, int] | None = None,
+) -> str:
+    """The name of the ``/interface vrrp`` instance of group *vrid* on
+    the interface *parent*: the first of ``vrrp<vrid>``,
+    ``vrrp<vrid>-<parent>``, ``vrrp<vrid>-<parent>-2``, ... that
+    *taken* does not hold.  The caller adds it to *taken*.
+
+    *numbers* keeps, for each ``vrrp<vrid>-<parent>``, the number its
+    search reached, so that the caller who passes the same dict for
+    every group asks each name once: N groups of one id on one
+    interface (a pasted config can hold thousands) cost N lookups, not
+    N squared.
+    """
+    name = f"vrrp{vrid}"
+    if name not in taken:
+        return name
+    base = f"{name}-{parent}"
+    reached = {} if numbers is None else numbers
+    n = reached.get(base, 1)
+    found = base if n == 1 else f"{base}-{n}"
+    while found in taken:
+        n += 1
+        found = f"{base}-{n}"
+    reached[base] = n
+    return found
 
 
 def _routeros_auth_kv(group: CanonicalVRRPGroup) -> list[str]:

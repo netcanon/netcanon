@@ -372,7 +372,17 @@ RouterOS models VRRP as a top-level pseudo-interface declared in
 `/ip address` line that references the synthetic pseudo-name.  The
 codec does a two-stage cross-reference: parse walks both sections
 and stitches the VIP onto the parent interface; render emits the
-two-stage structure with a deterministic `vrrp<vrid>` pseudo-name.
+two-stage structure, each instance under a name of its own: the
+first group of an id is `vrrp<vrid>`, and a later group of the same
+id is `vrrp<vrid>-<parent>` (then `-2`, `-3`), never the name of
+another instance or of an interface of the output.  A group added
+ahead of the first group of its id takes `vrrp<vrid>` from it.  A
+RouterOS source's own instance names are not kept.  ⚠️ Up to 0.8.2
+every instance was `vrrp<vrid>`: two groups with one id on two
+interfaces (one id for each VLAN) were written as two instances of
+one name, and read back as one group, on the second interface,
+holding both addresses -- the first group was lost, in a job that
+said `completed`.
 
 ### Grammar
 

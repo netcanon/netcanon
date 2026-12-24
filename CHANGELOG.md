@@ -1380,6 +1380,36 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Two VRRP groups with one id are no longer written onto RouterOS
+  under one name, and the old output lost one of them.**  RouterOS
+  writes a VRRP group as an interface of its own, in `/interface
+  vrrp`, and puts the virtual address on it by its name, and the
+  renderer named every instance `vrrp<vrid>`.  Two groups with the
+  same id on two interfaces -- one id for each VLAN, the commonest
+  layout -- were written as two instances named `vrrp1`, both
+  virtual addresses on `interface=vrrp1`.  Read back, the output held
+  one group, on the second interface, with both addresses: the first
+  group was gone, in a job that said `completed`, whose validation has
+  lossy rows on VRRP groups that give other reasons and do not say a
+  group is lost.  The first group of an id keeps `vrrp<vrid>`, so an
+  output with one group of each id is as it was (the RouterOS output
+  of every committed input is unchanged, byte for byte); a later
+  group of the same id is `vrrp<vrid>-<parent>`, then `-2`, `-3`,
+  and no instance takes the name of an interface of the output.  A
+  group added ahead of the first group of its id in the tree takes
+  `vrrp<vrid>` from it.  A tree whose names collide all the same is
+  refused (`RenderError`, naming the group's id and no interface).
+  `docs/vendors/mikrotik_routeros.md` and `docs/CAPABILITIES.md` say
+  so.  Guarded by
+  `tests/unit/migration/codecs/mikrotik_routeros/test_a_vrrp_name_is_its_own.py`:
+  two groups of one id on two interfaces, from EOS and from RouterOS,
+  and on one interface from RouterOS, each read back with the parser
+  and as text, the parent of each address found by the parent's own
+  address; one group, written as it was; an interface already named
+  `vrrp1`; the chooser on its own, and its lookups counted through a
+  render of many groups of one id on one interface; and the refusal,
+  handed a chooser that picks a taken name.
+
 - **The desktop says why its embedded server did not start.**  uvicorn
   ends a server that cannot start with `sys.exit`, which in the
   desktop's server thread ended the thread and nothing else: the
