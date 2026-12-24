@@ -698,6 +698,20 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **`requirements.lock` is resolved with uv**, for the platform the
+  image runs on.  `tools/gen_requirements_lock.sh` reads the CPython
+  version and the Debian release from the base image's tag and runs
+  `uv pip compile` for CPython 3.14 on x86_64 with glibc 2.36, with no
+  container.  It used to run pip-tools inside the base image.  It runs
+  no package's code (`--no-build`: a dependency that publishes no
+  wheel stops the script) and installs nothing.  The source,
+  `requirements.in`, is committed now: it is pyproject's
+  dependencies, verbatim and in order, and the script refuses to lock
+  a stale one.  `tests/unit/test_requirements_lock.py` holds the two
+  equal, and holds the lock's header to the base image's Python and
+  glibc.  Resolved at the date of the old lock, uv gave the same 51
+  pins with the same 950 hashes, so only the header changed.
+
 - **A fault said to last "up to 0.8.1" now says "up to 0.8.2"**, in
   the documents, the notes of the pairs, the code comments and the
   entries above.  0.8.2 carries one change, the account fix, so it

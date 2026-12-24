@@ -1948,10 +1948,18 @@ they are.
 `pip --require-hashes -r requirements.lock` (see the `Dockerfile` builder
 stage), so the shipped container's dependency input set is constrained
 and integrity-verified rather than re-resolved from `pyproject.toml`
-ranges at build time.  The lock is resolved *inside* the digest-pinned
-base image (`tools/gen_requirements_lock.sh`) so its pins + hashes match
-the deploy platform, and `tests/unit/test_requirements_lock.py` fails CI
-if it drifts out of sync with `pyproject.toml`.  The PyPI sdist/wheel
+ranges at build time.  The lock is resolved *for* the digest-pinned
+base image: `tools/gen_requirements_lock.sh` reads its CPython version
+and Debian release from the image tag and runs `uv pip compile` for
+that Python on x86_64 with that release's glibc, so its pins + hashes
+match the deploy platform.  It runs no package's code (`--no-build`: a
+dependency with no wheel stops the script) and installs nothing.  It
+used to run pip-tools inside the image; resolved at the same date, uv
+gave the same pins with the same hashes.  The source is
+`requirements.in`, pyproject's `[project.dependencies]` verbatim, and
+`tests/unit/test_requirements_lock.py` fails CI if it, or the lock,
+drifts out of sync with `pyproject.toml`, or if the lock's header names
+another Python or glibc than the base image's.  The PyPI sdist/wheel
 deliberately keeps `pyproject`'s version *ranges* — that artifact is a
 library and must let downstream resolvers co-install it; the lock
 constrains the *application* (the container).
