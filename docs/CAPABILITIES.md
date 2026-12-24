@@ -4878,8 +4878,16 @@ into routinely:
   none, the group holds its platform's default where a vendor page
   says what it is: version 2 for an IOS-XE group of the classic form
   in a config with no `fhrp version vrrp v3` and for an NX-OS `vrrp`
-  group, version 3 for a group of a RouterOS 7 export.  Elsewhere it holds none, and is written in the
-  target's default, as before.  OS10, RouterOS, FortiOS and the IOS-XE
+  group, version 3 for a group of a RouterOS 7 export.  An IOS-XE
+  NETCONF document that holds a VRRP group of IPv6 and says it is
+  IOS-XE's (an element of a `Cisco-IOS-XE-` model) holds version 3 on
+  every group, those of IPv4 alone included: IOS-XE runs one version
+  for the device, and only version 3 has IPv6 (Cisco's "VRRPv3
+  Protocol Support").  A document of OpenConfig alone does not say
+  whose it is, and holds none.  Elsewhere it holds none, and is written in the
+  target's default, as before: a group of IPv6 from EOS, AOS-CX,
+  AOS-S, OS10, Junos or a FortiOS `config vrrp6` holds none, since no
+  vendor page read says which version it runs.  OS10, RouterOS, FortiOS and the IOS-XE
   CLI write the version.  Every other codec declares the path, `lossy`
   where the group is written with no version (EOS, AOS-S, Junos,
   OPNsense and the IOS-XE NETCONF codec) or in the switch's one version

@@ -26,10 +26,13 @@ import pytest
 from netcanon.migration._tier3_detection import is_left_out_row
 from netcanon.migration.canonical.intent import CanonicalIntent
 from netcanon.migration.codecs._helpers import VRRP_VERSION_NOT_STATED
+from netcanon.migration.codecs.cisco_iosxe import codec as netconf_codec
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as iosxe_parse
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.models.migration import MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan
 from tests.unit.migration.codecs.cisco_iosxe.test_vrrp import DOC as NETCONF_DOC
+from tests.unit.migration.codecs.cisco_iosxe.test_vrrp import _address, _doc, _group
 from tests.unit.migration.test_opnsense import _CARP_MIN
 
 #: The table, typed from the vendor pages its comment cites: IOS-XE 2
@@ -362,3 +365,135 @@ class TestJunos:
     def test_version_3_is_not_a_row(self) -> None:
         tree = self.codec.parse(JUNOS + "set protocols vrrp version-3\n")
         assert not [row for row in tree.dropped_tier3_sections if "vrrp" in row]
+
+
+#: An element of one of Cisco's own IOS-XE models: the document saying it
+#: is IOS-XE's.  OpenConfig alone does not say it -- the codec's probe
+#: takes any OpenConfig document, whoever printed it.
+IOSXE_NATIVE = '<native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native"/>'
+#: The same, of an IOS XR model: not IOS-XE's.
+IOSXR_NATIVE = '<host-names xmlns="http://cisco.com/ns/yang/Cisco-IOS-XR-shellutil-cfg"/>'
+
+#: A group of IPv4 alone, and a group of IPv6 whose virtual addresses
+#: are a link-local one and a global one.
+V4_GROUP = _address("10.1.0.2", 24, _group("20", "<virtual-address>10.1.0.1</virtual-address>"))
+V6_GROUP = _address(
+    "2001:db8::2", 64,
+    _group("10", "<virtual-address>fe80::1</virtual-address>", "<virtual-address>2001:db8::1</virtual-address>"),
+)
+
+
+def _with(element: str, doc: str) -> str:
+    return doc.replace("</data>", element + "</data>")
+
+
+def _two_ports(first: str, second: str) -> str:
+    """A document of ``GigabitEthernet1``, whose IPv4 addresses are
+    *first*, and ``GigabitEthernet2``, whose IPv6 addresses are
+    *second*."""
+    one = _doc(v4=first)
+    two = _doc(v6=second).replace("GigabitEthernet1", "GigabitEthernet2")
+    port = two.split("<interface>", 1)[1].rsplit("</interface>", 1)[0]
+    return one.replace("</interfaces>", f"<interface>{port}</interface></interfaces>")
+
+
+class TestIOSXENetconf:
+    """OpenConfig's VRRP group has no version, and IOS-XE runs one for
+    the whole device: "VRRPv3 supports IPv4 and IPv6 address families
+    while VRRPv2 only supports IPv4 addresses", and "When VRRPv3 is in
+    use, VRRPv2 is unavailable" (Cisco's Network Services configuration
+    guide, IOS XE 17.x, "VRRPv3 Protocol Support").  So a document that
+    says it is IOS-XE's and holds a group of IPv6 is version 3 for every
+    group, those of IPv4 alone included; any other document keeps the
+    row, None."""
+
+    codec = get_codec("cisco_iosxe")
+
+    def test_a_group_of_ipv6_alone_is_3(self) -> None:
+        assert _versions(self.codec.parse(_with(IOSXE_NATIVE, _doc(v6=V6_GROUP)))) == [3]
+
+    def test_a_group_of_both_families_is_3_and_so_is_the_group_beside_it(self) -> None:
+        """:data:`NETCONF_DOC`: group 10 of both families, group 20 of
+        IPv4 alone."""
+        assert _versions(self.codec.parse(_with(IOSXE_NATIVE, NETCONF_DOC))) == [3, 3]
+
+    def test_a_group_of_ipv4_on_another_port_is_3(self) -> None:
+        tree = self.codec.parse(_with(IOSXE_NATIVE, _two_ports(V4_GROUP, V6_GROUP)))
+        assert [(i.name, _versions_of(i)) for i in tree.interfaces if i.vrrp_groups] == [
+            ("GigabitEthernet1", [3]), ("GigabitEthernet2", [3]),
+        ]
+
+    def test_a_group_of_ipv6_whose_address_is_not_read_is_one_all_the_same(self) -> None:
+        """What makes the device run version 3 is the group, not the
+        address this codec reads of it."""
+        v6 = _address("2001:db8::2", 64, _group("10", "<virtual-address>not-an-address</virtual-address>"))
+        tree = self.codec.parse(_with(IOSXE_NATIVE, _doc(v4=V4_GROUP, v6=v6)))
+        assert _versions(tree) == [3, 3]
+
+    def test_a_document_of_groups_of_ipv4_alone_keeps_the_row(self) -> None:
+        assert _versions(self.codec.parse(_with(IOSXE_NATIVE, _doc(v4=V4_GROUP)))) == [None]
+
+    @pytest.mark.parametrize("element", ["", IOSXR_NATIVE], ids=["openconfig-alone", "ios-xr-model"])
+    def test_a_document_that_does_not_say_it_is_iosxe_keeps_the_row(self, element: str) -> None:
+        """The probe takes any OpenConfig document, whoever printed it,
+        and Cisco's rule is IOS-XE's."""
+        assert _versions(self.codec.parse(_with(element, _two_ports(V4_GROUP, V6_GROUP)))) == [None, None]
+
+    def test_a_parser_that_does_not_fill_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(netconf_codec, "_every_vrrp_group_version_3", lambda intent: None)
+        with pytest.raises(AssertionError):
+            self.test_a_group_of_ipv4_on_another_port_is_3()
+
+    def test_a_parser_that_fills_any_openconfig_document_is_caught(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(netconf_codec, "_says_it_is_iosxe", lambda root: True)
+        with pytest.raises(AssertionError):
+            self.test_a_document_that_does_not_say_it_is_iosxe_keeps_the_row("")
+
+    def test_onto_nxos_both_groups_are_vrrpv3_and_read_back(self) -> None:
+        """Up to 0.8.2 the group of IPv4 was written in NX-OS's version 2
+        form under a comment line, and the group of IPv6 as HSRP with its
+        addresses left out."""
+        nxos = get_codec("cisco_nxos")
+        job = run_plan(self.codec, nxos, _with(IOSXE_NATIVE, _two_ports(V4_GROUP, V6_GROUP)))
+        assert job.rendered is not None, job.error
+        lines = job.rendered.splitlines()
+        assert "feature vrrpv3" in lines
+        assert "  vrrpv3 20 address-family ipv4" in lines
+        assert "  vrrpv3 10 address-family ipv6" in lines
+        assert "hsrp" not in job.rendered and "review:" not in job.rendered
+        tree = nxos.parse(job.rendered)
+        assert [(i.name, _versions_of(i)) for i in tree.interfaces if i.vrrp_groups] == [
+            ("GigabitEthernet1", [3]), ("GigabitEthernet2", [3]),
+        ]
+        assert sorted(g.virtual_ipv6s for i in tree.interfaces for g in i.vrrp_groups) == [
+            [], ["fe80::1", "2001:db8::1"],
+        ]
+
+    def test_onto_nxos_a_group_of_ipv6_with_no_link_local_address_is_said(self) -> None:
+        """NX-OS's vrrpv3 group of IPv6 takes a link-local address as its
+        primary: the group is written as HSRP and the job says it.  The
+        group of IPv4 is version 3 all the same -- its device ran none of
+        version 2."""
+        nxos = get_codec("cisco_nxos")
+        v6 = _address("2001:db8::2", 64, _group("10", "<virtual-address>2001:db8::1</virtual-address>"))
+        job = run_plan(self.codec, nxos, _with(IOSXE_NATIVE, _two_ports(V4_GROUP, v6)))
+        assert job.rendered is not None, job.error
+        lines = job.rendered.splitlines()
+        assert "  vrrpv3 20 address-family ipv4" in lines and "  hsrp 10" in lines
+        assert [ln for ln in lines if "review:" in ln and "link-local" in ln]
+        assert job.status == MigrationJobStatus.partial
+        assert _versions(nxos.parse(job.rendered)) == [3]
+
+    @pytest.mark.parametrize(
+        "target", ["cisco_iosxe_cli", "dell_os10", "fortigate_cli", "mikrotik_routeros"],
+    )
+    def test_the_group_of_ipv4_is_written_as_version_3_where_the_target_states_one(self, target: str) -> None:
+        codec = get_codec(target)
+        job = run_plan(self.codec, codec, _with(IOSXE_NATIVE, _two_ports(V4_GROUP, V6_GROUP)))
+        assert job.rendered is not None, job.error
+        back = {g.group_id: g.vrrp_version for i in codec.parse(job.rendered).interfaces for g in i.vrrp_groups}
+        assert back[20] == 3, back
+
+
+def _versions_of(iface) -> list[int | None]:
+    return [g.vrrp_version for g in iface.vrrp_groups if g.mode == "vrrp"]

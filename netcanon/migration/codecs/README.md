@@ -1051,11 +1051,14 @@ the policy locally:
 * **`netcanon/migration/codecs/_helpers.py::VRRP_VERSION_NOT_STATED`**
   — the VRRP version a group runs where its config states none, by
   codec: 2 on `cisco_iosxe_cli` (a group of the classic form, in a
-  config with no `fhrp version vrrp v3`) and on `cisco_nxos` (not
-  applied: that parser makes no VRRP group), 3 on
-  `mikrotik_routeros` (a group of an export of RouterOS 7), `None`
-  -- not established -- on every other codec.  The vendors'
-  sentences are in the comment above it.  A renderer leaves a
+  config with no `fhrp version vrrp v3`) and on `cisco_nxos` (a
+  group of `feature vrrp`), 3 on `mikrotik_routeros` (a group of an
+  export of RouterOS 7), `None` -- not established -- on every other
+  codec.  `cisco_iosxe` (NETCONF) fills 3 for every group of a
+  document that holds a group of IPv6 and says it is IOS-XE's,
+  whatever its row says: IOS-XE runs one version for the device, and
+  only version 3 has IPv6.  The vendors' sentences are in the
+  comment above it.  A renderer leaves a
   version out only where its own parser reads the same value back
   (RouterOS 7 to RouterOS 7, version 3).  Held by
   `tests/unit/migration/test_vrrp_version_not_stated.py`.

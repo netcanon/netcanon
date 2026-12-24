@@ -380,6 +380,24 @@ not supported and leave the rest.
   interface, or an interface an earlier entry of the id gave another
   decrement.  A number out of its YANG range, or a
   boolean that is not `true` or `false`, is refused with its path.
+- **Version.**  OpenConfig's group has no version, and IOS-XE runs
+  one for the whole device: "VRRPv3 supports IPv4 and IPv6 address
+  families while VRRPv2 only supports IPv4 addresses", and "When
+  VRRPv3 is in use, VRRPv2 is unavailable" ([Cisco: "VRRPv3 Protocol
+  Support", IOS XE 17.x](https://www.cisco.com/c/en/us/td/docs/routers/ios/config/17-x/ntw-servs/b-network-services/m_fhrp-vrrpv3-xe.html);
+  the 17.14.x guide for the Catalyst 9300 says the same).  So where a
+  document holds a VRRP group under an IPv6 address, EVERY VRRP group
+  of it holds version 3 (`vrrp_version`), those of IPv4 alone
+  included, whether or not the codec reads that group's addresses.
+  Only a document that says it is IOS-XE's is filled: one with an
+  element of one of Cisco's `Cisco-IOS-XE-` YANG models (a full
+  `get-config` reply carries the native tree).  The codec takes any
+  OpenConfig document, whoever printed it, and Cisco's rule is
+  IOS-XE's, so a document of OpenConfig alone keeps no version; so
+  does one whose groups are all IPv4, since the codec reads no `fhrp
+  version vrrp v3`.  A group that also answers routers of version 2
+  (`vrrpv2` in the CLI) is one OpenConfig cannot show: it is read as
+  version 3 alone.
 - **Written.**  A group's IPv4 virtual addresses go under the IPv4
   address whose subnet holds the first of them (else the primary),
   its IPv6 ones under an IPv6 address alike, each entry with the
@@ -596,13 +614,23 @@ interface Vlan100
 
 ### Known limitations
 
-- **A group of the classic form holds no VRRP version.**  `vrrp <id>
-  ip` is version 2 on a device with no `fhrp version vrrp v3`, and the
-  parser does not hold that yet, so such a group is written onto
-  another platform in that platform's default version.  A group of a
-  VRRPv3 block holds version 3 (above).  ⚠️ Up to 0.8.2 no version was
-  held, and a config whose groups were blocks of version 3 with IPv4
-  addresses alone was written in the classic form, version 2.
+- **A group of the classic form holds a VRRP version only where the
+  config says which.**  `vrrp <id> ip` holds version 2 in a config
+  with no `fhrp version vrrp v3` (above); in a config with that line,
+  or with an IPv6 virtual address, which version 2 does not have, it
+  holds none, and is written onto another platform in that platform's
+  default version.  A group of a VRRPv3 block holds version 3 (above).
+  ⚠️ Up to 0.8.2 no version was held, and a config whose groups were
+  blocks of version 3 with IPv4 addresses alone was written in the
+  classic form, version 2.
+- **A NETCONF document's VRRP groups hold a version only where the
+  document says it is IOS-XE's and holds a group of IPv6** (VRRP over
+  NETCONF, above).  A document of OpenConfig alone, or of groups of
+  IPv4 alone, holds none, and its groups are written onto another
+  platform in that platform's default version.  A group's
+  `virtual-link-local` is not read (it is counted in a row), so onto
+  NX-OS, whose `vrrpv3` group of IPv6 takes a link-local address as its
+  primary, such a group is written as HSRP under a comment line.
 - **A tracking decrement reaches four targets.**  `vrrp N track 100
   decrement 20` is held as the decrement of the interface the object
   tracks (`track_decrements`), and written by the IOS-XE CLI, Junos

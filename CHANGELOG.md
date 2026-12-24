@@ -1304,6 +1304,40 @@ timestamp if your timezone matters for an audit.
   on every target to that of the same configuration with the group
   taken out by hand.
 
+- **An IOS-XE NETCONF document that holds a VRRP group of IPv6 is
+  version 3 on every group.**  OpenConfig's VRRP group has no version,
+  and up to 0.8.2 every group the NETCONF codec read held none: onto
+  NX-OS a group of IPv4 was written in the version 2 form under a
+  comment line, and a group of IPv6 as HSRP with its addresses left
+  out.  IOS-XE runs one version for the device: "VRRPv3 supports IPv4
+  and IPv6 address families while VRRPv2 only supports IPv4
+  addresses", and "When VRRPv3 is in use, VRRPv2 is unavailable"
+  (Cisco's Network Services configuration guide, IOS XE 17.x, "VRRPv3
+  Protocol Support").  Where a document holds a VRRP group under an
+  IPv6 address and an element of one of Cisco's `Cisco-IOS-XE-` YANG
+  models, every VRRP group of it now holds version 3, whether or not
+  the codec reads that group's addresses.  The codec takes any
+  OpenConfig document, whoever printed it, and the rule is IOS-XE's,
+  so a document of OpenConfig alone holds none; so does one whose
+  groups are all IPv4, since the codec reads no `fhrp version vrrp
+  v3`.  A group that also answers routers of version 2 (`vrrpv2` in
+  the CLI) is one OpenConfig cannot show, and is read as version 3.
+  No committed input has a VRRP group over NETCONF.  **Behaviour
+  change:** the IPv4 groups of such a document are written as version
+  3 onto every target that states a version (NX-OS's `vrrpv3`, the
+  IOS-XE CLI's VRRPv3 block, OS10, FortiOS, RouterOS), and onto NX-OS
+  a group of IPv6 with a link-local virtual address is written in a
+  `vrrpv3 <group> address-family ipv6` block (the entry below).  Still
+  open: a VRRP group of IPv6 from EOS, AOS-CX, AOS-S, OS10, Junos with
+  no `version-3`, or a FortiOS `config vrrp6` alone, holds no version,
+  since no vendor page read says which version it runs, so onto NX-OS
+  such a group is still written as HSRP under a comment line and the
+  job is `partial`; and the NETCONF codec does not read a group's
+  `virtual-link-local`.  Guarded by `test_vrrp_version_not_stated.py`,
+  which holds each case, onto NX-OS by its lines and read back, and
+  hands each check a parser that does not fill and one that fills any
+  OpenConfig document.
+
 - **NX-OS writes a VRRP group's IPv6 virtual addresses in a `vrrpv3`
   group of IPv6 addresses, and reads one.**  Up to 0.8.2 a VRRP group
   with an IPv6 virtual address onto NX-OS was written as HSRP, with

@@ -120,6 +120,7 @@ from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.transforms import with_vlan_interfaces
 from ...limits import ticked
 from .._helpers import (
+    VRRP_VERSION_NOT_STATED,
     Uniques,
     address_key,
     anycast_written_as_its_own,
@@ -1122,11 +1123,15 @@ class CiscoIOSXECodec(CodecBase):
         )
         intent.source_version = _extract_version(raw)
         vrrp_not_read = 0
+        ipv6_vrrp = False
         for idx, iface_el in ticked(enumerate(interfaces_el.findall(_q("interface")))):
             raw_iface = _parse_interface(iface_el, idx=idx)
             intent.interfaces.append(_iface_dict_to_canonical(raw_iface))
             intent.interfaces.extend(_units_to_canonical(raw_iface))
             vrrp_not_read += _vrrp_not_read(raw_iface)
+            ipv6_vrrp = ipv6_vrrp or _holds_an_ipv6_vrrp_group(raw_iface)
+        if ipv6_vrrp and _says_it_is_iosxe(root):
+            _every_vrrp_group_version_3(intent)
         # Synthesise CanonicalVlan records from ``Vlan<N>`` SVI
         # interfaces.  OpenConfig models a routed SVI as a regular
         # ``<interface>`` with ``<type>ianaift:l2vlan</type>``; this
@@ -2254,6 +2259,7 @@ def _vrrp_groups(subifs: list[dict[str, Any]]) -> list[Any]:
                     group = by_id[gid] = CanonicalVRRPGroup(
                         group_id=gid,
                         mode="vrrp",
+                        vrrp_version=VRRP_VERSION_NOT_STATED["cisco_iosxe"],
                         priority=raw.get("priority", 100),
                         preempt=raw.get("preempt", True),
                         advertisement_interval=max(1, (centis + 50) // 100),
@@ -2268,6 +2274,53 @@ def _vrrp_groups(subifs: list[dict[str, Any]]) -> list[Any]:
                     if kept.add(group.track_interfaces, name) and decrement:
                         group.track_decrements[name] = decrement
     return list(by_id.values())
+
+
+#: The start of the namespace of each of Cisco's own IOS-XE YANG models
+#: (``Cisco-IOS-XE-native`` and the models that augment it), in
+#: Clark notation.  An element in one is the document saying it is
+#: IOS-XE's; OpenConfig alone is not, since :meth:`CiscoIOSXECodec.probe`
+#: takes any OpenConfig document, whoever printed it.
+_IOSXE_MODEL_NS = "{http://cisco.com/ns/yang/Cisco-IOS-XE-"
+
+
+def _says_it_is_iosxe(root: ET.Element) -> bool:
+    """Whether the document *root* holds an element of one of Cisco's
+    IOS-XE models (:data:`_IOSXE_MODEL_NS`)."""
+    return any(
+        isinstance(element.tag, str) and element.tag.startswith(_IOSXE_MODEL_NS)
+        for element in ticked(root.iter())
+    )
+
+
+def _holds_an_ipv6_vrrp_group(raw_iface: dict[str, Any]) -> bool:
+    """Whether an IPv6 address of the parsed interface holds a VRRP
+    group: an entry under ``ipv6/addresses/address/vrrp``, whether or
+    not a virtual address of it was read."""
+    subifs = raw_iface.get("subinterfaces", {}).get("subinterface", [])
+    return any(addr.get("vrrp") for addr in _addresses_of(subifs, "ipv6"))
+
+
+def _every_vrrp_group_version_3(intent: CanonicalIntent) -> None:
+    """Make every VRRP group of *intent* version 3: the version an
+    IOS-XE device runs where it holds a group of IPv6.
+
+    OpenConfig's VRRP group has no version, and IOS-XE runs one for the
+    whole device.  "VRRPv3 supports IPv4 and IPv6 address families
+    while VRRPv2 only supports IPv4 addresses", and "When VRRPv3 is in
+    use, VRRPv2 is unavailable" (Cisco's Network Services configuration
+    guide, IOS XE 17.x, "VRRPv3 Protocol Support"; the 17.14.x guide
+    for the Catalyst 9300 says the same).  So a document of IOS-XE's
+    that holds a group of IPv6 (:func:`_holds_an_ipv6_vrrp_group`) runs
+    version 3 for each of its groups, those of IPv4 alone included.  A
+    group that also answers routers of version 2 (``vrrpv2``) is one
+    OpenConfig cannot show, and it is read as version 3 alone.  Called
+    once, after the last interface; the parser leaves a group with its
+    row of :data:`.._helpers.VRRP_VERSION_NOT_STATED` otherwise.
+    """
+    for iface in ticked(intent.interfaces):
+        for group in iface.vrrp_groups:
+            group.vrrp_version = 3
 
 
 def _vrrp_not_read(raw_iface: dict[str, Any]) -> int:

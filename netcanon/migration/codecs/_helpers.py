@@ -669,14 +669,27 @@ def trunk_list_read(
 #: * FortiOS: None.  Fortinet's CLI reference row for ``set version``
 #:   could not be read, and a Technical Tip of 2017 that prints ``set
 #:   version 2`` in a default config is not the reference for the
-#:   releases read now.  A ``set version`` that is stated is read.
+#:   releases read now.  A ``set version`` that is stated is read.  A
+#:   group of ``config vrrp6`` is left with none as well: the CLI
+#:   reference for 7.0.1 lists no ``version`` in it, and no page read
+#:   says which version it runs.
 #: * Junos: None.  Juniper's pages say how version 3 is turned on
 #:   (``protocols vrrp version-3``, for every group of the device),
-#:   which is read, and not what a group runs without it.
-#: * EOS, AOS-CX, AOS-S, OS10: None.  No vendor page was read for it.
-#: * IOS-XE NETCONF: None.  OpenConfig's VRRP group has no version, and
-#:   the codec reads no ``fhrp version vrrp v3``, so a group of the
-#:   classic form cannot be told from one under it.
+#:   which is read, and not what a group runs without it -- a group of
+#:   IPv6 included.
+#: * EOS, AOS-CX, AOS-S, OS10: None.  No vendor page was read for it,
+#:   for a group of IPv4 or of IPv6.
+#: * IOS-XE NETCONF: None, for a document with no VRRP group of IPv6.
+#:   OpenConfig's VRRP group has no version, and the codec reads no
+#:   ``fhrp version vrrp v3``, so a group of the classic form cannot be
+#:   told from one under it.  A document that holds a group of IPv6 and
+#:   says it is IOS-XE's (an element of one of Cisco's ``Cisco-IOS-XE-``
+#:   models: the probe takes any OpenConfig document) is version 3 for
+#:   EVERY group, IPv4 alone included, whatever this table says.  Cisco's
+#:   Network Services configuration guide, IOS XE 17.x, "VRRPv3 Protocol
+#:   Support": "VRRPv3 supports IPv4 and IPv6 address families while
+#:   VRRPv2 only supports IPv4 addresses", and "When VRRPv3 is in use,
+#:   VRRPv2 is unavailable."
 #: * OPNsense: None.  Its ``vrrp`` virtual IP is a mode no OPNsense page
 #:   describes (a CARP group has no VRRP version).
 #:

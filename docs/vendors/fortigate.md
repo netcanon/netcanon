@@ -544,7 +544,11 @@ number was read as seconds whatever the release, an entry of
 `status disable` was read as a group in force, and `config vrrp6`
 was not read.
 An entry that states no version holds none: what FortiOS then runs
-is not established for the releases read now.  A version that is
+is not established for the releases read now.  A group of `config
+vrrp6` alone holds none either: that table has no `version`
+([CLI reference 7.0.1, `config system
+interface`](https://docs.fortinet.com/document/fortigate/7.0.1/cli-reference/8620/config-system-interface)),
+and no page read says which version it runs.  A version that is
 neither 2 nor 3 is said in a row.  The version is written in `config
 vrrp`; `config vrrp6` is written with none, and where a group holds
 one a `# review:` line says that the group's other routers must run
