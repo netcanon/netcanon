@@ -122,7 +122,7 @@ dev = [
     # could disagree with nothing noticing.
     #
     # Guarded by tests/unit/test_ruff_pin_is_exact.py.
-    "ruff==0.17.6",
+    "ruff==0.17.7",
 ]
 desktop = [
     "PySide6>=6.7.0",
