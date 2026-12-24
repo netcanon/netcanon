@@ -28,6 +28,28 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **The Windows installer's layout is tested.** The build script tells
+  cx_Freeze which files go where in the install directory, and the
+  installed application reads the device library from `definitions/`
+  beside the executable; no test read the build script, and the
+  installer is built only for a release.
+  `tests/desktop/test_installed_layout_desktop.py` runs
+  `setup_desktop.py` with a stand-in for cx_Freeze that records what
+  it is given, lays the files out as the script says, and starts the
+  embedded server as the installed application starts it, with
+  `sys.frozen` set: every shipped device definition, target profile
+  and model family is served, the pages render, a plan with both
+  devices declared pairs the ports, a backup is kept under
+  `%APPDATA%`, nothing is written into the install directory, the
+  notices ship beside the executable, and the Start Menu shortcut
+  names the executable. Each of seven broken layouts fails it: the
+  library copied under another name or from its old place, the
+  templates beside the package instead of in it, the notices left out,
+  the executable renamed, and the application looking for the library
+  elsewhere or keeping configs in the install directory. It builds no
+  installer, and the application still runs from the source tree, so a
+  package-data file cx_Freeze would leave out is not seen.
+
 - **A job warns of each account written with an MD5 crypt.** An MD5
   crypt (`$1$`) is a weak hash, and a target that takes one writes the
   account with it as the source holds it. The job now has a warning for
