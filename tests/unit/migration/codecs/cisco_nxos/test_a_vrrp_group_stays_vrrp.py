@@ -245,7 +245,7 @@ class TestTheParser:
 
 class TestTheCheckCanFail:
     def test_the_block_reader_sees_a_group_written_as_hsrp(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(nxos_render, "_writes_vrrp", lambda iface: False)
+        monkeypatch.setattr(nxos_render, "_writes_vrrp", lambda iface, version: False)
         job = _run(_tree([_group()]))
         block = _block(job.rendered, "Ethernet1/1")
         assert (_opened(block, "vrrp"), _opened(block, "hsrp")) == ([], ["5"])

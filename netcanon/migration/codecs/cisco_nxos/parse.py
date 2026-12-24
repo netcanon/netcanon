@@ -1603,6 +1603,8 @@ def _new_iface_scratch(name: str) -> dict:
         "vrrp": _vrrp.Groups(),
         "_vrrp_gid": None,
         "_vrrp_indent": 0,
+        # The family of the ``vrrpv3`` block open: ``ipv4`` or ``ipv6``.
+        "_vrrp_family": "ipv4",
     }
 
 
@@ -1655,15 +1657,15 @@ def _vrrp_line(line: str, current: dict) -> bool:
     it was.
 
     ``vrrp <N>`` opens the block of a group of VRRP version 2, and
-    ``vrrpv3 <N> address-family ipv4`` one of version 3; the lines
-    indented deeper than it are the group's statements, in its
-    configuration mode (:mod:`.vrrp`).  A group of IPv6 addresses
-    (``vrrpv3 <N> address-family ipv6``) is not read: its block is said,
-    and none of its lines is the interface's.  So is a ``vrrp`` or
-    ``vrrpv3`` line of another form, of a group outside 1-255, or of a
-    number the interface has opened a group of the other version with.
-    Up to 0.8.2 none of these lines was read, and a group's ``no
-    shutdown`` was taken for the interface's.
+    ``vrrpv3 <N> address-family ipv4`` or ``vrrpv3 <N> address-family
+    ipv6`` a family of one of version 3, the two families of a number
+    being one group; the lines indented deeper than it are the group's
+    statements, in its configuration mode (:mod:`.vrrp`).  A ``vrrp``
+    or ``vrrpv3`` line of another form, of a group outside 1-255, or of
+    a number the interface has opened a group of the other version
+    with, is not read: its block is said, and none of its lines is the
+    interface's.  Up to 0.8.2 none of these lines was read, and a
+    group's ``no shutdown`` was taken for the interface's.
     """
     words = line.split()
     if not words:
@@ -1676,7 +1678,10 @@ def _vrrp_line(line: str, current: dict) -> bool:
         # among them), not a statement of the group.
         if isinstance(block, int) and not words[0].startswith("!"):
             negated = words[0].lower() == "no" and len(words) > 1
-            groups.statement(block, words[1:] if negated else words, negated=negated)
+            groups.statement(
+                block, words[1:] if negated else words, negated=negated,
+                family=current["_vrrp_family"],
+            )
         return True
     current["_vrrp_gid"] = None
     keyword = words[0].lower()
@@ -1691,12 +1696,10 @@ def _vrrp_line(line: str, current: dict) -> bool:
             words[3].lower()
             if len(words) == 4 and words[2].lower() == "address-family" else ""
         )
-        if family == "ipv4" and numbered and int(number) in _vrrp.GROUP_IDS:
-            _open_vrrp(current, groups, int(number), 3)
-        elif family == "ipv4" and number.isdigit():
+        if family in ("ipv4", "ipv6") and numbered and int(number) in _vrrp.GROUP_IDS:
+            _open_vrrp(current, groups, int(number), 3, family)
+        elif family in ("ipv4", "ipv6") and number.isdigit():
             groups.left_out("vrrpv3 a group number outside 1-255")
-        elif family == "ipv6":
-            groups.left_out("vrrpv3 ipv6 group", int(number) if numbered else None)
         else:
             groups.left_out("vrrpv3 group", int(number) if numbered else None)
     elif len(words) == 2 and numbered and int(number) in _vrrp.GROUP_IDS:
@@ -1708,12 +1711,16 @@ def _vrrp_line(line: str, current: dict) -> bool:
     return True
 
 
-def _open_vrrp(current: dict, groups: _vrrp.Groups, gid: int, version: int) -> None:
-    """Open the block of group *gid* of VRRP *version*, unless the
-    interface has opened one of the other version with that number,
-    which is said and not read (:meth:`.vrrp.Groups.open`)."""
-    if groups.open(gid, version):
+def _open_vrrp(
+    current: dict, groups: _vrrp.Groups, gid: int, version: int, family: str = "ipv4",
+) -> None:
+    """Open the block of group *gid* of VRRP *version* -- of its
+    *family*, where it is of version 3 -- unless the interface has
+    opened one of the other version with that number, which is said and
+    not read (:meth:`.vrrp.Groups.open`)."""
+    if groups.open(gid, version, family):
         current["_vrrp_gid"] = gid
+        current["_vrrp_family"] = family
     else:
         prefix = "vrrpv3 " if version == 3 else ""
         groups.left_out(prefix + "a group number of both versions", gid)

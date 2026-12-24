@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from netcanon.migration._tier3_detection import is_left_out_row
 from netcanon.migration.canonical.intent import CanonicalIntent
 from netcanon.migration.codecs._helpers import VRRP_VERSION_NOT_STATED
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as iosxe_parse
@@ -225,14 +226,26 @@ class TestNXOS:
         # Its ``no shutdown`` is the group's, not the interface's.
         assert tree.interfaces[0].enabled is True
 
-    def test_a_vrrpv3_group_of_ipv6_addresses_is_said_and_not_read(self) -> None:
+    def test_a_vrrpv3_group_of_ipv6_addresses_is_read_as_3(self) -> None:
+        text = NXOS_VRRP.replace("feature vrrp\n", "feature vrrpv3\n").replace(
+            "  vrrp 10\n    address 10.0.0.1\n",
+            "  vrrpv3 10 address-family ipv6\n    address fe80::1 primary\n",
+        )
+        tree = self.codec.parse(text)
+        assert _versions(tree) == [3]
+        assert [g.virtual_ipv6s for g in tree.interfaces[0].vrrp_groups] == [["fe80::1"]]
+        assert not [r for r in tree.dropped_tier3_sections if r.startswith("vrrpv3")]
+
+    def test_a_shut_vrrpv3_group_of_ipv6_addresses_is_left_out_and_said(self) -> None:
         text = NXOS_VRRP.replace(
             "  vrrp 10\n    address 10.0.0.1\n    no shutdown\n",
             "  vrrpv3 10 address-family ipv6\n    address fe80::1 primary\n    shutdown\n",
         )
         tree = self.codec.parse(text)
         assert _versions(tree) == []
-        assert [r for r in tree.dropped_tier3_sections if r.startswith("vrrpv3 ipv6 group:")]
+        rows = [str(r) for r in tree.dropped_tier3_sections if is_left_out_row(str(r))]
+        assert len(rows) == 1 and "vrrpv3 10 address-family ipv6" in rows[0], rows
+        assert not any("fe80::1" in str(r) for r in tree.dropped_tier3_sections)
         # Its ``shutdown`` is the group's, not the interface's.
         assert tree.interfaces[0].enabled is True
 

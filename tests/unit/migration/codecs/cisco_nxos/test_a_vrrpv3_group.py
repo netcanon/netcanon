@@ -199,7 +199,8 @@ class TestTheSwitchVersion:
 
 #: An NX-OS interface the config shuts, with a group of version 3 in
 #: force, one that is shut, one that states neither, and one of IPv6
-#: addresses; addresses from the range kept for documentation.
+#: addresses alone, which is read as the group's IPv6 virtual address;
+#: addresses from the ranges kept for documentation.
 _TEXT = """hostname r1
 feature vrrpv3
 interface Ethernet1/1
@@ -241,11 +242,13 @@ class TestTheParser:
         (iface,) = NXOS.parse(_TEXT).interfaces
         assert iface.enabled is False
         assert [
-            (g.group_id, g.mode, g.vrrp_version, g.priority, g.preempt, g.advertisement_interval, g.virtual_ips)
+            (g.group_id, g.mode, g.vrrp_version, g.priority, g.preempt, g.advertisement_interval, g.virtual_ips,
+             g.virtual_ipv6s)
             for g in iface.vrrp_groups
         ] == [
-            (1, "vrrp", 3, 120, True, 1, ["192.0.2.1", "192.0.2.5"]),
-            (3, "vrrp", 3, 100, False, 1, ["192.0.2.4"]),
+            (1, "vrrp", 3, 120, True, 1, ["192.0.2.1", "192.0.2.5"], []),
+            (3, "vrrp", 3, 100, False, 1, ["192.0.2.4"], []),
+            (4, "vrrp", 3, 100, True, 1, [], ["fe80::1"]),
         ]
 
     def test_a_shut_group_is_left_out_in_a_row_with_no_value(self) -> None:
@@ -256,7 +259,7 @@ class TestTheParser:
 
     def test_what_is_not_read_is_said_with_no_value(self) -> None:
         rows = _rows(_TEXT)
-        for kind in ("vrrpv3 preempt delay:", "vrrpv3 timers advertise:", "vrrpv3 ipv6 group:"):
+        for kind in ("vrrpv3 preempt delay:", "vrrpv3 timers advertise:"):
             assert any(r.startswith(kind) for r in rows), (kind, rows)
         assert not any("fe80::1" in r or "1500" in r for r in rows)
 

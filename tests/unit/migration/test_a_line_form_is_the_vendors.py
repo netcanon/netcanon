@@ -303,7 +303,10 @@ def stands(target: str, wanted: str, *, ours: bool = False) -> bool:
 def _more(target: str, shape: str) -> Iterator[CanonicalIntent]:
     """Trees no probe builds, each for a line a probe does not reach: a
     VRRP group with a link-local virtual address, which IOS-XE needs to
-    write one, and an address by router advertisement."""
+    write one, an address by router advertisement, and for NX-OS a
+    group of IPv6 addresses that states version 3, which it writes in a
+    ``vrrpv3`` group of IPv6 addresses (the statements of the CLI
+    example of Cisco's NX-API REST guide, 10.6(x))."""
     svi = shape == "svi"
     here = {
         "name": "Vlan10" if svi else "Ethernet1",
@@ -324,6 +327,15 @@ def _more(target: str, shape: str) -> Iterator[CanonicalIntent]:
     yield CanonicalIntent(hostname="zzhost", interfaces=[
         CanonicalInterface(**here, dhcp_client_v6="slaac"),
     ])
+    if target == "cisco_nxos":
+        yield CanonicalIntent(hostname="zzhost", interfaces=[CanonicalInterface(
+            **here,
+            ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:7::1", prefix_length=64)],
+            vrrp_groups=[CanonicalVRRPGroup(
+                group_id=7, mode="vrrp", vrrp_version=3,
+                virtual_ipv6s=["fe80::7", "2001:db8:7::fe"], priority=120, preempt=False,
+            )],
+        )])
 
 
 @cache
@@ -638,6 +650,15 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv4 > address <v> primary
             interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv4 > preempt
         """,
+        "NX-API REST SDK guide 10.6(x), Configuring VRRPv3, its CLI example of a group of IPv6 "
+        "addresses, and command reference 10.2(x) and 10.5(x), A commands (pages read, December "
+        "2026)": """
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv6
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv6 > address <v>
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv6 > address <v> primary
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv6 > no preempt
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv6 > priority <v>
+        """,
     },
     "dell_os10": {
         "OS10 User Guide 10.5, interfaces and VRRP": """
@@ -926,7 +947,7 @@ NOT_ESTABLISHED: dict[str, dict[str, str]] = {
         "the 10.6(x) guide gives `shutdown` in a vrrpv3 group's mode; the S commands of the "
         "10.1(x) and 10.3(x) references, which would print `[no] shutdown` there, were cut off "
         "before it, and no printed running-config with the line was seen": """
-            interface {<v>|vlan<v>} > vrrpv3 <v> address-family ipv4 > no shutdown
+            interface {<v>|vlan<v>} > vrrpv3 <v> address-family {ipv4|ipv6} > no shutdown
         """,
     },
     "juniper_junos": {

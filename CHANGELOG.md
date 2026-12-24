@@ -1304,6 +1304,49 @@ timestamp if your timezone matters for an audit.
   on every target to that of the same configuration with the group
   taken out by hand.
 
+- **NX-OS writes a VRRP group's IPv6 virtual addresses in a `vrrpv3`
+  group of IPv6 addresses, and reads one.**  Up to 0.8.2 a VRRP group
+  with an IPv6 virtual address onto NX-OS was written as HSRP, with
+  every other VRRP group of its interface, its IPv6 addresses left out
+  under a comment line, and the parser said a `vrrpv3 <group>
+  address-family ipv6` block in a row and read none of it.  Where the
+  switch is written to version 3 (the entry below), such a group is now
+  written in a `vrrpv3 <group> address-family ipv6` block, after its
+  `address-family ipv4` one where it has IPv4 addresses too, with the
+  same priority, preemption, interval and `no shutdown`: its first
+  link-local address `primary`, then every other address with no word
+  after it, in the group's order.  "For VRRPv3 IPv6 configurations,
+  link local is the primary address" (Cisco's NX-API REST SDK guide,
+  Release 10.6(x)); the command reference (Releases 10.2(x) and
+  10.5(x)) gives `address <ipv6_addr>` and `address <ipv6_addr>
+  primary` in that mode, and the configuration guide (10.6(x))
+  `address ip-address [ primary | secondary ]` for either family: the
+  bare form is the one all three take.  No printed running-config of
+  such a group was seen.  A group none of whose IPv6 addresses is
+  link-local is written as HSRP as before, its comment line citing that
+  sentence (no link-local address is made up), and so is a group with
+  an IPv6 address on a switch written to version 2, whose form takes
+  none.  A group that states no version does not decide the switch's
+  version, so a config whose groups state none (EOS, AOS-CX) is still
+  written to version 2, its IPv6 groups as HSRP.  The parser reads a
+  `vrrpv3 <group> address-family ipv6` block onto the group of its
+  number: `address <ipv6> primary` first, then `address <ipv6>` and
+  `address <ipv6> secondary` in their order, and its other statements
+  as the IPv4 family's; an address with a zone or a prefix length is
+  said in a row.  Where both families are in force the group takes the
+  IPv4 family's priority, preemption and interval, and an IPv6 family
+  that states others is said in a row, never with a value; a family
+  under `shutdown` is left out and said on its own.  No committed input
+  has an IPv6 VRRP group.  **Behaviour change:** onto NX-OS, a VRRP
+  group of version 3 with a link-local IPv6 virtual address is written
+  as VRRP, with its IPv6 addresses, where the switch is written to
+  version 3, and a job whose only loss it was is `completed`.  Guarded
+  by `test_a_vrrpv3_ipv6_group.py`, which types the form from Cisco's
+  pages, reads each output by its lines and back with the parser, and
+  hands each check the defect it is for, and by
+  `test_a_line_form_is_the_vendors.py`, which now renders such a group
+  onto NX-OS and finds each of its line forms in Cisco's pages.
+
 - **NX-OS writes and reads a VRRP group of version 3 in its `vrrpv3`
   form.**  Up to 0.8.2 a VRRP group of version 3 onto NX-OS was written
   as HSRP, with every other VRRP group of its interface, under a comment
@@ -1329,7 +1372,7 @@ timestamp if your timezone matters for an audit.
   or 255, an interval past 40 seconds and any key (Cisco gives
   authentication for version 2 alone; the line says where, never the
   key) are not written, each said in a comment line.  A group of IPv6
-  addresses is still written as HSRP.  The parser reads a `vrrpv3
+  addresses is written by the entry above.  The parser reads a `vrrpv3
   <group> address-family ipv4` block onto a group of version 3: its
   addresses, `priority`, `preempt` and `no preempt`, `timers advertise`
   of whole seconds, and `shutdown` / `no shutdown`.  Such a group is in
@@ -1337,8 +1380,8 @@ timestamp if your timezone matters for an audit.
   group that states neither), and one that states no `preempt` is read
   as preempting, RFC 5798's default (inferred).  What it does not read
   -- a preempt delay, an interval of no whole second, a description,
-  `object-track`, `vrrp2`, an IPv6 group, and a block of the other
-  version with a number the interface has already opened -- is said in
+  `object-track`, `vrrp2`, and a block of the other version with a
+  number the interface has already opened -- is said in
   rows, never with a value.  **Behaviour change:** onto NX-OS, the VRRP
   groups of the two OS10 TOR inputs, of version 3, are written as
   `vrrpv3` groups under no comment line, and with their port names
@@ -1496,7 +1539,8 @@ timestamp if your timezone matters for an audit.
   never the key), and a version the source does not state, which is
   written as 2.  A group the form does not hold -- version 3 (written
   in NX-OS's `vrrpv3` form since the entry above), an IPv6 virtual
-  address, a number past 255 -- is written as HSRP as before,
+  address the switch's form does not hold (see the first of the entries
+  above), a number past 255 -- is written as HSRP as before,
   and so is every other VRRP group of its interface, NX-OS taking one
   first-hop protocol on an interface ("Do not configure more than one
   first-hop redundancy protocol on the same interface"); the comment

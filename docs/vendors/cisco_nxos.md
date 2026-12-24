@@ -309,6 +309,47 @@ key -- Cisco gives authentication for version 2 alone, and the line
 says where, never the key.  A description, tracking and a virtual MAC
 are not written, as for a `vrrp` group.
 
+A version 3 group's IPv6 virtual addresses are written in a `vrrpv3
+<N> address-family ipv6` group, after its IPv4 one where it has IPv4
+addresses too, with the same settings (a `! review:` line is written
+once, in the group's first block):
+
+```text
+interface Vlan10
+  vrrpv3 10 address-family ipv6
+    address fe80::1 primary
+    address 2001:db8:10::1
+    priority 110
+    preempt
+    no shutdown
+```
+
+The first link-local address is written `primary`, and every other
+address after it with no word after it, in the group's order.  What
+the sources read (December 2026) say:
+
+- Cisco's NX-API REST SDK guide, Release 10.6(x), "Configuring VRRPv3"
+  ([developer.cisco.com](https://developer.cisco.com/docs/cisco-nexus-3000-and-9000-series-nx-api-rest-sdk-user-guide-and-api-reference/latest/configuring-vrrpv3/)): "For VRRPv3 IPv6 configurations,
+  link local is the primary address."  Its CLI example writes the
+  link-local address `primary` and a global one bare.  RFC 5798
+  (§5.2.9, [rfc-editor.org](https://www.rfc-editor.org/rfc/rfc5798.html)) puts the link-local address first
+  in an IPv6 advertisement as well.
+- The command reference, Releases 10.2(x) and 10.5(x), "A Commands"
+  ([10.2(x)](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/102x/command-reference/config/b_n9k_config_commands_1021/m_a_cmds.html), [10.5(x)](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/105x/command-reference/config/b_n9k_config_commands_1051/m_a_cmds.html)): two address statements in
+  the IPv6 mode, `address <ipv6_addr>` and `address <ipv6_addr>
+  primary`; `secondary` is in its IPv4 mode alone.
+- The configuration guide, Release 10.6(x), "Create VRRPv3 groups"
+  ([10.6(x)](https://www.cisco.com/c/en/us/td/docs/dcn/nx-os/nexus9000/106x/configuration/unicast-routing-configuration/cisco-nexus-9000-series-nx-os-unicast-routing-configuration-guide/m_configuring_vrrp.html)): `address ip-address [ primary | secondary ]`,
+  for a primary or a secondary address of either family.
+
+The bare form is the one all three take, so it is written; the parser
+reads all three forms.  No printed running-config of such a group was
+seen, as for `no shutdown`.  No page read says NX-OS makes up a
+link-local virtual address, and none is made up: a group none of whose
+IPv6 addresses is link-local is written as HSRP (below), its line
+citing the NX-API guide's sentence.  ⚠️ Up to 0.8.2 no IPv6 address of
+a VRRP group was written: every such group was written as HSRP.
+
 NX-OS runs one version at a time: "When VRRPv3 is in use, VRRPv2 is
 unavailable; you must disable any VRRPv2 configuration before
 configuring VRRPv3" (10.6(x)).  So the switch is written in one
@@ -317,14 +358,19 @@ where as many state each, and 2 where none states one -- the rule the
 OS10 renderer has for its switch-wide `vrrp version`.  A group whose
 source states the other version, or none, is written in the switch's
 version under a `! review:` line that says so.  ⚠️ Up to 0.8.2 every
-group of version 3 was written as HSRP.
+group of version 3 was written as HSRP.  A group that states no
+version does not decide it, for an IPv6 group as for an IPv4 one: a
+config whose groups state none (an EOS or an AOS-CX one) is written to
+version 2, and its IPv6 groups as HSRP.
 
-A group neither form holds is written as HSRP, with every other VRRP
-group of its interface: one with an IPv6 virtual address (a `vrrpv3
-<N> address-family ipv6` group is not written), one numbered past 255,
-or any VRRP group of an interface that also has an HSRP group.  Its line gives the
-reason; a group of version 2 moved there by a neighbour's says
-"another group of this interface is written as HSRP".
+A group the switch's form does not hold is written as HSRP, with
+every other VRRP group of its interface: one with an IPv6 virtual
+address on a switch written to version 2 (the `vrrp` form takes none),
+one none of whose IPv6 addresses is link-local, one numbered past 255,
+or any VRRP group of an interface that also has an HSRP group.  Its
+line gives the reason, and a second line says its IPv6 addresses are
+not written; a group moved there by a neighbour's says "another group
+of this interface is written as HSRP".
 
 What the parser reads of a `vrrp` group: `address`, `priority`,
 `preempt` and `no preempt`, `advertisement-interval`, `authentication
@@ -346,10 +392,19 @@ said in a row, and the group advertises every second), and `shutdown` /
 `shutdown`: Cisco's version 3 examples configure a group with neither
 and show it running, and the sentence on a disabled default is in the
 version 2 section alone.  A group that states no `preempt` is read as
-preempting, RFC 5798's default (inferred).  An IPv6 group, a
-`description`, `object-track` and `vrrp2` are said in rows, and so is
-a block of the other version whose number the interface has already
-opened, which is not read.  ⚠️ Up to 0.8.2
+preempting, RFC 5798's default (inferred).  A `description`,
+`object-track` and `vrrp2` are said in rows, and so is a block of the
+other version whose number the interface has already opened, which is
+not read.  A `vrrpv3 <N> address-family ipv6` group is read into the
+group of its number: `address <ipv6> primary` is its primary address,
+and `address <ipv6>` and `address <ipv6> secondary` the others, in the
+order they are stated (an address with a zone or a prefix length is
+said in a row); its other statements are read as the IPv4 family's.
+Where both families of a number are in force, the group takes the IPv4
+family's priority, preemption and interval, and an IPv6 family that
+states others is said in a row (`vrrpv3 ipv6 settings`); a family
+under `shutdown` is left out and said on its own.  ⚠️ Up to 0.8.2 an
+IPv6 group was said in a row and not read.  ⚠️ Up to 0.8.2
 the parser read no `vrrp` or `vrrpv3` block: each group was dropped
 and nothing said so, and a group's `no shutdown` was read as its
 interface's, so an interface the config shuts came out enabled.
@@ -390,7 +445,8 @@ identical IPv6-anycast deferral).
   every other VRRP group of its interface are written as HSRP (see
   above).  A statement of a group the parser does not read (timers of
   a `vrrp` group, a preempt delay, a type-7 key, an interval of no
-  whole second, an IPv6 group, tracking) is said in a row of the job.  Each of the
+  whole second, settings a group's two families state differently,
+  tracking) is said in a row of the job.  Each of the
   two fields is declared lossy on its own
   (`vrrp-groups/group/{track-interfaces,virtual-mac}`): the group is
   written tracking no interface, and with its protocol's own MAC.
@@ -399,10 +455,12 @@ identical IPv6-anycast deferral).
   another protocol is under a `! review:` line that says so, with
   HSRP's default timers (a `vrrp` group keeps an interval of 1 to 255
   seconds, a `vrrpv3` group one of 1 to 40); IPv6 virtual addresses
-  are not written (the codec writes IPv4 ones only; NX-OS states them
-  in an `hsrp <group> ipv6` or a `vrrpv3 <group> address-family ipv6`
-  group), under a `! review:` line in the group that holds the job
-  `partial`; no description (the `vrrp` and HSRP groups have none, and
+  are written in a `vrrpv3 <group> address-family ipv6` group only
+  where the switch is written to version 3 and one of them is
+  link-local, and otherwise are not written (an HSRP group's would be
+  an `hsrp <group> ipv6` group, which the codec does not write), under
+  a `! review:` line in the group that holds the job `partial`; no
+  description (the `vrrp` and HSRP groups have none, and
   none is written in a `vrrpv3` group); and a group of the version the
   switch is not written in is written in the switch's, under a
   `! review:` line.
@@ -936,17 +994,21 @@ translate it again from `show running-config` as the switch prints it.
   allowed list is not what I wrote").  The vendors' own sentences
   are in the
   [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
-- **CARP and an IPv6 VRRP group are written as HSRP; the switch runs
-  one VRRP version.**  A VRRP group of version 2 is written as a
-  `vrrp` group and one of version 3 as a `vrrpv3` group (see
-  [VRRP](#vrrp)), in the version most of the groups state, a group of
-  the other version under a `! review:` line; a CARP group, a VRRP
-  group with an IPv6 virtual address or numbered past 255, and every
+- **CARP, and an IPv6 VRRP group the switch's form does not hold, are
+  written as HSRP; the switch runs one VRRP version.**  A VRRP group of
+  version 2 is written as a `vrrp` group and one of version 3 as a
+  `vrrpv3` group (see [VRRP](#vrrp)), in the version most of the groups
+  state, a group of the other version under a `! review:` line; a CARP
+  group, a VRRP group with an IPv6 virtual address on a switch of
+  version 2 or with no link-local IPv6 address, one numbered past 255,
+  and every
   VRRP group of an interface that has such a group or an HSRP one
   render as `hsrp` blocks, each under a `! review:` line that says
   so.  A `vrrpv3` group is written `no shutdown` whatever its source
   says of it (the tree holds no state for a group), and that form is
-  inferred, not seen in a printed running-config.  A VRRP group's MD5 key is not
+  inferred, not seen in a printed running-config; so is a `vrrpv3`
+  IPv6 group's `address <ipv6>` with no word after it, which the
+  command reference gives.  A VRRP group's MD5 key is not
   written: NX-OS's `vrrp` group takes a text key alone.  Same-vendor
   HSRP round-trips but for the statements the parser says in rows
   (see [HSRP](#hsrp-fhrp)), and a `vrrp` group but for what

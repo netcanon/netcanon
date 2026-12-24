@@ -465,7 +465,7 @@ def test_an_input_whose_names_are_settled_completes_with_its_groups_native(
     assert not re.search(r"(?m)^\s*hsrp \d", job.rendered or "")
     assert not [w for w in job.warnings if w.startswith("Review:")]
     assert job.status is COMPLETED
-    monkeypatch.setattr(nxos_render, "_writes_vrrp", lambda iface: False)
+    monkeypatch.setattr(nxos_render, "_writes_vrrp", lambda iface, version: False)
     as_hsrp = run_plan_with_checked_names(source, target, text, port_rename_map=settle)
     assert _unsaid(as_hsrp, "cisco_nxos", [g.mode for g in groups]) == []
     assert as_hsrp.status is not COMPLETED

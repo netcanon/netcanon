@@ -37,9 +37,23 @@ and ``shutdown`` / ``no shutdown``.  The tree holds an interval in
 whole seconds, so ``timers advertise`` is read where it is a whole
 number of seconds.  What a version 3 group does where its block states
 no ``preempt`` is not on Cisco's pages; it is read as RFC 5798's
-default, ``Preempt_Mode`` True (inferred).  A group of IPv6 addresses
-(``vrrpv3 <N> address-family ipv6``) is not read, and its block is
-said.
+default, ``Preempt_Mode`` True (inferred).
+
+A version 3 group of IPv6 addresses is ``vrrpv3 <1-255> address-family
+ipv6``, and it is read into the group of its number: its addresses are
+the group's IPv6 virtual addresses.  The command reference (Releases
+10.2(x) and 10.5(x), "A Commands") gives two address statements in that
+mode, ``address <ipv6_addr> primary`` and ``address <ipv6_addr>``, and
+the guide gives ``address ip-address [ primary | secondary ]`` for
+either family (10.6(x), "Create VRRPv3 groups"): each is read, the
+primary address first and then the others in the order they are
+stated.  Its other statements are read as the IPv4 family's are.  Where
+one number has both families in force, the group takes the IPv4
+family's priority, preemption and interval, and an IPv6 family that
+states others is said in a row (``vrrpv3 ipv6 settings``): the tree
+holds one of each for a group.  A family that is shut is left out and
+said on its own (``disabled-vrrp``), and a group none of whose families
+is in force is not in the tree.
 
 Any other statement is said in a row of ``dropped_tier3_sections``
 (:meth:`Read.rows`), one row a kind, naming a few of the places and
@@ -137,8 +151,10 @@ _LEFT_OUT: dict[str, str] = {
     ),
     "track": "the priority tracking is not translated",
     "vrrpv3 group": "the VRRP version 3 group is not translated",
-    "vrrpv3 ipv6 group": (
-        "the VRRP version 3 group of IPv6 addresses is not translated"
+    "vrrpv3 ipv6 settings": (
+        "the group's IPv6 family states a priority, a preemption or an "
+        "interval other than its IPv4 family's, and the group is read "
+        "with the IPv4 family's: the tree holds one of each for a group"
     ),
     "vrrpv3 timers advertise": (
         "an interval that is no whole second is not read: the group "
@@ -172,8 +188,7 @@ _KNOWN_V3 = frozenset({
 
 @dataclass
 class _Group:
-    #: 2 for a ``vrrp`` block, 3 for a ``vrrpv3 ... address-family ipv4``
-    #: one.
+    #: 2 for a ``vrrp`` block, 3 for a ``vrrpv3`` one.
     version: int = 2
     #: The one address of a version 2 group; the primary address of a
     #: version 3 one.
@@ -187,6 +202,14 @@ class _Group:
     interval: int = 1
     #: The last of ``shutdown`` (False) and ``no shutdown`` (True).
     up: bool | None = None
+    #: Whether the interface opened the group's IPv4 family (a version 2
+    #: group, or ``vrrpv3 <N> address-family ipv4``): a version 3 group
+    #: opened by its IPv6 family alone has none.
+    v4: bool = True
+    #: The IPv6 family of a version 3 group (``vrrpv3 <N> address-family
+    #: ipv6``), its statements read into a group of their own:
+    #: ``address`` is its primary address, ``secondary`` each other one.
+    v6: _Group | None = None
 
     def in_force(self) -> bool:
         """Version 2: only under ``no shutdown``.  Version 3: unless
@@ -209,21 +232,38 @@ class Groups:
         #: ``None`` for a statement of the interface.
         self.unread: list[tuple[str, int | None]] = []
 
-    def open(self, gid: int, version: int = 2) -> bool:
+    def open(self, gid: int, version: int = 2, family: str = "ipv4") -> bool:
         """A group of *version* is configured, whatever its lines go on
-        to state; ``False`` where the interface has opened a group of
+        to state -- its *family* (``ipv4`` or ``ipv6``) where it is of
+        version 3; ``False`` where the interface has opened a group of
         the other version with this number, which is not read."""
-        group = self._groups.setdefault(gid, _Group(version=version))
-        return group.version == version
+        group = self._groups.get(gid)
+        if group is None:
+            group = self._groups[gid] = _Group(version=version, v4=family != "ipv6")
+        if group.version != version:
+            return False
+        if family == "ipv6":
+            if group.v6 is None:
+                group.v6 = _Group(version=3)
+        else:
+            group.v4 = True
+        return True
 
     def left_out(self, kind: str, gid: int | None = None) -> None:
         """A statement of *kind* is not read."""
         self.unread.append((kind, gid))
 
-    def statement(self, gid: int, words: Sequence[str], *, negated: bool) -> None:
+    def statement(
+        self, gid: int, words: Sequence[str], *, negated: bool, family: str = "ipv4",
+    ) -> None:
         """Read one statement of group *gid*: *words* from its keyword
-        on, after a ``no`` where *negated*."""
+        on, after a ``no`` where *negated*, in the block of its *family*
+        (``ipv6``: ``vrrpv3 <N> address-family ipv6``)."""
         group = self._groups.setdefault(gid, _Group())
+        if family == "ipv6" and group.v6 is not None:
+            group = group.v6
+        else:
+            family = "ipv4"
         keyword = words[0].lower()
         rest = list(words[1:])
         prefix = "vrrpv3 " if group.version == 3 else ""
@@ -235,7 +275,10 @@ class Groups:
             else:
                 self.left_out(prefix + "another statement", gid)
             return
-        kind = (_read_v3 if group.version == 3 else _read)(group, keyword, rest)
+        if group.version == 3:
+            kind = _read_v3(group, keyword, rest, family)
+        else:
+            kind = _read(group, keyword, rest)
         if kind:
             self.left_out(prefix + kind, gid)
 
@@ -246,23 +289,60 @@ class Groups:
         groups: list[CanonicalVRRPGroup] = []
         left_out: list[tuple[str, tuple[str, ...]]] = []
         for gid, g in sorted(self._groups.items()):
-            if not g.in_force():
-                keyword = "vrrpv3" if g.version == 3 else "vrrp"
-                left_out.append(("disabled-vrrp", ("interface", name, keyword, str(gid))))
+            if g.version != 3:
+                if g.in_force():
+                    groups.append(_canonical(
+                        gid, g, g.virtual_ips(), [], VRRP_VERSION_NOT_STATED["cisco_nxos"],
+                    ))
+                else:
+                    left_out.append(("disabled-vrrp", ("interface", name, "vrrp", str(gid))))
                 continue
-            groups.append(CanonicalVRRPGroup(
-                group_id=gid,
-                mode="vrrp",
-                virtual_ips=g.virtual_ips(),
-                priority=g.priority,
-                preempt=g.preempt,
-                advertisement_interval=g.interval,
-                authentication=g.authentication,
-                vrrp_version=(
-                    3 if g.version == 3 else VRRP_VERSION_NOT_STATED["cisco_nxos"]
-                ),
+            # A version 3 group: each family that is opened and shut is
+            # said on its own, and the group is what its families in
+            # force state.
+            v6 = g.v6
+            v4_on = g.v4 and g.in_force()
+            v6_on = v6 is not None and v6.in_force()
+            for family, opened, on in (("ipv4", g.v4, v4_on), ("ipv6", v6 is not None, v6_on)):
+                if opened and not on:
+                    left_out.append(("disabled-vrrp", (
+                        "interface", name, "vrrpv3", str(gid), "address-family", family,
+                    )))
+            if v6 is None or not v6_on:
+                if v4_on:
+                    groups.append(_canonical(gid, g, g.virtual_ips(), [], 3))
+                continue
+            if v4_on and _settings(v6) != _settings(g):
+                self.left_out("vrrpv3 ipv6 settings", gid)
+            groups.append(_canonical(
+                gid, g if v4_on else v6, g.virtual_ips() if v4_on else [], v6.virtual_ips(), 3,
             ))
         return groups, left_out
+
+
+def _settings(group: _Group) -> tuple[int, bool, int]:
+    """What one family of a version 3 group states of the group as a
+    whole: its priority, its preemption and its interval."""
+    return group.priority, group.preempt, group.interval
+
+
+def _canonical(
+    gid: int, group: _Group, virtual_ips: list[str], virtual_ipv6s: list[str],
+    version: int | None,
+) -> CanonicalVRRPGroup:
+    """Group *gid*, its settings those *group* states, with its
+    addresses of each family and its *version*."""
+    return CanonicalVRRPGroup(
+        group_id=gid,
+        mode="vrrp",
+        virtual_ips=virtual_ips,
+        virtual_ipv6s=virtual_ipv6s,
+        priority=group.priority,
+        preempt=group.preempt,
+        advertisement_interval=group.interval,
+        authentication=group.authentication,
+        vrrp_version=version,
+    )
 
 
 def _read(group: _Group, keyword: str, rest: list[str]) -> str | None:
@@ -303,12 +383,26 @@ def _read(group: _Group, keyword: str, rest: list[str]) -> str | None:
     return keyword if keyword in _KNOWN else "another statement"
 
 
-def _read_v3(group: _Group, keyword: str, rest: list[str]) -> str | None:
-    """Read a statement of version 3 *group* that is not negated; the
-    kind of row it needs (to be prefixed ``vrrpv3``), or ``None``."""
+def _read_v3(group: _Group, keyword: str, rest: list[str], family: str = "ipv4") -> str | None:
+    """Read a statement of version 3 *group*, in the block of its
+    *family*, that is not negated; the kind of row it needs (to be
+    prefixed ``vrrpv3``), or ``None``.
+
+    An address with no word after it is the primary one in the IPv4
+    family (``address <ip_addr> [ primary ]``, the command reference of
+    Releases 10.2(x) and 10.5(x)), and another one in the IPv6 family,
+    where the reference gives ``address <ipv6_addr>`` apart from
+    ``address <ipv6_addr> primary`` and Cisco's NX-API REST guide
+    (10.6(x)) writes each global address so, after a link-local
+    primary.  ``secondary`` is read in either family, as the guide
+    gives it.
+    """
     if keyword == "address":
-        role = rest[1].lower() if len(rest) == 2 else "primary"
-        if len(rest) not in (1, 2) or not _ipv4(rest[0]) or role not in ("primary", "secondary"):
+        v6 = family == "ipv6"
+        role = rest[1].lower() if len(rest) == 2 else ("secondary" if v6 else "primary")
+        if len(rest) not in (1, 2) or not (_ipv6 if v6 else _ipv4)(rest[0]) or (
+            role not in ("primary", "secondary")
+        ):
             return "address"
         if role == "primary":
             group.address = rest[0]
@@ -399,6 +493,18 @@ def _ipv4(word: str) -> bool:
     """Whether *word* is an IPv4 address."""
     try:
         ipaddress.IPv4Address(word)
+    except ValueError:
+        return False
+    return True
+
+
+def _ipv6(word: str) -> bool:
+    """Whether *word* is an IPv6 address, written with no zone and no
+    prefix length (the longest such text is 45 characters)."""
+    if len(word) > 45 or "%" in word or "/" in word:
+        return False
+    try:
+        ipaddress.IPv6Address(word)
     except ValueError:
         return False
     return True
