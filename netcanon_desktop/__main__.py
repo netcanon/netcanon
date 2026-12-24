@@ -40,38 +40,55 @@ def main() -> None:
 def _configure_logging() -> None:
     """Set up the root logger before any other module is imported.
 
-    Uses the frozen-vs-dev detection from ``netcanon_desktop.settings`` to
-    decide whether to write a log file.  In frozen (installed) mode the log
-    goes to ``%APPDATA%\\Netcanon\\netcanon.log``; in dev mode only the
+    The log file is :func:`_log_file`'s: in frozen (installed) mode
+    ``%APPDATA%\\Netcanon\\netcanon.log``; in dev mode none, and only the
     console handler is added.
+    """
+    from netcanon.logging_config import configure_logging
+
+    configure_logging(level="INFO", log_file=_log_file())
+
+
+def _log_file():
+    """The log file of an installed (frozen) application, or ``None``.
+
+    Returns:
+        ``%APPDATA%\\Netcanon\\netcanon.log`` when frozen; ``None`` in
+        development, where the log goes to the console only.
     """
     import os
     from pathlib import Path
 
-    from netcanon.logging_config import configure_logging
-
-    if getattr(sys, "frozen", False):
-        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
-        log_file = base / "Netcanon" / "netcanon.log"
-    else:
-        log_file = None  # console only in development
-
-    configure_logging(level="INFO", log_file=log_file)
+    if not getattr(sys, "frozen", False):
+        return None
+    base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+    return base / "Netcanon" / "netcanon.log"
 
 
 def _fatal(message: str) -> None:
-    """Show a message box and exit — works even without a console window."""
+    """Show a message box and exit — works even without a console window.
+
+    The box holds *message*, kept short by whoever raised it, and the
+    path of the log file, where the whole traceback is written.
+
+    Args:
+        message: Why the application did not start.
+    """
+    text = f"Netcanon failed to start:\n\n{message}"
+    log_file = _log_file()
+    if log_file is not None:
+        text += f"\n\nThe log has the details:\n{log_file}"
     try:
         import ctypes
 
         ctypes.windll.user32.MessageBoxW(
             0,
-            f"Netcanon failed to start:\n\n{message}",
+            text,
             "Netcanon — Fatal Error",
             0x10,  # MB_ICONERROR
         )
     except Exception:
-        print(f"FATAL: {message}", file=sys.stderr)
+        print(f"FATAL: {text}", file=sys.stderr)
     sys.exit(1)
 
 

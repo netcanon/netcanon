@@ -2244,6 +2244,31 @@ migrate page, or the sanitiser's error -- and a bug filed with the
 frames and that message (sanitised, as in Step 3) is enough to
 find it.
 
+### The desktop app says "Netcanon failed to start"
+
+The box says why the embedded server did not start, and for an
+installed application where the log file is (under
+`%APPDATA%\Netcanon\`); the log holds the whole traceback.
+
+- **"stopped during startup: FileNotFoundError: Definitions
+  directory not found: ..."** -- the device library is not where
+  the application looks for it.  If **Preferences...** points the
+  definitions at a folder of your own, that folder was moved or
+  deleted: put it back, or remove `definitions_dir` from
+  `%APPDATA%\Netcanon\preferences.json` to use the library the
+  installer ships.  If not, the install directory has lost its
+  `definitions\` folder: reinstall.
+- **"stopped during startup: <another error>"** -- the application's
+  own startup failed; the log has the traceback, and a bug filed
+  with it is enough to find it.
+- **"could not listen on 127.0.0.1:<port>: port <port> is already
+  in use by another program"** -- another program holds the port.
+  Close it, or choose another port in **Preferences...**.  A second
+  Netcanon is refused before it gets this far.
+- **"stopped during startup."** with no reason -- the server ended
+  and said nothing the application could read; the log has what it
+  did say.
+
 ## Where to look for help, in order
 
 1. **The migrate page banners** — Step 1 above.  Reading the

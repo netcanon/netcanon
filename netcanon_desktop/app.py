@@ -93,7 +93,8 @@ class DesktopApp:
         self._server.start()
 
         # 2. Wait until the server is accepting connections.
-        #    Raises RuntimeError if it doesn't start within the timeout.
+        #    Raises RuntimeError, saying why, if it stops during its
+        #    startup or doesn't start within the timeout.
         self._server.wait_ready()
         logger.info("Embedded server ready at %s", self._server.url)
 

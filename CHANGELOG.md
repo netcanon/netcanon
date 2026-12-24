@@ -1354,6 +1354,31 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **The desktop says why its embedded server did not start.**  uvicorn
+  ends a server that cannot start with `sys.exit`, which in the
+  desktop's server thread ended the thread and nothing else: the
+  application waited out its whole timeout and then said to check
+  that the port is not already in use, whatever had happened.  An
+  installed application whose `preferences.json` points its
+  definitions at a folder that was moved or deleted cannot load its
+  device library, and was sent after the port.  The server now keeps
+  the reason, and `wait_ready` stops waiting as soon as the thread
+  has ended.  It names the exception that ended the application's
+  startup, by its type and the first line of its message
+  (`FileNotFoundError: Definitions directory not found: ...`); the
+  port, only where uvicorn's bind failed with the error that says the
+  port is in use; and otherwise that the server stopped during
+  startup, with no claim about the port.  A server whose startup is
+  still running at the timeout is no longer said to have a port in
+  use either.  The message box shows the reason and, for an installed
+  application, the path of the log file, which holds the whole
+  traceback.  `docs/TROUBLESHOOTING.md` says what each message means.
+  Guarded by `tests/desktop/test_server.py`: an application whose
+  startup raises, the desktop's own with its library moved away, a
+  port another socket holds, a bind error of another kind, a bind
+  error at a log level that drops uvicorn's record of it, an exit for
+  no reason seen, and the message box from `main()`.
+
 - **A Cisco type 5 or type 10 secret is read as the crypt it holds.**
   The Cisco parsers keep a secret's type number in front of it, and the
   secret check read a `5` before an MD5 crypt (`$1$`) and a `10` before

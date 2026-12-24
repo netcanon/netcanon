@@ -86,7 +86,7 @@ netcanon_desktop/
 ```
 DesktopApp.run()
 ├── ServerThread.start()          # spin up Uvicorn daemon thread
-├── ServerThread.wait_ready()     # block until HTTP socket is accepting
+├── ServerThread.wait_ready()     # block until HTTP socket is accepting, or say why the server stopped
 ├── TrayIcon.run_detached()       # spin up pystray (non-blocking)
 ├── WebViewWindow.create()        # build QMainWindow + QWebEngineView
 └── WebViewWindow.start()         # ← BLOCKS (Qt event loop on main thread)
