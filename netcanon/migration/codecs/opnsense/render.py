@@ -38,7 +38,6 @@ from __future__ import annotations
 import re
 from typing import Any
 from xml.etree import ElementTree as ET
-from xml.parsers import expat
 
 from ..._bonds import bond_word
 from ..._comments import comment_text
@@ -70,6 +69,7 @@ from .._helpers import (
     v3_trap_host_why,
     vlan_carriers,
 )
+from .._xml_text import count_ahead, counted, xml_text
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .port_names import classify_port_name
@@ -150,7 +150,7 @@ def _render_snmp(root: ET.Element, snmp: CanonicalSNMP) -> None:
     if snmp.contact:
         ET.SubElement(general, "syscontact").text = snmp.contact
     said_of: dict[str, set[str]] = {}
-    for host in snmp.trap_hosts:
+    for host in counted(snmp.trap_hosts, general, 4):
         place = f"snmp trap host {host.address}"
         if host.v3_user:
             why = v3_trap_host_why(host.v3_user, host.security_level, "OPNsense")
@@ -204,7 +204,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         # different field (``CanonicalDHCPPool.dns_servers``) emitted
         # later under ``<dhcpd>/<zone>/<dnsserver>`` as a comma-joined
         # value — that wire-form is intentionally distinct.
-        for dns_ip in intent.dns_servers:
+        for dns_ip in counted(intent.dns_servers, sys_el, 2):
             ET.SubElement(sys_el, "dnsserver").text = dns_ip
         # The time servers, joined by one space as OPNsense keeps them
         # (time_servers.py).
@@ -212,7 +212,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         # RADIUS servers (Tier 2).  Emit a <system>/<authserver>
         # element per server, typed "radius", with the canonical
         # host/secret/ports preserved.
-        for idx, server in enumerate(intent.radius_servers, start=1):
+        for idx, server in counted(enumerate(intent.radius_servers, start=1), sys_el, 2):
             auth_el = ET.SubElement(sys_el, "authserver")
             ET.SubElement(auth_el, "name").text = (
                 f"radius-{idx}"
@@ -276,7 +276,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         # A TYPED password is refused the same way: ``<password>`` is
         # what password_verify() checks a password against, and the
         # typed string written there opened nothing.
-        for user in intent.local_users:
+        for user in counted(intent.local_users, sys_el, 2):
             # An account the source gives no password is a review
             # comment, never a <user> with no <password>.
             if user.remote_login is not None:
@@ -390,9 +390,9 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     keys, not_kept = _zone_keys(zones)
     if zones:
         ifaces_el = ET.SubElement(root, "interfaces")
-        for why in not_kept:
+        for why in counted(not_kept, ifaces_el, 2):
             ifaces_el.append(ET.Comment(" review: " + review(why) + " "))
-        for iface, zone_name in zip(zones, keys, strict=True):
+        for iface, zone_name in counted(zip(zones, keys, strict=True), ifaces_el, 2):
             zone_el = ET.SubElement(ifaces_el, zone_name)
             _zone_body(zone_el, iface)
             if iface.dhcp_client and iface.ipv4_addresses:
@@ -562,7 +562,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             written.add((parent, device.tag))
 
         by_vlan = {id(device.vlan): device for device in devices if device.vlan}
-        for vlan in intent.vlans:
+        for vlan in counted(intent.vlans, vlans_el, 2):
             device = by_vlan.get(id(vlan))
             if device is not None:
                 write_device(device)
@@ -590,10 +590,10 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             written.add((parent_if, vlan.id))
         # A unit of two tags after every device of one tag, which it
         # can ride on.
-        for device in sorted(
+        for device in counted(sorted(
             (device for device in devices if device.vlan is None),
             key=lambda device: device.record.dot1q_inner_vlan is not None,
-        ):
+        ), vlans_el, 2):
             write_device(device)
 
     # DHCP pools (Tier 2).  OPNsense keys DHCP config by interface
@@ -619,7 +619,8 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                     _CANONICAL_MODE_TO_OPNSENSE_PROTO, lag.mode, lag.balancing,
                 ) or "lacp"
             )
-            for member in members:
+            count_ahead(lagg_el, 2)
+            for member in counted(members, lagg_el, 3):
                 record = lagg_members[member][1]
                 held = _held_by(record) if record is not None else []
                 if held:
@@ -650,7 +651,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
     # vrrp-groups/group with a mode-restriction reason.
     _render_virtualip_block(intent, root, key_of)
 
-    return _pretty_print(root)
+    return xml_text(root)
 
 
 def _render_virtualip_block(
@@ -716,9 +717,9 @@ def _render_virtualip_block(
         return
 
     vip_root = ET.SubElement(root, "virtualip")
-    for said in left_out:
+    for said in counted(left_out, vip_root, 2):
         vip_root.append(ET.Comment(_comment_text("review: " + said)))
-    for iface, group in pairs:
+    for iface, group in counted(pairs, vip_root, 2):
         vip_el = ET.SubElement(vip_root, "vip")
         ET.SubElement(vip_el, "mode").text = "carp"
         # <interface> is the LOGICAL alias: the key the interface's
@@ -792,10 +793,10 @@ def render_legacy(tree: dict[str, Any]) -> str:
     ifaces_wrapper = tree.get("interfaces")
     if ifaces_wrapper is not None:
         ifaces_el = ET.SubElement(root, "interfaces")
-        for iface in ifaces_wrapper.get("interface", []):
+        for iface in counted(ifaces_wrapper.get("interface", []), ifaces_el, 2):
             _render_interface_zone(iface, ifaces_el)
 
-    return _pretty_print(root)
+    return xml_text(root)
 
 
 # ---------------------------------------------------------------------------
@@ -1373,82 +1374,6 @@ def _zone_tag_for(name: str) -> str:
     if not (sanitised[0].isalpha() or sanitised[0] == "_"):
         sanitised = "if_" + sanitised
     return sanitised
-
-
-def _pretty_print(root: ET.Element) -> str:
-    """Pretty-print *root* in OPNsense's canonical style.
-
-    Real OPNsense exports omit the ``<?xml ... ?>`` declaration and
-    use two-space indentation with no blank lines between siblings.
-    Both render paths share this finalisation so output stays
-    indistinguishable.
-
-    The text is what ``xml.dom.minidom`` writes (``toprettyxml`` with
-    two spaces, as Python 3.13 and later escape) for the tree written
-    and read again, less its declaration and its blank lines -- written
-    from the tree itself.  minidom built a DOM of the whole output
-    first: for a config of tens of thousands of static routes that was
-    a hundred megabytes for a moment, where every other target's render
-    of the same tree takes ten.  The tree is still written once and
-    read by expat, which keeps nothing of it, so a tree that is not
-    well-formed XML fails here as it did (an ``ExpatError``).  Held to
-    minidom by ``tests/unit/migration/codecs/opnsense/test_pretty_print.py``.
-    """
-    expat.ParserCreate().Parse(ET.tostring(root, encoding="unicode"), True)
-    out: list[str] = []
-    _write_element(root, "", out)
-    pretty = "".join(out)
-    return "\n".join(line for line in pretty.splitlines() if line.strip()) + "\n"
-
-
-def _as_read(data: str) -> str:
-    """Character data as expat reads it back: a line ends in a line feed."""
-    return data.replace("\r\n", "\n").replace("\r", "\n")
-
-
-def _escaped(data: str) -> str:
-    return data.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-
-
-def _escaped_value(value: str) -> str:
-    return (
-        _escaped(value).replace('"', "&quot;").replace("\r", "&#13;")
-        .replace("\n", "&#10;").replace("\t", "&#9;")
-    )
-
-
-def _write_element(element: ET.Element, indent: str, out: list[str]) -> None:
-    """One element as minidom's ``Element.writexml`` writes it: its
-    children are its text, each child element or comment, and the text
-    after each (its tail), as the tree read again holds them."""
-    out.append(f"{indent}<{element.tag}")
-    for name, value in element.items():
-        out.append(f' {name}="{_escaped_value(value)}"')
-    nodes: list[ET.Element | str] = []
-    if element.text:
-        nodes.append(_as_read(element.text))
-    for child in element:
-        nodes.append(child)
-        if child.tail:
-            nodes.append(_as_read(child.tail))
-    if not nodes:
-        out.append("/>\n")
-        return
-    out.append(">")
-    if len(nodes) == 1 and isinstance(nodes[0], str):
-        out.append(_escaped(nodes[0]))
-    else:
-        out.append("\n")
-        inner = indent + "  "
-        for node in nodes:
-            if isinstance(node, str):
-                out.append(_escaped(f"{inner}{node}\n"))
-            elif node.tag is ET.Comment:
-                out.append(f"{inner}<!--{_as_read(str(node.text))}-->\n")
-            else:
-                _write_element(node, inner, out)
-        out.append(indent)
-    out.append(f"</{element.tag}>\n")
 
 
 # ---------------------------------------------------------------------------

@@ -2031,10 +2031,7 @@ _WRAPPERS = ("enumerate", "iter", "ticked", "list", "reversed")
 
 #: Comprehensions over lines that need not look at the clock, and why.
 #: (file, function) -> the reason.
-QUICK_FILTERS = {
-    ("netcanon/migration/codecs/opnsense/render.py", "_pretty_print"):
-        "drops the blank lines of the output it has just written: one test a line",
-}
+QUICK_FILTERS: dict[tuple[str, str], str] = {}
 
 
 def _rel(path: Path) -> str:

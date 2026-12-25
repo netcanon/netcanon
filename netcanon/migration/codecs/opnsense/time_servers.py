@@ -51,6 +51,7 @@ from xml.etree import ElementTree as ET
 from ..._comments import comment_text
 from ..._said import review
 from ...limits import ticked
+from .._xml_text import counted
 
 #: The children of ``<ntpd>`` that are lists of the servers an option
 #: is for.
@@ -213,7 +214,7 @@ def write_time_servers(sys_el: ET.Element, servers: Iterable[str]) -> None:
     written where none is left.
     """
     written: dict[str, None] = {}
-    for server in ticked(servers):
+    for server in counted(servers, sys_el, 2):
         if a_host(server):
             written[server] = None
             continue

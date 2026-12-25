@@ -1,6 +1,6 @@
 """The OPNsense output is written from the tree as minidom wrote it.
 
-``_pretty_print`` wrote the tree, read it again into a
+The renderer wrote the tree, read it again into a
 ``xml.dom.minidom`` DOM and pretty-printed that.  With static routes
 written, a config of tens of thousands of routes made that DOM a
 hundred megabytes for a moment, where every other target renders the
@@ -30,6 +30,7 @@ from xml.parsers.expat import ExpatError
 import pytest
 
 from netcanon.migration._one_line import one_line_each
+from netcanon.migration.codecs._xml_text import xml_text
 from netcanon.migration.codecs.opnsense import render as R
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
@@ -53,7 +54,7 @@ def _read_alike(text: str) -> str:
 
 
 def _minidom(root: ET.Element) -> str:
-    """What ``_pretty_print`` wrote up to this change."""
+    """What the renderer wrote when it wrote it by way of minidom."""
     pretty = parseString(ET.tostring(root, encoding="unicode")).toprettyxml(indent="  ")
     lines = pretty.splitlines()
     if lines and lines[0].startswith("<?xml"):
@@ -99,17 +100,17 @@ def _quiet_shapes() -> ET.Element:
 class TestHeldToMinidom:
     def test_every_version_agrees_on_the_quiet_shapes(self) -> None:
         root = _quiet_shapes()
-        assert R._pretty_print(root) == _minidom(root)
+        assert xml_text(root) == _minidom(root)
 
     def test_every_shape(self) -> None:
         root = _every_shape()
-        assert _read_alike(R._pretty_print(root)) == _read_alike(_minidom(root))
+        assert _read_alike(xml_text(root)) == _read_alike(_minidom(root))
 
     def test_the_cases_minidom_wrote_otherwise_before_3_13(self) -> None:
         root = ET.Element("r")
         ET.SubElement(root, "q").text = 'say "hi"'
         ET.SubElement(root, "a", {"v": "a\tb\nc\rd\"e"})
-        assert R._pretty_print(root) == (
+        assert xml_text(root) == (
             "<r>\n"
             '  <q>say "hi"</q>\n'
             '  <a v="a&#9;b&#10;c&#13;d&quot;e"/>\n'
@@ -120,18 +121,18 @@ class TestHeldToMinidom:
         root = ET.Element("r")
         ET.SubElement(root, "bad").text = "a\x01b"
         with pytest.raises(ExpatError):
-            R._pretty_print(root)
+            xml_text(root)
         root = ET.Element("r")
         root.append(ET.Comment("a -- b"))
         with pytest.raises(ExpatError):
-            R._pretty_print(root)
+            xml_text(root)
 
     def test_the_check_can_fail(self) -> None:
         """An indentation of one space is seen."""
         root = _quiet_shapes()
-        assert R._pretty_print(root).replace("\n  ", "\n ") != _minidom(root)
+        assert xml_text(root).replace("\n  ", "\n ") != _minidom(root)
         root = _every_shape()
-        assert _read_alike(R._pretty_print(root).replace("\n  ", "\n ")) != _read_alike(
+        assert _read_alike(xml_text(root).replace("\n  ", "\n ")) != _read_alike(
             _minidom(root)
         )
 
@@ -161,13 +162,13 @@ def test_every_committed_input_onto_opnsense_is_written_as_minidom_wrote_it(
     codec: str, path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     trees: list[ET.Element] = []
-    written = R._pretty_print
+    written = R.xml_text
 
     def keep(root: ET.Element) -> str:
         trees.append(root)
         return written(root)
 
-    monkeypatch.setattr(R, "_pretty_print", keep)
+    monkeypatch.setattr(R, "xml_text", keep)
     tree = get_codec(codec).parse(path.read_text(encoding="utf-8", errors="replace"))
     one_line_each(tree)   # as the pipeline does before a render
     get_codec("opnsense").render(tree)

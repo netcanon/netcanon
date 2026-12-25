@@ -62,6 +62,7 @@ from ..._comments import comment_text
 from ..._said import review
 from ...canonical.intent import CanonicalInterface, CanonicalStaticRoute
 from ...limits import ticked
+from .._xml_text import count_ahead, counted
 
 #: OPNsense's built-in gateways of a route that discards, by family.
 NULL_GATEWAYS: Mapping[int, str] = {4: "Null4", 6: "Null6"}
@@ -163,6 +164,7 @@ class _Gateways:
         )
         if far:
             ET.SubElement(item, "fargw").text = "1"
+        count_ahead(item, 2)
         self.items.append(item)
         self._by_address[address] = item
         return item
@@ -289,7 +291,7 @@ def render_routes(
     def left_out(route: CanonicalStaticRoute, why: str) -> None:
         entries.append(_comment(review(f"{_place(route)}: {why}; not written")))
 
-    for route, outcome in ticked(read):
+    for route, outcome in counted(read, entries, 2):
         if isinstance(outcome, str):
             left_out(route, outcome)
             continue

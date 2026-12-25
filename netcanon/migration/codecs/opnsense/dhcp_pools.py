@@ -52,6 +52,7 @@ from .._dhcp_pools import (
     as_text,
     what_it_hands_out,
 )
+from .._xml_text import counted
 
 #: What OPNsense does with a zone written with no range.
 _NO_RANGE = "and OPNsense takes no DHCP zone without its range"
@@ -169,7 +170,7 @@ def render_pools(
         if any(as_int(address.ip) is not None for address in iface.ipv4_addresses)
     }
     dhcpd_el = ET.SubElement(root, "dhcpd")
-    for pool in ticked(pools):
+    for pool in counted(pools, dhcpd_el, 2):
         label = pool.interface or pool.network or "with no interface and no network"
         handed = what_it_hands_out(pool, own)
         zone_tag = zone_tag_for(pool.interface) if pool.interface else "lan"

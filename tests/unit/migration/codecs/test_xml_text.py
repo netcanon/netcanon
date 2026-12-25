@@ -24,23 +24,30 @@ from xml.parsers.expat import ExpatError
 import pytest
 
 from netcanon.migration import limits as L
-from netcanon.migration._one_line import one_line_each
+from netcanon.migration._one_line import LINE_BREAKS, one_line_each
 from netcanon.migration.canonical.intent import (
+    CanonicalDHCPPool,
     CanonicalIntent,
     CanonicalInterface,
     CanonicalIPv4Address,
     CanonicalIPv6Address,
+    CanonicalLAG,
+    CanonicalLocalUser,
+    CanonicalRADIUSServer,
     CanonicalSNMP,
     CanonicalSNMPCommunity,
     CanonicalSNMPTrapHost,
+    CanonicalStaticRoute,
+    CanonicalVlan,
     CanonicalVRRPGroup,
 )
 from netcanon.migration.codecs import _xml_text as X
+from netcanon.migration.codecs.base import RenderError
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
 
 FIXTURES = Path(__file__).resolve().parents[3] / "fixtures"
-XML_CODECS = ("cisco_iosxe",)
+XML_CODECS = ("cisco_iosxe", "opnsense")
 
 _PREFIXES = {"urn:one": "", "urn:two": "two", "urn:three": "three"}
 
@@ -192,6 +199,26 @@ def test_an_output_as_long_as_the_limit_is_written(codec: str, path: Path, targe
     assert caught.value.kind == "text"
 
 
+@pytest.mark.parametrize("target", XML_CODECS)
+def test_a_value_that_held_line_breaks_is_not_counted_too_high(target: str) -> None:
+    """The text is written without its blank lines, and what is counted
+    ahead has them.  No value brings one: each run of line breaks, of
+    every character a line ends at, is a space before a renderer sees
+    it, and a tree that still holds one is refused."""
+    blank = "a" + "".join(f"{end}{end} {end}b" for end in LINE_BREAKS) + "\r\n\r\nc"
+    held = CanonicalIntent(interfaces=[
+        CanonicalInterface(name=f"Ethernet1/{n}", description=blank) for n in range(1, 4)
+    ])
+    with pytest.raises(RenderError):
+        get_codec(target).render(held)
+    assert one_line_each(held)
+    whole = get_codec(target).render(held)
+    assert " b" in whole and not set(LINE_BREAKS) - {"\n"} & set(whole)
+    assert all(line.strip() for line in whole.splitlines())
+    with L.limits_scope(_under(text=len(whole))):
+        assert get_codec(target).render(held) == whole
+
+
 N = 400
 
 
@@ -244,6 +271,45 @@ LISTS: dict[tuple[str, str], CanonicalIntent] = {
     )),
     ("cisco_iosxe", "trap hosts not written"): CanonicalIntent(snmp=CanonicalSNMP(
         trap_hosts=[CanonicalSNMPTrapHost(address=a, v3_user="u", security_level="priv") for a in _VIPS],
+    )),
+    ("opnsense", "interfaces"): _ports(description=lambda n: f"port {n}"),
+    ("opnsense", "VLANs"): CanonicalIntent(
+        vlans=[CanonicalVlan(id=n, name=f"v{n}") for n in range(1, N + 1)],
+    ),
+    ("opnsense", "VLAN devices"): CanonicalIntent(interfaces=[
+        CanonicalInterface(name=f"em0.{n}", dot1q_vlan=n) for n in range(1, N + 1)
+    ]),
+    ("opnsense", "name servers"): CanonicalIntent(dns_servers=_VIPS),
+    ("opnsense", "time servers not written"): CanonicalIntent(
+        ntp_servers=[f"no host {n}" for n in range(N)],
+    ),
+    ("opnsense", "RADIUS servers"): CanonicalIntent(
+        radius_servers=[CanonicalRADIUSServer(host=a, key="fakekey") for a in _VIPS],
+    ),
+    ("opnsense", "users"): CanonicalIntent(
+        local_users=[CanonicalLocalUser(name=f"user{n}") for n in range(N)],
+    ),
+    ("opnsense", "LAGs"): CanonicalIntent(
+        lags=[CanonicalLAG(name=f"lagg{n}", members=[f"em{n}"]) for n in range(N)],
+    ),
+    ("opnsense", "DHCP pools"): CanonicalIntent(dhcp_servers=[
+        CanonicalDHCPPool(network=f"10.{n // 250}.{n % 250}.0/24", interface=f"em{n}")
+        for n in range(N)
+    ]),
+    ("opnsense", "routes"): CanonicalIntent(static_routes=[
+        CanonicalStaticRoute(destination=f"10.{n // 250}.{n % 250}.0/24", gateway="192.0.2.1")
+        for n in range(N)
+    ]),
+    ("opnsense", "gateways"): CanonicalIntent(static_routes=[
+        CanonicalStaticRoute(destination=f"10.{n // 250}.{n % 250}.0/24", gateway=a)
+        for n, a in enumerate(_VIPS)
+    ]),
+    ("opnsense", "virtual addresses"): _one_port(ipv4_addresses=_V4[:1], vrrp_groups=[
+        CanonicalVRRPGroup(group_id=n % 255 + 1, mode="carp", virtual_ips=_VIPS[n:n + 1])
+        for n in range(N)
+    ]),
+    ("opnsense", "trap hosts"): CanonicalIntent(snmp=CanonicalSNMP(
+        trap_hosts=[CanonicalSNMPTrapHost(address=a, community="name") for a in _VIPS],
     )),
 }
 
