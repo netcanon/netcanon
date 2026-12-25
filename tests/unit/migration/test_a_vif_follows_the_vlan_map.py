@@ -150,15 +150,17 @@ def test_a_tag_moves_on_every_port_and_merges_on_none() -> None:
 # --- two on one tag ----------------------------------------------------------
 
 
-@pytest.mark.parametrize(("lines", "words"), [
-    ((" description one", " description two"), "the description"),
-    ((" mtu 1400", " mtu 1300"), "MTU 1400"),
-    ((" ip mtu 1400", " ip mtu 1300"), "IP MTU 1400"),
-    ((" vrrp 5 ip 192.0.2.7", " vrrp 5 ip 198.51.100.7"), "VRRP group 5"),
-    ((" shutdown", ""), "that it is shut down"),
+@pytest.mark.parametrize(("lines", "words", "status"), [
+    ((" description one", " description two"), "the description", "completed"),
+    ((" mtu 1400", " mtu 1300"), "MTU 1400", "completed"),
+    ((" ip mtu 1400", " ip mtu 1300"), "IP MTU 1400", "completed"),
+    ((" vrrp 5 ip 192.0.2.7", " vrrp 5 ip 198.51.100.7"), "VRRP group 5", "partial"),
+    ((" shutdown", ""), "that it is shut down", "partial"),
 ], ids=["description", "mtu", "ip mtu", "vrrp group", "shutdown"])
-def test_a_merge_says_what_was_lost(lines: tuple[str, str], words: str) -> None:
-    """The sub-interface that has the tag already keeps its settings."""
+def test_a_merge_says_what_was_lost(lines: tuple[str, str], words: str, status: str) -> None:
+    """The sub-interface that has the tag already keeps its settings.
+    What its hosts reach it by, or that it was out of service, holds the
+    job."""
     moved, stays = (line.strip() for line in lines)
     text = _iosxe(
         _unit(20, "20", _A, *filter(None, [moved])), _unit(30, "30", _B, *filter(None, [stays])),
@@ -169,6 +171,7 @@ def test_a_merge_says_what_was_lost(lines: tuple[str, str], words: str) -> None:
         "vlan_rename: sub-interface 'eth1.20' merged into existing 'eth1.30' "
         f"(VLAN 20->30 rename); not carried over from it: {words}"
     ]
+    assert job.status.value == status
 
 
 @pytest.mark.parametrize("red", [20, 30])
@@ -192,10 +195,10 @@ def test_two_in_different_routing_tables_are_not_merged(red: int) -> None:
         f"and the two are in different routing tables; the job is partial for this"
     ]
     assert job.status == MigrationJobStatus.partial
-    assert "1 sub-interface(s) are left out" in job.error
+    assert "1 interface(s) are left out" in job.error
     assert "203.0.113.0/24" not in job.rendered
     assert (
-        "vlan_rename: 1 static route(s) that named a dropped sub-interface were "
+        "vlan_rename: 1 static route(s) that named a dropped interface were "
         "removed with it: 203.0.113.0/24"
     ) in job.warnings
 

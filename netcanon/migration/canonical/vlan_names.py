@@ -82,19 +82,22 @@ static route, a DHCP pool, a VTEP's source, a tracked interface) follows;
 one under a name of its own (RouterOS ``users``) keeps the name and is of
 VLAN 30.  All the entries of a map are one change: two VLANs that swap
 ids swap their interfaces, and only the interfaces of VLANs that end on
-ONE id are joined.  Dropped with its VLAN, an interface takes what refers
-to it, and the job says so.  A routed sub-interface is not a VLAN's
-interface: its 802.1Q tag is rewritten, and its name stands -- but on a
-target that names one by its tag (VyOS ``eth1 vif 20`` is ``eth1.20`` and
-carries VLAN 20), where it goes with its tag by the same rules, on its
-own port, and two that end on one tag are joined only where they are in
-one routing table.
+ONE id are joined, and only where they are in one routing table: of two
+that are not, the one the map moves is left out with what refers to it,
+since the source keeps their networks apart.  Dropped with its VLAN, an
+interface takes what refers to it, and the job says so.
+
+A routed sub-interface is not a VLAN's interface: its 802.1Q tag is
+rewritten, and its name stands -- but on a target that names one by its
+tag (VyOS ``eth1 vif 20`` is ``eth1.20`` and carries VLAN 20), where it
+goes with its tag by the same rules, on its own port.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Sequence
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, Field
@@ -107,8 +110,10 @@ from .transforms import (
     is_every_vlan,
     its_list_is_a_trunks,
     its_vlan,
+    synthesize_svis_from_vlan_l3,
     trunk_untagged_vlan,
     vlan_of_interface,
+    vlans_with_an_interface,
 )
 
 logger = logging.getLogger(__name__)
@@ -147,14 +152,20 @@ class VlanRenameResult(BaseModel):
     route out of one, a DHCP pool on one."""
 
     left_out: list[str] = Field(default_factory=list)
-    """A row for each sub-interface that is not in the output: the map
-    gave it the tag of another on its port, a port carries a tag once on
-    the target, and the two are in different routing tables.  Each names
-    both, and holds the job ``partial``
+    """A row for each interface that is not in the output: the map made
+    its VLAN one with a VLAN whose interface is in another routing table
+    (the interfaces of two VLANs, or two sub-interfaces on one tag of a
+    port).  Each names both, and holds the job ``partial``
     (:func:`.._tier3_detection.row_that_holds_the_job`)."""
 
     taken_with_left_out: TakenWithDrops = Field(default_factory=TakenWithDrops)
-    """What went with the sub-interfaces of :attr:`left_out`."""
+    """What went with the interfaces of :attr:`left_out`."""
+
+    lost_in_merge: list[str] = Field(default_factory=list)
+    """A row for each interface that was merged into another and lost what
+    its hosts reach it by, or whether it is in service: a virtual gateway,
+    its own address, being up or shut down.  Each holds the job
+    ``partial`` too; what else a merge loses is a warning."""
 
     warnings: list[str] = Field(default_factory=list)
     """Per-VLAN advisories — collision hits, interface-detachment
@@ -387,6 +398,8 @@ def translate_vlan_ids(  # noqa: C901
 
     # Which VLAN each EVPN instance is of, before a name moves (Pass 4).
     evpn_instances = vlan_instances(intent)
+
+    unnamed = _give_merged_vlans_their_interfaces(intent, renames, drops, interface_name)
 
     # Build the post-rewrite vlans list.  We defer actually assigning
     # back onto intent.vlans until we've resolved all collisions,
@@ -622,6 +635,7 @@ def translate_vlan_ids(  # noqa: C901
     # ------------------------------------------------------------------
     _move_their_interfaces(
         intent, renames, drops, interface_name, result, old_tags if named_by_tag else None,
+        unnamed,
     )
 
     # ------------------------------------------------------------------
@@ -823,6 +837,66 @@ def _untagged_and_tagged_warning(vid: int, ports: list[str]) -> str:
     )
 
 
+def _give_merged_vlans_their_interfaces(
+    intent: CanonicalIntent,
+    renames: dict[int, int],
+    drops: set[int],
+    interface_name: Callable[[int], str] | None,
+) -> set[int]:
+    """Give each VLAN of *intent* the map makes one with another, and that
+    has an address and no interface, its interface (in place), where
+    another of them has one.
+
+    A Junos ``irb`` unit of which the config says nothing but an address
+    is on its VLAN's record alone, for the renderer to make an interface
+    of.  Merged with a VLAN that has an interface there would be none to
+    compare that with, and the renderer, finding one, made no other: the
+    address was in no line of the output.
+
+    The addresses of the interface the other one has go on its VLAN's
+    record too, as :func:`~.transforms.project_svi_to_vlan` puts them: a
+    renderer that writes the addresses of the record where there are any
+    (AOS-S) wrote those of one VLAN of the two.
+
+    Returns:
+        The ``id()`` of each interface made for a target that has no
+        name for one: :func:`_move_their_interfaces` gives it another's
+        name, or takes it out again."""
+    ends: dict[int, list[int]] = {}
+    for vlan in intent.vlans:
+        if vlan.id not in drops:
+            ends.setdefault(renames.get(vlan.id, vlan.id), []).append(vlan.id)
+    merged = [ids for ids in ends.values() if len(ids) > 1]
+    if not merged:
+        return set()
+    have = vlans_with_an_interface(intent)
+    wanted = {vid for ids in merged if have.intersection(ids) for vid in ids} - have
+    vlans = [vlan for vlan in intent.vlans if vlan.id in wanted and vlan.ipv4_addresses]
+    if not vlans:
+        return set()
+    by_id = {vlan.id: vlan for vlan in intent.vlans}
+    beside = {vid for ids in merged if wanted.intersection(ids) for vid in ids}
+    for iface in intent.interfaces:
+        vlan_id = its_vlan(iface)
+        if vlan_id in beside and vlan_id in by_id and not iface.vrf:
+            of_it = by_id[vlan_id]
+            of_it.ipv4_addresses = _one_primary(
+                of_it.ipv4_addresses, [a.model_copy() for a in iface.ipv4_addresses],
+            )
+    made = synthesize_svis_from_vlan_l3(
+        intent.model_copy(update={"vlans": vlans}),
+        lambda vlan_id: (interface_name and interface_name(vlan_id)) or f"Vlan{vlan_id}",
+    )
+    for vlan, svi in zip(vlans, made, strict=True):
+        svi.interface_type = "ianaift:l3ipvlan"
+        svi._of_vlan = vlan.id
+        intent.interfaces.append(svi)
+    return {
+        id(svi) for vlan, svi in zip(vlans, made, strict=True)
+        if not (interface_name and interface_name(vlan.id))
+    }
+
+
 def _merge_vlan(dest, src, *, into_src: bool = False) -> None:
     """Merge *src* into *dest* in-place (union port lists, concat
     SVI addresses, preserve dest's name/description if set).
@@ -876,6 +950,7 @@ def _move_their_interfaces(
     interface_name: Callable[[int], str] | None,
     result: VlanRenameResult,
     old_tags: dict[int, int] | None = None,
+    unnamed: Collection[int] = (),
 ) -> None:
     """Take each VLAN's routed interface where the map takes the VLAN
     (in place), and everything that refers to it.
@@ -900,6 +975,9 @@ def _move_their_interfaces(
         old_tags: The tag each sub-interface had whose tag the map
             moved, by the ``id()`` of its record; ``None`` where the
             target does not name a sub-interface by its tag.
+        unnamed: The ``id()`` of each interface that was made for the map
+            and has no name on the target
+            (:func:`_give_merged_vlans_their_interfaces`).
     """
     # Each VLAN interface by the id its VLAN has now ("" is no port), and
     # each sub-interface called after its tag by its port and the tag it
@@ -950,7 +1028,7 @@ def _move_their_interfaces(
         kept_id, kept = next((pair for pair in group if pair[0] == new_id), group[0])
         for old_id, iface in group:
             if old_id != kept_id:
-                if port and iface.vrf != kept.vrf:
+                if iface.vrf != kept.vrf:
                     # Merged, its networks would be in another routing
                     # table than the source has them in.
                     apart[iface.name] = (old_id, new_id, kept)
@@ -962,35 +1040,65 @@ def _move_their_interfaces(
                 name = f"{port}.{new_id}"
             else:
                 iface._of_vlan = new_id
-                name = _name_of_its_vlan(iface.name, old_id, new_id, interface_name)
+                called = _called_as(iface, group, unnamed)
+                name = _name_of_its_vlan(called, old_id, new_id, interface_name)
             if name != iface.name:
                 moves[iface.name] = name
                 ids[iface.name] = (old_id, new_id)
     _leave_out(intent, apart, moves, result)
     absorbed = {id(iface) for _, _, _, iface in joined}
+    # One made for a target with no name for it, that got no other's: its
+    # addresses are on the VLAN's record, as they were.
+    absorbed.update(
+        id(iface) for iface in intent.interfaces
+        if id(iface) in unnamed and iface.name not in moves
+    )
     intent.interfaces = [i for i in intent.interfaces if id(i) not in absorbed]
     units = {i.name for i in intent.interfaces if i.dot1q_vlan is not None}
     _give_way(moves, {iface.name for iface in intent.interfaces}, units, result)
-    for old_name, name in moves.items():
-        old_id, new_id = ids[old_name]
-        result.warnings.append(
-            f"vlan_rename: {_kind(old_name, units)} renamed {old_name!r}->{name!r} to "
-            f"track the VLAN {old_id}->{new_id} rename"
-        )
+    result.warnings.extend(
+        f"vlan_rename: {_kind(old_name, units)} renamed {old_name!r}->{name!r} to "
+        f"track the VLAN {ids[old_name][0]}->{ids[old_name][1]} rename"
+        for old_name, name in moves.items() if ids[old_name][0] != ids[old_name][1]
+    )
+    off: dict[int, set[tuple[str, int]]] = {}
     for old_id, new_id, kept, iface in joined:
         name = moves.get(kept.name, kept.name)
-        left = _merge_interface(kept, iface)
+        left, lost, not_taken = _merge_interface(kept, iface)
+        if lost:
+            result.lost_in_merge.append(row_that_holds_the_job(
+                f"vlan {old_id}->{new_id}: {iface.name} is merged into {name}, "
+                f"and this is lost: {'; '.join(lost)}"
+            ))
+        if not_taken and iface.dot1q_vlan is None:
+            off.setdefault(new_id, set()).update(not_taken)
         what = "SVI" if iface.dot1q_vlan is None else "sub-interface"
         result.warnings.append(
-            f"vlan_rename: {what} {iface.name!r} merged into existing {name!r} "
-            f"(VLAN {old_id}->{new_id} rename)"
+            f"vlan_rename: {what} {iface.name!r} merged into "
+            + (f"existing {name!r}" if name != iface.name else f"that of VLAN {new_id}")
+            + f" (VLAN {old_id}->{new_id} rename)"
             + (f"; not carried over from it: {', '.join(left)}" if left else "")
         )
         moves[iface.name] = name
+    _take_off_the_vlans(intent, off)
     result.interfaces.update(dict.fromkeys(gone))
     result.interfaces.update(moves)
     if moves:
         rewrite_port_names(intent, lambda name: moves.get(name, name), units=False)
+
+
+def _called_as(
+    kept: CanonicalInterface,
+    group: Sequence[tuple[int, CanonicalInterface]],
+    unnamed: Collection[int],
+) -> str:
+    """The name *kept* has: its own, or, where it is *unnamed*, that of
+    the first interface of *group* that is merged into it and has one."""
+    if id(kept) not in unnamed:
+        return kept.name
+    return next(
+        (i.name for _, i in group if id(i) not in unnamed and i.vrf == kept.vrf), kept.name,
+    )
 
 
 def _port_it_is_a_tag_of(name: str, tag: int) -> str:
@@ -1011,29 +1119,155 @@ def _leave_out(
     moves: dict[str, str],
     result: VlanRenameResult,
 ) -> None:
-    """Take out of *intent* each sub-interface of *apart* (in place):
-    the map gave it the tag of another on its port, in another routing
-    table.  A port carries a tag once, so the target has one of the two.
+    """Take out of *intent* each interface of *apart* (in place): the map
+    made its VLAN one with that of an interface in another routing table.
+    Merged, the networks of one would be in the other's table, which the
+    source keeps apart; and a VLAN has one interface, as a port carries a
+    tag once, so the target has one of the two.
 
     Args:
         intent: The tree.
-        apart: Its name to the tag it had, the tag the map gives it, and
-            the one that has that tag in the output.
+        apart: Its name to the VLAN it had, the one the map gives it, and
+            the interface that has that VLAN in the output.
         moves: The names given so far, for the words.
         result: Gets the rows and what went with each.
     """
     if not apart:
         return
-    table_of = {i.name: i.vrf for i in intent.interfaces if i.name in apart}
-    for name, (old_id, new_id, kept) in apart.items():
-        result.left_out.append(row_that_holds_the_job(
-            f"vlan {old_id}->{new_id}: sub-interface {name} ({_table(table_of[name])}) "
-            f"is left out with its addresses -- {moves.get(kept.name, kept.name)} "
-            f"({_table(kept.vrf)}) has VLAN {new_id} on that port, where a VLAN is "
-            f"one interface, and the two are in different routing tables"
-        ))
-        result.interfaces[name] = None
+    out = [i for i in intent.interfaces if i.name in apart]
+    off: dict[int, set[tuple[str, int]]] = {}
+    for iface in out:
+        old_id, new_id, kept = apart[iface.name]
+        table, stays = _table(iface.vrf), moves.get(kept.name, kept.name)
+        if iface.dot1q_vlan is None:
+            off.setdefault(new_id, set()).update(_held(iface))
+            row = (
+                f"vlan {old_id}->{new_id}: {iface.name} ({table}) is left out with "
+                f"its addresses -- VLAN {new_id} has one interface, {stays} "
+                f"({_table(kept.vrf)}), and the two are in different routing tables; "
+                f"the ports of VLAN {old_id} are in VLAN {new_id} now, and the "
+                f"gateway they had in {table} is gone"
+            )
+        else:
+            row = (
+                f"vlan {old_id}->{new_id}: sub-interface {iface.name} ({table}) "
+                f"is left out with its addresses -- {stays} "
+                f"({_table(kept.vrf)}) has VLAN {new_id} on that port, where a VLAN is "
+                f"one interface, and the two are in different routing tables"
+            )
+        result.left_out.append(row_that_holds_the_job(row))
+        result.interfaces[iface.name] = None
     _strip_dropped_ports(intent, set(apart), result.taken_with_left_out)
+    _take_off_the_vlans(intent, off)
+    unreached = _next_hops_not_reached(intent, out)
+    if unreached:
+        more = len(unreached) - _NAMED_ROUTES
+        result.warnings.append(
+            f"vlan_rename: {len(unreached)} static route(s) are not removed, though "
+            f"their next hop was on the network of an interface left out and no other "
+            f"interface is on it: {', '.join(unreached[:_NAMED_ROUTES])}"
+            + (f" and {more} more" if more > 0 else "")
+        )
+
+
+#: How many routes a warning names before it counts the rest.
+_NAMED_ROUTES = 8
+
+
+def _held(iface: CanonicalInterface) -> set[tuple[str, int]]:
+    """The IPv4 addresses of *iface*, each with its prefix length."""
+    return {(a.ip, a.prefix_length) for a in iface.ipv4_addresses}
+
+
+def _take_off_the_vlans(
+    intent: CanonicalIntent, off: dict[int, set[tuple[str, int]]],
+) -> None:
+    """Take addresses off the records of VLANs (in place): *off* has
+    them by the id of the VLAN.
+
+    A VLAN holds the addresses of its interface as well, and the records
+    of two VLANs made one hold those of both.  A target writes a VLAN's
+    address from there where it states one in the VLAN (AOS-S), so an
+    address left out with its interface would be in the output after all.
+    One that another interface of the VLAN has stays: two routing tables
+    can use one address."""
+    if not off:
+        return
+    has: dict[int, set[tuple[str, int]]] = {}
+    for iface in intent.interfaces:
+        vlan_id = its_vlan(iface)
+        if vlan_id in off:
+            has.setdefault(vlan_id, set()).update(_held(iface))
+    for vlan in intent.vlans:
+        gone = off.get(vlan.id, set()) - has.get(vlan.id, set())
+        if not gone:
+            continue
+        left = [a for a in vlan.ipv4_addresses if (a.ip, a.prefix_length) not in gone]
+        if left and all(a.is_secondary for a in left):
+            left[0].is_secondary = False
+        vlan.ipv4_addresses = left
+
+
+def _next_hops_not_reached(
+    intent: CanonicalIntent, out: list[CanonicalInterface],
+) -> list[str]:
+    """Each static route of *intent* that names a next hop and no
+    interface, where the next hop was on a network of an interface of
+    *out*, which is no longer in the tree, and is on none of an interface
+    that is, in the route's own routing table: in words.
+
+    The route may still be good -- a next hop can be reached through
+    another route -- so it stays, and is said."""
+    were, are = _networks(out), _networks(intent.interfaces)
+    unreached = []
+    for route in intent.static_routes:
+        if route.interface or not route.gateway:
+            continue
+        try:
+            hop = ipaddress.ip_address(route.gateway)
+        except ValueError:
+            continue
+        if _is_on(hop, were.get(route.vrf)) and not _is_on(hop, are.get(route.vrf)):
+            unreached.append(f"{route.destination} ({_table(route.vrf)}, next hop {route.gateway})")
+    return unreached
+
+
+#: The networks of a routing table: the prefix lengths in it by IP
+#: version, and each network by its version, prefix length and number.
+_Networks = tuple[dict[int, set[int]], set[tuple[int, int, int]]]
+
+
+def _networks(interfaces: list[CanonicalInterface]) -> dict[str, _Networks]:
+    """The networks the addresses of *interfaces* are on, by VRF: made to
+    be asked by prefix length, of which there are few, and not network by
+    network."""
+    found: dict[str, _Networks] = {}
+    for iface in interfaces:
+        for address in (*iface.ipv4_addresses, *iface.ipv6_addresses):
+            try:
+                ip = ipaddress.ip_address(address.ip)
+            except ValueError:
+                continue
+            length = address.prefix_length
+            if not 0 <= length <= ip.max_prefixlen:
+                continue
+            lengths, numbers = found.setdefault(iface.vrf, ({}, set()))
+            lengths.setdefault(ip.version, set()).add(length)
+            numbers.add((ip.version, length, int(ip) >> (ip.max_prefixlen - length)))
+    return found
+
+
+def _is_on(
+    hop: ipaddress.IPv4Address | ipaddress.IPv6Address, networks: _Networks | None,
+) -> bool:
+    """Whether *hop* is on one of *networks*."""
+    if networks is None:
+        return False
+    lengths, numbers = networks
+    return any(
+        (hop.version, length, int(hop) >> (hop.max_prefixlen - length)) in numbers
+        for length in lengths.get(hop.version, ())
+    )
 
 
 def _table(vrf: str) -> str:
@@ -1081,7 +1315,7 @@ def _give_way(
         standing.append(old)
 
 
-#: What a VLAN interface states beside its addresses, its VRF, its VRRP
+#: What an interface of a VLAN states beside its addresses, its VRRP
 #: groups and whether it is up, with the words for one that is merged
 #: into an interface that does not state the same.
 _SAID_WHEN_LEFT = (
@@ -1089,31 +1323,48 @@ _SAID_WHEN_LEFT = (
     ("mtu", "MTU {}"),
     ("ip_mtu", "IP MTU {}"),
     ("ipv6_mtu", "IPv6 MTU {}"),
-    ("dhcp_client", "an address from DHCP"),
-    ("dhcp_client_v6", "an IPv6 address from DHCP or router advertisements"),
     ("vlan_parent", "its port {}"),
 )
 
 
-def _merge_interface(dest: CanonicalInterface, src: CanonicalInterface) -> list[str]:
-    """Merge the VLAN interface *src* into *dest* (in place): the
-    addresses *dest* does not have, each IPv4 one a secondary address
-    beside one of *dest*'s own, and the VRRP groups whose number *dest*
-    does not use.  *dest*'s other settings stand.
+def _merge_interface(
+    dest: CanonicalInterface, src: CanonicalInterface,
+) -> tuple[list[str], list[str], set[tuple[str, int]]]:
+    """Merge *src* into *dest*, two interfaces of one VLAN in one routing
+    table (in place): the addresses *dest* does not have, each IPv4 one a
+    secondary address beside one of *dest*'s own, and the VRRP groups
+    whose number *dest* does not use.  *dest*'s other settings stand.
+
+    An interface has its IPv4 address from DHCP or states it, so of one
+    that asks and one that states, *dest* keeps its own way.
 
     Returns:
-        What *src* states that *dest* does not have now, in words: a
-        VRF, whose addresses are in *dest*'s routing table from here on,
-        first.
+        What *src* states that *dest* does not have now, in words; of it,
+        what holds the job, since the hosts of the VLAN lose the address
+        they use, or an address goes in or out of service; and the IPv4
+        addresses of *src* that *dest* did not take.
     """
-    dest.ipv4_addresses = _one_primary(dest.ipv4_addresses, src.ipv4_addresses)
+    left: list[str] = []
+    lost: list[str] = []
+    not_taken: set[tuple[str, int]] = set()
+    if src.dhcp_client and not dest.dhcp_client:
+        if dest.ipv4_addresses:
+            lost.append("its address from DHCP")
+        else:
+            dest.dhcp_client = True
+    elif dest.dhcp_client and not src.dhcp_client and src.ipv4_addresses:
+        lost.append("its IPv4 addresses, since the other has its address from DHCP")
+        not_taken = _held(src)
+    if not not_taken:
+        dest.ipv4_addresses = _one_primary(dest.ipv4_addresses, src.ipv4_addresses)
     held = {(a.ip, a.prefix_length) for a in dest.ipv6_addresses}
     dest.ipv6_addresses.extend(
         a for a in src.ipv6_addresses if (a.ip, a.prefix_length) not in held
     )
-    left: list[str] = []
-    if src.vrf != dest.vrf:
-        left.append(f"VRF {src.vrf}" if src.vrf else "its place in the global table")
+    if not dest.dhcp_client_v6:
+        dest.dhcp_client_v6 = src.dhcp_client_v6
+    elif src.dhcp_client_v6 not in ("", dest.dhcp_client_v6):
+        lost.append("the way it has its IPv6 address")
     if not dest.description:
         dest.description = src.description
     for field, words in _SAID_WHEN_LEFT:
@@ -1121,14 +1372,18 @@ def _merge_interface(dest: CanonicalInterface, src: CanonicalInterface) -> list[
         if value not in (None, "", False, getattr(dest, field)):
             left.append(words.format(value))
     if src.enabled != dest.enabled:
-        left.append("that it is up" if src.enabled else "that it is shut down")
+        # With no address of its own, nothing of it was in service.
+        in_use = src.dhcp_client or src.dhcp_client_v6 or src.ipv4_addresses or src.ipv6_addresses
+        (lost if in_use else left).append(
+            "that it is up" if src.enabled else "that it is shut down"
+        )
     used = {group.group_id for group in dest.vrrp_groups}
     for group in src.vrrp_groups:
         if group.group_id in used:
-            left.append(f"{group.mode.upper()} group {group.group_id}")
+            lost.append(f"{group.mode.upper()} group {group.group_id}")
         else:
             dest.vrrp_groups.append(group)
-    return left
+    return [*left, *lost], lost, not_taken
 
 
 def build_vlan_rename_transform(
@@ -1172,6 +1427,7 @@ def build_vlan_rename_transform(
         result.taken.add(outcome.taken)
         result.left_out.extend(outcome.left_out)
         result.taken_with_left_out.add(outcome.taken_with_left_out)
+        result.lost_in_merge.extend(outcome.lost_in_merge)
         return intent
 
     return _transform, result

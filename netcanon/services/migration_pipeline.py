@@ -1050,19 +1050,28 @@ def run_plan_with_overrides(  # noqa: C901
         job.warnings.extend(what_went_lines(
             "vlan_rename", dropped="VLAN's interface", **vlan_result.taken.model_dump(),
         ))
-        # A sub-interface the map gave the tag of another on its port,
-        # in another routing table, is not in the output, and nothing
-        # else says so where a program looks.
+        # An interface whose VLAN the map made one with that of an
+        # interface in another routing table is not in the output, and
+        # nothing else says so where a program looks.  Nor for one that
+        # was merged and lost what its hosts reach it by.
         job.dropped_tier3_sections.extend(vlan_result.left_out)
+        job.dropped_tier3_sections.extend(vlan_result.lost_in_merge)
         job.warnings.extend(what_went_lines(
-            "vlan_rename", dropped="sub-interface",
+            "vlan_rename", dropped="interface",
             **vlan_result.taken_with_left_out.model_dump(),
         ))
         if vlan_result.left_out and job.rendered is not None:
             _hold(job, (
-                f"{len(vlan_result.left_out)} sub-interface(s) are left out: "
-                "the VLAN map put two on one tag of a port, in different "
-                "routing tables. The rows of what was not translated name them."
+                f"{len(vlan_result.left_out)} interface(s) are left out: the "
+                "VLAN map made their VLAN one with that of an interface in "
+                "another routing table. The rows of what was not translated "
+                "name them."
+            ))
+        if vlan_result.lost_in_merge and job.rendered is not None:
+            _hold(job, (
+                f"{len(vlan_result.lost_in_merge)} interface(s) that the VLAN "
+                "map merged into another did not keep all they had. The rows "
+                "of what was not translated say what is lost."
             ))
         # And where the map took each VLAN interface: ``port_renames``
         # says where the port translator did, before it.

@@ -299,14 +299,15 @@ def test_on_routeros_a_free_name_stands_and_the_id_is_the_new_one() -> None:
 
 
 def test_what_a_merge_leaves_out_is_named() -> None:
-    """A VRF, a description, an MTU, a VRRP group whose number is taken:
-    the kept interface's stand, and the job says what is not there."""
+    """A description, an MTU, a VRRP group whose number is taken: the kept
+    interface's stand, and the job says what is not there.  (One in
+    another VRF is not merged: ``test_a_vlan_map_and_two_routing_tables.py``.)"""
     vlan = {"interface_type": "ianaift:l3ipvlan"}
     tree = CanonicalIntent(
         vlans=[CanonicalVlan(id=10), CanonicalVlan(id=20)],
         interfaces=[
             CanonicalInterface(
-                name="Vlan10", vrf="RED", description="staff", mtu=9000, enabled=False,
+                name="Vlan10", description="staff", mtu=9000, enabled=False,
                 dhcp_client_v6="slaac",
                 ipv4_addresses=[
                     CanonicalIPv4Address(ip=_OF_10, prefix_length=24),
@@ -332,16 +333,18 @@ def test_what_a_merge_leaves_out_is_named() -> None:
     )
     result = translate_vlan_ids(tree, {10: 20})
     (kept,) = tree.interfaces
-    assert (kept.name, kept.vrf, kept.description, kept.mtu) == ("Vlan20", "", "voice", None)
+    assert (kept.name, kept.description, kept.mtu) == ("Vlan20", "voice", None)
+    assert kept.dhcp_client_v6 == "slaac"
     assert [(a.ip, a.is_secondary) for a in kept.ipv4_addresses] == [(_OF_20, False), (_OF_10, True)]
     assert _ips(kept)[2:] == ["2001:db8::2", "2001:db8::1"]
     assert [(g.group_id, g.priority) for g in kept.vrrp_groups] == [(1, 200), (2, 100)]
     assert tree.static_routes[0].interface == tree.dhcp_servers[0].interface == "Vlan20"
     (said,) = (w for w in result.warnings if "merged into existing 'Vlan20'" in w)
     assert said.split("not carried over from it: ")[1] == (
-        "VRF RED, the description, MTU 9000, an IPv6 address from DHCP or "
-        "router advertisements, that it is shut down, VRRP group 1"
+        "the description, MTU 9000, that it is shut down, VRRP group 1"
     )
+    (row,) = result.lost_in_merge
+    assert "this is lost: that it is shut down; VRRP group 1;" in row
 
 
 @pytest.mark.parametrize("vlans", [{10: 20}, {20: 10}, {10: 30, 20: 30}])

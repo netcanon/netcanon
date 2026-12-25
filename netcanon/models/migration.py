@@ -614,9 +614,11 @@ class MigrationJob(BaseModel):
             the output does not hold as the source has them, and
             makes the job ``partial``
             (``_tier3_detection.row_that_holds_the_job``); no other
-            row does.  The pipeline adds such a row for a
-            sub-interface that a VLAN map gave the tag of another in
-            another routing table.
+            row does.  The pipeline adds such a row for each
+            interface whose VLAN a VLAN map made one with that of an
+            interface in another routing table, which is left out, and
+            for each it merged into another that lost what its hosts
+            use.
             A parser may also list a statement it read and left out
             on purpose (a Junos statement the source had
             deactivated, an IOS XR stanza held for an interface the

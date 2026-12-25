@@ -1458,6 +1458,25 @@ timestamp if your timezone matters for an audit.
   that gives the sub-interface a number of its own stands before the
   VLAN map, and the job says so.
 
+- **A VLAN map that makes two VLANs one does not join networks of two
+  routing tables.**  Where the VLANs' interfaces were in different
+  VRFs, or one in none, the interface that stayed got the addresses of
+  both: a network the source keeps in a VRF came out in the global
+  table, or the other way round, in a job that could say `completed`.
+  0.8.2 does that too: look again at a conversion for which two VLANs
+  with interfaces in different VRFs were given one id.  Now the
+  interface of the VLAN that is moved is left out with its addresses,
+  and the routes and DHCP pools that name it.  The ports of that VLAN
+  are in the other one, without the gateway they had; a row says so
+  with both VRFs, and the job is `partial`.  A static route by a next
+  hop on that network is not removed, and a warning names it.  And a
+  merge within one routing table that loses a VRRP group, an address
+  from DHCP or beside one, or whether an interface was shut down, makes
+  the job `partial`; it was a warning.  A VLAN of which the source
+  states an address and nothing else (a Junos `irb` unit), made one with
+  a VLAN that has an interface, lost that address or the other one, in
+  0.8.2 too; the output has both.
+
 - **A FortiOS interface's `set description` is translated.**  A FortiOS
   interface has two texts, `set alias` (at most 25 characters) and `set
   description` (at most 255).  The parser read the alias only.  A

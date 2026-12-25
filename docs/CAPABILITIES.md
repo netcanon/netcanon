@@ -2792,24 +2792,32 @@ goes along:
   interfaces, and a chain (`{10: 20, 20: 30}`) moves each once;
 * two VLANs made one (`{10: 20}`) have one interface.  VLAN 20's
   addresses, settings and name stand, VLAN 10's addresses are
-  secondary ones, and a warning names what is not carried over.
-  OPNsense takes one address an interface: the second is a loss the
-  job lists;
-* onto VyOS, whose `vif` has no tag but its number, a routed
-  sub-interface goes the same way on its port: with `{20: 99}`, `eth1`
-  `vif 20` is `vif 99`.  Two made one are one `vif` only where both are
-  in one VRF, or in none; otherwise the one the map moves is left out
-  with its addresses and routes, a row names both, and the job is
-  `partial`.  An entry of the port map that names a sub-interface with
-  a number other than its tag (`eth1.77`) stands before the VLAN map: a
-  `/* review */` line and a warning say that it carries VLAN 77.  On
-  every other target the name stands and its tag is renumbered;
+  secondary ones, and a warning names what is not carried over.  The
+  job is `partial` where that is a VRRP group, an address from DHCP or
+  one beside it, or whether the interface is shut down.  OPNsense takes
+  one address an interface: the second is a loss the job lists;
+* where the two interfaces are in different VRFs, or one is in none,
+  they are not joined: that would put a network of one routing table in
+  the other.  VLAN 10's interface is left out with its addresses, and
+  the routes and DHCP pools that name it.  Its ports are in VLAN 20 all
+  the same, so they have lost their gateway; a row says so and names
+  both VRFs, and the job is `partial`.  A static route by a next hop on
+  that network is not removed, and a warning names it;
+* a routed sub-interface keeps its name, and its tag is renumbered;
+* onto VyOS, whose `vif` has no tag but its number, the number goes
+  with the tag: with `{20: 99}`, `eth1` `vif 20` is `vif 99`.  Two that
+  end on one tag of one port are one `vif`, by the rules above.  An
+  entry of the port map that names a sub-interface with a number other
+  than its tag (`eth1.77`) stands before the VLAN map: a `/* review */`
+  line and a warning say that it carries VLAN 77;
 * `null` drops the VLAN with its interface, and the job says which
   routes and pools went with it.
 
 Up to 0.8.2 that was so on EOS, IOS-XE, NX-OS and AOS-S alone, for one
 VLAN at a time and without the route.  The other targets had the
-address on both the old interface and a new one.
+address on both the old interface and a new one.  Two interfaces in
+different VRFs were joined, in jobs that could say `completed`: look
+again at a conversion for which a VLAN map made two VLANs one.
 
 Up to 0.8.2, too, an entry for a VLAN interface was not taken whole:
 most targets wrote the address a second time, under the
