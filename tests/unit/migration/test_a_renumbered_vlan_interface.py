@@ -384,10 +384,11 @@ def test_with_no_target_given_a_name_that_says_its_vlan_is_rewritten() -> None:
 def test_the_vlan_interfaces_of_every_committed_config(target: str) -> None:
     """One VLAN given a free id, two that swap ids, and a chain: the
     output has as many interfaces as with no map, and each address as
-    often; no route names an interface that is not there; and the job
-    says what it said."""
+    often, under the VLAN the map gives the one it was under; no route
+    names an interface that is not there; and the job says what it
+    said."""
     codec = get_codec(target)
-    asked = 0
+    asked = placed = stayed = 0
     for source, path in _captures():
         parser = get_codec(source)
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -404,16 +405,59 @@ def test_the_vlan_interfaces_of_every_committed_config(target: str) -> None:
         if len(ids) > 1:
             maps += [{ids[0]: ids[1], ids[1]: ids[0]}, {ids[0]: ids[1], ids[1]: free}]
         plain = run_plan_with_checked_names(parser, codec, text, port_rename_map={})
-        expected = _shape(codec.parse(plain.rendered))
+        before = codec.parse(plain.rendered)
+        expected = _shape(before)
         for vlans in maps:
             job = run_plan_with_checked_names(
                 parser, codec, text, port_rename_map={}, vlan_rename_map=vlans,
             )
             asked += 1
-            assert _shape(codec.parse(job.rendered)) == expected, (path.name, vlans)
+            after = codec.parse(job.rendered)
+            assert _shape(after) == expected, (path.name, vlans)
+            under = _vlan_of_each_address(before)
+            now = _vlan_of_each_address(after)
+            wanted = Counter(
+                {(ip, vlans.get(vlan, vlan)): n for (ip, vlan), n in under.items()}
+            )
+            if now != wanted:
+                # A vif's number is its VLAN, and the map does not move
+                # it: the output and the job say which VLAN it carries.
+                assert target == "vyos", (path.name, vlans)
+                for _, vlan in now - wanted:
+                    assert any(f"it carries {vlan}." in said for said in job.warnings)
+                stayed += 1
+            placed += sum(vlan in vlans for _, vlan in under)
             assert job.status is plain.status, (path.name, vlans)
             assert not job.unshown_entries
     assert asked >= 90
+    assert placed >= _PLACED.get(target, 180), placed
+    assert stayed == (5 if target == "vyos" else 0)
+
+
+#: How many addresses of a VLAN the map moves the test below finds under
+#: a VLAN of the output, at the least, where it is not 180: a reader that
+#: finds none passes.  IOS XR and VyOS have a sub-interface's VLAN alone.
+_PLACED = {"cisco_iosxr": 20, "vyos": 20}
+
+
+def _vlan_of_each_address(tree) -> Counter:
+    """How often each address is under each VLAN: the tag its interface
+    states, the VLAN whose record has the interface's name where a name
+    is free text, or the id the name ends in where it is a VLAN's;
+    ``None`` where the output says no VLAN."""
+    records = {vlan.name: vlan.id for vlan in tree.vlans} if tree.source_vendor in (
+        "fortigate", "mikrotik_routeros", "opnsense",
+    ) else {}
+    vlan_of = {}
+    for iface in tree.interfaces:
+        named = re.fullmatch(r"(?:vlan ?|irb\.|bvi)(\d+)", iface.name, re.I)
+        vlan_of[iface.name] = iface.dot1q_vlan or records.get(iface.name) or (
+            int(named[1]) if named else None
+        )
+    return Counter(
+        (ip, vlan_of.get(name) or (int(name[4:]) if name.startswith("irb.") else None))
+        for ip, name in _carried(tree)
+    )
 
 
 def _shape(tree) -> tuple:
@@ -426,6 +470,92 @@ def _shape(tree) -> tuple:
         len(tree.interfaces),
         sum(1 for r in tree.static_routes if r.interface and r.interface not in names),
     )
+
+
+#: A config with an address on the interface of VLAN 10 and one on that
+#: of VLAN 20, by the two names, from each platform where such a name is
+#: free text, and from one where it is not.
+_OF_TWO_VLANS = {
+    "mikrotik_routeros": (
+        "# by RouterOS 7.13\n"
+        "/interface bridge\nadd name=bridge1 vlan-filtering=yes\n"
+        "/interface vlan\n"
+        "add interface=bridge1 name={0} vlan-id=10\n"
+        "add interface=bridge1 name={1} vlan-id=20\n"
+        "/ip address\n"
+        f"add address={_OF_10}/24 interface={{0}}\n"
+        f"add address={_OF_20}/24 interface={{1}}\n"
+        "/system identity\nset name=r1\n"
+    ),
+    "fortigate_cli": (
+        "config system interface\n"
+        '    edit "port1"\n        set ip 192.0.2.1 255.255.255.0\n    next\n'
+        '    edit "{0}"\n'
+        f"        set ip {_OF_10} 255.255.255.0\n"
+        '        set interface "port1"\n        set vlanid 10\n    next\n'
+        '    edit "{1}"\n'
+        f"        set ip {_OF_20} 255.255.255.0\n"
+        '        set interface "port1"\n        set vlanid 20\n    next\n'
+        "end\n"
+    ),
+    "opnsense": (
+        '<?xml version="1.0"?>\n<opnsense>\n'
+        "<system><hostname>fw1</hostname></system>\n<interfaces>\n"
+        "<lan><if>igb1</if><enable>1</enable>"
+        "<ipaddr>192.0.2.1</ipaddr><subnet>24</subnet></lan>\n"
+        "<opt1><if>{0}</if><enable>1</enable>"
+        f"<ipaddr>{_OF_10}</ipaddr><subnet>24</subnet></opt1>\n"
+        "<opt2><if>{1}</if><enable>1</enable>"
+        f"<ipaddr>{_OF_20}</ipaddr><subnet>24</subnet></opt2>\n"
+        "</interfaces>\n<vlans>\n"
+        "<vlan><if>igb1</if><tag>10</tag><vlanif>{0}</vlanif></vlan>\n"
+        "<vlan><if>igb1</if><tag>20</tag><vlanif>{1}</vlanif></vlan>\n"
+        "</vlans>\n</opnsense>\n"
+    ),
+    "cisco_iosxe_cli": _SOURCE,
+}
+
+
+@pytest.mark.parametrize(
+    ("vlans", "of_10", "of_20"),
+    [
+        ({}, 10, 20),
+        ({10: 3990}, 3990, 20),
+        ({10: 20, 20: 10}, 20, 10),
+        ({10: 20, 20: 3990}, 20, 3990),
+        ({10: 20}, 20, 20),
+    ],
+    ids=["none", "free", "swap", "chain", "merge"],
+)
+@pytest.mark.parametrize("names", [("vlan10", "vlan20"), ("staff", "voice")], ids=["by-id", "free"])
+@pytest.mark.parametrize("source", sorted(_OF_TWO_VLANS))
+def test_on_aoss_an_address_is_in_the_vlan_the_map_gives(source, names, vlans, of_10, of_20) -> None:
+    """AOS-S has an address in its ``vlan`` stanza.  The stanza was found
+    by the interface's name, and a VLAN record keeps the name it had: of
+    two RouterOS VLANs that swap ids, ``vlan10`` had the address of
+    each in the stanza it was in before the map.
+
+    A FortiOS or OPNsense VLAN interface is a sub-interface of its port.
+    Two of them made one VLAN are not written, and each is named."""
+    text = _OF_TWO_VLANS[source]
+    if source != "cisco_iosxe_cli":
+        text = text.format(*names)
+    under: dict[str, str] = {}
+    stanza = ""
+    job = _job("aruba_aoss", vlans, text=text, source=source)
+    for line in job.rendered.splitlines():
+        if not line.startswith(" "):
+            stanza = line
+        elif line.strip().startswith("ip address "):
+            ip = line.split()[2].split("/")[0]
+            assert ip not in under
+            under[ip] = stanza
+    if of_10 == of_20 and source in ("fortigate_cli", "opnsense"):
+        assert not {_OF_10, _OF_20} & set(under)
+        said = [w for w in job.warnings if "carries VLAN 20, as " in w and "not written" in w]
+        assert len(said) == 2 and job.status is MigrationJobStatus.partial
+        return
+    assert (under.get(_OF_10), under.get(_OF_20)) == (f"vlan {of_10}", f"vlan {of_20}")
 
 
 def test_every_public_codec_is_in_the_table() -> None:

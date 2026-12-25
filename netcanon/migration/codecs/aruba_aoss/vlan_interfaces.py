@@ -125,7 +125,6 @@ from dataclasses import dataclass, field
 from ..._vlan_labels import NAMES_A_VLAN_AFTER_ITS_INTERFACE
 from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalVlan
 from ...canonical.port_names import rewrite_port_names, split_unit
-from ...canonical.transforms import vlan_of_interface
 from ...limits import ticked
 from .port_names import classify_port_name
 
@@ -411,12 +410,11 @@ def _decide(
         linkable = iface.interface_type == "ianaift:l3ipvlan" and (
             bool(iface.vlan_parent) or linked_by_its_parser
         )
-        if (
-            linkable and not named and iface._of_vlan in records
-            and vlan_of_interface(iface.name) != iface._of_vlan
-        ):
-            # An entry of the port map gave the interface a name of its
-            # own, and no record is named after that.
+        if linkable and iface._of_vlan in records:
+            # What the port translator read from the source, whatever
+            # either is called now: an entry of the port map gives the
+            # interface another name, and the VLAN map leaves a record
+            # the name it had, which can be another VLAN's by now.
             named = [records[iface._of_vlan]]
         if linkable and named:
             vid, why = _why_not_a_vlan_interface(iface, named)

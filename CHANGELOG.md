@@ -1419,6 +1419,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Onto AOS-S, the address of a RouterOS VLAN you renumber is in the
+  VLAN you gave it.**  With a VLAN rename map and a RouterOS VLAN
+  interface named after its VLAN (`vlan20`), two VLANs that swapped ids
+  each kept the address they had before the map: each network was in the
+  other's VLAN, and nothing in the job said so.  A VLAN moved to an id
+  no VLAN had was written without its address, and so were both VLANs of
+  a chain (20 to 30, 30 to 40), with a comment line that the VLAN is
+  not known.  The AOS-S writer found the VLAN by the interface's name,
+  and a VLAN keeps the name it had; it now asks for the VLAN the
+  interface was read as.  0.8.2 writes these right: only a build made
+  from the source after it has the fault.  ⚠️ If you run such a build,
+  check the jobs you ran from RouterOS onto AOS-S with a VLAN rename
+  map.
+
 - **A RouterOS interface in a VRF is not written into the global table,
   and a job that left one's addresses out says so.**  `/ip vrf add
   interfaces=ether2 name=red` keeps `ether2` apart from every interface
