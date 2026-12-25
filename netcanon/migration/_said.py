@@ -48,6 +48,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from ._comments import SYNTAX_OF, comment
+from ._one_line import as_one_line
+
 #: The warnings of the render at work, where a job is rendering
 #: (:func:`said_while_rendering`); ``None`` elsewhere.
 _SAID: ContextVar[list[str] | None] = ContextVar("review_lines_said", default=None)
@@ -91,6 +94,33 @@ def review(why: str, where: str = "") -> str:
     if said is not None:
         said.append(f"Review: {where} -- {why}." if where else f"Review: {why}.")
     return why
+
+
+def with_what_was_left_out(
+    rendered: str, left_out: list[tuple[str, str]], codec: str,
+) -> str:
+    """*rendered*, the output of *codec*, with a comment line at its end
+    for each interface of *left_out* (``CanonicalIntent._left_out``).
+
+    At the end, and in one place for every target: no renderer has a
+    stanza for an interface that is not in its tree.  The names were
+    put there before the tree's values were written on one line each,
+    so each is here.
+
+    Raises:
+        KeyError: *codec* is not in
+            :data:`~netcanon.migration._comments.SYNTAX_OF`: a comment
+            in another platform's syntax is a line its device reads."""
+    syntax = SYNTAX_OF[codec]
+    # XML allows no ``--`` in a comment.
+    separator = "-" if syntax == "xml" else "--"
+    lines = [
+        comment(
+            as_one_line(f"{place} {separator} review: {review(why, place)}"), syntax,
+        )
+        for place, why in left_out
+    ]
+    return "\n".join([rendered.rstrip("\n"), *lines]) + "\n"
 
 
 def review_line(place: str, why: str) -> str:

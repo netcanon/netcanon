@@ -473,12 +473,13 @@ class TestAcceptedDecisionsAreForOnePairing:
         self, page: Page, live_server_url: str,
     ) -> None:
         """A dropped name stays dropped and a KEPT one stays where it
-        landed: a FortiGate loopback called ``DMZ``, given a port-shaped
-        name a QFX5120 lacks, is recorded under that name -- not as
-        a drop."""
+        landed: a FortiGate hardware switch called ``DMZ``, typed as a
+        plain port and given a port-shaped name a QFX5120 lacks, is
+        recorded under that name -- not as a drop.  This input changes
+        when the parser reads ``set type hard-switch``."""
         _translate(
             page, live_server_url, "fortigate_cli", "juniper_junos",
-            _FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT,
+            _FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT.replace("loopback", "hard-switch"),
         )
         _declare(page, "100E", "QFX5120-48Y")
         _apply(page)

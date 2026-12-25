@@ -2503,13 +2503,74 @@ set interfaces xe-0/0/0 description up
 """
 
 
+def _landings(codec: str, profile: str, name: str, final: str, **decided) -> dict[str, str]:
+    """What ``_unlisted_landings`` says of a run that gave the FortiOS
+    name *name*, which is no port of the config, the name *final*.
+    Written out by hand: the translator goes by what the config
+    states, and gives no such name a port's."""
+    job = SimpleNamespace(port_renames={name: final}, port_drops=[])
+    return migration_pipeline._unlisted_landings(
+        [name], [], decided, job, get_codec("fortigate_cli"), get_codec(codec),
+        list(_profile(profile).names()), True,
+    )
+
+
 class TestTheCheckLooksAtEveryName:
     """The translator rewrites every name in the tree.  The check for
     two names on one target therefore has to read every name too -- a
     check over only the hardware ports the plan was made for misses a
     loopback that the source codec's classifier calls a physical
-    port.  (An aggregate it calls one is a LAG by the config's own
-    list, and is asked nothing.)"""
+    port, should the translator take its word.  (An aggregate it calls
+    one is a LAG by the config's own list, and is asked nothing.)"""
+
+    @pytest.mark.parametrize("name", ["port99", "DMZ", "mgmt9"])
+    @pytest.mark.parametrize(
+        ("codec", "target"),
+        [
+            ("arista_eos", lambda: _profile("arista_eos/DCS-7050SX-64")),
+            ("aruba_aoss", lambda: _device("standalone", {"model": "JL260A"})),
+            ("juniper_junos", lambda: _profile("juniper_junos/EX4300-48T")),
+        ],
+    )
+    def test_a_loopback_is_no_port_whatever_its_name(self, codec, target, name) -> None:
+        """The config states it as a loopback, so it is left under its
+        own name with its address, listed, and no port is touched."""
+        job = run_plan_with_models(
+            get_codec("fortigate_cli"), get_codec(codec),
+            _FORTIGATE_LOOPBACK.replace("port1", name),
+            _profile("fortigate/100E"), target(), free_text=(name,),
+        )
+        plan = job.port_mapping_plan
+        assert (plan.displaced, plan.unresolved_ports, plan.fused) == ([], [], {})
+        assert plan.landed_off_target == {} and job.port_drops == []
+        assert job.untranslated_ports == [name] and list(job.port_renames) == ["dmz"]
+        assert "10.255.1.1" in job.rendered and "10.10.10.1" in job.rendered
+        assert job.status == MigrationJobStatus.partial
+
+    @pytest.mark.parametrize(
+        ("codec", "target", "taken"),
+        [
+            ("arista_eos", lambda: _profile("arista_eos/DCS-7050SX-64"), "Ethernet1"),
+            ("aruba_aoss", lambda: _device("standalone", {"model": "JL260A"}), "1"),
+        ],
+    )
+    def test_a_loopback_cannot_take_a_paired_ports_name(self, codec, target, taken) -> None:
+        """A loopback keeps its own name, and it is called what the
+        target calls the port ``dmz`` was paired onto.  The port has
+        the name; the loopback is left out, and a comment line of the
+        output says what it held."""
+        job = run_plan_with_models(
+            get_codec("fortigate_cli"), get_codec(codec),
+            _FORTIGATE_LOOPBACK.replace("port1", taken),
+            _profile("fortigate/100E"), target(), free_text=(taken,),
+        )
+        assert taken not in job.source_ports        # it is not a hardware port...
+        assert job.unresolved_ports == [taken]      # ...and it is still checked
+        assert job.port_drops == [taken] and job.port_renames == {"dmz": taken}
+        (said,) = [line for line in job.rendered.splitlines() if "10.255.1.1" in line]
+        assert f"loopback {taken} -- review: left out: dmz of the source" in said
+        assert "10.10.10.1" in job.rendered
+        assert job.status == MigrationJobStatus.partial
 
     @pytest.mark.parametrize(
         ("codec", "target"),
@@ -2518,33 +2579,38 @@ class TestTheCheckLooksAtEveryName:
             ("aruba_aoss", lambda: _device("standalone", {"model": "JL260A"})),
         ],
     )
-    def test_a_loopback_cannot_take_a_paired_ports_name(self, codec, target) -> None:
-        """A loopback called ``port1`` is typed as one by the parser
-        and called ``physical`` by the classifier.  By name shape it
-        becomes the first port of every target -- the port ``dmz`` was
-        paired onto."""
-        fortigate = get_codec("fortigate_cli")
+    def test_a_hardware_switch_read_as_a_port_cannot_either(self, codec, target) -> None:
+        """A FortiOS hardware switch called ``DMZ`` is typed as a plain
+        port, and becomes the first port of every target.  This input
+        changes when the parser reads ``set type hard-switch``."""
         job = run_plan_with_models(
-            fortigate, get_codec(codec), _FORTIGATE_LOOPBACK,
-            _profile("fortigate/100E"), target(),
+            get_codec("fortigate_cli"), get_codec(codec),
+            _FORTIGATE_LOOPBACK.replace("port1", "DMZ").replace("loopback", "hard-switch"),
+            _profile("fortigate/100E"), target(), free_text=("DMZ",),
         )
         plan = job.port_mapping_plan
-        assert "port1" not in job.source_ports      # it is not a hardware port...
-        assert plan.displaced == ["port1"]           # ...and it is still checked
-        assert job.port_drops == ["port1"]
+        assert plan.displaced == job.port_drops == plan.unresolved_ports == ["DMZ"]
         assert "10.255.1.1" not in job.rendered and "10.10.10.1" in job.rendered
         assert job.status == MigrationJobStatus.partial
-        assert plan.unresolved_ports == ["port1"]
 
     def test_a_loopback_cannot_take_a_spare_port_of_the_target_either(self) -> None:
-        """Onto Junos the loopback becomes ``ge-0/0/1``, which nothing
-        else holds: not a fusion, and still a loopback's address on a
-        physical port."""
+        """Nothing else holds ``ge-0/0/9``, the loopback's own name:
+        not a fusion, and still a loopback's address on a physical
+        port of the declared target.  It is left out, and a comment
+        line of the output says what it held."""
+        target = _profile("juniper_junos/EX4300-48T")
         job = run_plan_with_models(
-            get_codec("fortigate_cli"), get_codec("juniper_junos"), _FORTIGATE_LOOPBACK,
-            _profile("fortigate/100E"), _profile("juniper_junos/EX4300-48T"),
+            get_codec("fortigate_cli"), get_codec("juniper_junos"),
+            _FORTIGATE_LOOPBACK.replace("port1", "ge-0/0/9"),
+            _profile("fortigate/100E"), target, free_text=("ge-0/0/9",),
         )
-        assert job.port_mapping_plan.displaced == ["port1"]
+        assert "ge-0/0/9" in target.names()
+        assert job.port_mapping_plan.displaced == ["ge-0/0/9"]
+        (said,) = [line for line in job.rendered.splitlines() if "10.255.1.1" in line]
+        assert said.startswith("#") and (
+            "loopback ge-0/0/9 -- review: left out: the declared target device "
+            "has a port of this name; it holds address 10.255.1.1/24"
+        ) in said
         assert job.status == MigrationJobStatus.partial
 
     @pytest.mark.parametrize(
@@ -4690,7 +4756,9 @@ class TestSmallerRules:
 class TestALogicalNameOnAPortTheTargetLacks:
     """The complement of "a logical name ended on a port of the
     target".  A VLAN interface the FortiGate codec reads as a physical
-    port is formatted as one for the target.  Where the target has that
+    port was formatted as one for the target.  The translator goes by
+    what the config states now, so the check is asked directly, of a
+    run written out by hand.  Where the target has that
     port the name is displaced.  Where it has not, nothing collides --
     and the interface's address is on a port the declared device does
     not have, which used to be ``completed`` with nothing said.
@@ -4699,7 +4767,7 @@ class TestALogicalNameOnAPortTheTargetLacks:
     interface; on a port it is a unit of that port, whose name is not
     put to the classifier (the last test)."""
 
-    def test_it_is_listed_and_asks_for_a_decision(self) -> None:
+    def test_a_vlan_interface_keeps_its_name_and_asks_for_a_decision(self) -> None:
         job = run_plan_with_models(
             get_codec("fortigate_cli"), get_codec("cisco_iosxe_cli"), _FORTIGATE_CASE,
             _profile("fortigate/100E"), _profile("cisco_iosxe/C9300-24P"),
@@ -4707,39 +4775,29 @@ class TestALogicalNameOnAPortTheTargetLacks:
         )
         plan = job.port_mapping_plan
         assert " name DMZ" in job.rendered.splitlines()
-        assert plan.landed_off_target == {"DMZ": "GigabitEthernet0/1"}
-        assert "GigabitEthernet0/1" not in _profile("cisco_iosxe/C9300-24P").names()
+        assert plan.landed_off_target == {} and plan.unresolved_ports == []
         # Nothing shares the name, so it is not dropped.  (The
         # switch ``internal`` has no form on a Catalyst, and is.)
         assert plan.displaced == [] and job.port_drops == ["internal"]
-        assert plan.unresolved_ports == ["DMZ"]
-        # The switch is no port, and the plan does not decide it: the
-        # job lists it, as the same request with no devices does.
-        assert job.unresolved_ports == ["internal"]
+        # Neither is a port, and the plan does not decide them: the
+        # job lists them, as the same request with no devices does.
+        assert job.unresolved_ports == ["internal"] and job.untranslated_ports == ["DMZ"]
         assert job.status == MigrationJobStatus.partial
-        assert any(
-            "were given a port name the declared target device does not list "
-            "(DMZ -> GigabitEthernet0/1)" in w for w in job.warnings
-        )
 
     @pytest.mark.parametrize(
         ("codec", "profile", "landed"),
         [
+            ("cisco_iosxe_cli", "cisco_iosxe/C9300-24P", "GigabitEthernet0/1"),
             ("juniper_junos", "juniper_junos/QFX5120-48Y", "ge-0/0/1"),
             ("opnsense", "opnsense/VirtIO-4port", "igb1"),
         ],
     )
     def test_whatever_form_the_target_gives(self, codec: str, profile: str, landed: str) -> None:
-        """A QFX5120 has no ``ge-`` port and a VirtIO guest no ``igb``."""
-        job = run_plan_with_models(
-            get_codec("fortigate_cli"), get_codec(codec), _FORTIGATE_CASE,
-            _profile("fortigate/100E"), _profile(profile), free_text=("DMZ",),
-        )
-        plan = job.port_mapping_plan
+        """A C9300 has no ``GigabitEthernet0/1``, a QFX5120 no ``ge-``
+        port and a VirtIO guest no ``igb``."""
         assert landed not in _profile(profile).names()
-        assert plan.landed_off_target == {"DMZ": landed}
-        assert plan.unresolved_ports == ["DMZ"]
-        assert job.status == MigrationJobStatus.partial
+        assert _landings(codec, profile, "DMZ", landed) == {"DMZ": landed}
+        assert _landings(codec, profile, "DMZ", landed, DMZ=landed) == {}
 
     def test_between_two_fortigates_it_stays(self) -> None:
         """A job from a codec to itself puts no name to the
@@ -5838,41 +5896,57 @@ class TestAManagementShapedLanding:
     that said ``completed``: the rule for a logical name on a port the
     target lacks counted physical ports only, and asked only the
     target's classifier -- which does not read ``oobm`` back as
-    anything."""
+    anything.  The config states it as a VLAN interface, and it is one
+    now; the check is asked of the run it was made for."""
 
-    def test_onto_a_port_the_target_codec_reads_as_management(self) -> None:
+    @pytest.mark.parametrize(
+        ("codec", "profile"),
+        [
+            ("juniper_junos", "juniper_junos/EX4300-48T"),
+            ("arista_eos", "arista_eos/DCS-7050SX-64"),
+        ],
+    )
+    def test_a_vlan_interface_is_no_management_port(self, codec: str, profile: str) -> None:
         job = run_plan_with_models(
-            get_codec("fortigate_cli"), get_codec("juniper_junos"), _FORTIGATE_MGMT_VLAN,
-            _profile("fortigate/100E"), _profile("juniper_junos/EX4300-48T"),
-            free_text=("MGMT",),
+            get_codec("fortigate_cli"), get_codec(codec), _FORTIGATE_MGMT_VLAN,
+            _profile("fortigate/100E"), _profile(profile), free_text=("MGMT",),
         )
         plan = job.port_mapping_plan
-        assert "em1" not in _profile("juniper_junos/EX4300-48T").names()
-        assert plan.landed_off_target == {"MGMT": "em1"}
-        assert plan.unresolved_ports == ["MGMT"]
+        assert plan.displaced == [] and plan.landed_off_target == {}
+        assert "MGMT" not in job.port_renames and "MGMT" not in job.port_drops
+        assert job.untranslated_ports == ["MGMT"] and "10.90.0.1" in job.rendered
         assert job.status == MigrationJobStatus.partial
+
+    def test_onto_a_port_the_target_codec_reads_as_management(self) -> None:
+        profile = "juniper_junos/EX4300-48T"
+        assert "em1" not in _profile(profile).names()
+        assert _landings("juniper_junos", profile, "MGMT", "em1") == {"MGMT": "em1"}
 
     def test_into_a_form_the_target_codec_does_not_read_back(self) -> None:
-        job = run_plan_with_models(
-            get_codec("fortigate_cli"), AOSS, _FORTIGATE_MGMT_VLAN,
-            _profile("fortigate/100E"), _device("standalone", {"model": "JL259A"}),
-            free_text=("MGMT",),
-        )
+        """The source codec reads ``MGMT`` as a port; a loopback's name
+        in the same place is no landing."""
         assert AOSS.classify_port_name("oobm").kind == "unknown"
-        assert job.port_mapping_plan.landed_off_target == {"MGMT": "oobm"}
-        assert job.status == MigrationJobStatus.partial
+        profile = "arista_eos/DCS-7050SX-64"        # any with no ``oobm``
+        assert _landings("aruba_aoss", profile, "MGMT", "oobm") == {"MGMT": "oobm"}
+        assert _landings("aruba_aoss", profile, "loop-a", "oobm") == {}
 
     def test_where_the_target_has_that_port_it_is_displaced_instead(self) -> None:
-        """An Arista 7050SX has the ``Management1`` the name is given."""
+        """An Arista 7050SX has a ``Management1``, which is what the
+        config calls its VLAN interface.  A comment line of the output
+        says what it held, its VLAN and parent with its address."""
         eos = _profile("arista_eos/DCS-7050SX-64")
         job = run_plan_with_models(
-            get_codec("fortigate_cli"), get_codec("arista_eos"), _FORTIGATE_MGMT_VLAN,
-            _profile("fortigate/100E"), eos, free_text=("MGMT",),
+            get_codec("fortigate_cli"), get_codec("arista_eos"),
+            _FORTIGATE_MGMT_VLAN.replace("MGMT", "Management1"),
+            _profile("fortigate/100E"), eos, free_text=("Management1",),
         )
         plan = job.port_mapping_plan
         assert "Management1" in eos.names()
-        assert plan.displaced == ["MGMT"] and plan.landed_off_target == {}
-        assert job.port_drops == ["MGMT"] and "10.90.0.1" not in job.rendered
+        assert plan.displaced == ["Management1"] and plan.landed_off_target == {}
+        assert job.port_drops == ["Management1"]
+        (said,) = [line for line in job.rendered.splitlines() if "10.90.0.1" in line]
+        assert said.startswith("! VLAN interface Management1 -- review: left out: ")
+        assert "it holds address 10.90.0.1/24; VLAN 90; on internal; " in said
 
     def test_between_two_fortigates_neither(self) -> None:
         """The name is not read at all, and ``MGMT`` stays the VLAN
@@ -6014,18 +6088,12 @@ class TestMoreNextHops:
 
 class TestALandingAfterADisplacement:
     def test_it_is_read_from_the_run_that_was_kept(self, monkeypatch) -> None:
-        """Two logical names nobody decided, onto an EX4300.  A
-        loopback called ``port1`` is read as a port and would take
-        ``ge-0/0/1``, a port of the target: it is displaced, which
-        costs a second run.  ``MGMT`` is on ``em1``, a port the target
-        lacks, and must still be listed.
+        """A loopback called ``ge-0/0/9``, a port of the target: it is
+        displaced, which costs a second run.
 
-        In this job the list comes out the same from either run: the
-        name displaced in the first is dropped in the second, and a
-        dropped name is left out of the list wherever it was read.
-        So which run was read is not told from the list.  It is told
-        from what the reader was handed -- once, and the job whose
-        drops name ``port1``."""
+        The list is empty from either run, so which one was read is
+        told from what the reader was handed -- once, and the job
+        whose drops name the loopback."""
         handed: list[list[str]] = []
         real = migration_pipeline._unlisted_landings
 
@@ -6037,19 +6105,18 @@ class TestALandingAfterADisplacement:
         fortigate = get_codec("fortigate_cli")
         text = _FORTIGATE_MGMT_VLAN.replace(
             "end\n",
-            '    edit "port1"\n        set ip 10.255.1.1 255.255.255.0\n'
+            '    edit "ge-0/0/9"\n        set ip 10.255.1.1 255.255.255.0\n'
             "        set type loopback\n    next\nend\n",
         )
         target = _profile("juniper_junos/EX4300-48T")
         job = run_plan_with_models(
             fortigate, get_codec("juniper_junos"), text, _profile("fortigate/100E"), target,
-            free_text=("MGMT",),
+            free_text=("MGMT", "ge-0/0/9"),
         )
         plan = job.port_mapping_plan
-        assert "ge-0/0/1" in target.names() and "em1" not in target.names()
-        assert plan.displaced == ["port1"]
-        assert plan.landed_off_target == {"MGMT": "em1"}
-        assert "port1" in job.port_drops and handed == [job.port_drops]
+        assert "ge-0/0/9" in target.names()
+        assert plan.displaced == ["ge-0/0/9"] and plan.landed_off_target == {}
+        assert "ge-0/0/9" in job.port_drops and handed == [job.port_drops]
 
 
 class TestWhoKeepsANameNobodyDecided:

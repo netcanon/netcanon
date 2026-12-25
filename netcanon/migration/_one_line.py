@@ -239,6 +239,12 @@ class _Walk:
             values.update(rebuilt)
 
 
+def as_one_line(text: str) -> str:
+    """*text* as every value of the tree is written: each run of line
+    breaks, and of control characters, one space."""
+    return _A_CONTROL_RUN.sub(" ", _A_RUN.sub(" ", text))
+
+
 def one_line_each(tree: Any) -> list[str]:
     """Write each run of line breaks in every text value of *tree* as
     one space, in place.

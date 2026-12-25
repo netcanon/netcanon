@@ -1539,7 +1539,8 @@ end
 """
 
 
-#: A loopback called ``DMZ``: the FortiGate codec reads the name as a port.
+#: A loopback called ``DMZ``: the FortiGate codec reads the name as a
+#: port.  The translator goes by what the config states, a loopback.
 _FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT = """config system interface
     edit "port1"
         set ip 10.1.1.1 255.255.255.0
@@ -1633,13 +1634,11 @@ class TestWhatThePlanSaysBeyondPairs:
         expect(page.locator(_tid("migrate-rename-plan-report"))).to_contain_text("0.0.0.0/0")
         expect(mp.status_summary).to_contain_text("partial")
 
-    def test_a_logical_name_on_a_port_the_target_lacks_needs_a_decision(
+    def test_a_loopback_named_like_a_port_is_put_on_no_port(
         self, page: Page, live_server_url: str,
     ) -> None:
-        """A FortiGate's loopback ``DMZ`` is read as a port, and onto a
-        QFX5120 it is given a port-shaped name (``ge-0/0/1``) that
-        switch does not have.  It is kept, said, and asks for a
-        decision."""
+        """What the config states decides: ``DMZ`` is a loopback, and is
+        left under its source name, said, and asks for a decision."""
         mp = _translate(
             page, live_server_url, "fortigate_cli", "juniper_junos",
             _FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT,
@@ -1647,14 +1646,14 @@ class TestWhatThePlanSaysBeyondPairs:
         _declare(page, "100E", "QFX5120-48Y")
         _apply(page)
         expect(_plan(page)).to_have_attribute("data-state", "warn")
-        expect(page.locator(_tid("migrate-rename-plan-landed"))).to_contain_text(
-            "1 on a port the target does not have"
+        expect(page.locator(_tid("migrate-rename-plan-landed"))).to_have_count(0)
+        expect(page.locator(_tid("migrate-rename-names-left"))).to_have_text(
+            "1 name left under its source name: not read as any kind of port"
         )
-        expect(page.locator(_tid("migrate-rename-plan-state-DMZ"))).to_contain_text(
-            "given the port name ge-0/0/1, which the target device does not have"
-        )
-        expect(page.locator(_tid("migrate-rename-row-DMZ"))).to_have_class(
-            re.compile(r"\bneeds-decision\b")
+        expect(page.locator(_tid("migrate-rename-decision-DMZ"))).to_be_visible()
+        expect(mp.output).not_to_contain_text("ge-0/0/1")
+        expect(mp.output).to_contain_text(
+            "set interfaces DMZ unit 0 family inet address 10.255.1.1/24"
         )
         expect(mp.status_summary).to_contain_text("partial")
 

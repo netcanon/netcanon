@@ -35,6 +35,25 @@ DELIMITERS: dict[str, tuple[str, str]] = {
     "plain": ("", ""),
 }
 
+#: The comment syntax of each public codec's output, for a line that is
+#: written for every target in one place
+#: (:func:`netcanon.migration._said.with_what_was_left_out`).
+SYNTAX_OF: dict[str, str] = {
+    "arista_eos": "exclamation",
+    "aruba_aoscx": "exclamation",
+    "aruba_aoss": "semicolon",
+    "cisco_iosxe": "xml",
+    "cisco_iosxe_cli": "exclamation",
+    "cisco_iosxr": "exclamation",
+    "cisco_nxos": "exclamation",
+    "dell_os10": "exclamation",
+    "fortigate_cli": "hash",
+    "juniper_junos": "hash",
+    "mikrotik_routeros": "hash",
+    "opnsense": "xml",
+    "vyos": "slash",
+}
+
 #: A hyphen that another follows: XML 1.0 (section 2.5) allows no
 #: ``--`` inside a comment.
 _HYPHEN_BEFORE_HYPHEN_RE = re.compile(r"-(?=-)")

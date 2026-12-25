@@ -561,7 +561,9 @@ class MigrationJob(BaseModel):
         unresolved_ports: Names of the source config that were
             dropped from the output because the target has no name
             for them -- a hardware port, or a logical name such as a
-            loopback or a tunnel -- and that no entry of
+            loopback or a tunnel -- or because another interface has
+            the name there (a comment line of the output says what such
+            a one held), and that no entry of
             ``port_rename_map`` names.  The job is ``partial`` while
             it is not empty.  With both devices declared, a name the
             pairing accounts for is in
@@ -967,7 +969,8 @@ class MigrationJob(BaseModel):
         default_factory=list,
         description=(
             "Names of the source config that were dropped from the output "
-            "because the target has no name for them, and that no entry of "
+            "because the target has no name for them, or because another "
+            "interface has the name there, and that no entry of "
             "port_rename_map names: a hardware port, or a logical name such "
             "as a loopback, a tunnel or a hardware switch (source_ports says "
             "which are hardware ports); the job is partial while it is not "
@@ -1146,6 +1149,11 @@ class MigrationJob(BaseModel):
     #: no 802.1Q tag (``PortRenameResult.untagged``), handed over the
     #: same way.  :attr:`untagged_units` is what a client reads.
     _untagged: dict[str, str] = PrivateAttr(default_factory=dict)
+
+    #: The names left out because another interface has them in the
+    #: output (``PortRenameResult.gave_way``), handed over the same
+    #: way.  :attr:`unresolved_ports` is what a client reads.
+    _gave_way: list[str] = PrivateAttr(default_factory=list)
 
     #: VLAN interfaces an entry gave a name that is no VLAN's
     #: interface on the target, with their VLAN

@@ -1402,6 +1402,46 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VLAN interface, a loopback, a tunnel or a bridge is no port onto
+  another vendor, whatever its name looks like.**  The likeliest to
+  have met this is a FortiGate with a VLAN interface called `DMZ` or
+  `MGMT` on its hardware switch (`set interface "lan"`), or a RouterOS
+  VLAN interface named like a port (`ether9`) on a bridge.  The port
+  translator read the name by its shape alone, so the interface's
+  address was written on a PHYSICAL port of the target -- `DMZ` on the
+  port that `port1` was given, two addresses on one interface -- and
+  the same of a FortiOS loopback or tunnel (`port9`, `wan2`, `mgmt`)
+  and of a RouterOS bridge or tunnel (`ether9`, `sfp9`).  **Check the
+  jobs you ran from FortiOS or RouterOS that have a VLAN interface, a
+  loopback, a tunnel or a bridge named like a port, even if the job
+  said `completed`:** for a loopback, a tunnel or a bridge most did.
+  Versions 0.8.1 and 0.8.2 both do it.  Now what the config states
+  decides: such an interface keeps its own name with its address, no
+  port is touched, the name is listed (`untranslated_ports`), and the
+  job is `partial` until an entry in `port_rename_map` gives it a name
+  of the target.  Onto AOS-S the address of such a VLAN interface is
+  in the VLAN.  Where the kept name is itself a port's name on the
+  target (`mgmt` on AOS-CX, a RouterOS bridge `port9` onto FortiOS) a
+  warning says that the output configures that port.  Where a port of
+  the source HAS that name in the output (a FortiOS loopback `ether9`
+  beside `port9`, onto RouterOS), or the declared target device has a
+  port of that name, the port keeps the name and the other interface
+  is left out: the job lists it, and a comment line of the output says
+  what was read of it -- its kind, its name, every address, its VLAN
+  and parent, its VRF, whether it is shut down -- and that this may not
+  be all.  An entry that gives it another name brings back what was
+  read of it.
+  A hardware port
+  called `port9`, `wan2`, `mgmt` or `DMZ` is translated as before; a
+  VLAN interface on a port or a LAG still goes with its parent; and
+  between two configs of one vendor no name changes.  Guarded by
+  `tests/unit/migration/test_a_stated_interface_is_no_port.py`: each
+  kind of interface under each such name, onto every other codec, the
+  output read for where the address is and for the port it was on;
+  entries that name a port and a loopback; the same names as physical
+  ports; VLAN interfaces on a port and on a LAG; and each kind beside
+  a port that takes its name, both ways round in the config.
+
 - **Onto AOS-S a LAG is no longer put in another LAG's trunk unsaid.**
   A LAG is `trk<N>` on AOS-S, and the renderer took N from the digits
   the LAG's name ends in: a name with none was `trk1`, whatever the

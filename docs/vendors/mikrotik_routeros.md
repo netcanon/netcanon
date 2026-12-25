@@ -835,6 +835,15 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   port: its address was on a port of the target and its slaves in a
   LAG with no address, onto most targets in a job that said
   `completed`.  Translate such a config again.
+- **A bridge, a tunnel or a bridge's VLAN interface is no port onto
+  another vendor, whatever it is called.**  Named like a port
+  (`ether9`, `sfp9`), it keeps its name, with its address, and is
+  listed (`untranslated_ports`): the job is `partial` until an entry
+  in the port map gives it a name of the target.  Onto AOS-S the
+  address of a VLAN interface is in the VLAN.  ⚠️ Up to 0.8.2 its
+  address was on a physical port of the target, for a bridge or a
+  tunnel most often in a job that said `completed`.  Check such a
+  translation, or run it again.
 - **`lo` is RouterOS's own loopback, from 7.14.**  Every router of
   7.14 or later has an interface `lo` that cannot be removed, and no
   interface can be added under its name.  So the renderer writes no

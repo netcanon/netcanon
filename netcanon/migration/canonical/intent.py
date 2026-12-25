@@ -1719,3 +1719,10 @@ class CanonicalIntent(BaseModel):
     # ── Vendor-provenance hints (ship-before-wire for most codecs) ──
     apply_groups: list[str] = Field(default_factory=list)
     group_content: dict[str, list[list[str]]] = Field(default_factory=dict)
+
+    #: What the port translator left out of the output for a name
+    #: another interface has there, as ``(place, why)``: a comment line
+    #: each of the output says, and a warning of the job
+    #: (:func:`netcanon.migration._said.with_what_was_left_out`).  A
+    #: note for the renderers, in no answer of the API.
+    _left_out: list[tuple[str, str]] = PrivateAttr(default_factory=list)

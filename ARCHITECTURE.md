@@ -1030,7 +1030,10 @@ after its own marker and, where a job is rendering
 warning that restates them, `Review: <where> -- <why>.`; the job is
 `partial`.  The line and its warning come from one call, so neither is a
 copy of the other, and the output is the same text with or without a
-job.  Not made there: a DOUBT, which writes what the source holds and
+job.  One such line belongs to no renderer: an interface the port
+translator leaves out because a port has its name in the output is in
+no tree a renderer sees, and `with_what_was_left_out` writes its line
+at the end of any target's output.  Not made there: a DOUBT, which writes what the source holds and
 asks for a check on the device (or says what the device's own form
 refuses when the record is edited there), and a line the target says
 another way

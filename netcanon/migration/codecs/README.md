@@ -706,7 +706,9 @@ the policy locally:
   that holds it, and what follows is configuration; the helper breaks
   the terminator where it stands.  Build every comment that carries a
   value of the tree through it (both `format_review_comment` helpers
-  do); a new codec goes in `_COMMENT_FORMS` in
+  do); a new codec goes in `SYNTAX_OF` there, which says how a comment
+  is written that no renderer has a place for (an interface the port
+  translator left out), and in `_COMMENT_FORMS` in
   `tests/unit/migration/test_a_value_stays_in_its_comment.py`, which
   also reads the source for a block comment built anywhere else.
 

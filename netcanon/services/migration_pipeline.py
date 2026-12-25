@@ -1009,6 +1009,7 @@ def run_plan_with_overrides(  # noqa: C901
         ]
         # Nor are the units it sent after their port with no tag.
         job._untagged = dict(rename_result.untagged)
+        job._gave_way = list(rename_result.gave_way)
         # Nor is a VLAN interface under a name of no VLAN: an entry the
         # output does not show (:func:`_entries_not_shown`).
         job._of_no_vlan = dict(rename_result.of_no_vlan)
@@ -2334,6 +2335,7 @@ def _names_message(
     untagged: Mapping[str, str] | None = None,
     unbound: Mapping[str, str] | None = None,
     unshown: Mapping[str, str] | None = None,
+    gave_way: Collection[str] = (),
 ) -> str:
     """The sentence a job's ``error`` carries when the port translator
     left names unsettled, or ``""``.
@@ -2383,6 +2385,10 @@ def _names_message(
         unshown: ``MigrationJob.unshown_entries``.  Not settled by
             an entry, being one: the entry goes, or the change is
             made where the target takes the interface from.
+        gave_way: Of *dropped*, the names left out because another
+            interface has them in the output
+            (``PortRenameResult.gave_way``), which the target has a
+            form for.
     """
     from ..migration.canonical.port_names import split_unit
 
@@ -2409,8 +2415,13 @@ def _names_message(
             "a name of its own, or null, for all but one of the names "
             "that share one"
         )
-    dropped_ports = [name for name in dropped if name in ports]
-    dropped_others = [name for name in dropped if name not in ports]
+    dropped_ports = [
+        name for name in dropped if name in ports and name not in gave_way
+    ]
+    beside = [name for name in dropped if name in gave_way]
+    dropped_others = [
+        name for name in dropped if name not in ports and name not in beside
+    ]
     if dropped_ports:
         said.append(
             f"{len(dropped_ports)} port(s) the target has no name for were "
@@ -2421,6 +2432,12 @@ def _names_message(
             f"{len(dropped_others)} other name(s) the target has no form for "
             f"(such as a loopback, a tunnel or a hardware switch) were "
             f"dropped from the output."
+        )
+    if beside:
+        said.append(
+            f"{len(beside)} other name(s) were left out because another "
+            f"interface has the name in the output; a comment line there "
+            f"says what each held."
         )
     if dropped:
         settled_by.append(
@@ -2488,6 +2505,7 @@ def _names_message(
     beyond_devices = (
         any(not paired_apart(names) for names in fused.values())
         or bool(dropped_others)
+        or bool(beside)
         or any(name not in ports for name in untranslated)
         or bool(untagged)
         or bool(unbound)
@@ -2751,7 +2769,7 @@ def run_plan_with_checked_names(
     message = _names_message(
         fused, dropped, untranslated, job.source_ports,
         devices_known=devices_known, untagged=untagged, unbound=unbound,
-        unshown=unshown,
+        unshown=unshown, gave_way=job._gave_way,
     )
     if not message:
         return job
@@ -3125,6 +3143,18 @@ def _undecided_clashes(
     return sorted(losers)
 
 
+def _says_it_left_out(left_out: list[tuple[str, str]]) -> TransformCallable:
+    """A transform that hands the comment lines of *left_out* to the
+    tree that is rendered.  The list is read when the transform runs:
+    it is filled between the first translation and the second."""
+    def transform(intent: Any) -> Any:
+        if left_out:
+            intent._left_out.extend(left_out)
+        return intent
+
+    return transform
+
+
 def _classified_kind(codec: CodecBase, name: str) -> str | None:
     """The kind *codec*'s classifier reads *name* as, or ``None`` where
     it reads none or fails on it: a question about a name is a courtesy
@@ -3160,13 +3190,20 @@ def _unlisted_landings(
 
     The complement of the second case of :func:`_undecided_clashes`.
     A VLAN interface a source codec reads as a port (FortiGate ``DMZ``
-    as a physical port, ``MGMT`` as the management port) is formatted
+    as a physical port, ``MGMT`` as the management port) was formatted
     as one for the target (``GigabitEthernet0/1``; ``em1``; the
-    ``oobm`` block).  If the target device has that port the name is
-    displaced; if it has not, nothing collides — and the interface's
-    config is on a port the device does not have, in a job that
-    reported success.  Not dropped (nothing shares the name); listed,
-    and the job asks for a decision.
+    ``oobm`` block).  The translator goes by what the config states
+    now, and this reads the finished run for a name that still got
+    there.  If the target device has that port the name is displaced;
+    if it has not, nothing collides — and the interface's config is on
+    a port the device does not have, in a job that reported success.
+    Not dropped (nothing shares the name); listed, and the job asks
+    for a decision.
+
+    It lists too much in one case that is known: a VLAN interface that
+    follows its parent port (OPNsense ``vlan0.10`` onto Junos
+    ``xe-0/0/0.10``) is where it belongs, and is listed because no
+    device lists its ports' sub-interfaces.
 
     A name counts when the result reads as a hardware port to the
     TARGET codec, or when the SOURCE codec read the name itself as
@@ -4059,6 +4096,7 @@ def run_plan_with_models(
         collect_hardware_port_names,
         collect_port_names,
         factory_names,
+        left_out_for_the_targets_ports,
         stated_sub_interfaces,
         unit_tags,
     )
@@ -4188,6 +4226,10 @@ def run_plan_with_models(
     addresses: dict[str, set[str]] = {}
     count_interfaces = _interface_counter(rendered, kinds, fold_target, addresses)
 
+    # What is left out of the output for a port of the target device,
+    # for the comment line that says what it held.
+    left_out: list[tuple[str, str]] = []
+
     def translate(port_map: dict[str, str | None]) -> MigrationJob:
         return run_plan_with_overrides(
             source=source,
@@ -4200,7 +4242,9 @@ def run_plan_with_models(
             snmpv3_user_rename_map=snmpv3_user_rename_map,
             # Last, so that what is counted is the tree handed to the
             # renderer.
-            transforms=[*binders, *(transforms or []), count_interfaces],
+            transforms=[
+                *binders, *(transforms or []), _says_it_left_out(left_out), count_interfaces,
+            ],
             transform_specs=transform_specs,
             force=force,
         )
@@ -4224,6 +4268,7 @@ def run_plan_with_models(
         )
         if displaced:
             merged.update(dict.fromkeys(displaced))
+            left_out.extend(left_out_for_the_targets_ports(tree, source, displaced))
             job = translate(merged)
             if job.rendered is None:
                 return job
@@ -4347,6 +4392,7 @@ def run_plan_with_models(
     names = _names_message(
         fused_names, dropped_names, left_names, job.source_ports,
         devices_known=False, untagged=untagged_names, unshown=unshown,
+        gave_way=job._gave_way,
     )
     if names:
         job.unshown_entries = unshown

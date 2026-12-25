@@ -367,10 +367,10 @@ def test_routeros_says_which_interface_has_no_vlan() -> None:
 def test_the_management_port_of_aos_s_is_no_vlans_interface() -> None:
     """AOS-S has a management port that is no ``interface``: ``oobm``
     is a context of its own, and the codec's classifier reads nothing of
-    the name.  An interface put there -- by an entry, or by the
-    translator, which takes a FortiGate VLAN interface called ``MGMT``
-    for the management port -- has its address there, not in the stanza
-    of its VLAN."""
+    the name.  An interface an entry puts there has its address there,
+    not in the stanza of its VLAN.  (The translator took a FortiGate
+    VLAN interface called ``MGMT`` for the management port; it is what
+    the config states now, and goes there by an entry.)"""
     entry = _job("aruba_aoss", {"Vlan10": "oobm"})
     fortigate = (
         "config system interface\n"
@@ -382,7 +382,8 @@ def test_the_management_port_of_aos_s_is_no_vlans_interface() -> None:
         "end\n"
     )
     own = run_plan_with_checked_names(
-        get_codec("fortigate_cli"), get_codec("aruba_aoss"), fortigate, port_rename_map={},
+        get_codec("fortigate_cli"), get_codec("aruba_aoss"), fortigate,
+        port_rename_map={"MGMT": "oobm"},
     )
     assert own.port_renames == {"MGMT": "oobm"}
     for job, address in ((entry, "10.0.10.1/24"), (own, "10.90.0.1/24")):

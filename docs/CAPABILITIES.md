@@ -3782,8 +3782,8 @@ What you get back, on the job's `port_mapping_plan`:
   of the target (that moves it there), or — where the config has an
   interface for it — with a name of its own that does not read that
   way.
-* **`landed_off_target`** — logical names nobody decided (a VLAN
-  interface, an aggregate) that the name-shape translator gave a
+* **`landed_off_target`** — logical names nobody decided that the
+  name-shape translator gave a
   port-shaped name the declared target does not list — a data port's
   or a management port's (`em1`, `oobm`) — each with that
   name.  Nothing shares the name, so it is not dropped — but its
@@ -4051,12 +4051,18 @@ nothing, as before.
   is not followed** across vendors when the interface moves
   (`next-hop et-0/0/24.7` beside an `et-0/0/24` with no unit 7).  The
   plan lists the route (`stale_next_hops`) and the job is `partial`.
-* A FortiGate VLAN interface the codec reads as a physical port
-  (`DMZ` beside a port `dmz`) or as a management port (`MGMT`)
-  is given a port-shaped name by the name-shape translator.  It is
-  displaced where that name is a port of the target and listed in
-  `landed_off_target` where it is not; either way the job is
-  `partial` until you decide it.  The stock `fortilink` aggregate is
+* **A name shaped like a port's does not make a port.**  A VLAN
+  interface, a loopback, a tunnel or a bridge that a FortiOS or
+  RouterOS config states as one is no port, whatever its name reads
+  as (`DMZ`, `MGMT`, `port9`, `ether9`): it keeps its name, with its
+  address, and is listed in `untranslated_ports` until an entry gives
+  it a name of the target.  Where that kept name is a port's on the
+  target (`mgmt` on AOS-CX) a warning says that the output configures
+  that port.  Where a port of the source has that name in the output,
+  or the declared target device has a port of it, the port keeps the
+  name: the interface is left out and listed, and a comment line of
+  the output says what it held.  Up to 0.8.2 such an interface was written on a port of the target.
+  The stock `fortilink` aggregate is
   a LAG, whatever its name reads as: it keeps its name, with its
   address, and is listed in `untranslated_ports` until an entry gives
   it a LAG name of the target.

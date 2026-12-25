@@ -66,6 +66,7 @@ from .._roles import (
 )
 from .._route_distances import fill_unstated_distances
 from .._routing_instances import one_record_per_name, with_one_record_per_name
+from .._said import with_what_was_left_out
 from .._snmp_clients import without_restricted_communities
 from .._stated_twice import each_entry_once_said
 from .._user_secrets import (
@@ -669,6 +670,11 @@ class CodecBase(ABC):
                 # record (`_routing_instances`).
                 tree = with_one_record_per_name(tree)
                 rendered = raw_render(self, tree)
+                # An interface the port translator left out, for a name
+                # another has in the output, is said there (`_said`).
+                left_out = getattr(tree, "_left_out", None)
+                if left_out and isinstance(rendered, str):
+                    rendered = with_what_was_left_out(rendered, left_out, codec_name)
                 if isinstance(rendered, str):
                     meter.settle("text", len(rendered))
                 return rendered

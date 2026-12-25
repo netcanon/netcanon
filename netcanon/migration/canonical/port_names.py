@@ -108,6 +108,7 @@ if TYPE_CHECKING:
     from .intent import (
         CanonicalDHCPPool,
         CanonicalIntent,
+        CanonicalInterface,
         CanonicalIPv4Address,
         CanonicalStaticRoute,
         CanonicalVlan,
@@ -448,6 +449,12 @@ class PortRenameResult(BaseModel):
     across), one the tree holds only as a reference (a route's
     interface), and one whose port was left under its source name,
     which :attr:`untranslated` lists."""
+
+    gave_way: list[str] = Field(default_factory=list)
+    """Of :attr:`dropped`, the loopbacks, tunnels, bridges and VLAN
+    interfaces left out because another interface of the config has
+    their name in the output.  The target has a form for each, so a
+    caller says them apart; the output says what each held."""
 
     taken: TakenWithDrops = Field(default_factory=TakenWithDrops)
     """What went with the names dropped -- an operator's drops and the
@@ -988,6 +995,18 @@ def a_lag_by_its_number(name: str) -> PortIdentity | None:
     return PortIdentity(kind="lag", index=int(digits), original=name)
 
 
+#: The types a parser gives an interface its config STATES as a
+#: loopback, a tunnel, a bridge or a VLAN interface.
+_STATED_AS_NO_PORT: frozenset[str] = NON_HARDWARE_INTERFACE_TYPES - {
+    "ianaift:ieee8023adLag",
+}
+
+#: The kinds a classifier gives a name it takes for hardware.
+_READ_AS_HARDWARE: frozenset[str] = frozenset({
+    "physical", "breakout", "hw_aggregate", "mgmt",
+})
+
+
 def _a_lag_of_no_number(target: str, name: str, members: int) -> list[str]:
     """What is said of *name*, left under its source name, where it
     is a LAG of *members* ports; nothing for any other name.
@@ -1002,6 +1021,104 @@ def _a_lag_of_no_number(target: str, name: str, members: int) -> list[str]:
         f"no LAG number could be read from its name; the output may leave "
         f"those ports outside any LAG until an entry in port_rename_map "
         f"gives it a name the target has"
+    ]
+
+
+def _a_name_of_a_port_there(target: CodecBase, name: str) -> list[str]:
+    """What is said of *name*, a loopback, tunnel, bridge or VLAN
+    interface left under its source name, where *target* reads that
+    name as a port of its own (AOS-CX ``mgmt``, FortiOS ``port9``);
+    nothing for any other name."""
+    ident = _read_by(target, name)
+    if ident is None or ident.kind not in _READ_AS_HARDWARE:
+        return []
+    return [
+        f"{target.name}: {name!r} is no port in the source config, and is "
+        f"the name of a port on the target; the output configures that port "
+        f"until an entry in port_rename_map gives it another name"
+    ]
+
+
+#: What an interface of each of :data:`_STATED_AS_NO_PORT` is called.
+_CALLED: dict[str, str] = {
+    "ianaift:l3ipvlan": "VLAN interface",
+    "ianaift:l2vlan": "VLAN interface",
+    "ianaift:softwareLoopback": "loopback",
+    "ianaift:bridge": "bridge",
+    "ianaift:tunnel": "tunnel",
+}
+
+
+def _left_out_for_a_port(
+    iface: CanonicalInterface, vlan_id: int | None, because: str,
+) -> tuple[str, str]:
+    """What a comment line of the output says of *iface*, a loopback,
+    tunnel, bridge or VLAN interface that a port keeps out of the
+    output (*because*): what it is, and what the tree has of it that
+    decides where its addresses belong -- its VLAN and what it rides
+    on, its VRF, whether it is shut down, what else it is.
+
+    It says that this is not all.  A parser may read no VRF of its
+    platform (RouterOS, FortiOS, whose interface in one is read
+    without its addresses), and an address put back by hand without
+    its VRF is in the wrong routing table."""
+    addresses = [
+        f"{a.ip}/{a.prefix_length}"
+        for a in (*iface.ipv4_addresses, *iface.ipv6_addresses)
+    ]
+    holds = [
+        f"address {', '.join(addresses)}" if addresses
+        else "no address that was read"
+    ]
+    if vlan_id is None:
+        vlan_id = iface.dot1q_vlan
+    if vlan_id is not None:
+        holds.append(f"VLAN {vlan_id}")
+    if iface.vlan_parent:
+        holds.append(f"on {iface.vlan_parent}")
+    if iface.vrf:
+        holds.append(f"in VRF {iface.vrf}")
+    if not iface.enabled:
+        holds.append("shut down")
+    if iface.dhcp_client or iface.dhcp_client_v6:
+        holds.append("a DHCP client")
+    if iface.vrrp_groups:
+        holds.append(f"{len(iface.vrrp_groups)} VRRP group(s)")
+    ends = [
+        f"{word} {end}" for word, end in (
+            ("from", iface.tunnel_source_address or iface.tunnel_source_interface),
+            ("to", iface.tunnel_destination),
+        ) if end
+    ]
+    if iface.tunnel_type or ends:
+        holds.append(" ".join(["a tunnel", iface.tunnel_type, *ends]).replace("  ", " "))
+    return (
+        f"{_CALLED.get(iface.interface_type, 'interface')} {iface.name}",
+        f"left out: {because}; it holds "
+        f"{'; '.join(holds)}; this is not all it may have had: read the "
+        f"source config, its VRF first, before you put it back by hand; an "
+        f"entry in port_rename_map that gives it another name brings back "
+        f"what was read of it",
+    )
+
+
+def left_out_for_the_targets_ports(
+    intent: CanonicalIntent, source_codec: CodecBase, names: Iterable[str],
+) -> list[tuple[str, str]]:
+    """The comment line (:func:`_left_out_for_a_port`) of each
+    loopback, tunnel, bridge or VLAN interface of *intent* among
+    *names*: names left out because the declared target device has a
+    port of that name.  *intent* is the source config's tree, before
+    any name of it is rewritten."""
+    wanted = set(names)
+    vlan_of = _vlans_of_the_interfaces(intent, source_codec)
+    return [
+        _left_out_for_a_port(
+            iface, vlan_of.get(iface.name),
+            "the declared target device has a port of this name",
+        )
+        for iface in intent.interfaces
+        if iface.name in wanted and iface.interface_type in _CALLED
     ]
 
 
@@ -1570,7 +1687,12 @@ def translate_port_names(  # noqa: C901
            in (:func:`a_lag_by_its_number`), the number its members'
            lines are given, and with no digits a name nobody can
            read, whose warning says that its members may be in no
-           LAG of the output.  Any other name the classifier does
+           LAG of the output.  And a name the config states as a
+           loopback, a tunnel, a bridge or a VLAN interface is no
+           port, whatever its name looks like (a FortiOS loopback
+           ``port9``, a RouterOS bridge ``ether9``): read as
+           hardware, it is a name nobody can read.  Any name the
+           classifier does
            not know stays as it is, with a warning, and the result
            says so as data: ``untranslated`` where the config
            configures something under the name, and
@@ -1782,9 +1904,16 @@ def translate_port_names(  # noqa: C901
         lag.name: len(lag.members) for lag in intent.lags if lag.name
     }
 
+    # The loopbacks, tunnels, bridges and VLAN interfaces the source
+    # parser read as such from what the config states.
+    stated_as_no_port: frozenset[str] = frozenset(
+        iface.name for iface in intent.interfaces
+        if iface.interface_type in _STATED_AS_NO_PORT
+    )
+
     def classified(name: str) -> PortIdentity | None:
         """What *name* is on the source: what its classifier reads,
-        but for a LAG of the tree.
+        but for a LAG of the tree and an interface that is no port.
 
         The parser read the config's own list of LAGs, and the
         classifier has only the name.  Where a platform leaves a
@@ -1796,11 +1925,24 @@ def translate_port_names(  # noqa: C901
         in that list is a LAG whatever else it reads as: numbered by
         the digits it ends in (:func:`a_lag_by_its_number`), or, with
         none, a name nobody can place.  A LAG the classifier reads as
-        a LAG is what it reads."""
+        a LAG is what it reads.
+
+        The same of an interface the config states as a loopback, a
+        tunnel, a bridge or a VLAN interface, where the classifier
+        takes its name for hardware: the address of a FortiOS loopback
+        ``port9`` was on port 9 of the target.  Its name holds no
+        number that could be trusted for one, so it is a name nobody
+        can place."""
         ident = source_codec.classify_port_name(name)
-        if name not in lags_of_the_tree or (ident is not None and ident.kind == "lag"):
+        if ident is None:
             return ident
-        return a_lag_by_its_number(name) or PortIdentity(kind="unknown", original=name)
+        if name in lags_of_the_tree:
+            if ident.kind == "lag":
+                return ident
+            return a_lag_by_its_number(name) or PortIdentity(kind="unknown", original=name)
+        if name in stated_as_no_port and ident.kind in _READ_AS_HARDWARE:
+            return PortIdentity(kind="unknown", original=name)
+        return ident
 
     same_codec = source_codec.name == target_codec.name
     # Ports a unit was sent after.  The config may name such a port
@@ -1999,18 +2141,25 @@ def translate_port_names(  # noqa: C901
     # The LAGs no number could be read for, left under their names.
     unnumbered_lags: set[str] = set()
 
+    # What was said of each loopback, tunnel, bridge or VLAN interface
+    # left under its name: taken back where it is then left out.
+    said_of_a_kept_name: dict[str, list[str]] = {}
+    gave_way: list[str] = []
+
     def left_as_it_is(name: str) -> str:
         """*name* stays in the tree under its source name, and the
         result says so."""
         if name in lags_of_the_tree:
             unnumbered_lags.add(name)
-        warnings.append(
+        lines = [
             f"{source_codec.name}: could not classify port name "
-            f"{name!r}; left verbatim"
-        )
-        warnings.extend(
-            _a_lag_of_no_number(target_codec.name, name, lags_of_the_tree.get(name, 0))
-        )
+            f"{name!r}; left verbatim",
+            *_a_lag_of_no_number(target_codec.name, name, lags_of_the_tree.get(name, 0)),
+        ]
+        if name in stated_as_no_port:
+            lines += _a_name_of_a_port_there(target_codec, name)
+            said_of_a_kept_name[name] = lines
+        warnings.extend(lines)
         untranslated[name] = None
         memo[name] = name
         return name
@@ -2299,6 +2448,57 @@ def translate_port_names(  # noqa: C901
     one_way = single_spellings(present_names) if one_case else {}
     mapped_one_way = single_spellings(user_map) if one_case else {}
 
+    def give_way_to_the_ports() -> None:
+        """Leave out each loopback, tunnel, bridge or VLAN interface
+        kept under its source name where another interface of the
+        config has that name in the output: a FortiOS loopback
+        ``ether9`` beside ``port9``, which is ``ether9`` on RouterOS.
+        Written, the two were one interface with the addresses of
+        both.  The other keeps the name whatever the order of the
+        config, and what is left out is said in the output with what
+        it held (:func:`_left_out_for_a_port`)."""
+        fold = not target_codec.port_names_case_sensitive
+        there: dict[str, str] = {}
+        for name, out in memo.items():
+            if (
+                name in said_of_a_kept_name or name in referred_only
+                or name in auto_dropped or name in user_dropped
+            ):
+                continue
+            there.setdefault(out.casefold() if fold else out, name)
+        leaving = {
+            name: there[place] for name in said_of_a_kept_name
+            if (place := name.casefold() if fold else name) in there
+            and not (one_case and there[place].casefold() == name.casefold())
+        }
+        if not leaving:
+            return
+        retracted = {line for name in leaving for line in said_of_a_kept_name[name]}
+        warnings[:] = [line for line in warnings if line not in retracted]
+        for iface in intent.interfaces:
+            if iface.name in leaving:
+                intent._left_out.append(_left_out_for_a_port(
+                    iface, vlan_of.get(iface.name),
+                    f"{leaving[iface.name]} of the source has this name here",
+                ))
+        for name in memo:
+            split = port_and_unit(name)
+            if (
+                split is not None and split[0] in leaving
+                and name not in str_map and follows_its_port(name, split[0])
+            ):
+                untranslated.pop(name, None)
+                as_its_port_was(name, split[0])
+        for name in leaving:
+            untranslated.pop(name, None)
+            auto_dropped.add(name)
+            gave_way.append(name)
+        # A VLAN holds its interface's addresses as well, and a target
+        # that finds no interface for the VLAN makes one from there.
+        _take_off_their_vlans(
+            intent, {name: vlan_of[name] for name in leaving if name in vlan_of},
+        )
+
     # (#6) Strip operator-requested drops BEFORE the rename sweep so a rename
     # TARGET that reuses a dropped SOURCE name isn't itself deleted afterwards.
     taken = TakenWithDrops()
@@ -2321,6 +2521,8 @@ def translate_port_names(  # noqa: C901
         place_the_loopbacks()
     for name in list(_swept_names(intent)):
         resolve(name)
+    if said_of_a_kept_name and strip_unmappable:
+        give_way_to_the_ports()
     if auto_dropped:
         warnings.extend(_parents_gone(intent, auto_dropped, stated_ports))
         _strip_dropped_ports(intent, auto_dropped, taken)
@@ -2563,6 +2765,7 @@ def translate_port_names(  # noqa: C901
         of_no_vlan=of_no_vlan,
         of_another_vlan=of_another_vlan,
         off_their_vlan=off_their_vlan,
+        gave_way=gave_way,
         # A unit the config configures something under, and that is
         # not also left under its source name with its port: that is
         # said of it in ``untranslated``.
@@ -2905,6 +3108,7 @@ def build_port_rename_transform(
                     seen.add(name)
         for name, where in outcome.untagged.items():
             result.untagged.setdefault(name, where)
+        result.gave_way = list(dict.fromkeys([*result.gave_way, *outcome.gave_way]))
         for name, vlan_id in outcome.of_no_vlan.items():
             result.of_no_vlan.setdefault(name, vlan_id)
         for name, vlan_id in outcome.of_another_vlan.items():

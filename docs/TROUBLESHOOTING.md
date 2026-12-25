@@ -1082,7 +1082,22 @@ RouterOS interface with a name of your own, the `VlanN` interface an
 AOS-S VLAN's address is carried on, or a LAG whose name has no number
 in it (FortiOS's `fortilink`, a bond called `UPLINK`).  For a LAG with
 members a second warning says how many ports it has: the output may
-have those ports in no LAG until an entry names it.  Whatever the output has of that
+have those ports in no LAG until an entry names it.  A VLAN interface,
+a loopback, a tunnel or a bridge that is named like a port (a FortiOS
+VLAN `DMZ` on the switch `lan`, a RouterOS bridge `ether9`) is listed
+too.  ⚠️ Up to 0.8.2 its address was on a physical port of the target,
+often in a job that said `completed`: check such a translation, or run
+it again.  Where the kept name is a port's own name on the target, a
+second warning says that the output configures that port.  Where a port
+of the source has that name in the output, or the declared target
+device has a port of it, the port keeps the name.  The interface is
+then left out and is in `unresolved_ports`, and a comment line at the
+end of the output says what it held: search the output for
+`review: left out`.  The line has what was read of the interface, and
+that may not be all: no VRF of a FortiOS or RouterOS config is read, so
+look in the source config before you put an address back by hand.  An
+entry in `port_rename_map` that gives it another name brings it back
+with its addresses.  Whatever the output has of that
 interface is under the source vendor's name — `set interfaces igc0
 ...` in a Junos config.  A name the config only refers to is listed
 the same way: `ip route ... Serial0/1:2`, out of an interface the
@@ -1522,10 +1537,11 @@ report is clean"](#my-job-is-partial-and-the-validation-report-is-clean).
   on one name is one's config merged into the other's, so the name
   was **dropped** instead.  Give it a target of its own in
   `port_rename_map`, or map it to `null`.
-* **`landed_off_target`** — a logical name nobody decided (a VLAN
-  interface or an aggregate, on a FortiGate usually) that the
+* **`landed_off_target`** — a logical name nobody decided that the
   name-shape translator gave a port-shaped name the target device
-  does not have.  Nothing shares that name, so it was **kept** — with
+  does not have.  (A FortiGate's VLAN interfaces `DMZ` and `MGMT`
+  were here up to 0.8.2.  Such an interface is in
+  `untranslated_ports` now, under its own name.)  Nothing shares that name, so it was **kept** — with
   its config on a port that does not exist.  Give it a target in
   `port_rename_map`, or map it to `null`.
 

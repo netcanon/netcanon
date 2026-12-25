@@ -54,7 +54,12 @@ from netcanon.migration.canonical.intent import (
     CanonicalInterface,
     CanonicalIPv4Address,
 )
-from netcanon.migration.canonical.port_names import PortIdentity, names_a_target
+from netcanon.migration.canonical.port_names import (
+    PortIdentity,
+    collect_hardware_port_names,
+    collect_port_names,
+    names_a_target,
+)
 from netcanon.migration.codecs.aruba_aoss.codec import ArubaAOSSCodec
 from netcanon.migration.codecs.base import CodecBase, RenderError
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
@@ -1742,9 +1747,10 @@ class TestANameTheTargetWritesItself:
 
     @pytest.mark.parametrize("reverse", [False, True], ids=["port first", "port last"])
     def test_two_interfaces_under_the_name(self, reverse: bool) -> None:
-        """An entry sends a port onto ``Vlan20``.  The tree that is
-        rendered then holds a VLAN's interface and a port under the
-        one name, and the name is vouched for as neither."""
+        """An entry sends a port onto ``Vlan20``, the name the VLAN's
+        interface kept.  The port has the name, whichever the tree
+        holds first; the VLAN's interface is left out and listed, and a
+        comment line says what it held."""
         def order(tree):
             tree.interfaces.sort(key=lambda iface: iface.interface_type, reverse=reverse)
             return tree
@@ -1753,8 +1759,11 @@ class TestANameTheTargetWritesItself:
             "aruba_aoss", "arista_eos", _AOSS_VLAN_AND_PORT, {"1/1": "Vlan20"},
             transforms=[order],
         )
-        assert job.fused_ports == {"Vlan20": ["1/1", "Vlan20"]}
-        assert job.untranslated_ports == ["Vlan20"]
+        assert job.fused_ports == {} and job.untranslated_ports == []
+        assert job.unresolved_ports == ["Vlan20"] and job.status == PARTIAL
+        assert job.rendered.count("interface Vlan20\n") == 1
+        (said,) = [line for line in job.rendered.splitlines() if "10.0.20.1" in line]
+        assert said.startswith("! VLAN interface Vlan20 -- review: left out: 1/1 of the source ")
 
     @pytest.mark.parametrize(
         ("name", "kinds", "source_name", "target_name", "written", "own"),
@@ -2972,6 +2981,17 @@ def _a_port_is_among(job: MigrationJob) -> bool:
     return bool(hardware.intersection(listed))
 
 
+#: Names that are no hardware port and came out as one, by source and
+#: target.  All ten are FALSE ALARMS: an OPNsense VLAN that follows its
+#: parent port is right on ``<port>.<vlan>``.  This empties when the
+#: check leaves out a VLAN interface that is on its parent's port.
+_ON_A_PORTS_NAME: dict[str, dict[str, dict[str, str]]] = {
+    "opnsense": {
+        target: {f"vlan0.{vlan}": f"{port}.{vlan}" for vlan in (10, 11, 20, 100, 150)}
+        for target, port in (("juniper_junos", "xe-0/0/0"), ("vyos", "eth0"))
+    },
+}
+
 #: Source codecs no committed input of which makes a `completed` job
 #: onto any public codec, so that the read-back below has nothing of
 #: theirs to read, with the reason.  Compared for equality: a job of
@@ -3011,11 +3031,14 @@ class TestEveryCommittedCapture:
         source = get_codec(codec_name)
         moved = [0, 0, 0, 0, 0, 0, 0]
         stands: Counter[str] = Counter()
+        landed: dict[str, dict[str, str]] = {}
         still_completed = 0
         asked = _READ_BACKS["asked"]
         for path in CAPTURES[codec_name]:
             text = path.read_text(encoding="utf-8", errors="replace")
             tree = source.parse(text)
+            every = collect_port_names(tree)
+            hardware = collect_hardware_port_names(tree, classify=source.classify_port_name)
             for target_name in list_public_codecs():
                 target = get_codec(target_name)
                 where = f"{path.parent.name}/{path.name} -> {target_name}"
@@ -3060,6 +3083,15 @@ class TestEveryCommittedCapture:
                             name, tree, source, target, job.rendered,
                         ), f"{where}: {name}"
                         stands[target_name] += 1
+                # A loopback, a VLAN or another name that is no port, on
+                # a name that reads as one: the check the job makes with
+                # two devices declared, asked here of every input.
+                if codec_name != target_name and (on_a_port := (
+                    migration_pipeline._unlisted_landings(
+                        every, hardware, {}, job, source, target, [], True,
+                    )
+                )):
+                    landed.setdefault(target_name, {}).update(on_a_port)
                 if job.status == COMPLETED:
                     still_completed += 1
                     assert read_back(source, target, text, job, {}) == [], where
@@ -3067,6 +3099,7 @@ class TestEveryCommittedCapture:
                     moved[_reason(job)] += 1
         assert tuple(moved) == _MOVES[codec_name]
         assert dict(stands) == _STANDS.get(codec_name, {})
+        assert landed == _ON_A_PORTS_NAME.get(codec_name, {})
         # Every job still called completed was read back, and there
         # are some: a loop that reads none back passes every line above.
         # A source none of whose jobs is completed is named, with why.

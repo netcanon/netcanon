@@ -249,9 +249,11 @@ def _recording(reached: Counter[tuple[str, int]]) -> Iterator[None]:
 
 
 def _sites() -> set[tuple[str, int]]:
-    """Every call of ``review`` or ``review_line`` in the product, by
-    file and line, read from the source: a call of a name a module
-    imports from ``_said``, under whatever name it imports it."""
+    """Every call of ``review`` or ``review_line`` in the product, and
+    of ``with_what_was_left_out``, which writes the line of what the
+    port translator left out, by file and line, read from the source:
+    a call of a name a module imports from ``_said``, under whatever
+    name it imports it."""
     found: set[tuple[str, int]] = set()
     for path in sorted((ROOT / "netcanon").rglob("*.py")):
         if path.name == "_said.py":
@@ -262,7 +264,7 @@ def _sites() -> set[tuple[str, int]]:
             for node in ast.walk(module)
             if isinstance(node, ast.ImportFrom) and (node.module or "").endswith("_said")
             for alias in node.names
-            if alias.name in ("review", "review_line")
+            if alias.name in ("review", "review_line", "with_what_was_left_out")
         }
         found |= {
             (_relative(str(path)), node.lineno)
@@ -715,6 +717,16 @@ def _a_unit_of_two_tags_alone() -> CanonicalIntent:
             ),
         ],
     )
+
+
+def _a_loopback_left_out_for_a_port() -> CanonicalIntent:
+    """A tree the port translator took a loopback out of, since a port
+    has its name in the output; no committed input holds one."""
+    tree = CanonicalIntent(hostname="s14b")
+    tree._left_out.append(
+        ("loopback ether9", "left out: port9 of the source has this name here")
+    )
+    return tree
 
 
 def _a_tunnel_to_a_host_name() -> CanonicalIntent:
@@ -1413,6 +1425,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a route that discards beside a next hop": _a_route_that_discards_beside_a_next_hop,
     "a second route by one next hop": _a_second_route_by_one_next_hop,
     "a unit of two tags alone": _a_unit_of_two_tags_alone,
+    "a loopback left out for a port": _a_loopback_left_out_for_a_port,
     "a tunnel to a host name": _a_tunnel_to_a_host_name,
     "a tunnel from an IPv6 address": _a_tunnel_from_an_ipv6_address,
     "a tunnel to an IPv6 address": _a_tunnel_to_an_ipv6_address,

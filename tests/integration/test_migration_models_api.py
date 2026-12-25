@@ -1184,26 +1184,37 @@ class TestEveryPlacedPortIsFoundByItsHardware:
         assert job["status"] == "partial"
         assert "not looked up by their hardware in the output" in job["error"]
 
-    def test_a_management_vlan_on_a_port_the_target_lacks_asks_for_a_decision(
-        self, client: TestClient,
+    @pytest.mark.parametrize("read_as_a_port", [False, True])
+    def test_a_management_vlan_asks_for_a_decision(
+        self, client: TestClient, read_as_a_port: bool,
     ) -> None:
         # On the hardware switch ``internal`` it is a VLAN interface,
         # whose name the classifier reads as the management port (on
         # ``port1`` it would be a unit of the port, and follow it).
+        # The config states it as a VLAN interface, so it keeps its
+        # name.  A hardware switch of that name is typed as a plain
+        # port, and is one the plan decides: this half changes when the
+        # parser reads ``set type hard-switch``.
         text = (
             'config system interface\n    edit "port1"\n        set ip 10.1.1.1 255.255.255.0\n'
             '        set type physical\n    next\n    edit "MGMT"\n'
             '        set ip 10.90.0.1 255.255.255.0\n        set interface "internal"\n'
             "        set vlanid 90\n    next\nend\n"
         )
+        if read_as_a_port:
+            text = text.replace(
+                'set interface "internal"\n        set vlanid 90', "set type hard-switch",
+            )
+            assert "hard-switch" in text and "vlanid" not in text
         job = client.post("/api/v1/migration/plan", json={
             "source": "fortigate_cli", "target": "juniper_junos", "raw_text": text,
             "source_profile": "fortigate/100E", "target_profile": "juniper_junos/EX4300-48T",
             "force": True,
         }).json()
         plan = job["port_mapping_plan"]
-        assert plan["landed_off_target"] == {"MGMT": "em1"}
-        assert plan["unresolved_ports"] == ["MGMT"]
+        assert plan["landed_off_target"] == {}
+        assert plan["unresolved_ports"] == (["MGMT"] if read_as_a_port else [])
+        assert job["untranslated_ports"] == ([] if read_as_a_port else ["MGMT"])
         assert job["status"] == "partial"
 
 

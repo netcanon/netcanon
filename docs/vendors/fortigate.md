@@ -109,7 +109,19 @@ firewall translation is your primary need, see
   the same name, which the output does not have.  The tunnels FortiOS
   adds of itself to every VDOM (`ssl.root`, `naf.root`, `l2t.root`)
   have no such line.  A loopback named like a unit of a port
-  (`port1.5`) is not sent after the port as its unit.  ⚠️ Up to 0.7.7
+  (`port1.5`) is not sent after the port as its unit, and onto another
+  vendor one named like a port (`port9`, `wan2`, `mgmt`, `DMZ`) is no
+  port: it keeps its name, with its address, is listed
+  (`untranslated_ports`), and the job is `partial` until an entry in
+  the port map names it.  So is a VLAN interface on a hardware switch
+  (`DMZ` on `lan`).  ⚠️ Up to 0.8.2 its address was on a physical port
+  of the target, for a loopback or a tunnel most often in a job that
+  said `completed`.  Check such a translation, or run it again.
+  Where a port has that name in the output (a loopback `ether9`
+  beside `port9`, onto RouterOS) the port keeps it: the other
+  interface is left out and listed, and a comment line says what it
+  held.
+  ⚠️ Up to 0.7.7
   a loopback or a tunnel named freely was a port in the tree: it came
   back with no type between two FortiOS configs, was looked up as an
   Ethernet port onto RouterOS and typed `ethernetCsmacd` onto IOS-XE
@@ -966,11 +978,11 @@ was a statement in no block.
   declared FortiGate is still
   `partial`: pseudo-interfaces the codec does not classify come back
   as off-inventory, and — onto another vendor's device — a VLAN
-  interface the codec reads as a physical port, or as a management
-  port (`MGMT`), which the ordinary translation gives a port-shaped
-  name there, is dropped and
-  reported (`displaced`) where that name is a port of the target, and
-  listed (`landed_off_target`) where it is not.  The stock
+  interface on a hardware switch, a loopback or a tunnel under a name
+  of its own keeps that name and is listed (`untranslated_ports`).
+  ⚠️ Up to 0.8.2 one whose name the codec reads as a port (`DMZ`,
+  `MGMT`) was dropped (`displaced`) or listed on a port the target
+  does not have (`landed_off_target`).  The stock
   `fortilink` aggregate is a LAG with no number in its name: it keeps
   its name and its address, is listed (`untranslated_ports`), and a
   warning says its member ports may be in no LAG of the output.
