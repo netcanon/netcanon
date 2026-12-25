@@ -197,8 +197,8 @@ def test_a_name_that_states_its_number_is_said_too() -> None:
     assert "the LAG bond0 is written as ae0," in warning
 
 
-#: The FortiOS aggregate ``fortilink``, which the port translator takes
-#: for a port and sends to ``ge-0/0/1``.
+#: The FortiOS aggregate ``fortilink``, a LAG by the config's own list
+#: whose name has no number: the port translator leaves it as it is.
 _FORTILINK = """config system interface
     edit "port3"
         set vdom "root"
@@ -217,8 +217,8 @@ end
 
 
 def test_the_entry_offered_is_by_the_name_in_the_source() -> None:
-    """The renderer has the LAG by the name the translator gave it, and
-    an entry by that name moves nothing: the words ask for the source's."""
+    """The renderer has the LAG by the name an entry gave it, and an
+    entry by that name moves nothing: the words ask for the source's."""
     def run(entries: dict[str, str | None]) -> MigrationJob:
         job = run_plan_with_checked_names(
             get_codec("fortigate_cli"), get_codec(JUNOS), _FORTILINK, port_rename_map=entries,
@@ -227,9 +227,12 @@ def test_the_entry_offered_is_by_the_name_in_the_source() -> None:
         return job
 
     [warning] = _bundle_warnings(run({}))
+    assert "the LAG fortilink is written as ae0," in warning
+
+    [warning] = _bundle_warnings(run({"fortilink": "ge-0/0/1"}))
     assert "the LAG ge-0/0/1 is written as ae1," in warning
     assert "from the name the LAG has in the source to ae1 " in warning
-    assert _bundle_warnings(run({"ge-0/0/1": "ae1"})) == [warning]
+    assert _bundle_warnings(run({"fortilink": "ge-0/0/1", "ge-0/0/1": "ae1"})) == [warning]
 
     job = run({"fortilink": "ae1"})
     assert _bundle_warnings(job) == []

@@ -973,8 +973,9 @@ def a_lag_by_its_number(name: str) -> PortIdentity | None:
     none, or in more than :data:`LAG_NUMBER_MAX_DIGITS`.
 
     For a LAG whose name its platform leaves to the operator (a
-    FortiOS aggregate, ``agg1``), so that its classifier reads no
-    kind in it.  That number is the one every renderer already
+    FortiOS aggregate ``agg1``, a RouterOS bond ``ether9``), so that
+    its classifier reads no kind in it, or a kind it is not.  That
+    number is the one every renderer already
     gives the lines of its members (``channel-group 1``, ``ae1``,
     ``lag 1``), so the LAG's own interface, and what is configured
     on it, goes where its members go; left as it was, the address
@@ -985,6 +986,23 @@ def a_lag_by_its_number(name: str) -> PortIdentity | None:
     if not digits or len(digits) > LAG_NUMBER_MAX_DIGITS:
         return None
     return PortIdentity(kind="lag", index=int(digits), original=name)
+
+
+def _a_lag_of_no_number(target: str, name: str, members: int) -> list[str]:
+    """What is said of *name*, left under its source name, where it
+    is a LAG of *members* ports; nothing for any other name.
+
+    Most targets number a LAG and give a member its line by that
+    number (``channel-group 1``): with none to read they write no
+    such line, and nothing of the output says so."""
+    if not members:
+        return []
+    return [
+        f"{target}: {name!r} is a LAG with {members} member port(s), and "
+        f"no LAG number could be read from its name; the output may leave "
+        f"those ports outside any LAG until an entry in port_rename_map "
+        f"gives it a name the target has"
+    ]
 
 
 def split_unit(name: str) -> tuple[str, str] | None:
@@ -1545,11 +1563,14 @@ def translate_port_names(  # noqa: C901
            declared device could justify another.
         5. Else run ``source_codec.classify_port_name(name)`` →
            ``target_codec.format_port_identity(ident)`` and use the
-           target's native formatting.  A LAG of the tree whose name
-           the classifier does not know (a FortiOS aggregate) is the
-           LAG numbered by the digits its name ends in
-           (:func:`a_lag_by_its_number`), the number its members'
-           lines are given.  Any other name the classifier does
+           target's native formatting.  A LAG of the tree is a LAG
+           whatever the classifier makes of its name (a FortiOS
+           aggregate ``agg1`` or ``fortilink``, a RouterOS bond named
+           ``ether9``): the one numbered by the digits its name ends
+           in (:func:`a_lag_by_its_number`), the number its members'
+           lines are given, and with no digits a name nobody can
+           read, whose warning says that its members may be in no
+           LAG of the output.  Any other name the classifier does
            not know stays as it is, with a warning, and the result
            says so as data: ``untranslated`` where the config
            configures something under the name, and
@@ -1756,17 +1777,30 @@ def translate_port_names(  # noqa: C901
         iface.name for iface in intent.interfaces if iface.hardware_switch_member
     )
     # The LAGs the source parser read, by the name the config gives
-    # them: a name the classifier cannot read is still a LAG here.
-    lags_of_the_tree = {lag.name for lag in intent.lags if lag.name}
+    # them, with how many ports each has.
+    lags_of_the_tree: dict[str, int] = {
+        lag.name: len(lag.members) for lag in intent.lags if lag.name
+    }
 
     def classified(name: str) -> PortIdentity | None:
-        """What the source classifier reads of *name*; a LAG of the
-        tree that it cannot read is the LAG numbered by the digits
-        its name ends in (:func:`a_lag_by_its_number`)."""
+        """What *name* is on the source: what its classifier reads,
+        but for a LAG of the tree.
+
+        The parser read the config's own list of LAGs, and the
+        classifier has only the name.  Where a platform leaves a
+        LAG's name to the operator, the name can be shaped like a
+        port's (a RouterOS bond ``ether9``) or be one the classifier
+        knows as a port (the FortiOS aggregate ``fortilink``, read as
+        port 0): the LAG's address was then on a physical port of the
+        target, and its members in a LAG with no address.  So a name
+        in that list is a LAG whatever else it reads as: numbered by
+        the digits it ends in (:func:`a_lag_by_its_number`), or, with
+        none, a name nobody can place.  A LAG the classifier reads as
+        a LAG is what it reads."""
         ident = source_codec.classify_port_name(name)
-        if (ident is None or ident.kind == "unknown") and name in lags_of_the_tree:
-            return a_lag_by_its_number(name) or ident
-        return ident
+        if name not in lags_of_the_tree or (ident is not None and ident.kind == "lag"):
+            return ident
+        return a_lag_by_its_number(name) or PortIdentity(kind="unknown", original=name)
 
     same_codec = source_codec.name == target_codec.name
     # Ports a unit was sent after.  The config may name such a port
@@ -1830,6 +1864,10 @@ def translate_port_names(  # noqa: C901
     stated_ports: dict[str, str] = {name: port for name, (port, _unit) in stated.items()}
 
     def kind_of(name: str) -> str:
+        if name in lags_of_the_tree:
+            # Numbered or not: a unit of a LAG goes where an entry
+            # sends the LAG, whatever the LAG is called.
+            return "lag"
         try:
             ident = source_codec.classify_port_name(name)
         except Exception:
@@ -1958,6 +1996,39 @@ def translate_port_names(  # noqa: C901
             untranslated[name] = None
         return out
 
+    # The LAGs no number could be read for, left under their names.
+    unnumbered_lags: set[str] = set()
+
+    def left_as_it_is(name: str) -> str:
+        """*name* stays in the tree under its source name, and the
+        result says so."""
+        if name in lags_of_the_tree:
+            unnumbered_lags.add(name)
+        warnings.append(
+            f"{source_codec.name}: could not classify port name "
+            f"{name!r}; left verbatim"
+        )
+        warnings.extend(
+            _a_lag_of_no_number(target_codec.name, name, lags_of_the_tree.get(name, 0))
+        )
+        untranslated[name] = None
+        memo[name] = name
+        return name
+
+    def as_its_port_was(name: str, port: str) -> str:
+        """*name*, a unit of *port*, which has no name on the target:
+        dropped with it, or -- a LAG with no number in its name -- left
+        as it was with it.  An entry for the port settles both."""
+        if port in unnumbered_lags:
+            return left_as_it_is(name)
+        warnings.append(
+            f"port_rename: {name!r} is a unit of {port!r}, which "
+            f"is not in the output; dropped with it"
+        )
+        auto_dropped.add(name)
+        memo[name] = name
+        return name
+
     def resolve(name: str) -> str:
         # Idempotent + cached: resolving the same input twice returns
         # the same output without re-classifying.
@@ -1992,14 +2063,8 @@ def translate_port_names(  # noqa: C901
                 # The port itself is named nowhere in the config, so
                 # no rename of it "happened".
                 applied.pop(port, None)
-            if port in user_dropped or port in auto_dropped:
-                warnings.append(
-                    f"port_rename: {name!r} is a unit of {port!r}, which "
-                    f"is not in the output; dropped with it"
-                )
-                auto_dropped.add(name)
-                memo[name] = name
-                return name
+            if port in user_dropped or port in auto_dropped or port in unnumbered_lags:
+                return as_its_port_was(name, port)
             # The target's number after the dot may be the VLAN it
             # carries (VyOS ``vif``): sent with its unit number, a
             # Junos ``unit 100 vlan-id 200`` was ``vif 100``.  And a
@@ -2049,13 +2114,7 @@ def translate_port_names(  # noqa: C901
             return name
         ident = classified(name)
         if ident is None or ident.kind == "unknown":
-            warnings.append(
-                f"{source_codec.name}: could not classify port name "
-                f"{name!r}; left verbatim"
-            )
-            untranslated[name] = None
-            memo[name] = name
-            return name
+            return left_as_it_is(name)
         # Apply CanonicalInterface.kind override — used when the source
         # vendor's interface-name alone undersells the role (Cisco
         # ``GigabitEthernet0/0`` with ``vrf forwarding Mgmt-vrf`` is
@@ -2193,7 +2252,7 @@ def translate_port_names(  # noqa: C901
             split = port_and_unit(name)
             if split is not None and follows_its_port(name, split[0]):
                 continue
-            ident = source_codec.classify_port_name(name)
+            ident = classified(name)
             if ident is None or ident.kind == "unknown":
                 continue
             if (kind_overrides.get(name) or ident.kind) != "loopback":

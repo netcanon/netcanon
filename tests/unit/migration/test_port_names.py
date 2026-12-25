@@ -1463,6 +1463,25 @@ class TestAUnitOfAPortThatWasLeft:
         assert intent.interfaces == []
         assert (result.untranslated, result.dropped) == ([], ["FortyGigabitEthernet1/1/1.5"])
 
+    def test_it_has_the_number_the_target_names_it_by(self):
+        """An OS10 breakout lane, which VyOS has no form for: VyOS
+        names a sub-interface by its tag, and its unit is so named
+        beside a port that was left too.  (A unit of a LAG with no
+        number in its name is left whole, with its LAG.)"""
+        from netcanon.migration.codecs.registry import get_codec
+        lane = "ethernet1/1/1:1"
+        intent = CanonicalIntent(interfaces=[
+            CanonicalInterface(name=lane),
+            CanonicalInterface(name=f"{lane}.100", dot1q_vlan=200),
+        ])
+        result = translate_port_names(
+            intent, get_codec("dell_os10"), get_codec("vyos"), strip_unmappable=False,
+        )
+        assert [iface.name for iface in intent.interfaces] == [lane, f"{lane}.200"]
+        assert result.untranslated == [lane, f"{lane}.100"]
+        # OS10 names the lane, and its classifier reads the name.
+        assert not [w for w in result.warnings if "could not classify" in w]
+
 
 class TestALagByItsNumber:
     """A LAG of the tree whose name the source classifier cannot read

@@ -2957,12 +2957,19 @@ What still says `completed`, and is yours to check:
 * **A LAG under a name the target does not read as a LAG.**  A
   FortiGate aggregate whose name ends in digits (`agg1`) is the
   target's LAG of that number (`Port-channel1`, `ae1`, `lag 1`),
-  the LAG its members join there.  One whose name ends in no digit
-  (`core`) keeps its name, and the job is `partial` and lists the
-  name (`untranslated_ports`): onto EOS, OS10 and VyOS that is an
+  the LAG its members join there, and so is a RouterOS bond called
+  `ether9`: a name in the config's list of LAGs is a LAG, whatever
+  port it reads as.  One whose name ends in no digit
+  (`core`, FortiOS's `fortilink`) keeps its name, and the job is
+  `partial` and lists the name (`untranslated_ports`): onto EOS, OS10 and VyOS that is an
   interface that is no LAG, its members beside it as plain ports,
   and elsewhere the addresses are on an interface the target does
-  not have.  Give the aggregate a name in the port map.  A member the config has no interface for — an OPNsense
+  not have.  Give the aggregate a name in the port map.  Onto AOS-S
+  a LAG whose name has no digits is written as `trk1`, also where
+  another LAG is `trk1`: mapped to itself (`UPLINK` beside `LAG1`)
+  its ports are in the other's trunk and the job says `completed`,
+  so give it a `Trk<N>` of its own.  A member the config has no
+  interface for — an OPNsense
   lagg's, which OPNsense assigns to no zone, one a FortiGate
   aggregate names with no `edit` of its own, an AOS-S port named only
   on a `trunk` line — was no member on seven targets in release 0.7.7
@@ -4044,12 +4051,14 @@ nothing, as before.
   (`next-hop et-0/0/24.7` beside an `et-0/0/24` with no unit 7).  The
   plan lists the route (`stale_next_hops`) and the job is `partial`.
 * A FortiGate VLAN interface the codec reads as a physical port
-  (`DMZ` beside a port `dmz`) or as a management port (`MGMT`), and
-  its stock `fortilink` aggregate,
-  are given port-shaped names by the name-shape translator.  They are
+  (`DMZ` beside a port `dmz`) or as a management port (`MGMT`)
+  is given a port-shaped name by the name-shape translator.  It is
   displaced where that name is a port of the target and listed in
   `landed_off_target` where it is not; either way the job is
-  `partial` until you decide them.
+  `partial` until you decide it.  The stock `fortilink` aggregate is
+  a LAG, whatever its name reads as: it keeps its name, with its
+  address, and is listed in `untranslated_ports` until an entry gives
+  it a LAG name of the target.
 * A **sub-interface** follows its parent port, with its unit, and
   is dropped with a port that is dropped — between two configs of
   the same codec and across vendors (`GigabitEthernet1/0/1.100` onto

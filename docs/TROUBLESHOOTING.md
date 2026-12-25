@@ -1079,7 +1079,10 @@ through the source vendor's own classifier, and where that does not
 know the name it leaves it: an IOS `GigabitEthernet1` (the
 one-number ports of a virtual router), an OPNsense `igc0`, a
 RouterOS interface with a name of your own, the `VlanN` interface an
-AOS-S VLAN's address is carried on.  Whatever the output has of that
+AOS-S VLAN's address is carried on, or a LAG whose name has no number
+in it (FortiOS's `fortilink`, a bond called `UPLINK`).  For a LAG with
+members a second warning says how many ports it has: the output may
+have those ports in no LAG until an entry names it.  Whatever the output has of that
 interface is under the source vendor's name — `set interfaces igc0
 ...` in a Junos config.  A name the config only refers to is listed
 the same way: `ip route ... Serial0/1:2`, out of an interface the

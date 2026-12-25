@@ -825,6 +825,16 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   both devices declared the plan lists such a port (`unbound_ports`)
   and the job is `partial`; without, nothing is reported.  Give the
   port another name.
+- **A bond is a LAG onto another vendor, whatever it is called.**  A
+  bond named like a port (`ether9`) is the target's LAG of the number
+  its name ends in (`Port-Channel9`, `ae9`), and one whose name has
+  no digits (`UPLINK`) keeps its name and is listed: the job is
+  `partial`, and a warning says how many ports the bond has, which
+  may be in no LAG of the output until an entry in the port map names
+  it.  ⚠️ Up to 0.8.2 a bond called `ether9` was read as the physical
+  port: its address was on a port of the target and its slaves in a
+  LAG with no address, onto most targets in a job that said
+  `completed`.  Translate such a config again.
 - **`lo` is RouterOS's own loopback, from 7.14.**  Every router of
   7.14 or later has an interface `lo` that cannot be removed, and no
   interface can be added under its name.  So the renderer writes no

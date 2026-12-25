@@ -1391,6 +1391,45 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A LAG in the config's own list is a LAG onto every other vendor,
+  whatever its name looks like.**  The port translator read a name by
+  its shape alone.  A RouterOS bond called `ether9`, or FortiOS's
+  stock aggregate `fortilink`, was read as a physical port: the LAG's
+  address was written on a port of the target, and its member ports
+  went into a LAG with no address, onto most targets in a job that
+  said `completed`.  With both devices declared `fortilink` was
+  dropped instead, with its address.  Now a name in the config's list
+  of LAGs is a LAG: the one numbered by the digits the name ends in
+  (`ether9` is `Port-Channel9` on EOS and `ae9` on Junos), or, with no
+  digits, a name left as it is and listed (`untranslated_ports`), and
+  the job is `partial`.  For such a LAG with members a warning of the
+  job says how many ports it has, and that the output may leave them
+  outside any LAG until an entry in `port_rename_map` names it.  Two
+  LAGs that come to one number are listed as two names on one
+  (`fused_ports`), and the job is `partial`.  A physical `ether9`,
+  `port9` or `wan1` that is no LAG is translated as before.  A
+  sub-interface on such a LAG now follows the LAG: `agg1.55` is
+  `Port-Channel1.55`, and `UPLINK.55` goes where an entry sends
+  `UPLINK`, or out with it where the entry is null; both were left
+  behind before.  With no entry it is left and listed beside its LAG.
+  Between two configs of one vendor no name changes.  Of the committed
+  inputs three FortiOS configs change, each onto every other vendor,
+  and no job's status changes, with both devices declared or with
+  none.  **Known limitation:** onto AOS-S a LAG whose name has no
+  digits is written as `trk1`, also where another LAG is `trk1`: with
+  such a name mapped to itself (`UPLINK` beside `LAG1`) the output has
+  one trunk of the ports of two, in a job that says `completed`.
+  Until that is mended give the LAG a `Trk<N>` of its own in the port
+  map.  `docs/vendors/fortigate.md`,
+  `docs/vendors/mikrotik_routeros.md`, `docs/CAPABILITIES.md` and
+  `docs/TROUBLESHOOTING.md` say so.  Guarded by
+  `tests/unit/migration/test_a_listed_lag_is_a_lag.py`: both sources
+  onto every other codec, each output read for where the LAG's address
+  and its ports are; the same names as physical ports; two LAGs of one
+  number, by their names and by an entry; the warning, for a LAG it is
+  true of and for four it is not; each kind of place that names a LAG;
+  and its sub-interface under an entry, a null entry and none.
+
 - **Two LAGs are no longer written onto Junos as one bundle, and a job
   says where a LAG keeps a name that is no bundle's.**  A Junos bundle
   is `ae<N>`, and the renderer takes the number a LAG's name ends in.

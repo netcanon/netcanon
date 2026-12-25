@@ -965,13 +965,18 @@ was a statement in no block.
   declared (in the Interface rename modal or on the API), a correctly
   declared FortiGate is still
   `partial`: pseudo-interfaces the codec does not classify come back
-  as off-inventory, and — onto another vendor's device — the stock
-  `fortilink` aggregate, which the ordinary translation gives a
-  port-shaped name there, is dropped and
+  as off-inventory, and — onto another vendor's device — a VLAN
+  interface the codec reads as a physical port, or as a management
+  port (`MGMT`), which the ordinary translation gives a port-shaped
+  name there, is dropped and
   reported (`displaced`) where that name is a port of the target, and
-  listed (`landed_off_target`) where it is not.  A VLAN interface the
-  codec reads as a physical port, or as a management port (`MGMT`),
-  is treated the same way.  Name such
+  listed (`landed_off_target`) where it is not.  The stock
+  `fortilink` aggregate is a LAG with no number in its name: it keeps
+  its name and its address, is listed (`untranslated_ports`), and a
+  warning says its member ports may be in no LAG of the output.
+  ⚠️ Up to 0.8.2 it was read as a physical port: with no devices
+  declared its address was on a port of the target, and with both
+  declared it was dropped.  Name such
   an interface in `port_rename_map` to decide it.  Between two
   FortiGates such a name is not read at all: `fortilink`, `DMZ` and
   `MGMT` stay as they are written.
