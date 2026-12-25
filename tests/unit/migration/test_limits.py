@@ -1912,7 +1912,7 @@ class TestTheDeadline:
 
     def test_a_stage_that_finished_late_is_returned(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """What the deadline does NOT do, as ``SECURITY.md`` has it: a
-        renderer is not looked at while it runs, so a request whose
+        renderer that does not write XML does not look, so a request whose
         time ran out there is not stopped, and its job comes back as
         any other.  This is pinned so that the document cannot say
         more than the code does."""
@@ -2032,10 +2032,6 @@ _WRAPPERS = ("enumerate", "iter", "ticked", "list", "reversed")
 #: Comprehensions over lines that need not look at the clock, and why.
 #: (file, function) -> the reason.
 QUICK_FILTERS = {
-    ("netcanon/migration/codecs/cisco_iosxe/codec.py", "render"):
-        "drops the blank lines of the output it has just written: one test a line",
-    ("netcanon/migration/codecs/cisco_iosxe/codec.py", "_render_canonical"):
-        "drops the blank lines of the output it has just written: one test a line",
     ("netcanon/migration/codecs/opnsense/render.py", "_pretty_print"):
         "drops the blank lines of the output it has just written: one test a line",
 }

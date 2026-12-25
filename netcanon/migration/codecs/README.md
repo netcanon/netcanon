@@ -571,7 +571,8 @@ for the reference pattern).
    index.  Nothing else is the codec's: the meter is opened round its
    `parse` and `render` by `CodecBase`, an interface is counted by the
    model, and the finished tree and the output are counted at the
-   boundary.  The tests that fail if either is forgotten, all in
+   boundary (a renderer that writes XML also counts while it builds:
+   `_xml_text.py`, below).  The tests that fail if either is forgotten, all in
    `tests/unit/migration/test_limits.py`:
    `test_every_loop_over_lines_is_ticked`
    (reads the source of every module here);
@@ -1322,7 +1323,11 @@ the policy locally:
   `joined_ids_length` says how long a list is written out, without
   writing it; and the list a port that is not a trunk keeps, where
   the renderer says it writes one (`kept`) — and charges before the
-  first character.
+  first character.  `text_ahead(n)` says that `n` more characters of
+  output are coming, for a renderer that builds its output before it
+  writes a line of it, and `written_so_far(length)` how long the
+  output is while it is written: both hold it to the limit on the
+  output's length and look at the deadline.
   Callers: `grep -rn "limits import" netcanon/migration`.  See
   `ARCHITECTURE.md` "Config limits".
 
@@ -1716,6 +1721,18 @@ the policy locally:
   `any_white_space` (the readers of the last four ask `str.isspace`).
   A comment and a bare `!` are passed over at any depth: a submode's
   `!`, printed indented, says nothing of where the bodies' lines stand.
+
+* **`netcanon/migration/codecs/_xml_text.py`** -- the text of an
+  output that is XML, for a renderer that builds `xml.etree` elements
+  (`cisco_iosxe`, `opnsense`).  `xml_text(root, prefixes)` writes it
+  from the elements, indented by two spaces a level, and holds it to
+  the limit on the output's length and to the deadline as it goes.
+  `count_ahead(element, depth, prefixes)` counts a record when its
+  elements are made, and `counted(records, parent, depth)` does so
+  for a loop that writes a record a turn: a list of the tree that is
+  written a record an entry goes through one of the two.  Add a new
+  list to `LISTS` in `tests/unit/migration/codecs/test_xml_text.py`,
+  which stops each at a small limit and at a passed deadline.
 
 * **`netcanon/migration/codecs/_hsrp.py`** -- what an HSRP group
   states, read the same way from the IOS-XE CLI grammar (`standby

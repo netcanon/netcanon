@@ -119,6 +119,7 @@ from ..._roles import LEVEL_BETWEEN
 from ..._snmp_clients import CLIENTS_NOT_WRITTEN
 from ...canonical.transforms import with_vlan_interfaces
 from ...limits import ticked
+from .. import _xml_text
 from .._helpers import (
     VRRP_VERSION_NOT_STATED,
     Uniques,
@@ -132,7 +133,7 @@ from ..cisco_iosxe_cli import port_names as _cli_port_names
 from ..registry import register
 from .clock import read_timezone
 from .not_read import not_read_rows
-from .snmp import native_xml, read_snmp
+from .snmp import put_native, read_snmp
 
 if TYPE_CHECKING:
     from ...canonical.intent import CanonicalIntent, CanonicalInterface
@@ -156,6 +157,8 @@ _NS_VLAN = "http://openconfig.net/yang/vlan"
 #: The NETCONF base namespace, of the ``<config>`` element the render
 #: writes (RFC 6241).
 _NS_NC = "urn:ietf:params:xml:ns:netconf:base:1.0"
+#: The prefix each namespace of the output is written with.
+_PREFIXES = {_NS_IF: "", _NS_IP: "oc-ip", _NS_VLAN: "oc-vlan"}
 
 #: OpenConfig system-state software version, e.g.
 #: ``openconfig-system:system/state/software-version``.  Unlike the CLI
@@ -1223,26 +1226,17 @@ class CiscoIOSXECodec(CodecBase):
             )
         root = ET.Element(f"{{{_NS_IF}}}interfaces")
         iface_list = tree["interfaces"].get("interface", [])
-        for iface in iface_list:
+        for iface in ticked(iface_list):
             _render_interface(iface, root)
-        # ElementTree emits clean short-form namespaced tags; we also
-        # add the xmlns declaration manually so the serialised form is
-        # human-readable.
-        ET.register_namespace("", _NS_IF)
-        ET.register_namespace("oc-ip", _NS_IP)
-        raw_xml = ET.tostring(root, encoding="unicode")
-        # Pretty-print so the output viewer is human-readable.
-        from xml.dom.minidom import parseString
-        pretty = parseString(raw_xml).toprettyxml(indent="  ")
-        # minidom adds an XML declaration; strip it for a clean fragment.
-        lines = pretty.splitlines()
-        if lines and lines[0].startswith("<?xml"):
-            lines = lines[1:]
-        return "\n".join(line for line in lines if line.strip()) + "\n"
+        return _xml_text.xml_text(root, _PREFIXES)
 
     def _render_canonical(self, intent) -> str:
         """Render a CanonicalIntent to OpenConfig NETCONF XML."""
-        root = ET.Element(f"{{{_NS_IF}}}interfaces")
+        # One ``<config>`` element, as an ``<edit-config>`` carries it:
+        # the OpenConfig interfaces, then the native SNMP (:mod:`.snmp`),
+        # each subtree with its own default namespace.
+        config = ET.Element("config", xmlns=_NS_NC)
+        root = ET.SubElement(config, f"{{{_NS_IF}}}interfaces")
         # A sub-interface of a port (``<port>.<index>``) is written
         # under its port's ``<subinterfaces>`` once every port has its
         # element: OpenConfig has no interface of that name.
@@ -1272,24 +1266,8 @@ class CiscoIOSXECodec(CodecBase):
                     continue
                 port_el = ports[port] = _interface_element(root, port)
             _render_unit(port_el, index, iface)
-        ET.register_namespace("", _NS_IF)
-        ET.register_namespace("oc-ip", _NS_IP)
-        ET.register_namespace("oc-vlan", _NS_VLAN)
-        # One ``<config>`` element, as an ``<edit-config>`` carries it:
-        # the OpenConfig interfaces, then the native SNMP (:mod:`.snmp`),
-        # each subtree with its own default namespace.
-        raw_xml = (
-            f'<config xmlns="{_NS_NC}">'
-            + ET.tostring(root, encoding="unicode")
-            + native_xml(intent.snmp, intent.timezone)
-            + "</config>"
-        )
-        from xml.dom.minidom import parseString
-        pretty = parseString(raw_xml).toprettyxml(indent="  ")
-        lines = pretty.splitlines()
-        if lines and lines[0].startswith("<?xml"):
-            lines = lines[1:]
-        return "\n".join(line for line in lines if line.strip()) + "\n"
+        put_native(config, intent.snmp, intent.timezone)
+        return _xml_text.xml_text(config, _PREFIXES)
 
     @staticmethod
     def _render_interface(
@@ -1302,6 +1280,7 @@ class CiscoIOSXECodec(CodecBase):
         if iface_el is None:
             iface_el = ports[iface.name] = _interface_element(root, iface.name)
         cfg_el = iface_el.find(_q("config"))
+        held = len(cfg_el)
         if iface.description:
             ET.SubElement(cfg_el, f"{{{_NS_IF}}}description").text = iface.description
         ET.SubElement(cfg_el, f"{{{_NS_IF}}}enabled").text = (
@@ -1313,11 +1292,14 @@ class CiscoIOSXECodec(CodecBase):
             ET.SubElement(cfg_el, f"{{{_NS_IF}}}mtu").text = str(
                 mtu_written("cisco_iosxe", iface.mtu)
             )
+        for leaf in cfg_el[held:]:
+            _count(leaf, 4)
         v4_els: list[tuple[Any, ET.Element]] = []
         v6_els: list[tuple[Any, ET.Element]] = []
         if iface.ipv4_addresses or iface.ipv6_addresses:
             si_el = ET.SubElement(_subinterfaces(iface_el), f"{{{_NS_IF}}}subinterface")
             ET.SubElement(si_el, f"{{{_NS_IF}}}index").text = "0"
+            _count(si_el, 4)
             v4_els, v6_els = _write_addresses(si_el, iface)
         if iface.vrrp_groups:
             _render_vrrp(iface, iface_el, v4_els, v6_els)
@@ -1806,6 +1788,14 @@ def _unit_of(name: str) -> tuple[str, int] | None:
     return port, index
 
 
+def _count(element: ET.Element, depth: int) -> None:
+    """Count the text of *element*, *depth* levels below ``<config>``,
+    before the output is written (:func:`.._xml_text.count_ahead`): each
+    interface, sub-interface, address, VRRP group and comment when it is
+    made, and what is put into it later when that is made."""
+    _xml_text.count_ahead(element, depth, _PREFIXES)
+
+
 def _interface_element(root: ET.Element, name: str) -> ET.Element:
     """A new ``<interface>`` under *root*, with its name and a
     ``<config>`` that holds the name."""
@@ -1813,6 +1803,7 @@ def _interface_element(root: ET.Element, name: str) -> ET.Element:
     ET.SubElement(iface_el, f"{{{_NS_IF}}}name").text = name
     cfg_el = ET.SubElement(iface_el, f"{{{_NS_IF}}}config")
     ET.SubElement(cfg_el, f"{{{_NS_IF}}}name").text = name
+    _count(iface_el, 2)
     return iface_el
 
 
@@ -1841,6 +1832,7 @@ def _write_addresses(
             ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
             ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = addr.ip
             ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(addr.prefix_length)
+            _count(a_el, 7)
             # An address that is its own anycast gateway is written as
             # this switch's own, so it is said
             # (:func:`.._helpers.anycast_written_as_its_own`).
@@ -1857,6 +1849,7 @@ def _write_addresses(
             ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
             ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = v6.ip
             ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(v6.prefix_length)
+            _count(a_el, 7)
             if why := anycast_written_as_its_own(v6):
                 _said(v6_addrs_el, why, f"interface {iface.name}")
     return v4_els, v6_els
@@ -1897,6 +1890,7 @@ def _render_unit(port_el: ET.Element, index: int, iface: Any) -> None:
         vlan_el = ET.SubElement(si_el, f"{{{_NS_VLAN}}}vlan")
         vlan_cfg = ET.SubElement(vlan_el, f"{{{_NS_VLAN}}}config")
         ET.SubElement(vlan_cfg, f"{{{_NS_VLAN}}}vlan-id").text = str(iface.dot1q_vlan)
+    _count(si_el, 4)
     if iface.mtu is not None:
         _said(
             si_el,
@@ -2370,7 +2364,10 @@ def _said(parent: ET.Element, why: str, where: str) -> None:
     from ..._said import review
 
     text = "review: " + review(why, where)
-    parent.append(ET.Comment(f" {comment_text(text, 'xml')} "))
+    comment = ET.Comment(f" {comment_text(text, 'xml')} ")
+    parent.append(comment)
+    # Three levels down, or deeper.
+    _count(comment, 3)
 
 
 def _serving(addresses: list[tuple[Any, ET.Element]], vip: str) -> ET.Element | None:
@@ -2500,8 +2497,11 @@ def _vrrp_group_element(
     ET.SubElement(g_el, f"{{{_NS_IP}}}virtual-router-id").text = gid
     c_el = ET.SubElement(g_el, f"{{{_NS_IP}}}config")
     ET.SubElement(c_el, f"{{{_NS_IP}}}virtual-router-id").text = gid
+    _count(g_el, 9)
     for vip in vips:
-        ET.SubElement(c_el, f"{{{_NS_IP}}}virtual-address").text = vip
+        vip_el = ET.SubElement(c_el, f"{{{_NS_IP}}}virtual-address")
+        vip_el.text = vip
+        _count(vip_el, 11)
     if 1 <= group.priority <= 254:
         ET.SubElement(c_el, f"{{{_NS_IP}}}priority").text = str(group.priority)
     ET.SubElement(c_el, f"{{{_NS_IP}}}preempt").text = (
@@ -2515,7 +2515,9 @@ def _vrrp_group_element(
         t_el = ET.SubElement(g_el, f"{{{_NS_IP}}}interface-tracking")
         tc_el = ET.SubElement(t_el, f"{{{_NS_IP}}}config")
         for name in group.track_interfaces:
-            ET.SubElement(tc_el, f"{{{_NS_IP}}}track-interface").text = name
+            track_el = ET.SubElement(tc_el, f"{{{_NS_IP}}}track-interface")
+            track_el.text = name
+            _count(track_el, 12)
         decrement = _one_decrement(group)
         if decrement is not None:
             ET.SubElement(tc_el, f"{{{_NS_IP}}}priority-decrement").text = str(decrement)

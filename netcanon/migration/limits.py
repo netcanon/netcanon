@@ -62,7 +62,9 @@ against a device, and cannot check a megabyte.  The kinds are kept
 apart because one of each is not one price: a VLAN id on a port is
 eight bytes, an interface about five thousand.
 
-The deadline stops a PARSER.  A renderer, a transform between the
+The deadline stops a PARSER, and a renderer that counts its output as
+it builds it (:func:`text_ahead`, :func:`written_so_far`): the ones
+that write XML do.  The other renderers, a transform between the
 stages, and one long call into C (a pattern at work, a sort) are not
 looked at; a request whose time ran out there is refused only if
 another stage starts afterwards.  ``SECURITY.md`` says so in full.
@@ -445,8 +447,8 @@ class _Meter:
     """The running counts of one stage."""
 
     __slots__ = (
-        "_n", "beside", "codec", "counts", "deadline", "limits", "lists", "names",
-        "stage", "surface", "waited",
+        "_n", "ahead", "beside", "codec", "counts", "deadline", "limits", "lists",
+        "names", "stage", "surface", "waited",
     )
 
     def __init__(
@@ -459,6 +461,10 @@ class _Meter:
         self.counts: dict[str, int] = {}
         self.lists: dict[str, int] = {}
         self.names: dict[str, set[str]] = {}
+        #: Characters of output known to be coming, before they are
+        #: written (:func:`text_ahead`).  Not in ``counts``: the output
+        #: is counted there, exactly, when it is whole.
+        self.ahead = 0
         self._n = 0
 
     def _refuse(
@@ -514,6 +520,15 @@ class _Meter:
             self._refuse(kind, n, cap, where, True, what)
         if n > self.counts.get(kind, 0):
             self.counts[kind] = n
+
+    def foresee_text(self, total: int) -> None:
+        """The output will be *total* characters long or longer."""
+        if total > self.ahead:
+            self.ahead = total
+        cap = self.limits.text
+        if cap is not None and total > cap:
+            self._refuse("text", total, cap, "", False)
+        self.check_clock()
 
 
 _SCOPE: ContextVar[_Scope | None] = ContextVar("netcanon_limits_scope", default=None)
@@ -1097,6 +1112,36 @@ def charge(kind: str, n: int, where: str = "", what: str = "") -> None:
             kind, n, cap, where=where, what=what, profile=limits.name,
             hint=how_to_raise(limits, kind, scope.surface if scope is not None else "server"),
         )
+
+
+def text_ahead(n: int) -> None:
+    """*n* more characters of output will be written: a renderer that
+    builds its output before it writes a line of it counts each record
+    when it makes it, so that an output past the limit is refused while
+    it is built.  Count too little rather than too much: the finished
+    output is counted exactly, whatever was counted here.  Outside a
+    stage it does nothing.
+
+    Raises:
+        LimitExceeded: What is counted so far passes the limit on the
+            output's length, or the deadline has passed.
+    """
+    meter = _METER.get()
+    if meter is not None:
+        meter.foresee_text(meter.ahead + n)
+
+
+def written_so_far(length: int) -> None:
+    """The output being written is *length* characters long so far.
+    Outside a stage it does nothing.
+
+    Raises:
+        LimitExceeded: That passes the limit on the output's length, or
+            the deadline has passed.
+    """
+    meter = _METER.get()
+    if meter is not None:
+        meter.foresee_text(length)
 
 
 def distinct(kind: str, names: list[str], where: str = "", what: str = "") -> None:

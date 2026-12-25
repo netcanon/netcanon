@@ -292,6 +292,12 @@ _BUILT_ELSEWHERE: dict[tuple[str, str], str] = {
         "where the node was made (each place in this table), and expat "
         "refuses a tree whose comment holds -- before a line is written"
     ),
+    ("netcanon/migration/codecs/_xml_text.py", "_write"): (
+        "the writer of the output, which writes each ET.Comment node of the "
+        "tree between <!-- and --> as minidom did; the node's text was built "
+        "where the node was made (each place in this table), and expat "
+        "refuses a tree whose comment holds -- before a line is written"
+    ),
     ("netcanon/migration/codecs/opnsense/render.py", "outer_on"): (
         "an ET.Comment of the device of an outer tag written for a unit of "
         "two tags, whose text is _comment_text(...), which is "

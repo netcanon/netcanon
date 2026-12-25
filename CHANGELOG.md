@@ -731,6 +731,17 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **An XML output is built once.**  The NETCONF and OPNsense outputs are
+  written from the elements the renderer makes, by one shared writer
+  (`netcanon/migration/codecs/_xml_text.py`), and the limit on the
+  output's length and the request's deadline are checked while the
+  output is built.  Every output that is not refused is the one it was,
+  character for character.  One that is over the limit is refused with
+  the same status and advice, and its sentence says "would make N or
+  more characters" where it said "makes N": the count stops where the
+  limit is passed.  `SECURITY.md` says which renderers look at the
+  deadline.
+
 - **The rule against patching a device client in tests is checked.**
   A test reads every Python file under `tests/` as a syntax tree and
   fails for a patch of `ConnectHandler` or `SSHClient` -- by `patch`

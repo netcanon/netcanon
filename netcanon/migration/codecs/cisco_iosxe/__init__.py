@@ -35,7 +35,7 @@ Module layout:
     * snmp.py — SNMP in the native model: ``read_snmp`` (communities,
                 location, contact and v1/v2c trap hosts of
                 ``/native/snmp-server``, with a row for what is left
-                out) and ``native_xml`` (the same, written, with an XML
+                out) and ``put_native`` (the same, written, with an XML
                 comment where the CLI sibling writes a comment line).
     * clock.py — the time zone in the native model: ``read_timezone``
                 (``/native/clock/timezone``, an offset from UTC, or a

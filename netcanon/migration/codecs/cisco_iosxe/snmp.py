@@ -72,6 +72,7 @@ from .._helpers import (
     trap_only_community_said,
     v3_trap_user_why,
 )
+from .._xml_text import count_ahead
 from .clock import put_timezone
 
 #: The namespace of the native model, and of the SNMP nodes it is
@@ -273,14 +274,16 @@ def read_snmp(root: ET.Element) -> tuple[CanonicalSNMP | None, list[str]]:
 def _said(parent: ET.Element, text: str) -> None:
     """Append *text*, a line that says what is not written, to *parent*
     as an XML comment (one that can hold no ``--``)."""
-    parent.append(ET.Comment(f" {comment_text(text, 'xml')} "))
+    comment = ET.Comment(f" {comment_text(text, 'xml')} ")
+    parent.append(comment)
+    count_ahead(comment, 3)
 
 
-def native_xml(snmp: Any, timezone: str = "") -> str:
-    """The native ``<native>`` element of the tree's SNMP block *snmp*
-    (``<snmp-server>``) and of its zone *timezone* (``<clock>``,
-    :func:`.clock.put_timezone`), serialised, or ``""`` where there is
-    nothing to write.
+def put_native(config: ET.Element, snmp: Any, timezone: str = "") -> None:
+    """Write under *config* the native ``<native>`` element of the
+    tree's SNMP block *snmp* (``<snmp-server>``) and of its zone
+    *timezone* (``<clock>``, :func:`.clock.put_timezone`), or nothing
+    where there is nothing to write.
 
     Each element carries its own default namespace, as Cisco's examples
     print it, so the elements are made without one and are given an
@@ -290,23 +293,23 @@ def native_xml(snmp: Any, timezone: str = "") -> str:
         snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts
     )
     if not has_snmp and not timezone:
-        return ""
-    native = ET.Element("native", xmlns=NS_NATIVE)
+        return
+    native = ET.SubElement(config, "native", xmlns=NS_NATIVE)
     if timezone:
         put_timezone(native, timezone)
     if not has_snmp:
-        return ET.tostring(native, encoding="unicode")
+        return
     server = ET.SubElement(native, "snmp-server")
     for c in snmp.communities:
         entry = ET.SubElement(server, "community-config", xmlns=NS_SNMP)
         ET.SubElement(entry, "name").text = c.community
         ET.SubElement(entry, "permission").text = "rw" if c.read_write else "ro"
+        count_ahead(entry, 3)
     if snmp.location:
         ET.SubElement(server, "location", xmlns=NS_SNMP).text = snmp.location
     if snmp.contact:
         ET.SubElement(server, "contact", xmlns=NS_SNMP).text = snmp.contact
     _trap_hosts(snmp, server)
-    return ET.tostring(native, encoding="unicode")
 
 
 def _trap_hosts(snmp: Any, server: ET.Element) -> None:
@@ -351,3 +354,4 @@ def _trap_hosts(snmp: Any, server: ET.Element) -> None:
         ET.SubElement(entry, "ip-address").text = host.address
         ET.SubElement(entry, "community-or-user").text = community
         ET.SubElement(entry, "version").text = "2c"
+        count_ahead(entry, 4)
