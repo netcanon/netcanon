@@ -400,6 +400,8 @@ def sanitize_intent(  # noqa: C901
                 redacted=redacted_desc,
             ))
             iface.description = redacted_desc
+        if iface._alias is not None:
+            iface._alias = ""
 
         if iface.vrf:
             new_vrf = table.redact_vrf_name(iface.vrf)

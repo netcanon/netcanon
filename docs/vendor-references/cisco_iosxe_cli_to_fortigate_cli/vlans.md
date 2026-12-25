@@ -101,8 +101,8 @@ class CanonicalVlan(BaseModel):
   may collide with FortiOS's interface-name length cap (15
   characters per FortiOS).
 - **vlans[].description** — `lossy`.  FortiOS does not have a
-  per-VLAN description field; the closest analogue is the parent
-  interface's `set alias "..."` (capped at 25 chars).
+  per-VLAN description field; the closest analogue is the VLAN
+  interface's `set alias "..."` (at most 25 characters).
 - **vlans[].tagged_ports / untagged_ports** — `lossy`.  The Cisco
   switchport model declares VLAN membership on each port; FortiOS
   expresses it as child VLAN interfaces hanging off a parent.  The

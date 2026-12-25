@@ -193,9 +193,9 @@ per_field_expectation:
       Per-interface fields divide as follows: name (lossy — FortiOS
       ``port1`` / ``wan1`` opaque labels rename-mesh to RouterOS
       ``etherN``; loopback emulation differs because RouterOS uses
-      empty bridges), description (lossy — FortiOS alias caps at 25
-      characters but RouterOS comment is unbounded, so this
-      direction has no truncation), enabled (good — FortiOS ``set
+      empty bridges), description (lossy — an alias beside a description is
+      not written, under a row; the description is, whole), enabled (good —
+      FortiOS ``set
       status up/down`` inverts to RouterOS ``disabled=no/yes``),
       interface_type (lossy — RouterOS infers from name prefix; no
       IANA ifType field), ipv4_addresses (good — single primary on

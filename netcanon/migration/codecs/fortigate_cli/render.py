@@ -21,13 +21,12 @@ output puts nothing in a VRF.
 Multi-VIP cross-vendor sources and non-``vrrp`` modes (HSRP / CARP)
 surface as ``# review:`` comments inside the interface edit body.
 
-A VLAN is an interface (``set type vlan``), and its one label is the
-interface's ``set alias``: the interface's own description where it
-states one, and otherwise the VLAN's label
-(``_vlan_labels.vlan_labels``: an IOS-XE ``name``, an OPNsense
-``<descr>``), on an interface of the config and on one made for a
-VLAN that has none.  Where the interface has a description of its
-own, the VLAN's label is written in a ``# review:`` line beside it.
+An interface has a ``set alias`` and a ``set description``
+(:func:`_text_lines`).  A VLAN is an interface (``set type vlan``), and
+its label (``_vlan_labels.vlan_labels``: an IOS-XE ``name``, an OPNsense
+``<descr>``) is the alias of that interface, on an interface of the
+config and on one made for a VLAN that has none; a description of the
+interface's own is its description.
 
 Defaults that FortiOS omits on export (e.g. ``set radius-port 1812``,
 ``set mtu 1500``) are NOT emitted here so our renders round-trip
@@ -57,6 +56,7 @@ from typing import Any
 
 from ..._bonds import ACTIVE_BACKUP
 from ..._logins import format_remote_login_comment
+from ..._one_line import as_one_line
 from ..._one_value import ADDRESSES, left_out, one_value_tree, splits
 from ..._radius_secrets import (
     FORTIOS_ENVELOPE,
@@ -145,14 +145,56 @@ _RFC1918_NETWORKS = (
     ipaddress.IPv4Network("192.168.0.0/16"),
 )
 
-#: Beside the alias of a VLAN interface whose own description holds the
-#: one label FortiOS has, the label the source gives the VLAN (the words
-#: after ``# review:``).
-_LABEL_NOT_WRITTEN_REVIEW = (
-    "VLAN {vid} is called {label} in the source; FortiOS "
-    "has one label for a VLAN interface, its alias, which holds the "
-    "description the source gives the interface -- choose which to keep"
-)
+#: The most characters ``set alias`` and ``set description`` hold
+#: (Fortinet, FortiOS 7.0.12 CLI reference, ``config system interface``:
+#: "Maximum length: 25", "Maximum length: 255").  The page does not say
+#: whether it counts characters or bytes; a text is cut by characters.
+_ALIAS_MAX = 25
+_DESCRIPTION_MAX = 255
+
+
+def _text_lines(own: str, label: str, name: str, stated: bool = False) -> list[str]:
+    """The ``set alias`` and ``set description`` lines of interface *name*.
+
+    Args:
+        own: The interface's own description.
+        label: Its VLAN's label or the alias a FortiOS source gives it,
+            ``""`` where it has neither.
+        name: The interface.
+        stated: Whether *own* is a FortiOS ``set description``.
+
+    Returns:
+        The label as the alias and *own* as the description, where the
+        two differ or *own* was a FortiOS description.  Otherwise the one text there is: the alias, or, too
+        long for one, the description (a label's first characters are
+        the alias as well).  A text that is cut and written whole nowhere
+        has a review line, which holds a label whole.
+    """
+    text = own or label
+    if own and (stated or (label and own != label)):
+        alias, described = label, own
+    elif len(text) <= _ALIAS_MAX:
+        alias, described = text, ""
+    else:
+        alias, described = label, text
+    lines: list[str] = []
+    if alias:
+        lines.append(f'        set alias "{_esc(alias[:_ALIAS_MAX])}"')
+    if described:
+        lines.append(f'        set description "{_esc(described[:_DESCRIPTION_MAX])}"')
+    said = []
+    if alias != described and len(alias) > _ALIAS_MAX:
+        said.append(
+            f"the source calls this {alias}, and an alias holds "
+            f"{_ALIAS_MAX} characters, so it is cut"
+        )
+    if len(described) > _DESCRIPTION_MAX:
+        said.append(
+            f"the description has {len(described)} characters in the source, and "
+            f"FortiOS holds {_DESCRIPTION_MAX}, so it is cut"
+        )
+    lines += ["        # review: " + review(why, f"interface {name}") for why in said]
+    return lines
 
 
 #: Each canonical SNMPv3 authentication protocol FortiOS has, as
@@ -1329,25 +1371,18 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 iface.dot1q_inner_vlan if two_tags
                 else _tag_of(iface, vlan_ids) if is_vlan else None
             )
-            # The interface's own description, and otherwise the
-            # VLAN's label: FortiOS has one for the two.  A
-            # sub-interface's tag is its port's own, and a VLAN of
+            # A sub-interface's tag is its port's own, and a VLAN of
             # the switch with the same id is another thing.
             label = (
                 labels.get(vid, "") if vid is not None and not is_sub
                 else ""
             )
-            alias = iface.description or (
-                label if label != iface.name else ""
+            out += _text_lines(
+                iface.description,
+                label if label and label != iface.name else as_one_line(iface._alias or ""),
+                iface.name,
+                stated=iface._alias is not None,
             )
-            if alias:
-                # FortiOS alias caps at 25 chars per spec.
-                out.append(f'        set alias "{_esc(alias[:25])}"')
-            if iface.description and label and label != iface.description:
-                out.append("        # review: " + review(
-                    _LABEL_NOT_WRITTEN_REVIEW.format(vid=vid, label=label),
-                    f"interface {iface.name}",
-                ))
             if lag is not None:
                 # A bond whose peer needs no aggregate is a redundant
                 # interface, one member at a time; any other LAG an
@@ -1557,8 +1592,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         for child in vlan_children:
             out.append(f'    edit "{_esc(child["name"])}"')
             label = labels.get(child["vlanid"], "")
-            if label and label != child["name"]:
-                out.append(f'        set alias "{_esc(label[:25])}"')
+            if label != child["name"]:
+                out += _text_lines("", label, child["name"])
             out.append("        set type vlan")
             out.append(f'        set vlanid {child["vlanid"]}')
             if child.get("parent"):

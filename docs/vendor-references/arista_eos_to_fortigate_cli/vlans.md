@@ -110,8 +110,9 @@ vlans[].ipv4_addresses: list[CanonicalIPv4Address]   # SVI absorption
   canonical name; FortiGate render uses the edit ID as identity
   (synthesises `VL_10` or `<parent>.10`).  Operator-readable name
   drops unless operators authored a per-pane VLAN-rename mapping.
-- **description** — `unsupported`.  FortiGate has no per-VLAN
-  description slot beyond the alias on the child interface.
+- **description** — `unsupported`. FortiGate has no per-VLAN description
+  slot beyond the alias on the child interface, which holds the VLAN's
+  label.
 - **tagged_ports / untagged_ports** — `unsupported (model gap)`.
   This is the major asymmetric loss.  Arista's per-port switchport
   state re-projects to canonical VLAN-centric port lists on parse;

@@ -167,22 +167,17 @@ per_field_expectation:
     references: [iosxr-fortigate-surface]
 
   "interfaces[].description":
-    disposition: lossy
-    reason: >
-      151 of 155 records round-trip byte-identical.  The 4 that do not are all
-      on `iosxr_design_cst_pa3_xr752.cfg` and all fail the same way —
-      truncated to exactly 25 characters (`Bundle-Ether500` 30 -> 25,
-      `GigabitEthernet0/0/0/12` 58 -> 25, `TenGigE0/0/0/25` 33 -> 25, `BVI500`
-      43 -> 25), the surviving text being the first 25 characters of the
-      source.  fortigate_cli declares
-      `/interfaces/interface/config/description` lossy for exactly that reason
-      ("FortiOS limits alias to 25 characters").  Recorded `good` up to 0.7.7,
-      when xr752's interface list changed length and the mesh emitted no
-      per-record slice for it; the list is kept whole now, and the 4 are
-      measured.  IOS-XR circuit descriptions routinely encode the
-      far-end device and port, which is exactly the part that falls off the
-      end.  Shorten them on the source or capture them separately before
-      migrating.
+    disposition: good
+    note: >
+      Good up to 255 characters; a longer one is cut and named, in a comment
+      line and a warning of the job.
+      All 155 records round-trip byte-identical. Up to 0.8.2 the 4 on
+      `iosxr_design_cst_pa3_xr752.cfg` that are longer than the 25 characters
+      of an alias were cut there (`Bundle-Ether500` 30,
+      `GigabitEthernet0/0/0/12` 58, `TenGigE0/0/0/25` 33, `BVI500` 43); each
+      is written as `set description` now, which holds 255. fortigate_cli
+      declares `/interfaces/interface/config/description` lossy for a text
+      longer than that, and no committed input has one.
     references: [iosxr-fortigate-surface]
 
   "interfaces[].enabled":

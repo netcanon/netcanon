@@ -133,7 +133,7 @@ Fields trivially empty on all 13 cells: `timezone`, `syslog_servers`,
 | sub-field | records drifted | of surviving | shape |
 |---|---|---|---|
 | `interface_type` | 46 | 46 | empty → a type the FortiOS parser inferred |
-| `description` | 2 | 46 | truncated to 25 chars (exact prefix kept) |
+| `description` | 2 (0 since 2026-12-25) | 46 | cut at 25 characters (exact prefix kept); now written as `set description` |
 | `dhcp_client` | 3 | 46 | `true` → `false` |
 | `dot1q_vlan` | 2 | 46 | tag → null (re-homed into `vlans[]`) |
 | `dhcp_client_v6` | 1 | 46 | value → empty |
@@ -174,7 +174,9 @@ downstream consumer that trusts `interface_type` is trusting a guess.
 
 ## The `description` truncation the audit cannot see
 
-Recorded here rather than as a `lossy` disposition, deliberately.
+**Mended 2026-12-25:** a description longer than an alias holds is
+written as `set description`, which holds 255 characters, and both come
+back whole. What follows is the measurement of 0.8.2 and before.
 
 The FortiGate render caps `set alias` at 25 characters
 (`render.py` ~L567–L569, `iface.description[:25]`, per the FortiOS alias

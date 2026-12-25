@@ -49,7 +49,8 @@ The FortiGate render walks `intent.interfaces` and emits per-interface:
 
 * `edit "<name>"` — interface identity (after rename mesh maps Cisco
   `GigabitEthernet0/0/0` to FortiOS `port1` form)
-* `set alias "<description>"` — capped at 25 characters (FortiOS limit)
+* `set alias "<description>"` — at most 25 characters; a longer text is
+  `set description "<description>"`, at most 255
 * `set status up` / `set status down` from `enabled`
 * `set ip <addr> <mask>` — primary IPv4 address only; secondary
   addresses are dropped on render today (FortiGate codec render path
@@ -67,7 +68,7 @@ The FortiGate render walks `intent.interfaces` and emits per-interface:
 | Canonical field | Disposition | Reason |
 |---|---|---|
 | `interfaces[].name` | good | Verbatim text via OpenConfig `<name>` -> FortiOS `edit` ID; rename mesh applies |
-| `interfaces[].description` | good | OpenConfig `<description>` -> FortiOS alias; truncates at 25 chars |
+| `interfaces[].description` | good | OpenConfig `<description>` -> FortiOS alias, or description where it is longer than 25 characters |
 | `interfaces[].enabled` | good | YANG boolean -> `set status up/down` |
 | `interfaces[].interface_type` | lossy | Cisco-source IANA ident not emitted by FortiGate (inferred) |
 | `interfaces[].mtu` | not_applicable | cisco_iosxe parser doesn't project mtu onto canonical |

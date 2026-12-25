@@ -188,27 +188,12 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Recorded `good`, with a caveat that is stated rather than buried.
-      Descriptions are populated on 15 records across 7 cells.  On 13 of
-      those 15 the value round-trips exactly.  On the remaining 2 — both on
-      `scottlaird-vyos-parser.conf` — the FortiGate render truncates to 25
-      characters (`iface.description[:25]`, the FortiOS `set alias` limit the
-      target matrix declares), so a 48-character semicolon-delimited
-      patch-panel string comes back as its first 25 characters: an exact
-      prefix, with the far-end port and circuit speed cut off.
-      That cell is ALSO one of the six whose interface list shrank, so the
-      reconciler classifies this key `STRUCTURAL_ONLY` there and never emits
-      an evidenced-loss class for it anywhere on the pair.  A `lossy`
-      declaration would therefore be an unevidenced claim by construction.
-      The disposition follows the audit; the measurement is recorded here so
-      it is not lost.
-      To name the mechanism precisely, because a VyOS pair invites the wrong
-      guess: this is NOT the VyOS quote rewrite.  The VyOS RENDER replaces
-      embedded double quotes with apostrophes because VyOS rejects embedded
-      quotes in value strings even when escaped (vyos.dev/T1246), which
-      alters punctuation on pairs where VyOS is the TARGET.  VyOS is the
-      SOURCE here.  What was measured is a length cap on the FortiOS side —
-      the punctuation is untouched and the tail of the text is gone.
+      Descriptions are populated on 15 records across 7 cells, and on all 15
+      the value round-trips exactly. Up to 0.8.2 the 2 on
+      `scottlaird-vyos-parser.conf`, of 48 characters, were cut at the 25 an
+      alias holds; they are written as `set description` now, which holds 255.
+      fortigate_cli declares `/interfaces/interface/config/description` lossy
+      for a text longer than that, and no committed input has one.
     references: [vyos-fortigate-surface]
 
   "interfaces[].enabled":

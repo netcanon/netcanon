@@ -185,8 +185,9 @@ per_field_expectation:
       ``wan1``; loopback emulation differs because RouterOS uses
       empty bridges with no FortiOS ``set type loopback`` analogue
       without operator intervention), description (lossy — RouterOS
-      ``comment="..."`` is unbounded; FortiOS ``set alias`` caps at
-      25 characters so long comments truncate), enabled (good —
+      ``comment="..."`` is unbounded; FortiOS ``set description`` holds 255
+      characters, so a longer comment is cut under a ``# review:`` line),
+      enabled (good —
       RouterOS ``disabled=yes/no`` inverts to FortiOS ``set status
       down/up``), interface_type (lossy — RouterOS infers from name
       prefix; FortiOS emits ``set type ...`` based on the inferred
@@ -219,9 +220,10 @@ per_field_expectation:
       FortiGate port, and it reads back as the sub-interface it is.  A VLAN on
       a bridge round-trips with its id, name and label: FortiOS writes it as a
       VLAN interface of the same name with the comment as its alias, which the
-      FortiGate parser reads back as the VLAN's description.  An alias holds
-      25 characters, so a longer comment would drift; none on these cells is
-      longer.  SVI addressing round-trips.
+      FortiGate parser reads back as the VLAN's description. An alias holds 25
+      characters, so a longer comment would drift there (it is whole in the
+      interface's `set description`); none on these cells is longer. SVI
+      addressing round-trips.
     references: [vlans]
 
   static_routes:

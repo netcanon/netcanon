@@ -205,9 +205,9 @@ per_field_expectation:
       port-rename mesh maps Aruba's bare-numeric form ``1`` /
       ``A1`` to FortiGate's ``port1`` / ``port24`` flat namespace,
       which requires operator-curated mappings on cross-vendor
-      render), description (good — FortiOS alias caps at 25
-      characters; Aruba ``name "..."`` with a longer string
-      truncates), enabled (good), ipv4_addresses (good for
+      render), description (good — Aruba ``name "..."`` is written as ``set
+      alias``, or as ``set description`` where it is longer than 25
+      characters), enabled (good), ipv4_addresses (good for
       primary; AOS-S typically carries only one address per
       routed interface), ipv6_addresses (good — a link-local one is
       told by its prefix, ``fe80::/10``), switchport_mode / access_vlan /

@@ -746,8 +746,13 @@ def _apply_system_interface(  # noqa: C901
         name = edit.edit_id
         iface = CanonicalInterface(name=name, enabled=True)
 
+        # Its own ``set description`` where it states one, and otherwise
+        # its alias (:func:`_alias_beside_a_description`).
         alias = edit.settings.get("alias")
-        if alias:
+        described = edit.settings.get("description")
+        if described and described[0]:
+            iface.description = described[0]
+        elif alias:
             iface.description = alias[0]
 
         status = edit.settings.get("status")
@@ -860,11 +865,10 @@ def _apply_system_interface(  # noqa: C901
                 # Use the iface name as the canonical VLAN name so the
                 # render path can map the iface back to its VLAN id
                 # via `_vlan_id_for`.  The alias (set via `set alias`)
-                # is the one label FortiOS has for the VLAN and for its
-                # interface: the description of both, as RouterOS's
-                # `comment=` is.
+                # is the VLAN's label, and its interface's where that
+                # has no `set description`.
                 intent.vlans.append(CanonicalVlan(
-                    id=vid, name=name, description=iface.description,
+                    id=vid, name=name, description=alias[0] if alias else "",
                 ))
             except ValueError:
                 pass
@@ -1169,6 +1173,39 @@ def _a_vlan_on_a_vlan_is_two_tags(
         taken_out.add(id(vlan))
     if taken_out:
         intent.vlans = [vlan for vlan in intent.vlans if id(vlan) not in taken_out]
+
+
+def _alias_beside_a_description(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> list[str]:
+    """Keep the alias of each interface that has a ``set description``
+    beside the tree (``_alias``), ``""`` where it has none, and give the
+    row that names those whose alias is not translated.
+
+    The tree has one text for an interface, and it is the description;
+    the FortiOS renderer writes the two lines back as they were.  A VLAN
+    interface's alias is its VLAN's label, and is said only where the
+    tree has no such VLAN (:func:`_a_vlan_on_a_port_is_a_sub_interface`).
+    An alias the description begins with is kept and not said: another
+    target has its words in the description.
+    """
+    kept = {iface.name: iface for iface in intent.interfaces}
+    labelled = {vlan.name for vlan in intent.vlans if vlan.description}
+    names: list[str] = []
+    for block in blocks:
+        if block.config_path != "system interface":
+            continue
+        for edit in ticked(block.edits):
+            alias = edit.settings.get("alias") or [""]
+            described = edit.settings.get("description") or [""]
+            if not described[0] or edit.edit_id not in kept:
+                continue
+            kept[edit.edit_id]._alias = alias[0]
+            if not described[0].startswith(alias[0]) and edit.edit_id not in labelled:
+                names.append(edit.edit_id)
+    return [
+        f"config system interface edit {a_few_named(names)}: set alias beside a "
+        "set description: the description is translated, and the alias is "
+        "written onto a FortiOS target only"
+    ] if names else []
 
 
 def _tags_with_no_form(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> list[str]:
@@ -2442,6 +2479,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
         *pool_rows, *left_out_rows(pools_left_out, rest="disabled"),
     ])
     intent.dropped_tier3_sections.extend(_tags_with_no_form(blocks, intent))
+    intent.dropped_tier3_sections.extend(_alias_beside_a_description(blocks, intent))
     intent.dropped_tier3_sections.extend(_out_of_their_vrf(intent, in_a_vrf))
     intent.dropped_tier3_sections.extend(_admin_settings_row(blocks))
     intent.dropped_tier3_sections.extend(_unread_block_rows(read))

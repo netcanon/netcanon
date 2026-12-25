@@ -201,8 +201,9 @@ per_field_expectation:
       Per-interface fields divide cleanly: name (lossy — Arista's
       CamelCase ``Ethernet1`` / ``Port-Channel10`` does not match
       FortiGate's flat ``port1`` / ``agg1`` namespace and operators
-      MUST author rename mappings), description (good with
-      truncation to 25 chars per FortiOS alias cap), enabled (good),
+      MUST author rename mappings), description (good — FortiOS holds 255
+      characters in ``set description``, and a text of up to 25 is written as
+      ``set alias``), enabled (good),
       mtu (good — both store integer), ipv4_addresses and
       ipv6_addresses (good — each address past the first is an entry
       of ``config secondaryip`` or ``config ip6-extra-addr``, and a
@@ -229,8 +230,8 @@ per_field_expectation:
       port, and the VLAN comes back.  Arista's `vlan 100 / name USERS` is not
       the VLAN's name on FortiGate, whose VLAN is an interface named after
       itself (`VL_100` or `<parent>.100`): the name is written as that
-      interface's alias (25 characters) where the SVI states no description of
-      its own, and in a `# review:` line beside it where it does; the
+      interface's alias (25 characters), and the SVI's own description as its
+      `set description`; the
       FortiGate parser reads the alias back as the VLAN's description.  Most
       importantly, the VLAN-centric port list (`tagged_ports` /
       `untagged_ports`, populated on parse via project_switchport_to_vlan) is

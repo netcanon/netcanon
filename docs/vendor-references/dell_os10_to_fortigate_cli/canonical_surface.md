@@ -101,7 +101,7 @@ Drifted on 0 of 1 cells (preserved on 0, both sides empty on 1).
 
 Drifted on 1 of 1 cells (preserved on 0, both sides empty on 0).
 
-> FortiOS limits alias to 25 characters; longer descriptions from other vendors will be truncated.
+> Written as the interface's alias, or as its description where it is longer than the 25 characters an alias holds.  A description holds 255: a longer one is cut, under a comment line.
 
 ### `interfaces[].enabled` — lossy
 

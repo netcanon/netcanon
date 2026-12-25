@@ -130,10 +130,9 @@ class CanonicalInterface(BaseModel):
   FortiGate child VLAN names (`port4.300`, `agg1.100`) need
   sanitisation on Junos (slashes invalid in unit-less form;
   consider rewriting to `ge-0/0/X unit 300`).
-- **description** — `good`.  FortiOS `set alias` (25 char cap)
-  parses to canonical `description`; Junos `set interfaces X
-  description` accepts longer strings — truncation already
-  happened on FortiGate parse.
+- **description** — `good`. FortiOS `set description`, or `set alias`
+  where there is none, parses to canonical `description`; Junos `set
+  interfaces X description` accepts longer strings.
 - **enabled** — `good`.  FortiOS `set status up|down` <-> Junos
   `[delete] interfaces X disable`.
 - **interface_type** — `lossy`.  FortiOS has no IANA ifType (codec
@@ -167,8 +166,9 @@ Reverse direction (see also `../juniper_junos_to_fortigate_cli/interfaces.md`):
   on FPC 0 and PIC 0); a name an operator chose, such as an
   aggregate's `agg1`, is left as it is and listed, and an entry in
   the port map places it.
-- **description** — `lossy`.  Junos longer strings truncate at 25
-  chars on FortiOS render.
+- **description** — `lossy`.  FortiOS holds 25 characters in `set
+  alias` and 255 in `set description`, where a longer Junos text is
+  written; one of more than 255 is cut under a comment line.
 - **ipv4_addresses** — `lossy`.  Junos's stacked `set address` lines
   drop to first on FortiOS render (FortiGate codec doesn't emit
   secondary IPs in v1).

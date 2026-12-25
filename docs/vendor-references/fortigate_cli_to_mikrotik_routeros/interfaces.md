@@ -83,7 +83,7 @@ CanonicalInterface.dhcp_client: bool
 ```
 
 - **name** — `lossy`.  FortiGate `port1` / `wan1` / `internal` are opaque labels with no analogue in RouterOS's `etherN` flat namespace; the port-rename mesh applies operator-curated mappings on cross-vendor render.  Loopback interface names also differ structurally (FortiOS `loopback0` with `set type loopback` versus RouterOS bridge emulation).
-- **description** — `lossy`.  FortiOS `set alias "..."` (25-char cap) parses into the canonical `description`; RouterOS renders as `comment="..."` on the relevant `/interface ethernet` line.  RouterOS `comment` is unbounded so no truncation in this direction.
+- **description** — `lossy`.  FortiOS `set description "..."`, or `set alias` where there is none, parses into the canonical `description`; RouterOS renders as `comment="..."` on the relevant `/interface ethernet` line.  RouterOS `comment` is unbounded so no truncation in this direction.
 - **enabled** — `good`.  FortiOS `set status up/down` inverts cleanly to RouterOS `disabled=no/yes`.
 - **interface_type** — `lossy`.  FortiOS `set type loopback` / `set type vlan` / `set type aggregate` parse into canonical interface_type but RouterOS has no IANA ifType field; the MikroTik codec infers it from the interface-name prefix on render.  Loopback in particular has no first-class RouterOS analogue.
 - **ipv4_addresses** — `good`.  FortiOS dotted-mask `set ip ADDR MASK` converts cleanly to RouterOS CIDR `/ip address add address=ADDR/N` via the codec helpers.  FortiOS allows only one primary `set ip` per interface, so secondary-address concerns do not arise on this direction.

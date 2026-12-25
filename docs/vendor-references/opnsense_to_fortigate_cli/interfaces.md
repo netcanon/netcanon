@@ -73,7 +73,7 @@ shape.  Key points relevant to this direction:
   prefix-to-mask conversion is mechanical.
 - `set type` enumerates physical / vlan / aggregate / loopback /
   tunnel / hard-switch.
-- `set alias` caps at 25 characters.
+- `set alias` holds 25 characters, `set description` 255.
 - `set status up` / `down` ↔ canonical `enabled`.
 
 ## Cross-vendor mapping (OPNsense -> FortiGate)
@@ -84,11 +84,9 @@ shape.  Key points relevant to this direction:
   (`port1` / `internal` / `wan-edge` etc.).  Canonical preserves the
   source string verbatim.
 - `description`: **lossy** — OPNsense `<descr>` is unbounded;
-  FortiGate `set alias` caps at 25 characters.  Long OPNsense
-  descriptions truncate on FortiGate render.  The OPNsense codec
-  capability matrix declares
-  `/interfaces/interface/config/description` lossy with this
-  rationale.
+  FortiGate holds 255 characters in `set description`, where a text
+  longer than an alias is written. One of more than 255 is cut under a
+  comment line.
 - `enabled`: **good** — `<enable>1</enable>` ↔ `set status up`;
   element absence ↔ `set status down`.
 - `interface_type`: **lossy** — OPNsense doesn't surface a type

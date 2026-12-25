@@ -23,8 +23,8 @@ block with:
 
 * `name` from the edit identifier (e.g. `"port1"`, `"agg1"`,
   `"port1.100"`)
-* `description` from `set alias "..."` (FortiOS caps at 25 chars
-  natively)
+* `description` from `set description "..."`, or from `set alias "..."`
+  where there is none (FortiOS holds 255 and 25 characters)
 * `enabled` from `set status up` / `set status down` (default up)
 * `interface_type` inferred from `set type vlan` / `set type
   aggregate` / name shape (no IANA ifType natively in FortiOS — the

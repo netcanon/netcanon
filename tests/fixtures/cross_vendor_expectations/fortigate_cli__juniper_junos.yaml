@@ -308,10 +308,10 @@ per_field_expectation:
   interfaces[].description:
     disposition: good
     note: >
-      FortiOS ``set alias "..."`` (capped at 25 characters) maps to
+      FortiOS ``set description "..."``, or ``set alias`` where there is none,
+      maps to
       Junos's ``set interfaces X description "..."`` (no length cap in
-      practice).  Truncation does not increase on Junos render — the
-      truncation already happened on FortiGate parse.
+      practice).
 
   interfaces[].enabled:
     disposition: good

@@ -306,8 +306,8 @@ The measurement outranks the matrix here — declaring these lossy would claim a
 loss the corpus never exhibits:
 
 * `interfaces[].description` — the FortiGate matrix declares
-  `/interfaces/interface/config/description` lossy (the FortiOS 25-character
-  alias), but descriptions preserve on all 4 cells.
+  `/interfaces/interface/config/description` lossy (a text of more than
+  255 characters), but descriptions preserve on all 4 cells.
 * `interfaces[].ipv4_addresses` — preserved on all 4 cells, including the
   `/32` loopback and SVI-style addresses.
 * `static_routes[].destination` / `[].gateway` — preserved on every populated

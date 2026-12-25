@@ -59,7 +59,7 @@ config system interface
 end
 ```
 
-Interface names are opaque labels with no slot/port encoding; aliases (capped at 25 characters) provide a description.  IPv4 uses dotted-decimal mask form; IPv6 uses CIDR.  `set mtu N` only takes effect when `set mtu-override enable` is also set.  Loopback interfaces require `set type loopback`; VLAN child interfaces require `set type vlan` + `set vlanid` + `set interface "<parent>"`.
+Interface names are opaque labels with no slot/port encoding; `set alias` (at most 25 characters) and `set description` (at most 255) hold a text.  IPv4 uses dotted-decimal mask form; IPv6 uses CIDR.  `set mtu N` only takes effect when `set mtu-override enable` is also set.  Loopback interfaces require `set type loopback`; VLAN child interfaces require `set type vlan` + `set vlanid` + `set interface "<parent>"`.
 
 ## Cross-vendor mapping (RouterOS → FortiGate)
 
@@ -78,7 +78,7 @@ CanonicalInterface.dhcp_client: bool
 ```
 
 - **name** — `lossy`.  RouterOS `etherN` flat namespace versus FortiGate operator-driven labels (`port1` / `wan1` / `internal`).  The port-rename mesh applies operator-curated mappings on cross-vendor render.  RouterOS bridge interfaces (used for loopback emulation) have no clean FortiGate analogue without `set type loopback`.
-- **description** — `lossy`.  RouterOS `comment="..."` (unbounded) parses to canonical `description`; FortiOS `set alias "..."` caps at 25 characters — RouterOS-source comments longer than 25 chars truncate on FortiGate render.
+- **description** — `lossy`.  RouterOS `comment="..."` (unbounded) parses to canonical `description`; FortiOS holds 25 characters in `set alias` and 255 in `set description`, where a longer comment is written; one of more than 255 is cut under a comment line.
 - **enabled** — `good`.  RouterOS `disabled=yes/no` inverts cleanly to FortiOS `set status down/up`.
 - **interface_type** — `lossy`.  The MikroTik codec infers interface_type from the name prefix (etherN → ethernetCsmacd, vlanN → l3ipvlan, bondN → ieee8023adLag).  FortiOS does not have an IANA ifType field; the FortiGate codec emits `set type loopback` / `set type vlan` / `set type aggregate` based on the inferred type.  Mapping is best-effort: a RouterOS bridge used as a loopback does not auto-render as FortiOS `set type loopback` without operator intervention.
 - **ipv4_addresses** — `good`.  RouterOS `/ip address add address=ADDR/N interface=...` parses cleanly; FortiOS render emits `set ip ADDR DOTTED-MASK` via the codec helper.  Multiple `/ip address` lines per interface lose the tail because FortiOS allows only one primary `set ip` (FortiOS-side surface is single-primary).  This is a real RouterOS-source-rich-loss case: WISP deployments routinely carry multiple per-interface addresses.

@@ -325,12 +325,16 @@ per_field_expectation:
     references: [junos-iface-naming, fortios-interface-settings]
 
   interfaces[].description:
-    disposition: lossy
-    reason: >
+    disposition: good
+    note: >
+      Good up to 255 characters; a longer one is cut and named, in a comment
+      line and a warning of the job.
       Junos's ``set interfaces X description "..."`` accepts
-      arbitrary length (no documented cap in practice); FortiOS
-      ``set alias`` caps at 25 characters.  Long Junos descriptions
-      truncate on FortiGate render with a banner.
+      arbitrary length (no documented cap in practice); FortiOS holds 25
+      characters in ``set alias`` and 255 in ``set description``, where a
+      longer text is written. No committed input has one
+      of more than 255. Up to 0.8.2 every text was
+      cut at 25 characters.
     references: [junos-iface-naming, fortios-interface-settings]
 
   interfaces[].enabled:

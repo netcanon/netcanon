@@ -46,7 +46,8 @@ Notable FortiOS specifics:
   physical; `agg<N>` / operator-named for aggregates;
   `loopback<N>` for software loopbacks; `<parent>.<vlanid>` or
   arbitrary edit-id for VLAN child interfaces.
-- **Description is `set alias "..."`** with a 25-character cap.
+- **Description is `set description "..."`** (at most 255 characters),
+  beside `set alias "..."` (at most 25).
 - **Dotted-mask IPv4** (`set ip X <mask>`); CIDR IPv6 (`set
   ip6-address X/N`).  No explicit link-local form.
 - **MTU requires `set mtu-override enable`** before `set mtu N`.
@@ -115,9 +116,9 @@ interfaces[].vrf: str
   overrides the source name is preserved verbatim and Arista's
   parser will reject `port1` (Arista expects `Ethernet<N>` /
   `Management<N>` / `Loopback<N>` / `Port-Channel<N>` / etc.).
-- **description (alias)** — `good`.  FortiGate's 25-character
-  alias fits comfortably in Arista's free-form description; no
-  truncation in this direction.
+- **description** — `good`. FortiGate's description, or its alias where
+  there is none, fits in Arista's free-form description; no truncation
+  in this direction.
 - **enabled** — `good`.  FortiOS `set status up` / `set status
   down` -> Arista `no shutdown` / `shutdown`.
 - **mtu** — `good`.  Both vendors store integer MTU.  FortiGate

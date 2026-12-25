@@ -90,8 +90,9 @@ Notable FortiOS specifics:
   physical ports; operator-named for aggregates (`agg1`, `LAG_X`);
   `loopback<N>` for software loopbacks; `<parent>.<vlanid>` or
   arbitrary edit-id for VLAN child interfaces.
-- **Description is `set alias "..."`** and caps at 25 characters;
-  longer Arista descriptions truncate on render.
+- **Description is `set description "..."`** (at most 255 characters)
+  beside `set alias "..."` (at most 25). The render writes a text that
+  fits an alias as the alias.
 - **Dotted-mask only** for IPv4 (`set ip 10.0.0.1 255.255.255.0`);
   no CIDR form.  Codec converts at the boundary.
 - **IPv6 uses `set ip6-address X/N`** in CIDR form (the IPv4/IPv6
@@ -129,8 +130,9 @@ interfaces[].vrf: str
   port-rename surface; without overrides the source name is preserved
   verbatim and FortiGate's parser will reject names containing
   hyphens or capital letters.
-- **description** — `good with truncation`.  FortiOS alias caps at
-  25 characters; Arista descriptions of 25 or fewer round-trip.
+- **description** — `good`. FortiOS holds 255 characters in `set
+  description`, where a text longer than an alias is written; one of
+  more than 255 is cut under a comment line.
 - **enabled** — `good`.  Arista `no shutdown` (default) / `shutdown`
   -> FortiOS `set status up` / `set status down`.
 - **mtu** — `good`.  Both vendors store integer MTU.  Arista jumbo

@@ -11,10 +11,12 @@ VLAN device became an interface of the tree), in jobs that said
 ``completed``.  FortiOS also wrote no label for a VLAN it makes an
 interface for, and its matrix listed ``/vlans/vlan/name`` as supported.
 
-Now the interface's own description is written where it states one,
+Now RouterOS has the interface's own description where it states one,
 and otherwise the VLAN's label (``_vlan_labels.vlan_labels``); where
 the interface has a description of its own, the label is written in a
-``# review:`` line beside it.  The FortiOS parser reads the alias of a
+``# review:`` line beside it.  FortiOS has a place for each: the label
+is the interface's ``set alias``, and its own description beside a label
+is its ``set description``.  The FortiOS parser reads the alias of a
 VLAN interface back as the VLAN's description, as the RouterOS parser
 reads ``comment=``.
 
@@ -165,8 +167,10 @@ FORTIOS_ON_A_SWITCH = FORTIOS.replace('"port1"', '"internal"').replace(
     "set type physical", "set type hard-switch",
 )
 
-#: ``(source codec, text, {VLAN id: (the label written, the label in a
-#: review line)})``.  ``None`` is none written.
+#: ``(source codec, text, {VLAN id: (the text written, the label in a
+#: review line)})``.  ``None`` is none written.  On FortiOS a label
+#: that is in a review line here is the alias, and the text written is
+#: the ``set description`` beside it.
 SOURCES = {
     "iosxe": ("cisco_iosxe_cli", IOSXE, {
         10: ("USERS", None),
@@ -304,9 +308,13 @@ def _misses(source_key: str, target: str, path: str) -> list[str]:
         parsed.setdefault(vlan.id, vlan.description)
     for iface in tree.interfaces:
         if iface.dot1q_vlan is not None and iface.interface_type != "ianaift:l3ipvlan":
-            parsed.setdefault(iface.dot1q_vlan, iface.description)
+            parsed.setdefault(iface.dot1q_vlan, iface._alias or iface.description)
     misses = []
     for vid, (label, review) in SOURCES[source_key][2].items():
+        if target == "fortigate_cli" and review:
+            if f'        set description "{label}"' not in out.splitlines():
+                misses.append(f"VLAN {vid}: no description {label!r}")
+            label, review = review, None
         if labels.get(vid) != label:
             misses.append(f"VLAN {vid}: label {labels.get(vid)!r}, want {label!r}")
         if reviews.get(vid) != review:

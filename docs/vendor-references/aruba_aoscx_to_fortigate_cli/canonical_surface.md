@@ -97,7 +97,7 @@ event. Measured separately, on records that exist on **both** sides:
 
 | sub-field | independent drift, all 7 cells | mechanism |
 |---|---|---|
-| `description` | **6 records** | FortiOS alias truncated to 25 chars |
+| `description` | **6 records** (0 since 2026-12-25) | cut at the 25 characters of an alias; now written as `set description` |
 | `interface_type` | **18 records** | `ianaift:l3ipvlan` → `ianaift:ethernetCsmacd` on AOS-CX `vlan N` SVIs |
 | `ipv4_addresses` | **15 records** | address relocates to the synthesised child; 15/15 `virtual_gateway_address` companions dropped |
 | `enabled` | **0 records** | no independent signal — count inflation only |

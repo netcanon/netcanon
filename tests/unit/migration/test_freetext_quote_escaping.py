@@ -51,7 +51,7 @@ pytestmark = pytest.mark.unit
 
 # (codec factory, description-length cap the codec applies, or None)
 _CODECS = [
-    pytest.param(FortiGateCLICodec, 25, id="fortigate_cli"),
+    pytest.param(FortiGateCLICodec, 255, id="fortigate_cli"),
     pytest.param(MikroTikRouterOSCodec, None, id="mikrotik_routeros"),
 ]
 

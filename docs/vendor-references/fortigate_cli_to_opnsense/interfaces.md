@@ -57,8 +57,7 @@ FortiGate interface notes:
   `interface_type` field is populated from this on parse.
 - `set role` (lan / wan / dmz / undefined) is FortiGate-specific
   routing-and-policy hint with no canonical model.
-- `set alias` caps at 25 characters and is the closest analogue to a
-  description.
+- `set description` holds 255 characters and `set alias` 25.
 - VLAN sub-interfaces use `set type vlan / set vlanid N / set
   interface "<parent>"` plus a synthesised name like `port2.20`.
 - LAGs use `set type aggregate / set member "port3" "port4" / set
@@ -144,9 +143,8 @@ FortiGate -> OPNsense:
   label (`<wan>` / `<lan>` / `<optN>`).  Canonical preserves the
   source string verbatim; the operator-facing zone label is invented
   by the rename mesh.
-- `description`: **lossy** — FortiGate alias caps at 25 characters;
-  OPNsense `<descr>` is unbounded.  The forward direction never
-  truncates (25 chars fits in unbounded).  Marked lossy because
+- `description`: **lossy** — OPNsense `<descr>` is unbounded, so this
+  direction never truncates. Marked lossy because
   `set comment` on a FortiGate static-route or interface block (a
   separate longer-string field) has no destination on OPNsense.
 - `enabled`: **good** — FortiGate `set status up` / `down` ↔ OPNsense

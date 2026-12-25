@@ -250,16 +250,16 @@ per_field_expectation:
   "interfaces[].description":
     disposition: lossy
     reason: >
-      A description of 25 characters or fewer is preserved on every cell.
-      FortiOS caps `set alias` at 25 characters, and the render writes the
-      first 25 of a longer one: 6 descriptions of the committed configurations
-      are cut so (5 on `busterswt_spine_leaf_xk32_1_nxos9312.txt`, 1 on
-      `kitchen_sink.cfg`).  The interface lists of both cells change length,
-      so the run compares no record of them one by one; a round trip by name
-      finds the cuts.  What drifts is a description GAINED: an SVI that states
-      no description comes back with its VLAN's name, since FortiOS has one
-      label for a VLAN, the alias of its interface, and the render writes the
-      VLAN's name there.  The reconciler reads that as preserved for the
+      Every description of an interface's own comes back whole: one longer
+      than the 25 characters of an alias is written as `set description`,
+      which holds 255 (6 of the committed configurations are, 5 on
+      `busterswt_spine_leaf_xk32_1_nxos9312.txt` and 1 on `kitchen_sink.cfg`;
+      up to 0.8.2 they were cut at 25). The interface lists of both cells
+      change length, so the run compares no record of them one by one; a round
+      trip by name finds them. What drifts is a description GAINED: an SVI
+      that states no description comes back with its VLAN's name, since the
+      render writes the VLAN's name as the alias of its interface. The
+      reconciler reads that as preserved for the
       record where the VLAN comes back to say whose label it is
       (`_vlan_label_on_its_interface`; the 3 SVIs of
       `networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg`).  It cannot
@@ -268,8 +268,7 @@ per_field_expectation:
       record, and the 6 named SVIs of
       `akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt`, on `port-channel1`,
       the LAG that carries their VLANs, come back described with their VLAN's
-      name cut to 25 characters (`''` -> `user_svi_1_vrf_service_cu`).  No
-      description of an interface's own is lost whole on any cell.  Declared
+      name. No description of an interface's own is lost on any cell. Declared
       for the pair, this row would hide one that were: re-measure it when a
       fixture of the pair changes.
     references: [nxos-fortigate-surface]
@@ -416,14 +415,15 @@ per_field_expectation:
     reason: >
       NX-OS keeps no VLAN description (`vlan / name <X>` is the VLAN's name),
       and FortiOS has one label for a VLAN, the alias of its interface, which
-      the FortiGate parser reads back as the VLAN's description.  The render
-      writes there the SVI's own description where it has one (the VLAN's name
-      then goes in a `# review:` line), and otherwise the VLAN's name, cut to
-      the 25 characters an alias holds.  So a VLAN with an SVI comes back with
-      a description the source did not have: `vlan 10 / name PROD` beside
-      `interface Vlan10 / description PROD gateway SVI` comes back described
-      `PROD gateway SVI`, and an unnamed VLAN 2000 described `IBGP
-      connection`.  fortigate_cli declares `/vlans/vlan/description` lossy.
+      the FortiGate parser reads back as the VLAN's description. The render
+      writes there the VLAN's name, cut to the 25 characters an alias holds,
+      and the SVI's own description as the interface's `set description`. So a
+      named VLAN comes back with a description the source did not have, its
+      name: `vlan 10 / name PROD` beside `interface Vlan10 / description PROD
+      gateway SVI` comes back described `PROD`. A VLAN with no name has its
+      SVI's description for an alias where that fits one, so an unnamed VLAN
+      2000 comes back described `IBGP connection`. fortigate_cli declares
+      `/vlans/vlan/description` lossy.
     references: [nxos-fortigate-surface]
 
   # -- Routing --

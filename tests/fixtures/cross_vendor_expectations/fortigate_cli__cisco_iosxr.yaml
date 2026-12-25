@@ -152,7 +152,8 @@ per_field_expectation:
       measurement, not on declaration: fortigate_cli declares
       `/interfaces/interface/config/description` LOSSY in its own right (and
       cisco_iosxr declares it supported), but nothing on this pair exercises
-      that loss.  FortiOS `set alias "..."` lands here and survives as
+      that loss. FortiOS `set description "..."`, or `set alias` where there
+      is none, lands here and survives as
       ` description ...`.
     references: [fortigate-iosxr-surface]
 

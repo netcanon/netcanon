@@ -376,9 +376,8 @@ def test_the_sanitiser_renders_a_config_that_holds_a_break() -> None:
 # ---------------------------------------------------------------------------
 
 #: Where a break written as it stands puts the command on a line of its
-#: own.  FortiOS writes an interface's description as an alias, cut to
-#: its 25 characters and between quotes.
-_THE_DEFECT_SHOWS_ON = set(list_public_codecs()) - {"fortigate_cli"}
+#: own: every target.
+_THE_DEFECT_SHOWS_ON = set(list_public_codecs())
 
 
 def _without_the_rule() -> Any:

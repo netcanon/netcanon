@@ -270,9 +270,10 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      FortiGate ``set alias`` caps at 25 characters; OPNsense
-      ``<descr>`` is unbounded.  No truncation in this direction
-      (25-char fits unbounded).  Marked lossy because FortiGate's
+      A FortiGate ``set description`` (at most 255 characters), or ``set
+      alias`` where there is none, is written whole: OPNsense ``<descr>`` is
+      unbounded. An alias beside a description is not written, under a row.
+      Marked lossy also because FortiGate's
       ``set comment`` on a static-route or other block (a longer
       free-form field) has no destination on OPNsense.  FortiGate
       codec capability matrix declares

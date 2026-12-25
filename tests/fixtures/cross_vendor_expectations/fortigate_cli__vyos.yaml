@@ -170,18 +170,19 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on 4 of 5 cells, and empty on both sides on the other 1 —
-      24 records carry a description and all 24 round-trip with identical text.  fortigate_cli declares
+      Preserved on 5 of 5 cells, and empty on both sides on the other 0 —
+      every record that carries a description round-trips with identical text.  fortigate_cli declares
       `/interfaces/interface/config/description` LOSSY, but in the other
-      direction (FortiOS caps the alias at 25 characters, which bites a
-      FortiGate TARGET, not a FortiGate source); vyos declares it supported
+      direction (FortiOS holds 255 characters, which cuts a longer text on a
+      FortiGate TARGET, not from a FortiGate source); vyos declares it
+      supported
       and emits `description "<text>"`.
       One caveat checked rather than assumed: the vyos render rewrites free
       text, replacing an embedded double-quote with an apostrophe because
       VyOS rejects embedded quotes in value strings.  That is a PUNCTUATION
-      rewrite, not a content loss — but it does not fire here at all: zero
-      of the 24 populated descriptions on this corpus contain a double
-      quote, measured.  A FortiGate alias that does contain one would come
+      rewrite, not a content loss — but it does not fire here at all: no
+      populated description on this corpus contains a double quote, measured.
+      A FortiGate description that does contain one would come
       back with altered punctuation and intact words.
     references: [fgt-vyos-surface]
 

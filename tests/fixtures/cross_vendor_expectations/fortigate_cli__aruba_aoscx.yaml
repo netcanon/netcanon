@@ -147,7 +147,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on 4 of 5 cells.  Note that fortigate_cli declares its own
+      Preserved on 5 of 5 cells.  Note that fortigate_cli declares its own
       `/interfaces/interface/config/description` path LOSSY — on this corpus
       the description nevertheless survives on every record of every cell, and
       the measurement governs the disposition.

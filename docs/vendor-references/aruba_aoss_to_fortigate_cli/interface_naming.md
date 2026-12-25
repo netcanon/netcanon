@@ -64,8 +64,9 @@ Notable FortiOS specifics:
   model-specific conventions: `port1` / `port2` ... on FortiGate
   100E / 200F class; `wan1` / `wan2` / `internal1` ... on lower-
   end models.
-- **`set alias`** carries an operator-friendly description (capped
-  at 25 characters).  Aruba's `name "..."` is the closest analogue.
+- **`set alias`** carries an operator-friendly label (at most 25
+  characters), and `set description` a text of at most 255. Aruba's
+  `name "..."` is the closest analogue.
 - **`set type`** explicitly declares aggregate / vlan / loopback
   / tunnel.  Bare physical ports omit it.
 - **Status** is `up` / `down` (FortiOS) versus Aruba's `enable` /
@@ -90,9 +91,8 @@ class CanonicalInterface(BaseModel):
   vendor render; without overrides the FortiGate codec preserves
   the Aruba name verbatim — FortiOS will accept the edit name but
   the resulting `port1` analogue may conflict with model defaults.
-- **description** — `good`.  Aruba `name "..."` -> FortiOS `set
-  alias "..."`.  FortiOS caps at 25 characters; longer Aruba names
-  truncate.
+- **description** — `good`. Aruba `name "..."` -> FortiOS `set alias
+  "..."`, or `set description` where it is longer than 25 characters.
 - **enabled** — `good`.  Aruba `enable` / `disable` -> FortiOS
   `set status up` / `set status down`.
 - **interface_type** — `lossy`.  Aruba codec infers from name

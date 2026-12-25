@@ -117,9 +117,10 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      Every description comes back (237): 190 whole and 47 cut to 25
-      characters, since FortiOS limits an interface's alias to 25.  The codec
-      declares the description lossy, and a job's validation result lists it.
+      Every description comes back whole (237): the 47 longer than the 25
+      characters of an alias are written as `set description`, which holds 255
+      (up to 0.8.2 they were cut at 25). The codec declares the description
+      lossy for one longer than that, and a job's validation result lists it.
       The interface list, which this key owns as the first key of the list,
       grows on every input (248 to 294): FortiOS holds a VLAN as an interface,
       so one is made for each of the 45 VLANs that have none, and an aggregate

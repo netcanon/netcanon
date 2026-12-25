@@ -66,8 +66,8 @@ class CanonicalInterface(BaseModel):
   because verbatim FortiGate names will not parse on a downstream
   Aruba re-import.  Aruba render emits whatever the canonical
   carries; the rename mesh applies operator-curated mappings.
-- **description** — `good`.  FortiOS `set alias` (capped 25
-  chars) -> Aruba `name "..."`.  No truncation in this direction.
+- **description** — `good`. FortiOS `set description`, or `set alias`
+  where there is none -> Aruba `name "..."`.
 - **enabled** — `good`.  FortiOS `set status up` / `set status
   down` -> Aruba `enable` / `disable`.
 - **interface_type** — `lossy`.  FortiGate emits explicit

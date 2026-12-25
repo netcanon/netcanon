@@ -150,12 +150,14 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on 3 of 5 cells. On 1 further cell the whole `interfaces` list
+      Preserved on 4 of 5 cells. On 1 further cell the whole `interfaces` list
       drifted at once (the target holds one interface fewer; see
       `interfaces[].name`). The FortiGate matrix declares
-      `/interfaces/interface/config/description` lossy (the FortiOS alias is
-      capped at 25 characters), but no fixture on this pair hits the cap, so
-      declaring a loss here would over-claim.
+      `/interfaces/interface/config/description` lossy (a text of another
+      vendor of more than 255 characters is cut, and an alias beside a
+      description goes to a FortiOS target only, under a row), and no
+      description is lost on this pair, so declaring a loss here would
+      over-claim.
     references: [fg-nxos-surface]
 
   "interfaces[].enabled":

@@ -140,20 +140,20 @@ sub-field, `radius_servers`, every `vxlan_vnis[].*` sub-field,
 | ipv6_addresses | 0 |
 | lag_member_of | 0 |
 | interface_type | 5 |
-| description | 4 |
+| description | 4 (0 since 2026-12-25) |
 | vrf | 16 |
 
 Up to 0.7.7 the `description` and `interface_type` drift on
 `iosxr_design_cst_pa3_xr752.cfg` was comparator-invisible: it was one of the
 4 count-drift cells, so the mesh emitted no per-record slice for it. The mesh
-measures it now, and both keys are `lossy`.
+measures it now, and `interface_type` is `lossy`.
 
-- **description** — 4 records truncated to exactly 25 characters
-  (`Bundle-Ether500` 30 → 25, `GigabitEthernet0/0/0/12` 58 → 25,
+- **description** — 0 records since 2026-12-25: a text longer than an
+  alias is written as `set description`, which holds 255. Before that, 4
+  records were cut at 25 characters (`Bundle-Ether500` 30 → 25,
+  `GigabitEthernet0/0/0/12` 58 → 25,
   `TenGigE0/0/0/25` 33 → 25, `BVI500` 43 → 25); in each case the surviving text
-  is the first 25 characters of the source. fortigate_cli declares
-  `/interfaces/interface/config/description` lossy for exactly this reason
-  ("FortiOS limits alias to 25 characters").
+  was the first 25 characters of the source.
 - **interface_type** — 5 records: `BVI500`,
   `ianaift:other` → `ianaift:ethernetCsmacd`, and the 4 dot1q sub-interfaces,
   `ianaift:ethernetCsmacd` → `ianaift:l3ipvlan` (each is written as FortiOS's

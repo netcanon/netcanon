@@ -36,11 +36,12 @@ has it.
 
 A target whose VLAN IS an interface (RouterOS ``/interface vlan``,
 FortiOS ``set type vlan``) names it as an interface and labels it as
-one, with ``comment=`` or ``set alias``.  Its renderer writes the
+one, with ``comment=`` or ``set alias``.  RouterOS's renderer writes the
 interface's own description there and, where the interface states
 none, the VLAN's label (:func:`vlan_labels`); where the interface has a
 description of its own, the label is written in a review line beside
-it.  The renderer asks after the port translator, which renames the
+it.  FortiOS's writes the label there, and the interface's own
+description beside it (``set description``).  The renderer asks after the port translator, which renames the
 interface and leaves the VLAN's name as it was, so "the name is an
 interface's" cannot be read from the tree there: it is read from the
 platform the tree was parsed from (``NAMES_A_VLAN_AFTER_ITS_INTERFACE``).

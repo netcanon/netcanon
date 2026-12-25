@@ -455,11 +455,11 @@ class FortiGateCLICodec(CodecBase):
                     "A FortiOS VLAN is an interface (`set type vlan`), "
                     "and its name is that interface's, which other lines "
                     "refer to.  Another platform's VLAN name is written "
-                    "as the interface's alias, which holds 25 characters, "
-                    "where the interface states no description of its "
-                    "own, and in a `# review:` line beside the alias "
-                    "where it does; the parser reads the alias as the "
-                    "VLAN's description."
+                    "as the interface's alias, which holds 25 characters: "
+                    "a longer name is cut there, and is whole in the "
+                    "interface's description, or in a `# review:` line "
+                    "where the interface has one of its own; the parser "
+                    "reads the alias as the VLAN's description."
                 ),
                 severity="warn",
             ),
@@ -468,13 +468,12 @@ class FortiGateCLICodec(CodecBase):
                 reason=(
                     "FortiOS has one label for a VLAN, the alias of its "
                     "interface (25 characters).  The parser reads it as "
-                    "the description of the VLAN and of its interface; "
-                    "the render writes the interface's own description "
-                    "there, and otherwise the VLAN's label (its name "
-                    "where the source chose one, else its description).  "
-                    "A label the interface's own description displaces "
-                    "is written in a `# review:` line, and a VLAN "
-                    "description beside a name of its own is lost."
+                    "the VLAN's description, and as the interface's where "
+                    "that has no `set description`; the render writes the "
+                    "VLAN's label there (its name where the source chose "
+                    "one, else its description).  A longer label is cut, "
+                    "and a VLAN description beside a name of its own is "
+                    "lost."
                 ),
                 severity="warn",
             ),
@@ -563,8 +562,12 @@ class FortiGateCLICodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/config/description",
                 reason=(
-                    "FortiOS limits alias to 25 characters; longer "
-                    "descriptions from other vendors will be truncated."
+                    "Written as the interface's alias, or as its "
+                    "description where it is longer than the 25 "
+                    "characters an alias holds.  A description holds 255: "
+                    "a longer one is cut, under a `# review:` line and a "
+                    "warning of the job.  An alias beside a description is "
+                    "written onto a FortiOS target only, and a row says so."
                 ),
                 severity="warn",
             ),

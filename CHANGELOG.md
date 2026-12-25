@@ -1424,6 +1424,29 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A FortiOS interface's `set description` is translated.**  A FortiOS
+  interface has two texts, `set alias` (at most 25 characters) and `set
+  description` (at most 255).  The parser read the alias only.  A
+  config with `set description` and no alias lost the description on
+  every target, FortiOS itself included; one with both kept the alias
+  and lost the description.  The job said `completed`, and nothing in
+  it named the loss.  0.8.2 does that too.  **Check the jobs you ran
+  from a FortiOS config that has `set description` on an interface,
+  even if the job said `completed`.**  Now the description is
+  translated, and the alias where there is no description.  Where an
+  interface has both, FortiOS to FortiOS writes both, and onto any
+  other target, which has one text for an interface, the description
+  is written and a row names the interface whose alias is not.
+
+- **Onto FortiOS, a description longer than an alias is written whole.**
+  The output cut every description at the 25 characters of an alias,
+  and neither the output nor a warning said so (the validation result
+  lists the path as lossy).  0.8.2 does that too.  A longer one is now
+  written as `set description`, up to 255 characters; what is longer
+  still is cut, and a comment line and a warning of the job say so.  A
+  VLAN interface has its VLAN's label as the alias and its own text as
+  the description, where one of the two was a comment line before.
+
 - **An interface of a Junos logical system or tenant is not written into
   the target's one table, and the job says so.**  A logical system and
   a tenant are routers of their own on one device.  An interface that a
@@ -2384,8 +2407,9 @@ timestamp if your timezone matters for an audit.
   said a value is preserved on every cell where a cell the run does not
   compare record by record shows otherwise, read by a round trip of the
   configuration by name.  From NX-OS onto FortiOS, 6 descriptions of the
-  committed inputs are longer than the 25 characters of an alias and are
-  cut to it, where the note said no input reached the cap.  From
+  committed inputs are longer than the 25 characters of an alias and
+  were cut to it (they are written whole now), where the note said no
+  input reached the cap.  From
   RouterOS onto NX-OS, the NX-OS parser leaves out a header whose name
   holds a space, each in a row, where the note said it read the first
   word: 7 ports of one input are not read back, and the address of one
@@ -2706,7 +2730,7 @@ timestamp if your timezone matters for an audit.
   Ten reasons said that the anchor renders and the value does not
   survive the round trip, eight of them nothing more, and one said a VRF
   is written, which none is.  Measured on the code now: every
-  description comes back, some cut to the 25 characters of an alias; LAG
+  description comes back whole; LAG
   memberships, IPv6 addresses and VRRP groups come back whole; no VRF is
   written; every VLAN is written as an interface, and one placed on a
   port-channel comes back as a sub-interface of it; and a VLAN's name

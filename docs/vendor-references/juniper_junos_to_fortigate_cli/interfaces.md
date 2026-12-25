@@ -108,9 +108,10 @@ Canonical surface (`CanonicalInterface`).
   as a child interface (e.g. `ge-0/0/1.100`); FortiGate render
   writes it as a `type vlan` child with the unit's `vlan-id` as `set
   vlanid` and its own port as `set interface`.
-- **description** — `lossy`.  Junos accepts arbitrary-length strings;
-  FortiOS `set alias` caps at 25 — long Junos descriptions truncate
-  with a banner.
+- **description** — `good`.  Junos accepts arbitrary-length strings;
+  FortiOS holds 25 in `set alias` and 255 in `set description`, where a
+  longer text is written; one of more than 255 is cut under a comment
+  line.
 - **enabled** — `good`.  `disable` <-> `set status down`.
 - **interface_type** — `lossy`.  Both vendors heuristically detect
   from name prefix; aggregation and loopback survive, tunnel

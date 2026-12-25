@@ -187,8 +187,7 @@ per_field_expectation:
       units, on a VLAN interface that is no tag on a port, are left out
       with a row -- 6 records go to 1.  Up to 0.8.2 the six were written
       as VLAN interfaces of their outer tag alone, which take that VLAN's
-      single-tagged frames, and after that left out), description (good with truncation to 25 chars per
-      FortiOS alias cap), enabled (good), ipv4_addresses and
+      single-tagged frames, and after that left out), description (good — FortiOS holds 255 characters in ``set description``, and a text of up to 25 is written as ``set alias``), enabled (good), ipv4_addresses and
       ipv6_addresses (good — each address past the first is an entry of
       ``config secondaryip`` or ``config ip6-extra-addr``),
       switchport_mode / access_vlan / trunk_allowed_vlans /
@@ -203,9 +202,9 @@ per_field_expectation:
     reason: >
       A VLAN that comes back keeps its id.  Cisco's `vlan 100 / name DATA` is not the
       VLAN's name on FortiGate, whose VLAN is an interface named after itself:
-      the name is written as that interface's alias (25 characters) where the
-      SVI states no description of its own, and in a `# review:` line beside
-      it where it does; the FortiGate parser reads the alias back as the
+      the name is written as that interface's alias (25 characters), and the
+      SVI's own description as its `set description`; the FortiGate parser
+      reads the alias back as the
       VLAN's description.  Most importantly, the VLAN-centric port list
       (`tagged_ports` / `untagged_ports`) is a model-translation gap:
       FortiGate expresses VLAN membership as child interfaces hanging off a

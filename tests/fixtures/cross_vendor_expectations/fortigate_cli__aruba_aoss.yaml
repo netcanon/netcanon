@@ -204,8 +204,8 @@ per_field_expectation:
       is preserved verbatim, which Aruba's ``_IFACE_HEADER_RE``
       will reject — operators MUST author rename mappings),
       description (good with truncation: AOS-S ``name "..."``
-      typically caps at 64 characters and FortiOS alias is 25 so
-      no truncation in this direction), enabled (good),
+      typically caps at 64 characters and a FortiOS description at 255),
+      enabled (good),
       ipv4_addresses and ipv6_addresses (good — the FortiGate parser
       reads those past an interface's first from ``config
       secondaryip`` and ``config ip6-extra-addr``, and tells a

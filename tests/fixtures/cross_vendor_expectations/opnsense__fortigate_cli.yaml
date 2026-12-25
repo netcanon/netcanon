@@ -268,11 +268,11 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      OPNsense ``<descr>`` is unbounded; FortiGate ``set alias``
-      caps at 25 characters.  Long OPNsense descriptions truncate
-      on FortiGate render.  OPNsense codec capability matrix
-      declares ``/interfaces/interface/config/description`` lossy
-      with this rationale.
+      OPNsense ``<descr>`` is unbounded; FortiGate holds 25 characters in
+      ``set alias`` and 255 in ``set description``, where a longer text is
+      written. One of more than 255 is cut under a ``# review:`` line, and the
+      FortiGate codec declares ``/interfaces/interface/config/description``
+      lossy for it.
     references: [opn-interfaces, fgt-interfaces]
 
   interfaces[].enabled:
@@ -435,14 +435,12 @@ per_field_expectation:
     reason: >
       An OPNsense `<vlan>`'s `<descr>` (`USER VLAN`) is the canonical
       description, and FortiOS has one label for a VLAN, the alias of its
-      interface.  The render writes there the interface's own description,
-      which is the `<descr>` of the zone the VLAN's device is assigned to
-      (`USERVLAN`, `Voice VLAN gateway`), with the VLAN's `<descr>` in a `#
-      review:` line beside it; where the zone states none, the VLAN's
-      `<descr>` is the alias.  The FortiGate parser reads the alias back as
-      the VLAN's description, so a VLAN whose zone has a `<descr>` comes back
-      described by the zone.  The job says so: FortiGate declares
-      `/vlans/vlan/description` lossy.
+      interface. The render writes the VLAN's `<descr>` there, and the
+      `<descr>` of the zone the VLAN's device is assigned to (`USERVLAN`,
+      `Voice VLAN gateway`) as the interface's `set description`. The
+      FortiGate parser reads the alias back as the VLAN's description, so a
+      VLAN comes back described as it was, up to the 25 characters an alias
+      holds. FortiGate declares `/vlans/vlan/description` lossy.
     references: [opn-vlans, fgt-vlans]
 
   vlans[].tagged_ports:

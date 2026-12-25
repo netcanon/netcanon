@@ -192,7 +192,7 @@ per_field_expectation:
       CamelCase ``Ethernet1`` / ``Port-Channel1`` requires the
       port-rename mesh; without overrides the FortiGate-source
       name is preserved verbatim and Arista's parser will reject
-      it), description (good — FortiOS 25-character alias fits
+      it), description (good — a FortiOS alias or description fits
       comfortably in Arista's free-form description), enabled
       (good), mtu (good), ipv4_addresses and
       ipv6_addresses (good, those past an interface's first

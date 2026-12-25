@@ -174,14 +174,12 @@ per_field_expectation:
   "interfaces[].description":
     disposition: lossy
     reason: >
-      This key has INDEPENDENT evidence on top of the record-count inflation:
-      6 descriptions on records present on both sides come back truncated to 25
-      characters, all on `canu_csm17_spine001_ipv6_vrf`, matching the
-      fortigate_cli declaration that `/interfaces/interface/config/description`
-      is lossy ("FortiOS limits alias to 25 characters").  AOS-CX campus
-      port descriptions routinely encode the far-end device and port, which is
-      exactly the part that falls off the end.  Shorten descriptions on the
-      source before migrating if they carry patching information.
+      Every description on a record present on both sides comes back whole:
+      one longer than the 25 characters of an alias is written as `set
+      description`, which holds 255. fortigate_cli declares
+      `/interfaces/interface/config/description` lossy for one longer than
+      that, and no committed input has one. Up to 0.8.2 every description was
+      cut at 25 characters, 6 of them on `canu_csm17_spine001_ipv6_vrf`.
     references: [aoscx-fortigate-surface]
 
   "interfaces[].enabled":

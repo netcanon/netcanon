@@ -321,19 +321,14 @@ class TestRender:
         assert 'set server "a.ntp"' in out
         assert 'set server "b.ntp"' in out
 
-    def test_render_alias_truncated_to_25_chars(self):
+    def test_a_text_too_long_for_an_alias_is_the_description(self):
+        text = "A very very very very long description"
         tree = CanonicalIntent(interfaces=[
-            CanonicalInterface(
-                name="port1",
-                description="A very very very very long description",
-            ),
+            CanonicalInterface(name="port1", description=text),
         ])
         out = FortiGateCLICodec().render(tree)
-        # alias length should be <= 25 chars.
-        import re as _re
-        m = _re.search(r'set alias "([^"]*)"', out)
-        assert m
-        assert len(m.group(1)) <= 25
+        assert f'        set description "{text}"' in out.splitlines()
+        assert "set alias" not in out
 
     def test_render_static_route_uses_mask_form(self):
         tree = CanonicalIntent(static_routes=[

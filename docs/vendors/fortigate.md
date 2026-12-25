@@ -236,15 +236,29 @@ firewall translation is your primary need, see
   100` for a unit tagged 200).
 - **A VLAN's alias is its label.**  FortiOS names a VLAN after its
   interface (`VL_10`), and the parser reads the interface's `set
-  alias` as the description of the VLAN and of the interface.  Onto
+  alias` as the description of the VLAN, and of the interface where
+  that has no `set description`.  Onto
   IOS-XE CLI, NX-OS, EOS, AOS-S, Junos and OS10, which write one
   label for a VLAN, the alias is written as the VLAN's name (`name
   Users`).  Onto FortiOS another platform's VLAN label (an IOS-XE
   `name`, an OPNsense `<descr>`) is the alias of the VLAN's
-  interface where that interface states no description of its own,
-  cut to the 25 characters an alias holds; where it states one, the
-  alias is the interface's description and the label is in a `#
-  review:` line beside it.
+  interface, cut to the 25 characters an alias holds, and the
+  interface's own description is its `set description`.
+- **An interface has an alias of 25 characters and a description of
+  255** (`set alias`, `set description`).  The description is the
+  one translated, and the alias where there is none.  Where both are
+  set and differ, the alias is written onto a FortiOS target only,
+  and a row of the job names the interface.  Onto FortiOS a
+  description of another platform is the alias, or `set description`
+  where it is longer than an alias holds; one of more than 255
+  characters is cut, under a `# review:` line and a warning of the
+  job.  A FortiOS config gets back the lines it states: a short
+  description is not made an alias.  Fortinet's CLI reference does not say whether
+  the two lengths count characters or bytes.  Netcanon counts
+  characters: check a text near either length that is not plain
+  English letters.  ⚠️ Up to 0.8.2 `set description` was not read,
+  with no word, and every description was written as an alias, cut at
+  25 characters.
 - A DHCP client (`set mode dhcp` on the interface) — ⚠️ written and
   not read up to 0.7.7, so a FortiOS interface that takes its address
   by DHCP was an interface with no address on every target.  `set
@@ -680,9 +694,10 @@ parse.
   `partial` for its VRF.  ⚠️ Up to 0.7.7 it was written into the
   global table, where it routed traffic the source routed in
   another.
-- **`/interfaces/interface/config/description`** — an alias holds
-  25 characters, so a longer description of another vendor is cut at
-  the 25th.
+- **`/interfaces/interface/config/description`** — a description
+  holds 255 characters, so a longer one of another vendor is cut
+  there, under a `# review:` line; and a FortiOS alias beside a
+  description goes to a FortiOS target only.
 - **`/interfaces/interface/config/type`** — read from `set type`
   (physical, vlan, aggregate, redundant, loopback, tunnel) or a
   `set vlanid`, and otherwise taken from the name's shape.
