@@ -2100,8 +2100,9 @@ def translate_port_names(  # noqa: C901
         warnings.append(
             f"port_rename: the entry for {name!r} names it {out!r}; on "
             f"{target_codec.name} the number after the dot is the VLAN "
-            f"a sub-interface carries, and the source config tags it "
-            f"{tags[name]} — name it '<port>.{tags[name]}' to keep its tag"
+            f"a sub-interface carries, and its tag in the source config is "
+            f"{tags[name]} — name it '<port>.{tags[name]}' to carry that VLAN, "
+            f"or the one a VLAN map makes of it"
         )
 
     def after_its_stated_port(name: str, port: str) -> str:

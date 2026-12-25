@@ -672,7 +672,7 @@ def _render_interfaces(interfaces: list, lags: list | None = None) -> list[str]:
             # translator makes a VyOS name of, or an entry that
             # named it so.)
             lines.append("        " + _review("review: " + review(
-                f"the source config tags this interface "
+                f"its tag is "
                 f"{iface.dot1q_vlan}; on VyOS a tag is a vif of its port, "
                 f"and this block carries none",
                 f"interfaces {btype} {bname}",
@@ -703,7 +703,7 @@ def _render_interfaces(interfaces: list, lags: list | None = None) -> list[str]:
                 # sub-interface so (the translator names one by its
                 # tag).  Written as it was named, and said.
                 lines.append("        " + _review("review: " + review(
-                    f"the source config tags this sub-interface {tag}, and "
+                    f"its tag is {tag}, and "
                     f"a vif's number is its VLAN: it carries {vid}",
                     f"interfaces {btype} {bname} vif {vid}",
                 )))

@@ -252,7 +252,7 @@ def test_the_bare_pipeline_says_the_tag_is_not_carried(key: str) -> None:
     for sub in src.subs:
         lines = blocks[("interfaces", f"ethernet {src.port}.{sub.unit}")]
         assert lines[0] == (
-            f"/* review: the source config tags this interface {sub.tag}; on "
+            f"/* review: its tag is {sub.tag}; on "
             f"VyOS a tag is a vif of its port, and this block carries none */"
         )
 
@@ -310,18 +310,19 @@ def test_an_entry_that_gives_a_unit_another_number_is_said() -> None:
     job = run_plan_with_checked_names(ios, vyos, _ONE_TAG, port_rename_map=entry)
     assert job.status == MigrationJobStatus.partial, job.error
     assert [str(text) for text in job.warnings if str(text).startswith("Review:")] == [
-        f"Review: interfaces ethernet {port} vif 300 -- the source config tags "
-        f"this sub-interface 200, and a vif's number is its VLAN: it carries 300."
+        f"Review: interfaces ethernet {port} vif 300 -- its tag "
+        f"is 200, and a vif's number is its VLAN: it carries 300."
     ]
     assert (
         f"port_rename: the entry for 'GigabitEthernet0/0/2.300' names it "
         f"'{port}.300'; on vyos the number after the dot is the VLAN a "
-        f"sub-interface carries, and the source config tags it 200 — name "
-        f"it '<port>.200' to keep its tag"
+        f"sub-interface carries, and its tag in the source config is 200 — "
+        f"name it '<port>.200' to carry that VLAN, or the one a VLAN map "
+        f"makes of it"
     ) in job.warnings
     lines = _blocks(job.rendered)[("interfaces", f"ethernet {port}")]
     assert lines[lines.index("vif 300 {") - 1] == (
-        "/* review: the source config tags this sub-interface 200, and a "
+        "/* review: its tag is 200, and a "
         "vif's number is its VLAN: it carries 300 */"
     )
     at = lines.index("vif 200 {")
