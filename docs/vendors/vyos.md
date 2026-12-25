@@ -617,7 +617,11 @@ real set-form) capture are welcomed via
   and the output has a `/* review */` line before the `vif`.  A
   Q-in-Q unit is named by its outer tag, its inner tag listed as a
   loss, so the units of one service VLAN on a port are one name, which
-  the job lists; no such unit is written (above).  ⚠️ Up to 0.7.7
+  the job lists; no such unit is written (above).  A VLAN map that
+  gives VLAN 200 another id renumbers the `vif` with it, and what names
+  it; up to 0.8.2 the output kept `vif 200`, under a comment line.  See
+  "What a VLAN map does to the VLAN's interface" in
+  [`CAPABILITIES.md`](../CAPABILITIES.md).  ⚠️ Up to 0.7.7
   every such unit was written with its unit number, a VLAN it is not
   tagged with; translate such a config again.
 - **`protocols bgp` / `protocols ospf` are SHARED with Junos.**  Both

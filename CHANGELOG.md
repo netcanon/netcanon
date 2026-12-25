@@ -1443,6 +1443,21 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Onto VyOS, a sub-interface goes with its VLAN when a VLAN map
+  renumbers it.**  The number of a VyOS `vif` is its VLAN.  With VLAN
+  20 renumbered 99 on the VLANs pane, a routed sub-interface of VLAN 20
+  was still written `vif 20`, under a comment line, in a job that was
+  `partial`: the output carried VLAN 20 and had no VLAN 99.  0.8.2
+  writes `vif 20` too.  Now it is `vif 99`, and a static route or a
+  VXLAN source that names it follows.  Two VLANs that swap ids swap,
+  and a chain moves each once.  Two that end on one id on one port are
+  one `vif` with both addresses, and a warning names each setting that
+  is not carried over; where the two are in different routing tables,
+  the one the map moves is left out with its addresses and its routes,
+  a row names both, and the job is `partial`.  An entry of the port map
+  that gives the sub-interface a number of its own stands before the
+  VLAN map, and the job says so.
+
 - **A FortiOS interface's `set description` is translated.**  A FortiOS
   interface has two texts, `set alias` (at most 25 characters) and `set
   description` (at most 255).  The parser read the alias only.  A

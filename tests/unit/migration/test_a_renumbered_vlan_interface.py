@@ -388,7 +388,7 @@ def test_the_vlan_interfaces_of_every_committed_config(target: str) -> None:
     names an interface that is not there; and the job says what it
     said."""
     codec = get_codec(target)
-    asked = placed = stayed = 0
+    asked = placed = 0
     for source, path in _captures():
         parser = get_codec(source)
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -419,19 +419,12 @@ def test_the_vlan_interfaces_of_every_committed_config(target: str) -> None:
             wanted = Counter(
                 {(ip, vlans.get(vlan, vlan)): n for (ip, vlan), n in under.items()}
             )
-            if now != wanted:
-                # A vif's number is its VLAN, and the map does not move
-                # it: the output and the job say which VLAN it carries.
-                assert target == "vyos", (path.name, vlans)
-                for _, vlan in now - wanted:
-                    assert any(f"it carries {vlan}." in said for said in job.warnings)
-                stayed += 1
+            assert now == wanted, (path.name, vlans)
             placed += sum(vlan in vlans for _, vlan in under)
             assert job.status is plain.status, (path.name, vlans)
             assert not job.unshown_entries
     assert asked >= 90
     assert placed >= _PLACED.get(target, 180), placed
-    assert stayed == (5 if target == "vyos" else 0)
 
 
 #: How many addresses of a VLAN the map moves the test below finds under

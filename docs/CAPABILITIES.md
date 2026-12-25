@@ -2795,6 +2795,15 @@ goes along:
   secondary ones, and a warning names what is not carried over.
   OPNsense takes one address an interface: the second is a loss the
   job lists;
+* onto VyOS, whose `vif` has no tag but its number, a routed
+  sub-interface goes the same way on its port: with `{20: 99}`, `eth1`
+  `vif 20` is `vif 99`.  Two made one are one `vif` only where both are
+  in one VRF, or in none; otherwise the one the map moves is left out
+  with its addresses and routes, a row names both, and the job is
+  `partial`.  An entry of the port map that names a sub-interface with
+  a number other than its tag (`eth1.77`) stands before the VLAN map: a
+  `/* review */` line and a warning say that it carries VLAN 77.  On
+  every other target the name stands and its tag is renumbered;
 * `null` drops the VLAN with its interface, and the job says which
   routes and pools went with it.
 

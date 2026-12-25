@@ -451,7 +451,10 @@ class CodecBase(ABC):
     #: Across vendors a sub-interface goes where its port goes; onto
     #: such a target one with a tag goes as ``<port>.<tag>``, not
     #: ``<port>.<unit>`` -- written with its unit number, a Junos
-    #: ``unit 100 vlan-id 200`` carried VLAN 100.  ``False`` where the
+    #: ``unit 100 vlan-id 200`` carried VLAN 100.  And by the VLAN pass
+    #: (:func:`~netcanon.migration.canonical.vlan_names.translate_vlan_ids`),
+    #: which renames such a sub-interface when a VLAN map moves its tag.
+    #: ``False`` where the
     #: number in a sub-interface's name is free and the tag is a line
     #: of its own (``encapsulation dot1Q``, ``vlan-id``, ``set
     #: vlanid``), which is every other platform that ships;

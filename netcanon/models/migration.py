@@ -614,7 +614,9 @@ class MigrationJob(BaseModel):
             the output does not hold as the source has them, and
             makes the job ``partial``
             (``_tier3_detection.row_that_holds_the_job``); no other
-            row does.
+            row does.  The pipeline adds such a row for a
+            sub-interface that a VLAN map gave the tag of another in
+            another routing table.
             A parser may also list a statement it read and left out
             on purpose (a Junos statement the source had
             deactivated, an IOS XR stanza held for an interface the
@@ -1178,10 +1180,11 @@ class MigrationJob(BaseModel):
     #: the old name in the output is then the VLAN's own declaration.
     _off_their_vlan: list[str] = PrivateAttr(default_factory=list)
 
-    #: VLAN interfaces the VLAN map gave another name with their VLAN
+    #: VLAN interfaces the VLAN map gave another name with their VLAN,
+    #: and sub-interfaces it gave another with their tag
     #: (``VlanRenameResult.interfaces``), by the name the port
     #: translator left each under; ``None`` for one that went with a
-    #: dropped VLAN.  Handed over the same way: what a name of the
+    #: dropped VLAN or was left out.  Handed over the same way: what a name of the
     #: source config ended on is read through this.
     _vlan_interfaces: dict[str, str | None] = PrivateAttr(default_factory=dict)
 

@@ -729,7 +729,9 @@ def run_plan_with_overrides(  # noqa: C901
             Collisions (two source IDs → same target ID) trigger
             merge-by-union of port memberships.  A VLAN's routed
             interface moves, is merged or is dropped with it, under the
-            name the target has for it (``translate_vlan_ids``).
+            name the target has for it, and so does a sub-interface on
+            a target that names one by its tag
+            (``translate_vlan_ids``).
         local_user_rename_map: Optional source_name → target_name
             override map for :class:`CanonicalLocalUser.name`.
             Same None-vs-{} sentinel semantics.  ``None`` values
@@ -949,6 +951,7 @@ def run_plan_with_overrides(  # noqa: C901
         vlan_transform, vlan_result = build_vlan_rename_transform(
             rename_map=vlan_rename_map,
             interface_name=lambda vlan_id: _own_name(target, vlan_id),
+            named_by_tag=getattr(target, "units_are_named_by_their_tag", False),
         )
         override_transforms.append(vlan_transform)
 
@@ -1047,6 +1050,20 @@ def run_plan_with_overrides(  # noqa: C901
         job.warnings.extend(what_went_lines(
             "vlan_rename", dropped="VLAN's interface", **vlan_result.taken.model_dump(),
         ))
+        # A sub-interface the map gave the tag of another on its port,
+        # in another routing table, is not in the output, and nothing
+        # else says so where a program looks.
+        job.dropped_tier3_sections.extend(vlan_result.left_out)
+        job.warnings.extend(what_went_lines(
+            "vlan_rename", dropped="sub-interface",
+            **vlan_result.taken_with_left_out.model_dump(),
+        ))
+        if vlan_result.left_out and job.rendered is not None:
+            _hold(job, (
+                f"{len(vlan_result.left_out)} sub-interface(s) are left out: "
+                "the VLAN map put two on one tag of a port, in different "
+                "routing tables. The rows of what was not translated name them."
+            ))
         # And where the map took each VLAN interface: ``port_renames``
         # says where the port translator did, before it.
         job._vlan_interfaces = dict(vlan_result.interfaces)

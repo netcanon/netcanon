@@ -84,7 +84,11 @@ VLAN 30.  All the entries of a map are one change: two VLANs that swap
 ids swap their interfaces, and only the interfaces of VLANs that end on
 ONE id are joined.  Dropped with its VLAN, an interface takes what refers
 to it, and the job says so.  A routed sub-interface is not a VLAN's
-interface: its 802.1Q tag is rewritten, and its name stands.
+interface: its 802.1Q tag is rewritten, and its name stands -- but on a
+target that names one by its tag (VyOS ``eth1 vif 20`` is ``eth1.20`` and
+carries VLAN 20), where it goes with its tag by the same rules, on its
+own port, and two that end on one tag are joined only where they are in
+one routing table.
 """
 
 from __future__ import annotations
@@ -96,7 +100,8 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field
 
 from .._routing_instances import name_vlan_instances, vlan_instances
-from .port_names import TakenWithDrops, _strip_dropped_ports, rewrite_port_names
+from .._tier3_detection import row_that_holds_the_job
+from .port_names import TakenWithDrops, _strip_dropped_ports, rewrite_port_names, split_unit
 from .transforms import (
     TRUNK_ALLOWED_SPECIFICITY_BOUND,
     is_every_vlan,
@@ -130,15 +135,26 @@ class VlanRenameResult(BaseModel):
     was stripped from the canonical tree before render."""
 
     interfaces: dict[str, str | None] = Field(default_factory=dict)
-    """What became of each VLAN interface whose VLAN the map moved and
-    whose name is another now: its name as the port translator left it
-    to the name it has in the output, or ``None`` where it went with a
-    dropped VLAN.  One that was merged is on the name of the one it was
-    merged into."""
+    """What became of each VLAN interface, and of each sub-interface
+    named by its tag, whose VLAN the map moved and whose name is another
+    now: its name as the port translator left it to the name it has in
+    the output, or ``None`` where it went with a dropped VLAN or was left
+    out (:attr:`left_out`).  One that was merged is on the name of the
+    one it was merged into."""
 
     taken: TakenWithDrops = Field(default_factory=TakenWithDrops)
     """What went with the interfaces of the dropped VLANs: a static
     route out of one, a DHCP pool on one."""
+
+    left_out: list[str] = Field(default_factory=list)
+    """A row for each sub-interface that is not in the output: the map
+    gave it the tag of another on its port, a port carries a tag once on
+    the target, and the two are in different routing tables.  Each names
+    both, and holds the job ``partial``
+    (:func:`.._tier3_detection.row_that_holds_the_job`)."""
+
+    taken_with_left_out: TakenWithDrops = Field(default_factory=TakenWithDrops)
+    """What went with the sub-interfaces of :attr:`left_out`."""
 
     warnings: list[str] = Field(default_factory=list)
     """Per-VLAN advisories — collision hits, interface-detachment
@@ -150,6 +166,7 @@ def translate_vlan_ids(  # noqa: C901
     rename_map: dict[int, int | None] | None = None,
     *,
     interface_name: Callable[[int], str] | None = None,
+    named_by_tag: bool = False,
 ) -> VlanRenameResult:
     """Apply *rename_map* to *intent* in-place and return a summary.
 
@@ -245,6 +262,9 @@ def translate_vlan_ids(  # noqa: C901
             id (``irb.10``, ``vlan 10``), ``""`` where it has no such
             name.  ``None``: only a name of the form ``Vlan<N>``, in any
             spelling, is taken to say its VLAN.
+        named_by_tag: The target's sub-interface is named by its tag
+            (``CodecBase.units_are_named_by_their_tag``: VyOS), so one
+            called ``<port>.<tag>`` is renamed with its tag.
 
     Returns:
         :class:`VlanRenameResult` summarising the changes.
@@ -424,6 +444,8 @@ def translate_vlan_ids(  # noqa: C901
     # ------------------------------------------------------------------
     # Pass 2 — update every VLAN-referring field on interfaces.
     # ------------------------------------------------------------------
+    # The tag each sub-interface had, where the map gives it another.
+    old_tags: dict[int, int] = {}
     for iface in intent.interfaces:
         # Access VLAN
         if iface.access_vlan is not None:
@@ -503,6 +525,7 @@ def translate_vlan_ids(  # noqa: C901
                 # The port's untagged frames went to the tag.
                 iface.dot1q_native = False
             elif iface.dot1q_vlan in renames:
+                old_tags[id(iface)] = iface.dot1q_vlan
                 iface.dot1q_vlan = renames[iface.dot1q_vlan]
 
         # Trunk allowed list — remove drops, rename renames, dedupe.
@@ -594,9 +617,12 @@ def translate_vlan_ids(  # noqa: C901
                     ))
 
     # ------------------------------------------------------------------
-    # Pass 2b — a VLAN's routed interface goes with its VLAN (#18).
+    # Pass 2b — a VLAN's routed interface goes with its VLAN (#18), and
+    # so does a sub-interface the target names by its tag.
     # ------------------------------------------------------------------
-    _move_their_interfaces(intent, renames, drops, interface_name, result)
+    _move_their_interfaces(
+        intent, renames, drops, interface_name, result, old_tags if named_by_tag else None,
+    )
 
     # ------------------------------------------------------------------
     # Pass 3 — VXLAN VNI records carry a vlan_id that must track the rename.
@@ -849,9 +875,14 @@ def _move_their_interfaces(
     drops: set[int],
     interface_name: Callable[[int], str] | None,
     result: VlanRenameResult,
+    old_tags: dict[int, int] | None = None,
 ) -> None:
     """Take each VLAN's routed interface where the map takes the VLAN
     (in place), and everything that refers to it.
+
+    And each sub-interface the target names by its tag, on its own port:
+    left as ``eth1.20`` with its tag moved to 99, a VyOS ``vif 20``
+    carried VLAN 20 and the output had no VLAN 99.
 
     Every interface is read before one is changed, and every name is
     rewritten in one pass: renamed one after the other, two VLANs that
@@ -863,22 +894,42 @@ def _move_their_interfaces(
         renames: Old id to new id.
         drops: The ids of the VLANs dropped.
         interface_name: As :func:`translate_vlan_ids`.
-        result: Gets the warnings, :attr:`VlanRenameResult.interfaces`
-            and :attr:`VlanRenameResult.taken`.
+        result: Gets the warnings, :attr:`VlanRenameResult.interfaces`,
+            :attr:`VlanRenameResult.taken` and what is said of a
+            sub-interface left out.
+        old_tags: The tag each sub-interface had whose tag the map
+            moved, by the ``id()`` of its record; ``None`` where the
+            target does not name a sub-interface by its tag.
     """
-    # Each VLAN interface by the id its VLAN has now.  A sub-interface
-    # with a tag is its port's, and its tag was rewritten with the
-    # port's other fields.
-    by_new_id: dict[int, list[tuple[int, CanonicalInterface]]] = {}
+    # Each VLAN interface by the id its VLAN has now ("" is no port), and
+    # each sub-interface called after its tag by its port and the tag it
+    # has now.  Elsewhere a sub-interface with a tag is its port's, and
+    # its tag was rewritten with the port's other fields.
+    by_new_id: dict[tuple[str, int], list[tuple[int, CanonicalInterface]]] = {}
     gone: dict[str, int] = {}
     for iface in intent.interfaces:
-        vlan_id = its_vlan(iface) if iface.dot1q_vlan is None else None
+        if iface.dot1q_vlan is not None:
+            if old_tags is None or iface.dot1q_inner_vlan is not None:
+                continue
+            old_tag = old_tags.get(id(iface), iface.dot1q_vlan)
+            port = _port_it_is_a_tag_of(iface.name, old_tag)
+            if port:
+                by_new_id.setdefault((port, iface.dot1q_vlan), []).append((old_tag, iface))
+            elif id(iface) in old_tags and not _port_it_is_a_tag_of(iface.name, iface.dot1q_vlan):
+                result.warnings.append(
+                    f"vlan_rename: sub-interface {iface.name!r} keeps its name "
+                    f"though its VLAN is renumbered {old_tag}->{iface.dot1q_vlan}: "
+                    f"the name was not made of its tag, and an entry of the "
+                    f"port map that gave it stands before the VLAN map"
+                )
+            continue
+        vlan_id = its_vlan(iface)
         if vlan_id is None:
             continue
         if vlan_id in drops:
             gone[iface.name] = vlan_id
             continue
-        by_new_id.setdefault(renames.get(vlan_id, vlan_id), []).append((vlan_id, iface))
+        by_new_id.setdefault(("", renames.get(vlan_id, vlan_id)), []).append((vlan_id, iface))
     for name, vlan_id in gone.items():
         result.warnings.append(
             f"vlan_rename: SVI interface {name!r} removed because VLAN "
@@ -890,7 +941,8 @@ def _move_their_interfaces(
     moves: dict[str, str] = {}
     ids: dict[str, tuple[int, int]] = {}
     joined: list[tuple[int, int, CanonicalInterface, CanonicalInterface]] = []
-    for new_id, group in by_new_id.items():
+    apart: dict[str, tuple[int, int, CanonicalInterface]] = {}
+    for (port, new_id), group in by_new_id.items():
         if all(old_id == new_id for old_id, _ in group):
             continue
         # The interface of the VLAN the others are merged into, or the
@@ -898,28 +950,39 @@ def _move_their_interfaces(
         kept_id, kept = next((pair for pair in group if pair[0] == new_id), group[0])
         for old_id, iface in group:
             if old_id != kept_id:
-                joined.append((old_id, new_id, kept, iface))
+                if port and iface.vrf != kept.vrf:
+                    # Merged, its networks would be in another routing
+                    # table than the source has them in.
+                    apart[iface.name] = (old_id, new_id, kept)
+                else:
+                    joined.append((old_id, new_id, kept, iface))
                 continue
             # Two interfaces of ONE VLAN are the config's own, and stay.
-            iface._of_vlan = new_id
-            name = _name_of_its_vlan(iface.name, old_id, new_id, interface_name)
+            if port:
+                name = f"{port}.{new_id}"
+            else:
+                iface._of_vlan = new_id
+                name = _name_of_its_vlan(iface.name, old_id, new_id, interface_name)
             if name != iface.name:
                 moves[iface.name] = name
                 ids[iface.name] = (old_id, new_id)
+    _leave_out(intent, apart, moves, result)
     absorbed = {id(iface) for _, _, _, iface in joined}
     intent.interfaces = [i for i in intent.interfaces if id(i) not in absorbed]
-    _give_way(moves, {iface.name for iface in intent.interfaces}, result)
+    units = {i.name for i in intent.interfaces if i.dot1q_vlan is not None}
+    _give_way(moves, {iface.name for iface in intent.interfaces}, units, result)
     for old_name, name in moves.items():
         old_id, new_id = ids[old_name]
         result.warnings.append(
-            f"vlan_rename: SVI interface renamed {old_name!r}->{name!r} to "
+            f"vlan_rename: {_kind(old_name, units)} renamed {old_name!r}->{name!r} to "
             f"track the VLAN {old_id}->{new_id} rename"
         )
     for old_id, new_id, kept, iface in joined:
         name = moves.get(kept.name, kept.name)
         left = _merge_interface(kept, iface)
+        what = "SVI" if iface.dot1q_vlan is None else "sub-interface"
         result.warnings.append(
-            f"vlan_rename: SVI {iface.name!r} merged into existing {name!r} "
+            f"vlan_rename: {what} {iface.name!r} merged into existing {name!r} "
             f"(VLAN {old_id}->{new_id} rename)"
             + (f"; not carried over from it: {', '.join(left)}" if left else "")
         )
@@ -928,6 +991,54 @@ def _move_their_interfaces(
     result.interfaces.update(moves)
     if moves:
         rewrite_port_names(intent, lambda name: moves.get(name, name), units=False)
+
+
+def _port_it_is_a_tag_of(name: str, tag: int) -> str:
+    """The port of *name* where *name* is ``<port>.<tag>``; else ``""``."""
+    split = split_unit(name)
+    return split[0] if split is not None and split[1] == str(tag) else ""
+
+
+def _kind(name: str, units: set[str]) -> str:
+    """What a warning calls the interface *name*; *units* are the names
+    of the sub-interfaces."""
+    return "sub-interface" if name in units else "SVI interface"
+
+
+def _leave_out(
+    intent: CanonicalIntent,
+    apart: dict[str, tuple[int, int, CanonicalInterface]],
+    moves: dict[str, str],
+    result: VlanRenameResult,
+) -> None:
+    """Take out of *intent* each sub-interface of *apart* (in place):
+    the map gave it the tag of another on its port, in another routing
+    table.  A port carries a tag once, so the target has one of the two.
+
+    Args:
+        intent: The tree.
+        apart: Its name to the tag it had, the tag the map gives it, and
+            the one that has that tag in the output.
+        moves: The names given so far, for the words.
+        result: Gets the rows and what went with each.
+    """
+    if not apart:
+        return
+    table_of = {i.name: i.vrf for i in intent.interfaces if i.name in apart}
+    for name, (old_id, new_id, kept) in apart.items():
+        result.left_out.append(row_that_holds_the_job(
+            f"vlan {old_id}->{new_id}: sub-interface {name} ({_table(table_of[name])}) "
+            f"is left out with its addresses -- {moves.get(kept.name, kept.name)} "
+            f"({_table(kept.vrf)}) has VLAN {new_id} on that port, where a VLAN is "
+            f"one interface, and the two are in different routing tables"
+        ))
+        result.interfaces[name] = None
+    _strip_dropped_ports(intent, set(apart), result.taken_with_left_out)
+
+
+def _table(vrf: str) -> str:
+    """The routing table of an interface, in words."""
+    return f"VRF {vrf}" if vrf else "the global table"
 
 
 def _name_of_its_vlan(
@@ -945,7 +1056,7 @@ def _name_of_its_vlan(
 
 
 def _give_way(
-    moves: dict[str, str], names: set[str], result: VlanRenameResult,
+    moves: dict[str, str], names: set[str], units: set[str], result: VlanRenameResult,
 ) -> None:
     """Take out of *moves* each rename whose new name is another
     interface's (in place), with a warning.
@@ -953,7 +1064,8 @@ def _give_way(
     A name says a VLAN only where the platform makes it (EOS
     ``Vlan30``).  On RouterOS ``vlan30`` can be the interface of VLAN 40,
     and the interface of VLAN 10, renumbered 30, then keeps its own
-    name; the one that was to have THAT name keeps its own in turn."""
+    name; the one that was to have THAT name keeps its own in turn.
+    *units* are the names of the sub-interfaces, for the words."""
     wants = {new: old for old, new in moves.items()}
     standing = [name for name in names if name in wants and name not in moves]
     while standing:
@@ -963,7 +1075,7 @@ def _give_way(
             continue
         del moves[old]
         result.warnings.append(
-            f"vlan_rename: SVI interface {old!r} keeps its name, since "
+            f"vlan_rename: {_kind(old, units)} {old!r} keeps its name, since "
             f"another interface is called {name!r}"
         )
         standing.append(old)
@@ -1023,6 +1135,7 @@ def build_vlan_rename_transform(
     rename_map: dict[int, int | None] | None = None,
     *,
     interface_name: Callable[[int], str] | None = None,
+    named_by_tag: bool = False,
 ) -> tuple[Callable[[CanonicalIntent], CanonicalIntent], VlanRenameResult]:
     """Return a pipeline-compatible transform + a result accumulator.
 
@@ -1034,6 +1147,7 @@ def build_vlan_rename_transform(
     Args:
         rename_map: As accepted by :func:`translate_vlan_ids`.
         interface_name: As accepted by :func:`translate_vlan_ids`.
+        named_by_tag: As accepted by :func:`translate_vlan_ids`.
 
     Returns:
         Tuple of ``(transform_fn, result)``.  The transform returns
@@ -1045,6 +1159,7 @@ def build_vlan_rename_transform(
     def _transform(intent: CanonicalIntent) -> CanonicalIntent:
         outcome = translate_vlan_ids(
             intent, rename_map=rename_map, interface_name=interface_name,
+            named_by_tag=named_by_tag,
         )
         # Copy outcome fields into the shared result so the caller can
         # inspect them after the pipeline completes.  Transforms are
@@ -1055,6 +1170,8 @@ def build_vlan_rename_transform(
         result.warnings.extend(outcome.warnings)
         result.interfaces.update(outcome.interfaces)
         result.taken.add(outcome.taken)
+        result.left_out.extend(outcome.left_out)
+        result.taken_with_left_out.add(outcome.taken_with_left_out)
         return intent
 
     return _transform, result
