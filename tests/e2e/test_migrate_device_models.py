@@ -1539,6 +1539,24 @@ end
 """
 
 
+#: A loopback called ``DMZ``: the FortiGate codec reads the name as a port.
+_FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT = """config system interface
+    edit "port1"
+        set ip 10.1.1.1 255.255.255.0
+        set type physical
+    next
+    edit "port2"
+        set ip 10.2.2.1 255.255.255.0
+        set type physical
+    next
+    edit "DMZ"
+        set ip 10.255.1.1 255.255.255.0
+        set type loopback
+    next
+end
+"""
+
+
 def _declare(page: Page, source_model: str, target_model: str) -> None:
     page.locator(_tid("migrate-rename-open-btn")).click()
     expect(page.locator(_tid("migrate-rename-modal"))).to_be_visible()
@@ -1618,13 +1636,13 @@ class TestWhatThePlanSaysBeyondPairs:
     def test_a_logical_name_on_a_port_the_target_lacks_needs_a_decision(
         self, page: Page, live_server_url: str,
     ) -> None:
-        """A FortiGate's stock aggregate is read as a port, and onto a
+        """A FortiGate's loopback ``DMZ`` is read as a port, and onto a
         QFX5120 it is given a port-shaped name (``ge-0/0/1``) that
         switch does not have.  It is kept, said, and asks for a
         decision."""
         mp = _translate(
             page, live_server_url, "fortigate_cli", "juniper_junos",
-            _FORTIGATE_WITH_AN_AGGREGATE,
+            _FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT,
         )
         _declare(page, "100E", "QFX5120-48Y")
         _apply(page)
@@ -1632,11 +1650,39 @@ class TestWhatThePlanSaysBeyondPairs:
         expect(page.locator(_tid("migrate-rename-plan-landed"))).to_contain_text(
             "1 on a port the target does not have"
         )
-        expect(page.locator(_tid("migrate-rename-plan-state-fortilink"))).to_contain_text(
+        expect(page.locator(_tid("migrate-rename-plan-state-DMZ"))).to_contain_text(
             "given the port name ge-0/0/1, which the target device does not have"
         )
-        expect(page.locator(_tid("migrate-rename-row-fortilink"))).to_have_class(
+        expect(page.locator(_tid("migrate-rename-row-DMZ"))).to_have_class(
             re.compile(r"\bneeds-decision\b")
+        )
+        expect(mp.status_summary).to_contain_text("partial")
+
+    def test_the_stock_aggregate_is_put_on_no_port(
+        self, page: Page, live_server_url: str,
+    ) -> None:
+        """``fortilink`` is an aggregate by its own ``set type``, and
+        has no number for a Junos bundle.  It is left under its source
+        name, said, and asks for a decision.  (It was read as a port,
+        and its address was on ``ge-0/0/1``.)"""
+        mp = _translate(
+            page, live_server_url, "fortigate_cli", "juniper_junos",
+            _FORTIGATE_WITH_AN_AGGREGATE,
+        )
+        _declare(page, "100E", "QFX5120-48Y")
+        _apply(page)
+        expect(_plan(page)).to_have_attribute("data-state", "warn")
+        expect(page.locator(_tid("migrate-rename-plan-landed"))).to_have_count(0)
+        expect(page.locator(_tid("migrate-rename-names-left"))).to_have_text(
+            "1 name left under its source name: not read as any kind of port"
+        )
+        expect(page.locator(_tid("migrate-rename-plan-pending"))).to_have_text(
+            "1 needs your decision"
+        )
+        expect(page.locator(_tid("migrate-rename-decision-fortilink"))).to_be_visible()
+        expect(mp.output).not_to_contain_text("ge-0/0/1")
+        expect(mp.output).to_contain_text(
+            "set interfaces fortilink unit 0 family inet address 10.255.1.1/24"
         )
         expect(mp.status_summary).to_contain_text("partial")
 

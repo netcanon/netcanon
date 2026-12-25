@@ -47,6 +47,7 @@ from tests.e2e.drawn import (
 from tests.e2e.helpers import MigratePage
 from tests.e2e.test_migrate_device_models import (
     _CISCO_SRC,
+    _FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT,
     _FORTIGATE_WITH_AN_AGGREGATE,
     _ROUTEROS_NAMED,
     CAPTURE_2930F,
@@ -472,12 +473,12 @@ class TestAcceptedDecisionsAreForOnePairing:
         self, page: Page, live_server_url: str,
     ) -> None:
         """A dropped name stays dropped and a KEPT one stays where it
-        landed: the stock FortiGate aggregate, given a port-shaped
+        landed: a FortiGate loopback called ``DMZ``, given a port-shaped
         name a QFX5120 lacks, is recorded under that name -- not as
         a drop."""
         _translate(
             page, live_server_url, "fortigate_cli", "juniper_junos",
-            _FORTIGATE_WITH_AN_AGGREGATE,
+            _FORTIGATE_WITH_A_LOOPBACK_READ_AS_A_PORT,
         )
         _declare(page, "100E", "QFX5120-48Y")
         _apply(page)
@@ -486,27 +487,27 @@ class TestAcceptedDecisionsAreForOnePairing:
             "1 needs your decision"
         )
         # The row that needs the decision is on screen, not folded away.
-        expect(page.locator(_tid("migrate-rename-row-fortilink"))).to_be_visible()
+        expect(page.locator(_tid("migrate-rename-row-DMZ"))).to_be_visible()
         page.locator(_tid("migrate-rename-plan-accept")).click()
         expect(page.locator(_tid("migrate-rename-plan-pending"))).to_have_text(
             "1 decision recorded — Apply to confirm"
         )
         body = _apply(page)
-        assert body["port_rename_map"] == {"fortilink": "ge-0/0/1"}
+        assert body["port_rename_map"] == {"DMZ": "ge-0/0/1"}
         expect(_plan(page)).to_have_attribute("data-state", "ok")
         # Accepted is not the same as fine: it is on a name the target
         # does not list, and the strip and the row go on saying so.
         off = page.locator(_tid("migrate-rename-plan-off-target"))
         expect(off).to_be_visible()
         expect(off).to_have_text("1 on a name the target does not list, by your own entries")
-        expect(page.locator(_tid("migrate-rename-row-fortilink"))).to_have_class(
+        expect(page.locator(_tid("migrate-rename-row-DMZ"))).to_have_class(
             re.compile(r"\bhas-offtarget\b")
         )
         assert alike(
-            painted_background(page.locator(_tid("migrate-rename-source-fortilink"))),
+            painted_background(page.locator(_tid("migrate-rename-source-DMZ"))),
             painted_token(page, PANE, "--badge-partial-bg"),
         )
-        expect(page.locator(_tid("migrate-rename-offtarget-fortilink"))).to_have_attribute(
+        expect(page.locator(_tid("migrate-rename-offtarget-DMZ"))).to_have_attribute(
             "title", "ge-0/0/1 is not a port the declared target device lists"
         )
         expect(page.locator(_tid("migrate-rename-status"))).to_have_text(
@@ -4573,3 +4574,50 @@ class TestTheNamesNoPairingDecides:
         expect(left).to_have_count(0)
         expect(strip).to_have_attribute("data-state", "ok")
         expect(mp.status_summary).to_contain_text("completed")
+
+    @pytest.mark.parametrize(
+        ("choice", "entry", "status", "drops"),
+        [
+            ("__KEEP__", "fortilink", "partial", []),
+            ("__DROP__", None, "completed", ["fortilink"]),
+        ],
+    )
+    def test_the_stock_aggregate_is_decided_on_its_own_row(
+        self, page: Page, live_server_url: str,
+        choice: str, entry: str | None, status: str, drops: list[str],
+    ) -> None:
+        """``fortilink``, left under its source name, is decided in its
+        row's list and not by the strip's button.  Kept or dropped, the
+        choice is sent, recorded, and asked for no more.  Kept, the job
+        stays ``partial`` for the bundle that Junos knows by another
+        name, and says which."""
+        mp = _translate(
+            page, live_server_url, "fortigate_cli", "juniper_junos",
+            _FORTIGATE_WITH_AN_AGGREGATE,
+        )
+        _declare(page, "100E", "QFX5120-48Y")
+        before = _apply_and_read(page)
+        assert before["untranslated_ports"] == ["fortilink"]
+        pending = page.locator(_tid("migrate-rename-plan-pending"))
+        expect(pending).to_have_text("1 needs your decision")
+        expect(page.locator(_tid("migrate-rename-plan-accept"))).to_have_count(0)
+
+        choose_override(page, "fortilink", choice)
+        expect(pending).to_have_text("1 decision recorded — Apply to confirm")
+        with page.expect_request(
+            lambda sent: sent.method == "POST" and "/migration/plan" in sent.url
+        ) as sent:
+            after = _apply_and_read(page)
+        assert sent.value.post_data_json["port_rename_map"] == {"fortilink": entry}
+
+        assert (after["status"], after["untranslated_ports"], after["port_drops"]) == (
+            status, [], drops,
+        )
+        assert any(
+            "the LAG fortilink is written as ae0" in line for line in after["warnings"]
+        ) == (choice == "__KEEP__")
+        expect(pending).to_have_count(0)
+        expect(page.locator(_tid("migrate-rename-names-left"))).to_have_count(0)
+        expect(page.locator(_tid("migrate-rename-decision-fortilink"))).to_have_count(0)
+        expect(_plan(page)).to_have_attribute("data-state", "ok")
+        expect(mp.status_summary).to_contain_text(status)
