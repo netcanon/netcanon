@@ -232,11 +232,11 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 5 cells and, unusually, on every single record: all 86
+      Drifts on all 5 cells and, unusually, on every single record: all
       lose the IANA type hint entirely, going to the empty string, with ZERO
-      survivors of any type — 68 `ianaift:ethernetCsmacd`, 10
-      `ianaift:l3ipvlan`, 7 `ianaift:ieee8023adLag` and the single
-      `ianaift:softwareLoopback` all drop.
+      survivors of any type — `ianaift:ethernetCsmacd`, `ianaift:l3ipvlan`,
+      `ianaift:ieee8023adLag` and the single `ianaift:softwareLoopback` all
+      drop.
       Both matrices declare `/interfaces/interface/config/type` LOSSY in
       their own right, and vyos states the mechanism: it declares no IANA
       ifType and re-derives one from the interface-NAME shape (`ethN` ->

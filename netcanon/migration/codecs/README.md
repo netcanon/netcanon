@@ -108,6 +108,11 @@ netcanon/migration/codecs/<vendor>/
 │                       # tagged on its port, a VLAN interface as the
 │                       # VLAN its record names, by id and never by
 │                       # name; a review line for each it cannot write
+├── systems.py          # (juniper_junos) the logical systems and the
+│                       # tenants of a config, which are routers of
+│                       # their own and are not read: which interfaces
+│                       # the config gives one, what those route left
+│                       # out of the tree, and the rows that say so
 └── _svi_absorption.py  # (aruba_aoss) documents the 3-codepath rule
                         # that absorbs SVI L3 into VLAN stanzas
 ```

@@ -1722,7 +1722,15 @@ and true of the same sentence — they are not in the output:
   statement one of the detector's
   patterns below takes is that pattern's row (`set firewall filter
   <name>`), in an applied group as well; one row a path, and past the
-  bound one row counts the paths not listed.  A group that is not
+  bound one row counts the paths not listed.  A statement of a
+  logical system or of a tenant, neither of which is translated, is
+  such a row, with `<name>` for the system's own; but the interfaces
+  configured under one are a row that names the system, and an
+  interface of the top that its routing instance names is written
+  without what it routes and is named: those rows make the job
+  `partial`
+  ([`vendors/juniper_junos.md`](vendors/juniper_junos.md#common-gotchas)).
+  A group that is not
   applied is not in force, and gives none of these rows: it is one
   `unapplied: groups <name>` row (above).  An `apply-groups` below
   the top level gives that level what the group holds under the

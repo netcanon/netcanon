@@ -144,9 +144,9 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The OS10 parser types an interface by its name (`ethernet`, `mgmt`,
-      `port-channel`, `loopback`, `vlan`), so on this path, where the 86
-      interfaces on 4 inputs keep their FortiOS names, 83 read back as `other`
-      and 2 with a type.  With port names translated, a port or a management
+      `port-channel`, `loopback`, `vlan`), so on this path, where the
+      interfaces keep their FortiOS names, all read back as `other` but two,
+      whose names begin as an OS10 name does.  With port names translated, a port or a management
       port given an OS10 name, and an aggregate given a port-channel name,
       reads back with its type; a name the translator gives no OS10 form (a
       tunnel, a loopback under a FortiOS name, `ssl.root`) is listed, and the

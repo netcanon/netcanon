@@ -157,10 +157,10 @@ per_field_expectation:
       (ethernet -> ethernetCsmacd, vlan -> l3ipvlan, port-channel ->
       ieee8023adLag, loopback -> softwareLoopback, mgmt -> ethernetCsmacd),
       and the check keeps the source's names.  So a RouterOS name reads as
-      `other`: 21 ports, 5 bridges, 2 bonds, 4 VLAN interfaces named in words
-      and 1 WireGuard interface.  A bridge named `loopback` reads as a
+      `other`: a port, a bridge, a bond, a VLAN interface named in words
+      and a WireGuard interface.  A bridge named `loopback` reads as a
       loopback, a VLAN interface whose name begins as OS10's management port
-      does reads as a port, and the 3 `vlan<N>` interfaces keep their type.
+      does reads as a port, and a `vlan<N>` interface keeps its type.
       With port names translated, a port the translator can read and a bond
       are given OS10 names and types; a bridge, a VLAN interface, a tunnel and
       a port named in words keep their RouterOS names, which the job lists,

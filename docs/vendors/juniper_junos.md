@@ -681,6 +681,10 @@ Every lossy path is severity `warn`.
   <name>` -- and two such blocks that end at one label are one row.  A
   bare `set <path>` line is an empty block, and has none.  ⚠️ Up to
   0.8.2 only `protocols { ... }` was a row.
+  A statement of a logical system or of a tenant is a row with
+  `<name>` for the system's name (`set logical-systems <name>
+  protocols`); its interfaces have rows of their own ("Common
+  gotchas").
   A line in no hierarchy level
   this parser knows (a line that is no statement, or a statement
   whose first word is no top-level statement) is counted in one row
@@ -1485,6 +1489,36 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   pages do not say whether either statement takes effect there (the
   `groups` statement's page says its contents "are to be applied
   elsewhere in the configuration"), so neither is read.
+- **A logical system (`logical-systems <name>`) and a tenant
+  (`tenants <name>`) are not translated, and one that has an
+  interface makes the job `partial`.**  Each is a router of its own
+  on the device, and the output of a job is one router.  Two things
+  are said by name, in rows that end `the job is partial for this`:
+  - The interfaces configured under it (`set logical-systems LS1
+    interfaces ...`) are in no output.  The row names the system.
+  - An interface configured at the top, which a routing instance of
+    the system names (`set tenants T1 routing-instances RI interface
+    ge-0/0/1.5`), keeps its record -- its description, its MTU, its
+    VLAN tag -- without what it routes: its addresses, its DHCP
+    client, its VRRP groups, the DHCP pools on it and the static
+    routes out of it.  It is matched by its unit, so unit 0 of the
+    same port stays as it was.  Put it in a VRF, or on a router of
+    its own, on the target.  One that a routing instance at the top
+    names as well is translated as in that instance, and its row says
+    to check which of the two it is in.
+  A deactivated statement, and one of a group applied nowhere, is not
+  in force and changes nothing.  A group (`groups`) that can state an
+  address of an interface left out is not written back onto a Junos
+  target, and a row names it; the other groups are.  ⚠️ Neither form
+  is confirmed, and no configuration we hold has one.  Juniper's
+  "Tenant Systems Overview" says in words that a tenant's routing
+  instance names an interface of the top, and no command line was
+  seen there; the page on logical systems could not be opened.  That
+  a tenant takes an `interfaces` level of its own is read nowhere,
+  and one would be named the same way.  (Up to 0.8.2 the
+  first was counted in the row of lines in no hierarchy level, and
+  the second was written with its addresses into the one table of the
+  target, both in jobs that could say `completed`.)
 
 ## See also
 

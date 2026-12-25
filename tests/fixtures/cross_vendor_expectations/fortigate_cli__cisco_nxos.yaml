@@ -176,8 +176,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifts on all 5 cells and, unlike the switch-to-switch pairs where this
-      is confined to one management port, it hits every record but two: 21,
-      19, 32 and 11 interfaces respectively come back `ianaift:other`.  NX-OS
+      is confined to one management port, it hits every record but two: the
+      others come back `ianaift:other`.  NX-OS
       infers the IANA ifType from the interface NAME prefix (`Ethernet`,
       `loopback`, `Vlan`, `port-channel`, `nve`, `mgmt`).  Two FortiGate names
       begin with one and keep their type -- `loopback0` of the kitchen-sink

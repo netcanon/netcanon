@@ -1014,7 +1014,12 @@ source has them"**, the rows of the "Detected in source but not
 translated" banner that end `the job is partial for this` name the
 interfaces and say why: a FortiOS or RouterOS interface in a VRF is
 written without its addresses, since no VRF of those two is read, or
-in the global table where the row says so.  No entry of a map settles
+in the global table where the row says so; and the interfaces of a
+Junos logical system or tenant are left out, or written without their
+addresses, since neither is read.  An interface that a routing instance
+of the Junos device's own names as well has its addresses in the output:
+its row says `check which it is in`, and there is nothing to put back
+where the output has it right.  No entry of a map settles
 it: put the interface in its VRF on the target, and compare its
 addresses with the source.  If it
 begins **"Port mapping is incomplete"** you

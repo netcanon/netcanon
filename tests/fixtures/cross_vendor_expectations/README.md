@@ -148,6 +148,29 @@ omitted, so the coverage gap is explicit.
     header comments count no cells of a run ("6 fixture cells", "0
     render errors", a tally of the dispositions): the same test module
     fails for one.
+
+    **A new input under `tests/fixtures/real/` or
+    `tests/fixtures/synthetic/` moves these counts for every pair of
+    its source**, whatever the change around it is for.  All three, in
+    this order, before the change is pushed:
+
+    1. `python tools/run_full_mesh.py --matrix`, then
+       `python tools/run_phase4_reconciliation.py --write-baseline`
+       (the table and the baseline, in a commit of their own);
+    2. `python tools/refresh_measured_counts.py --archive
+       tests/fixtures/real/_phase4_runs/<the run just made>.json
+       --write`, which needs no second run of the mesh.  Read each
+       sentence whose DRIFTED count went up: a count made equal to the
+       run hides a new loss as well as it follows an old one;
+    3. `pytest tests/integration/test_cross_mesh_ci_guard.py`, the test
+       that fails where step 2 was left out.
+
+    Then the test modules that read every input.  Most of them name no
+    folder: they call `_captures()`, of
+    `tests/unit/migration/test_a_review_line_holds_the_job.py`, or a
+    `_captures`, `_committed` or `_corpus` of their own.  A search for
+    the folder's path does not find them; `grep -rlE
+    "\b_(captures|committed|corpus)\w*\(" tests` does.
 5.  Honest classification beats optimistic.  When you can't decide
     after ~5 minutes, mark `lossy` with `reason: "deferred to
     subsequent audit pass"` and move on — `meta.certainty` already

@@ -232,10 +232,10 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 6 cells and it is total: 44 of 45 records carry an IANA
-      type hint on the source side and ALL 44 come back as the empty string.
-      The breakdown is uniform — 28 `ianaift:ethernetCsmacd`, 8
-      `ianaift:l3ipvlan`, 6 `ianaift:bridge` and 2 `ianaift:ieee8023adLag` all
+      Drifts on all 6 cells and it is total: every record that carries an
+      IANA type hint on the source side comes back as the empty string.
+      The breakdown is uniform — `ianaift:ethernetCsmacd`,
+      `ianaift:l3ipvlan`, `ianaift:bridge` and `ianaift:ieee8023adLag` all
       drop, with nothing surviving in any category. Both matrices already
       declare `/interfaces/interface/config/type` LOSSY in their own right, so
       the loss is expected; the totality is the part worth recording.  The

@@ -42,7 +42,9 @@ protocols bgp``, ``set system services ssh``), never a name or a value
 (:func:`_what_no_reader_takes`, ``_tier3_detection.unread_level_rows``).
 A statement of a VLAN or of a routing instance is one of these, with
 ``<name>`` for the name it is under (``set routing-instances <name>
-protocols bgp``); and a VLAN with no number of its own is in a row by
+protocols bgp``), and so is one of a logical system or of a tenant
+(``set logical-systems <name> protocols``), whose interfaces have rows
+of their own (:mod:`.systems`); and a VLAN with no number of its own is in a row by
 its name (:func:`_vlans_of_no_number_row`).
 A statement the Tier-3 detector's patterns take keeps the detector's
 row; one under a group the config applies, which the detector does not
@@ -208,6 +210,7 @@ from .port_names import (
 from .snmp_notify import LABELS as _NOTIFY_LABELS
 from .snmp_notify import LEVELS as _V3_ACCESS_LEVELS
 from .snmp_notify import V3Notifications, statement_key
+from .systems import SYSTEMS, SystemsOfTheirOwn
 
 logger = logging.getLogger(__name__)
 
@@ -1276,6 +1279,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # there, read back among its device's units, and written
         # elsewhere by a second pass.  One sort, after the last.
         intent.interfaces.sort(key=lambda i: _natural_port_sort_key(i.name))
+    # What an interface routes that a logical system's or a tenant's
+    # routing instance names (:mod:`.systems`): left out here, where
+    # each interface has its record and no unit is folded onto a VLAN.
+    found.systems.leave_out(intent, irb_state, dhcp_group_iface)
 
     # --- Phase 4 rank-4: LAG / IRB / L2 vlan-members post-pass ---
     #
@@ -1667,6 +1674,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     own = own_addresses_of(intent)
     records = {i.name for i in ticked(intent.interfaces)}
     for pool_key, entry in ticked(dhcp_pool_state.items()):
+        interface = "" if pool_key.startswith("_legacy:") else (
+            dhcp_group_iface.get(pool_key, "") or _single_pool_fallback
+        )
+        if found.systems.serves(interface, entry.get("network", "")):
+            continue
         # A pool's ranges are read by name; the tree holds every run of
         # them, less what the pool excludes
         # (``dhcp_pools.pool_reading``), and rows say what is not read.
@@ -1791,6 +1803,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_tunnel_rows(found),
         *_client_option_rows(found),
         *_vrrp6_rows(found),
+        *found.systems.rows(),
         *unit_rows,
         *macs_not_read,
         *_vlans_of_no_number_row(intent, found),
@@ -3003,14 +3016,19 @@ class _Found:
         # view holds: a user whose group restricts it is left out after
         # the last line (:class:`~.._helpers.V3Groups`).
         self.v3_groups = V3Groups()
+        # What the statements of a logical system and of a tenant say of
+        # interfaces (:class:`~.systems.SystemsOfTheirOwn`).
+        self.systems = SystemsOfTheirOwn()
 
 
 #: The first words of a statement that this parser knows as a top-level
 #: statement of a Junos configuration: those of the table of top-level
 #: statements in Juniper's "CLI Configuration Mode Overview", with
-#: ``apply-groups``, and those the committed Junos inputs hold besides
+#: ``apply-groups``, those the committed Junos inputs hold besides
 #: (``multi-chassis``, ``poe``, ``switch-options``, ``version``,
-#: ``virtual-chassis``, ``vlans``).  A statement that begins with any
+#: ``virtual-chassis``, ``vlans``), and the two levels that hold a
+#: router of its own (``logical-systems``, ``tenants``:
+#: :mod:`.systems`).  A statement that begins with any
 #: other word is counted, in one row that shows nothing of its text
 #: (``_tier3_detection.no_level_row``), and never named: named after a
 #: word of the text, any text whose lines begin ``set`` would have rows
@@ -3020,11 +3038,12 @@ _TOP_LEVELS: frozenset[str] = frozenset({
     "firewall", "forwarding-options", "groups", "interfaces", "policy-options",
     "protocols", "routing-instances", "routing-options", "security", "snmp", "system",
     "multi-chassis", "poe", "switch-options", "version", "virtual-chassis", "vlans",
+    "logical-systems", "tenants",
 })
 
 #: The levels whose next word is a name the operator chose, and what
 #: a path has in the name's place, in the tables and in a row.
-_NAMED_LEVELS = frozenset({"routing-instances", "vlans"})
+_NAMED_LEVELS = frozenset({"routing-instances", "vlans", "logical-systems", "tenants"})
 _A_NAME = "<name>"
 
 #: The paths of the statements a reader of this parser takes, with
@@ -3060,6 +3079,8 @@ _READ: frozenset[tuple[str, ...]] = frozenset({
     ("snmp", "v3", "usm", "local-engine"), ("snmp", "v3", "vacm", "security-to-group"),
     ("switch-options", "vtep-source-interface"), ("switch-options", "vxlan-port"),
     ("protocols", "vrrp", "version-3"),
+    # Not translated, and in a row of its own (:mod:`.systems`).
+    ("logical-systems", _A_NAME, "interfaces"), ("tenants", _A_NAME, "interfaces"),
 })
 
 #: The paths of the levels a reader takes some of the statements of:
@@ -3079,6 +3100,7 @@ _READ_IN_PART: frozenset[tuple[str, ...]] = frozenset({
     ("snmp",), ("snmp", "v3"), ("snmp", "v3", "usm"), ("snmp", "v3", "vacm"),
     ("switch-options",),
     ("protocols",), ("protocols", "vrrp"),
+    ("logical-systems",), ("logical-systems", _A_NAME), ("tenants",), ("tenants", _A_NAME),
 })
 
 #: The levels read in part whose line with nothing under it is still a
@@ -3293,6 +3315,8 @@ def _dispatch_set(
         # "can be configured only at the [edit protocols vrrp]
         # hierarchy level").
         found.vrrp_version_3 = True
+    elif head in SYSTEMS and found is not None:
+        found.systems.read(tokens)
     # All other top-level paths (firewall / policy-options / security /
     # forwarding-options / chassis / services), and the rest of
     # protocols, are not read; each has a row (:data:`_READ`,

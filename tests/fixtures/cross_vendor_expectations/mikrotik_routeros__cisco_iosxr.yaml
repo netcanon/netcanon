@@ -229,20 +229,20 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifts on all 6 cells and on every record that comes back under its own
-      name, 38 of 45 — a total, clean loss, and both matrices already declare
+      name — a total, clean loss, and both matrices already declare
       `/interfaces/interface/config/type` lossy. The mechanism is in the
       target's own declared reason: the IOS-XR CLI parser infers type from the
       NAME PREFIX (`GigabitEthernet` -> ethernetCsmacd, `Loopback` ->
       softwareLoopback, `Bundle-Ether` -> ieee8023adLag, `MgmtEth`,
-      `tunnel-*`).  RouterOS names match none of those, so 37 of those 38
-      records land on `ianaift:other`: 21 from ethernetCsmacd, 8 from
-      l3ipvlan, 5 from bridge, 2 from ieee8023adLag and 1 from an
-      already-empty type.  The 38th is the one to watch — a RouterOS bridge
+      `tunnel-*`).  RouterOS names match none of those, so all of
+      those records but one land on `ianaift:other`, from ethernetCsmacd,
+      l3ipvlan, bridge, ieee8023adLag and an already-empty type.  The one
+      that does not is the one to watch — a RouterOS bridge
       named `loopback` is RE-TYPED to `ianaift:softwareLoopback`, not merely
       downgraded.  The heuristic reads the operator's chosen name and asserts
       a type the source never stated; it matches intent in that instance, but
       a bridge named `tunnel-x` would mutate the same way with less luck.
-      This drift is independent of every other interface key — the seven
+      This drift is independent of every other interface key — the
       records that do not come back under their own name are booked on
       `interfaces[].name` — so it corroborates nothing else.
     references: [mikrotik-iosxr-surface]

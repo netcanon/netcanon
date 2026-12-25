@@ -740,6 +740,11 @@ timestamp if your timezone matters for an audit.
   changes a job's status.  Whether the addresses are written is the
   entry under Fixed.
 
+- **A job of a Junos config whose logical system or tenant has an
+  interface is `partial`.**  It could be `completed`.  The rows and the
+  job's error are those of the entry above; what is written is the
+  entry under Fixed.
+
 - **An XML output is built once.**  The NETCONF and OPNsense outputs are
   written from the elements the renderer makes, by one shared writer
   (`netcanon/migration/codecs/_xml_text.py`), and the limit on the
@@ -1418,6 +1423,26 @@ timestamp if your timezone matters for an audit.
   stay documented, for verifying them.
 
 ### Fixed
+
+- **An interface of a Junos logical system or tenant is not written into
+  the target's one table, and the job says so.**  A logical system and
+  a tenant are routers of their own on one device.  An interface that a
+  routing instance of one names (`set tenants T1 routing-instances RI
+  interface ge-0/0/1.5`) was written with its addresses into the global
+  table of every target, and the interfaces configured under one (`set
+  logical-systems LS1 interfaces ...`) were in no output, counted among
+  the "lines in no hierarchy level this parser knows": both in jobs
+  that could say `completed`.  **Check the jobs you ran from a Junos
+  config that has `logical-systems` or `tenants`, even if the job said
+  `completed`:** such an interface was connected to all the others on
+  the target, or missing.  Now the first is written without what it
+  routes -- the unit named, and no other of its port -- the second's
+  system is named in a row, and the job is `partial`.  Any other
+  statement of a system is a row of its level (`set logical-systems
+  <name> protocols`).  Onto a Junos target, a group (`groups`) that can
+  state an address of an interface left out is not written back, and a
+  row names it; the other groups are.  The vendor page says what of the
+  two forms no page of Juniper's confirms.
 
 - **Onto AOS-S, the address of a RouterOS VLAN you renumber is in the
   VLAN you gave it.**  With a VLAN rename map and a RouterOS VLAN

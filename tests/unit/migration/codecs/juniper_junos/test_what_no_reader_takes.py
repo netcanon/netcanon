@@ -129,6 +129,8 @@ READ = frozenset({
     ("switch-options", "vtep-source-interface"),
     ("switch-options", "vxlan-port"),
     ("protocols", "vrrp", "version-3"),
+    ("logical-systems", "<name>", "interfaces"),
+    ("tenants", "<name>", "interfaces"),
 })
 
 #: The levels a reader takes some of: each path above READ's paths.
@@ -150,7 +152,9 @@ TABLE_TOPS = frozenset({
 SEEN_TOPS = frozenset({
     "multi-chassis", "poe", "switch-options", "version", "virtual-chassis", "vlans",
 })
-TOPS = TABLE_TOPS | SEEN_TOPS
+#: The two levels that hold routers of their own, which neither has.
+SYSTEMS = frozenset({"logical-systems", "tenants"})
+TOPS = TABLE_TOPS | SEEN_TOPS | SYSTEMS
 
 #: A word a row may show, as this test reads one.
 _KEYWORD = re.compile(r"[a-z][a-z0-9-]{0,63}\Z")
@@ -491,6 +495,13 @@ A_LINE_EACH_READER_TAKES: dict[tuple[str, ...], tuple[str, str]] = {
     ),
     ("switch-options", "vxlan-port"): ("set switch-options vxlan-port 4790", "vxlan_vnis"),
     ("protocols", "vrrp", "version-3"): ("set protocols vrrp version-3", "interfaces"),
+    # Not translated: read for the row that names the system.
+    ("logical-systems", "<name>", "interfaces"): (
+        "set logical-systems fakeSystem interfaces ge-0/0/1 unit 0", "dropped_tier3_sections",
+    ),
+    ("tenants", "<name>", "interfaces"): (
+        "set tenants fakeTenant interfaces ge-0/0/1 unit 0", "dropped_tier3_sections",
+    ),
 }
 #: What a statement of a level needs beside it to be read onto: a VNI
 #: for the VXLAN switch options, a VLAN with its routed unit's address
@@ -525,7 +536,7 @@ def _under_a_name(words: list[str]) -> list[str]:
     """*words* with the name of the VLAN or the routing instance they
     are under, a word an operator chose, as ``<name>``; as they are
     where the word there is ``apply-groups``, which names neither."""
-    if words[0] in ("vlans", "routing-instances") and len(words) > 1 and words[1] != "apply-groups":
+    if words[0] in ("vlans", "routing-instances", *SYSTEMS) and len(words) > 1 and words[1] != "apply-groups":
         return [words[0], "<name>", *words[2:]]
     return words
 

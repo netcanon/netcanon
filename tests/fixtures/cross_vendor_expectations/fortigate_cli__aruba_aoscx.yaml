@@ -201,9 +201,9 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on 5 of 5 cells.  Of the 85 records that keep their name through
+      Drifts on 5 of 5 cells.  Of the records that keep their name through
       the round-trip, exactly ONE keeps its IANA ifType (`mgmt`, on the FG100E
-      fixture); the other 84 re-parse as `ianaift:other`.  Cause is declared
+      fixture); every other re-parses as `ianaift:other`.  Cause is declared
       on both sides — aruba_aoscx calls
       `/interfaces/interface/config/type` lossy because it has no ifType
       syntax and infers the value from the interface-name shape, and FortiGate

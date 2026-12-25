@@ -355,7 +355,7 @@ def pool_reading(
     )
 
 
-def _shown(name: str) -> str:
+def shown_name(name: str) -> str:
     """*name* as a row shows it: its first characters, on one line."""
     name = " ".join(name.split()) or "with no name"
     return name if len(name) <= _NAME_SHOWN else name[: _NAME_SHOWN - 1] + "…"
@@ -369,14 +369,14 @@ def pool_rows(unread_ranges: Sequence[str], no_addresses: Sequence[str]) -> list
     rows: list[str] = []
     if unread_ranges:
         rows.append(
-            f"access address-assignment pool {a_few_named([_shown(n) for n in unread_ranges])}: "
+            f"access address-assignment pool {a_few_named([shown_name(n) for n in unread_ranges])}: "
             "family inet range -- a range this parser cannot read (an end that is not an "
             "address, a low above its high, one end and no network) is not translated, so "
             "the target may hand out fewer addresses than the source",
         )
     if no_addresses:
         rows.append(
-            f"access address-assignment pool {a_few_named([_shown(n) for n in no_addresses])}: "
+            f"access address-assignment pool {a_few_named([shown_name(n) for n in no_addresses])}: "
             "family inet with no network and no range -- no address of it the tree can "
             "hold; not translated",
         )
@@ -405,7 +405,7 @@ def exclusion_rows(
     rows: list[str] = []
     for pools, reason in reasons:
         for older, head, words in _EXCLUSION_HEADS:
-            names = [_shown(name) for is_older, name in ticked(pools) if is_older == older]
+            names = [shown_name(name) for is_older, name in ticked(pools) if is_older == older]
             if names:
                 rows.append(f"{head} {a_few_named(names)}: {words} -- {reason}")
     return rows
