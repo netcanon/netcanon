@@ -30,6 +30,7 @@ from xml.parsers.expat import ExpatError
 import pytest
 
 from netcanon.migration._one_line import one_line_each
+from netcanon.migration.codecs import _xml_text as X
 from netcanon.migration.codecs._xml_text import xml_text
 from netcanon.migration.codecs.opnsense import render as R
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
@@ -169,6 +170,8 @@ def test_every_committed_input_onto_opnsense_is_written_as_minidom_wrote_it(
         return written(root)
 
     monkeypatch.setattr(R, "xml_text", keep)
+    # The elements as they are made: a record is kept as its text.
+    monkeypatch.setattr(X, "_hold", lambda element, pieces: None)
     tree = get_codec(codec).parse(path.read_text(encoding="utf-8", errors="replace"))
     one_line_each(tree)   # as the pipeline does before a render
     get_codec("opnsense").render(tree)
@@ -176,6 +179,8 @@ def test_every_committed_input_onto_opnsense_is_written_as_minidom_wrote_it(
     text = written(trees[0])
     assert _read_alike(text) == _read_alike(_minidom(trees[0]))
     ET.fromstring(text)
+    monkeypatch.undo()
+    assert get_codec("opnsense").render(tree) == text
 
 
 def test_the_inputs_are_found() -> None:

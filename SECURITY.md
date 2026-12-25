@@ -366,8 +366,9 @@ External entities (XXE `SYSTEM "file:///etc/passwd"`) are already
 blocked since Python 3.7.1, but the entity-bomb / quadratic-blowup
 DoS class was live.
 
-v0.1.2 swapped both parse sites to `defusedxml.ElementTree.fromstring`,
-which is an exact API drop-in that rejects entity-bomb / external-
+v0.1.2 swapped both parse sites to `defusedxml`.  Its reader
+(`defusedxml.ElementTree.XMLParser`, through `read_xml` in
+`netcanon/migration/codecs/_xml_read.py`) rejects entity-bomb / external-
 entity payloads while preserving full compatibility with normal
 config XML.  Generation-side ET use (`ET.Element`, `ET.SubElement`,
 `tostring`, `register_namespace`) stays on stdlib — those don't
@@ -1564,7 +1565,7 @@ Key dependencies and their security relevance:
 | `pyyaml` | Definition file parsing | Uses `safe_load()` exclusively |
 | `fastapi` | Web framework | Actively maintained.  Recent releases instrument every request with OpenTelemetry (and depend on `opentelemetry-api`); Netcanon configures no OpenTelemetry and turns that instrumentation off when it builds the app (`native_telemetry_off` in `netcanon/main.py`) |
 | `pydantic` | Input validation | v2; strict validation model |
-| `defusedxml` | Safe XML parsing for operator-uploaded input | Added v0.1.2. Drop-in replacement for `xml.etree.ElementTree.fromstring` at the OPNsense + Cisco IOS-XE NETCONF parse sites; rejects entity-bomb / billion-laughs / quadratic-blowup payloads.  Stdlib ET expands internal entities by default on Python 3.x (verified empirically on 3.14.4) — `defusedxml` closes that DoS class without altering legitimate-config behaviour |
+| `defusedxml` | Safe XML parsing for operator-uploaded input | Added v0.1.2. Its `XMLParser` reads the text at the OPNsense + Cisco IOS-XE NETCONF parse sites (`codecs/_xml_read.py`), in the place of `xml.etree.ElementTree.fromstring`; rejects entity-bomb / billion-laughs / quadratic-blowup payloads.  Stdlib ET expands internal entities by default on Python 3.x (verified empirically on 3.14.4) — `defusedxml` closes that DoS class without altering legitimate-config behaviour |
 
 Run `pip-audit` or `safety check` regularly to detect known CVEs.
 Renovate, which runs on the forge, is configured (`renovate.json`) with a

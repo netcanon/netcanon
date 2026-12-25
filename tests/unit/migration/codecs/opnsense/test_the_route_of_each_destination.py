@@ -16,6 +16,7 @@ import pytest
 
 from netcanon.migration._one_value import _free_name, _rename_vrfs
 from netcanon.migration.canonical.intent import DISCARD_HOP, CanonicalStaticRoute
+from netcanon.migration.codecs._xml_text import xml_text
 from netcanon.migration.codecs.opnsense.static_routes import (
     _Gateways,
     _key,
@@ -27,11 +28,19 @@ def _route(destination: str, gateway: str = "", **more: object) -> CanonicalStat
     return CanonicalStaticRoute(destination=destination, gateway=gateway, **more)
 
 
+def _output(routes: list[CanonicalStaticRoute]) -> ET.Element:
+    """What is written for *routes*, read again with its comments."""
+    root = ET.Element("opnsense")
+    render_routes(root, routes, [])
+    return ET.fromstring(
+        xml_text(root), ET.XMLParser(target=ET.TreeBuilder(insert_comments=True)),
+    )
+
+
 def _written(*routes: CanonicalStaticRoute) -> tuple[list[str], list[str], list[str]]:
     """The networks written, the next hops of the default routes, and
     the comments, each in order."""
-    root = ET.Element("opnsense")
-    render_routes(root, list(routes), [])
+    root = _output(list(routes))
     return (
         [r.findtext("network") or "" for r in root.iterfind("staticroutes/route")],
         [g.findtext("gateway") or "" for g in root.iterfind("gateways/gateway_item")
@@ -89,7 +98,7 @@ def test_a_route_that_discards_gives_way_in_either_order() -> None:
     forwards = _route("10.0.0.0/24", "192.0.2.1", metric=250)
     for pair in ((discards, forwards), (forwards, discards)):
         root = ET.Element("opnsense")
-        render_routes(root, list(pair), [])
+        root = _output(list(pair))
         assert [r.findtext("gateway") for r in root.iterfind("staticroutes/route")] == ["GW"]
 
 

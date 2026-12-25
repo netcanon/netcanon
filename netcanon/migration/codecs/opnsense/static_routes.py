@@ -55,7 +55,7 @@ matrix says so (``/routing/static-route/metric``).
 from __future__ import annotations
 
 import ipaddress
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from xml.etree import ElementTree as ET
 
 from ..._comments import comment_text
@@ -125,11 +125,15 @@ class _Zones:
 
 
 class _Gateways:
-    """The ``<gateway_item>`` elements, one an address."""
+    """The ``<gateway_item>`` elements, one an address.  *defaults* are
+    the addresses a default route goes to, whose elements (``default_of``)
+    are told so when the route is met; any other is whole when made."""
 
-    def __init__(self) -> None:
+    def __init__(self, defaults: Set[_Address] = frozenset()) -> None:
         self.items: list[ET.Element] = []
-        self._by_address: dict[_Address, ET.Element] = {}
+        self.default_of: dict[_Address, ET.Element] = {}
+        self._defaults = defaults
+        self._by_address: dict[_Address, str] = {}
         self._names: set[str] = set()
         # The number each base was last given: each before it is taken.
         self._last: dict[str, int] = {}
@@ -145,10 +149,11 @@ class _Gateways:
         self._last[base] = n
         return name
 
-    def known(self, address: _Address) -> ET.Element | None:
+    def known(self, address: _Address) -> str | None:
+        """The name of the gateway of *address*, where it is written."""
         return self._by_address.get(address)
 
-    def add(self, address: _Address, zone: str | None, far: bool) -> ET.Element:
+    def add(self, address: _Address, zone: str | None, far: bool) -> str:
         item = ET.Element("gateway_item")
         name = self._name(zone)
         ET.SubElement(item, "name").text = name
@@ -167,10 +172,12 @@ class _Gateways:
         )
         if far:
             ET.SubElement(item, "fargw").text = "1"
-        count_ahead(item, 2)
+        if address in self._defaults:
+            self.default_of[address] = item
+        count_ahead(item, 2, last=address not in self._defaults)
         self.items.append(item)
-        self._by_address[address] = item
-        return item
+        self._by_address[address] = name
+        return name
 
 
 def _place(route: CanonicalStaticRoute) -> str:
@@ -286,7 +293,11 @@ def render_routes(
             chosen[key] = at
 
     found = _Zones(zones)
-    gateways = _Gateways()
+    gateways = _Gateways({
+        ipaddress.ip_address(routes[at].gateway)
+        for key, at in chosen.items()
+        if key.endswith("/0") and not routes[at].discards
+    })
     entries: list[ET.Element] = []
 
     def left_out(route: CanonicalStaticRoute, why: str) -> None:
@@ -309,8 +320,8 @@ def render_routes(
             entries.append(entry)
             continue
         address = ipaddress.ip_address(route.gateway)
-        item = gateways.known(address)
-        if item is None:
+        gateway = gateways.known(address)
+        if gateway is None:
             named = found.by_name.get(route.interface) if route.interface else None
             if named is not None:
                 zone, networks = named
@@ -327,8 +338,9 @@ def render_routes(
                     continue
             else:
                 zone, far = found.holding(address), False
-            item = gateways.add(address, zone, far)
+            gateway = gateways.add(address, zone, far)
         if key.endswith("/0"):
+            item = gateways.default_of[address]
             ET.SubElement(item, "defaultgw").text = "1"
             if route.description:
                 # The default route is a gateway, and what a gateway's
@@ -340,7 +352,7 @@ def render_routes(
             continue
         entry = ET.Element("route")
         ET.SubElement(entry, "network").text = route.destination
-        ET.SubElement(entry, "gateway").text = item.findtext("name")
+        ET.SubElement(entry, "gateway").text = gateway
         if route.description:
             ET.SubElement(entry, "descr").text = route.description
         entries.append(entry)

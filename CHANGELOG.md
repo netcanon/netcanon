@@ -745,6 +745,12 @@ timestamp if your timezone matters for an audit.
   job's error are those of the entry above; what is written is the
   entry under Fixed.
 
+- **A record of an XML output is kept as its text once it is made**, and
+  the white space between the tags of an XML config is read as one
+  space (`netcanon/migration/codecs/_xml_text.py`, `_xml_read.py`).
+  Every output and every tree read is the one it was; a value that is
+  white space is still a value.
+
 - **An XML output is built once.**  The NETCONF and OPNsense outputs are
   written from the elements the renderer makes, by one shared writer
   (`netcanon/migration/codecs/_xml_text.py`), and the limit on the

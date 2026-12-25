@@ -69,7 +69,7 @@ from .._helpers import (
     v3_trap_host_why,
     vlan_carriers,
 )
-from .._xml_text import count_ahead, counted, xml_text
+from .._xml_text import count_ahead, counted, settle, xml_text
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .port_names import classify_port_name
@@ -470,10 +470,21 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         # The first device of a tag on a parent: OPNsense keeps one
         # (``Vlan.xml``: the tag is unique with <if>).
         first_on: dict[tuple[str, int], str] = {}
-        # The <proto> of each device written, by its name: a device a
-        # unit of two tags rides on is told 802.1q when the unit is
-        # written.
-        proto_of: dict[str, ET.Element] = {}
+        # The names of the devices written, and the port and outer tag
+        # of each unit of two tags: the first device of them, which the
+        # unit rides on, says 802.1q.
+        device_names: set[str] = set()
+        ridden_on = {
+            (placed[id(device)][0], device.record.dot1q_vlan)
+            for device in devices
+            if device.tag is not None and device.record.dot1q_inner_vlan is not None
+        }
+
+        def ridden(port: str, tag: int) -> bool:
+            """Whether the device about to be written for *tag* on
+            *port* is one a unit of two tags rides on."""
+            return (port, tag) in ridden_on and (port, tag) not in first_on
+
         taken_names = {iface.name for iface in intent.interfaces}
 
         def outer_on(port: str, tag: int, unit: str) -> str:
@@ -486,7 +497,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             if outer is None:
                 outer = f"{port}_vlan{tag}"
                 count = 1
-                while outer in taken_names or outer in proto_of:
+                while outer in taken_names or outer in device_names:
                     count += 1
                     outer = f"{port}_vlan{tag}_{count}"
                 vlan_el = ET.SubElement(vlans_el, "vlan")
@@ -497,7 +508,8 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                 ET.SubElement(vlan_el, "if").text = port
                 ET.SubElement(vlan_el, "tag").text = str(tag)
                 ET.SubElement(vlan_el, "pcp").text = "0"
-                proto_of[outer] = ET.SubElement(vlan_el, "proto")
+                ET.SubElement(vlan_el, "proto").text = "802.1q"
+                device_names.add(outer)
                 ET.SubElement(vlan_el, "vlanif").text = outer
                 if not _opnsense_takes_device_name(outer, port, tag):
                     vlan_el.append(ET.Comment(_comment_text(
@@ -508,8 +520,6 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                     )))
                 first_on[(port, tag)] = outer
                 written.add((port, tag))
-            if outer in proto_of:
-                proto_of[outer].text = "802.1q"
             return outer
 
         def write_device(device: _VlanDevice) -> None:
@@ -527,8 +537,9 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             ET.SubElement(vlan_el, "if").text = parent
             ET.SubElement(vlan_el, "tag").text = str(device.tag)
             ET.SubElement(vlan_el, "pcp").text = "0"
-            proto_el = proto_of[record.name] = ET.SubElement(vlan_el, "proto")
-            if record.name in parents:
+            proto_el = ET.SubElement(vlan_el, "proto")
+            device_names.add(record.name)
+            if record.name in parents or ridden(parent, device.tag):
                 proto_el.text = "802.1q"
             # A sub-interface's own description is its device's: no
             # zone is written for a description alone
@@ -576,7 +587,10 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             ET.SubElement(vlan_el, "if").text = parent_if
             ET.SubElement(vlan_el, "tag").text = str(vlan.id)
             ET.SubElement(vlan_el, "pcp").text = "0"
-            proto_of[f"{parent_if}_vlan{vlan.id}"] = ET.SubElement(vlan_el, "proto")
+            proto_el = ET.SubElement(vlan_el, "proto")
+            device_names.add(f"{parent_if}_vlan{vlan.id}")
+            if ridden(parent_if, vlan.id):
+                proto_el.text = "802.1q"
             descr = _vlan_descr(vlan, "")
             if descr:
                 ET.SubElement(vlan_el, "descr").text = descr
@@ -629,6 +643,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                         f"and OPNsense assigns no member of a LAGG: not "
                         f"written: {', '.join(held)}"
                     ) + " "))
+            settle(lagg_el, 2)
 
     # Static routes (Tier 1): gateways on the zones above, and the
     # routes through them (:mod:`.static_routes`).

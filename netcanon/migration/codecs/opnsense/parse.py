@@ -124,16 +124,6 @@ from xml.etree import ElementTree as ET
 
 from defusedxml.common import DefusedXmlException
 
-# Safe XML parsing for operator-uploaded input.  `defusedxml.ElementTree.
-# fromstring` is an exact API drop-in for `ET.fromstring` that rejects
-# entity-bomb / quadratic-blowup payloads (billion-laughs class) and
-# external-entity references (XXE).  Stdlib `ET.fromstring` expands
-# internal entities by default — empirically verified on Python 3.14.4 —
-# so an operator uploading a tampered `config.xml` could hang the
-# FastAPI worker on a 5-line billion-laughs payload.  See
-# docs/security-triage/2026-05-21/01-investigation-A.md alerts #14/#15.
-from defusedxml.ElementTree import fromstring as _safe_fromstring
-
 from ..._tier3_detection import (
     detect_tier3_sections_opnsense,
     left_out_rows,
@@ -161,6 +151,7 @@ from ...canonical.intent import (
 )
 from ...limits import ticked
 from .._helpers import Uniques
+from .._xml_read import read_xml
 from ..base import ParseError
 from .dhcp_pools import OPNSENSE_DEFAULT_LEASE, OPNSENSE_LONGEST_LEASE
 from .port_names import classify_port_name
@@ -249,7 +240,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     """
     raw = _trim_xml_envelope(raw)
     try:
-        root = _safe_fromstring(raw)
+        root = read_xml(raw)
     except DefusedXmlException as exc:
         raise ParseError(
             f"opnsense: refusing potentially-malicious XML "

@@ -1744,9 +1744,21 @@ the policy locally:
   `count_ahead(element, depth, prefixes)` counts a record when its
   elements are made, and `counted(records, parent, depth)` does so
   for a loop that writes a record a turn: a list of the tree that is
-  written a record an entry goes through one of the two.  Add a new
-  list to `LISTS` in `tests/unit/migration/codecs/test_xml_text.py`,
-  which stops each at a small limit and at a passed deadline.
+  written a record an entry goes through one of the two.  A record
+  that nothing looks at again is kept as its text from then on:
+  `counted` does it, `count_ahead` with `last=True`, and
+  `settle(element, depth, prefixes)` for one whose parts were counted
+  as they were made.  So what a later entry says of an earlier one is
+  known before the earlier one is made, or that one is settled last.
+  Add a new list to `LISTS` in `tests/unit/migration/codecs/test_xml_text.py`,
+  which stops each at a small limit and at a passed deadline, and
+  holds it to one element a record.
+
+* **`netcanon/migration/codecs/_xml_read.py`** -- `read_xml(text)`, how
+  a codec whose input is XML reads it (`cisco_iosxe`, `opnsense`):
+  with `defusedxml`, which refuses an entity.  White space between two
+  tags, which is no value, is one space in what it builds; a value
+  that is white space stays as it is.
 
 * **`netcanon/migration/codecs/_hsrp.py`** -- what an HSRP group
   states, read the same way from the IOS-XE CLI grammar (`standby

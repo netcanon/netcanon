@@ -22,6 +22,8 @@ own (``test_snmp.py``, ``test_vrrp.py``).
 from __future__ import annotations
 
 import copy
+import random
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -29,6 +31,8 @@ import pytest
 
 from netcanon.migration.codecs import get_codec
 from netcanon.migration.codecs.base import ParseError
+from netcanon.migration.codecs.cisco_iosxe import not_read
+from netcanon.migration.codecs.cisco_iosxe.codec import _find_interfaces
 from netcanon.services.migration_pipeline import run_plan
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -375,3 +379,143 @@ def test_a_document_nested_deep_is_walked_without_a_call_for_each_level() -> Non
         "<interface><name>Gi1</name></interface></interfaces></data></rpc-reply>"
     ).dropped_tier3_sections
     assert rows == ["<rpc-reply><data>" + "<native>" * 14]
+
+
+#: Two interfaces and nothing else: the parser reads all of it.
+_INTERFACES = (
+    '<interfaces xmlns="http://openconfig.net/yang/interfaces">'
+    "<interface><name>Gi1</name></interface><interface><name>Gi2</name></interface>"
+    "</interfaces>"
+)
+_SNMP = "<snmp-server><location>lab</location></snmp-server>"
+_CLOCK = "<clock><timezone><zone>EST</zone><hours>-5</hours></timezone></clock>"
+
+#: What stands round what is read, and the rows it has, in order and
+#: typed by hand.
+_ROUND = {
+    "nothing unread": (f"<data>{_INTERFACES}</data>", []),
+    "one": (f"<data>{_INTERFACES}<vlans/></data>", ["<data><vlans/>"]),
+    "three": (
+        f"<data><a/>{_INTERFACES}<b><c/></b><native>{_SNMP}<hostname>r</hostname></native></data>",
+        ["<data><a/>", "<data><b>", "<data><native><hostname>"],
+    ),
+    "more than three": (
+        f"<data><a/><b/><native><c/>{_CLOCK}<d/>{_SNMP}<e/></native>{_INTERFACES}<f/></data>",
+        [
+            "<data><a/>", "<data><b/>", "<data><native><c/>", "<data><native><d/>",
+            "<data><native><e/>", "<data><f/>",
+        ],
+    ),
+    "one name under two parents": (
+        f"<reply><x/><data><x/>{_INTERFACES}<native><x/>{_SNMP}</native></data></reply>",
+        ["<reply><x/>", "<reply><data><x/>", "<reply><data><native><x/>"],
+    ),
+    # One row a path, however often it comes.
+    "two alike but for their place": (
+        f"<reply><data><x><y/></x></data><data>{_INTERFACES}<x><y/></x><x><y/></x></data></reply>",
+        ["<reply><data>", "<reply><data><x>"],
+    ),
+    "the outermost element is what is read": (_INTERFACES, []),
+    "beside the zone, and beside the block it is in": (
+        f"<data><native>{_CLOCK.replace('<clock>', '<clock><summer-time/>')}<ntp/></native>"
+        f"{_INTERFACES}</data>",
+        ["<data><native><clock><summer-time/>", "<data><native><ntp/>"],
+    ),
+}
+
+
+@pytest.mark.parametrize(("text", "expected"), _ROUND.values(), ids=_ROUND)
+def test_the_rows_round_what_is_read(text: str, expected: list[str]) -> None:
+    rows = _parse(text).dropped_tier3_sections
+    assert [row.partition(" ")[0] for row in rows if row.startswith("<")] == expected
+
+
+def _by_a_map(root: ET.Element, read: list[ET.Element]) -> set[int]:
+    """``not_read._holding`` with the parent of every element at hand."""
+    parent_of = {id(child): parent for parent in root.iter() for child in parent}
+    holding = set()
+    for element in read:
+        while element is not None:
+            holding.add(id(element))
+            element = parent_of.get(id(element))
+    return holding
+
+
+def test_what_holds_a_read_element_is_what_a_map_of_parents_says() -> None:
+    """Each element of the document alone, each two of them and each
+    three that follow one another: one inside another, side by side, the
+    outermost, the last."""
+    root = ET.fromstring(_DOCUMENT)
+    every = list(root.iter())
+    asked = [[a] for a in every] + [[a, b] for a in every for b in every]
+    asked += [list(three) for three in zip(every, every[1:], every[2:], strict=False)]
+    for read in asked:
+        assert not_read._holding(root, read) == _by_a_map(root, read)
+
+
+def _made(seed: int) -> str:
+    """A document made of elements the parser reads and elements it does
+    not, one in another and beside one another.  Of a generator only
+    ``random()`` is used: it gives the same numbers on every Python."""
+    draw = random.Random(seed).random
+
+    def some(depth: int) -> str:
+        kind = draw()
+        if depth > 4 or kind < 0.35:
+            return f"<{'abcx'[int(draw() * 4)]}/>"
+        if kind < 0.42:
+            return _SNMP
+        if kind < 0.49:
+            return _CLOCK.replace("<timezone>", "<summer-time/><timezone>")
+        if kind < 0.56:
+            return _INTERFACES.replace("</name>", "</name>" + some(depth + 1), 1)
+        name = ("native", "data", "a", "b", "state")[int(draw() * 5)]
+        return f"<{name}>" + "".join(some(depth + 1) for _ in range(int(draw() * 5))) + f"</{name}>"
+
+    return "<reply>" + "".join(some(1) for _ in range(1 + int(draw() * 4))) + _INTERFACES + "</reply>"
+
+
+def test_the_rows_of_made_documents_are_those_a_map_of_parents_gives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No committed document has a row, so these are made: and the
+    documents and their rows are counted, or a maker that has gone
+    empty would pass."""
+    with_rows = more_than_three = rows = 0
+    for seed in range(400):
+        root = ET.fromstring(_made(seed))
+        interfaces = _find_interfaces(root)
+        assert interfaces is not None
+        said = not_read.not_read_rows(root, interfaces)
+        with monkeypatch.context() as by_a_map:
+            by_a_map.setattr(not_read, "_holding", _by_a_map)
+            assert said == not_read.not_read_rows(root, interfaces), seed
+        with_rows += bool(said)
+        more_than_three += len(said) > 3
+        rows += len(said)
+    assert (with_rows, more_than_three, rows) == (387, 128, 1233)
+
+
+def test_one_walk_finds_them_all(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The steps do not grow with how many are looked for, no element is
+    walked twice, and the walk ends at the last."""
+    steps: list[int] = []
+
+    def counted(elements: Iterable[ET.Element]) -> Iterator[ET.Element]:
+        for element in elements:
+            steps.append(1)
+            yield element
+
+    monkeypatch.setattr(not_read, "ticked", counted)
+
+    def taken(root: ET.Element, *read: ET.Element) -> int:
+        steps.clear()
+        not_read._holding(root, list(read))
+        return len(steps)
+
+    root = ET.fromstring("<a>" + "<b><c/><c/><c/></b>" * 500 + "</a>")
+    every = 1 + 500 * 4
+    assert taken(root, root[-1][-1]) == every
+    assert taken(root, root[0], root[250][1], root[-1][-1]) == every
+    assert taken(root, root[0]) == 2
+    assert taken(root, root) == 1

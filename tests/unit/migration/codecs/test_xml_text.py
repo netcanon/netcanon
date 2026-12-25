@@ -6,6 +6,9 @@ text is held to what ``xml.dom.minidom`` writes for the same elements,
 which is another implementation; the OPNsense half of that, and the
 shapes with no namespace, are in ``opnsense/test_pretty_print.py``.
 
+A record that nothing looks at again is kept as its text; what is
+written is the same, and that is asked of each list a renderer writes.
+
 What a renderer counts ahead of the text is held to the text: an output
 as long as the limit is written, one a character longer is refused, and
 a small limit or a passed deadline stops the renderer while it builds.
@@ -43,6 +46,7 @@ from netcanon.migration.canonical.intent import (
 )
 from netcanon.migration.codecs import _xml_text as X
 from netcanon.migration.codecs.base import RenderError
+from netcanon.migration.codecs.opnsense import render as OPNSENSE
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.migration.fixture_dirs import DIR_TO_CODEC_NAME
 
@@ -103,6 +107,44 @@ def _inputs() -> list[tuple[str, Path]]:
 
 
 INPUTS = _inputs()
+#: What a name or a description can hold that XML has a rule for.
+WRITTEN = {
+    "an ampersand": "a & b &amp; c",
+    "angle brackets": "<x> y </x>",
+    "the end of a CDATA section": "a ]]> b",
+    "the end of a comment": "a -- b --> c",
+    "quotes": "one \" two ' three",
+    "not ASCII": "\u00e9 \u2713 \U0001f600 a\u00a0b",
+    "white space round it": "  v \t ",
+    "nothing but spaces": "    ",
+}
+REFUSED = {
+    "a control character": "a\x01b",
+    "a null": "a\x00b",
+    "an escape": "a\x1bb",
+    "a character XML has no form for": "a\uffffb",
+    "half a character": "a\ud800b",
+}
+
+
+def _holding(value: str) -> CanonicalIntent:
+    """A tree with *value* in names and in descriptions."""
+    return CanonicalIntent(
+        vlans=[CanonicalVlan(id=5, name=value)],
+        interfaces=[
+            CanonicalInterface(
+                name="Ethernet1/1", description=value,
+                ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.1", prefix_length=24)],
+            ),
+            CanonicalInterface(name="Ethernet1/1.5", description=value, dot1q_vlan=5),
+            CanonicalInterface(name=value, description="d"),
+        ],
+        static_routes=[CanonicalStaticRoute(
+            destination="10.0.0.0/8", gateway="192.0.2.9", description=value,
+        )],
+    )
+
+
 _every_input = pytest.mark.parametrize(
     ("codec", "path"), INPUTS, ids=[p.relative_to(FIXTURES).as_posix() for _, p in INPUTS],
 )
@@ -175,9 +217,14 @@ class TestHeldToMinidom:
             return written(root, prefixes)
 
         monkeypatch.setattr(X, "xml_text", keep)
-        text = get_codec("cisco_iosxe").render(_tree(codec, path))
+        # The elements as they are made: a record is kept as its text.
+        monkeypatch.setattr(X, "_hold", lambda element, pieces: None)
+        tree = _tree(codec, path)
+        text = get_codec("cisco_iosxe").render(tree)
         ((root, prefixes),) = roots
         assert _read_alike(_as_minidom_writes_it(root, prefixes, monkeypatch)) == text
+        monkeypatch.undo()
+        assert get_codec("cisco_iosxe").render(tree) == text
 
 
 def _under(text: int | None = None, seconds: float | None = None) -> L.Limits:
@@ -386,6 +433,212 @@ def test_a_deadline_that_passes_while_the_text_is_written_stops_it(
     with L.limits_scope(_under(seconds=10.0)), pytest.raises(L.LimitExceeded) as caught:
         get_codec("cisco_iosxe").render(LISTS["cisco_iosxe", "interfaces"])
     assert caught.value.kind == "seconds" and len(runs) == 1
+
+
+def _elements(target: str, tree: CanonicalIntent, monkeypatch: pytest.MonkeyPatch) -> tuple[int, str]:
+    """How many elements the output is written from, and the output."""
+    found: list[int] = []
+    module = X if target == "cisco_iosxe" else OPNSENSE
+    written = X.xml_text
+
+    def count(root: ET.Element, *prefixes: dict[str, str]) -> str:
+        found.append(sum(1 for _ in root.iter()))
+        return written(root, *prefixes)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "xml_text", count)
+        text = get_codec(target).render(tree)
+    (n,) = found
+    return n, text
+
+
+@pytest.mark.parametrize(("target", "what"), LISTS, ids=[" ".join(key) for key in LISTS])
+def test_a_record_is_kept_as_its_text(
+    target: str, what: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At most an element for each record, and one for the gateway of a
+    route, and the same output as from every element."""
+    tree = LISTS[target, what]
+    n, text = _elements(target, tree, monkeypatch)
+    monkeypatch.setattr(X, "_hold", lambda element, pieces: None)
+    every, wanted = _elements(target, tree, monkeypatch)
+    assert text == wanted
+    assert n < 2.1 * N + 20 and n <= every
+
+
+@pytest.mark.parametrize("target", XML_CODECS)
+class TestWhatAValueHolds:
+    """A record kept as its text went through the same escapes as one
+    that is written from its elements."""
+
+    @pytest.mark.parametrize("what", WRITTEN)
+    def test_it_is_escaped_as_before(
+        self, target: str, what: str, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        value = WRITTEN[what]
+        roots: list[tuple[ET.Element, dict[str, str]]] = []
+        written = X.xml_text
+
+        def keep(root: ET.Element, prefixes: dict[str, str] = {}) -> str:  # noqa: B006
+            roots.append((root, prefixes))
+            return written(root, prefixes)
+
+        n, text = _elements(target, _holding(value), monkeypatch)
+        with monkeypatch.context() as patch:
+            patch.setattr(X, "_hold", lambda element, pieces: None)
+            patch.setattr(X if target == "cisco_iosxe" else OPNSENSE, "xml_text", keep)
+            assert get_codec(target).render(_holding(value)) == text
+        ((root, prefixes),) = roots
+        assert n < sum(1 for _ in root.iter())
+        wanted = _as_minidom_writes_it(root, prefixes, monkeypatch)
+        assert _read_alike(text) == _read_alike(wanted)
+        # Two descriptions and a name, each whole.
+        texts = [e.text for e in ET.fromstring(text).iter()]
+        assert texts.count(value) >= 3
+
+    @pytest.mark.parametrize("what", REFUSED)
+    def test_it_is_refused_as_before(
+        self, target: str, what: str, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        with pytest.raises((RenderError, ExpatError, UnicodeEncodeError)) as caught:
+            get_codec(target).render(_holding(REFUSED[what]))
+        monkeypatch.setattr(X, "_hold", lambda element, pieces: None)
+        with pytest.raises(type(caught.value)) as wanted:
+            get_codec(target).render(_holding(REFUSED[what]))
+        assert str(caught.value) == str(wanted.value)
+
+
+class TestSettled:
+    @pytest.mark.parametrize("what", [*WRITTEN, "a line break", "a tab"])
+    def test_an_attribute(self, what: str) -> None:
+        """No renderer writes a value of a config in an attribute; one
+        that did would have it escaped."""
+        value = {"a line break": "a\nb\rc", "a tab": "a\tb", **WRITTEN}[what]
+
+        def make() -> ET.Element:
+            root = ET.Element("r")
+            ET.SubElement(ET.SubElement(root, "record", {"a": value}), "v", {"b": value}).text = "1"
+            return root
+
+        root = make()
+        X.settle(root[0], 1)
+        assert len(root[0]) == 0
+        text = X.xml_text(root)
+        assert text == X.xml_text(make())
+        record = ET.fromstring(text)[0]
+        assert record.get("a") == value and record[0].get("b") == value
+
+    def test_every_shape(self) -> None:
+        """Whichever elements of a document are kept as text, one inside
+        another too, the document is the same."""
+        make = TestHeldToMinidom._every_shape
+        wanted = X.xml_text(make(), _PREFIXES)
+        paths = [(0, 4), (0, 4, 0), (0, 4, 1), (0, 0), (0, 2), (0, 3), (1, 0)]
+        for chosen in range(1, 1 << len(paths)):
+            root = make()
+            # The inner ones first, as a renderer has them.
+            for path in sorted((p for i, p in enumerate(paths) if chosen >> i & 1), key=len, reverse=True):
+                element = root
+                for step in path:
+                    element = element[step]
+                X.settle(element, len(path), _PREFIXES)
+            assert X.xml_text(root, _PREFIXES) == wanted
+
+    def test_it_is_one_element_with_no_children(self) -> None:
+        root = TestHeldToMinidom._every_shape()
+        two = root[0][4]
+        assert len(two) == 2
+        X.settle(two, 2, _PREFIXES)
+        assert len(two) == 0 and two.tail == "after"
+        assert (two.text or "").startswith("    <two:two>")
+
+    def test_a_long_record_keeps_its_element(self) -> None:
+        """Its parts are kept as text, and joined they would be there twice."""
+        for length, kept in ((X._RECORD_MAX - 100, 0), (X._RECORD_MAX, 1)):
+            root = ET.Element("r")
+            ET.SubElement(ET.SubElement(root, "record"), "v").text = "x" * length
+            X.settle(root[0], 1)
+            assert len(root[0]) == kept
+            assert X.xml_text(root) == f"<r>\n  <record>\n    <v>{'x' * length}</v>\n  </record>\n</r>\n"
+
+    def test_it_is_written_once(self) -> None:
+        """A second writing is an error, not an output with a part missing."""
+        root = ET.Element("r")
+        ET.SubElement(ET.SubElement(root, "record"), "v").text = "1"
+        X.settle(root[0], 1)
+        assert "<v>1</v>" in X.xml_text(root)
+        with pytest.raises(TypeError):
+            X.xml_text(root)
+
+
+def _made() -> dict[str, CanonicalIntent]:
+    """Trees that write into one element more than once, or in another
+    order than the tree's."""
+    def port(name: str, n: int, **more: object) -> CanonicalInterface:
+        return CanonicalInterface(name=name, description=f"d{n}", ipv4_addresses=[_V4[n]], **more)
+
+    def group(n: int, mode: str = "vrrp") -> CanonicalVRRPGroup:
+        return CanonicalVRRPGroup(group_id=n, mode=mode, virtual_ips=[_VIPS[n]])
+
+    def route(to: str, by: str, **more: object) -> CanonicalStaticRoute:
+        return CanonicalStaticRoute(destination=to, gateway=by, **more)
+
+    return {
+        "units before, after and without their port": CanonicalIntent(interfaces=[
+            port("Ethernet1/1.5", 1, dot1q_vlan=5), port("Ethernet1/1", 2),
+            port("Ethernet1/2.7", 3, dot1q_vlan=7), port("irb.9", 4), port("Ethernet1/1.6", 5, dot1q_vlan=6),
+            port("irb.9", 6), port("Ethernet1/2.8", 7, dot1q_vlan=8, dot1q_inner_vlan=9),
+        ]),
+        "one name twice": CanonicalIntent(interfaces=[
+            port("Ethernet1/1", 1), port("Ethernet1/2", 2), port("Ethernet1/1", 3),
+        ]),
+        "groups on a port and on its unit": CanonicalIntent(interfaces=[
+            port("Ethernet1/1", 1, vrrp_groups=[group(1), group(2, "hsrp"), group(3)]),
+            port("Ethernet1/1.5", 2, dot1q_vlan=5, vrrp_groups=[group(4), group(5, "carp")]),
+        ]),
+        "a unit of two tags on a device of one": CanonicalIntent(
+            vlans=[CanonicalVlan(id=5, name="five"), CanonicalVlan(id=6, name="six")],
+            interfaces=[
+                port("em0.100", 1, dot1q_vlan=5, dot1q_inner_vlan=7), port("em0.5", 2, dot1q_vlan=5),
+                port("em0.200", 3, dot1q_vlan=6, dot1q_inner_vlan=8),
+                port("em1.300", 4, dot1q_vlan=6, dot1q_inner_vlan=8),
+            ],
+        ),
+        "the default route after and before others": CanonicalIntent(static_routes=[
+            route("10.1.0.0/16", "192.0.2.1"), route("10.2.0.0/16", "192.0.2.2"),
+            route("0.0.0.0/0", "192.0.2.1", description="out"), route("10.3.0.0/16", "192.0.2.1"),
+            route("::/0", "2001:db8::1"),
+        ]),
+        "LAGs whose members hold something": CanonicalIntent(
+            lags=[CanonicalLAG(name=f"lagg{n}", members=[f"em{n}"]) for n in range(3)],
+            interfaces=[port(f"em{n}", n) for n in range(3)],
+        ),
+    }
+
+
+@pytest.mark.parametrize("target", XML_CODECS)
+@pytest.mark.parametrize("what", _made())
+def test_a_record_written_in_parts_is_whole(
+    what: str, target: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tree = _made()[what]
+    n, text = _elements(target, tree, monkeypatch)
+    monkeypatch.setattr(X, "_hold", lambda element, pieces: None)
+    every, wanted = _elements(target, tree, monkeypatch)
+    assert text == wanted
+    # This codec writes no route.
+    assert n < every or (target == "cisco_iosxe" and not tree.interfaces)
+
+
+def test_the_device_a_unit_of_two_tags_rides_on_says_802_1q() -> None:
+    text = get_codec("opnsense").render(_made()["a unit of two tags on a device of one"])
+    protos = {v.findtext("vlanif"): v.findtext("proto") for v in ET.fromstring(text).iter("vlan")}
+    assert protos == {
+        "em0.5": "802.1q", "em0.100": "",
+        "em0_vlan6": "802.1q", "em0.200": "",
+        "em1_vlan6": "802.1q", "em1.300": "",
+        "lan_vlan6": "",
+    }
 
 
 def test_no_stage_no_count() -> None:

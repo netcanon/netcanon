@@ -228,13 +228,35 @@ def _walk(
         labels[_row([*path, local], child)] = None
 
 
-def _parents(root: ET.Element) -> dict[int, ET.Element]:
-    """Each element's parent, by the child's ``id``."""
-    parent_of: dict[int, ET.Element] = {}
+def _holding(root: ET.Element, read: list[ET.Element]) -> set[int]:
+    """The ``id`` of each element of *read* and of each element round
+    one, up to *root*.
+
+    One walk for all of them, in document order, that ends with the
+    last.  It holds the elements round the one it is at, each with how
+    many of its children are still to come, and no more.
+    """
+    wanted = {id(element) for element in read}
+    holding: set[int] = set()
+    left = len(wanted)
+    around: list[ET.Element] = []
+    to_come: list[int] = []
     for element in ticked(root.iter()):
-        for child in element:
-            parent_of[id(child)] = element
-    return parent_of
+        while to_come and not to_come[-1]:
+            to_come.pop()
+            around.pop()
+        if to_come:
+            to_come[-1] -= 1
+        if id(element) in wanted:
+            holding.add(id(element))
+            holding.update(map(id, around))
+            left -= 1
+            if not left:
+                break
+        if len(element):
+            around.append(element)
+            to_come.append(len(element))
+    return holding
 
 
 def not_read_rows(root: ET.Element, interfaces: ET.Element) -> list[str]:
@@ -263,7 +285,6 @@ def not_read_rows(root: ET.Element, interfaces: ET.Element) -> list[str]:
         child.tag == f"{{{_NS_IF}}}interface" for child in interfaces
     ):
         return []
-    parent_of = _parents(root)
     snmp = None
     if first_native is not None:
         snmp = next(
@@ -276,15 +297,8 @@ def not_read_rows(root: ET.Element, interfaces: ET.Element) -> list[str]:
         interfaces,
         *(e for e in (snmp, timezone_of(root)) if e is not None),
     ]
-    holds_a_read = set()
-    for element in read:
-        while True:
-            holds_a_read.add(id(element))
-            if element is root:
-                break
-            element = parent_of[id(element)]
     labels: dict[str, None] = {}
-    _above(root, interfaces, read, holds_a_read, labels)
+    _above(root, interfaces, read, _holding(root, read), labels)
     return unread_element_rows(labels)
 
 

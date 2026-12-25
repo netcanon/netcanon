@@ -96,18 +96,6 @@ from xml.etree import ElementTree as ET
 
 from defusedxml.common import DefusedXmlException
 
-# Safe XML parsing for operator-uploaded NETCONF/OpenConfig input.
-# `defusedxml.ElementTree.fromstring` is an exact API drop-in for
-# `ET.fromstring` that rejects entity-bomb / quadratic-blowup payloads
-# (billion-laughs class) and external-entity references (XXE).  Stdlib
-# `ET.fromstring` expands internal entities by default — empirically
-# verified on Python 3.14.4 — so an operator uploading a tampered
-# config could hang the FastAPI worker.  Generation-side uses of ET
-# (Element, SubElement, tostring, register_namespace below) stay on
-# stdlib since they don't consume untrusted input.  See
-# docs/security-triage/2026-05-21/01-investigation-A.md alerts #14/#15.
-from defusedxml.ElementTree import fromstring as _safe_fromstring
-
 from ....models.migration import (
     CapabilityMatrix,
     DeviceClass,
@@ -128,6 +116,7 @@ from .._helpers import (
     mtu_read,
     mtu_written,
 )
+from .._xml_read import read_xml
 from ..base import CodecBase, ParseError, RenderError
 from ..cisco_iosxe_cli import port_names as _cli_port_names
 from ..registry import register
@@ -1098,7 +1087,7 @@ class CiscoIOSXECodec(CodecBase):
             CanonicalIntent,
         )
         try:
-            root = _safe_fromstring(raw)
+            root = read_xml(raw)
         except DefusedXmlException as exc:
             raise ParseError(
                 f"cisco_iosxe: refusing potentially-malicious XML "
@@ -1242,14 +1231,29 @@ class CiscoIOSXECodec(CodecBase):
         # element: OpenConfig has no interface of that name.
         ports: dict[str, ET.Element] = {}
         units: list[tuple[str, int, Any]] = []
+        # How many records are still to be written into the element of
+        # each name; with the last one it is kept as its text.
+        interfaces = with_vlan_interfaces(intent).interfaces
+        to_come: dict[str, int] = {}
+        for iface in ticked(interfaces):
+            for name in _elements_of(iface.name):
+                to_come[name] = to_come.get(name, 0) + 1
+
+        def written(iface: Any) -> None:
+            for name in _elements_of(iface.name):
+                to_come[name] -= 1
+                if not to_come[name] and name in ports:
+                    _xml_text.settle(ports[name], 2, _PREFIXES)
+
         # A VLAN's address is its interface's.  Up to 0.8.2 a Junos VLAN
         # whose routed interface is an ``irb`` unit had no element here.
-        for iface in with_vlan_interfaces(intent).interfaces:
+        for iface in interfaces:
             unit = _unit_of(iface.name)
             if unit is not None:
                 units.append((*unit, iface))
                 continue
             self._render_interface(root, ports, iface, _NO_PLACE_FOR_A_TAG)
+            written(iface)
         for port, index, iface in units:
             port_el = ports.get(port)
             if port_el is None:
@@ -1263,9 +1267,11 @@ class CiscoIOSXECodec(CodecBase):
                         f"OpenConfig writes a sub-interface under its interface, "
                         f"and {port} is neither an interface of this config nor a port",
                     )
+                    written(iface)
                     continue
                 port_el = ports[port] = _interface_element(root, port)
             _render_unit(port_el, index, iface)
+            written(iface)
         put_native(config, intent.snmp, intent.timezone)
         return _xml_text.xml_text(config, _PREFIXES)
 
@@ -1788,12 +1794,20 @@ def _unit_of(name: str) -> tuple[str, int] | None:
     return port, index
 
 
-def _count(element: ET.Element, depth: int) -> None:
+def _elements_of(name: str) -> tuple[str, ...]:
+    """The names of the ``<interface>`` elements the interface *name* may
+    be written into: its own, and a sub-interface's port's."""
+    unit = _unit_of(name)
+    return (name,) if unit is None else (name, unit[0])
+
+
+def _count(element: ET.Element, depth: int, last: bool = False) -> None:
     """Count the text of *element*, *depth* levels below ``<config>``,
     before the output is written (:func:`.._xml_text.count_ahead`): each
     interface, sub-interface, address, VRRP group and comment when it is
-    made, and what is put into it later when that is made."""
-    _xml_text.count_ahead(element, depth, _PREFIXES)
+    made, and what is put into it later when that is made.  *last*:
+    nothing is put into it later."""
+    _xml_text.count_ahead(element, depth, _PREFIXES, last)
 
 
 def _interface_element(root: ET.Element, name: str) -> ET.Element:
@@ -1832,7 +1846,7 @@ def _write_addresses(
             ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
             ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = addr.ip
             ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(addr.prefix_length)
-            _count(a_el, 7)
+            _count(a_el, 7, last=not iface.vrrp_groups)
             # An address that is its own anycast gateway is written as
             # this switch's own, so it is said
             # (:func:`.._helpers.anycast_written_as_its_own`).
@@ -1849,7 +1863,7 @@ def _write_addresses(
             ac_el = ET.SubElement(a_el, f"{{{_NS_IP}}}config")
             ET.SubElement(ac_el, f"{{{_NS_IP}}}ip").text = v6.ip
             ET.SubElement(ac_el, f"{{{_NS_IP}}}prefix-length").text = str(v6.prefix_length)
-            _count(a_el, 7)
+            _count(a_el, 7, last=not iface.vrrp_groups)
             if why := anycast_written_as_its_own(v6):
                 _said(v6_addrs_el, why, f"interface {iface.name}")
     return v4_els, v6_els
@@ -1901,6 +1915,7 @@ def _render_unit(port_el: ET.Element, index: int, iface: Any) -> None:
     v4_els, v6_els = _write_addresses(si_el, iface)
     if iface.vrrp_groups:
         _render_vrrp(iface, si_el, v4_els, v6_els)
+    _xml_text.settle(si_el, 4, _PREFIXES)
 
 
 def _render_interface(iface: dict[str, Any], parent: ET.Element) -> None:
@@ -2521,6 +2536,7 @@ def _vrrp_group_element(
         decrement = _one_decrement(group)
         if decrement is not None:
             ET.SubElement(tc_el, f"{{{_NS_IP}}}priority-decrement").text = str(decrement)
+    _xml_text.settle(g_el, 9, _PREFIXES)
 
 
 def _one_decrement(group: Any) -> int | None:

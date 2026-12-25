@@ -304,7 +304,7 @@ def put_native(config: ET.Element, snmp: Any, timezone: str = "") -> None:
         entry = ET.SubElement(server, "community-config", xmlns=NS_SNMP)
         ET.SubElement(entry, "name").text = c.community
         ET.SubElement(entry, "permission").text = "rw" if c.read_write else "ro"
-        count_ahead(entry, 3)
+        count_ahead(entry, 3, last=True)
     if snmp.location:
         ET.SubElement(server, "location", xmlns=NS_SNMP).text = snmp.location
     if snmp.contact:
@@ -354,4 +354,4 @@ def _trap_hosts(snmp: Any, server: ET.Element) -> None:
         ET.SubElement(entry, "ip-address").text = host.address
         ET.SubElement(entry, "community-or-user").text = community
         ET.SubElement(entry, "version").text = "2c"
-        count_ahead(entry, 4)
+        count_ahead(entry, 4, last=True)
