@@ -75,8 +75,8 @@ Name divergence:
 Both forms are valid `CanonicalLAG.name` values; the rename mesh
 canonicalises if the operator wants the target name to follow the
 source vendor's convention.  The codec helper
-`_lag_name_to_aos_trunk` normalises a Cisco-style name (`Port-channel1`)
-to AOS-S `trk1` on render.
+`_trunk_names` normalises a Cisco-style name (`Port-channel1`)
+to AOS-S `trk1` on render, and gives no two LAGs one number.
 
 Cross-vendor caveats:
 

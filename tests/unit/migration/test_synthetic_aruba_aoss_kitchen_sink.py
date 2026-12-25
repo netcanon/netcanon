@@ -300,7 +300,7 @@ class TestPopulatesEveryExpectedCanonicalField:
         assert len(tree.lags) == 2
         names = {l.name for l in tree.lags}
         # AOS-S trunk names are normalised lower-case (``trk<N>``)
-        # by the codec's _build_lag_from_trunk_line → _lag_name_to_aos_trunk
+        # by the codec's _build_lag_from_trunk_line → _trunk_names
         # round-trip pair.
         assert names == {"trk1", "trk2"}
 

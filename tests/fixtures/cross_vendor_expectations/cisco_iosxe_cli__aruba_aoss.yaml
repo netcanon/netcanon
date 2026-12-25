@@ -265,7 +265,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Cisco emits ``Port-channel<N>``; Aruba emits ``Trk<N>``.  The
-      codec helper ``_lag_name_to_aos_trunk`` normalises the Cisco
+      codec helper ``_trunk_names`` normalises the Cisco
       name on render.  LACP mode (active/passive/static) preserves;
       Cisco-unique PAgP modes (auto/desirable) and Aruba-unique
       modes (dt-lacp distributed-trunk, fec HP-proprietary) collapse

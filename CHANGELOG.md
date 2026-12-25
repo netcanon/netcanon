@@ -1391,6 +1391,37 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Onto AOS-S a LAG is no longer put in another LAG's trunk unsaid.**
+  A LAG is `trk<N>` on AOS-S, and the renderer took N from the digits
+  the LAG's name ends in: a name with none was `trk1`, whatever the
+  other LAGs were called.  A LAG `UPLINK` that kept its name beside a LAG
+  that was `trk1` was one trunk of the ports of both, in a job that
+  said `completed`.  Now each LAG has a number of its own: a LAG
+  called `Trk<N>` keeps it, a name that ends in digits takes that
+  number where nothing else in the config has it, and each other LAG
+  takes the lowest that is free.  Where a VLAN's list or an
+  `interface` stanza still has the LAG by the name it kept, a comment
+  line and a warning of the job say so, with the entry of
+  `port_rename_map` that moves them, and the job is `partial`.
+  **A LAG numbered above 144 onto AOS-S now makes the job `partial`
+  where it was `completed`:** an IOS-XE `Port-channel200` was written
+  `trk200`, and 144 is the most trunks a model we have a document for
+  takes (a 3810M).  Such a LAG is given a free number, and the
+  warning names the entry.  From 61 to 144 the number is written as
+  it is and not said, though a 2930F stops at `trk60`: the AOS-S page
+  says so.  With more than 144 LAGs each one past the last number is
+  named with its ports, which are then in no trunk.  From AOS-S to
+  AOS-S no trunk's number changes.  Two LAGs that come to one AOS-S
+  name (RouterOS bonds `trk1` and `Trk1`, or two entries to `Trk1`)
+  are one trunk as before, in a job that is `partial` and lists them
+  (`fused_ports`).  Of the committed inputs four
+  change with no port map and four with both devices declared, and no
+  job's status does.  Guarded by
+  `tests/unit/migration/codecs/aruba_aoss/test_a_trunk_number_is_its_own.py`,
+  which reads the output as text: the LAGs in either order, the entry
+  a warning offers put into the port map, two LAGs above 144, 145
+  LAGs, and each AOS-S input onto AOS-S.
+
 - **A LAG in the config's own list is a LAG onto every other vendor,
   whatever its name looks like.**  The port translator read a name by
   its shape alone.  A RouterOS bond called `ether9`, or FortiOS's
@@ -1415,12 +1446,7 @@ timestamp if your timezone matters for an audit.
   Between two configs of one vendor no name changes.  Of the committed
   inputs three FortiOS configs change, each onto every other vendor,
   and no job's status changes, with both devices declared or with
-  none.  **Known limitation:** onto AOS-S a LAG whose name has no
-  digits is written as `trk1`, also where another LAG is `trk1`: with
-  such a name mapped to itself (`UPLINK` beside `LAG1`) the output has
-  one trunk of the ports of two, in a job that says `completed`.
-  Until that is mended give the LAG a `Trk<N>` of its own in the port
-  map.  `docs/vendors/fortigate.md`,
+  none.  `docs/vendors/fortigate.md`,
   `docs/vendors/mikrotik_routeros.md`, `docs/CAPABILITIES.md` and
   `docs/TROUBLESHOOTING.md` say so.  Guarded by
   `tests/unit/migration/test_a_listed_lag_is_a_lag.py`: both sources

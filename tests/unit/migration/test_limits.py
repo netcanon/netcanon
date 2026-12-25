@@ -2203,6 +2203,8 @@ RUNS_OF_ENTRIES: dict[tuple[str, str, str], str] = {
     ("arista_eos/dhcp_pools.py", "<module>", "range(33)"): "the 33 IPv4 masks, made once",
     ("aruba_aoscx/parse.py", "_on_line", "vlan_id_run(1, 4094)"): "charged",
     ("aruba_aoss/parse.py", "_expand_port_range", "range(num_lo, num_hi + 1)"): "charged",
+    ("aruba_aoss/render.py", "_trunk_names", "range(1, _MOST_TRUNKS + 1)"):
+        "the 144 trunk numbers AOS-S has, walked once a render",
     ("cisco_nxos/vrrp.py", "<module>", "range(1, 255)"):
         "the priorities a VRRP group takes, asked for membership and never walked",
     ("cisco_nxos/vrrp.py", "<module>", "range(1, 256)"):

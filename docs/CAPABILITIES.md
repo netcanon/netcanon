@@ -2964,11 +2964,12 @@ What still says `completed`, and is yours to check:
   `partial` and lists the name (`untranslated_ports`): onto EOS, OS10 and VyOS that is an
   interface that is no LAG, its members beside it as plain ports,
   and elsewhere the addresses are on an interface the target does
-  not have.  Give the aggregate a name in the port map.  Onto AOS-S
-  a LAG whose name has no digits is written as `trk1`, also where
-  another LAG is `trk1`: mapped to itself (`UPLINK` beside `LAG1`)
-  its ports are in the other's trunk and the job says `completed`,
-  so give it a `Trk<N>` of its own.  A member the config has no
+  not have.  Give the aggregate a name in the port map.  Onto Junos
+  and AOS-S its ports are in a bundle of a number no other LAG has,
+  and a warning names the entry that moves the other lines there.
+  Onto AOS-S a LAG numbered above 144 is given a free number the same
+  way (up to 0.8.2 it was written as `trk200`, with nothing said).
+  A member the config has no
   interface for — an OPNsense
   lagg's, which OPNsense assigns to no zone, one a FortiGate
   aggregate names with no `edit` of its own, an AOS-S port named only

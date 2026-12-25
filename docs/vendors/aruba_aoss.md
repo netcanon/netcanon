@@ -89,7 +89,27 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   then under *Other names in the config*.  A second `trunk` line for
   a LAG adds its ports to the first, and a second `interface` stanza
   for an interface goes on with the first (an address it states
-  again is kept once)
+  again is kept once).  Written from another vendor, a LAG takes the
+  number its name ends in (`Port-channel10` is `trk10`) where nothing
+  else in the config has it, and the lowest free number where it does
+  or the name ends in none, so no LAG is put in another's trunk.  Two
+  that come to one name (bonds `trk1` and `Trk1`, one name on AOS-S)
+  are one trunk, and the job is `partial` and lists them.  Where the
+  LAG has kept a name that is no trunk's (`uplink` mapped to itself),
+  the VLAN lists and the `interface` stanza have it by that name: a
+  `; review:` line and a warning of the job say so, and the job is
+  `partial`; an entry from the LAG's name in the source to the
+  `Trk<N>` it names moves them.  So it is for a LAG numbered above
+  144, the most trunks we have a document of HPE's for (a 3810M).
+  ⚠️ From 61 to 144 the number is written as it is and nothing is
+  said, and not every model takes it: a 2930F has `trk1` to `trk60`.
+  Check your switch's own limit, and give such a LAG a lower number in
+  the port map.  With more than 144 LAGs each one past the last number
+  is named in a `; review:` line, with its ports, which are in no
+  trunk.  ⚠️ Up to 0.8.2 a LAG whose name has no digits was `trk1`
+  even beside another `trk1`, and the ports of both were one trunk,
+  and a `Port-channel200` was written `trk200` with nothing said:
+  translate such a config again
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats):
 

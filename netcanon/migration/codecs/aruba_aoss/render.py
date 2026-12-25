@@ -76,6 +76,7 @@ from ..._said import review, review_line
 from ..._time_zones import time_timezone_lines
 from ..._usm_keys import protocols_lacked, unstated_cipher, user_usm_is_migratable, user_usm_kind
 from ...canonical.intent import CanonicalIntent, CanonicalSNMPv3User, is_discard_hop
+from ...canonical.port_names import collect_port_names
 from ...canonical.transforms import (
     _natural_port_sort_key,
     synthesize_svis_from_vlan_l3,
@@ -201,22 +202,96 @@ def _has_renderable_body(iface: Any) -> bool:
     return bool(iface.lag_member_of)
 
 
-def _lag_name_to_aos_trunk(name: str) -> str:
-    """Translate a canonical LAG name to an AOS-S trunk name (``trk<N>``).
+#: The most trunks an AOS-S switch has: 144 trunk groups on a 3810M, by
+#: HPE's guides.  A 2930F has 60 (``trk1`` to ``trk60``), and a tree
+#: does not say which model it is written for, so a number from 61 to
+#: 144 is written as it is.
+_MOST_TRUNKS = 144
 
-    AOS-S requires trunk names of the form ``trk<digits>``.  Non-native
-    names (Cisco ``Port-channel1``, MikroTik ``bond1``, OPNsense ``lagg0``)
-    are mapped by extracting their trailing digits.  If already
-    ``trk<N>`` or ``Trk<N>`` (AOS-native), it's used as-is in lowercase.
-    Names with no trailing digits fall back to ``trk1``.
+
+def _number_of_a_trunk(digits: str) -> int | None:
+    """*digits* as the number of an AOS-S trunk; ``None`` where there
+    is no trunk of that number.  The digits are a pasted config's: a
+    run longer than the highest number's is not made a number."""
+    digits = digits.lstrip("0")
+    if not digits or len(digits) > len(str(_MOST_TRUNKS)):
+        return None
+    return int(digits) if int(digits) <= _MOST_TRUNKS else None
+
+
+def _trunk_names(tree: CanonicalIntent) -> dict[str, str | None]:
+    """The ``trk<N>`` of each LAG of *tree* that has ports, by the name
+    the tree gives it; ``None`` for a LAG that no number is left for.
+
+    No two LAGs are given one number.  A LAG named ``trk<N>``, in any
+    letter case, is that one where AOS-S has such a trunk, and always
+    in a config an AOS-S switch wrote: two called ``trk1`` and ``Trk1``
+    are one name here, which the job lists as a name two LAGs came to
+    (``fused_ports``).  Then a LAG whose name ends in digits
+    (``bond1``, ``Port-channel1``) takes that number, the first of two
+    that end in the same one, where it is free: nothing of the tree is
+    called by it.  Only then does each other LAG take the lowest free
+    number.  Given each on its own, a name with no digits was ``trk1``
+    beside a ``LAG1`` that was ``trk1`` too: one trunk of the ports of
+    two.
     """
-    if trunk_number(name) is not None:
-        return name.lower()
-    # ``(?<!\d)``: see the note in arista_eos/port_names.py.
-    m = re.search(r"(?<!\d)(\d+)$", name)
-    if m:
-        return f"trk{m.group(1)}"
-    return "trk1"
+    names = list(dict.fromkeys(lag.name for lag in tree.lags if lag.members))
+    own = {name: digits for name in names if (digits := trunk_number(name)) is not None}
+    trunks: dict[str, str | None] = {
+        name: f"trk{digits}" for name, digits in own.items()
+        if tree.source_vendor == "aruba_aoss" or digits == str(_number_of_a_trunk(digits))
+    }
+    taken = {
+        _number_of_a_trunk(trunk_number(name) or "") for name in ticked(collect_port_names(tree))
+    }
+    for name in ticked(names):
+        # ``(?<!\d)``: see the note in arista_eos/port_names.py.
+        ending = re.search(r"(?<!\d)(\d+)$", name)
+        number = _number_of_a_trunk(ending.group(1)) if ending else None
+        if name not in trunks and number is not None and number not in taken:
+            trunks[name] = f"trk{number}"
+            taken.add(number)
+    free = iter([n for n in range(1, _MOST_TRUNKS + 1) if n not in taken])
+    for name in ticked(names):
+        if name not in trunks:
+            number = next(free, None)
+            trunks[name] = None if number is None else f"trk{number}"
+    return trunks
+
+
+def _trunks_by_another_name(
+    tree: CanonicalIntent, trunks: dict[str, str | None], stanzas: list[Any],
+) -> list[str]:
+    """What is said of each LAG whose trunk is not called by the LAG's
+    name, where a VLAN's list or an ``interface`` stanza of the output
+    (one of *stanzas*) has it by that name; and of each LAG called by
+    the number of a trunk AOS-S does not have, wherever it is named."""
+    others = {
+        name: trunk for name, trunk in trunks.items()
+        if trunk is not None and one_spelling(name) != trunk
+    }
+    if not others:
+        return []
+    named = {iface.name for iface in ticked(stanzas)}
+    for vlan in ticked(tree.vlans):
+        named.update(vlan.untagged_ports, vlan.tagged_ports)
+    said = []
+    for name, trunk in others.items():
+        old, new = _as_the_device_writes(name), _as_the_device_writes(trunk)
+        moves = f"an entry in the port map from the name the LAG has in the source to {new} moves them"
+        digits = trunk_number(name)
+        if digits is not None and _number_of_a_trunk(digits) is None:
+            said.append(
+                f"the LAG {old} is written as {trunk}, since AOS-S numbers a trunk "
+                f"from 1 to {_MOST_TRUNKS}: where other lines of this output have it "
+                f"as {old}, {moves}"
+            )
+        elif name in named:
+            said.append(
+                f"the LAG {old} is written as {trunk}, and other lines of this output "
+                f"have it as {old}, which is no trunk on AOS-S: {moves}"
+            )
+    return said
 
 
 def _as_the_device_writes(name: str) -> str:
@@ -1123,13 +1198,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # LAGs — AOS-S uses a single top-level ``trunk <ports> <name>
     # <type>`` line per trunk.  Vendor-native LAG names (e.g.
     # Cisco ``Port-channel1``) are translated to AOS-S trunk names
-    # (``trk1``) so the output is syntactically valid.
+    # (``trk1``), one a LAG (:func:`_trunk_names`), so the output is
+    # syntactically valid.
     #
     # ``given_back``: the ports that these lines, and the VLAN lists
     # below, give back to the parser (:func:`_given_back`).  Asked of
     # each line as it is written, and used where the ``interface``
     # stanzas are.
     given_back: set[str] = set()
+    trunks = _trunk_names(tree)
+    trunks_at = len(lines)
     for lag in tree.lags:
         if not lag.members:
             # Empty LAG — AOS-S has no syntax for declaring one
@@ -1141,7 +1219,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             )
             continue
         port_list = _format_port_list(lag.members)
-        trunk_name = _lag_name_to_aos_trunk(lag.name)
+        trunk_name = trunks[lag.name]
+        if trunk_name is None:
+            lines.append("; review: " + review(
+                f"the LAG {lag.name} is not written, and its ports ({port_list}) are in "
+                f"no trunk: AOS-S has {_MOST_TRUNKS} trunks at most, and every number "
+                f"is in use"
+            ))
+            continue
         trunk_type = _lag_mode_to_aos_type(lag.mode)
         lines.append(f"trunk {port_list} {trunk_name} {trunk_type}")
         given_back.update(_given_back(_members_read_from(lines[-1]), lag.members))
@@ -1659,6 +1744,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # ``dhcp-server enable`` after the last pool, since the switch
     # refuses to change a pool while the server is enabled.
     lines.extend(dhcp.lines)
+
+    # A LAG whose trunk has another name than the LAG, ahead of the
+    # ``trunk`` lines.
+    lines[trunks_at:trunks_at] = [
+        "; review: " + review(said)
+        for said in _trunks_by_another_name(tree, trunks, physical_ifaces)
+    ]
 
     return "\n".join(lines) + "\n"
 

@@ -1347,6 +1347,21 @@ def _a_lag_under_its_sources_name() -> CanonicalIntent:
     )
 
 
+def _more_lags_than_aos_s_has_trunks() -> CanonicalIntent:
+    """AOS-S has 144 trunks at most: the last LAG has none."""
+    return CanonicalIntent(
+        hostname="s29",
+        lags=[
+            CanonicalLAG(name=f"Port-channel{n}", members=[f"GigabitEthernet1/0/{n}"])
+            for n in range(1, 146)
+        ],
+        interfaces=[
+            CanonicalInterface(name=f"GigabitEthernet1/0/{n}", lag_member_of=f"Port-channel{n}")
+            for n in range(1, 146)
+        ],
+    )
+
+
 def _vlan_interfaces_under_other_names() -> CanonicalIntent:
     """The interface of VLAN 10 called ``users``, which Junos and OS10
     have no VLAN interface of that name for, and one that is a VLAN's by
@@ -1443,6 +1458,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "an MTU past a target's largest": _an_mtu_past_a_targets_largest,
     "a link-local address of another length": _a_link_local_address_of_another_length,
     "a LAG under its source's name": _a_lag_under_its_sources_name,
+    "more LAGs than AOS-S has trunks": _more_lags_than_aos_s_has_trunks,
     **{
         f"an account in a role its {codec} config defines": (
             _an_account_in_a_role_its_config_defines(codec)
