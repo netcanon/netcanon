@@ -645,6 +645,10 @@
 
 <!-- Results region -->
 <div id="mig-result" data-testid="migrate-result" class="hidden">
+  <!-- Said when a request failed after a result was shown: what is
+       below is the earlier request's.  See markEarlierResult(). -->
+  <div id="mig-earlier" data-testid="migrate-earlier-result" role="status"
+       class="mig-banner mig-banner-warn" style="display:none"></div>
   <div class="mig-result-section">
     <div id="mig-status-summary" data-testid="migrate-status-summary"
          style="font-family:monospace;font-size:.88rem"></div>
@@ -1378,6 +1382,7 @@
   var form       = document.getElementById('mig-form');
   var submitBtn  = document.getElementById('mig-submit-btn');
   var result     = document.getElementById('mig-result');
+  var earlierNote = document.getElementById('mig-earlier');
   var summary    = document.getElementById('mig-status-summary');
   var banner     = document.getElementById('mig-banner');
   var tier3Banner = document.getElementById('mig-tier3-banner');
@@ -1847,6 +1852,7 @@
       if (!resp.ok) {
         var err = await resp.json().catch(function() { return {}; });
         showToast('Request rejected: ' + formatApiError(err, resp.statusText), 'error');
+        markEarlierResult('request');
         return;
       }
       var job = await resp.json();
@@ -1885,10 +1891,49 @@
       }
     } catch (err) {
       showToast('Network error: ' + err.message, 'error');
+      markEarlierResult('request');
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = origText;
     }
+  }
+
+  /** A request failed and an earlier result is still on the page: say
+   *  whose it is, and turn off what would take it for the new one's,
+   *  until a request succeeds (renderResult).  The result itself stays.
+   *
+   *  `what` is 'request' (a new translation) or 'rename' (an Apply of
+   *  the rename window).  After a failed Apply the window stays
+   *  usable: the map is corrected there and sent again. */
+  function markEarlierResult(what) {
+    if (result.classList.contains('hidden')) return;
+    var renaming = what === 'rename';
+    var openBtn = document.getElementById('mig-rename-open-btn');
+    // Already said of a new translation that failed: that says more.
+    if (renaming && openBtn.disabled) return;
+    // An Apply still on its way would draw the earlier config's result
+    // as if it were new.
+    if (!renaming && _renameApplyAbort) _renameApplyAbort.abort();
+    earlierNote.textContent = renaming
+      ? 'The last rename was not applied. The result below is from before it; '
+        + 'copying, downloading and saving are off until a request succeeds.'
+      : 'The last request failed. The result below is from an earlier request; '
+        + 'copying, downloading, saving and renaming are off until a request succeeds.';
+    earlierNote.style.display = '';
+    window.closeSaveOutput();
+    takesOutput().forEach(function(button) { button.disabled = true; });
+    if (!renaming) openBtn.disabled = true;
+  }
+  function unmarkEarlierResult() {
+    earlierNote.style.display = 'none';
+    earlierNote.textContent = '';
+    takesOutput().forEach(function(button) { button.disabled = false; });
+    document.getElementById('mig-rename-open-btn').disabled = false;
+  }
+  function takesOutput() {
+    return ['copy', 'download', 'save'].map(function(what) {
+      return outputSec.querySelector('[data-testid="migrate-' + what + '-output-btn"]');
+    });
   }
 
   /** When /plan reports `parse failed`, call /detect with the same input
@@ -1993,6 +2038,7 @@
   /** Populate every result panel from a MigrationJob payload. */
   function renderResult(job) {
     result.classList.remove('hidden');
+    unmarkEarlierResult();
 
     // Top summary line.
     summary.textContent =

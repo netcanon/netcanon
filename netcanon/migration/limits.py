@@ -617,6 +617,20 @@ def body_late(limits: Limits | str | None, spent: float) -> LimitExceeded:
     )
 
 
+def answer_late(limits: Limits | str | None, answer: Answer) -> LimitExceeded:
+    """The refusal of a request whose time was up before its answer
+    began: the one it would have had if the time had run out in its
+    work.  A request that stood in the line for its turn is told
+    the server was busy; one that did not, that it passed its time.
+    For the application, which is what begins an answer."""
+    resolved = resolve(limits)
+    held = answer._held
+    return _out_of_time(
+        resolved, "server", max(0.0, -(answer.left() or 0.0)),
+        held.waited if held is not None else 0.0, held.beside if held is not None else 0,
+    )
+
+
 def _find_trim() -> Callable[[int], int] | None:
     """The C library's ``malloc_trim``, where there is one (glibc on
     Linux); ``None`` everywhere else."""

@@ -18,7 +18,7 @@
    *   currentRenameProfileKey, currentRenameModuleSku,
    *   populateRenameModelDropdown,
    *   populateRenameModuleDropdown            (migrate.html inline)
-   *   setRenameStatus, _plainMap, _renameApplyAbort,
+   *   setRenameStatus, _plainMap, _renameApplyAbort, markEarlierResult,
    *   _RENAME_APPLY_TIMEOUT_MS                 (migrate.html inline)
    *   showToast                                (base.html global)
    * ────────────────────────────────────────────────────────────────── */
@@ -181,6 +181,7 @@
           : 'the server did not answer (' + unsent.message + ')';
         showToast('Not applied: ' + silence + '.', 'error');
         setRenameStatus('Not applied — ' + silence + '.', 'failed');
+        markEarlierResult('rename');
         return;
       } finally {
         if (limit) clearTimeout(limit);
@@ -193,6 +194,7 @@
         showToast('Request rejected: ' + refusal, 'error');
         setRenameStatus('Not applied — the server refused the request: '
           + refusal, 'failed');
+        markEarlierResult('rename');
         return;
       }
       // An answer the page cannot read (a proxy's page with a 200),
@@ -210,12 +212,14 @@
         showToast('Not applied: the server’s answer could not be read.', 'error');
         setRenameStatus('Not applied — the server’s answer could not be read'
           + (unread ? ' (' + unread + ')' : '') + '.', 'failed');
+        markEarlierResult('rename');
         return;
       }
       if (newJob.status === 'failed') {
         var broke = newJob.error || 'no output was produced';
         showToast('Not applied: the translation failed.', 'error');
         setRenameStatus('Not applied — the translation failed: ' + broke, 'failed');
+        markEarlierResult('rename');
         return;
       }
       adopted = true;

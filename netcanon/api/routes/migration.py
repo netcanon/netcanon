@@ -311,6 +311,29 @@ _NO_PLACE_RESPONSES: dict[int | str, dict] = {
     },
 }
 
+# The same, for an endpoint whose answer holds a config: a late one is
+# refused before it starts.
+_LATE_RESPONSES: dict[int | str, dict] = {
+    **_NO_PLACE_RESPONSES,
+    413: {
+        "description": (
+            "The request had passed the time it may take before its answer "
+            "began.  Only on a server whose limits say how many requests "
+            "work at once.  (A config past a size limit is a `failed` job, "
+            "with `refusal`.)"
+        ),
+    },
+    503: {
+        "description": (
+            "The server works on a set number of requests at once, and as "
+            "many were in flight as may work and wait -- nothing of this "
+            "request was read -- or this one got its turn too late to be "
+            "answered in the time it may take.  Send it again "
+            "(`Retry-After`)."
+        ),
+    },
+}
+
 # Automation contract (audit f92e97a #7, e5b77d7 #8): every job-running POST
 # endpoint sets the ``X-Netcanon-Job-Status`` response header to the job
 # disposition so a naive CI gate that only reads the HTTP status can still
@@ -347,7 +370,7 @@ _JOB_STATUS_RESPONSES: dict[int | str, dict] = {
             "Invalid adapter name, input specification or device declaration"
         ),
     },
-    **_NO_PLACE_RESPONSES,
+    **_LATE_RESPONSES,
 }
 
 

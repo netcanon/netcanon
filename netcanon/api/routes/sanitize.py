@@ -80,7 +80,9 @@ def _sanitize_within(
         "field-typed PII redactions to the canonical model, then "
         "re-renders in the same vendor's format.  Returns the "
         "sanitized config as text/plain by default, or a JSON "
-        "audit log when `dry_run=true`."
+        "audit log when `dry_run=true`.  When a script saves the "
+        "text, check its length against `Content-Length`, or the "
+        "client's exit status, before using it."
     ),
     # Default response is text/plain (the sanitized config); the dry_run
     # branch returns JSON explicitly.  Declaring the class + both content

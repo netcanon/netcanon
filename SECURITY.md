@@ -999,6 +999,10 @@ request's turn:
   request's answer has gone out, because an answer is memory too.  A
   client that does not read its answer cannot keep the turn: past the
   request's deadline it is taken back for whoever is waiting.
+* **A late answer is refused before it starts.**  An answer that holds
+  a config -- a job's output, a sanitised text -- is not begun once the
+  request's deadline has passed: the request is refused, as busy (`503`)
+  if it had waited for its turn, and for its time (`413`) if it had not.
 * **An answer nobody reads is abandoned at the request's deadline.**
   Taking the turn back left the answer where it was -- tens of megabytes
   that no client was reading -- and four such answers, one after the

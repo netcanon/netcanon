@@ -2196,7 +2196,14 @@ request arrived, and one that has not gone out by then is abandoned.
 That is for a client that does not read; a slow line and the largest
 answer `small` admits can meet it too.  The server's log has a line
 for each ("an answer from ... was abandoned").  Send the request
-again, or run a Netcanon of your own, which sets no such time.
+again, or run a Netcanon of your own, which sets no such time.  An
+answer that would have begun after those seconds is refused in words
+instead (HTTP 503, or 413 for a request that never waited for a turn).
+
+**"The last request failed. The result below is from an earlier
+request"** on the Migrate or the Sanitize page: the output still shown
+is not the one you just asked for, so copying and downloading it are
+off.  Send the request again; they come back with the next result.
 
 If you believe a limit refused a config of a real device that it
 should admit, that is worth a [bug report](../BUG_REPORTING.md): say

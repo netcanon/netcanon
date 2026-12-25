@@ -453,3 +453,53 @@ class TestTheSanitizePage:
         expect(page.locator('[data-testid="sanitize-result"]')).to_be_visible(timeout=10_000)
         expect(refusal).to_be_hidden()
         assert events[2:] == ["asked", "answered 200 application/json", "asked", "answered 200 text/plain"]
+
+    @pytest.mark.parametrize("how", ["refused", "no answer", "the output only"])
+    def test_an_earlier_result_is_said_to_be_one(self, page: Page, base_url: str, how: str) -> None:
+        """A result is on the page and the next request fails.  The
+        result stays; the page says it is not the new one's, and it
+        cannot be copied or downloaded until a request succeeds."""
+        self._submit(page, base_url, AOSS_SMALL)
+        output = page.locator('[data-testid="sanitize-output"]')
+        note = page.locator('[data-testid="sanitize-earlier-result"]')
+        takes = [page.locator(f'[data-testid="sanitize-{what}-btn"]') for what in ("copy", "download")]
+        expect(output).to_contain_text("tagged 1-4", timeout=10_000)
+        expect(note).to_be_hidden()
+        for button in takes:
+            expect(button).to_be_enabled()
+        shown = output.inner_text()
+
+        asked = []
+
+        def fail(route) -> None:
+            asked.append(route.request.url)
+            if how == "no answer":
+                route.abort()
+            elif how == "the output only" and len(asked) == 1:
+                route.continue_()
+            else:
+                route.fulfill(status=503, json={"detail": "Refused: busy."})
+
+        page.route("**/api/v1/sanitize", fail)
+        page.locator('[data-testid="sanitize-raw-input"]').fill(AOSS_SMALL.replace("1-4", "5-8"))
+        page.locator('[data-testid="sanitize-submit-btn"]').click()
+        expect(note).to_be_visible(timeout=10_000)
+        assert _words(note.inner_text()) == (
+            "The last request failed. The result below is from an earlier request; copying and downloading are "
+            "off until a request succeeds."
+        )
+        _is_drawn_whole(page, '[data-testid="sanitize-earlier-result"]')
+        for button in takes:
+            expect(button).to_be_disabled()
+        assert output.inner_text() == shown
+        page.unroute("**/api/v1/sanitize")
+        page.locator('[data-testid="sanitize-submit-btn"]').click()
+        expect(output).to_contain_text("tagged 5-8", timeout=10_000)
+        expect(note).to_be_hidden()
+        for button in takes:
+            expect(button).to_be_enabled()
+
+    def test_a_first_request_that_fails_speaks_of_no_earlier_result(self, page: Page, base_url: str) -> None:
+        self._submit(page, base_url, AOSS_RANGES)
+        expect(page.locator('[data-testid="sanitize-refusal"]')).to_be_visible(timeout=10_000)
+        expect(page.locator('[data-testid="sanitize-earlier-result"]')).to_be_hidden()

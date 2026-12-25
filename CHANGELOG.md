@@ -28,6 +28,15 @@ timestamp if your timezone matters for an audit.
 
 ### Added
 
+- **A page says when the result it shows is an earlier request's.**
+  When a translation or a sanitising request failed, the Migrate and
+  the Sanitize page kept the result of the request before it, with
+  nothing to say so and its buttons working. The result still stays,
+  and the page now says whose it is; copying, downloading and saving it
+  are off until a request succeeds. After a failed translation the
+  rename window is off as well; after a failed rename it stays usable,
+  with what was typed in it.
+
 - **The Windows installer's layout is tested.** The build script tells
   cx_Freeze which files go where in the install directory, and the
   installed application reads the device library from `definitions/`
@@ -730,6 +739,10 @@ timestamp if your timezone matters for an audit.
   no letter after the series (`2530-48`) as that many 10/100 ports.
 
 ### Changed
+
+- **A late answer is refused before it starts**, on a server that works
+  on a set number of requests at once: HTTP 503 with `Retry-After`, or
+  413 for a request that had not waited for a turn.
 
 - **A job of a FortiOS or RouterOS config with an interface in a VRF is
   `partial`.**  It could be `completed`: a script that waits for

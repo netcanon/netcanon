@@ -1,7 +1,9 @@
 """E2E: "Save as stored config" on the Migrate page.
 
 A translation's output is kept as a stored config under the host the
-operator gives, and the Configs page lists it marked as translated.  The
+operator gives, and the Configs page lists it marked as translated.  When
+a later request fails, the output still shown is the earlier one's, and
+nothing can be copied, downloaded or saved from it.  The
 live server's configs folder is shared by the session, so each test takes
 away what it saved.
 """
@@ -118,3 +120,98 @@ class TestSaveAsStoredConfig:
             "This server does not store configs (HTTP 404)."
         )
         expect(page.locator('[data-testid="migrate-save-result"]')).to_be_hidden()
+
+
+class TestAnEarlierResult:
+    """A result is on the page and the next request fails."""
+
+    TAKES = ("migrate-copy-output-btn", "migrate-download-output-btn", "migrate-save-output-btn")
+
+    @staticmethod
+    def _failing(page: Page, how: str) -> None:
+        answers = {
+            "refused": {"status": 503, "json": {"detail": "Refused: busy."}},
+            "failed job": {"status": 200, "json": {"status": "failed", "error": "parse failed: no config"}},
+        }
+        page.route("**/api/v1/migration/plan", lambda route: (
+            route.fulfill(**answers[how]) if how in answers else route.abort()
+        ))
+
+    def _are(self, page: Page, enabled: bool) -> None:
+        for testid in self.TAKES:
+            expect(page.locator(f'[data-testid="{testid}"]')).to_be_enabled(enabled=enabled)
+
+    @pytest.mark.parametrize("how", ["refused", "no answer"])
+    def test_after_a_failed_translation(self, page: Page, base_url: str, how: str) -> None:
+        mig = _translate(page)
+        note = page.locator('[data-testid="migrate-earlier-result"]')
+        rename = page.locator('[data-testid="migrate-rename-open-btn"]')
+        expect(note).to_be_hidden()
+        self._are(page, True)
+        shown = mig.output.inner_text()
+        # The host form of a save is open: it goes with its button.
+        page.locator('[data-testid="migrate-save-output-btn"]').click()
+
+        self._failing(page, how)
+        mig.fill_raw(_IOSXE_CLI.replace("edge-1", "edge-2"))
+        mig.submit_btn.click()
+        expect(note).to_be_visible(timeout=10_000)
+        expect(note).to_have_text(
+            "The last request failed. The result below is from an earlier request; copying, downloading, "
+            "saving and renaming are off until a request succeeds."
+        )
+        self._are(page, False)
+        expect(rename).to_be_disabled()
+        expect(page.locator('[data-testid="migrate-save-output-form"]')).to_be_hidden()
+        assert mig.output.inner_text() == shown
+
+        page.unroute("**/api/v1/migration/plan")
+        mig.submit_btn.click()
+        expect(mig.output).to_contain_text("edge-2", timeout=10_000)
+        expect(note).to_be_hidden()
+        self._are(page, True)
+        expect(rename).to_be_enabled()
+
+    def test_a_translation_that_failed_shows_no_earlier_output(self, page: Page, base_url: str) -> None:
+        """The answer is a job, and it failed: the result is that job's,
+        which has no output, so the earlier one is not on the page."""
+        mig = _translate(page)
+        section = page.locator('[data-testid="migrate-output-section"]')
+        expect(section).to_be_visible()
+        # A CLI config read as XML.
+        mig.pick_source("opnsense")
+        mig.submit_and_wait()
+        expect(mig.status_summary).to_contain_text("status: failed")
+        expect(section).to_be_hidden()
+        for testid in self.TAKES:
+            expect(page.locator(f'[data-testid="{testid}"]')).to_be_hidden()
+        expect(page.locator('[data-testid="migrate-earlier-result"]')).to_be_hidden()
+
+    @pytest.mark.parametrize("how", ["refused", "no answer", "failed job"])
+    def test_after_a_failed_rename_the_window_stays_usable(self, page: Page, base_url: str, how: str) -> None:
+        """What was typed is kept, and is sent again from there."""
+        mig = _translate(page)
+        note = page.locator('[data-testid="migrate-earlier-result"]')
+        rename = page.locator('[data-testid="migrate-rename-open-btn"]')
+        rename.click()
+        entry = page.locator('[data-testid="migrate-rename-override-GigabitEthernet1/0/1"]')
+        entry.fill("ge-0/0/7")
+        entry.dispatch_event("change")
+        apply = page.locator('[data-testid="migrate-rename-apply-btn"]')
+        self._failing(page, how)
+        apply.click()
+        expect(page.locator('[data-testid="migrate-rename-status"]')).to_contain_text("Not applied", timeout=10_000)
+        expect(note).to_have_text(
+            "The last rename was not applied. The result below is from before it; copying, downloading and "
+            "saving are off until a request succeeds."
+        )
+        self._are(page, False)
+        expect(rename).to_be_enabled()
+        expect(entry).to_have_value("ge-0/0/7")
+        expect(apply).to_be_enabled()
+
+        page.unroute("**/api/v1/migration/plan")
+        apply.click()
+        expect(mig.output).to_contain_text("ge-0/0/7", timeout=10_000)
+        expect(note).to_be_hidden()
+        self._are(page, True)

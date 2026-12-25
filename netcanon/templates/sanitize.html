@@ -60,6 +60,9 @@
                         border-left:4px solid var(--badge-failed-fg);
                         padding:.6rem .85rem; border-radius:4px; margin:.75rem 0 0;
                         font-size:.88rem; line-height:1.45; overflow-wrap:anywhere; }
+  .san-banner-earlier { background:var(--badge-partial-bg); color:var(--feedback-warn-text);
+                        padding:.65rem 1rem; border-radius:6px; margin:1rem 0 0;
+                        font-size:.88rem; }
 </style>
 
 <h1>Sanitize</h1>
@@ -148,6 +151,10 @@
      left the empty result scaffold visible on first load).  The JS
      reveal below flips `style.display`, mirroring migrate's #mig-result. -->
 <div id="san-result" data-testid="sanitize-result" style="display:none">
+  <!-- Said when a request failed after a result was shown: what is
+       below is the earlier request's.  See markEarlierResult(). -->
+  <div id="san-earlier" class="san-banner-earlier" role="status"
+       data-testid="sanitize-earlier-result" style="display:none"></div>
   <div class="san-result-section">
     <div id="san-status-summary" data-testid="sanitize-status-summary"
          style="font-family:monospace;font-size:.82rem;color:var(--text-faint);margin-bottom:.5rem"></div>
@@ -241,6 +248,7 @@
 
   var refusal      = document.getElementById('san-refusal');
   var result       = document.getElementById('san-result');
+  var earlierNote  = document.getElementById('san-earlier');
   var statusSum    = document.getElementById('san-status-summary');
   var statsRow     = document.getElementById('san-stats');
   var outputSec    = document.getElementById('san-output-section');
@@ -378,6 +386,7 @@
    * is a sentence to read and act on, so it goes on the page and
    * stays; every other failure is a toast, as before. */
   function showFailure(which, resp, payload) {
+    markEarlierResult();
     var said = formatApiError(payload, resp.statusText);
     if (resp.status === 413 || resp.status === 503) {
       refusal.textContent = said;
@@ -386,6 +395,22 @@
       return;
     }
     showToast('Sanitize failed (' + which + '): ' + said, 'error');
+  }
+
+  /* A request failed and an earlier result is still on the page: say
+   * whose it is, and turn copying and downloading off until a request
+   * succeeds.  The result itself stays. */
+  function markEarlierResult() {
+    if (result.style.display === 'none') return;
+    earlierNote.textContent = 'The last request failed. The result below is from an earlier '
+      + 'request; copying and downloading are off until a request succeeds.';
+    earlierNote.style.display = '';
+    takesOutput(false);
+  }
+  function takesOutput(on) {
+    ['copy', 'download'].forEach(function(what) {
+      outputSec.querySelector('[data-testid="sanitize-' + what + '-btn"]').disabled = !on;
+    });
   }
 
   async function onSubmit(e) {
@@ -429,6 +454,9 @@
       }
       // Both succeeded — render.
       result.style.display = '';
+      earlierNote.style.display = 'none';
+      earlierNote.textContent = '';
+      takesOutput(true);
       var dt = (performance.now() - t0).toFixed(0);
       statusSum.textContent =
         'Sanitized in ' + dt + 'ms — ' + auditJson.total
@@ -445,6 +473,7 @@
       result.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) {
       showToast('Sanitize error: ' + err.message, 'error');
+      markEarlierResult();
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = origText;

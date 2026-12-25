@@ -222,7 +222,9 @@ Two things to know when reading it:
   counters and not the status codes.
 - **An instance can close a connection on an answer.**  An answer has the
   request's 20 seconds to be read in; one that has not gone out by then
-  is abandoned and its connection closed.  A request whose body has
+  is abandoned and its connection closed.  (One that holds a config and
+  is ready only after them is refused instead, `503` or `413`.)  A
+  request whose body has
   not arrived in that time is answered `408`.  Neither is a fault of
   the instance; many of either is a visitor whose client does not read.
   (The server writes a line to its log for each, with byte counts; an

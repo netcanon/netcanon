@@ -4303,7 +4303,9 @@ the body to arrive, the turn, the work, and the answer to be read.
 **Under `small` an answer has the request's seconds to be read in**:
 one that has not gone out by then is abandoned and its connection
 closed, however much of it was left (a client that reads, however
-slowly, is not cut before that).  A server started with `netcanon
+slowly, is not cut before that).  A translation or a sanitised text
+that is ready only after them is not sent: the request is refused, as
+busy (HTTP 503) or for its time (HTTP 413).  A server started with `netcanon
 serve` on Linux also has the system end the connection of a client
 that has taken nothing for that long.  `standard`,
 `large` and `unlimited` limit no requests at once.  Pages, `/health`

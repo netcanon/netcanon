@@ -50,7 +50,8 @@ Public surface:
   (:func:`reads_config_text`, :data:`READS_CONFIG_TEXT`) when its
   headers arrive -- one that finds every place taken is answered
   503 with its body unread -- and at the request's deadline it
-  abandons an answer that has not gone out.
+  abandons an answer that has not gone out.  An answer that holds a
+  config (:data:`ANSWERS_WITH_A_CONFIG`) is not begun after it.
 * :func:`job_answer` and :func:`json_pieces` — a job as its answer,
   written to JSON a piece at a time.  Every job-running handler
   returns it.
@@ -107,6 +108,7 @@ from ...migration.limits import (
     Answer,
     LimitExceeded,
     Limits,
+    answer_late,
     body_late,
     resolve,
     server_scope,
@@ -160,6 +162,19 @@ READS_CONFIG_TEXT = frozenset({
     "/api/v1/configs/",
 })
 
+#: Those of :data:`READS_CONFIG_TEXT` whose answer holds a config: a
+#: job's output, or a sanitised text.  One of these whose time is up
+#: before it begins is refused and not begun (:class:`_InItsTime`).
+#: The two that read a vendor or a device answer in a few lines, and
+#: one of them says its refusals in such an answer.  The one that
+#: stores a config has stored it by the time it answers: told to send
+#: it again, a client would store it twice.
+ANSWERS_WITH_A_CONFIG = READS_CONFIG_TEXT - {
+    "/api/v1/migration/detect",
+    "/api/v1/migration/detect-deployment",
+    "/api/v1/configs/",
+}
+
 #: The most bytes of an answer that are handed to the server at a
 #: time, for a request that holds a place (:class:`_InItsTime`).  It
 #: is the size at which a server stops taking more until the client
@@ -198,7 +213,7 @@ class AnswerSent:
     here, when the application has finished with the request: sent,
     failed, or abandoned by its client.
 
-    Under such limits it does three more things, for a request that
+    Under such limits it does four more things, for a request that
     would read config text (:func:`reads_config_text`) and for no
     other:
 
@@ -213,6 +228,8 @@ class AnswerSent:
     * **It holds the request to one deadline, counted from then**
       (:class:`_InItsTime`): the body has that long to arrive, and
       the answer to be read.
+    * **It does not begin an answer that holds a config after that
+      deadline**: the request is refused, in words.
     * **At that deadline it abandons an answer that has not gone
       out**: nothing more of it is sent, what was held for it is let
       go, the connection is closed, and the log says so in counts.
@@ -253,7 +270,7 @@ class AnswerSent:
                 # Every place is taken.  Answered now, in words, and the
                 # body is not asked for: the server discards it as it
                 # comes in.
-                await _answer_in_words(send, 503, exc, [(b"retry-after", str(BUSY_RETRY_AFTER).encode())])
+                await _answer_in_words(send, 503, f"Refused: {exc}", [(b"retry-after", str(BUSY_RETRY_AFTER).encode())])
                 return
             if answer.deadline is None:
                 await self.app(scope, receive, send)
@@ -270,23 +287,26 @@ def reads_config_text(scope: Any) -> bool:
     Decided from the method and the path alone, because it is asked
     when only the headers have arrived.
     """
-    if scope.get("method") != "POST":
-        return False
+    return scope.get("method") == "POST" and _path_inside(scope) in READS_CONFIG_TEXT
+
+
+def _path_inside(scope: Any) -> str:
+    """The path of *scope*'s request as the routes are written."""
     path, root = scope.get("path", ""), scope.get("root_path", "")
     if root and path.startswith(root) and path[len(root):].startswith("/"):
         # A server that was told it is mounted under a prefix hands the
         # whole path over; routes are matched without the prefix.
         path = path[len(root):]
-    return path in READS_CONFIG_TEXT
+    return path
 
 
 async def _answer_in_words(
-    send: Any, status: int, exc: LimitExceeded, headers: list[tuple[bytes, bytes]],
+    send: Any, status: int, detail: str, headers: list[tuple[bytes, bytes]],
 ) -> None:
     """A refusal, sent from the middleware itself: the body a handler's
     ``HTTPException`` has (``{"detail": "Refused: ..."}``)."""
     body = json.dumps(
-        {"detail": f"Refused: {exc}"}, ensure_ascii=False, separators=(",", ":"),
+        {"detail": detail}, ensure_ascii=False, separators=(",", ":"),
     ).encode("utf-8")
     await send({
         "type": "http.response.start", "status": status,
@@ -354,12 +374,19 @@ class _InItsTime:
     * an answer that had not gone out is left unfinished, which
       makes the server close the connection.
 
-    Only WAITING is bounded.  An answer that is made after the
-    deadline -- the refusal of a request that stood in the line for
-    its whole time, or was out of time in a parser -- is sent, as far
-    as it goes without waiting for the client: a refusal is a few
-    hundred bytes, and goes.  And a client that reads, however
-    slowly, is not cut inside the deadline.
+    An answer that holds a config is not BEGUN after the deadline
+    (:meth:`_begins_too_late`): it would be ended as it began.  The
+    request is answered with the refusal it would have had if its
+    time had run out in the work -- 503 with ``Retry-After`` if it
+    stood in the line for its turn, 413 if it did not -- once the
+    application has let go of what it made.
+
+    Of every other answer only the WAITING is bounded.  One that is
+    made after the deadline -- the refusal of a request that stood
+    in the line for its whole time, or was out of time in a parser --
+    is sent, as far as it goes without waiting for the client: a
+    refusal is a few hundred bytes, and goes.  And a client that
+    reads, however slowly, is not cut inside the deadline.
 
     An answer is handed to the server at most :data:`WRITE` bytes at
     a time.  A server takes whatever it is handed into its buffer at
@@ -374,8 +401,8 @@ class _InItsTime:
         self.app, self.scope, self.answer, self.limits = app, scope, answer, limits
         self._receive, self._send = receive, send
         #: Why the request was ended at its deadline: ``body`` (it had
-        #: not arrived), ``answer`` (it had not gone out); ``""`` while
-        #: it has not been.
+        #: not arrived), ``answer`` (it had not gone out), ``late`` (it
+        #: had not begun); ``""`` while it has not been.
         self.ended = ""
         self._at_end: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         self.body_in = False
@@ -413,8 +440,26 @@ class _InItsTime:
             self._end("answer")
         return went
 
+    def _begins_too_late(self, message: Any) -> bool:
+        """Whether *message* begins an answer that holds a config, of
+        a request whose time is up.  A job that failed holds none: it
+        says why, in a 200."""
+        left = self.answer.left()
+        return (
+            message["type"] == "http.response.start" and message["status"] == 200
+            and left is not None and left <= 0
+            and _path_inside(self.scope) in ANSWERS_WITH_A_CONFIG
+            and not any(
+                name.lower() == b"x-netcanon-job-status" and value == b"failed"
+                for name, value in message.get("headers") or ()
+            )
+        )
+
     async def send(self, message: Any) -> None:
         if self.ended:
+            return
+        if self._begins_too_late(message):
+            self._end("late")
             return
         if message["type"] != "http.response.body":
             if await self._hand(message) and message["type"] == "http.response.start":
@@ -466,8 +511,20 @@ class _InItsTime:
             # With nothing waited for: the client has stopped sending, and
             # may have stopped reading.
             await _no_longer_than(
-                _answer_in_words(self._send, 408, refusal, [(b"connection", b"close")]), 0.0,
+                _answer_in_words(self._send, 408, f"Refused: {refusal}", [(b"connection", b"close")]), 0.0,
             )
+            return
+        if self.ended == "late":
+            refused = refusal_as_http(answer_late(self.limits, self.answer))
+            logger.warning(
+                "an answer from %s had not begun when its request's %g seconds "
+                "(%s limits) were up: answered %d, and what was made let go%s",
+                path, seconds, self.limits.name, refused.status_code, fault,
+            )
+            await _no_longer_than(_answer_in_words(
+                self._send, refused.status_code, refused.detail,
+                [(name.lower().encode(), value.encode()) for name, value in (refused.headers or {}).items()],
+            ), 0.0)
             return
         logger.warning(
             "an answer from %s had not gone out when its request's %g seconds "

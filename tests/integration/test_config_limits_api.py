@@ -40,6 +40,8 @@ class below:
   connection itself is ended by the system, which a launcher asks for
   on the socket the server listens on
   (``TestTheSystemEndsAConnectionNobodyReads``);
+* an answer that holds a config and is ready only after that deadline
+  is refused before it starts (``TestALateAnswerIsRefused``);
 * a request that waited for its turn and then ran out of time is told
   that the server was busy, and not that it was slow
   (``TestOutOfTimeAfterAWaitIsBusy``).
@@ -68,6 +70,7 @@ import time
 import types
 import urllib.error
 import urllib.request
+import weakref
 from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -1977,6 +1980,67 @@ def _answering(*parts: bytes, after: float = 0.0, pause: float = 0.0, left: list
     return app
 
 
+class TestALateAnswerIsRefused:
+    """The application itself, with work that ends after its request's
+    time: the refusal, and a server that is free afterwards."""
+
+    #: What a request may take, and what the work goes on for after it
+    #: has made its result.
+    SECONDS = 1.0
+
+    @pytest.fixture(autouse=True)
+    def _slow(self, monkeypatch: pytest.MonkeyPatch):
+        from netcanon.api.routes import _migration_helpers as helpers
+        from netcanon.api.routes import sanitize
+
+        self.slow = True
+
+        def slowed(real: Any) -> Any:
+            def work(*args: Any, **kwargs: Any) -> Any:
+                made = real(*args, **kwargs)
+                if self.slow:
+                    time.sleep(self.SECONDS + 0.2)
+                return made
+            return work
+
+        monkeypatch.setitem(L.PROFILES, "small", replace(L.SMALL, seconds=self.SECONDS))
+        monkeypatch.setattr(sanitize, "sanitize_text", slowed(sanitize.sanitize_text))
+        monkeypatch.setattr(helpers, "run_plan_with_checked_names", slowed(helpers.run_plan_with_checked_names))
+        assert L.in_flight() == (0, 0) and L.places() == 0
+        yield
+        assert L.in_flight() == (0, 0) and L.places() == 0, "a turn or a place was not given back"
+
+    @pytest.mark.parametrize("path", ["/api/v1/migration/plan", "/api/v1/sanitize"])
+    def test_one_that_never_waited_is_refused_for_its_time(self, small_client: TestClient, path: str) -> None:
+        resp = small_client.post(path, **TAKES_CONFIG_TEXT[path])
+        assert resp.status_code == 413 and "Retry-After" not in resp.headers
+        assert list(resp.json()) == ["detail"]
+        assert resp.json()["detail"].startswith("Refused: the request passed the 1 seconds it may take")
+        # The same request, with work that ends in time, is answered whole.
+        self.slow = False
+        resp = small_client.post(path, **TAKES_CONFIG_TEXT[path])
+        assert resp.status_code == 200 and len(resp.content) == int(resp.headers["Content-Length"]) > 0
+
+    @pytest.mark.parametrize("path", ["/api/v1/migration/plan", "/api/v1/sanitize"])
+    def test_one_that_waited_is_told_the_server_was_busy(self, small_client: TestClient, path: str) -> None:
+        """...as a request is that got no turn at all, with the same
+        header: a script needs nothing new."""
+        answers: list[Any] = []
+        with _a_request_at_work():
+            asking = threading.Thread(
+                target=lambda: answers.append(small_client.post(path, **TAKES_CONFIG_TEXT[path])), daemon=True,
+            )
+            asking.start()
+            _until(lambda: L.in_flight() == (1, 1), "the request standing in the line")
+            time.sleep(0.2)
+        asking.join(20)
+        (resp,) = answers
+        assert resp.status_code == 503 and resp.headers["Retry-After"] == "5"
+        assert list(resp.json()) == ["detail"]
+        assert resp.json()["detail"].startswith("Refused: the server works on one config at a time")
+        assert "Send it again." in resp.json()["detail"]
+
+
 class TestTheMiddlewareAlone:
     """``AnswerSent`` between a server that this test plays and an
     application of a few lines: what it hands on, what it waits for,
@@ -2115,20 +2179,112 @@ class TestTheMiddlewareAlone:
         assert not caplog.records
 
     def test_an_answer_made_after_the_deadline_goes_as_far_as_it_goes_unwaited(self) -> None:
-        """Only WAITING is bounded.  The refusal of a request that
-        stood in the line for all its time is made at the deadline
-        and sent just after it: a few hundred bytes, which a server
-        takes at once.  A large answer made that late, to a client
-        that does not read, stops where the server stops taking."""
-        brief = replace(L.SMALL, seconds=0.2)
-        wire = self._run(_answering(b'{"detail":"Refused: ..."}', after=0.4), lambda: _Wire([b"{}"]), brief, self.PATH)
+        """Of an answer that holds no config only WAITING is bounded.
+        The refusal of a request that stood in the line for all its
+        time is made at the deadline and sent just after it: a few
+        hundred bytes, which a server takes at once.  A larger one
+        made that late, to a client that does not read, stops where
+        the server stops taking."""
+        brief, path = replace(L.SMALL, seconds=0.2), "/api/v1/migration/detect"
+        wire = self._run(_answering(b'{"detail":"Refused: ..."}', after=0.4), lambda: _Wire([b"{}"]), brief, path)
         assert wire.body() == b'{"detail":"Refused: ..."}' and wire.finished()
         left: list[int] = []
         parts = [b"y" * 50_000] * 10
         wire = self._run(
-            _answering(*parts, after=0.4, left=left), lambda: _Wire([b"{}"], takes=100_000), brief, self.PATH,
+            _answering(*parts, after=0.4, left=left), lambda: _Wire([b"{}"], takes=100_000), brief, path,
         )
         assert (wire.out, left, wire.finished()) == (100_000, [0], False)
+
+    #: Whose answer holds a config, written out here: a job's output,
+    #: or a sanitised text.
+    HOLDS_A_CONFIG = {f"/api/v1/migration{end}" for end in JOB_ENDPOINTS} | {"/api/v1/sanitize"}
+
+    @pytest.mark.parametrize("path", sorted(TAKES_CONFIG_TEXT))
+    def test_an_answer_that_holds_a_config_is_not_begun_late(
+        self, path: str, caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """The answer is ready after its request's time.  Where it
+        holds a config the client gets the refusal and no byte of the
+        result; from the other endpoints it goes out as it was."""
+        left: list[int] = []
+        parts = [b"config " * 1_000] * 5
+        with caplog.at_level(logging.WARNING):
+            wire = self._run(
+                _answering(*parts, after=0.3, left=left), lambda: _Wire([b"{}"]), replace(L.SMALL, seconds=0.1), path,
+            )
+        assert wire.finished() and left == [0], "the application did not run to its end"
+        if path not in self.HOLDS_A_CONFIG:
+            assert wire.handed[0]["status"] == 200 and wire.body() == b"".join(parts)
+            return
+        assert [m["type"] for m in wire.handed] == ["http.response.start", "http.response.body"]
+        # This one never waited for a turn: "busy, send it again" would be untrue.
+        assert wire.handed[0]["status"] == 413
+        headers = dict(wire.handed[0]["headers"])
+        assert int(headers[b"content-length"]) == len(wire.body()) and b"retry-after" not in headers
+        assert json.loads(wire.body())["detail"].startswith("Refused: the request passed the 0.1 seconds it may take")
+        assert [record.getMessage() for record in caplog.records] == [
+            f"an answer from {path} had not begun when its request's 0.1 seconds (small limits) were up: "
+            "answered 413, and what was made let go"
+        ]
+
+    def test_what_was_made_is_let_go_before_the_refusal_goes_out(self) -> None:
+        class Made:
+            pass
+
+        refs: list[weakref.ref[Made]] = []
+
+        async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
+            made = Made()
+            refs.append(weakref.ref(made))
+            await asyncio.sleep(0.2)
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"config"})
+            assert made is not None
+
+        class Asking(_Wire):
+            held: list[bool] = []
+
+            async def send(self, message: dict[str, Any]) -> None:
+                self.held.append(refs[0]() is not None)
+                await super().send(message)
+
+        wire = self._run(app, lambda: Asking([b"{}"]), replace(L.SMALL, seconds=0.1), self.PATH)
+        assert wire.handed[0]["status"] == 413 and Asking.held == [False, False]
+
+    @pytest.mark.parametrize("status, job", [(200, b"failed"), (413, b""), (503, b""), (422, b"")])
+    def test_a_refusal_goes_out_however_late(self, status: int, job: bytes) -> None:
+        """A job that failed is a 200 which holds no output: its
+        error is what the client has to read."""
+
+        async def app(scope: dict[str, Any], receive: Any, send: Any) -> None:
+            await asyncio.sleep(0.2)
+            await send({"type": "http.response.start", "status": status,
+                        "headers": [(b"x-netcanon-job-status", job)] if job else []})
+            await send({"type": "http.response.body", "body": b"why"})
+
+        wire = self._run(app, lambda: _Wire([b"{}"]), replace(L.SMALL, seconds=0.1), self.PATH)
+        assert (wire.handed[0]["status"], wire.body(), wire.finished()) == (status, b"why", True)
+
+    @pytest.mark.parametrize("job", [b"completed", b"partial"])
+    def test_a_job_with_an_output_is_refused_late_and_whole_in_time(self, job: bytes) -> None:
+        def app(after: float) -> Any:
+            async def answer(scope: dict[str, Any], receive: Any, send: Any) -> None:
+                await asyncio.sleep(after)
+                await send({"type": "http.response.start", "status": 200,
+                            "headers": [(b"x-netcanon-job-status", job)]})
+                await send({"type": "http.response.body", "body": b"the output"})
+            return answer
+
+        late = self._run(app(0.2), lambda: _Wire([b"{}"]), replace(L.SMALL, seconds=0.1), self.PATH)
+        assert late.handed[0]["status"] == 413 and b"the output" not in late.body()
+        in_time = self._run(app(0.0), lambda: _Wire([b"{}"]), replace(L.SMALL, seconds=5.0), self.PATH)
+        assert (in_time.handed[0]["status"], in_time.body()) == (200, b"the output")
+
+    def test_limits_that_make_nobody_wait_refuse_no_late_answer(self) -> None:
+        """``standard`` has a time for the work and none for the answer."""
+        brief = replace(L.STANDARD, seconds=0.1)
+        wire = self._run(_answering(b"config", after=0.3), lambda: _Wire([b"{}"]), brief, self.PATH)
+        assert (wire.handed[0]["status"], wire.body()) == (200, b"config")
 
     def test_a_body_that_does_not_come(self, caplog: pytest.LogCaptureFixture) -> None:
         """The application is told its client has gone, and what it
