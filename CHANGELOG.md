@@ -742,6 +742,14 @@ timestamp if your timezone matters for an audit.
   limit is passed.  `SECURITY.md` says which renderers look at the
   deadline.
 
+- **The static routes of an OPNsense output are chosen in one pass.**
+  Which route is written for a destination is kept as the route's place
+  in the list, not as a second record beside each route, and a name is
+  found in one step: a gateway's in an OPNsense output, and a VRF's
+  where its name is written as one word
+  (`netcanon/migration/_one_value.py`).  Every output is the one it
+  was.
+
 - **The rule against patching a device client in tests is checked.**
   A test reads every Python file under `tests/` as a syntax tree and
   fails for a patch of `ConnectHandler` or `SSHClient` -- by `patch`

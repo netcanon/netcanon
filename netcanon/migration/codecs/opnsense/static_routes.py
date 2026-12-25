@@ -55,7 +55,7 @@ matrix says so (``/routing/static-route/metric``).
 from __future__ import annotations
 
 import ipaddress
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from xml.etree import ElementTree as ET
 
 from ..._comments import comment_text
@@ -131,15 +131,18 @@ class _Gateways:
         self.items: list[ET.Element] = []
         self._by_address: dict[_Address, ET.Element] = {}
         self._names: set[str] = set()
+        # The number each base was last given: each before it is taken.
+        self._last: dict[str, int] = {}
 
     def _name(self, zone: str | None) -> str:
         base = f"{zone.upper()}_GW"[:_NAME_MAX] if zone else "GW"
-        name, n = base, 1
+        name, n = base, self._last.get(base, 1)
         while name in self._names:
             n += 1
             suffix = f"_{n}"
             name = base[: _NAME_MAX - len(suffix)] + suffix
         self._names.add(name)
+        self._last[base] = n
         return name
 
     def known(self, address: _Address) -> ET.Element | None:
@@ -181,22 +184,25 @@ def _distance(metric: int) -> str:
     return f"distance {metric}" if metric else "no distance stated"
 
 
-class _Candidate:
-    """A route OPNsense can be given, before the one of its destination
-    is chosen."""
+def _key(destination: _Network, written: str) -> str:
+    """The destination of a route, as a key: the network's own text, which
+    states its family, its number and its length.  Where the route has it
+    written that way, *written* itself, so that no second copy is held."""
+    text = str(destination)
+    return written if text == written else text
 
-    def __init__(
-        self, route: CanonicalStaticRoute, destination: _Network,
-        address: _Address | None,
-    ) -> None:
-        self.route = route
-        self.destination = destination
-        self.address = address  # None: the route discards
 
-    def rank(self) -> tuple[int, int]:
-        """Lower is chosen: a route that forwards before one that
-        discards, then by distance (not stated, 0, the lowest)."""
-        return (0 if self.address is not None else 1, self.route.metric)
+def _rank(route: CanonicalStaticRoute) -> tuple[int, int]:
+    """Lower is chosen: a route that forwards before one that discards,
+    then by distance (not stated, 0, the lowest)."""
+    return (1 if route.discards else 0, route.metric)
+
+
+def _destination(route: CanonicalStaticRoute) -> _Network | None:
+    try:
+        return ipaddress.ip_network(route.destination, strict=False)
+    except ValueError:
+        return None
 
 
 def _why_not_written(
@@ -225,31 +231,33 @@ def _why_not_written(
     return None
 
 
-def _why_not_chosen(candidate: _Candidate, chosen: _Candidate) -> str:
+def _why_not_chosen(
+    candidate: CanonicalStaticRoute, chosen: CanonicalStaticRoute,
+) -> str:
     """Why *candidate* is not written beside *chosen*, the route of its
     destination that is."""
-    if candidate.address is None:
+    if candidate.discards:
         return (
             "a route that discards beside a route of its destination that "
             "forwards, and OPNsense installs one route a destination, with "
             "no distance to put it under the next hop"
         )
-    if candidate.route.metric != chosen.route.metric:
+    if candidate.metric != chosen.metric:
         return (
-            f"a backup route ({_distance(candidate.route.metric)}) beside the "
-            f"route via {chosen.route.gateway} ({_distance(chosen.route.metric)}), "
+            f"a backup route ({_distance(candidate.metric)}) beside the "
+            f"route via {chosen.gateway} ({_distance(chosen.metric)}), "
             f"and OPNsense installs one route a destination, with no distance "
             f"to keep it the backup"
         )
     return (
-        f"a second next hop of its destination beside {chosen.route.gateway}, "
+        f"a second next hop of its destination beside {chosen.gateway}, "
         f"and OPNsense installs one route a destination"
     )
 
 
 def render_routes(
     root: ET.Element,
-    routes: Iterable[CanonicalStaticRoute],
+    routes: Sequence[CanonicalStaticRoute],
     zones: Iterable[tuple[str, CanonicalInterface]],
 ) -> None:
     """Write *routes* into *root* as ``<gateways>`` and
@@ -261,28 +269,21 @@ def render_routes(
         zones: Each zone this output writes: its tag and the interface
             it is written from.
     """
-    # Each route: the reason it is not written, or its candidate.
-    read: list[tuple[CanonicalStaticRoute, str | _Candidate]] = []
-    chosen: dict[_Network, _Candidate] = {}
-    for route in ticked(routes):
-        try:
-            destination: _Network | None = ipaddress.ip_network(
-                route.destination, strict=False,
-            )
-        except ValueError:
-            destination = None
-        why = _why_not_written(route, destination)
-        if why is not None or destination is None:
-            read.append((route, why or ""))
+    # The destination of each route, or None for one that is not written
+    # whatever else the tree holds; and the place in *routes* of the
+    # route chosen for each.
+    keys: list[str | None] = []
+    chosen: dict[str, int] = {}
+    for at, route in enumerate(ticked(routes)):
+        destination = _destination(route)
+        if destination is None or _why_not_written(route, destination) is not None:
+            keys.append(None)
             continue
-        candidate = _Candidate(
-            route, destination,
-            None if route.discards else ipaddress.ip_address(route.gateway),
-        )
-        read.append((route, candidate))
-        held = chosen.get(destination)
-        if held is None or candidate.rank() < held.rank():
-            chosen[destination] = candidate
+        key = _key(destination, route.destination)
+        keys.append(key)
+        held = chosen.get(key)
+        if held is None or _rank(route) < _rank(routes[held]):
+            chosen[key] = at
 
     found = _Zones(zones)
     gateways = _Gateways()
@@ -291,23 +292,23 @@ def render_routes(
     def left_out(route: CanonicalStaticRoute, why: str) -> None:
         entries.append(_comment(review(f"{_place(route)}: {why}; not written")))
 
-    for route, outcome in counted(read, entries, 2):
-        if isinstance(outcome, str):
-            left_out(route, outcome)
+    for at, key in counted(enumerate(keys), entries, 2):
+        route = routes[at]
+        if key is None:
+            left_out(route, _why_not_written(route, _destination(route)) or "")
             continue
-        winner = chosen[outcome.destination]
-        if winner is not outcome:
-            left_out(route, _why_not_chosen(outcome, winner))
+        if chosen[key] != at:
+            left_out(route, _why_not_chosen(route, routes[chosen[key]]))
             continue
-        address = outcome.address
-        if address is None:
+        if route.discards:
             entry = ET.Element("route")
             ET.SubElement(entry, "network").text = route.destination
-            ET.SubElement(entry, "gateway").text = NULL_GATEWAYS[outcome.destination.version]
+            ET.SubElement(entry, "gateway").text = NULL_GATEWAYS[6 if ":" in key else 4]
             if route.description:
                 ET.SubElement(entry, "descr").text = route.description
             entries.append(entry)
             continue
+        address = ipaddress.ip_address(route.gateway)
         item = gateways.known(address)
         if item is None:
             named = found.by_name.get(route.interface) if route.interface else None
@@ -327,7 +328,7 @@ def render_routes(
             else:
                 zone, far = found.holding(address), False
             item = gateways.add(address, zone, far)
-        if outcome.destination.prefixlen == 0:
+        if key.endswith("/0"):
             ET.SubElement(item, "defaultgw").text = "1"
             if route.description:
                 # The default route is a gateway, and what a gateway's

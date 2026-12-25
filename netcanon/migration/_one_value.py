@@ -314,6 +314,19 @@ def one_value_tree(
     return work, said
 
 
+def _free_name(base: str, taken: set[str], following: dict[str, int]) -> str:
+    """*base*, or *base* with the first number that makes a name not in
+    *taken*, which it is then in.  *following* holds the next number to
+    try for each base: each before it is taken."""
+    new, count = base, following.get(base, 2)
+    while new in taken:
+        new = f"{base}_{count}"
+        count += 1
+    following[base] = count
+    taken.add(new)
+    return new
+
+
 def _rename_vrfs(
     work: Any, test: Callable[[str | None], bool], one: str,
 ) -> list[str]:
@@ -325,16 +338,11 @@ def _rename_vrfs(
     ]
     taken = {n for n in names if not test(n)}
     renamed: dict[str, str] = {}
+    following: dict[str, int] = {}
     for old in names:
         if old in renamed or not test(old):
             continue
-        new = base = one_word(old)
-        count = 2
-        while new in taken:
-            new = f"{base}_{count}"
-            count += 1
-        taken.add(new)
-        renamed[old] = new
+        renamed[old] = _free_name(one_word(old), taken, following)
     for record in work.routing_instances:
         record.name = renamed.get(record.name, record.name)
     for record in referrers:
