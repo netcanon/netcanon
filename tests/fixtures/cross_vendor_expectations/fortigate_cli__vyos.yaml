@@ -80,7 +80,7 @@ per_field_expectation:
     disposition: good
     note: >
       FortiOS `config system global / set hostname` becomes VyOS
-      `system host-name`; preserved on 4 of 4 cells (`FGT-70G-BRANCH`,
+      `system host-name`; preserved on 5 of 5 cells (`FGT-70G-BRANCH`,
       `FGT-VM-HUB`, `FGT100E-LAB`, `fgt-kitchensink`).  Both matrices declare
       `/system/hostname` supported.
     references: [fgt-vyos-surface]
@@ -122,8 +122,8 @@ per_field_expectation:
       The fortigate_cli parser reads the zone a config states in `config
       system global` / `set timezone`, as a name of the tz database
       (since 2026-11-20), and the vyos renderer writes it in `system
-      time-zone`, read back by its parser.  Measured over 4 cells:
-      drifted on 0, preserved on 4, both sides empty on 0.
+      time-zone`, read back by its parser.  Measured over 5 cells:
+      drifted on 0, preserved on 4, both sides empty on 1.
     references: [fgt-vyos-surface]
 
   syslog_servers:
@@ -155,7 +155,7 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on 4 of 4 cells: 86 source interface records, 86 after
+      Preserved on 5 of 5 cells: 86 source interface records, 86 after
       parse -> render -> re-parse, same names, zero only-in-source and zero
       only-in-target on every cell.  The VyOS render does not re-shape
       FortiGate port naming, does not collapse the dotted child-interfaces,
@@ -170,8 +170,8 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 4 cells — 24 of the 86 records carry a description
-      and all 24 round-trip with identical text.  fortigate_cli declares
+      Preserved on 4 of 5 cells, and empty on both sides on the other 1 —
+      24 records carry a description and all 24 round-trip with identical text.  fortigate_cli declares
       `/interfaces/interface/config/description` LOSSY, but in the other
       direction (FortiOS caps the alias at 25 characters, which bites a
       FortiGate TARGET, not a FortiGate source); vyos declares it supported
@@ -232,7 +232,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 4 cells and, unusually, on every single record: all 86
+      Drifts on all 5 cells and, unusually, on every single record: all 86
       lose the IANA type hint entirely, going to the empty string, with ZERO
       survivors of any type — 68 `ianaift:ethernetCsmacd`, 10
       `ianaift:l3ipvlan`, 7 `ianaift:ieee8023adLag` and the single
@@ -311,7 +311,7 @@ per_field_expectation:
   "vlans[].id":
     disposition: unsupported
     reason: >
-      Empty on both sides of all 4 cells: every VLAN interface of the
+      Empty on both sides of all 5 cells: every VLAN interface of the
       committed FortiGate configurations rides on a port or an aggregate,
       which the parser reads as a sub-interface of its parent, its tag on the
       interface (`dot1q_vlan`), with no VLAN record.  fortigate_cli declares
@@ -338,7 +338,7 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: the source holds no VLAN record (see
+      Empty on both sides of all 5 cells: the source holds no VLAN record (see
       `vlans[].id`).  Where one goes, its name goes with it, which is claimed
       once under `vlans[].id`; recording it again here would count one
       disappearance twice.
@@ -347,7 +347,7 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: the FortiGate parser keeps a VLAN
+      Empty on both sides of all 5 cells: the FortiGate parser keeps a VLAN
       interface's address on the interface, not on a VLAN record, and it is
       written there (see `interfaces[].ipv4_addresses`).  vyos declares
       `/vlans/vlan/ipv4/address/secondary-ip` unsupported ("render never emits
@@ -358,7 +358,7 @@ per_field_expectation:
   "vlans[].untagged_ports":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells, and declared empty on both sides:
+      Empty on both sides of all 5 cells, and declared empty on both sides:
       fortigate_cli declares `/vlans/vlan/untagged-ports` unsupported (a
       FortiOS VLAN is bound to a single parent child-interface), and VyOS has
       no per-VLAN access-port home either (`/interfaces/interface/access-vlan`
@@ -370,7 +370,7 @@ per_field_expectation:
   "vlans[].tagged_ports":
     disposition: good
     note: >
-      Same shape as `vlans[].untagged_ports`: empty on both sides of all 4
+      Same shape as `vlans[].untagged_ports`: empty on both sides of all 5
       cells, with fortigate_cli declaring `/vlans/vlan/tagged-ports`
       unsupported for the same reason (a FortiOS VLAN hangs off one parent
       child-interface, so multi-port tagged membership has no source
@@ -381,7 +381,7 @@ per_field_expectation:
   "vlans[].description":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: the source holds no VLAN record (see
+      Empty on both sides of all 5 cells: the source holds no VLAN record (see
       `vlans[].id`).  The FortiGate parser reads a VLAN interface's alias as
       the VLAN's description, and the VLAN record drops on this pair, so there
       is no VLAN on the target for it to degrade on; recorded `good`, and the
@@ -639,7 +639,7 @@ per_field_expectation:
       `/vxlan-vnis/source-interface` and `/vxlan-vnis/udp-port` unsupported
       with the blunt reason "VXLAN not modelled — FortiGate is a firewall
       codec", so no VNI ever enters the canonical tree.  Measured empty on
-      all 4 cells.
+      all 5 cells.
       vyos declares `/vxlan-vnis/vni` SUPPORTED, so a VXLAN overlay has to
       be built on the target from scratch — but it will stick once built.
     references: [fgt-vyos-surface]
@@ -660,7 +660,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Same source-side gap: no VNI record, so no multicast underlay group.
-      Measured empty on all 4 cells.  vyos declares
+      Measured empty on all 5 cells.  vyos declares
       `/vxlan-vnis/mcast-group` SUPPORTED, so unlike most fabric surfaces
       this one is simply absent on the source rather than lost in transit.
     references: [fgt-vyos-surface]
@@ -669,7 +669,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Neither codec declares any `/evpn-type5-routes/*` path at all, and the
-      field is measured empty on all 4 cells.  A FortiGate branch firewall
+      field is measured empty on all 5 cells.  A FortiGate branch firewall
       carries no EVPN control plane, and the source codec that would have to
       parse one declares the whole VXLAN surface unsupported for the same
       reason.  There is nothing on either side of this key to measure.
@@ -685,7 +685,7 @@ per_field_expectation:
       VRF/routing-instance construct (VDOMs not modelled)") and
       `/routing-instances/instance/instance-type` unsupported ("FortiGate
       models tenancy as VDOMs, not VRFs").  No instance ever enters the
-      canonical tree; measured empty on all 4 cells.
+      canonical tree; measured empty on all 5 cells.
       vyos declares `/routing-instances/instance/name` SUPPORTED and renders
       `vrf name <name>`, so VRFs re-authored on the target will stick.  If
       the FortiGate was using VDOMs for tenancy, that separation has to be
@@ -697,7 +697,7 @@ per_field_expectation:
     note: >
       Same source-side gap as `routing_instances[].name` — the description
       rides on an instance record fortigate_cli never produces.  Measured
-      empty on all 4 cells.  vyos declares
+      empty on all 5 cells.  vyos declares
       `/routing-instances/instance/table` and `/instance-type` lossy on its
       own side (it synthesises a deterministic table id and has no mac-vrf
       form), which would matter for a source that emits instances.
@@ -739,7 +739,7 @@ per_field_expectation:
       with wire-up scheduled, so it never enters the canonical tree from
       this source; vyos says "VyOS has no VARP / distributed-anycast-gateway
       grammar, so the chassis-wide anycast-gateway MAC is dropped on
-      render".  Measured empty on all 4 cells — so this rests on the
+      render".  Measured empty on all 5 cells — so this rests on the
       declarations, not on a round-trip, and this file says so rather than
       implying a measurement.
       Recorded `unsupported` rather than `not_applicable` because the block

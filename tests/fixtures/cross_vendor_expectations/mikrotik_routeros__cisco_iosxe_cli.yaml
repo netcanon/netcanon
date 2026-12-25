@@ -159,7 +159,7 @@ per_field_expectation:
       other name as a comment line that holds the job (since 2026-12-06):
       a named zone is not written, the platform taking an offset and a
       summer-time rule, and no rule is derived from the name.  Measured
-      over 5 cells: drifted on 4, preserved on 0, both sides empty on 1.
+      over 6 cells: drifted on 4, preserved on 0, both sides empty on 2.
     references: [mikrotik_clock]
 
   syslog_servers:

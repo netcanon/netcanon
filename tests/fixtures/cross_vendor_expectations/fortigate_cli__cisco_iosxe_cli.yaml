@@ -140,8 +140,8 @@ per_field_expectation:
       for IPv4, `set ip6-primary` and `set ip6-secondary` for IPv6; a
       slot printed as the unspecified address holds none, and the
       cisco_iosxe_cli renderer writes the name servers it is given.
-      Measured over 4 cells: drifted on 0, preserved on 4, both sides
-      empty on 0.
+      Measured over 5 cells: drifted on 0, preserved on 4, both sides
+      empty on 1.
     references: [system_services]
 
   ntp_servers:
@@ -164,7 +164,7 @@ per_field_expectation:
       name as a comment line that holds the job (since 2026-12-06): a
       named zone is not written, the platform taking an offset and a
       summer-time rule, and no rule is derived from the name.  Measured
-      over 4 cells: drifted on 4, preserved on 0, both sides empty on 0.
+      over 5 cells: drifted on 4, preserved on 0, both sides empty on 1.
     references: [system_services]
 
   syslog_servers:
@@ -194,7 +194,7 @@ per_field_expectation:
   vlans:
     disposition: lossy
     reason: >
-      Empty on both sides of all 4 cells: every VLAN interface of the
+      Empty on both sides of all 5 cells: every VLAN interface of the
       committed FortiGate configurations rides on a port or an aggregate,
       which the parser reads as a sub-interface of its parent with no VLAN
       record, so what follows is the codecs' mapping, checked on a small

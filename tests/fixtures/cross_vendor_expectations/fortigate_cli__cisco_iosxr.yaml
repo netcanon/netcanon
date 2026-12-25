@@ -74,7 +74,7 @@ per_field_expectation:
 
   hostname:
     disposition: good
-    note: "`config system global / set hostname` -> `hostname <name>`; preserved on 4 of 4 cells."
+    note: "`config system global / set hostname` -> `hostname <name>`; preserved on 5 of 5 cells."
     references: [fortigate-iosxr-surface]
 
   domain:
@@ -94,8 +94,8 @@ per_field_expectation:
       for IPv4, `set ip6-primary` and `set ip6-secondary` for IPv6; a
       slot printed as the unspecified address holds none, and the
       cisco_iosxr renderer writes the name servers it is given.
-      Measured over 4 cells: drifted on 0, preserved on 4, both sides
-      empty on 0.
+      Measured over 5 cells: drifted on 0, preserved on 4, both sides
+      empty on 1.
     references: [fortigate-iosxr-surface]
 
   ntp_servers:
@@ -115,7 +115,7 @@ per_field_expectation:
       system global` / `set timezone`, as a name of the tz database (since
       2026-11-20), and the cisco_iosxr renderer writes it in `clock
       timezone`, a label and the name, read back by its parser.  Measured
-      over 4 cells: drifted on 0, preserved on 4, both sides empty on 0.
+      over 5 cells: drifted on 0, preserved on 4, both sides empty on 1.
     references: [fortigate-iosxr-surface]
 
   syslog_servers:
@@ -124,7 +124,7 @@ per_field_expectation:
       Source-side gap: fortigate_cli declares `/system/syslog-server`
       unsupported and lifts no host out of the `config log syslogd setting`
       blocks three fixtures carry, so `intent.syslog_servers` is empty on all
-      4 cells and nothing reaches the target.  Not a target limitation —
+      5 cells and nothing reaches the target.  Not a target limitation —
       cisco_iosxr declares syslog SUPPORTED, so re-authoring logging hosts on
       the XR side will stick.  Worth doing by hand as part of the cutover.
     references: [fortigate-iosxr-surface]
@@ -190,7 +190,7 @@ per_field_expectation:
     disposition: good
     note: >
       Routed-port addressing is declared supported on both sides and is
-      preserved on all 4 cells; XR renders the dotted-mask form `ipv4 address
+      preserved on all 5 cells; XR renders the dotted-mask form `ipv4 address
       <ip> <mask>`.  This is also where the address of a FortiGate VLAN
       interface survives: the parser reads one on a port or an aggregate as a
       sub-interface of it, which keeps its address here (see `vlans[].id`).

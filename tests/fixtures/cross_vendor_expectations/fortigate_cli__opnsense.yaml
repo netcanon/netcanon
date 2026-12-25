@@ -213,7 +213,7 @@ per_field_expectation:
       for IPv4, `set ip6-primary` and `set ip6-secondary` for IPv6; a
       slot printed as the unspecified address holds none, and the
       opnsense renderer writes the name servers it is given.  Measured
-      over 4 cells: drifted on 0, preserved on 4, both sides empty on 0.
+      over 5 cells: drifted on 0, preserved on 4, both sides empty on 1.
     references: [fgt-system-services, opn-system]
 
   ntp_servers:
@@ -221,8 +221,8 @@ per_field_expectation:
     note: >
       The fortigate_cli parser reads the NTP servers, and the opnsense
       renderer writes `<system><timeservers>`, joined by one space
-      (since 2026-11-20), read back by its parser.  Measured over 4
-      cells: drifted on 0, preserved on 1, both sides empty on 3.
+      (since 2026-11-20), read back by its parser.  Measured over 5
+      cells: drifted on 0, preserved on 1, both sides empty on 4.
     references: [fgt-system-services, opn-system]
 
   timezone:
@@ -231,8 +231,8 @@ per_field_expectation:
       The fortigate_cli parser reads the zone a config states in `config
       system global` / `set timezone`, as a name of the tz database
       (since 2026-11-20), and the opnsense renderer writes it in
-      `<system><timezone>`, read back by its parser.  Measured over 4
-      cells: drifted on 0, preserved on 4, both sides empty on 0.
+      `<system><timezone>`, read back by its parser.  Measured over 5
+      cells: drifted on 0, preserved on 4, both sides empty on 1.
     references: [fgt-system-services, opn-system]
 
   syslog_servers:
@@ -411,7 +411,7 @@ per_field_expectation:
   vlans:
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: every VLAN interface of the
+      Empty on both sides of all 5 cells: every VLAN interface of the
       committed FortiGate configurations rides on a port or an aggregate,
       which the parser reads as a sub-interface of its parent with no VLAN
       record, and OPNsense writes each as a `<vlan>` device on that parent,
@@ -427,7 +427,7 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Empty on both sides of all 4 cells (see `vlans`).  FortiGate ``set
+      Empty on both sides of all 5 cells (see `vlans`).  FortiGate ``set
       vlanid 10`` (under a vlan-typed interface edit) ↔ OPNsense
       ``<vlan>/<tag>10</tag>``.  Both vendors share the 1-4094 range.
     references: [fgt-vlans, opn-vlans]
@@ -435,7 +435,7 @@ per_field_expectation:
   vlans[].name:
     disposition: lossy
     reason: >
-      Empty on both sides of all 4 cells (see `vlans`).  A FortiGate VLAN or
+      Empty on both sides of all 5 cells (see `vlans`).  A FortiGate VLAN or
       sub-interface is named after its interface (`VL_100`, `port4.300`), and
       the OPNsense render writes that interface as a `<vlan>` device under the
       same name -- but not in a form OPNsense takes: its VLAN form refuses a
@@ -451,7 +451,7 @@ per_field_expectation:
   vlans[].description:
     disposition: good
     note: >
-      Empty on both sides of all 4 cells (see `vlans`).  The FortiGate parser
+      Empty on both sides of all 5 cells (see `vlans`).  The FortiGate parser
       reads a VLAN interface's alias as the VLAN's description, or a
       sub-interface's, and OPNsense writes it as the `<vlan>`'s `<descr>`,
       with no length limit; its parser reads it back as the sub-interface's

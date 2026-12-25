@@ -59,7 +59,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Drifts on 2 of 5 cells, and each drift is a silent rename.  A RouterOS
+      Drifts on 2 of 6 cells, and each drift is a silent rename.  A RouterOS
       `/export` omits `/system identity` when the identity is left at its
       default, so `intent.hostname` arrives empty; the NX-OS renderer then
       substitutes the literal placeholder `switch` (`tree.hostname or
@@ -76,7 +76,7 @@ per_field_expectation:
     note: >
       Source-side structural absence: the mikrotik_routeros matrix declares
       `/system/domain` unsupported, so `intent.domain` is empty after every
-      RouterOS parse (trivially empty on all 5 cells).  NX-OS renders
+      RouterOS parse (trivially empty on all 6 cells).  NX-OS renders
       `ip domain-name` happily, so wiring the RouterOS parse side would move
       this row off `not_applicable` rather than expose a target gap.
     references: [routeros-nxos-surface]
@@ -105,7 +105,7 @@ per_field_expectation:
       other name as a comment line that holds the job (since 2026-12-06):
       a named zone is not written, the platform taking an offset and a
       summer-time rule, and no rule is derived from the name.  Measured
-      over 5 cells: drifted on 4, preserved on 0, both sides empty on 1.
+      over 6 cells: drifted on 4, preserved on 0, both sides empty on 2.
     references: [routeros-nxos-surface]
 
   syslog_servers:
@@ -114,7 +114,7 @@ per_field_expectation:
       Source-side structural absence: the mikrotik_routeros matrix declares
       `/system/syslog-server` unsupported, so RouterOS `/system logging
       action` remote targets never reach the canonical list (trivially empty
-      on all 5 cells).  NX-OS can render `logging server <ip>`, so this is a
+      on all 6 cells).  NX-OS can render `logging server <ip>`, so this is a
       RouterOS parse gap, not a Nexus limitation — re-declare remote logging
       on the target by hand until it is wired.
     references: [routeros-nxos-surface]
@@ -363,7 +363,7 @@ per_field_expectation:
     note: >
       Source-side structural absence: the mikrotik_routeros matrix declares
       `/vlans/vlan/tagged-ports` unsupported, so RouterOS bridge-VLAN
-      membership never reaches the canonical VLAN record (empty on all 5
+      membership never reaches the canonical VLAN record (empty on all 6
       cells).  Trunk membership must be re-declared on the Nexus.
     references: [routeros-nxos-surface]
 
@@ -371,14 +371,14 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Source-side structural absence — `/vlans/vlan/untagged-ports` is
-      declared unsupported by the mikrotik_routeros matrix; empty on all 5
+      declared unsupported by the mikrotik_routeros matrix; empty on all 6
       cells.  Same root cause as `vlans[].tagged_ports`.
     references: [routeros-nxos-surface]
 
   "vlans[].ipv4_addresses":
     disposition: lossy
     reason: >
-      Drifts on 1 of 5 cells, and the direction is a re-mount rather than a
+      Drifts on 2 of 6 cells, and the direction is a re-mount rather than a
       drop: the RouterOS-sourced VLAN record carries NO address (RouterOS
       holds SVI addressing on `/interface vlan` + `/ip address`, which
       canonicalises onto the INTERFACE record), while the NX-OS render emits
@@ -594,7 +594,7 @@ per_field_expectation:
       Source-side structural absence: the mikrotik_routeros matrix declares
       `/vxlan-vnis/vni`, `/vxlan-vnis/source-interface` and
       `/vxlan-vnis/udp-port` unsupported, so the canonical list is empty
-      after every RouterOS parse (trivially empty on all 5 cells).  The
+      after every RouterOS parse (trivially empty on all 6 cells).  The
       cisco_nxos target declares the family supported and would render
       `interface nve1` + `member vni <N>` — emitting nothing is the correct
       behaviour for a RouterOS source, not a target gap.
@@ -616,7 +616,7 @@ per_field_expectation:
     note: >
       Source-side structural absence: the mikrotik_routeros matrix declares
       the identity leaf `/routing-instances/instance` unsupported (RouterOS
-      `/ip vrf` is not wired into the codec), so the list is empty on all 5
+      `/ip vrf` is not wired into the codec), so the list is empty on all 6
       cells.  The Nexus renders VRFs fully (`vrf context <name>`, RD/RT, L3
       VNI), so wiring the RouterOS side would turn this row into a real
       lossy/good measurement rather than expose a target gap.  Until then,

@@ -129,8 +129,8 @@ per_field_expectation:
       The mikrotik_routeros parser reads the zone a config states in
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the vyos renderer writes it in `system
-      time-zone`, read back by its parser.  Measured over 5 cells:
-      drifted on 0, preserved on 4, both sides empty on 1.
+      time-zone`, read back by its parser.  Measured over 6 cells:
+      drifted on 0, preserved on 4, both sides empty on 2.
     references: [mikrotik-vyos-surface]
 
   syslog_servers:
@@ -139,7 +139,7 @@ per_field_expectation:
       A symmetric gap, same shape as `timezone`: BOTH matrices declare
       `/system/syslog-server` unsupported, and the vyos declaration is
       explicit that its "render emits no syslog config; intent.syslog_servers
-      are dropped on migration".  Measured empty on all 5 cells — declared,
+      are dropped on migration".  Measured empty on all 6 cells — declared,
       not observed.  Re-point logging on the target by hand, and note that a
       branch router silently not shipping logs is the kind of gap nobody
       notices until they need the logs.
@@ -156,7 +156,7 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on 5 of 5 cells: 45 source interface records, 45 after parse
+      Preserved on 6 of 6 cells: 45 source interface records, 45 after parse
       -> render -> re-parse, identical name sets, zero dropped and zero added.
       The VyOS render does not re-shape MikroTik naming — it does not rewrite
       `ether1` to `eth0`, does not collapse `bridge1`, and does not fold the
@@ -232,7 +232,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 5 cells and it is total: 44 of 45 records carry an IANA
+      Drifts on all 6 cells and it is total: 44 of 45 records carry an IANA
       type hint on the source side and ALL 44 come back as the empty string.
       The breakdown is uniform — 28 `ianaift:ethernetCsmacd`, 8
       `ianaift:l3ipvlan`, 6 `ianaift:bridge` and 2 `ianaift:ieee8023adLag` all
@@ -632,7 +632,7 @@ per_field_expectation:
       Source-side gap: `mikrotik_routeros` declares `/vxlan-vnis/vni`,
       `/vxlan-vnis/source-interface` and `/vxlan-vnis/udp-port` all
       unsupported, so no VNI ever enters the canonical tree.  Measured empty
-      on all 5 cells.  vyos declares `/vxlan-vnis/vni` and `/udp-port`
+      on all 6 cells.  vyos declares `/vxlan-vnis/vni` and `/udp-port`
       SUPPORTED and renders real `interfaces vxlan vxlanN` netdevs, so an
       EVPN/VXLAN overlay has to be built on the target from scratch rather
       than being something this migration loses.
@@ -654,7 +654,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Same source-side gap: no VNI record is ever produced, so there is no
-      multicast underlay to carry.  Measured empty on all 5 cells.  vyos
+      multicast underlay to carry.  Measured empty on all 6 cells.  vyos
       declares `/vxlan-vnis/mcast-group` SUPPORTED, so unlike the two keys
       above this is a surface the target would carry cleanly if a source
       ever populated it.
@@ -664,7 +664,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Neither codec declares any path under `/evpn-type5-routes/`, and the
-      field is measured empty on both sides of all 5 cells.  A MikroTik
+      field is measured empty on both sides of all 6 cells.  A MikroTik
       branch router does not carry EVPN type-5 prefixes, and nothing in this
       corpus produces one — so there is no observation to ground a loss and
       no declaration to ground a gap.  Stated as an absence rather than
@@ -680,7 +680,7 @@ per_field_expectation:
       `mikrotik_routeros` declares `/routing-instances/instance` AND
       `/routing-instances/instance/instance-type` unsupported, so no VRF
       ever enters the canonical tree from a RouterOS export.  Measured empty
-      on all 5 cells.
+      on all 6 cells.
       vyos declares `/routing-instances/instance/name` SUPPORTED and renders
       `set vrf name <name>`, so VRFs re-authored on the target will stick —
       with two declared caveats that matter only for a source that carries
@@ -694,7 +694,7 @@ per_field_expectation:
     note: >
       Same source-side gap as `routing_instances[].name` — the description
       rides on an instance record `mikrotik_routeros` never produces, and it
-      is measured empty on both sides of all 5 cells.  There is no VRF here
+      is measured empty on both sides of all 6 cells.  There is no VRF here
       to lose a label from.
     references: [mikrotik-vyos-surface]
 
@@ -731,7 +731,7 @@ per_field_expectation:
       distributed-anycast-gateway grammar, so the chassis-wide
       anycast-gateway MAC is dropped on render" — matching its unsupported
       declarations on the interface- and VLAN-mounted
-      `virtual-gateway-address` twins.  Measured empty on all 5 cells, so
+      `virtual-gateway-address` twins.  Measured empty on all 6 cells, so
       this is declared rather than observed.  Neither device class in this
       pair does distributed anycast gateway; if the target needs one, it is
       not something this pipeline can carry.

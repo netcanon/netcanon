@@ -46,12 +46,12 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 5 cells are empty on both sides, so this
+      CORPUS — all 6 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. OS10
       expresses first-hop redundancy as real VRRP, not a chassis-wide
-      anycast-gateway MAC; nothing renders it. Measured over 5 cells:
-      drifted on 0, preserved on 0, both sides empty on 5.
+      anycast-gateway MAC; nothing renders it. Measured over 6 cells:
+      drifted on 0, preserved on 0, both sides empty on 6.
     references: [routeros-os10-surface]
 
   apply_groups:
@@ -67,8 +67,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. Phase 1 parses no DHCP
-      server pool. Measured over 5 cells: drifted on 3, preserved on
-      0, both sides empty on 2. Sample drift: all 2 dhcp_servers
+      server pool. Measured over 6 cells: drifted on 3, preserved on
+      0, both sides empty on 3. Sample drift: all 2 dhcp_servers
       dropped.
     references: [routeros-os10-surface]
 
@@ -77,8 +77,8 @@ per_field_expectation:
     note: >
       The mikrotik_routeros parser reads the name servers, and the
       dell_os10 renderer writes `ip name-server <ip>` (since
-      2026-11-12), read back by its parser.  Measured over 5 cells:
-      drifted on 0, preserved on 4, both sides empty on 1.
+      2026-11-12), read back by its parser.  Measured over 6 cells:
+      drifted on 0, preserved on 4, both sides empty on 2.
     references: [routeros-os10-surface]
 
   domain:
@@ -87,8 +87,8 @@ per_field_expectation:
       The dell_os10 renderer writes `ip domain-name <name>` (since
       2026-11-12), read back by its parser; the mikrotik_routeros matrix
       declares `/system/domain` unsupported, and no committed input of
-      the pair states a domain.  Measured over 5 cells: drifted on 0,
-      preserved on 0, both sides empty on 5.
+      the pair states a domain.  Measured over 6 cells: drifted on 0,
+      preserved on 0, both sides empty on 6.
     references: [routeros-os10-surface]
 
   evpn_type5_routes:
@@ -96,11 +96,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 5 cells are empty on both sides, so this
+      CORPUS — all 6 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. No EVPN is
-      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 5 cells:
-      drifted on 0, preserved on 0, both sides empty on 5.
+      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 6 cells:
+      drifted on 0, preserved on 0, both sides empty on 6.
     references: [routeros-os10-surface]
 
   group_content:
@@ -114,7 +114,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Measured over 5 cells: drifted on 1, preserved on 3, both sides empty on
+      Measured over 6 cells: drifted on 1, preserved on 4, both sides empty on
       1.  An OS10 hostname is one word: on the 1 input whose hostname holds a
       space, the render writes `_` for it, under a comment line, and the job
       carries the same warning.
@@ -123,22 +123,24 @@ per_field_expectation:
   interfaces[].description:
     disposition: lossy
     reason: >
-      Measured over 5 cells: drifted on 1, preserved on 2, both sides empty on
+      Measured over 6 cells: drifted on 2, preserved on 2, both sides empty on
       2.  Every description on an interface that comes back comes back (24).
-      The drift is the size of the interface list, which this key owns as the
+      One drift is the size of the interface list, which this key owns as the
       first key of the list, on the 1 input where it moves (16 to 14): 7 ports
       whose names hold a space, none with a description, are written under
       that name, which OS10 does not take and its parser does not read back,
       and the address of 1 of them goes with it; and an interface `vlan<N>` is
       made for each of the 5 VLANs, whose own interfaces keep their RouterOS
-      names.  With port names translated, as every API endpoint does, the job
-      lists each name the translator cannot read and is `partial`.
+      names.  On the other, two VLAN interfaces with no description come back
+      with their VLAN's name, OS10's one label for a VLAN.  With port names
+      translated, as every API endpoint does, the job lists each name the
+      translator cannot read and is `partial`.
     references: [routeros-os10-surface]
 
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 4 of 5 cells. On 1 further cell the whole
+      Preserved on 5 of 6 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -162,14 +164,14 @@ per_field_expectation:
       With port names translated, a port the translator can read and a bond
       are given OS10 names and types; a bridge, a VLAN interface, a tunnel and
       a port named in words keep their RouterOS names, which the job lists,
-      since a RouterOS name is free text.  Measured over 5 cells: drifted on
-      5, preserved on 0, both sides empty on 0.
+      since a RouterOS name is free text.  Measured over 6 cells: drifted on
+      6, preserved on 0, both sides empty on 0.
     references: [routeros-os10-surface]
 
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 4 of 5 cells. On 1 further cell the whole
+      Preserved on 5 of 6 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -182,7 +184,7 @@ per_field_expectation:
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 5 cells. On 1 further cell the whole
+      Preserved on 1 of 6 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -195,8 +197,8 @@ per_field_expectation:
   interfaces[].lag_member_of:
     disposition: lossy
     reason: >
-      Measured over 5 cells: drifted on 2, preserved on 0, both sides empty on
-      3.  On the kitchen sink the 4 members of its 2 bonds come back in no
+      Measured over 6 cells: drifted on 2, preserved on 0, both sides empty on
+      4.  On the kitchen sink the 4 members of its 2 bonds come back in no
       LAG: the check keeps the names, and OS10 reads `bond<N>` as no
       port-channel, so each member is written with no `channel-group` line.
       With port names translated each bond is written as `port-channel<N>` and
@@ -208,7 +210,7 @@ per_field_expectation:
   interfaces[].mtu:
     disposition: good
     note: >
-      Preserved on 2 of 5 cells. On 1 further cell the whole
+      Preserved on 3 of 6 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -221,7 +223,7 @@ per_field_expectation:
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 4 of 5 cells. On 1 further cell the whole
+      Preserved on 5 of 6 cells. On 1 further cell the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -236,15 +238,15 @@ per_field_expectation:
     reason: >
       No input holds a VRRP group.  The one drift is the size of the interface
       list on 1 input, which the check counts against
-      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 5 cells:
-      drifted on 1, preserved on 0, both sides empty on 4.
+      `interfaces[].description` (STRUCTURAL_ONLY).  Measured over 6 cells:
+      drifted on 1, preserved on 0, both sides empty on 5.
     references: [routeros-os10-surface]
 
   lags:
     disposition: lossy
     reason: >
-      Measured over 5 cells: drifted on 1, preserved on 0, both sides empty on
-      4.  Neither of the 2 bonds of the kitchen sink comes back on the check,
+      Measured over 6 cells: drifted on 1, preserved on 0, both sides empty on
+      5.  Neither of the 2 bonds of the kitchen sink comes back on the check,
       which keeps the source's names: OS10 reads `bond<N>` as no port-channel
       (see `interfaces[].lag_member_of`).  With port names translated both
       come back as `port-channel<N>` with their 2 members each: the LACP bond
@@ -318,8 +320,8 @@ per_field_expectation:
     note: >
       The mikrotik_routeros parser reads the NTP servers, and the
       dell_os10 renderer writes `ntp server <host>` (since 2026-11-12),
-      read back by its parser.  Measured over 5 cells: drifted on 0,
-      preserved on 3, both sides empty on 2.
+      read back by its parser.  Measured over 6 cells: drifted on 0,
+      preserved on 3, both sides empty on 3.
     references: [routeros-os10-surface]
 
   radius_servers:
@@ -327,8 +329,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. Phase 1 parses no AAA
-      radius-server config. Measured over 5 cells: drifted on 1,
-      preserved on 0, both sides empty on 4. Sample drift: all 2
+      radius-server config. Measured over 6 cells: drifted on 1,
+      preserved on 0, both sides empty on 5. Sample drift: all 2
       radius_servers dropped.
     references: [routeros-os10-surface]
 
@@ -367,28 +369,28 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 3 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 6 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 1 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 6 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 1 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 6 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 1 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 6 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
@@ -401,14 +403,14 @@ per_field_expectation:
       line: the source states no grant the tree can carry.  The user with
       SHA-256 and AES-256 is left out under a comment line: OS10 has neither.
       A job's validation result lists both protocols and both passphrases as
-      lossy.  Measured over 5 cells: drifted on 1, preserved on 0, both sides
-      empty on 4.
+      lossy.  Measured over 6 cells: drifted on 1, preserved on 0, both sides
+      empty on 5.
     references: [routeros-os10-surface]
 
   static_routes:
     disposition: lossy
     reason: >
-      Measured over 5 cells: drifted on 1, preserved on 0, both sides empty on
+      Measured over 6 cells: drifted on 1, preserved on 1, both sides empty on
       4.  The 4 routes of the kitchen sink come back with every field but the
       description: OS10's `ip route` has none.  The codec declares it lossy,
       and a job's validation result lists it; the output has no comment line
@@ -421,8 +423,8 @@ per_field_expectation:
       The dell_os10 renderer writes `logging server <host>` (since
       2026-11-12), read back by its parser; the mikrotik_routeros matrix
       declares `/system/syslog-server` unsupported, and no committed
-      input of the pair states a syslog server.  Measured over 5 cells:
-      drifted on 0, preserved on 0, both sides empty on 5.
+      input of the pair states a syslog server.  Measured over 6 cells:
+      drifted on 0, preserved on 0, both sides empty on 6.
     references: [routeros-os10-surface]
 
   timezone:
@@ -432,8 +434,8 @@ per_field_expectation:
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the dell_os10 renderer writes it in `clock
       timezone`, a fixed offset from UTC or `standard-timezone` and a
-      name, read back by its parser.  Measured over 5 cells: drifted on 0,
-      preserved on 4, both sides empty on 1.
+      name, read back by its parser.  Measured over 6 cells: drifted on 0,
+      preserved on 4, both sides empty on 2.
     references: [routeros-os10-surface]
 
   vlans[].description:
@@ -444,14 +446,14 @@ per_field_expectation:
       name is the name of its own interface, so on each of the 8 VLANs, on 2
       inputs, the render writes the description there instead: each comes back
       named by its source description, with no description.  The text is kept;
-      the field it is in moves.  Measured over 5 cells: drifted on 2,
-      preserved on 0, both sides empty on 3.
+      the field it is in moves.  Measured over 6 cells: drifted on 2,
+      preserved on 0, both sides empty on 4.
     references: [routeros-os10-surface]
 
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 2 of 5 cells; no cell drifts. Both codecs model
+      Preserved on 3 of 6 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 
@@ -462,8 +464,8 @@ per_field_expectation:
       and so does OS10; the OS10 parser also reads each such address onto the
       VLAN's record.  On the kitchen sink 2 VLANs come back holding the
       address of their interface, which the source's VLAN records do not hold,
-      and each interface keeps its address.  Measured over 5 cells: drifted on
-      1, preserved on 0, both sides empty on 4.
+      and each interface keeps its address.  Measured over 6 cells: drifted on
+      2, preserved on 0, both sides empty on 4.
     references: [routeros-os10-surface]
 
   vlans[].name:
@@ -483,7 +485,7 @@ per_field_expectation:
   vlans[].tagged_ports:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 5 cells: RouterOS declares
+      Measured empty on both sides of all 6 cells: RouterOS declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -492,7 +494,7 @@ per_field_expectation:
   vlans[].untagged_ports:
     disposition: not_applicable
     note: >
-      Measured empty on both sides of all 5 cells: RouterOS declares
+      Measured empty on both sides of all 6 cells: RouterOS declares
       this surface unsupported, so it never enters the canonical tree
       from this source. Re-author it on the target rather than assume
       there was nothing there.
@@ -503,13 +505,13 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 5 cells are empty on both sides, so this
+      CORPUS — all 6 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. OS10 VXLAN
       uses a `virtual-network <vnid>` indirection between VLAN and VNI
       rather than NX-OS's direct `vlan N / vn-segment` binding;
-      deferred past v1. Measured over 5 cells: drifted on 0, preserved
-      on 0, both sides empty on 5.
+      deferred past v1. Measured over 6 cells: drifted on 0, preserved
+      on 0, both sides empty on 6.
     references: [routeros-os10-surface]
 
   vxlan_vnis[].mcast_group:
@@ -517,11 +519,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 5 cells are empty on both sides, so this
+      CORPUS — all 6 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. No VXLAN
-      overlay is rendered. Measured over 5 cells: drifted on 0,
-      preserved on 0, both sides empty on 5.
+      overlay is rendered. Measured over 6 cells: drifted on 0,
+      preserved on 0, both sides empty on 6.
     references: [routeros-os10-surface]
 
   vxlan_vnis[].vlan_id:
@@ -529,11 +531,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 5 cells are empty on both sides, so this
+      CORPUS — all 6 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. No VXLAN
-      overlay is rendered (see /vxlan-vnis/vni). Measured over 5
-      cells: drifted on 0, preserved on 0, both sides empty on 5.
+      overlay is rendered (see /vxlan-vnis/vni). Measured over 6
+      cells: drifted on 0, preserved on 0, both sides empty on 6.
     references: [routeros-os10-surface]
 
   vxlan_vnis[].vni:
@@ -541,11 +543,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 5 cells are empty on both sides, so this
+      CORPUS — all 6 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. OS10 VXLAN
       uses a `virtual-network <vnid>` indirection between VLAN and VNI
       rather than NX-OS's direct `vlan N / vn-segment` binding;
-      deferred past v1. Measured over 5 cells: drifted on 0, preserved
-      on 0, both sides empty on 5.
+      deferred past v1. Measured over 6 cells: drifted on 0, preserved
+      on 0, both sides empty on 6.
     references: [routeros-os10-surface]

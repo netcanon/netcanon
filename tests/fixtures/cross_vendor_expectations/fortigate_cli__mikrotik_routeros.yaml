@@ -148,8 +148,8 @@ per_field_expectation:
       for IPv4, `set ip6-primary` and `set ip6-secondary` for IPv6; a
       slot printed as the unspecified address holds none, and the
       mikrotik_routeros renderer writes the name servers it is given.
-      Measured over 4 cells: drifted on 0, preserved on 4, both sides
-      empty on 0.
+      Measured over 5 cells: drifted on 0, preserved on 4, both sides
+      empty on 1.
     references: [system_services]
 
   ntp_servers:
@@ -171,8 +171,8 @@ per_field_expectation:
       system global` / `set timezone`, as a name of the tz database
       (since 2026-11-20), and the mikrotik_routeros renderer writes it
       in `/system clock` `time-zone-name=`, read back by its parser.
-      Measured over 4 cells: drifted on 0, preserved on 4, both sides
-      empty on 0.
+      Measured over 5 cells: drifted on 0, preserved on 4, both sides
+      empty on 1.
     references: [system_services]
 
   syslog_servers:
@@ -214,7 +214,7 @@ per_field_expectation:
   vlans:
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: every VLAN interface of the
+      Empty on both sides of all 5 cells: every VLAN interface of the
       committed FortiGate configurations rides on a port or an aggregate,
       which the parser reads as a sub-interface of its parent with no VLAN
       record, and RouterOS writes each as an `/interface vlan` on that parent.

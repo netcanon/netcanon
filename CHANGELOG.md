@@ -1435,7 +1435,7 @@ timestamp if your timezone matters for an audit.
   FortiOS job was `completed` with only the row, and is `partial` too.
   With `interfaces=all`, on a VLAN interface no VRF names whose port is
   in one, and for a disabled entry, the addresses are written in the
-  global table and a row says so.  Three readings MikroTik's manual
+  global table and a row says so.  Four readings MikroTik's manual
   does not confirm are named on the vendor page.
 
 - **A VLAN interface, a loopback, a tunnel or a bridge is no port onto

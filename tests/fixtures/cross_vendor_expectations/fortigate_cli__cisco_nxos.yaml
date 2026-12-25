@@ -66,7 +66,7 @@ per_field_expectation:
     disposition: good
     note: >
       FortiOS `config system global / set hostname` -> NX-OS `hostname <name>`;
-      preserved on 4 of 4 cells.  No truncation in this direction (FortiOS
+      preserved on 5 of 5 cells.  No truncation in this direction (FortiOS
       caps at 35 characters, NX-OS accepts more).
     references: [fg-nxos-surface]
 
@@ -83,7 +83,8 @@ per_field_expectation:
   dns_servers:
     disposition: good
     note: >
-      `ip name-server <ip>` on the NX-OS side; preserved on all 4 cells.
+      `ip name-server <ip>` on the NX-OS side.  Preserved on 4 of 5 cells,
+      and empty on both sides on the other 1.
       FortiOS carries at most three resolvers and NX-OS accepts more, so there
       is no truncation in this direction.
     references: [fg-nxos-surface]
@@ -106,7 +107,7 @@ per_field_expectation:
       name as a comment line that holds the job (since 2026-12-06): a
       named zone is not written, the platform taking an offset and a
       summer-time rule, and no rule is derived from the name.  Measured
-      over 4 cells: drifted on 4, preserved on 0, both sides empty on 0.
+      over 5 cells: drifted on 4, preserved on 0, both sides empty on 1.
     references: [fg-nxos-surface]
 
   syslog_servers:
@@ -149,7 +150,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on 3 of 4 cells. On 1 further cell the whole `interfaces` list
+      Preserved on 3 of 5 cells. On 1 further cell the whole `interfaces` list
       drifted at once (the target holds one interface fewer; see
       `interfaces[].name`). The FortiGate matrix declares
       `/interfaces/interface/config/description` lossy (the FortiOS alias is
@@ -161,7 +162,7 @@ per_field_expectation:
     disposition: good
     note: >
       Admin state round-trips, the negated (`shutdown`) form included.
-      Preserved on 3 of 4 cells.  On 1 further cell the whole `interfaces`
+      Preserved on 4 of 5 cells.  On 1 further cell the whole `interfaces`
       list drifted at once, and each record kept on both sides keeps its
       state.
     references: [fg-nxos-surface]
@@ -174,7 +175,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 4 cells and, unlike the switch-to-switch pairs where this
+      Drifts on all 5 cells and, unlike the switch-to-switch pairs where this
       is confined to one management port, it hits every record but two: 21,
       19, 32 and 11 interfaces respectively come back `ianaift:other`.  NX-OS
       infers the IANA ifType from the interface NAME prefix (`Ethernet`,
@@ -193,7 +194,7 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on 3 of 4 cells. On 1 further cell the whole `interfaces` list
+      Preserved on 4 of 5 cells. On 1 further cell the whole `interfaces` list
       drifted at once (the target holds one interface fewer; see
       `interfaces[].name`). The addresses include `/32` loopbacks and the
       SVI-style addresses FortiGate carries on its VLAN child interfaces.  The
@@ -216,8 +217,8 @@ per_field_expectation:
       `/interfaces/interface/switchport-mode` unsupported.  FortiOS is an
       L3-only firewall codec -- VLAN membership is carried by a child
       interface's parent, never by switchport state -- so no interface of the
-      source holds the field. Measured over 4 cells: drifted on 1, preserved
-      on 0, both sides empty on 3; the drift is the whole `interfaces` list
+      source holds the field. Measured over 5 cells: drifted on 1, preserved
+      on 0, both sides empty on 4; the drift is the whole `interfaces` list
       (the target holds one interface fewer; see `interfaces[].name`).  NX-OS
       declares it SUPPORTED, so nothing is being lost by the target; the
       operator simply has to build the switchport configuration on the Nexus
@@ -270,7 +271,7 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      Drifts on 3 of 4 cells, in two different ways.  On two cells the
+      Drifts on 3 of 5 cells, in two different ways.  On two cells the
       back-reference is DROPPED to null -- `fortilink`, `LAG_INTERNAL` and
       `lacp trunk` members all come back unbonded -- because the NX-OS render
       derives its `channel-group <N>` from a trailing integer in the LAG name
@@ -356,7 +357,7 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: no committed FortiGate configuration
+      Empty on both sides of all 5 cells: no committed FortiGate configuration
       of this pair yields a VLAN record, so what follows is the codecs'
       mapping and not a measurement. A FortiOS `set type vlan / set vlanid <N>`
       child interface projects onto the canonical VLAN list only where its
@@ -371,7 +372,7 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells (see `vlans[].id`).  By the codecs'
+      Empty on both sides of all 5 cells (see `vlans[].id`).  By the codecs'
       mapping the VLAN name is written as NX-OS `vlan <id> / name <name>`
       and read back from it.
     references: [fg-nxos-surface]
@@ -394,7 +395,7 @@ per_field_expectation:
       Source-side absence: the fortigate_cli matrix declares
       `/vlans/vlan/tagged-ports` unsupported.  FortiGate's child-interface
       model encodes membership via the parent interface's identity, so the
-      canonical port lists are empty on all 4 cells.  NX-OS declares the field
+      canonical port lists are empty on all 5 cells.  NX-OS declares the field
       supported, so the gap is on the parse side -- but the practical effect
       is the same: per-port VLAN membership must be reconstructed on the
       Nexus.
@@ -611,7 +612,7 @@ per_field_expectation:
       Source-side absence: the fortigate_cli matrix declares
       `/vxlan-vnis/vni`, `/vxlan-vnis/source-interface` and
       `/vxlan-vnis/udp-port` all unsupported ("VXLAN not modelled -- FortiGate
-      is a firewall codec"), so the list is empty on all 4 cells.  NX-OS is
+      is a firewall codec"), so the list is empty on all 5 cells.  NX-OS is
       the platform whose `interface nve1 / member vni` grammar the canonical
       field models and would render records if any arrived; an operator
       building an EVPN-VXLAN fabric on the Nexus builds it from scratch.
@@ -649,7 +650,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Tier 3 by design -- never auto-rendered -- and not populated on this
-      pair (0 of 4 cells).  This is where a FortiGate operator's real content
+      pair (0 of 5 cells).  This is where a FortiGate operator's real content
       lives (firewall policy, NAT, VIPs, address objects, VPN/IPsec, UTM
       profiles, VDOMs), and NX-OS has no canonical-level analogue for any of
       it.  Treat the FortiGate config as documentation, not a translatable

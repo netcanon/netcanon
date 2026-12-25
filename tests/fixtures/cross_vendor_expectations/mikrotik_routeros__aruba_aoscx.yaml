@@ -62,7 +62,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Drifts on 2 of 5 cells, by two different mechanisms — neither of them a
+      Drifts on 2 of 6 cells, by two different mechanisms — neither of them a
       plain dropped value, and each needing a different response.  On 1 cell
       the RouterOS export carries no `/system identity` line, the canonical
       hostname is empty, and the AOS-CX renderer substitutes its platform
@@ -83,8 +83,8 @@ per_field_expectation:
       unsupported: its parser reads no domain, so nothing reaches the
       aruba_aoscx renderer, which writes `ip dns domain-name <name>`
       (since 2026-11-20), and no committed input of the pair states a
-      domain.  Measured over 5 cells: drifted on 0, preserved on 0, both
-      sides empty on 5.
+      domain.  Measured over 6 cells: drifted on 0, preserved on 0, both
+      sides empty on 6.
     references: [mikrotik-aoscx-surface]
 
   dns_servers:
@@ -92,8 +92,8 @@ per_field_expectation:
     note: >
       The mikrotik_routeros parser reads the resolvers, and the
       aruba_aoscx renderer writes `ip dns server-address <address>`
-      (since 2026-11-20), read back by its parser.  Measured over 5
-      cells: drifted on 0, preserved on 4, both sides empty on 1.
+      (since 2026-11-20), read back by its parser.  Measured over 6
+      cells: drifted on 0, preserved on 4, both sides empty on 2.
     references: [mikrotik-aoscx-surface]
 
   ntp_servers:
@@ -101,8 +101,8 @@ per_field_expectation:
     note: >
       The mikrotik_routeros parser reads the NTP servers, and the
       aruba_aoscx renderer writes `ntp server <host>` with `ntp enable`
-      (since 2026-11-20), read back by its parser.  Measured over 5
-      cells: drifted on 0, preserved on 3, both sides empty on 2.
+      (since 2026-11-20), read back by its parser.  Measured over 6
+      cells: drifted on 0, preserved on 3, both sides empty on 3.
     references: [mikrotik-aoscx-surface]
 
   timezone:
@@ -112,8 +112,8 @@ per_field_expectation:
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the aruba_aoscx renderer writes it in `clock
       timezone`, the name in lower case, read back by its parser.
-      Measured over 5 cells: drifted on 0, preserved on 4, both sides
-      empty on 1.
+      Measured over 6 cells: drifted on 0, preserved on 4, both sides
+      empty on 2.
     references: [mikrotik-aoscx-surface]
 
   syslog_servers:
@@ -159,7 +159,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on 2 of 5 cells. On 1 further cell the whole `interfaces` list
+      Preserved on 3 of 6 cells. On 1 further cell the whole `interfaces` list
       drifted at once (records added or dropped), and the reconciler
       attributes that single structural event to one owner sub-field rather
       than counting it against every sibling. So this field shows no loss of
@@ -174,7 +174,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 4 of 5 cells. On 1 further cell the whole
+      Admin state preserved on 5 of 6 cells. On 1 further cell the whole
       `interfaces` list drifted at once (the target holds fewer interfaces;
       see `interfaces[].name`).  Verified on the round-trip: a port disabled
       on the RouterOS side renders as `shutdown` and re-parses disabled, while
@@ -184,7 +184,7 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on 2 of 5 cells. On 1 further cell the whole `interfaces` list
+      Preserved on 3 of 6 cells. On 1 further cell the whole `interfaces` list
       drifted at once (records added or dropped), and the reconciler
       attributes that single structural event to one owner sub-field rather
       than counting it against every sibling. So this field shows no loss of
@@ -197,7 +197,7 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on 4 of 5 cells. On 1 further cell the whole `interfaces` list
+      Preserved on 5 of 6 cells. On 1 further cell the whole `interfaces` list
       drifted at once (the target holds fewer interfaces; see
       `interfaces[].name`).  This is also where RouterOS VLAN L3 lands (an
       address on the `vlanN` interface rather than on the VLAN record), so SVI
@@ -274,7 +274,7 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Preserved on 2 of 5 cells, and empty on both sides on the other 3.  One
+      Preserved on 3 of 6 cells, and empty on both sides on the other 3.  One
       of the 2 holds 5 VLANs, which source and render list in different
       orders — the comparator keys on ID, so ordering is not drift.
     references: [mikrotik-aoscx-surface]
@@ -282,7 +282,7 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      Preserved on 2 of 5 cells, and empty on both sides on the other 3.
+      Preserved on 3 of 6 cells, and empty on both sides on the other 3.
       Notable because the SOURCE matrix declares `/vlans/vlan/name` lossy in
       its own right: the declared degradation does not materialise against
       this target on any committed cell, and the measurement is what this file
@@ -292,7 +292,7 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: not_applicable
     note: >
-      Empty on both sides of all 5 cells — a source-SHAPE gap rather than a
+      Empty on both sides of all 6 cells — a source-SHAPE gap rather than a
       declared one.  RouterOS expresses VLAN L3 as an address on the `vlanN`
       interface, which lands on `interfaces[].ipv4_addresses`, leaving the
       VLAN record's own address list unpopulated. aruba_aoscx writes an
@@ -355,7 +355,7 @@ per_field_expectation:
       `/routing-instances/instance` anchor unsupported, so no VRF record is
       ever created from this source and nothing reaches the target.
       aruba_aoscx SUPPORTS the `vrf <name>` anchor, so VRFs re-authored on the
-      AOS-CX side will stick.  Trivially empty on all 5 cells.
+      AOS-CX side will stick.  Trivially empty on all 6 cells.
     references: [mikrotik-aoscx-surface]
 
   "routing_instances[].description":
@@ -366,7 +366,7 @@ per_field_expectation:
       `/routing-instances/instance/description` unsupported in its own right
       (the AOS-CX `vrf <name>` stanza is a bare name in this phase).  A
       symmetric gap, so unlike `routing_instances[].name` re-authoring on the
-      target will NOT hold a description.  Trivially empty on all 5 cells —
+      target will NOT hold a description.  Trivially empty on all 6 cells —
       this rests on the two declarations, not on an observation.
     references: [mikrotik-aoscx-surface]
 
@@ -396,7 +396,7 @@ per_field_expectation:
   "snmp.location":
     disposition: good
     note: >
-      Preserved on 1 of 5 cells, and empty on both sides on the other 4.
+      Preserved on 1 of 6 cells, and empty on both sides on the other 5.
       The one value is several words long: `snmp-server system-location`
       is parsed with a greedy `(.+)$` capture, so unlike `hostname` it does not truncate
       at the first space.
@@ -404,7 +404,7 @@ per_field_expectation:
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on 1 of 5 cells, and empty on both sides on the other 4, rendered as `snmp-server system-contact`."
+    note: "Preserved on 1 of 6 cells, and empty on both sides on the other 5, rendered as `snmp-server system-contact`."
     references: [mikrotik-aoscx-surface]
 
   "snmp.trap_hosts":
@@ -552,7 +552,7 @@ per_field_expectation:
       Source-side gap: mikrotik_routeros declares `/vxlan-vnis/vni`
       unsupported, so no VNI record is ever created from this source and
       nothing reaches the target.  aruba_aoscx SUPPORTS the VNI, so a fabric
-      re-authored on the AOS-CX side will hold it.  Trivially empty on all 5
+      re-authored on the AOS-CX side will hold it.  Trivially empty on all 6
       cells — a branch RouterOS box is not a VTEP.
     references: [mikrotik-aoscx-surface]
 
@@ -572,7 +572,7 @@ per_field_expectation:
       `vlan_id`, this one would ALSO degrade if it ever were populated —
       aruba_aoscx declares `/vxlan-vnis/mcast-group` lossy, emitting the VTEP
       source and the per-VNI bindings but not the BUM-replication underlay.
-      Trivially empty on all 5 cells, so that stays a declaration.
+      Trivially empty on all 6 cells, so that stays a declaration.
     references: [mikrotik-aoscx-surface]
 
   evpn_type5_routes:
@@ -590,7 +590,7 @@ per_field_expectation:
       unsupported, so the source intent never carries a fabric-wide anycast
       MAC.  aruba_aoscx SUPPORTS it (`active-gateway ip mac`), so it is
       available on the target if the distributed gateway is re-authored there.
-      Trivially empty on all 5 cells.
+      Trivially empty on all 6 cells.
     references: [mikrotik-aoscx-surface]
 
   # -- Passthrough / vendor-specific ----------------------------------------

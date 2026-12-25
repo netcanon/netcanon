@@ -299,8 +299,8 @@ per_field_expectation:
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the juniper_junos renderer writes it in
       `set system time-zone`, a name of the tz database or GMT and an
-      offset, read back by its parser.  Measured over 5 cells: drifted
-      on 0, preserved on 4, both sides empty on 1.
+      offset, read back by its parser.  Measured over 6 cells: drifted
+      on 0, preserved on 4, both sides empty on 2.
     references: [mikrotik-clock, junos-initial-config]
 
   syslog_servers:

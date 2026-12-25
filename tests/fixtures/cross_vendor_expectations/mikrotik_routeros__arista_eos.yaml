@@ -218,8 +218,8 @@ per_field_expectation:
       The mikrotik_routeros parser reads the zone a config states in
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the arista_eos renderer writes it in `clock
-      timezone`, read back by its parser.  Measured over 5 cells: drifted
-      on 0, preserved on 4, both sides empty on 1.
+      timezone`, read back by its parser.  Measured over 6 cells: drifted
+      on 0, preserved on 4, both sides empty on 2.
     references: [mikrotik_clock]
 
   syslog_servers:

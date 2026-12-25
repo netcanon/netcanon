@@ -148,7 +148,7 @@ per_field_expectation:
       for IPv4, `set ip6-primary` and `set ip6-secondary` for IPv6; a
       slot printed as the unspecified address holds none, and the
       arista_eos renderer writes the name servers it is given.  Measured
-      over 4 cells: drifted on 0, preserved on 4, both sides empty on 0.
+      over 5 cells: drifted on 0, preserved on 4, both sides empty on 1.
     references: [system_services, system_services_arista]
 
   ntp_servers:
@@ -169,8 +169,8 @@ per_field_expectation:
       The fortigate_cli parser reads the zone a config states in `config
       system global` / `set timezone`, as a name of the tz database (since
       2026-11-20), and the arista_eos renderer writes it in `clock
-      timezone`, read back by its parser.  Measured over 4 cells: drifted
-      on 0, preserved on 4, both sides empty on 0.
+      timezone`, read back by its parser.  Measured over 5 cells: drifted
+      on 0, preserved on 4, both sides empty on 1.
     references: [system_services, system_services_arista]
 
   syslog_servers:
@@ -224,7 +224,7 @@ per_field_expectation:
   vlans:
     disposition: lossy
     reason: >
-      Empty on both sides of all 4 cells: every VLAN interface of the
+      Empty on both sides of all 5 cells: every VLAN interface of the
       committed FortiGate configurations rides on a port or an aggregate,
       which the parser reads as a sub-interface of its parent with no VLAN
       record, so what follows is the codecs' mapping, checked on a small

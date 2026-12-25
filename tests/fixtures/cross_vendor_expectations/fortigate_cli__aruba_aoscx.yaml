@@ -78,7 +78,7 @@ per_field_expectation:
     disposition: good
     note: >
       FortiOS `config system global / set hostname` maps onto the AOS-CX
-      `hostname <name>` line; preserved on 4 of 4 cells.
+      `hostname <name>` line; preserved on 5 of 5 cells.
     references: [fgt-aoscx-surface]
 
   domain:
@@ -86,8 +86,8 @@ per_field_expectation:
     note: >
       The fortigate_cli parser reads the domain, and the aruba_aoscx
       renderer writes `ip dns domain-name <name>` (since 2026-11-20),
-      read back by its parser.  Measured over 4 cells: drifted on 0,
-      preserved on 1, both sides empty on 3.
+      read back by its parser.  Measured over 5 cells: drifted on 0,
+      preserved on 1, both sides empty on 4.
     references: [fgt-aoscx-surface]
 
   dns_servers:
@@ -95,8 +95,8 @@ per_field_expectation:
     note: >
       The fortigate_cli parser reads the resolvers, and the aruba_aoscx
       renderer writes `ip dns server-address <address>` (since
-      2026-11-20), read back by its parser.  Measured over 4 cells:
-      drifted on 0, preserved on 4, both sides empty on 0.
+      2026-11-20), read back by its parser.  Measured over 5 cells:
+      drifted on 0, preserved on 4, both sides empty on 1.
     references: [fgt-aoscx-surface]
 
   ntp_servers:
@@ -104,8 +104,8 @@ per_field_expectation:
     note: >
       The fortigate_cli parser reads the NTP servers, and the
       aruba_aoscx renderer writes `ntp server <host>` with `ntp enable`
-      (since 2026-11-20), read back by its parser.  Measured over 4
-      cells: drifted on 0, preserved on 1, both sides empty on 3.
+      (since 2026-11-20), read back by its parser.  Measured over 5
+      cells: drifted on 0, preserved on 1, both sides empty on 4.
     references: [fgt-aoscx-surface]
 
   timezone:
@@ -115,8 +115,8 @@ per_field_expectation:
       system global` / `set timezone`, as a name of the tz database (since
       2026-11-20), and the aruba_aoscx renderer writes it in `clock
       timezone`, the name in lower case, read back by its parser.
-      Measured over 4 cells: drifted on 0, preserved on 4, both sides
-      empty on 0.
+      Measured over 5 cells: drifted on 0, preserved on 4, both sides
+      empty on 1.
     references: [fgt-aoscx-surface]
 
   syslog_servers:
@@ -134,7 +134,7 @@ per_field_expectation:
   "interfaces[].name":
     disposition: lossy
     reason: >
-      Drifts on 1 of 4 cells, on exactly one record.  The FG100E fixture has a
+      Drifts on 1 of 5 cells, on exactly one record.  The FG100E fixture has a
       FortiGate interface literally named `lacp trunk`; the AOS-CX render
       emits `interface lacp trunk` and its own single-token grammar re-parses
       the name as `lacp`, so a name with a space is truncated at the space.
@@ -147,7 +147,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on 4 of 4 cells.  Note that fortigate_cli declares its own
+      Preserved on 4 of 5 cells.  Note that fortigate_cli declares its own
       `/interfaces/interface/config/description` path LOSSY — on this corpus
       the description nevertheless survives on every record of every cell, and
       the measurement governs the disposition.
@@ -156,7 +156,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 4 of 4 cells.  A FortiGate interface with
+      Admin state preserved on 5 of 5 cells.  A FortiGate interface with
       `set status down` arrives shut on the AOS-CX side rather than silently
       absent.
     references: [fgt-aoscx-surface]
@@ -183,7 +183,7 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Preserved on 3 of 4 cells — routed-interface addressing is the most
+      Preserved on 4 of 5 cells — routed-interface addressing is the most
       reliable surface on this pair, and the reason the migration is worth
       doing at all.  aruba_aoscx declares
       `/interfaces/interface/ipv4/address/virtual-gateway-mac` lossy, but no
@@ -201,7 +201,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on 4 of 4 cells.  Of the 85 records that keep their name through
+      Drifts on 5 of 5 cells.  Of the 85 records that keep their name through
       the round-trip, exactly ONE keeps its IANA ifType (`mgmt`, on the FG100E
       fixture); the other 84 re-parse as `ianaift:other`.  Cause is declared
       on both sides — aruba_aoscx calls
@@ -215,7 +215,7 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      Drifts on 3 of 4 cells, 12 member ports in total.  On two cells the
+      Drifts on 3 of 5 cells, 12 member ports in total.  On two cells the
       membership is emptied outright — the FortiGate bundle names `fortilink`,
       `LAG_INTERNAL` and `lacp trunk` give the AOS-CX renderer no numeric id
       to build a `lag <N>` line from, so the member ports arrive standalone.
@@ -247,7 +247,7 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: every VLAN interface of the
+      Empty on both sides of all 5 cells: every VLAN interface of the
       committed FortiGate configurations rides on a port or an aggregate,
       which the parser reads as a sub-interface of its parent with no VLAN
       record.  A VLAN interface on a parent that is neither -- a hardware or
@@ -259,7 +259,7 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells (see `vlans[].id`).  A VLAN the
+      Empty on both sides of all 5 cells (see `vlans[].id`).  A VLAN the
       FortiGate parser makes is named after its interface (`VL_100`), and
       AOS-CX writes the name as it is (`name VL_100`) and reads it back
       (checked on a small configuration, not measured).
@@ -268,7 +268,7 @@ per_field_expectation:
   "vlans[].ipv4_addresses":
     disposition: not_applicable
     note: >
-      Not populated on any of the 4 cells.  FortiGate carries VLAN L3 on the
+      Not populated on any of the 5 cells.  FortiGate carries VLAN L3 on the
       child interface record, not on the VLAN record, so the SVI-on-VLAN mount
       is empty from this source — and the addressing itself does survive, via
       `interfaces[].ipv4_addresses`.  What aruba_aoscx does with such an
@@ -280,7 +280,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Source-side gap: fortigate_cli declares `/vlans/vlan/untagged-ports`
-      unsupported and the field is empty on all 4 cells, because FortiGate
+      unsupported and the field is empty on all 5 cells, because FortiGate
       expresses VLAN membership through the parent interface of the VLAN
       child, not as a port list.  Access-port assignment therefore has to be
       authored on the AOS-CX side regardless of how good the migration is.
@@ -297,7 +297,7 @@ per_field_expectation:
   "vlans[].description":
     disposition: good
     note: >
-      Empty on both sides of all 4 cells (see `vlans[].id`).  The FortiGate
+      Empty on both sides of all 5 cells (see `vlans[].id`).  The FortiGate
       parser reads a VLAN interface's alias as the VLAN's description, and
       AOS-CX writes a VLAN's `description` beside its name, which its parser
       reads back (checked on a small configuration, not measured).
@@ -435,7 +435,7 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      Drifts on 4 of 4 cells, and the shape is mixed — settled by
+      Drifts on 4 of 5 cells, and the shape is mixed — settled by
       round-tripping every fixture rather than by reading the drift counts.
       On 3 cells the LAG surface is a TOTAL drop: `fortilink` (2 members),
       `LAG_INTERNAL` (2 members) and `lacp trunk` (4 members) produce no LAG
@@ -521,7 +521,7 @@ per_field_expectation:
     disposition: not_applicable
     note: >
       Same source-side gap as `vxlan_vnis[].vni`; not populated on any of the
-      4 cells.
+      5 cells.
     references: [fgt-aoscx-surface]
 
   "vxlan_vnis[].mcast_group":
@@ -536,7 +536,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on any of the 4 cells, and NEITHER matrix declares
+      Not populated on any of the 5 cells, and NEITHER matrix declares
       anything for the path — no supported, lossy or unsupported entry on
       either side.  A FortiGate is not an EVPN border-leaf, so the canonical
       field stays empty.
@@ -557,7 +557,7 @@ per_field_expectation:
   raw_sections:
     disposition: not_applicable
     note: >
-      Not populated on any of the 4 cells.  aruba_aoscx declares a lossy child
+      Not populated on any of the 5 cells.  aruba_aoscx declares a lossy child
       path for its own `!Version ArubaOS-CX` banner and service footer, but
       nothing from a FortiGate source lands there.
     references: [fgt-aoscx-surface]

@@ -234,7 +234,7 @@ per_field_expectation:
       The mikrotik_routeros parser reads the NTP servers, and the
       opnsense renderer writes `<system><timeservers>`, joined by one
       space (since 2026-11-20), read back by its parser.  Measured over
-      5 cells: drifted on 0, preserved on 3, both sides empty on 2.
+      6 cells: drifted on 0, preserved on 3, both sides empty on 3.
     references: [opnsense-system]
 
   timezone:
@@ -243,8 +243,8 @@ per_field_expectation:
       The mikrotik_routeros parser reads the zone a config states in
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the opnsense renderer writes it in
-      `<system><timezone>`, read back by its parser.  Measured over 5
-      cells: drifted on 0, preserved on 4, both sides empty on 1.
+      `<system><timezone>`, read back by its parser.  Measured over 6
+      cells: drifted on 0, preserved on 4, both sides empty on 2.
     references: [mikrotik_clock, opnsense-system]
 
   syslog_servers:

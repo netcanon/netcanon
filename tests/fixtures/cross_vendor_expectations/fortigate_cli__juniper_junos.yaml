@@ -249,8 +249,8 @@ per_field_expectation:
       for IPv4, `set ip6-primary` and `set ip6-secondary` for IPv6; a
       slot printed as the unspecified address holds none, and the
       juniper_junos renderer writes the name servers it is given.
-      Measured over 4 cells: drifted on 0, preserved on 4, both sides
-      empty on 0.
+      Measured over 5 cells: drifted on 0, preserved on 4, both sides
+      empty on 1.
     references: [fortios-cli-reference, junos-initial-config]
 
   ntp_servers:
@@ -271,8 +271,8 @@ per_field_expectation:
       system global` / `set timezone`, as a name of the tz database
       (since 2026-11-20), and the juniper_junos renderer writes it in
       `set system time-zone`, a name of the tz database or GMT and an
-      offset, read back by its parser.  Measured over 4 cells: drifted
-      on 0, preserved on 4, both sides empty on 0.
+      offset, read back by its parser.  Measured over 5 cells: drifted
+      on 0, preserved on 4, both sides empty on 1.
     references: [fortios-cli-reference, junos-initial-config]
 
   syslog_servers:
@@ -439,7 +439,7 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Empty on both sides of all 4 cells: every VLAN interface of the
+      Empty on both sides of all 5 cells: every VLAN interface of the
       committed FortiGate configurations rides on a port or an aggregate,
       which the parser reads as a sub-interface of its parent with no VLAN
       record.  One on a parent that is neither -- a hardware or software
@@ -451,7 +451,7 @@ per_field_expectation:
   vlans[].name:
     disposition: good
     note: >
-      Empty on both sides of all 4 cells (see `vlans[].id`); what follows is
+      Empty on both sides of all 5 cells (see `vlans[].id`); what follows is
       the mapping, checked on a small configuration.  The VLAN's label is its
       name on Junos.  FortiOS names a VLAN after its interface (`VL_100`) and
       labels it by the interface's alias, which the FortiGate parser reads as
@@ -464,7 +464,7 @@ per_field_expectation:
   vlans[].description:
     disposition: lossy
     reason: >
-      Empty on both sides of all 4 cells (see `vlans[].id`); what follows is
+      Empty on both sides of all 5 cells (see `vlans[].id`); what follows is
       the mapping, checked on a small configuration.  The FortiGate parser
       reads a VLAN interface's alias as the VLAN's description, and Junos
       writes one label for a VLAN, its name: the alias is moved into the name
@@ -496,7 +496,7 @@ per_field_expectation:
   vlans[].ipv4_addresses:
     disposition: good
     note: >
-      Empty on both sides of all 4 cells.  The FortiGate parser keeps a VLAN
+      Empty on both sides of all 5 cells.  The FortiGate parser keeps a VLAN
       interface's ``set ip`` on the interface, not on a VLAN record, whether
       it reads the interface as a sub-interface or as a VLAN, and the Junos
       render writes the address on that interface's unit 0, with no ``irb``
