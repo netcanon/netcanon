@@ -225,6 +225,11 @@ _LAG_NAME_RE = re.compile(
 )
 
 
+#: The field a cell has in its variances, beside the expectation's, where
+#: one LAG of the output has what is another's.
+LAG_DIFFERENCES = "lags[] (what each one has)"
+
+
 def _canonical_lag_name(name: Any) -> str | None:
     """Map a vendor-native LAG name to a stable canonical token.
 
@@ -499,16 +504,64 @@ def _vlan_label_on_its_interface(
     return False
 
 
+def _lag_renamed_with_its_members(
+    record_key: str,
+    record_diffs: dict[str, Any],
+    field_disposition: dict[str, Any],
+) -> bool:
+    """True iff a member port's ``lag_member_of`` drift is its LAG's
+    new name, whatever number that has.
+
+    AOS-S numbers a trunk from 1, so Junos ``ae0`` is ``trk2`` beside an
+    ``ae1``, and :func:`_lag_name_equivalence` knows a LAG by its number.
+    Phase 1 pairs the LAGs by their members (``pair_lags``) and says
+    which name each has in the output (``renamed``).  A port whose LAG
+    is named so is in the LAG it was in, where that LAG came back with
+    every member and the cell has no LAG with what is another's
+    (``lag_differences``).  Both names are of a form
+    :func:`_canonical_lag_name` knows, as for a name of the same number:
+    the forms it does not know (``Bundle-Ether1``, ``lag 1``) are drift
+    here as there.
+
+    Args:
+        record_key: The interface record's Phase 1 key.
+        record_diffs: Its Phase 1 diffs, keyed by sub-field.
+        field_disposition: The cell's Phase 1 dispositions, for its
+            ``lags`` record.
+
+    Returns:
+        ``True`` when the drift is that name.
+    """
+    lags = field_disposition.get("lags")
+    slice_ = record_diffs.get("lag_member_of")
+    if not isinstance(lags, dict) or not isinstance(slice_, dict):
+        return False
+    old, new = slice_.get("source"), slice_.get("target")
+    drift = lags.get("drift")
+    if _canonical_lag_name(old) is None or _canonical_lag_name(new) is None:
+        return False
+    if (
+        (lags.get("renamed") or {}).get(old) != new
+        or lags.get("lag_differences") or not isinstance(drift, dict)
+    ):
+        return False
+    return not any(
+        _record_identity(key).get("name") == old and "members" in diffs
+        for key, diffs in drift.items() if isinstance(diffs, dict)
+    )
+
+
 #: YAML field-keys whose per-record drift is read with the WHOLE
 #: record's diffs and the cell's other records, for a value one side
 #: holds in a sibling field or in a record of another list.  Each is
 #: called ``(record_key, record_diffs, field_disposition)``.  See
 #: :func:`_ip_mtu_moved`, :func:`_vlan_label_moved`,
-#: :func:`_vlan_label_on_its_interface` and
-#: :func:`_vrrp_version_supplied`.
+#: :func:`_vlan_label_on_its_interface`, :func:`_vrrp_version_supplied`
+#: and :func:`_lag_renamed_with_its_members`.
 _RECORD_EQUIVALENCES: dict[
     str, Callable[[str, dict[str, Any], dict[str, Any]], bool]
 ] = {
+    "interfaces[].lag_member_of": _lag_renamed_with_its_members,
     "interfaces[].mtu": _ip_mtu_moved,
     "vlans[].name": _vlan_label_moved,
     "interfaces[].description": _vlan_label_on_its_interface,
@@ -838,15 +891,22 @@ def _subfield_drift_in_list(
     return False
 
 
-def _lag_name_equivalence(slice_: dict[str, Any]) -> bool:
+def _lag_name_equivalence(
+    slice_: dict[str, Any], renamed: dict[str, str] | None = None,
+) -> bool:
     """True iff a per-record drift slice ``{"source": ..., "target":
     ...}`` is a vendor-correct LAG-name rename.
 
     Both sides must canonicalise to the same ``LAG<N>`` token via
     :func:`_canonical_lag_name`.  Anything that doesn't match a LAG
     shape (None, empty strings, loopback / VLAN / physical names) is
-    NOT equivalent — the caller falls back to surfacing the drift.
+    NOT equivalent — the caller falls back to surfacing the drift.  Nor
+    is a name of the same number that is another LAG's: *renamed* is
+    what Phase 1 says each LAG is called in the output, by its members
+    (``pair_lags``).
     """
+    if renamed and renamed.get(slice_.get("source"), slice_.get("target")) != slice_.get("target"):
+        return False
     src_canon = _canonical_lag_name(slice_.get("source"))
     tgt_canon = _canonical_lag_name(slice_.get("target"))
     if src_canon is None or tgt_canon is None:
@@ -925,7 +985,10 @@ def actual_disposition(
         # than firing CODEC_BUG.  See :data:`_LAG_NAME_FIELDS` /
         # :func:`_canonical_lag_name` for the rationale.
         equivalence = (
-            _lag_name_equivalence
+            partial(
+                _lag_name_equivalence,
+                renamed=(field_disposition.get("lags") or {}).get("renamed"),
+            )
             if yaml_field_key in _LAG_NAME_FIELDS
             else None
         )
@@ -1338,6 +1401,21 @@ def reconcile_cell(
         field_variances[yaml_field_key] = record
         counts[variance] += 1
         severity_counts[severity] += 1
+
+    # One LAG has what is another's (Phase 1's ``lag_differences``).  No
+    # expectation covers that: a pair's ``lossy`` says what a target has
+    # no form for, not that the VLANs of one LAG may be on its neighbour.
+    lag_differences = (field_disposition.get("lags") or {}).get("lag_differences")
+    if lag_differences:
+        field_variances[LAG_DIFFERENCES] = {
+            "actual": "drifted",
+            "expected": "good",
+            "variance": VAR_CODEC_BUG,
+            "severity": "high",
+            "drift_detail": {"differences": lag_differences},
+        }
+        counts[VAR_CODEC_BUG] += 1
+        severity_counts["high"] += 1
 
     summary = {v: counts.get(v, 0) for v in ALL_VARIANCES}
     summary["fields_total"] = sum(counts.values())

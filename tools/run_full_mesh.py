@@ -83,6 +83,7 @@ import argparse
 import copy
 import hashlib
 import json
+import re
 import sys
 import time
 import traceback
@@ -344,6 +345,184 @@ def _paired_by_identity(
         if i not in partner:
             partner[i] = next(left_over)
     return [(i, src[i], tgt[partner[i]]) for i in range(len(src))]
+
+
+# ---------------------------------------------------------------------------
+# Which LAG is which
+# ---------------------------------------------------------------------------
+#
+# A LAG is the ports in it, and its name can change: AOS-S names a trunk
+# ``trk1`` to ``trk144``, so Junos ``ae0`` is ``trk2`` in a config that
+# has an ``ae1``.  Paired by name alone, or by the order of the names, two
+# renamed LAGs were compared with each other.  So a LAG is paired by its
+# members, and everything else the target has under its name is held to
+# that pairing: members that agree say nothing of a LAG whose VLANs or
+# address went to its neighbour.
+
+#: The number a LAG's name ends in.
+_LAG_NUMBER = re.compile(r"(?<!\d)(\d+)$")
+
+#: An output's own sentence for a LAG it writes under another name.
+#: The source's name may hold a space (AOS-CX ``lag 256``).
+_LAG_WRITTEN_AS = re.compile(r"the LAG (\S.*?) is written as ([^\s,]+)")
+
+
+def _lag_number(name: str) -> int | None:
+    found = _LAG_NUMBER.search(name)
+    return int(found.group(1)) if found else None
+
+
+def _lag_members(lag: dict[str, Any]) -> tuple[str, ...]:
+    return tuple(sorted(lag.get("members") or ()))
+
+
+def lag_names_said(rendered: str) -> dict[str, str]:
+    """The LAGs *rendered* says it writes under another name: the
+    source's name -> the name written."""
+    return dict(_LAG_WRITTEN_AS.findall(rendered))
+
+
+def pair_lags(
+    source: list[dict[str, Any]], target: list[dict[str, Any]],
+) -> tuple[dict[int, int], dict[int, list[int]]]:
+    """Which LAG of the target's tree is which of the source's.
+
+    In this order, each step over what the steps before it left: the
+    LAG of the same name; the one LAG with the same members, where no
+    other one left on either side has them; the one LAG whose name ends
+    in the same number, likewise; and the last one, where one is left on each side.
+
+    Args:
+        source: The source's LAG records.
+        target: The target's.
+
+    Returns:
+        ``(pairs, untold)``.  *pairs* is index in *source* -> index in
+        *target*.  *untold* is each other source index -> the target
+        LAGs it may be: they have the same members, or none, and names
+        that say nothing.  No choice is made among them.  The list is
+        empty where every target LAG is some other one.
+    """
+    pairs: dict[int, int] = {}
+
+    def left(records: list[dict[str, Any]], taken: Iterable[int]) -> list[int]:
+        gone = set(taken)
+        return [i for i in range(len(records)) if i not in gone]
+
+    def pair_by(key: Any) -> None:
+        sides = []
+        for records, taken in ((source, pairs.keys()), (target, pairs.values())):
+            held: dict[Any, list[int]] = {}
+            for i in left(records, taken):
+                held.setdefault(key(records[i]), []).append(i)
+            sides.append(held)
+        for value, mine in sides[0].items():
+            theirs = sides[1].get(value, [])
+            if value not in (None, ()) and len(mine) == len(theirs) == 1:
+                pairs[mine[0]] = theirs[0]
+
+    pair_by(lambda lag: lag["name"])
+    pair_by(_lag_members)
+    pair_by(lambda lag: _lag_number(lag["name"]))
+    open_source, open_target = left(source, pairs.keys()), left(target, pairs.values())
+    if len(open_source) == len(open_target) == 1:
+        pairs[open_source[0]] = open_target[0]
+        open_source = []
+    return pairs, {i: list(open_target) for i in open_source}
+
+
+def _states_of_a_lag(dump: dict[str, Any], names: set[str]) -> set[str]:
+    """What a tree states under the names of one LAG, beside the LAG's
+    own record: its VLANs, its addresses and its description."""
+    states: set[str] = set()
+    for vlan in dump.get("vlans") or []:
+        for field, how in (("tagged_ports", "tagged"), ("untagged_ports", "untagged")):
+            if names & set(vlan.get(field) or ()):
+                states.add(f"VLAN {vlan['id']} {how}")
+    for iface in dump.get("interfaces") or []:
+        if iface.get("name") not in names:
+            continue
+        native = iface.get("trunk_native_vlan")
+        for vid in iface.get("trunk_allowed_vlans") or ():
+            if vid != native:
+                states.add(f"VLAN {vid} tagged")
+        for vid in (native, iface.get("access_vlan")):
+            if vid is not None:
+                states.add(f"VLAN {vid} untagged")
+        states.update(f"address {held}" for held in _addresses(iface))
+        if iface.get("description"):
+            states.add(f"description {iface['description']!r}")
+    return states
+
+
+def lag_differences(
+    source_dump: dict[str, Any],
+    target_dump: dict[str, Any],
+    pairs: dict[int, int],
+    written_as: dict[str, str],
+) -> list[str]:
+    """What the target has under a LAG's name that is another LAG's, one
+    sentence each; none where each LAG kept what is its own.
+
+    * Two source LAGs whose members are in one target LAG.
+    * A LAG that the output says it writes under one name
+      (:func:`lag_names_said`) and whose members it has under another.
+    * A LAG whose number went to another LAG, which the output does not
+      say.
+    * A VLAN, an address or a description that the target states for a
+      LAG, and the source for another LAG and not for this one.  What
+      the target states for a LAG is what it has under the name of the
+      one *pairs* gives, and under the source's name where no LAG of the
+      target has that name (the bare render writes a VLAN's port list
+      and an interface as the source names them).
+
+    What a LAG lost is not said here: the records themselves are
+    compared for that.
+
+    Args:
+        source_dump: The source tree's ``model_dump()``.
+        target_dump: The target tree's.
+        pairs: Which LAG is which (:func:`pair_lags`).
+        written_as: What the output says of the names it writes.
+    """
+    source, target = source_dump.get("lags") or [], target_dump.get("lags") or []
+    said: list[str] = []
+    for lag in target:
+        held = set(_lag_members(lag))
+        joined = [s["name"] for s in source if held & set(_lag_members(s))]
+        # Where one source LAG has them all, no two were put together.
+        if len(joined) > 1 and not any(held <= set(_lag_members(s)) for s in source):
+            said.append(f"{lag['name']} has the members of {' and '.join(joined)}")
+
+    renamed = {source[i]["name"]: target[j]["name"] for i, j in pairs.items()}
+    comes_from = {new: old for old, new in renamed.items()}
+    by_number = {_lag_number(lag["name"]): lag["name"] for lag in target}
+    for old, new in renamed.items():
+        stated = written_as.get(old)
+        if stated is not None:
+            if stated.lower() != new.lower():
+                said.append(f"{old} is {new} by its members, and the output says it is {stated}")
+            continue
+        number = _lag_number(old)
+        other = by_number.get(number) if number is not None else None
+        if (
+            _lag_number(new) != number and other in comes_from
+            and _lag_number(comes_from[other]) != number
+        ):
+            said.append(
+                f"{old} is {new} by its members, {other} is {comes_from[other]}, "
+                f"and the output does not say so"
+            )
+
+    target_names = {lag["name"] for lag in target}
+    own = {lag["name"]: _states_of_a_lag(source_dump, {lag["name"]}) for lag in source}
+    for old, new in renamed.items():
+        names = {new} | ({old} - target_names)
+        for state in sorted(_states_of_a_lag(target_dump, names) - own[old]):
+            others = [name for name, states in own.items() if name != old and state in states]
+            if others:
+                said.append(f"{old} ({new}) has the {state} of {' and '.join(others)}")
+    return said
 
 
 # Per-list-field identity keys (the "natural" key by which two records
@@ -820,6 +999,7 @@ def compute_field_disposition(
     target_unsupported_xpaths: Iterable[str] = (),
     *,
     members_carried_by_the_bundle: bool = False,
+    lags_written_as: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Compare two canonical intents field-by-field.
 
@@ -840,11 +1020,25 @@ def compute_field_disposition(
     :data:`MEMBERS_CARRIED_BY_THE_BUNDLE`), a member link's VLANs are
     read on its bundle (:func:`_members_on_their_bundle`).
 
+    The ``lags`` record says which LAG is which where a name changed
+    (``renamed``: the source's name -> the target's, by
+    :func:`pair_lags`), and what one LAG has of another
+    (``lag_differences``, by :func:`lag_differences`, with what the
+    output says of its names in *lags_written_as*).  A cell with such a
+    difference has not preserved its LAGs, whatever the records say.
+
     The function is pure and platform-agnostic — unit-tested via
     ``tests/unit/audit/test_run_full_mesh.py``.
     """
     src_dump = _hidden(source.model_dump())
     tgt_dump = _hidden(target.model_dump())
+    pairs, _ = pair_lags(src_dump["lags"], tgt_dump["lags"])
+    renamed_lags = {
+        src_dump["lags"][i]["name"]: tgt_dump["lags"][j]["name"]
+        for i, j in pairs.items()
+        if src_dump["lags"][i]["name"] != tgt_dump["lags"][j]["name"]
+    }
+    differences = lag_differences(src_dump, tgt_dump, pairs, lags_written_as or {})
     if members_carried_by_the_bundle:
         src_dump, tgt_dump = _members_on_their_bundle(src_dump, tgt_dump)
     unsupported_xpaths = list(target_unsupported_xpaths)
@@ -1010,6 +1204,14 @@ def compute_field_disposition(
 
         out[field] = record
 
+    lags = out["lags"]
+    if renamed_lags:
+        lags["renamed"] = renamed_lags
+    if differences:
+        lags["lag_differences"] = differences
+        if lags["preserved"]:
+            lags["preserved"] = False
+            lags["drift"] = "; ".join(differences)
     return out
 
 
@@ -1106,11 +1308,24 @@ def _list_drift_summary(
         per_record: dict[str, Any] = {}
         norm_src = _normalise_records(src, id_keys)
         norm_tgt = _normalise_records(tgt, id_keys)
-        pairs = _paired_by_identity(
-            norm_src, norm_tgt, id_keys,
-            pair_left_over=field not in _AN_ID_IS_THE_RECORD,
-        )
-        if len(pairs) < len(norm_src):
+        untold: dict[int, list[int]] = {}
+        if field == "lags":
+            by_index, untold = pair_lags(norm_src, norm_tgt)
+            pairs = [(i, norm_src[i], norm_tgt[j]) for i, j in sorted(by_index.items())]
+        else:
+            pairs = _paired_by_identity(
+                norm_src, norm_tgt, id_keys,
+                pair_left_over=field not in _AN_ID_IS_THE_RECORD,
+            )
+        for i, candidates in untold.items():
+            names = ", ".join(norm_tgt[j]["name"] for j in candidates)
+            not_told = {
+                "source": _scalar_summary(norm_src[i]["name"]),
+                "target": f"one of {names}: the output does not tell them apart",
+            }
+            ident = {k: norm_src[i].get(k) for k in id_keys}
+            per_record[f"{field}[{i}] {ident}"] = {"members": not_told, "name": not_told}
+        if len(pairs) + len(untold) < len(norm_src):
             # As many records, and not the same ones: a loss of the
             # whole record, which no sub-field of it can be said to keep.
             paired_src = {i for i, _, _ in pairs}
@@ -1294,6 +1509,7 @@ def process_cell(
         members_carried_by_the_bundle=(
             target_codec_name in MEMBERS_CARRIED_BY_THE_BUNDLE
         ),
+        lags_written_as=lag_names_said(rendered),
     )
     cell["field_disposition"] = field_disposition
     # The source's interfaces that another is a sub-interface of by its

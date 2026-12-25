@@ -2633,6 +2633,23 @@ does not change the addresses a record holds.  A list whose two
 sides hold different numbers of records is not compared record by
 record.
 
+**A LAG is paired by its members, and then held to that pairing.**
+A LAG's name can change on the way with its number (`ae0` is `trk2`
+on AOS-S beside an `ae1`), so `pair_lags` pairs by name, then by the
+member list, then by the number the name ends in, then the one left
+on each side.  Two LAGs that none of these tells apart are said to
+be so, and count as drift; no choice is made between them.  Members
+alone would pass an output that has one LAG's VLANs on the other, so
+`lag_differences` reads everything else under each LAG's name by the
+same pairing: a VLAN, an address or a description that the source
+states for another LAG, two LAGs in one, a LAG whose number went to
+another unsaid, and a new name the output's own comment line gives
+that is not the one its members are under.  A cell with such a
+difference is a CODEC_BUG of high severity, whatever the pair's
+expectation says.  A port's `lag_member_of` is preserved where it
+names the LAG its own became, whatever the number.  Guarded by
+`tests/unit/audit/test_which_lag_is_which.py`.
+
 **Vendor-correct rename equivalences.** Some canonical-field values
 legitimately differ in spelling across vendors without representing
 drift — Junos `ae<N>`, Cisco `Port-channel<N>` (and the `Po<N>`
