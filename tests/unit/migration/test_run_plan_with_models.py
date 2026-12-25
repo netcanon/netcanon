@@ -5027,7 +5027,9 @@ class TestNamesThePairingLeaves:
 
     def test_a_name_left_under_the_sources_name(self) -> None:
         """The members join ``ae0``, and the aggregate's address is
-        on ``LAG_CORE``, an interface no Junos device has."""
+        on ``LAG_CORE``, an interface no Junos device has.  The output
+        says so beside the bundle, which is the one record the job
+        counts as written otherwise than the source states it."""
         job = run_plan_with_models(
             get_codec("fortigate_cli"), get_codec("juniper_junos"), _FORTIGATE_LAG_NAMED,
             _profile("fortigate/60F"), _profile("juniper_junos/EX4300-48T"),
@@ -5035,10 +5037,20 @@ class TestNamesThePairingLeaves:
         assert "set interfaces LAG_CORE unit 0 family inet address 192.168.1.1/24" in (
             job.rendered.splitlines()
         )
+        said = (
+            "the LAG LAG_CORE is written as ae0, and other lines of this output "
+            "have it as LAG_CORE, which is no bundle on Junos: an entry in the "
+            "port map from the name the LAG has in the source to ae0 moves them"
+        )
+        assert f"# review: {said}" in job.rendered.splitlines()
+        assert f"Review: {said}." in job.warnings
         assert job.untranslated_ports == ["LAG_CORE"]
         assert job.port_mapping_plan.unresolved_ports == []
         assert job.status == MigrationJobStatus.partial
         assert job.error == (
+            "The target left out 1 record(s), or wrote them otherwise than the "
+            "source states them, for a reason of its own; the job's warnings name "
+            "each. "
             "Port names are not settled: 1 name(s) could not be read as any kind "
             "of port: whatever the output has of them is under the name the source "
             "config has for them, which the target may not accept. An entry in "
