@@ -531,8 +531,9 @@ def test_on_aoss_an_address_is_in_the_vlan_the_map_gives(source, names, vlans, o
     two RouterOS VLANs that swap ids, ``vlan10`` had the address of
     each in the stanza it was in before the map.
 
-    A FortiOS or OPNsense VLAN interface is a sub-interface of its port.
-    Two of them made one VLAN are not written, and each is named."""
+    A FortiOS or OPNsense VLAN interface is a sub-interface of its port,
+    and two of them made one VLAN are one of it, as two of any other
+    source are."""
     text = _OF_TWO_VLANS[source]
     if source != "cisco_iosxe_cli":
         text = text.format(*names)
@@ -546,11 +547,6 @@ def test_on_aoss_an_address_is_in_the_vlan_the_map_gives(source, names, vlans, o
             ip = line.split()[2].split("/")[0]
             assert ip not in under
             under[ip] = stanza
-    if of_10 == of_20 and source in ("fortigate_cli", "opnsense"):
-        assert not {_OF_10, _OF_20} & set(under)
-        said = [w for w in job.warnings if "carries VLAN 20, as " in w and "not written" in w]
-        assert len(said) == 2 and job.status is MigrationJobStatus.partial
-        return
     assert (under.get(_OF_10), under.get(_OF_20)) == (f"vlan {of_10}", f"vlan {of_20}")
 
 

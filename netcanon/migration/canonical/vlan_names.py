@@ -90,7 +90,8 @@ interface takes what refers to it, and the job says so.
 A routed sub-interface is not a VLAN's interface: its 802.1Q tag is
 rewritten, and its name stands -- but on a target that names one by its
 tag (VyOS ``eth1 vif 20`` is ``eth1.20`` and carries VLAN 20), where it
-goes with its tag by the same rules, on its own port.
+goes with its tag.  On every target two that end on one tag of one port
+are one, by the same rules.
 """
 
 from __future__ import annotations
@@ -634,7 +635,7 @@ def translate_vlan_ids(  # noqa: C901
     # so does a sub-interface the target names by its tag.
     # ------------------------------------------------------------------
     _move_their_interfaces(
-        intent, renames, drops, interface_name, result, old_tags if named_by_tag else None,
+        intent, renames, drops, interface_name, result, old_tags, named_by_tag,
         unnamed,
     )
 
@@ -950,13 +951,16 @@ def _move_their_interfaces(
     interface_name: Callable[[int], str] | None,
     result: VlanRenameResult,
     old_tags: dict[int, int] | None = None,
+    named_by_tag: bool = False,
     unnamed: Collection[int] = (),
 ) -> None:
     """Take each VLAN's routed interface where the map takes the VLAN
     (in place), and everything that refers to it.
 
-    And each sub-interface the target names by its tag, on its own port:
-    left as ``eth1.20`` with its tag moved to 99, a VyOS ``vif 20``
+    And each sub-interface, on its own port: a port carries a tag once,
+    so two the map gives one tag are one interface, as two VLAN
+    interfaces are.  Where the target names it by its tag it is renamed
+    too: left as ``eth1.20`` with its tag moved to 99, a VyOS ``vif 20``
     carried VLAN 20 and the output had no VLAN 99.
 
     Every interface is read before one is changed, and every name is
@@ -973,26 +977,33 @@ def _move_their_interfaces(
             :attr:`VlanRenameResult.taken` and what is said of a
             sub-interface left out.
         old_tags: The tag each sub-interface had whose tag the map
-            moved, by the ``id()`` of its record; ``None`` where the
-            target does not name a sub-interface by its tag.
+            moved, by the ``id()`` of its record.
+        named_by_tag: As :func:`translate_vlan_ids`.
         unnamed: The ``id()`` of each interface that was made for the map
             and has no name on the target
             (:func:`_give_merged_vlans_their_interfaces`).
     """
+    old_tags = old_tags or {}
     # Each VLAN interface by the id its VLAN has now ("" is no port), and
-    # each sub-interface called after its tag by its port and the tag it
-    # has now.  Elsewhere a sub-interface with a tag is its port's, and
-    # its tag was rewritten with the port's other fields.
-    by_new_id: dict[tuple[str, int], list[tuple[int, CanonicalInterface]]] = {}
+    # each sub-interface by its port and the tag, or the two tags, it has
+    # now.
+    by_new_id: dict[
+        tuple[str, int, int | None], list[tuple[int, CanonicalInterface]]
+    ] = {}
     gone: dict[str, int] = {}
     for iface in intent.interfaces:
         if iface.dot1q_vlan is not None:
-            if old_tags is None or iface.dot1q_inner_vlan is not None:
+            old_tag, inner = old_tags.get(id(iface), iface.dot1q_vlan), iface.dot1q_inner_vlan
+            if not named_by_tag:
+                port = _port_it_is_on(iface)
+            elif inner is None:
+                port = _port_it_is_a_tag_of(iface.name, old_tag)
+            else:
                 continue
-            old_tag = old_tags.get(id(iface), iface.dot1q_vlan)
-            port = _port_it_is_a_tag_of(iface.name, old_tag)
             if port:
-                by_new_id.setdefault((port, iface.dot1q_vlan), []).append((old_tag, iface))
+                by_new_id.setdefault((port, iface.dot1q_vlan, inner), []).append((old_tag, iface))
+            elif not named_by_tag:
+                continue
             elif id(iface) in old_tags and not _port_it_is_a_tag_of(iface.name, iface.dot1q_vlan):
                 result.warnings.append(
                     f"vlan_rename: sub-interface {iface.name!r} keeps its name "
@@ -1007,7 +1018,9 @@ def _move_their_interfaces(
         if vlan_id in drops:
             gone[iface.name] = vlan_id
             continue
-        by_new_id.setdefault(("", renames.get(vlan_id, vlan_id)), []).append((vlan_id, iface))
+        by_new_id.setdefault(
+            ("", renames.get(vlan_id, vlan_id), None), [],
+        ).append((vlan_id, iface))
     for name, vlan_id in gone.items():
         result.warnings.append(
             f"vlan_rename: SVI interface {name!r} removed because VLAN "
@@ -1020,7 +1033,7 @@ def _move_their_interfaces(
     ids: dict[str, tuple[int, int]] = {}
     joined: list[tuple[int, int, CanonicalInterface, CanonicalInterface]] = []
     apart: dict[str, tuple[int, int, CanonicalInterface]] = {}
-    for (port, new_id), group in by_new_id.items():
+    for (port, new_id, _), group in by_new_id.items():
         if all(old_id == new_id for old_id, _ in group):
             continue
         # The interface of the VLAN the others are merged into, or the
@@ -1037,7 +1050,7 @@ def _move_their_interfaces(
                 continue
             # Two interfaces of ONE VLAN are the config's own, and stay.
             if port:
-                name = f"{port}.{new_id}"
+                name = f"{port}.{new_id}" if named_by_tag else iface.name
             else:
                 iface._of_vlan = new_id
                 called = _called_as(iface, group, unnamed)
@@ -1099,6 +1112,13 @@ def _called_as(
     return next(
         (i.name for _, i in group if id(i) not in unnamed and i.vrf == kept.vrf), kept.name,
     )
+
+
+def _port_it_is_on(iface: CanonicalInterface) -> str:
+    """The port the sub-interface *iface* is on: the one the config
+    states, or the one its name says; ``""`` where nothing does."""
+    split = split_unit(iface.name)
+    return iface.vlan_parent or (split[0] if split is not None else "")
 
 
 def _port_it_is_a_tag_of(name: str, tag: int) -> str:
@@ -1365,6 +1385,11 @@ def _merge_interface(
         dest.dhcp_client_v6 = src.dhcp_client_v6
     elif src.dhcp_client_v6 not in ("", dest.dhcp_client_v6):
         lost.append("the way it has its IPv6 address")
+    if src.dot1q_native != dest.dot1q_native:
+        lost.append(
+            "that it has the untagged frames of its port" if src.dot1q_native
+            else "that its frames are tagged"
+        )
     if not dest.description:
         dest.description = src.description
     for field, words in _SAID_WHEN_LEFT:

@@ -1477,6 +1477,15 @@ timestamp if your timezone matters for an audit.
   a VLAN that has an interface, lost that address or the other one, in
   0.8.2 too; the output has both.
 
+- **Two sub-interfaces that a VLAN map gives one tag of a port are one
+  sub-interface, on every target.**  With VLAN 20 made VLAN 30,
+  `Ethernet1.20` and `Ethernet1.30` came out as two sub-interfaces that
+  each state tag 30, of which a port gives the frames to one, in a job
+  that could say `completed`; 0.8.2 writes the two as well.  They are
+  merged now, or one is left out where they are in different VRFs, as
+  the interfaces of two VLANs are.  A port's untagged frames that go to
+  one of the two only are said, and the job is `partial`.
+
 - **A FortiOS interface's `set description` is translated.**  A FortiOS
   interface has two texts, `set alias` (at most 25 characters) and `set
   description` (at most 255).  The parser read the alias only.  A

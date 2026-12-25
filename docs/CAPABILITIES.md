@@ -2803,20 +2803,22 @@ goes along:
   the same, so they have lost their gateway; a row says so and names
   both VRFs, and the job is `partial`.  A static route by a next hop on
   that network is not removed, and a warning names it;
-* a routed sub-interface keeps its name, and its tag is renumbered;
+* a routed sub-interface keeps its name, and its tag is renumbered.
+  Two that end on one tag of one port are one sub-interface, on every
+  target, by the rules above; on two ports they are two;
 * onto VyOS, whose `vif` has no tag but its number, the number goes
-  with the tag: with `{20: 99}`, `eth1` `vif 20` is `vif 99`.  Two that
-  end on one tag of one port are one `vif`, by the rules above.  An
-  entry of the port map that names a sub-interface with a number other
-  than its tag (`eth1.77`) stands before the VLAN map: a `/* review */`
-  line and a warning say that it carries VLAN 77;
+  with the tag: with `{20: 99}`, `eth1` `vif 20` is `vif 99`.  An entry
+  of the port map that names a sub-interface with a number other than
+  its tag (`eth1.77`) stands before the VLAN map: a `/* review */` line
+  and a warning say that it carries VLAN 77;
 * `null` drops the VLAN with its interface, and the job says which
   routes and pools went with it.
 
 Up to 0.8.2 that was so on EOS, IOS-XE, NX-OS and AOS-S alone, for one
 VLAN at a time and without the route.  The other targets had the
 address on both the old interface and a new one.  Two interfaces in
-different VRFs were joined, in jobs that could say `completed`: look
+different VRFs were joined, and two sub-interfaces that ended on one tag
+of a port were written as two, in jobs that could say `completed`: look
 again at a conversion for which a VLAN map made two VLANs one.
 
 Up to 0.8.2, too, an entry for a VLAN interface was not taken whole:
