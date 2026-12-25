@@ -608,8 +608,13 @@ class MigrationJob(BaseModel):
             etc.).  Surfaced from
             :attr:`CanonicalIntent.dropped_tier3_sections` post-
             parse so the migrate page can render a "Detected in
-            source but not translated" banner.  Notification surface
-            only — never read by any render-side code or transform.
+            source but not translated" banner.  Never read by any
+            render-side code or transform.  A row that ends ``the job
+            is partial for this`` names interfaces whose addresses
+            the output does not hold as the source has them, and
+            makes the job ``partial``
+            (``_tier3_detection.row_that_holds_the_job``); no other
+            row does.
             A parser may also list a statement it read and left out
             on purpose (a Junos statement the source had
             deactivated, an IOS XR stanza held for an interface the
@@ -1218,8 +1223,9 @@ class MigrationJob(BaseModel):
     #: route-maps, IPsec, etc.).  Surfaced from
     #: :attr:`CanonicalIntent.dropped_tier3_sections` post-parse so the
     #: migrate page can render a "Detected in source but not
-    #: translated" banner.  Notification surface only — never read by
-    #: any render-side code or transform.  Populated by every codec's
+    #: translated" banner.  Never read by any render-side code or
+    #: transform; a row a parser made with ``row_that_holds_the_job``
+    #: makes the job ``partial``.  Populated by every codec's
     #: ``parse()``; see :mod:`netcanon.migration._tier3_detection` for
     #: the per-vendor detectors -- and for the rows that are not
     #: sections: a statement a parser read and left out on purpose is

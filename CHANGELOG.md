@@ -731,6 +731,15 @@ timestamp if your timezone matters for an audit.
 
 ### Changed
 
+- **A job of a FortiOS or RouterOS config with an interface in a VRF is
+  `partial`.**  It could be `completed`: a script that waits for
+  `completed` will not see it for such a config any more.  The job's
+  error says that the output does not hold every interface's addresses
+  as the source has them, and the rows of `dropped_tier3_sections` that
+  end `the job is partial for this` name the interfaces.  No other row
+  changes a job's status.  Whether the addresses are written is the
+  entry under Fixed.
+
 - **An XML output is built once.**  The NETCONF and OPNsense outputs are
   written from the elements the renderer makes, by one shared writer
   (`netcanon/migration/codecs/_xml_text.py`), and the limit on the
@@ -1409,6 +1418,25 @@ timestamp if your timezone matters for an audit.
   stay documented, for verifying them.
 
 ### Fixed
+
+- **A RouterOS interface in a VRF is not written into the global table,
+  and a job that left one's addresses out says so.**  `/ip vrf add
+  interfaces=ether2 name=red` keeps `ether2` apart from every interface
+  that is not in `red`.  The parser reads no VRF and wrote the
+  interface with its addresses, its VRRP groups, its DHCP client and
+  the DHCP pool on it into the one table of the output, on every
+  target, under a row that said `/ip vrf` and no more, in a job that
+  could say `completed`.  **Check the jobs you ran from a RouterOS
+  config that has `/ip vrf` (`/ip route vrf` on RouterOS 6), even if
+  the job said `completed`:** an interface of a VRF was connected to
+  all the others on the target.  Now it is written without what it
+  routes, as a FortiOS interface of `set vrf <id>` has been since
+  0.8.0; a row names it and its VRF, and the job is `partial`.  A
+  FortiOS job was `completed` with only the row, and is `partial` too.
+  With `interfaces=all`, on a VLAN interface no VRF names whose port is
+  in one, and for a disabled entry, the addresses are written in the
+  global table and a row says so.  Three readings MikroTik's manual
+  does not confirm are named on the vendor page.
 
 - **A VLAN interface, a loopback, a tunnel or a bridge is no port onto
   another vendor, whatever its name looks like.**  The likeliest to

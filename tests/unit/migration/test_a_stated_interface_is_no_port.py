@@ -546,14 +546,21 @@ def test_an_interface_in_a_vrf_nothing_read_is_not_said_to_have_no_address() -> 
 def test_a_routeros_tunnel_is_said_with_its_ends() -> None:
     text = _beside_a_port("routeros tunnel", "ether9", "eth9", True).replace(
         "remote-address=192.0.2.9", "local-address=192.0.2.1 remote-address=192.0.2.9 disabled=yes",
-    ) + "/ip dhcp-client\nadd interface=eth9\n/ip vrf\nadd name=red interfaces=eth9\n"
+    ) + "/ip dhcp-client\nadd interface=eth9\n"
     job = _job(_ROUTEROS, "vyos", text)
     [said] = _comments_of_it(job)
     assert (
         "; shut down; a DHCP client; a tunnel gre from 192.0.2.1 to 192.0.2.9; " in said
     ), said
-    # Its VRF is in no tree of a RouterOS config, and in a row.
-    assert _NOT_ALL in said and "/ip vrf" in job.dropped_tier3_sections
+    # In a VRF it is written without its DHCP client, which is read no
+    # more than its VRF is, and a row names it.
+    job = _job(_ROUTEROS, "vyos", text + "/ip vrf\nadd name=red interfaces=eth9\n")
+    [said] = _comments_of_it(job)
+    assert "; shut down; a tunnel gre from 192.0.2.1 to 192.0.2.9; " in said, said
+    assert _NOT_ALL in said
+    assert any(
+        row.startswith("/ip vrf eth9 (red): ") for row in job.dropped_tier3_sections
+    )
 
 
 def test_a_vrf_of_the_tree_is_said() -> None:

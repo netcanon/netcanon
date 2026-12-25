@@ -53,8 +53,10 @@ firewall translation is your primary need, see
   addresses, DHCP client and VRRP groups, the DHCP pools on it and
   the routes out it are left out, each with a row of the Tier-3
   banner: the parser reads no VRF, and the output puts nothing in
-  one.  ⚠️ Up to 0.7.7 they were written into the global table,
-  connected to every other interface.
+  one.  The job is `partial`, and the row names the interfaces.
+  ⚠️ Up to 0.7.7 they were written into the global table, connected
+  to every other interface; from 0.8.0 to 0.8.2 they were left out
+  with the row, in a job that could say `completed`.
   **IPv6 and further addresses:** an interface's IPv6 settings are
   read from, and written in, the `config ipv6` table of its edit
   (Fortinet, "IPv6 quick start").  The first address is `set

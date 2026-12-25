@@ -1608,7 +1608,14 @@ the policy locally:
   kinds of row: a `preconfigure` stanza is a statement the device
   holds and does not run (a left-out row, as for a Junos `inactive:`
   statement), a `range` stanza or a `breakout` line is in force and
-  not translated (its header, a section).  In a route, a word after
+  not translated (its header, a section).  A row holds no job, but
+  for one a parser makes with
+  **`row_that_holds_the_job(row)`** (`netcanon/migration/
+  _tier3_detection.py`): use it where the output does not hold an
+  interface's addresses as the source has them -- they were left out,
+  or are written in the global table of an interface the source keeps
+  in a VRF -- since neither the tree nor the validation report can
+  say so.  In a route, a word after
   a type is joined to it only where it can be the type's number: an
   address there is the gateway.  The NX-OS and EOS parsers take the
   same two readings from **`one_interface_named(header)`** and

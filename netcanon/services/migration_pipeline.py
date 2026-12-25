@@ -175,7 +175,11 @@ from ..migration._one_line import (
 from ..migration._roles import with_admins_only_where_the_role_is_one
 from ..migration._said import said_while_rendering
 from ..migration._snmp_clients import restricted_communities_said
-from ..migration._tier3_detection import is_left_out_row, is_no_command_row
+from ..migration._tier3_detection import (
+    holds_the_job,
+    is_left_out_row,
+    is_no_command_row,
+)
 from ..migration._user_secrets import weak_hash_warnings
 from ..migration._vlan_labels import vlan_labels_as_names
 from ..migration._vlan_parents import vlan_parents_lost
@@ -288,6 +292,16 @@ def _input_not_recognized(raw_text: str, tree: Any, job: MigrationJob) -> bool:
         or report.lossy_paths
         or report.unsupported_paths
     )
+
+
+def _hold(job: MigrationJob, message: str) -> None:
+    """Make the finished *job* ``partial`` for the reason *message*, or
+    say it beside the reason it is ``partial`` for already."""
+    if job.status == MigrationJobStatus.completed:
+        job.status = MigrationJobStatus.partial
+        job.error = message
+    else:
+        job.error = f"{job.error} {message}" if job.error else message
 
 
 def run_plan(
@@ -604,11 +618,7 @@ def run_plan(
                 "for a reason of its own; the job's warnings name "
                 "each."
             )
-            if job.status == MigrationJobStatus.completed:
-                job.status = MigrationJobStatus.partial
-                job.error = message
-            else:
-                job.error = f"{job.error} {message}" if job.error else message
+            _hold(job, message)
         if secrets:
             # A secret left out is a loss the output does not show.
             message = (
@@ -616,11 +626,17 @@ def run_plan(
                 "character and were left out with what they compose; the "
                 "job's warnings name each place."
             )
-            if job.status == MigrationJobStatus.completed:
-                job.status = MigrationJobStatus.partial
-                job.error = message
-            else:
-                job.error = f"{job.error} {message}" if job.error else message
+            _hold(job, message)
+        held = sum(map(holds_the_job, job.dropped_tier3_sections))
+        if held:
+            # Addresses a parser left out, or that are written where the
+            # source does not have them: the tree has nothing the
+            # validation report could list, and a row is not a status.
+            _hold(job, (
+                "The output does not hold every interface's addresses as "
+                f"the source has them; {held} row(s) of what was not "
+                "translated say which interfaces, and why."
+            ))
 
     job.completed_at = datetime.now(UTC)
     logger.debug(

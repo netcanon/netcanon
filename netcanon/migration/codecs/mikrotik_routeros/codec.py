@@ -130,7 +130,10 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "No VRF is written (`/routing-instances/instance` is unsupported), "
         "so no field of one is and no interface is placed in one: its name, "
         "description, route distinguisher, route targets and L3 VNI go with "
-        "it, and so does each interface's VRF.",
+        "it, and so does each interface's VRF.  No VRF is read either: an "
+        "interface `/ip vrf` puts in one is kept without its addresses, DHCP "
+        "client and VRRP groups, and the DHCP pools on it and the routes out "
+        "it are left out, with rows, and the job is `partial`.",
         (
             "/routing-instances/instance/name",
             "/routing-instances/instance/description",

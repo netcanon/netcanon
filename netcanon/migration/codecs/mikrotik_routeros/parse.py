@@ -40,7 +40,7 @@ from itertools import groupby, islice
 from typing import Any, NamedTuple
 
 from ..._bonds import hash_not_read_row
-from ..._tier3_detection import left_out_rows, unread_menu_rows
+from ..._tier3_detection import left_out_rows, row_that_holds_the_job, unread_menu_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     DISCARD_HOP,
@@ -59,7 +59,7 @@ from ...canonical.intent import (
     CanonicalVlan,
     CanonicalVRRPGroup,
 )
-from ...limits import charge, ticked
+from ...limits import charge, tick, ticked
 from .._dhcp_pools import as_int, as_text
 from .._helpers import (
     CLIENTS_NOT_STATED,
@@ -193,6 +193,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     for section, lines in sections:
         if section == "/interface vrrp":
             _parse_interface_vrrp(lines, vrrp_scratch)
+    # Which interfaces are in a VRF: asked before any route is read.
+    vrfs = _VRFMembers()
+    vrfs.read(sections)
 
     for section, lines in sections:
         if section == "/system identity":
@@ -233,7 +236,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             _parse_ipv6_address(lines, iface_by_name, vrrp_scratch, addresses_held_disabled)
         elif section in routes_left_out:
             # ``/ip route`` and ``/ipv6 route``: the same keys.
-            _parse_ip_route(lines, intent, routes_left_out[section])
+            _parse_ip_route(lines, intent, routes_left_out[section], vrfs)
         elif section == "/snmp":
             _parse_snmp_root(lines, intent, trap_hosts)
         elif section == "/snmp community":
@@ -272,7 +275,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "the source, so not in force; not translated"
         )
     _parse_user(user_lines, intent, _narrowed_groups(group_lines))
-    intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read()
+    intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read(vrfs)
     intent.dropped_tier3_sections.extend(dhcp_rows)
     intent.dropped_tier3_sections.extend(clients.rows())
     intent.dropped_tier3_sections.extend(
@@ -288,7 +291,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # appeared in the source ``/interface vrrp`` section, keeping
     # render output deterministic.
     _materialise_vrrp_groups(
-        vrrp_scratch, iface_by_name,
+        {name: group for name, group in vrrp_scratch.items() if not vrfs.holds(name)},
+        iface_by_name,
         not_stated=(
             VRRP_VERSION_NOT_STATED["mikrotik_routeros"]
             if intent.source_version.startswith("7.") else None
@@ -304,6 +308,14 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         intent.dropped_tier3_sections.append(hash_not_read_row(
             "/interface bonding transmit-hash-policy", bonds_hashed,
         ))
+    vrf_rows = vrfs.rows(
+        vrfs.on_a_member({name: iface_by_name[name].vlan_parent for name in vlan_ifaces}),
+        iface_by_name.keys() | vrrp_scratch.keys(),
+    )
+    unread = [menu for menu in unread if not vrf_rows.get(menu)]
+    for rows in vrf_rows.values():
+        intent.dropped_tier3_sections.extend(rows)
+    vrfs.leave_out(iface_by_name)
     _a_vlan_on_a_port_is_a_sub_interface(
         vlan_ifaces, iface_by_name, ethernet_names, intent,
     )
@@ -2175,6 +2187,10 @@ _SERVER_NOT_TRANSLATED = {
         "relay= a server of the requests a relay sends, for a network that "
         "is not its interface's; not translated"
     ),
+    "vrf": (
+        "interface= an interface in a VRF, and no VRF of a RouterOS config is "
+        "read; not translated"
+    ),
     "no pool": "address-pool= names no /ip pool of the config; not translated",
     "no range": (
         "address-pool= names an /ip pool that states no range this parser "
@@ -2411,8 +2427,11 @@ class _DHCPServers:
             return DEFAULT_LEASE
         return seconds
 
-    def read(self) -> tuple[list[CanonicalDHCPPool], list[str], list[tuple[str, list[str]]]]:
-        """The pools, the rows of ``dropped_tier3_sections`` (each a
+    def read(
+        self, vrfs: _VRFMembers,
+    ) -> tuple[list[CanonicalDHCPPool], list[str], list[tuple[str, list[str]]]]:
+        """The pools, but for those on an interface in a VRF (*vrfs*),
+        the rows of ``dropped_tier3_sections`` (each a
         reason, naming a few), and the servers left out because they
         are not in force, for
         :func:`netcanon.migration._tier3_detection.left_out_rows`."""
@@ -2431,7 +2450,9 @@ class _DHCPServers:
             if kv.get("disabled") in ("yes", "true"):
                 left_out.append(("disabled", ["ip", "dhcp-server", label]))
                 continue
-            reason = _not_translated(kv, pools)
+            reason = (
+                "vrf" if vrfs.holds(kv.get("interface", "")) else _not_translated(kv, pools)
+            )
             if reason:
                 self._why[reason].append(label)
                 continue
@@ -3035,6 +3056,271 @@ _ROUTE_WORDS = frozenset({"add", _SILENT})
 _ROUTE_SECTIONS = ("/ip route", "/ipv6 route")
 
 
+#: The menus a VRF is configured in, each with the key that names the
+#: VRF: ``/ip vrf add interfaces=ether2 name=red`` on RouterOS 7
+#: (MikroTik, "Virtual Routing and Forwarding (VRF)":
+#: https://manual.mikrotik.com/docs/7.25/user-guides/routing-and-networking-protocols/vrf/)
+#: and ``/ip route vrf add interfaces=ether2 routing-mark=red`` on
+#: RouterOS 6.  NOT CONFIRMED: the second; no MikroTik page read shows
+#: it.  It is read as the first is, the reading that carries less.
+_VRF_MENUS = {"/ip vrf": "name", "/ip route vrf": "routing-mark"}
+
+#: ``interfaces=all``: every interface no earlier entry has.
+_ALL_INTERFACES = "all"
+
+#: The interface lists RouterOS has of its own, beside ``all``: no line
+#: of a config says what is in one.  NOT CONFIRMED, as every list in a
+#: VRF.
+_LISTS_OF_ITS_OWN = frozenset({"dynamic", "static"})
+
+_NO_VRF_READ = "no VRF of a RouterOS config is read"
+
+
+class _VRFMembers:
+    """The interfaces a RouterOS config puts in a VRF, and what is said
+    of each.
+
+    A VRF is a list of interfaces, and the connected routes of each go
+    to the VRF's own table (the page at :data:`_VRF_MENUS`).  The parser
+    reads no VRF, and the output puts nothing in one: written with its
+    addresses, such an interface is in the one table of the output,
+    connected to every other, where the source keeps it apart.  Up to
+    0.8.2 it was, in jobs that said ``completed``.  So the interface
+    keeps its record -- name, comment, state, MTU, type, tag, bond --
+    and its IPv4 and IPv6 addresses, its DHCP client, its VRRP groups,
+    the DHCP pools on it and the routes whose gateway is the interface
+    are left out, as the FortiOS parser leaves out those of ``set vrf
+    <id>``.  One row says which, and holds the job ``partial``
+    (:func:`~netcanon.migration._tier3_detection.row_that_holds_the_job`).
+
+    * "The matching is done starting from the top entry" (the same
+      page): an interface two entries name is the first one's.
+    * ``interfaces=all`` is every interface no earlier entry has.  They
+      are in one VRF together, so nothing the source keeps apart is
+      joined by writing them in one table: they keep their addresses,
+      and a row says so.  An entry below it matches nothing.
+    * ``main`` is the global table, and the page prints it as
+      ``name="main" interfaces=all``.  An interface an entry gives to
+      ``main`` keeps everything, and ``main`` with ``all`` says nothing.
+    * NOT CONFIRMED, since the page does not show it: that the name of
+      an interface list (``/interface list``) stands for its members.
+      Read so, with the members of a disabled entry among them, the
+      reading that carries less.
+    * NOT CONFIRMED: that an entry may be ``disabled=yes``, which is
+      then not in force.  Its interfaces keep their addresses, since
+      the global table is where they are without it; a row says so.
+    * NOT CONFIRMED: the table of a VLAN interface on a port that is in
+      a VRF, where no entry names the VLAN interface itself.  It keeps
+      its addresses, and a row names it and its port, to be looked at.
+      A VRRP group is left out with its VRRP interface or with the port
+      it is on, whichever is named.
+
+    Each of the rows holds the job.  Every list is read once: an entry
+    that names again what an earlier one has adds nothing.
+    """
+
+    def __init__(self) -> None:
+        #: Each interface that is in a VRF, to the VRF's name.
+        self.of: dict[str, str] = {}
+        self._entries: list[tuple[str, str, list[str]]] = []
+        self._lists: dict[str, list[str]] = {}
+        #: The interface lists whose members no line states, or not all.
+        self._not_stated: set[str] = set(_LISTS_OF_ITS_OWN)
+        #: What each row names, by menu: the interfaces, the interface
+        #: lists, the VRF of ``all``, the disabled VRFs.
+        self._named: dict[str, list[str]] = {menu: [] for menu in _VRF_MENUS}
+        self._by_list: dict[str, list[str]] = {menu: [] for menu in _VRF_MENUS}
+        #: The names of :attr:`_not_stated` a VRF has, each with its label.
+        self._open: dict[str, list[tuple[str, str]]] = {menu: [] for menu in _VRF_MENUS}
+        self._all: dict[str, str] = {}
+        self._disabled: dict[str, list[str]] = {menu: [] for menu in _VRF_MENUS}
+
+    def read(self, sections: Iterable[tuple[str, list[str]]]) -> None:
+        """Read every entry of the config, whatever menu comes first."""
+        for section, lines in sections:
+            if section == "/interface list":
+                for line in ticked(lines):
+                    kv = _parse_kv(line)
+                    if kv.get("name") and kv.get("include"):
+                        self._not_stated.add(kv["name"])
+            elif section == "/interface list member":
+                for line in ticked(lines):
+                    kv = _parse_kv(line)
+                    if line.startswith("add") and kv.get("list") and kv.get("interface"):
+                        self._lists.setdefault(kv["list"], []).append(kv["interface"])
+            elif section in _VRF_MENUS:
+                for line in ticked(lines):
+                    self._entry(section, line)
+        for menu, vrf, names in ticked(self._entries):
+            if vrf != _MAIN_TABLE and _ALL_INTERFACES in names:
+                self._all[menu] = vrf
+                break
+            for name in ticked(names):
+                self._put(menu, vrf, name)
+
+    def _entry(self, menu: str, line: str) -> None:
+        """One line of a VRF menu, as an entry where it names an
+        interface."""
+        kv = _parse_kv(line)
+        names = [name.strip() for name in kv.get("interfaces", "").split(",") if name.strip()]
+        if not names or not line.startswith(("add", "set")):
+            return
+        found = _FIND_NAME_RE.search(line)
+        vrf = kv.get(_VRF_MENUS[menu]) or (_found(found) if found else "")
+        if _ALL_INTERFACES in names and (vrf == _MAIN_TABLE or line.startswith("set")):
+            return
+        if kv.get("disabled", "").lower() in ("yes", "true"):
+            self._disabled[menu].append(_shown(vrf))
+            return
+        self._entries.append((menu, vrf, names))
+
+    def _put(self, menu: str, vrf: str, name: str) -> None:
+        """Put *name*, and the members of the interface list of that
+        name, in *vrf*, where no earlier entry has them."""
+        if name in self.of:
+            return
+        listed = self._lists.get(name)
+        self.of[name] = vrf
+        if vrf != _MAIN_TABLE:
+            label = f"{_shown(name)} ({_shown(vrf)})"
+            if name in self._not_stated:
+                self._open[menu].append((name, label))
+            if listed:
+                self._by_list[menu].append(label)
+            elif name not in self._not_stated:
+                self._named[menu].append(label)
+        for member in ticked(listed or ()):
+            if member not in self.of:
+                self.of[member] = vrf
+                if vrf != _MAIN_TABLE:
+                    self._named[menu].append(f"{_shown(member)} ({_shown(vrf)})")
+
+    def holds(self, name: str) -> bool:
+        """Whether *name* is an interface in a VRF other than ``main``."""
+        return self.of.get(name, _MAIN_TABLE) != _MAIN_TABLE
+
+    def on_a_member(self, parents: dict[str, str]) -> list[tuple[str, str]]:
+        """Each interface of *parents* (an interface to the one it is
+        on) that no entry names and that is on one in a VRF, directly
+        or through others, with the one in a VRF.  None where an entry
+        has ``interfaces=all``: they are in that one's VRF, and its row
+        says so."""
+        if self._all:
+            return []
+        children: dict[str, list[str]] = {}
+        for name, parent in ticked(parents.items()):
+            children.setdefault(parent, []).append(name)
+        found: dict[str, str] = {}
+        reached = [name for name in self.of if self.holds(name)]
+        # By index: the list grows as it is walked, and ``ticked`` walks
+        # a copy.
+        at = 0
+        while at < len(reached):
+            tick()
+            parent = reached[at]
+            at += 1
+            for name in ticked(children.get(parent, ())):
+                if name not in found and name not in self.of:
+                    found[name] = found.get(parent, parent)
+                    reached.append(name)
+        return list(found.items())
+
+    def leave_out(self, iface_by_name: dict[str, CanonicalInterface]) -> None:
+        """Leave out what each interface in a VRF routes; its record
+        stays."""
+        for name in ticked(self.of):
+            iface = iface_by_name.get(name)
+            if iface is None or not self.holds(name):
+                continue
+            iface.ipv4_addresses = []
+            iface.ipv6_addresses = []
+            iface.dhcp_client = False
+            iface.vrrp_groups = []
+
+    def rows(self, on_a_member: list[tuple[str, str]], known: Set[str]) -> dict[str, list[str]]:
+        """The rows of ``dropped_tier3_sections``, by menu, each naming
+        a few interfaces; none for a menu that puts nothing in a VRF.
+
+        Args:
+            on_a_member: What :meth:`on_a_member` found.
+            known: The names of the config's interfaces: one an entry
+                names that is not among them is said to be none.
+        """
+        by_menu: dict[str, list[str]] = {menu: [] for menu in _VRF_MENUS}
+        for menu, rows in by_menu.items():
+            # An interface may have the name of such a list; its
+            # addresses are left out, and it is named as one.
+            named = self._named[menu] + [
+                label for name, label in ticked(self._open[menu])
+                if name in known and name not in self._lists
+            ]
+            not_stated = [label for name, label in ticked(self._open[menu]) if name not in known]
+            if named:
+                rows.append(
+                    f"{menu} {a_few_named(named)}: an interface in a "
+                    f"VRF, and {_NO_VRF_READ}; its addresses, DHCP client, DHCP "
+                    "pools and VRRP groups, and the routes out of it, are not "
+                    "translated"
+                )
+            if self._by_list[menu]:
+                rows.append(
+                    f"{menu} {a_few_named(self._by_list[menu])}: the name of an "
+                    "interface list, read as each interface in it (MikroTik's "
+                    "manual does not say that a VRF takes one); their addresses "
+                    "are not translated"
+                )
+            if not_stated:
+                rows.append(
+                    f"{menu} {a_few_named(not_stated)}: an interface list whose "
+                    "interfaces are not all on /interface list member lines of its "
+                    "own (include=, or a list RouterOS makes); the addresses of "
+                    "the others are written in the global table: check their VRF"
+                )
+            if menu in self._all:
+                rows.append(
+                    f"{menu} interfaces=all ({_shown(self._all[menu])}): every "
+                    "interface no entry above it names is in this VRF, and "
+                    f"{_NO_VRF_READ}; their addresses are written in the global "
+                    "table"
+                )
+            if self._disabled[menu]:
+                rows.append(
+                    f"{menu} {a_few_named(self._disabled[menu])}: disabled=yes, "
+                    "read as a VRF that is not in force (MikroTik's manual does "
+                    "not say); the addresses of its interfaces are written in "
+                    "the global table"
+                )
+        said = [menu for menu, rows in by_menu.items() if rows]
+        unknown = [name for name in ticked(self.of) if self.holds(name) and name not in known]
+        absent = [
+            _shown(name) for name in unknown
+            if name not in self._lists and name not in self._not_stated
+        ]
+        if absent:
+            by_menu[said[0]].append(
+                f"{said[0]} {a_few_named(absent)}: named by a VRF, and no line "
+                "that is read sets anything on an interface of that name (an "
+                "export prints none for a port at its defaults); it is not in "
+                "the output"
+            )
+        if on_a_member:
+            # The addresses ARE in the output, so the row says which
+            # interfaces to look at however many there are: by what
+            # they are on.
+            ports = list(dict.fromkeys(_shown(port) for _name, port in on_a_member))
+            by_menu[said[0]].append(
+                f"{said[0]} {a_few_named(ports)}: every VLAN interface on an "
+                "interface that is in a VRF, itself or through another VLAN "
+                f"interface, and that no VRF names ({len(on_a_member)}); which "
+                "table such a one is in is not established, and its addresses "
+                "are written in the global table: check its VRF"
+            )
+        return {
+            menu: [row_that_holds_the_job(row) for row in rows]
+            for menu, rows in by_menu.items()
+        }
+
+
 class _RoutesLeftOut:
     """The routes of one section of :data:`_ROUTE_SECTIONS` the
     parser reads and does not translate, and the rows that say so.
@@ -3048,6 +3334,10 @@ class _RoutesLeftOut:
       the output such a route would carry traffic the source keeps
       apart (MikroTik warns that a gateway resolved in another VRF
       leaks traffic between them).  One row counts them.
+    * A route whose gateway is an interface in a VRF, or an address on
+      one (``10.0.0.1%ether2``) -- the interface is written without its
+      addresses (:class:`_VRFMembers`), and the route would join its
+      VRF to the one table of the output.  One row counts them.
     * A route that discards and answers with an ICMP error (RouterOS
       6's ``type=unreachable|prohibit``), or one that discards and
       names a gateway as well -- the tree's route that discards
@@ -3068,6 +3358,7 @@ class _RoutesLeftOut:
         self.words = section.lstrip("/").split()
         self.disabled: list[tuple[str, list[str]]] = []
         self.elsewhere = 0
+        self.out_of_a_vrf = 0
         self.discarding = 0
         self.unread = 0
 
@@ -3081,6 +3372,12 @@ class _RoutesLeftOut:
                 "other than main, or with a gateway resolved in one "
                 "(gateway=<address>@<table>): the routes of a VRF, and no "
                 "VRF of a RouterOS config is read; not translated"
+            )
+        if self.out_of_a_vrf:
+            rows.append(
+                f"{self.section}: {self.out_of_a_vrf} route(s) whose gateway "
+                "is an interface in a VRF, and no VRF of a RouterOS config is "
+                "read; not translated"
             )
         if self.discarding:
             rows.append(
@@ -3100,6 +3397,7 @@ class _RoutesLeftOut:
 
 def _parse_ip_route(
     lines: list[str], intent: CanonicalIntent, left_out: _RoutesLeftOut,
+    vrfs: _VRFMembers,
 ) -> None:
     """Parse ``add dst-address=... gateway=...`` static routes, of
     ``/ip route`` or ``/ipv6 route`` (*left_out* says which).
@@ -3157,6 +3455,9 @@ def _parse_ip_route(
         gateways = _gateways(kv.get("gateway", ""))
         if gateways is None:
             left_out.elsewhere += 1
+            continue
+        if any(vrfs.holds(gateway.rpartition("%")[2]) for gateway in gateways):
+            left_out.out_of_a_vrf += 1
             continue
         charge("routes", len(gateways), dest)
         for gateway in gateways:

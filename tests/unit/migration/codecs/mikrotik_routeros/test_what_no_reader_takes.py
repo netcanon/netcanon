@@ -225,8 +225,16 @@ def _says(row: str, menu: str) -> bool:
     return menu.split()[: len(shown)] == shown
 
 
+#: The menus of a VRF.  One that puts an interface in a VRF is said by
+#: rows that name the interface (``/ip vrf ether2 (red): ...``), which
+#: end so; one that names none, by its bare row.
+VRF_MENUS = ("/ip vrf", "/ip route vrf")
+VRF_ROW_ENDS = "; the job is partial for this"
+
+
 def _check_every_unread_menu_is_said(text: str) -> list[str]:
-    """Each menu nothing reads is said by a row of its kind, each such
+    """Each menu nothing reads is said by a row of its kind -- a menu of
+    a VRF by that or by a row that names its interfaces -- each such
     row says one, and the lines in no menu are counted.  Returns the
     rows of this kind."""
     tree = get_codec("mikrotik_routeros").parse(text)
@@ -235,7 +243,11 @@ def _check_every_unread_menu_is_said(text: str) -> list[str]:
     for row in rows:
         assert any(_says(row, menu) for menu in unread), row
     for menu in unread:
-        assert any(_says(row, menu) for row in rows), menu
+        named = menu in VRF_MENUS and any(
+            row.startswith(f"{menu} ") and row.endswith(VRF_ROW_ENDS)
+            for row in tree.dropped_tier3_sections
+        )
+        assert named or any(_says(row, menu) for row in rows), menu
     expected = []
     if len(nowhere) == 1:
         expected = [ONE_UNKNOWN.format(first=nowhere[0])]

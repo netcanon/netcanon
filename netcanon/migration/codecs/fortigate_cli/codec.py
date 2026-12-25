@@ -105,7 +105,8 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "it, and so does each interface's VRF.  No VRF is read either: an "
         "interface in a VRF other than 0 (`set vrf <id>`) is kept without "
         "its addresses, DHCP client and VRRP groups, and the DHCP pools on "
-        "it and the routes out it are left out, each with a row.",
+        "it and the routes out it are left out, each with a row, and the "
+        "job is `partial`.",
         (
             "/routing-instances/instance/name",
             "/routing-instances/instance/description",

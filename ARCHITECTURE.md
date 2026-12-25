@@ -1446,7 +1446,10 @@ interface it does not have, with a row of the same kind:
 not enabled, `disabled: ...`, one the server discards,
 `incomplete: ...`, and a time server the switch does not poll and
 an SNMPv3 user of a switch that does not run SNMPv3, `disabled:
-...`.)  A row shows a statement's path and never a
+...`.)  A row changes no status, but for one a parser makes with
+`row_that_holds_the_job`: it names interfaces whose addresses the
+output does not hold as the source has them, and `run_plan` makes the
+job `partial` for it.  A row shows a statement's path and never a
 value: a left-out row is cut after a word with a secret's name in
 it (`shown_words`), and a detector's whole-line label after a word
 one of whose parts is one (`_shown_label`, so that `crypto isakmp

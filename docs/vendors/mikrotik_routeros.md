@@ -569,6 +569,41 @@ can appear BEFORE `/interface vrrp` in the source.
   VRF is left out under a `# review:` line, and the job is
   `partial` for its VRF.  ⚠️ Up to 0.7.7 it was written into the
   main table, where it routed traffic the source routed in another.
+- **An interface in a VRF is written without what it routes, and the
+  job is `partial`.**  `/ip vrf add interfaces=ether2 name=red` puts
+  `ether2` in a VRF, whose table holds its connected routes; no VRF
+  of a RouterOS config is read, and the output puts nothing in one.
+  The interface keeps its record (name, comment, state, MTU, VLAN
+  tag, bond); its IPv4 and IPv6 addresses, DHCP client and VRRP
+  groups, the DHCP pools on it and the routes whose gateway is the
+  interface are left out.  A row of the Tier-3 banner names the
+  interfaces, each with its VRF: put them in a VRF on the target, and
+  give them their addresses there.  An interface two entries name is
+  the first one's ("matching is done starting from the top entry",
+  MikroTik's VRF page).  `main` is the global table, and an interface
+  it is given to keeps everything.  In these cases the addresses are
+  written in the global table, a row says so, and the job is
+  `partial`:
+  - `interfaces=all`: every interface no entry above it names is in
+    that one VRF, so nothing the source keeps apart is joined.
+  - A VLAN interface that no entry names, on a port or a bridge that
+    is in a VRF: which table it is in is not confirmed.  The row names
+    the ports and bridges, and counts the VLAN interfaces.  Check the
+    VRF of each.
+  - The interfaces of an interface list that are on no `/interface
+    list member` line of its own (`include=`, or a list RouterOS
+    makes).  Check the VRF of each.
+  - An entry of `disabled=yes`, read as a VRF that is not in force:
+    not confirmed, MikroTik's page does not show one.
+
+  Two more forms are not confirmed either, and are read the way that
+  carries less: the name of an interface list in `interfaces=` is
+  each of its members, and RouterOS 6's `/ip route vrf add
+  interfaces=ether2 routing-mark=red` is what `/ip vrf` is on
+  RouterOS 7.  ⚠️ Up to 0.8.2 each such interface was written into
+  the global table with its addresses, connected to every other
+  interface, on every target, under a row that said `/ip vrf` and no
+  more, in a job that could say `completed`.
 - **A route the tree cannot hold is left out, with a row.**  A route
   of another routing table (`routing-table=` on RouterOS 7,
   `routing-mark=` on 6), or one whose gateway is resolved in one

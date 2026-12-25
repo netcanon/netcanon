@@ -82,7 +82,7 @@ from typing import ClassVar, Literal, NamedTuple
 
 from ..._bonds import ACTIVE_BACKUP, hash_not_read_row
 from ..._radius_secrets import FORTIOS_ENVELOPE
-from ..._tier3_detection import left_out_rows, unread_block_rows
+from ..._tier3_detection import left_out_rows, row_that_holds_the_job, unread_block_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     DISCARD_HOP,
@@ -1874,8 +1874,8 @@ def _out_of_their_vrf(intent: CanonicalIntent, in_a_vrf: Collection[str]) -> lis
 
     Returns:
         The row of ``dropped_tier3_sections``: one, naming a few of
-        the interfaces and counting the rest; none where no
-        interface of the tree is in a VRF.
+        the interfaces and counting the rest, which holds the job
+        ``partial``; none where no interface of the tree is in a VRF.
     """
     names: list[str] = []
     for iface in ticked(intent.interfaces):
@@ -1889,12 +1889,12 @@ def _out_of_their_vrf(intent: CanonicalIntent, in_a_vrf: Collection[str]) -> lis
         iface.vrrp_groups = []
     if not names:
         return []
-    return [
+    return [row_that_holds_the_job(
         f"config system interface edit {a_few_named(names)}: set vrf <id> "
         "-- an interface in a VRF other than 0, and no VRF of a FortiOS "
         "config is read; its addresses, DHCP client and VRRP groups are "
         "not translated"
-    ]
+    )]
 
 
 def _apply_system_admin(

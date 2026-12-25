@@ -1508,6 +1508,35 @@ def is_left_out_row(label: str) -> bool:
     return label.startswith(tuple(prefix for prefix, _why in _LEFT_OUT.values()))
 
 
+#: What :func:`row_that_holds_the_job` ends a row with.
+_HOLDS_THE_JOB = "; the job is partial for this"
+
+
+def row_that_holds_the_job(row: str) -> str:
+    """*row*, a row of ``dropped_tier3_sections`` a parser made, as one
+    that holds the job ``partial``.
+
+    For a row that says the output does not hold an interface's
+    addresses as the source has them: they were left out, or are
+    written where the source does not have them (in the global table,
+    of an interface the source keeps in a VRF).  Nothing else says it
+    where a program looks: the tree the parser made has no such address
+    for the validation report to list, or has one it takes for the
+    global table's.  Up to 0.8.2 a FortiOS interface of ``set vrf 5``
+    was written without its addresses, with a row, in a job that said
+    ``completed``.  A row that names a section nobody translates (a
+    firewall policy, a queue) holds no job, as before.
+
+    The words end the row, so that nothing the row quotes from a config
+    comes after them, and they tell its reader what it did."""
+    return f"{row}{_HOLDS_THE_JOB}"
+
+
+def holds_the_job(label: str) -> bool:
+    """Whether *label* is a row made by :func:`row_that_holds_the_job`."""
+    return label.endswith(_HOLDS_THE_JOB)
+
+
 def is_disabled_account_part_row(label: str) -> bool:
     """Whether *label* is a row of the kind ``"disabled-user-part"``:
     part of an account the source holds disabled that is not carried

@@ -1003,11 +1003,20 @@ correct mapping.
 ### "My job is `partial` and the validation report is clean"
 
 The validation report is one reason for `partial`; the port names
-are another, and what the target leaves out is a third.  `job.error`
+are another, what the target leaves out is a third, and addresses the
+parser left out are a fourth.  `job.error`
 (the status banner on the migrate page) says which.  If it says
 **"The target left out N record(s)"**, the target left a record out
 of the output, or wrote it otherwise, for a reason of its own: see
 [that section](#the-job-says-the-target-left-out-n-records).  If it
+says **"The output does not hold every interface's addresses as the
+source has them"**, the rows of the "Detected in source but not
+translated" banner that end `the job is partial for this` name the
+interfaces and say why: a FortiOS or RouterOS interface in a VRF is
+written without its addresses, since no VRF of those two is read, or
+in the global table where the row says so.  No entry of a map settles
+it: put the interface in its VRF on the target, and compare its
+addresses with the source.  If it
 begins **"Port mapping is incomplete"** you
 declared both devices: see that section below.  If it says **"Port
 names are not settled"**, names were translated by the shape of the
