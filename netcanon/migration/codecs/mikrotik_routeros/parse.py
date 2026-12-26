@@ -37,7 +37,7 @@ import logging
 import re
 from collections.abc import Iterable, Iterator, Mapping, Set
 from itertools import groupby, islice
-from typing import Any, NamedTuple
+from typing import Any, ClassVar, NamedTuple
 
 from ..._bonds import hash_not_read_row
 from ..._tier3_detection import left_out_rows, row_that_holds_the_job, unread_menu_rows
@@ -80,7 +80,7 @@ from .._snmp_reach import (
     users_left_out,
 )
 from ..base import ParseError
-from .later_lines import Unsettled, begins_a_command, settle
+from .later_lines import Unsettled, begins_a_command, settle, stated
 from .port_names import classify_port_name, is_factory_port_name
 
 logger = logging.getLogger(__name__)
@@ -526,7 +526,7 @@ def _menu_and_command(line: str) -> tuple[str, str] | None:
 
 
 #: Menus whose later lines are read (:mod:`.later_lines`).
-_LATER_LINES_COUNT = frozenset({"/user", "/snmp community"})
+_LATER_LINES_COUNT = frozenset({"/user", "/snmp", "/snmp community"})
 
 #: The menus below some.  Another word after the path of a menu of
 #: :data:`_LATER_LINES_COUNT` that begins a command is a command cut
@@ -548,7 +548,11 @@ def _with_the_command(menu: str, command: str) -> tuple[str, str]:
             meant = [name for name in below if len(word) > 2 and name.startswith(word)]
             if len(meant) == 1:
                 menu = f"{above} {meant[0]} {rest}".rstrip()
-            elif above in _LATER_LINES_COUNT and begins_a_command(word.lower()):
+            elif (
+                above in _LATER_LINES_COUNT and begins_a_command(word.lower())
+                # `/snmp c` may be `community` as well: a row names it.
+                and not (above == "/snmp" and "community".startswith(word))
+            ):
                 return above, f"{word} {rest} {command}".rstrip()
     return menu, command
 
@@ -613,6 +617,7 @@ def _group_by_section(raw: str) -> _Menus:
     the current menu.  Where the two are not one menu, and either is of
     :data:`_LATER_LINES_COUNT`, that menu is given the line in braces: a
     form its reader does not take, so what may limit a record closes.
+    (After a command of ``/snmp`` it is that menu's as it stands.)
 
     A line before the first menu is in no menu, and so is a line that
     begins with ``/`` and names no menu (:func:`_menu_and_command`) or
@@ -647,7 +652,7 @@ def _group_by_section(raw: str) -> _Menus:
                             groups.append((menu, []))
                             continue
             elif menu != current and not command.startswith("add "):
-                either = _LATER_LINES_COUNT & {menu, current}
+                either = _LATER_LINES_COUNT & {menu, current} - ({"/snmp"} & {menu})
                 groups.extend((place, ["{ " + command + " }"]) for place in sorted(either))
                 if menu in either:
                     continue
@@ -2075,16 +2080,40 @@ class _SnmpService:
     RouterOS manual, ``/snmp``).  An export leaves out a setting at its
     default, so a text that states no ``enabled`` is one of a router that
     answers no one.  The last line that states a setting holds, whichever
-    ``/snmp`` section it is in.
+    ``/snmp`` section it is in.  One that may limit it in a form that is
+    not read counts as switching the service off, until a later line
+    states that setting.
     """
+
+    #: What a ``/snmp`` line can state (MikroTik, "SNMP").
+    _KEYS = frozenset({
+        "contact", "enabled", "engine-id", "engine-id-suffix", "location",
+        "src-address", "trap-community", "trap-generators", "trap-interfaces",
+        "trap-target", "trap-version", "vrf",
+    })
+    _OPEN_AT: ClassVar[dict[str, str]] = {"enabled": "yes", "vrf": "main"}
 
     def __init__(self) -> None:
         self.stated = ""
         self.vrf = "main"
+        self._in_doubt: set[str] = set()
+
+    def read(self, line: str) -> dict[str, str]:
+        """Take what *line* says of the service; give what it states."""
+        kv, limited = stated(line, _parse_kv, self._KEYS, self._OPEN_AT)
+        self.stated = kv.get("enabled", self.stated).strip().lower()
+        self.vrf = kv.get("vrf", self.vrf).strip()
+        self._in_doubt = (self._in_doubt | limited) - kv.keys()
+        return kv
+
+    @property
+    def may_be_off(self) -> bool:
+        """The text states that SNMP is on, and a later line may limit it."""
+        return self.stated in ("yes", "true") and bool(self._in_doubt)
 
     @property
     def enabled(self) -> bool:
-        return self.stated in ("yes", "true")
+        return self.stated in ("yes", "true") and not self._in_doubt
 
 
 def _what_snmp_does_not_answer(
@@ -2101,7 +2130,17 @@ def _what_snmp_does_not_answer(
         "answered only to the hosts of a list (addresses=) or given no read "
         "access (read-access=no), which the tree has no form for",
     )
-    if not service.enabled and service.stated:
+    if service.may_be_off:
+        rows += agent_off(
+            snmp,
+            "SNMP counts as switched off, because a later line under `/snmp` "
+            "is in a form that is not read and may switch it off or to "
+            "another VRF",
+            "if it is on, add `/snmp set enabled=yes vrf=main` to the end of "
+            "the text and translate it again",
+            since="",
+        )
+    elif not service.enabled and service.stated:
         rows += agent_off(
             snmp, "SNMP is switched off on the source (`enabled=no` under `/snmp`)",
         )
@@ -2134,11 +2173,9 @@ def _parse_snmp_root(
     *service*, which the caller reads after the last section.
     """
     for line in ticked(lines):
-        if not line.startswith("set"):
+        kv = service.read(line)
+        if not kv:
             continue
-        kv = _parse_kv(line)
-        service.stated = kv.get("enabled", service.stated).strip().lower()
-        service.vrf = kv.get("vrf", service.vrf).strip()
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
         if "contact" in kv:

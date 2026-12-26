@@ -18,6 +18,8 @@ have meant: a line that may LIMIT a record must not be passed over.
 
 Such a text is typed, so a word may be cut short: "if it is not
 ambiguous, the console accepts it as a full name" (the same page).
+A menu that is one record, as ``/snmp`` is, has no selector:
+:func:`stated` reads a line of it.
 Only a plain name that no record has says nothing of the text's
 records.  Anything else in its place, and any line that holds one of
 the commands in a form not read here, is unsettled too.
@@ -75,6 +77,54 @@ def _command_of(line: str) -> str | None:
         for word in set(_WORDS.findall(line.lower()))
     )
     return None if held else ""
+
+
+def _key_of(word: str, keys: Iterable[str]) -> str:
+    """The one of *keys* that *word* is or begins, or ``""``."""
+    if word in keys:
+        return word
+    meant = [key for key in keys if key.startswith(word)]
+    return meant[0] if len(meant) == 1 else ""
+
+
+def stated(
+    line: str, parse_kv: Callable[[str], dict[str, str]],
+    keys: frozenset[str], open_at: Mapping[str, str],
+) -> tuple[dict[str, str], set[str]]:
+    """What a *line* of a menu that is one record says of it.
+
+    Args:
+        line: The line, without the menu's path.
+        parse_kv: The parser's reader of ``key=value`` words.
+        keys: What a line can state.  A key cut short is read as the one
+            it begins.
+        open_at: Those of *keys* that can limit the record, each with
+            the value that does not.
+
+    Returns:
+        The values the line states, and those of *open_at* that it may
+        limit in a form that is not read.  A line that holds no word of
+        one limits none, whatever its form.
+    """
+    command = _command_of(line)
+    if command not in ("set", None):
+        return {}, set()
+    rest = line.partition(" ")[2] if command else line
+    values, words = {}, set()
+    for word, value in parse_kv(rest).items():
+        key = _key_of(word, keys)
+        if key:
+            values[key] = value
+        else:
+            words.add(word.lower())
+    left = _A_CONDITION.sub(" ", rest).lower()
+    words.update(word for word in _WORDS.findall(left) if len(word) > 2)
+    limited = {
+        key for key, value in open_at.items()
+        if "$" in left or any(key.startswith(word) for word in words)
+        or (command is None and values.get(key, value) != value)
+    }
+    return (values if command else {}), limited
 
 
 @dataclass(frozen=True)
@@ -227,11 +277,7 @@ class _Menu:
             record["disabled"] = "yes" if command == "disable" else "no"
 
     def _key(self, word: str) -> str:
-        """The key *word* is or begins, or ``""``."""
-        if word in self._keys:
-            return word
-        meant = [key for key in self._keys if key.startswith(word)]
-        return meant[0] if len(meant) == 1 else ""
+        return _key_of(word, self._keys)
 
     def _pairs(self, text: str) -> dict[str, str] | None:
         """The ``key=value`` words of *text*, or ``None`` where it holds

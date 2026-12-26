@@ -1642,6 +1642,15 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **From RouterOS, SNMP that a later line switches off is off.** In a
+  typed text, `set enab=no`, `se enabled=no` or `Set enabled=no` under
+  `/snmp` was passed over, so the communities of a router that answers no
+  one were written as in force, in a job that said nothing. A key cut
+  short is read now. A line in a form that is not read, and that may
+  switch SNMP off or to another VRF, counts as switching it off, and a
+  row says so and what to add where it is on. An export never holds such
+  lines.
+
 - **From RouterOS, an SNMP community that a later line limits keeps its
   limit.** `set ops addresses=...`, `disable ops` and `remove ops` after
   the line that adds the community were passed over, and so were such

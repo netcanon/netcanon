@@ -131,7 +131,10 @@ def agent_in_another_vrf(snmp: CanonicalSNMP | None, head: str) -> list[str]:
     ]
 
 
-def agent_off(snmp: CanonicalSNMP | None, why: str, advice: str = "") -> list[str]:
+def agent_off(
+    snmp: CanonicalSNMP | None, why: str, advice: str = "", *,
+    since: str = ", since the source answers no one and sends nothing",
+) -> list[str]:
     """Leave out all an agent states that does not run: the
     communities, the users and the trap hosts of *snmp*, in place.  The
     location and the contact open nothing, and are kept.
@@ -142,6 +145,7 @@ def agent_off(snmp: CanonicalSNMP | None, why: str, advice: str = "") -> list[st
         why: The statement that switches the agent off, or the one the
             text lacks, as the row begins.
         advice: What a reader can do, where the parser had to infer it.
+        since: What the statement means, where the source makes it.
 
     Returns:
         One row that counts them, or none where there are none.  It
@@ -157,8 +161,8 @@ def agent_off(snmp: CanonicalSNMP | None, why: str, advice: str = "") -> list[st
     )
     snmp.communities, snmp.v3_users, snmp.trap_hosts = [], [], []
     return [
-        f"disabled: {why}: {left} left out, since the source answers no one "
-        f"and sends nothing{'; ' + advice if advice else ''}; not translated"
+        f"disabled: {why}: {left} left out{since}"
+        f"{'; ' + advice if advice else ''}; not translated"
     ]
 
 

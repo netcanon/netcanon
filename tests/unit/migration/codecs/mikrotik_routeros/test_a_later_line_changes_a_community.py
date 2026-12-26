@@ -121,13 +121,6 @@ def test_a_form_that_is_not_read_closes(line: str) -> None:
     assert len(rows) == 1 and "a later line is in a form that is not read" in rows[0]
 
 
-@pytest.mark.parametrize("path", ["/snmp se", "/snmp s", "/snmp Set"])
-def test_a_line_that_may_switch_snmp_off_keeps_its_row(path: str) -> None:
-    """Read as a line of ``/snmp``, it was in no output and no row."""
-    tree = get_codec("mikrotik_routeros").parse(HEAD + SHIPPED + OPS + f"{path} enabled=no\n")
-    assert path in tree.dropped_tier3_sections
-
-
 def test_a_community_added_after_such_a_line_stays() -> None:
     read, rows = _read(SHIPPED + OPS + "disable 1\n" + NOC)
     assert read == {"nocwrite": NOC_IS}

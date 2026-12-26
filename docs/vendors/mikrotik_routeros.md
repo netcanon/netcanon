@@ -144,6 +144,11 @@ export's hostname and users were in no output.
   line to the text and translate it again.  With a `vrf` other than
   `main` they are left out too, for the tree holds none.  Up to 0.8.2
   each of these was written as in force, for every host.
+  The last line that states `enabled` or `vrf` stands, its key cut short
+  or not (`set enab=no`).  A later line in a form that is not read
+  (`Set enabled=no`, a script) that may switch SNMP off or to another
+  VRF counts as switching it off, and a row says so; if SNMP is on, end
+  the text with `/snmp set enabled=yes vrf=main`.
   A record is what the last line of the text leaves of it, as an account
   is (`/user`, below).  Number 0 is the built-in record, which the router
   lists first; a line that may limit a record by another number, or in a
