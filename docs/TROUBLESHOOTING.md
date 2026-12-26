@@ -1311,6 +1311,16 @@ tag, or its lack of one, are as the source has them.  The OS10
 renderer writes no tag, so OS10 onto OS10 is `partial` for a tag
 the source states, and the validation details list it.
 
+### "review: a sub-interface needs a routed port under it"
+
+The source has a switchport mode and a sub-interface on one port
+(Junos: `family ethernet-switching` on unit 0, an address on unit
+100).  An EOS or NX-OS port is one or the other.  The output keeps the
+mode, so the sub-interface under the line does nothing on the switch,
+and the job is `partial`.  Choose one: put the address on the VLAN's
+own interface and let the trunk carry the VLAN, or take the switchport
+lines off the port and write `no switchport`.
+
 ### "... moved with their port (...), but the plan does not vouch for where they went"
 
 With both devices declared, a sub-interface went where its port went

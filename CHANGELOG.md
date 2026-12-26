@@ -1642,6 +1642,25 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **On EOS and NX-OS, a routed port is written as one.** Their ports are
+  switched until the config says `no switchport`, and what needs a routed
+  port does nothing on a switched one. If you translated a config onto
+  either with 0.8.2 or earlier, look for these in the output and
+  translate it again:
+
+  - Onto EOS, an address of a port channel, and a port whose only address
+    is an IPv6 one. The address was written and the line was not.
+  - Onto EOS and NX-OS, a port that only carries sub-interfaces. The
+    sub-interfaces were written, addresses and all, on a switched port.
+    The port has the line now, and a stanza of its own where the source
+    has none.
+
+  The source can state a switchport mode and a sub-interface of one port
+  (Junos: a trunk on unit 0 and an address on unit 100). The port keeps
+  its mode, and a comment line at the sub-interface says what to do; the
+  job is `partial`. An NX-OS tunnel with an address was given the line,
+  and is not any more.
+
 - **On AOS-S, two VLANs that the VLAN map made one name the way out.**
   Two routed sub-interfaces on two ports are two networks, and in one
   VLAN of AOS-S they would be one, so neither is written and the job

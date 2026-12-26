@@ -95,6 +95,7 @@ from .._helpers import (
     written_as_another_protocol,
 )
 from .._hsrp import V1_GROUP_MAX
+from .._routed_ports import PortsOfUnits, on_a_switched_port, ports_of_units
 from . import port_names as _port_names
 from . import vrrp as _vrrp
 
@@ -372,7 +373,11 @@ def render_intent(tree: CanonicalIntent) -> str:
     # say the line for every trunk, and no record of its interface
     # has a native VLAN.
     stated = native_vlan_stated(tree.interfaces)
-    ordered = _sort_interfaces_nxos([*tree.interfaces, *synth_svis])
+    units = ports_of_units(
+        [*tree.interfaces, *synth_svis], _is_a_port,
+        is_written=lambda unit: unit.dot1q_inner_vlan is None,
+    )
+    ordered = _sort_interfaces_nxos(units.interfaces)
     no_room = _dhcp_clients_past_the_limit(ordered)
     vrrp_version = _switch_vrrp_version(ordered)
     for iface in ordered:
@@ -385,6 +390,7 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.extend(_render_interface(
             iface, lag_mode_by_name, not tag_every_native and iface.name not in stated,
             dhcp_room=iface.name not in no_room, vrrp_version=vrrp_version,
+            units=units,
         ))
 
     # ── VTEP (interface nve1) — Phase 4 VXLAN-EVPN ──
@@ -888,7 +894,17 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
     return block
 
 
-def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
+def _is_a_port(name: str) -> bool:
+    """Whether *name* is an NX-OS port or port channel, which a config
+    says is routed: not a sub-interface, ``mgmt0`` or a loopback."""
+    return "." not in name and _port_names.classify_port_name(name).kind in (
+        "physical", "lag",
+    )
+
+
+def _render_switchport_lines(
+    iface, may_review: bool = False, units: PortsOfUnits | None = None,
+) -> list[str]:
     """The L2 switchport config lines for an interface (empty for the
     inherently-L3 kinds: SVI / loopback / mgmt / VTEP / tunnel).
 
@@ -899,10 +915,14 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
 
     Extracted from ``_render_interface`` to keep it under the cyclomatic-
     complexity gate.  Physical, LAG, and unknown cross-vendor names default
-    to L2 on NX-OS, so a routed one gets an explicit ``no switchport``.
+    to L2 on NX-OS, so a routed one gets an explicit ``no switchport``:
+    one with an address, and one that carries sub-interfaces (*units*)
+    unless it is a member of a port channel.
     """
+    # A tunnel is asked for by its name: the classifier has no such kind,
+    # so up to 0.8.2 a tunnel with an address was given ``no switchport``.
     kind = _port_names.classify_port_name(iface.name).kind
-    if kind in ("svi", "loopback", "mgmt", "vtep", "tunnel"):
+    if kind in ("svi", "loopback", "mgmt", "vtep") or is_a_numbered_tunnel(iface.name):
         return []
     out: list[str] = []
     if iface.switchport_mode == "access":
@@ -952,6 +972,8 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
         # A DHCP client is routed as well.
         out.append("  no switchport")
         return out
+    elif units and iface.name.lower() in units.routed and not iface.lag_member_of:
+        out.append("  no switchport")
     if iface.switchport_mode != "trunk":
         # Trunk lines on a port that is not a trunk: NX-OS keeps them
         # without acting on them, and so does the output.
@@ -965,16 +987,17 @@ def _render_switchport_lines(iface, may_review: bool = False) -> list[str]:
 
 def _render_interface(
     iface, lag_mode_by_name: dict, may_review: bool = False, dhcp_room: bool = True,
-    vrrp_version: int = 2,
+    vrrp_version: int = 2, units: PortsOfUnits | None = None,
 ) -> list[str]:
-    """Render one interface stanza (*may_review*: see
-    :func:`_render_switchport_lines`; *dhcp_room*: see
-    :func:`_dhcp_client_lines`; *vrrp_version*: the VRRP version the
-    switch is written to, :func:`_switch_vrrp_version`).
+    """Render one interface stanza (*may_review* and *units*, the ports
+    that sub-interfaces stand on: see :func:`_render_switchport_lines`;
+    *dhcp_room*: see :func:`_dhcp_client_lines`; *vrrp_version*: the
+    VRRP version the switch is written to,
+    :func:`_switch_vrrp_version`).
 
     Switchport handling is kind-aware: only physical / LAG ports take
     ``switchport`` config.  A routed physical/LAG port (no switchport
-    mode but carrying an IP) gets an explicit ``no switchport`` — NX-OS
+    mode but carrying an IP or sub-interfaces) gets an explicit ``no switchport`` — NX-OS
     defaults those ports to L2, so the routed intent must be stated.
     SVIs / loopbacks / mgmt0 are inherently L3 and emit no switchport
     line.  ``no switchport`` and ``vrf member`` precede ``ip address``
@@ -994,7 +1017,8 @@ def _render_interface(
 
     block.extend(_tunnel_mode_lines(iface))
 
-    block.extend(_render_switchport_lines(iface, may_review))
+    block.extend(_render_switchport_lines(iface, may_review, units))
+    block.extend(on_a_switched_port(iface, units, indent="  "))
 
     if iface.vrf:
         block.append(f"  vrf member {iface.vrf}")

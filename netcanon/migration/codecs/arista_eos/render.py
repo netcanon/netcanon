@@ -95,6 +95,7 @@ from .._helpers import (
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
 )
+from .._routed_ports import on_a_switched_port, ports_of_units
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .port_names import classify_port_name
@@ -271,6 +272,44 @@ def _routed(iface: Any) -> bool:
         (iface.ipv4_addresses or iface.dhcp_client)
         and iface.name.lower().startswith("ethernet")
         and "." not in iface.name
+    )
+
+
+#: A port or a port channel by its name, whole: what is switched on EOS
+#: until it says ``no switchport``.  Not ``Management1``, a loopback, a
+#: VLAN interface, a tunnel, ``Vxlan1`` or a sub-interface.
+_SWITCHED_BY_DEFAULT_RE = re.compile(
+    r"(?:Ethernet|Port-Channel)\d++(?:/\d++)*+", re.IGNORECASE,
+)
+
+
+def _is_a_port(name: str) -> bool:
+    """Whether *name* is an EOS port that is switched by default."""
+    return _SWITCHED_BY_DEFAULT_RE.fullmatch(name) is not None
+
+
+def _says_no_switchport(iface: Any, parents: frozenset[str]) -> bool:
+    """Whether the interface is given the line ``no switchport``.
+
+    "By default, Ethernet and Port Channel interfaces are in switched
+    port mode", and a switched port ignores its IP configuration
+    (Arista, EOS User Manual, read as a search excerpt).  So the line
+    belongs on every one of them that has an address of either family,
+    and on one that carries sub-interfaces (*parents*, in lower case).
+    Up to 0.8.2 it was written for :func:`_routed` alone: a port
+    channel's address and a port's only IPv6 address did nothing.
+
+    A port in a switchport mode is written as before, whatever else it
+    has, and a member of a port channel carries no sub-interface.
+    """
+    if _routed(iface):
+        return True
+    if iface.switchport_mode is not None or not _is_a_port(iface.name):
+        return False
+    return bool(
+        iface.ipv4_addresses or iface.ipv6_addresses
+        or iface.dhcp_client or iface.dhcp_client_v6
+        or (iface.name.lower() in parents and not iface.lag_member_of)
     )
 
 
@@ -1077,7 +1116,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append(f"track {name} interface {tracked} line-protocol")
     if track_objects:
         out.append("!")
-    for iface in [*tree.interfaces, *synth_svis]:
+    units = ports_of_units(
+        [*tree.interfaces, *synth_svis], _is_a_port, says_routed=_routed,
+    )
+    for iface in units.interfaces:
         has_renderable_attr = (
             bool(iface.description)
             or bool(iface.ipv4_addresses)
@@ -1119,8 +1161,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if iface.description:
             out.append(f"   description {iface.description}")
         routed = _routed(iface)
-        if routed:
+        if _says_no_switchport(iface, units.routed):
             out.append("   no switchport")
+        out.extend(on_a_switched_port(iface, units, indent="   "))
         # GAP 7: routed sub-interface 802.1Q tag.  The EOS form REQUIRES
         # the ``vlan`` keyword (``encapsulation dot1q vlan N``) — the bare
         # ``dot1q N`` form is rejected by EOS (verified vs an independent

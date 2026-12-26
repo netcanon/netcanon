@@ -818,6 +818,20 @@ translate it again from `show running-config` as the switch prints it.
   port-channel 2` one port-channel, a range an interface named for
   the range and a breakout line one called `breakout`, in jobs that
   said `completed`.  Translate such a config again.
+- **A port under sub-interfaces says `no switchport`.**  Cisco has the
+  parent of a sub-interface configured as a routed interface (Nexus
+  9000 Interfaces Configuration Guide, 9.3(x), "Configuring Layer 3
+  Interfaces", read as a search excerpt and not on the page), so a
+  port or port channel that carries one has the line, as one with an
+  address does; a port that only its sub-interfaces name is given a
+  stanza for it.  A port in a switchport mode keeps the mode, and a
+  sub-interface of it is written under a `! review:` line, which holds
+  the job `partial`.  `mgmt0`, a loopback, a VLAN interface and a
+  tunnel never have the line.  A port that says `no switchport` on the
+  source and has neither an address nor a sub-interface is written
+  without it.  ⚠️ Up to 0.8.2 a port with no address of its own was
+  written as a switched port under its sub-interfaces, and a tunnel
+  with an address had the line.  Translate such a config again.
 - **One tag per sub-interface.**  The sub-interface statement this
   codec reads and writes is `encapsulation dot1q <id>`, one tag: a
   source's sub-interface of two tags (IOS-XE `second-dot1q`, EOS

@@ -635,6 +635,25 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   translated, and its row begins `untagged:`, a statement the switch
   held and did not run.  ⚠️ Up to 0.7.7 it was written with no tag on
   every target.
+- **A routed port says `no switchport`.**  Ethernet ports and port
+  channels are switched by default, a switched port ignores its IP
+  configuration, and a sub-interface works only on a routed port that
+  is up (Arista, EOS User Manual, "Ethernet Ports" and "Data
+  Transfer", read as search excerpts and not on the pages).  So the
+  line is written on a port or port channel that has an address of
+  either family or takes one from the network, and on one that carries
+  sub-interfaces; a port that only its sub-interfaces name is given a
+  stanza for it.  The line stands on the port channel, not on its
+  members, and never on `Management1`, a loopback, a VLAN interface, a
+  tunnel or `Vxlan1`.  A port in a switchport mode keeps the mode,
+  whatever address the source states beside it; a sub-interface of
+  such a port is written under a `! review:` line, which holds the job
+  `partial`.  A port that says `no switchport` on the source and has
+  neither an address nor a sub-interface is written without the line.
+  ⚠️ Up to 0.8.2 only an Ethernet port with an IPv4 address or a DHCP
+  client had it: the address of a port channel, a port's only IPv6
+  address and every sub-interface of a port with no address did
+  nothing on the switch.  Translate such a config again.
 - **A VLAN's address with no interface of its own gets one, once.**
   A source can hold a VLAN's address on the VLAN itself: Junos folds
   the address of an `irb` unit that a VLAN binds with `l3-interface`

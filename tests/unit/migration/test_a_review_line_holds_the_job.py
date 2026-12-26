@@ -448,6 +448,24 @@ def _a_switched_port_with_an_address() -> CanonicalIntent:
     )
 
 
+def _a_sub_interface_of_a_switched_port() -> CanonicalIntent:
+    """A trunk that has a routed sub-interface as well, as Junos can
+    state of one port: a port of EOS and of NX-OS is one of the two."""
+    return CanonicalIntent(
+        hostname="s31",
+        interfaces=[
+            CanonicalInterface(
+                name="Ethernet1/1", switchport_mode="trunk", trunk_allowed_vlans=[10],
+            ),
+            CanonicalInterface(
+                name="Ethernet1/1.100", dot1q_vlan=100,
+                ipv4_addresses=[_address("192.0.2.1", 24)],
+            ),
+        ],
+        vlans=[CanonicalVlan(id=10, name="ten", tagged_ports=["Ethernet1/1"])],
+    )
+
+
 def _ports_in_modes_a_target_writes_no_line_for() -> CanonicalIntent:
     """A Q-in-Q port and a port that negotiates whether it is a trunk:
     a target that has no such mode writes a review line for each
@@ -1409,6 +1427,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,
     "a trap host alone": _a_trap_host_alone,
+    "a sub-interface of a switched port": _a_sub_interface_of_a_switched_port,
     "a trap host by its name": _a_trap_host_by_its_name,
     "trap hosts of their own": _trap_hosts_of_their_own,
     "a switched port with an address": _a_switched_port_with_an_address,
