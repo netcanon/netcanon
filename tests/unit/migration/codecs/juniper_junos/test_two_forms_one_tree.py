@@ -771,6 +771,12 @@ set interfaces ge-0/0/3 unit 0 family inet address 10.3.3.1/24
     interfaces={"ge-0/0/1": ["10.1.1.1/24"], "ge-0/0/2": ["10.2.2.1/24"], "ge-0/0/3": ["10.3.3.1/24"]},
 )
 
+_A_WILDCARD_MEMBER = (
+    "interfaces interface-range {}: a member that is a wildcard, other than numbers in "
+    "square brackets, stands for as many ports as the platform has; it is given to no port"
+    "; the job is partial for this"
+)
+
 _pair(
     "range members with a wildcard, an annotation after them",
     r"""
@@ -818,7 +824,7 @@ set interfaces ge-0/0/1 unit 0 family inet address 10.1.1.1/24
 set interfaces ge-0/0/2 unit 0 family inet address 10.2.2.1/24
 set interfaces ge-0/0/3 unit 0 family inet address 10.3.3.1/24
 """,
-    hostname="r19", absent=["ge-*", "ge-0/0"], rows=[],
+    hostname="r19", absent=["ge-*", "xe-*", "ge-0/0"], rows=[_A_WILDCARD_MEMBER.format("edge")],
     interfaces={"ge-0/0/1": ["10.1.1.1/24"], "ge-0/0/2": ["10.2.2.1/24"], "ge-0/0/3": ["10.3.3.1/24"]},
 )
 
@@ -853,9 +859,10 @@ set interfaces interface-range range1 hold-time up 10
 set interfaces interface-range range1 ether-options flow-control
 set interfaces et-10/1/1 mtu 256
 """,
-    # A name the classifier does not read keeps the number as it stands.
-    hostname="r20", mtus={"et-5/[0-5]/*": 256, "et-10/1/1": 242}, absent=["et-5/[0-5]"],
+    # The ``*`` is as many ports as the platform has.
+    hostname="r20", mtus={"et-10/1/1": 242}, absent=["et-5"],
     rows=[
+        _A_WILDCARD_MEMBER.format("range1"),
         "set interfaces interface-range <name> hold-time",
         "set interfaces interface-range <name> ether-options flow-control",
     ],
@@ -901,7 +908,10 @@ set interfaces ge-0/1/0 unit 0 family inet address 10.1.1.1/24
 set interfaces ge-0/1/1 unit 0 family inet address 10.2.2.1/24
 """,
     hostname="r21", interfaces={"ge-0/1/0": ["10.1.1.1/24"], "ge-0/1/1": ["10.2.2.1/24"]}, absent=["ge-0/0"],
-    rows=["set interfaces interface-range <name> unit <N> family ethernet-switching"],
+    rows=[
+        _A_WILDCARD_MEMBER.format("access"),
+        "set interfaces interface-range <name> unit <N> family ethernet-switching",
+    ],
 )
 
 _pair(

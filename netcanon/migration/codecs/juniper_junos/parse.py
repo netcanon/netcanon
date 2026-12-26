@@ -144,6 +144,7 @@ import ipaddress
 import logging
 import re
 from collections.abc import Container, Iterable, Iterator, Sequence
+from itertools import chain
 from typing import Any
 
 from ..._filters_in_use import is_a_junos_filter_in_use
@@ -202,6 +203,7 @@ from .._input_shape import detect_input_shape
 from ..base import ParseError
 from .dhcp_pools import exclusion_rows, own_addresses_of, pool_reading, pool_rows
 from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
+from .interface_ranges import RangeRows, members_of_ranges
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
     classify_port_name,
@@ -774,6 +776,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # ``apply-groups-except <gname>`` at a path keeps that level,
         # and every level under it, from inheriting the group.
         kept_from = _Paths(excepted.get(gname, ()))
+        found.round += 1
         for tokens in ticked(statements):
             if kept_from and kept_from.over(tokens) is not None:
                 continue
@@ -848,6 +851,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # Pass 2b: apply top-level content.  Scalars set by group
     # content get overwritten; list-shaped fields accumulate
     # (duplicate-add protection lives in each _apply_* function).
+    found.round += 1
     for tokens in ticked(top_level_lines):
         _dispatch_set(
             tokens, intent, iface_state, range_state,
@@ -905,18 +909,31 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # (if any); range attrs act as defaults that per-interface
     # lines can overwrite.  Record per-member the range name so
     # render can re-emit the collapsed block.
+    #
+    # The range defined first wins over a later one: the top level's
+    # own, then those of the groups in the order they are applied.
+    # Every line of a later round has moved its range to the end.
     range_membership: dict[str, str] = {}
-    for rname, rstate in range_state.items():
+    range_rows = RangeRows()
+    # A port only a routing instance names is given a record as well.
+    in_an_instance = (
+        name for ri in intent.routing_instances for name in getattr(ri, "_pending_interfaces", None) or ()
+    )
+    members_by_range = members_of_ranges(range_state, chain(iface_state, in_an_instance), range_rows)
+    for rname, rstate in sorted(
+        range_state.items(), key=lambda item: item[1]["round"], reverse=True,
+    ):
         attrs = rstate.get("attrs", {})
+        members = members_by_range[rname]
         # Every address of the range is copied onto every member: the
         # product of two honest counts, counted before any is copied.
         copied = len(attrs.get("ipv4", [])) + len(attrs.get("ipv6", []))
         if copied:
             charge(
-                "copies", copied * len(rstate.get("members", [])),
+                "copies", copied * len(members),
                 f"interface-range {rname}",
             )
-        for member in rstate.get("members", []):
+        for member in ticked(members):
             # What the range gives a member goes where the member's
             # own statements go: under a path that is deactivated it
             # is not in force.  (No Juniper page says so in as many
@@ -1820,6 +1837,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_units_not_held_row(units_not_held),
         *_encapsulation_row(encapsulated),
         *_bundle_rows(found),
+        *range_rows.rows(),
         *_tunnel_rows(found),
         *_client_option_rows(found),
         *_vrrp6_rows(found),
@@ -2938,6 +2956,9 @@ class _Found:
         self.once = Uniques()
         self.stated: set[str] = set()
         self.tagging: dict[str, str] = {}
+        # Which reading of the lines this is: one for each applied
+        # group, the last applied first, and the top level's own last.
+        self.round = 0
         # Each device that states an ``encapsulation`` of its own, in
         # the order read (:func:`_encapsulation_row`).
         self.encapsulated: dict[str, None] = {}
@@ -4141,7 +4162,8 @@ def _apply_interface_range(
     Supported sub-paths (subset of Junos full grammar — we capture
     the attributes the render side auto-collapses, plus members):
 
-    * ``interface-range <rname> member <iface>``
+    * ``interface-range <rname> member <iface>`` and ``member-range
+      <iface> to <iface>`` (:mod:`.interface_ranges`)
     * ``interface-range <rname> description "<desc>"``
     * ``interface-range <rname> mtu <N>``
     * ``interface-range <rname> disable``
@@ -4164,10 +4186,20 @@ def _apply_interface_range(
     if not tokens:
         return
     rname = tokens[0]
-    state = range_state.setdefault(rname, {"members": [], "attrs": {}})
+    state = range_state.setdefault(
+        rname, {"members": [], "ranges": [], "attrs": {}, "states": False, "round": 0},
+    )
+    if found is not None and state["round"] != found.round:
+        state["round"] = found.round
+        range_state[rname] = range_state.pop(rname)
     if len(tokens) < 2:
         return
     sub = tokens[1]
+    if sub == "member-range":
+        state["ranges"].append(tokens[2:])
+        return
+    if sub != "member":
+        state["states"] = True
     if sub == "member" and len(tokens) >= 3:
         member = tokens[2]
         (found.once if found is not None else Uniques()).add(state["members"], member)

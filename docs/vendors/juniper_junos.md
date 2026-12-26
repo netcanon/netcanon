@@ -1408,12 +1408,41 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   statement, in a statement of more than 64 words, or met after 64
   other patterns.  A name is matched whole and in its case.
 
-  **Not read:** the wildcards of an interface-range `member`
-  (`ge-0/0/*`) are not expanded — each becomes an interface of that
-  name, and what the range holds is not given to the ports it means;
-  a `member-range` is not read at all, and is a row, and so are the
-  VLANs a range states for its ports;
-  `apply-groups "${node}"` (an SRX cluster) is not resolved, so
+  **The ports of an `interface-range`.**  What the range states (a
+  description, an MTU, `disable`, a bundle, the addresses and DHCP
+  client of unit 0) is given to each of its members that does not
+  state it itself; the VLANs a range states for its ports are not
+  read, and are a row.
+  - `member ge-0/0/1`, and `member-range ge-0/0/1 to ge-0/0/24`,
+    which is every port from the one to the other, named elsewhere
+    in the config or not.
+  - A `member-range` over more than one slot or PIC: how many ports
+    each has is not in the config, so it is its two ends and the
+    ports between that have a statement under `interfaces`, are in
+    another interface-range or are in a routing instance.  A row says
+    that any other is missing: add those by hand.
+  - Numbers in square brackets (`ge-0/0/[1-10]`, `et-0/[1,2,3]/3`).
+    Any other wildcard (`ge-0/0/*`) stands for as many ports as the
+    platform has: it is given to no port, and a row says so.
+  - A range with no member, and a `member-range` that does not go up
+    between two ports of one type, are given to no port, with a row.
+  - A range that switches its ports off (`disable`) and is given to
+    no port, or not to all, says so in its row: a port that is not
+    in the output keeps the target's own default, which is often up.
+    Shut those by hand.
+  - A job with a row for a wildcard, a bad `member-range` or one over
+    several slots is `partial`: the source configures ports there that
+    the output does not have.  So is one where the config happens to
+    name every port of the several slots, which cannot be known; and,
+    between two Junos configs, one whose range is in an applied group
+    that is written back, where nothing is lost.
+  - Of two ranges that give one port the same statement, the one
+    defined first wins, as Juniper's page says.  **UNVERIFIED:** that
+    what an applied group states for the port wins over its range,
+    and that a range of the top level counts as defined before a
+    group's.  Juniper's pages were read as excerpts, not in full.
+
+  **Not read:** `apply-groups "${node}"` (an SRX cluster) is not resolved, so
   what is under `node0` / `node1` is not read: each is a row, `set
   groups node0` and `set groups node1`, and neither is called a
   group applied nowhere.  Both are the same in set-form.  A Junos

@@ -629,13 +629,14 @@ def run_plan(
             _hold(job, message)
         held = sum(map(holds_the_job, job.dropped_tier3_sections))
         if held:
-            # Addresses a parser left out, or that are written where the
-            # source does not have them: the tree has nothing the
-            # validation report could list, and a row is not a status.
+            # Ports or addresses a parser left out, or addresses that are
+            # written where the source does not have them: the tree has
+            # nothing the validation report could list, and a row is not a status.
             _hold(job, (
-                "The output does not hold every interface's addresses as "
-                f"the source has them; {held} row(s) of what was not "
-                "translated say which interfaces, and why."
+                "The output does not hold every interface, or every "
+                "interface's addresses, as the source has them; "
+                f"{held} row(s) of what was not translated say which "
+                "interfaces, and why."
             ))
 
     job.completed_at = datetime.now(UTC)

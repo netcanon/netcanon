@@ -612,9 +612,9 @@ class MigrationJob(BaseModel):
             parse so the migrate page can render a "Detected in
             source but not translated" banner.  Never read by any
             render-side code or transform.  A row that ends ``the job
-            is partial for this`` names interfaces whose addresses
-            the output does not hold as the source has them, and
-            makes the job ``partial``
+            is partial for this`` names interfaces that the output
+            does not hold, or whose addresses it does not hold, as
+            the source has them, and makes the job ``partial``
             (``_tier3_detection.row_that_holds_the_job``); no other
             row does.  The pipeline adds such a row for each
             interface whose VLAN a VLAN map made one with that of an

@@ -1443,6 +1443,27 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos `interface-range` gives what it states to the ports it
+  means.**  A `member-range ge-0/0/1 to ge-0/0/24` was not read: a
+  port named nowhere else was in no output, and one the config names
+  as well did not have the range's description, MTU, `disable` or
+  bundle, so a port the range switches off came out switched on.  A
+  `member` with a wildcard (`ge-0/0/*`, `ge-0/0/[1-10]`) came out as
+  an interface of that name.  A `member-range` and the numbers in
+  square brackets are read now, each port once and counted before one
+  is made; any other wildcard is given to no port, and a row says so.
+  Where a `member-range` goes over several slots, the ports in between
+  that have no statement of their own are missing, and a row says that.
+  Where a range with such a row states `disable`, the row says that its
+  ports are switched off and have to be shut on the target by hand: a
+  wildcard with `disable` came out as a shut interface of that name.
+  A job with a row for a wildcard, a `member-range` that is no range or
+  one over several slots is `partial`.
+  0.8.2 has all of these faults and says nothing: if you translated a
+  Junos config that has an `interface-range` with it, check that every
+  port of a `member-range` is in the output, that the ports the range
+  disables are off, and that no interface is named with a wildcard.
+
 - **What a Junos port, unit, user, server, route or pool states and
   the parser does not read is said.**  The parser reads some of the
   statements of each, and the others were in no output and in no row,
@@ -1454,8 +1475,8 @@ timestamp if your timezone matters for an audit.
   no address (`family inet6;`), a port's fixed `speed`, a bundle's
   `minimum-links`, a syslog server's `port` or a severity other than
   `any any`, an SSH key of an account that has a password as well, a
-  DHCP pool's reservation (`host`), and the VLANs and the
-  `member-range` of an `interface-range`.  Nothing else of an output
+  DHCP pool's reservation (`host`), and the VLANs of an
+  `interface-range`.  Nothing else of an output
   or a job's status moves.  0.8.2 says none of them: if you translated
   a Junos config with it, look for these statements in the source and
   configure them on the target by hand.

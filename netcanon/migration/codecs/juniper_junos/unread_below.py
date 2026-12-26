@@ -116,7 +116,8 @@ _IRB = {
     "unit": {"0": {**_UNIT_0, "mac": _ALL}, _UNIT: {**_A_UNIT, "mac": _ALL}},
 }
 _A_RANGE = {
-    "member": _ALL, "description": _ALL, "mtu": _ALL, "disable": _ALL, **_CONTAINERS,
+    "member": _ALL, "member-range": _ALL,
+    "description": _ALL, "mtu": _ALL, "disable": _ALL, **_CONTAINERS,
     "unit": {"0": {"family": {
         "inet": {**_BARE_IS_SAID, "address": {_ADDRESS: _NONE_READ}, **_CLIENT},
         "inet6": {**_BARE_IS_SAID, "address": {_ADDRESS: _NONE_READ}, **_CLIENT_6},

@@ -1004,13 +1004,13 @@ correct mapping.
 
 The validation report is one reason for `partial`; the port names
 are another, what the target leaves out is a third, and addresses the
-parser left out are a fourth.  `job.error`
+parser left out, or ports it cannot name, are a fourth.  `job.error`
 (the status banner on the migrate page) says which.  If it says
 **"The target left out N record(s)"**, the target left a record out
 of the output, or wrote it otherwise, for a reason of its own: see
 [that section](#the-job-says-the-target-left-out-n-records).  If it
-says **"The output does not hold every interface's addresses as the
-source has them"**, the rows of the "Detected in source but not
+says **"The output does not hold every interface, or every interface's
+addresses, as the source has them"**, the rows of the "Detected in source but not
 translated" banner that end `the job is partial for this` name the
 interfaces and say why: a FortiOS or RouterOS interface in a VRF is
 written without its addresses, since no VRF of those two is read, or
@@ -1019,7 +1019,11 @@ Junos logical system or tenant are left out, or written without their
 addresses, since neither is read.  An interface that a routing instance
 of the Junos device's own names as well has its addresses in the output:
 its row says `check which it is in`, and there is nothing to put back
-where the output has it right.  No entry of a map settles
+where the output has it right.  And a Junos `interface-range` whose
+ports the config does not spell out (`member "ge-0/0/*"`, a
+`member-range` over several slots) is not given to all the ports it
+means: configure the others by hand, and shut them where the row says
+that the range switches its ports off.  No entry of a map settles
 it: put the interface in its VRF on the target, and compare its
 addresses with the source.  If it
 begins **"Port mapping is incomplete"** you

@@ -81,6 +81,7 @@ _INTERFACE = {
 }
 _RANGE = {
     "member ...": "member ge-0/0/8",
+    "member-range ...": "member-range ge-0/0/8 to ge-0/0/8",
     "description ...": "description fakeText",
     "mtu ...": "mtu 9000",
     "disable ...": "disable",

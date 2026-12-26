@@ -1442,8 +1442,6 @@ UNREAD_BELOW = {
     "interfaces ge-0/0/1 unit 0 family inet": "interfaces <name> unit <N> family inet",
     "interfaces ge-0/0/1 unit 0 family inet6": "interfaces <name> unit <N> family inet6",
     "interfaces ge-0/0/1 unit 0 family ethernet-switching": "interfaces <name> unit <N> family ethernet-switching",
-    "interfaces interface-range fakeRange member-range ge-0/0/2 to ge-0/0/5":
-        "interfaces interface-range <name> member-range",
     "interfaces interface-range fakeRange native-vlan-id 7": "interfaces interface-range <name> native-vlan-id",
     "interfaces interface-range fakeRange unit 0 family ethernet-switching vlan members 10":
         "interfaces interface-range <name> unit <N> family ethernet-switching",
@@ -1554,7 +1552,7 @@ def test_a_name_that_reads_as_a_keyword_is_not_shown(name: str) -> None:
         f"set system ntp server {name} key {name}",
         f"set snmp trap-group {name} categories {name}",
         f"set access address-assignment pool {name} family inet host {name} ip-address 192.0.2.7",
-        f"set interfaces interface-range {name} member-range {name} to {name}",
+        f"set interfaces interface-range {name} hold-time up {name}",
         f"set routing-instances {name} routing-options static route 192.0.2.0/24 community {name}",
         f"set routing-options static route 192.0.2.0/24 qualified-next-hop 192.0.2.8 tag {name}",
         "",
@@ -1566,7 +1564,7 @@ def test_a_name_that_reads_as_a_keyword_is_not_shown(name: str) -> None:
         "set system ntp server <address> key",
         "set snmp trap-group <name> categories",
         "set access address-assignment pool <name> family inet host",
-        "set interfaces interface-range <name> member-range",
+        "set interfaces interface-range <name> hold-time",
         "set routing-instances <name> routing-options static route <address> community",
         "set routing-options static route <address> qualified-next-hop <address> tag",
     ]
@@ -1631,7 +1629,8 @@ def test_a_word_after_the_end_of_a_statement_is_not_shown(statement: str, row: s
 @pytest.mark.parametrize(
     ("statement", "row"),
     [
-        (_ADDRESS_OF.format("interface-range fakeRange") + " preferred",
+        ("set interfaces interface-range fakeRange member ge-0/0/1\n"
+         + _ADDRESS_OF.format("interface-range fakeRange") + " preferred",
          _ADDRESS_ROW.format("interface-range <name>") + " preferred"),
         ("set system services dhcp-local-server group fakeDhcp interface ge-0/0/0.0 upto ge-0/0/9.0",
          "set system services dhcp-local-server group <name> interface <name> upto"),

@@ -118,7 +118,7 @@ class TestTheOutput:
     def test_the_job_is_partial_and_says_why(self, target: str) -> None:
         job = _job(_WITH_THE_FORMS, target)
         assert job.status.value == "partial"
-        assert "does not hold every interface's addresses" in (job.error or "")
+        assert "does not hold every interface, or every interface's addresses, as the source" in (job.error or "")
         assert "does not hold every" not in (_job(_WITHOUT_THEM, target).error or "")
 
     def test_the_reading_can_fail(self, monkeypatch: pytest.MonkeyPatch) -> None:

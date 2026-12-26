@@ -1630,7 +1630,8 @@ the policy locally:
   _tier3_detection.py`): use it where the output does not hold an
   interface's addresses as the source has them -- they were left out,
   or are written in the global table of an interface the source keeps
-  in a VRF -- since neither the tree nor the validation report can
+  in a VRF --, or does not hold ports the source configures without
+  saying which they are (a Junos `interface-range` of `ge-0/0/*`), since neither the tree nor the validation report can
   say so.  In a route, a word after
   a type is joined to it only where it can be the type's number: an
   address there is the gateway.  The NX-OS and EOS parsers take the
