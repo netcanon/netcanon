@@ -1239,6 +1239,11 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "disabled: ",
         "part of an account the source holds disabled; not translated",
     ),
+    "disabled-radius": (
+        "disabled: ",
+        "a RADIUS server the source holds disabled, so it is asked nothing; "
+        "not translated",
+    ),
     "disabled-gateway": (
         "disabled: ",
         "a gateway the source holds disabled, so no route goes through it; "
@@ -1396,6 +1401,8 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             ``<staticroutes><route>`` whose ``<disabled>`` is set) or
             ``"disabled-address"`` (a RouterOS ``/ip address`` or
             ``/ipv6 address`` of ``disabled=yes``) or
+            ``"disabled-radius"`` (a RouterOS ``/radius`` entry of
+            ``disabled=yes``) or
             ``"disabled-client"`` (a RouterOS ``/ip dhcp-client`` of
             ``disabled=yes``, or of a release before 7 that states no
             ``disabled=``) or

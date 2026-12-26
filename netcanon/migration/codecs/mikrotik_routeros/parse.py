@@ -196,6 +196,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     users_limited: set[str] = set()
     service = _SnmpService()
     built_in = _BuiltInCommunity()
+    # How many entries of ``/radius`` the source holds disabled.
+    radius_left_out = 0
     # The lines of ``/user``, wherever in the file they are, and those
     # of ``/user group``.
     user_lines: list[str] = []
@@ -271,7 +273,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # is translated, and each is said (:class:`_DHCPServers`).
             dhcp.other.setdefault(section, []).extend(lines)
         elif section == "/radius":
-            _parse_radius(lines, intent)
+            radius_left_out += _parse_radius(lines, intent)
         elif lines:
             # No handler reads this menu: a row says so
             # (:func:`.._tier3_detection.unread_menu_rows`).  Up to
@@ -297,6 +299,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "the source, so not in force; not translated"
         )
     _parse_user(user_lines, intent, _narrowed_groups(group_lines))
+    intent.dropped_tier3_sections.extend(left_out_rows(
+        [("disabled-radius", ("radius", "server"))] * radius_left_out,
+        rest="disabled-radius",
+    ))
     intent.dhcp_servers, dhcp_rows, dhcp_left_out = dhcp.read(vrfs)
     intent.dropped_tier3_sections.extend(dhcp_rows)
     intent.dropped_tier3_sections.extend(clients.rows())
@@ -2087,20 +2093,31 @@ def _parse_snmp_root(
 
 def _parse_radius(
     lines: list[str], intent: CanonicalIntent,
-) -> None:
+) -> int:
     """Parse ``/radius`` section entries into CanonicalRADIUSServer.
 
     RouterOS form:
         /radius
         add address=10.0.0.4 secret=shared-secret service=login,dhcp \\
             authentication-port=1812 accounting-port=1813
+
+    An entry of ``disabled=yes`` (``no`` by default: MikroTik, RADIUS) is
+    held by the router and asked nothing, so it is not read.  Up to 0.8.2
+    it was written as a server in use.
+
+    Returns:
+        How many entries of *lines* are disabled.
     """
+    disabled = 0
     for line in ticked(lines):
         if not line.startswith("add"):
             continue
         kv = _parse_kv(line)
         address = kv.get("address")
         if not address:
+            continue
+        if kv.get("disabled", "").strip().lower() in ("yes", "true"):
+            disabled += 1
             continue
         auth_port = 1812
         acct_port = 1813
@@ -2118,6 +2135,7 @@ def _parse_radius(
             auth_port=auth_port,
             acct_port=acct_port,
         ))
+    return disabled
 
 
 #: RouterOS's lease time for a server that states none: "lease-time

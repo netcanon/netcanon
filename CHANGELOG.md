@@ -1642,6 +1642,13 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **From RouterOS, a RADIUS server that is disabled is left out.** A
+  `/radius` entry of `disabled=yes` is held by the router and asked
+  nothing, and it was written on the target as a server in use, with
+  its secret, in a job that said nothing of it. It is not written now,
+  and a row counts such entries. If a config of yours has one, check
+  the RADIUS servers of an output you already use.
+
 - **From RouterOS, a job says when the router answers its own SNMP
   community and the text does not name it.** A RouterOS router has a
   community from the factory, `public`, read-only, answered to every

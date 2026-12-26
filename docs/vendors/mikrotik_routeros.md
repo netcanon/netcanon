@@ -256,6 +256,11 @@ export's hostname and users were in no output.
   under its own device key (FortiOS `ENC ...`) is not written: the
   server is kept without it, under a `# review:` line, a warning says
   so, and the job is `partial`.  Enter the secret on the router.
+  An entry of `disabled=yes` is held by the router and asked nothing
+  (`no` is the default,
+  [MikroTik, RADIUS](https://manual.mikrotik.com/docs/authentication-authorization-accounting/radius/)):
+  it is not read, and a row counts them, without address or secret.
+  ⚠️ Up to 0.8.2 it was written as a server in use.
 - From where a user may log in — `/user` `address=`, one network
   ("Host or network address from which the user is allowed to log in",
   MikroTik, User), read and written, without host bits.  An account of
