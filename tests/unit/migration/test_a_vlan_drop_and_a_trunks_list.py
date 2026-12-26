@@ -107,10 +107,13 @@ assert SOURCE not in AOSS_WRITES_NO_PORT_OF       # AOS-S has names for this sou
 
 _NOW_NONE = "the trunk now allows no VLAN"
 
-#: The target that cannot be told "none": AOS-CX writes no allowed line
-#: under a review line, which holds the job `partial` (`_said.review`).
-_CANNOT_BE_TOLD_NONE = frozenset({"aruba_aoscx"})
-_NO_FORM_FOR_NONE = "the source trunk allows no VLAN"
+#: The targets that cannot be told "none", with what the review line of
+#: each says, which holds the job `partial` (`_said.review`): AOS-CX
+#: writes no allowed line, and AOS-S leaves the port in VLAN 1.
+_NO_FORM_FOR_NONE = {
+    "aruba_aoscx": "the source trunk allows no VLAN",
+    "aruba_aoss": "this trunk carries no VLAN, and AOS-S has no form for that",
+}
 _NO_WORD_FOR_ALL = "the source trunk allows every VLAN"
 
 
@@ -239,7 +242,7 @@ def test_the_job_says_a_trunk_was_emptied(title: str, target: str) -> None:
     assert f"is a trunk that {warning} — {_NOW_NONE}" in said[0], said
     # As for a port detached by a drop, the job is not failed by it; on a
     # target that cannot be told "none" it is `partial` for that line.
-    words = _NO_FORM_FOR_NONE if target in _CANNOT_BE_TOLD_NONE else None
+    words = _NO_FORM_FOR_NONE.get(target)
     assert job.status == _held_for(job, words), (title, target, job.status)
 
 

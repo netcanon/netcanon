@@ -4848,8 +4848,9 @@ matter; the matrix is honest about both.
     `! review:` line, and AOS-S `no untagged` in VLAN 1 for every name
     the output tags somewhere, lists untagged nowhere and names on no
     line of VLAN 1.  An AOS-S trunk that carries
-    nothing at all is left as it is: AOS-S has no form for a port in
-    no VLAN, and such a trunk stays in the default VLAN.  And an OS10
+    nothing at all has no form: AOS-S has none for a port in no VLAN,
+    and such a trunk stays in the default VLAN.  A `; review:` line in
+    its stanza says so, and the job is `partial`.  And an OS10
     trunk with no access VLAN whose allowed line holds VLAN 1 -- the
     AOS-CX LAGs of `vlan trunk native 1 tag`, a Junos trunk of `vlan
     members all` -- has no Dell example, and Dell says "An interface

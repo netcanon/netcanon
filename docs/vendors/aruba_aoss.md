@@ -1336,7 +1336,16 @@ no row; a banner's lines are text, and have no row.
   the output was written from.  A trunk that carries nothing -- on no
   VLAN line at all -- has no AOS-S form (HPE: "a port must always be
   a tagged or untagged member of at least one port-based VLAN."), and
-  stays in VLAN 1.  (A Cisco, Arista or AOS-CX trunk that states no
+  stays in VLAN 1.  Its stanza says so, `; review: this trunk carries
+  no VLAN, and AOS-S has no form for that: the port remains in the
+  default VLAN (VID 1) -- put it in the VLAN it is to be in, or
+  disable it`, and the job is `partial`; so it is for a trunk whose
+  every VLAN the VLAN pane's map drops.  A trunk group says it once,
+  for its ports as well.  Release 0.8.2 and earlier said nothing of
+  it.  That a Junos trunk with no `vlan members` carries nothing is
+  read from Juniper's sentence for the statement ("For trunk
+  interfaces, configure the VLANs that can carry traffic"); no page
+  read here says it outright.  (A Cisco, Arista or AOS-CX trunk that states no
   native VLAN and has VLAN 1 on its list carries VLAN 1 untagged by
   its platform's default, and is written `untagged` in VLAN 1.
   Release 0.7.7 and earlier wrote it `tagged` there: check such

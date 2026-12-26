@@ -548,15 +548,23 @@ its own form for it.  What you may see:
   `name` line, and a trunk of every VLAN is `tagged` there.
   **Action:** none, unless the port is meant to carry VLAN 1
   untagged; then write `untagged` for it in VLAN 1.  A trunk that
-  carries nothing is on no VLAN line and stays in VLAN 1: AOS-S has
-  no form for a port in no VLAN (see the limits in
-  [`CAPABILITIES.md`](CAPABILITIES.md)).
+  carries nothing is on no VLAN line and stays in VLAN 1: its own
+  stanza says so (next).
+* **`; review: this trunk carries no VLAN, and AOS-S has no form for
+  that ...`** in an AOS-S interface stanza.  The source's trunk allows
+  no VLAN, or the VLAN pane's map drops each one it allowed.  An AOS-S
+  port is always in some VLAN (see the limits in
+  [`CAPABILITIES.md`](CAPABILITIES.md)), so this one stays in the
+  default VLAN: a port that was closed is open there.  **Action:** put
+  the port or the trunk group in the VLAN it is to be in, or write
+  `disable` in the stanza of the port, or of each port of the group.
+  The job is `partial` for this line.
 * **`! review: the source trunk allows no VLAN ...`** in an AOS-CX
   interface stanza, and no `vlan trunk` line.  AOS-CX has no form
   for a trunk that carries nothing: a trunk left with no allowed
   VLAN carries every VLAN.  **Action:** add `vlan trunk allowed
   <list>` (and `vlan trunk native <N>`) for what the port is to
-  carry, or `shutdown` it.  The job does not count this line.  As
+  carry, or `shutdown` it.  The job is `partial` for this line.  As
   written, the stanza is a switched port with no `vlan` line — taken
   here to be an access port in VLAN 1 by the switch's default, which
   is not established here from an HPE page — so do not leave it as

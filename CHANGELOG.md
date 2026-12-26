@@ -1642,6 +1642,17 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **Onto AOS-S, a trunk that carries no VLAN is said to stay in the
+  default VLAN.**  On an IOS-XE or EOS trunk with `allowed vlan none`,
+  or a Junos trunk with no member, no frame of any VLAN passes.  AOS-S
+  has no form for a port in no VLAN, so the port stayed in VLAN 1 of
+  the switch, in a job that said `completed` and nothing of it.  Its
+  stanza has a `; review:` line now, and the job is `partial`.  The
+  same goes for a trunk whose every VLAN the VLANs pane drops.  If you
+  converted such a config for AOS-S with 0.8.2, look at each port on
+  no VLAN line of the output: put it in the VLAN it is to be in, or
+  disable it.
+
 - **Onto VyOS, a sub-interface goes with its VLAN when a VLAN map
   renumbers it.**  The number of a VyOS `vif` is its VLAN.  With VLAN
   20 renumbered 99 on the VLANs pane, a routed sub-interface of VLAN 20

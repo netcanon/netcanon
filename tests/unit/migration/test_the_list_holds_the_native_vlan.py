@@ -1295,9 +1295,10 @@ BY_THE_TARGETS_DEFAULT: dict[tuple[str, str], int] = {
 #: (capture, target) -> the source trunks that carry no VLAN untagged
 #: and that the AOS-S output names on no VLAN line at all: a trunk
 #: that carries nothing.  AOS-S has no form for a port in no VLAN (a
-#: port is a member of at least one), so the output leaves it as it
-#: is, and by HPE's sentence it stays in the DEFAULT_VLAN -- the one
-#: cell of that class this target still has.  None on the committed
+#: port is a member of at least one), so by HPE's sentence it stays in
+#: the DEFAULT_VLAN, and the output says so in the port's own stanza,
+#: in a job that is ``partial`` -- the one cell of that class this
+#: target still has.  None on the committed
 #: captures; a small config has one
 #: (``TestTheCheckItself.test_a_trunk_of_nothing_onto_aoss``).
 #: Compared for EQUALITY with what is measured.  (Onto OS10 every
@@ -2946,12 +2947,15 @@ class TestTheCheckItself:
         """Junos (d): native VLAN 10 and no member line, a trunk that
         carries nothing.  AOS-S has no form for a port in no VLAN: the
         port is on no VLAN line, counted apart, and its review line is
-        the one for a port that stays in VLAN 1."""
+        the one for a port that stays in VLAN 1.  Its own stanza says
+        that the trunk carries nothing, and the job is held."""
         job, final = _shape_job("juniper_junos", "d", "aruba_aoss")
         verdict = self._judge("juniper_junos", "d", "aruba_aoss", job)
         assert verdict["wrong"] == [] and verdict["tally"][ON_NO_VLAN_LINE] == 1, verdict
         assert verdict["tally"][f"said in the form for {PORT_FORM}"] == 1
         assert not out_of_vlan_1(job.rendered) and "vlan 1" not in job.rendered.splitlines()
+        assert "   ; review: this trunk carries no VLAN, and AOS-S has no form" in job.rendered
+        assert job.status.value == "partial"
 
     def test_a_fused_port_is_counted_apart(self, onto_nxos: Any) -> None:
         """...and what is counted there is pinned by cell."""
