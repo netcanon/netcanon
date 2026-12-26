@@ -195,7 +195,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     lines.append(f'// vyos-config-version: "{_CONFIG_VERSION}"')
     lines.append(f"// Release version: {_release_token(tree)}")
 
-    return "\n".join(_comments_before_a_node(lines)) + "\n"
+    return comments_before_a_node("\n".join(lines))
 
 
 def _q(value: str) -> str:
@@ -311,6 +311,12 @@ def _review(text: str) -> str:
 #: A line that is one ``/* */`` comment and nothing else, as :func:`_review`
 #: and the shared comment builders write it.
 _A_COMMENT_LINE = re.compile(r"^/\*.*\*/$")
+
+
+def comments_before_a_node(rendered: str) -> str:
+    """*rendered* with each comment line standing before a node
+    (:func:`_comments_before_a_node`)."""
+    return "\n".join(_comments_before_a_node(rendered.rstrip("\n").split("\n"))) + "\n"
 
 
 def _comments_before_a_node(lines: list[str]) -> list[str]:

@@ -72,8 +72,8 @@ from ..base import CodecBase
 from ..registry import register
 from . import port_names as _port_names
 from .parse import parse_intent
+from .render import comments_before_a_node, render_intent
 from .render import refuses_snmpv3_user as _refuses_snmpv3_user
-from .render import render_intent
 
 #: Every walkable path this codec writes nothing for -- a record it has
 #: no form for, or a field of a record declared unsupported -- by the
@@ -886,6 +886,10 @@ class VyOSCodec(CodecBase):
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)
+
+    def comments_placed(self, rendered: str) -> str:
+        """Each comment before a node, and none after the trailer."""
+        return comments_before_a_node(rendered)
 
     def refuses_snmpv3_user(self, user: Any, source_vendor: str) -> bool:
         """The question the renderer asks of an SNMPv3 user

@@ -92,9 +92,11 @@ def _stanzas_holding(out: str, needle: str) -> list[list[str]]:
     """Each stanza of *out* (its header and the lines under it, as they
     stand) that has a line holding *needle*, read by hand: a stanza
     begins at a line in column 0 and runs over the indented lines after
-    it."""
+    it.  A comment line is no stanza."""
     stanzas: list[list[str]] = []
     for line in out.splitlines():
+        if line.startswith("! "):
+            continue
         if line and not line[0].isspace():
             stanzas.append([line])
         elif stanzas:

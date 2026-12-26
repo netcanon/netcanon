@@ -106,8 +106,14 @@ def test_a_link_local_address_is_written_in_the_platforms_form(target: str) -> N
     said = [line for line in named if line[0] in "!;"]
     # In no other form.
     assert set(named) - set(said) == {ITS_LINE[target]}
-    # And nothing is said of it, but that AOS-S has no address on a port.
-    assert all("AOS-S holds an address in a VLAN" in line for line in said)
+    # And nothing is said of it, but that AOS-S has no address on a port,
+    # and that IOS XR has no name for the VLAN interface that holds it too.
+    why = {
+        "aruba_aoss": "AOS-S holds an address in a VLAN",
+        "cisco_iosxr": "cisco_iosxr has no name for the interface of a VLAN",
+    }
+    assert all(why[target] in line for line in said)
+    assert bool(said) == (target in why)
 
 
 @pytest.mark.parametrize("target", sorted(ITS_LINE))

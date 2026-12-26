@@ -168,8 +168,9 @@ def test_every_target_writes_the_address(target: str):
     out = _job("arista_eos", target, LEAF).rendered or ""
     assert not _NO_ADDRESS.findall(out)
     if target in _WRITES_NO_SVI:
-        # IOS XR names the address in a comment line; no command has it.
-        commands = [line for line in out.splitlines() if not line.lstrip().startswith("!")]
+        # Both name the address in a comment line; no command has it.
+        commands = [line for line in out.splitlines() if not line.lstrip().startswith(("!", "/*"))]
+        assert "10.1.10.1" in out
         assert not [line for line in commands if "10.1.10.1" in line]
         return
     assert "10.1.10.1" in out

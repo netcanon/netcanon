@@ -677,7 +677,9 @@ class CodecBase(ABC):
                 # another has in the output, is said there (`_said`).
                 left_out = getattr(tree, "_left_out", None)
                 if left_out and isinstance(rendered, str):
-                    rendered = with_what_was_left_out(rendered, left_out, codec_name)
+                    rendered = self.comments_placed(
+                        with_what_was_left_out(rendered, left_out, codec_name),
+                    )
                 if isinstance(rendered, str):
                     meter.settle("text", len(rendered))
                 return rendered
@@ -735,6 +737,12 @@ class CodecBase(ABC):
             LimitExceeded: When the output is longer than the limit in
                 force (:mod:`netcanon.migration.limits`).
         """
+
+    def comments_placed(self, rendered: str) -> str:
+        """*rendered*, whose last lines are comments, with each comment
+        where the target reads one: at the end, unless a codec knows
+        better (VyOS takes none after its last node)."""
+        return rendered
 
     def render_warnings(self, tree: Any) -> list[str]:
         """The job's warnings for what :meth:`render` will leave out of

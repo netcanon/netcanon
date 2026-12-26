@@ -102,8 +102,10 @@ def with_what_was_left_out(
     """*rendered*, the output of *codec*, with a comment line at its end
     for each interface of *left_out* (``CanonicalIntent._left_out``).
 
-    At the end, and in one place for every target: no renderer has a
-    stanza for an interface that is not in its tree.  The names were
+    At the end, and in one place for every target
+    (``CodecBase.comments_placed`` moves them where the target reads none
+    there): no renderer has a stanza for an interface that is not in its
+    tree.  The names were
     put there before the tree's values were written on one line each,
     so each is here.
 
