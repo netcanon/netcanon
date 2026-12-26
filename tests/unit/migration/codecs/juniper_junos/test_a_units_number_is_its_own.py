@@ -150,17 +150,21 @@ set system services dhcp-local-server group fakePool interface irb.5
     assert "irb.5" not in tree.model_dump_json(exclude={"dropped_tier3_sections"})
 
 
-def test_a_groups_body_is_not_written_beside_it() -> None:
-    """A group's body is written back word for word, with the unit's own
-    number in it: the address would be on two units."""
+def test_a_groups_body_has_the_units_number_too() -> None:
+    """A group's body is written back, and with the unit's own number in it
+    the address would be on two units."""
     text = "".join(
         f"set groups fakeGroup {line[len('set '):]}\n" for line in UNIT_5.splitlines()
     ) + "set apply-groups fakeGroup\n"
     tree = JUNOS.parse(text)
     assert _on(tree, ADDRESS) == ["vlan 101"]
     output = JUNOS.render(tree)
-    assert output.count(ADDRESS) == 1
+    assert {line for line in output.splitlines() if ADDRESS in line} == {
+        f"set interfaces irb unit 101 family inet address {ADDRESS}/24",
+        f"set groups fakeGroup interfaces irb unit 101 family inet address {ADDRESS}/24",
+    }
     assert "irb.5" not in output
+    assert "unit 5 " not in output
 
 
 def test_unit_0_is_a_unit_too() -> None:

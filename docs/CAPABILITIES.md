@@ -2451,7 +2451,9 @@ in rendered output find every such site.
 
 * **Junos `apply-groups` round-trip**.  Group bodies are emitted
   verbatim before their `apply-groups` reference so the operator
-  can audit; cross-vendor renderers do not include them.
+  can audit; cross-vendor renderers do not include them.  A routed
+  unit that goes by its VLAN's number has that number in the group's
+  lines as well.
 
 * **A time zone IOS-XE, NX-OS or AOS-S takes no name for**
   ([`netcanon/migration/_time_zones.py`](../netcanon/migration/_time_zones.py)).

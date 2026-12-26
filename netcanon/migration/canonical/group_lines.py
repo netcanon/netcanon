@@ -15,15 +15,22 @@ only where the grammar has a VLAN or an interface there: ``mtu 20``, the
 beside ``route default`` are no match.  A wildcard (``vlans <*>``) names
 no VLAN.
 
+The parser moves names too: a routed unit goes by the number of the VLAN
+that names it (``irb.5`` of VLAN 101 is ``irb.101``).  That is a renaming
+and no more, so the lines that name the unit are written with its name.
+
 Public functions:
     * :func:`take_out_lines_of_moved_vlans`
+    * :func:`rename_units_in_groups`
+    * :func:`units_named_in`
+    * :func:`without_groups`
 """
 
 from __future__ import annotations
 
 import re
 from bisect import bisect_left, bisect_right
-from collections.abc import Collection
+from collections.abc import Collection, Iterator, Mapping
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
@@ -300,6 +307,100 @@ def take_out_lines_of_moved_vlans(
             f"vlan_rename: {touched - _GROUPS_NAMED} more apply-group(s) have such lines"
         )
     return said
+
+
+#: A routed unit, the device and its number apart.
+_UNIT = re.compile(r"(?<![a-z])([a-z]+)\.(\d{1,10})")
+
+
+def rename_units_in_groups(
+    intent: CanonicalIntent, names: Mapping[str, str], gone: Collection[str],
+) -> tuple[dict[str, int], list[str], list[str]]:
+    """Give each routed unit the name it goes by in the lines of the kept
+    groups, all at once, so that two units can take one another's.
+
+    A line that names a unit of *gone* goes.  Where a condition of a filter
+    or a policy names one, its whole group goes: the number is another
+    unit's now, and the term would match that one, or, without the line,
+    everything.  A range of units (``interface irb.5 upto irb.9``) goes if a
+    unit in it, or one that comes to be in it, is given another name.
+
+    Args:
+        intent: The tree; its groups are changed in place.
+        names: The name each unit goes by, by its own (``irb.5``).
+        gone: The units that are in the tree no more.
+
+    Returns:
+        How many lines that name a unit of *gone* went, by group, those that
+        applied an emptied group among them; the groups that lost a range;
+        and the groups that went whole.
+    """
+    if not intent.group_content:
+        return {}, [], []
+    numbers: dict[str, list[int]] = {}
+    for name in {*names, *names.values(), *gone}:
+        unit = _UNIT.fullmatch(name)
+        if unit is not None:
+            numbers.setdefault(unit[1], []).append(int(unit[2]))
+    for of_device in numbers.values():
+        of_device.sort()
+    stand = {
+        group: [line for line in ticked(body) if not _a_range_over(line, numbers)]
+        for group, body in intent.group_content.items()
+    }
+    written, counted = _without(stand, _Moved((), set(), set(gone), set(), set()))
+    whole = [group for group, (_went, still) in counted.items() if still]
+    ranges = [
+        group for group, body in intent.group_content.items()
+        if group not in whole and len(stand[group]) < len(body)
+    ]
+    for group, body in written.items():
+        written[group] = [] if group in whole else [
+            _with_the_names(line, names) for line in ticked(body)
+        ]
+    lost = {
+        group: went for group, (went, still) in counted.items() if went and not still
+    }
+    for group, more in _write_back(intent, written).items():
+        lost[group] = lost.get(group, 0) + more
+    return lost, ranges, whole
+
+
+def units_named_in(line: list[str]) -> Iterator[str]:
+    """The units *line* of a group names, ``irb unit 5`` as ``irb.5``."""
+    if line[:1] == ["interfaces"] and line[2:3] == ["unit"] and len(line) > 3:
+        yield f"{line[1]}.{line[3]}"
+    for before, word in pairwise(line):
+        if before not in _THEN_FREE_TEXT and _UNIT.fullmatch(word):
+            yield word
+
+
+def _a_range_over(line: list[str], numbers: Mapping[str, list[int]]) -> bool:
+    """Whether *line* states a range of units with one of *numbers*, by the
+    device and in order, in it."""
+    if "upto" not in line[1:-1]:
+        return False
+    at = line.index("upto", 1)
+    low, high = _UNIT.fullmatch(line[at - 1]), _UNIT.fullmatch(line[at + 1])
+    if low is None or high is None or low[1] != high[1]:
+        return False
+    of_device = numbers.get(low[1], [])
+    first = bisect_left(of_device, int(low[2]))
+    return first < len(of_device) and of_device[first] <= int(high[2])
+
+
+def _with_the_names(line: list[str], names: Mapping[str, str]) -> list[str]:
+    """*line* with the name each unit of *names* goes by, where the grammar
+    has an interface."""
+    new = [
+        names.get(word, word) if before not in _THEN_FREE_TEXT else word
+        for before, word in zip(["", *line], line, strict=False)
+    ]
+    if line[:1] == ["interfaces"] and line[2:3] == ["unit"] and len(line) > 3:
+        name = names.get(f"{line[1]}.{line[3]}")
+        if name is not None:
+            new[3] = name.rpartition(".")[2]
+    return new
 
 
 def without_groups(

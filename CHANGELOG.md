@@ -3290,7 +3290,11 @@ timestamp if your timezone matters for an audit.
   is added by hand and names one.  The older `l3-interface vlan.<unit>`
   was read by nothing, and is read the same way and written back to
   Junos.  Where another unit already has the number and no numbered
-  VLAN names it, that unit is left out and said.  And a VLAN with no
+  VLAN names it, that unit is left out and said.  Between two Junos
+  configs an applied group is written back with the unit's new number in
+  its lines, and every other line as it was; what names a unit that is
+  left out, or a range of interfaces a unit was renumbered in, is left
+  out and counted.  And a VLAN with no
   number that names unit 0, or a unit above 4094, no longer fails the
   whole config.  No committed input numbers a unit otherwise than its
   VLAN, so none moves.  ⚠️ Translate again a Junos config whose IRB

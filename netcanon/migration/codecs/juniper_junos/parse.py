@@ -155,6 +155,7 @@ from ..._tier3_detection import (
 )
 from ..._time_zones import junos_zone, unread_zone_row
 from ..._vrrp_keys import key_of_junos
+from ...canonical.group_lines import rename_units_in_groups, units_named_in
 from ...canonical.intent import (
     DISCARD_HOP,
     CanonicalDHCPPool,
@@ -5194,15 +5195,21 @@ def _units_by_their_vlans_number(
     named = set(found.l3_interfaces.values())
     held = [iface.name for iface in ticked(intent.interfaces)]
     held.extend(f"irb.{unit}" for unit in ticked(irb_state))
+    # A group can state a unit by a line that no reader takes: its lines are
+    # written back, and would be the other unit's.
+    held.extend(
+        unit
+        for body in intent.group_content.values() for line in ticked(body)
+        for unit in units_named_in(line)
+    )
     for unit in ticked(held):
         if unit in taken and unit not in named:
             left_out.setdefault(unit)
     if not moves and not left_out:
         return []
-    # A group's body is written back word for word, the unit's old
-    # number in it; what it states is in the tree.
-    intent.group_content = {}
-    intent.apply_groups = []
+    # A group's body is written back between two Junos configs, and names
+    # the unit as the tree does.
+    group_rows = _rows_of_groups(*rename_units_in_groups(intent, moves, left_out))
     # Unit 0 is held as the device's own record.
     of_unit_0 = {unit[:-2]: name for unit, name in moves.items() if unit.endswith(".0")}
     out = {*left_out, *(unit[:-2] for unit in left_out if unit.endswith(".0"))}
@@ -5237,6 +5244,32 @@ def _units_by_their_vlans_number(
             "that of no VLAN with a number of its own, so it is not "
             "translated, nor is a route, a DHCP group or a tracked "
             "interface that names it"
+        )
+    return rows + group_rows
+
+
+def _rows_of_groups(lost: dict[str, int], ranges: list[str], whole: list[str]) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for what
+    :func:`rename_units_in_groups` took out: which groups and how many
+    lines, never what a line says, since it can hold a key."""
+    rows = []
+    if lost:
+        rows.append(
+            f"groups {a_few_named([f'{group} ({n} line(s))' for group, n in lost.items()])}: "
+            "the lines that name a routed unit that is left out, or a group "
+            "with no line left, are not translated"
+        )
+    if ranges:
+        rows.append(
+            f"groups {a_few_named(ranges)}: a range of interfaces with a routed "
+            "unit in it that goes by another number is not translated, for "
+            "the units that keep their number as well"
+        )
+    if whole:
+        rows.append(
+            f"groups {a_few_named(whole)}: a condition of a filter or a policy "
+            "names a routed unit that is left out, and would match another "
+            "one: no line of the group is written back"
         )
     return rows
 

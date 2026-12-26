@@ -1213,7 +1213,13 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   the same way and stays `vlan`; a VLAN map gives it, and the line that
   binds it, the VLAN's new number.  A unit whose number a VLAN's own
   unit takes this way, and which no VLAN with a number names, is left
-  out and said.  ⚠️ Up to 0.8.2 the unit's number was taken for the
+  out and said.  An applied group that is written back has the unit's
+  new number in its lines too.  A line of it that names a unit left
+  out goes, and so does a DHCP range (`interface irb.5 upto irb.9`)
+  that a unit was renumbered in, for all its units; a group whose
+  filter or policy asks for a unit left out goes whole, since the term
+  would match another interface.  A row names the groups and counts
+  the lines.  ⚠️ Up to 0.8.2 the unit's number was taken for the
   VLAN's: the address above was VLAN 5's on every target.  Translate
   such a config again.
 - **A VTEP's source.**  `set switch-options vtep-source-interface`
@@ -1307,7 +1313,9 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § G.
 - **`apply-groups` content** is written back statement for
   statement between two Junos configs, and is **opaque to
-  translation**: a group's body is kept as the source states it.
+  translation**: a group's body is kept as the source states it, but
+  for the number of an IRB unit that goes by its VLAN's (see *An IRB
+  unit goes by its VLAN's number*).
   When a port name moves or is dropped, the bodies and their
   `apply-groups` lines are left out and the config is written flat --
   what was read of each group is in it already -- and a warning says
