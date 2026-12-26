@@ -1642,6 +1642,12 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **On AOS-S, two VLANs that the VLAN map made one name the way out.**
+  Two routed sub-interfaces on two ports are two networks, and in one
+  VLAN of AOS-S they would be one, so neither is written and the job
+  says so. The sentence now also says what to do where the VLAN map gave
+  them one id: give one of them another id in the map.
+
 - **From RouterOS, a port that a later line shuts is shut.** In a typed
   text, `disable ether5` or `set wan disabled=yes` below the line of the
   port was passed over, so the port came out open, in a job that said

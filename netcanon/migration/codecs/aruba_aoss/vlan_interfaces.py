@@ -301,6 +301,14 @@ def _holds_a_network(vlan: CanonicalVlan) -> bool:
     return bool(vlan.tagged_ports or vlan.untagged_ports or vlan.ipv4_addresses)
 
 
+#: The way out of two networks on one tag, where an entry of the VLAN map
+#: made the two tags one.  Whether it did is not in the tree, so the words
+#: are conditional: a map cannot part two that the source gives one tag.
+_THE_WAY_OUT = (
+    "; if the VLAN map gave them one id, give one of them another id in the map"
+)
+
+
 def _why_not_a_sub_interface(
     iface: CanonicalInterface, records: dict[int, CanonicalVlan],
     tags: dict[int, list[str]],
@@ -330,13 +338,13 @@ def _why_not_a_sub_interface(
     if tag in records and _holds_a_network(records[tag]):
         return (
             f"carries VLAN {tag}, which the config also has as a VLAN; on "
-            f"AOS-S the two would be one network"
+            f"AOS-S the two would be one network{_THE_WAY_OUT}"
         )
     others = [name for name in tags.get(tag, ()) if name != iface.name]
     if others:
         return (
             f"carries VLAN {tag}, as {others[0]} does; on AOS-S the two "
-            f"would be one network"
+            f"would be one network{_THE_WAY_OUT}"
         )
     if not _taggable(port):
         return (

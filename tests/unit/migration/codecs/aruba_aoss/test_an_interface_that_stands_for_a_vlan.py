@@ -287,6 +287,7 @@ _IOSXE_UNIT = (
     "interface GigabitEthernet0/0/2.100\n{body} ip address 198.51.100.1 255.255.255.0\n!\n"
 )
 _MAP = {"GigabitEthernet0/0/2": "2", "GigabitEthernet0/0/3": "3", "GigabitEthernet0/0/4": "4"}
+_WAY_OUT = "; if the VLAN map gave them one id, give one of them another id in the map"
 
 #: Each sub-interface AOS-S has no form for, as IOS-XE states it, and
 #: why it is left out (the text of its review line, between ``interface
@@ -312,20 +313,20 @@ _REFUSED = {
         "vlan 200\n!\ninterface GigabitEthernet0/0/4\n switchport access vlan 200\n!\n"
         + _IOSXE_PORT + _IOSXE_UNIT.format(body=" encapsulation dot1Q 200\n"),
         "carries VLAN 200, which the config also has as a VLAN; on AOS-S the two would "
-        "be one network",
+        "be one network" + _WAY_OUT,
     ),
     "a VLAN with an address": (
         "vlan 200\n!\ninterface Vlan200\n ip address 192.0.2.1 255.255.255.0\n!\n"
         + _IOSXE_PORT + _IOSXE_UNIT.format(body=" encapsulation dot1Q 200\n"),
         "carries VLAN 200, which the config also has as a VLAN; on AOS-S the two would "
-        "be one network",
+        "be one network" + _WAY_OUT,
     ),
     "another unit of the tag": (
         _IOSXE_PORT + _IOSXE_UNIT.format(body=" encapsulation dot1Q 200\n")
         + "interface GigabitEthernet0/0/3\n no switchport\n!\n"
         "interface GigabitEthernet0/0/3.100\n encapsulation dot1Q 200\n"
         " ip address 198.51.101.1 255.255.255.0\n!\n",
-        "carries VLAN 200, as 3.100 does; on AOS-S the two would be one network",
+        "carries VLAN 200, as 3.100 does; on AOS-S the two would be one network" + _WAY_OUT,
     ),
 }
 
@@ -349,6 +350,74 @@ def _refused_problems(job: MigrationJob, name: str, why: str, ip: str = _IP) -> 
     return problems
 
 
+#: Two sub-interfaces with an address each, of VLAN 10 on one port and of
+#: VLAN 20 on another; and the port map that calls the ports 1 and 2.
+_TWO_PORTS: dict[str, tuple[dict[str, str], str]] = {
+    "cisco_iosxe_cli": ({"GigabitEthernet0/0/1": "1", "GigabitEthernet0/0/2": "2"}, (
+        "hostname r1\ninterface GigabitEthernet0/0/1\n no switchport\n!\n"
+        "interface GigabitEthernet0/0/2\n no switchport\n!\n"
+        "interface GigabitEthernet0/0/1.10\n encapsulation dot1Q 10\n"
+        " ip address 198.51.100.1 255.255.255.0\n!\n"
+        "interface GigabitEthernet0/0/2.20\n encapsulation dot1Q 20\n"
+        " ip address 203.0.113.1 255.255.255.0\n!\n"
+    )),
+    "fortigate_cli": ({"port1": "1", "port2": "2"}, (
+        "config system interface\n"
+        '    edit "port1"\n        set vdom "root"\n        set type physical\n    next\n'
+        '    edit "port2"\n        set vdom "root"\n        set type physical\n    next\n'
+        '    edit "users"\n        set vdom "root"\n        set ip 198.51.100.1 255.255.255.0\n'
+        '        set interface "port1"\n        set vlanid 10\n    next\n'
+        '    edit "guests"\n        set vdom "root"\n        set ip 203.0.113.1 255.255.255.0\n'
+        '        set interface "port2"\n        set vlanid 20\n    next\nend\n'
+    )),
+    "opnsense": ({"igb1": "1", "igb2": "2"}, (
+        '<?xml version="1.0"?>\n<opnsense>\n'
+        "  <system><hostname>r1</hostname><domain>example.test</domain></system>\n"
+        "  <interfaces>\n"
+        "    <opt1><if>vlan0.10</if><enable>1</enable><ipaddr>198.51.100.1</ipaddr>"
+        "<subnet>24</subnet></opt1>\n"
+        "    <opt2><if>vlan0.20</if><enable>1</enable><ipaddr>203.0.113.1</ipaddr>"
+        "<subnet>24</subnet></opt2>\n"
+        "  </interfaces>\n"
+        "  <vlans>\n    <vlan><if>igb1</if><tag>10</tag><vlanif>vlan0.10</vlanif></vlan>\n"
+        "    <vlan><if>igb2</if><tag>20</tag><vlanif>vlan0.20</vlanif></vlan>\n"
+        "  </vlans>\n</opnsense>\n"
+    )),
+}
+
+
+def _two_ports(source: str, vlan_map: dict[int, int | None]) -> MigrationJob:
+    ports, text = _TWO_PORTS[source]
+    return run_plan_with_checked_names(
+        get_codec(source), get_codec(AOSS), text,
+        port_rename_map=ports, vlan_rename_map=vlan_map,
+    )
+
+
+@pytest.mark.parametrize("source", sorted(_TWO_PORTS))
+class TestTwoVlansOfTwoPortsThatAMapMadeOne:
+    """Two networks on the source.  In one VLAN of AOS-S their hosts would
+    reach each other, so neither address is written, and the job says what
+    to change."""
+
+    def test_neither_address_is_written(self, source: str) -> None:
+        job = _two_ports(source, {10: 20})
+        names = re.findall(r"(?m)^; review: interface (\S+) carries VLAN 20, as (\S+) does", job.rendered)
+        assert len(names) == 2 and names[0] == names[1][::-1]
+        for (name, other), ip in zip(names, ("198.51.100.1", "203.0.113.1"), strict=True):
+            why = f"carries VLAN 20, as {other} does; on AOS-S the two would be one network"
+            assert _refused_problems(job, name, why + _WAY_OUT, ip=ip) == []
+        assert not _tagged(job.rendered, 20)
+
+    def test_the_way_out_leads_out(self, source: str) -> None:
+        """Another id for one of them, as the sentence says."""
+        job = _two_ports(source, {10: 30})
+        stanzas = _stanzas(job.rendered)
+        assert "ip address 198.51.100.1/24" in stanzas["vlan 30"]
+        assert "ip address 203.0.113.1/24" in stanzas["vlan 20"]
+        assert _WAY_OUT not in job.rendered
+
+
 class TestWhatIsLeftOut:
     @pytest.mark.parametrize("case", sorted(_REFUSED))
     def test_under_a_review_line(self, case: str) -> None:
@@ -361,7 +430,7 @@ class TestWhatIsLeftOut:
     def test_two_units_of_one_tag_are_both_left_out(self) -> None:
         text, _ = _REFUSED["another unit of the tag"]
         job = _job("cisco_iosxe_cli", "hostname r1\n" + text, _MAP)
-        why = "carries VLAN 200, as 2.100 does; on AOS-S the two would be one network"
+        why = "carries VLAN 200, as 2.100 does; on AOS-S the two would be one network" + _WAY_OUT
         assert _refused_problems(job, "3.100", why, ip="198.51.101.1") == []
 
     def test_a_route_out_of_one_is_not_written(self) -> None:

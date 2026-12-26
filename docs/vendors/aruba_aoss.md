@@ -622,7 +622,8 @@ its addresses: a sub-interface with two tags, one that takes its
 port's untagged frames, one that is disabled, one of VLAN 1 (the
 switch's default VLAN, which every port is in), one whose VLAN the
 config also has as a network of its own (a VLAN with a port or an
-address) or as another sub-interface, one on no port AOS-S can tag
+address) or as another sub-interface (where the VLAN map gave the two
+one id, give one of them another), one on no port AOS-S can tag
 (a VLAN, a loopback, another unit, or a name with a space, a comma
 or a quote in it: a port list is written without quotes, and a
 FortiOS or RouterOS name is free text);
