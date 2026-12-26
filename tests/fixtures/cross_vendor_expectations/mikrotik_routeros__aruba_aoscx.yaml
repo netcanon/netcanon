@@ -390,7 +390,7 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on all 3 cells that populate SNMP; rendered as `snmp-server community <name>`."
+    note: "Preserved on all 2 cells that populate SNMP; rendered as `snmp-server community <name>`."
     references: [mikrotik-aoscx-surface]
 
   "snmp.location":

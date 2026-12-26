@@ -369,7 +369,7 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 3 of 6 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 6 cells; no cell drifts. Both codecs model
       this surface.
     references: [routeros-os10-surface]
 

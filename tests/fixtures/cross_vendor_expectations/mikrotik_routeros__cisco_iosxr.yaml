@@ -428,7 +428,7 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 3 committed cells that populate it; none drifts.
+      Preserved on all 2 committed cells that populate it; none drifts.
       Up to 0.8.2 cisco_iosxr wrote no SNMP, and this key recorded the
       whole `snmp` object dropped on the target.  Written `snmp-server
       community <c> RO` or `RW`, its access kept.  A community the

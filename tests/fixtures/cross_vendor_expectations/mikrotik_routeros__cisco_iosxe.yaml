@@ -421,8 +421,8 @@ per_field_expectation:
   snmp:
     disposition: lossy
     reason: >
-      Drifted on 1 of 3 committed cells that populate it, preserved on
-      2: the SNMPv3 user of that cell does not reach the device (see
+      Drifted on 1 of 2 committed cells that populate it, preserved on
+      1: the SNMPv3 user of that cell does not reach the device (see
       `snmp.v3_users`).  cisco_iosxe writes SNMP in Cisco's native model
       (the `snmp-server` container of Cisco-IOS-XE-native, with the
       nodes Cisco-IOS-XE-snmp adds to it, as IOS-XE 17.x holds them).
@@ -434,7 +434,7 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 3 committed cells that populate it; none drifts.
+      Preserved on all 2 committed cells that populate it; none drifts.
       Written as a `community-config` entry with its `permission` (`ro`
       or `rw`), its access kept.  A community the source answers only
       from listed hosts or networks is not written (the codec has no
