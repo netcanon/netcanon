@@ -1529,7 +1529,7 @@ timestamp if your timezone matters for an audit.
   VLAN 20 still, in a job that could say `completed`.  0.8.2 does that
   too: look again at a conversion for which a VLAN with a routed
   sub-interface was dropped.  Now it is removed, and the job names it
-  with its addresses and VRRP groups, and the routes, DHCP pools,
+  with its VRF, addresses and VRRP groups, and the routes, DHCP pools,
   tracked interfaces, VTEP and tunnel sources that named it; the same is
   said of a VLAN's own interface, whose addresses were not named.  An
   entry of the port map for an interface that went with its VLAN is said

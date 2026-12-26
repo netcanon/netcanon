@@ -1122,7 +1122,8 @@ def _drop_their_interfaces(
         had = _what_it_had(iface)
         result.warnings.append(
             f"vlan_rename: {'sub-interface' if tagged else 'SVI interface'} "
-            f"{iface.name!r} removed because VLAN {vlan_id} was dropped"
+            f"{iface.name!r}{f' of VRF {iface.vrf}' if iface.vrf else ''} removed "
+            f"because VLAN {vlan_id} was dropped"
             + (f", and with it {_the_first(had)}" if had else "")
         )
         if iface.dot1q_native:

@@ -196,6 +196,22 @@ def test_nothing_refers_to_it_afterwards() -> None:
     assert [i.name for i in tree.interfaces] == ["Ethernet1", "Ethernet1.30", "Tunnel1"]
 
 
+def test_the_vrf_says_which_of_two_with_one_address_went() -> None:
+    tree = CanonicalIntent(interfaces=[
+        CanonicalInterface(
+            name=f"Ethernet{port}.{tag}", dot1q_vlan=tag, vrf=vrf,
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.1", prefix_length=24)],
+        )
+        for port, tag, vrf in ((1, 20, "RED"), (2, 20, ""), (3, 30, "BLUE"))
+    ])
+    assert translate_vlan_ids(tree, rename_map={20: None}).warnings[:2] == [
+        "vlan_rename: sub-interface 'Ethernet1.20' of VRF RED removed because "
+        "VLAN 20 was dropped, and with it 192.0.2.1/24",
+        "vlan_rename: sub-interface 'Ethernet2.20' removed because VLAN 20 was "
+        "dropped, and with it 192.0.2.1/24",
+    ]
+
+
 def test_many_things_are_counted() -> None:
     tree = CanonicalIntent(interfaces=[CanonicalInterface(
         name="Ethernet1.20", dot1q_vlan=20,
