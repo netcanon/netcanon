@@ -144,6 +144,13 @@ export's hostname and users were in no output.
   line to the text and translate it again.  With a `vrf` other than
   `main` they are left out too, for the tree holds none.  Up to 0.8.2
   each of these was written as in force, for every host.
+  A record is what the last line of the text leaves of it, as an account
+  is (`/user`, below).  Number 0 is the built-in record, which the router
+  lists first; a line that may limit a record by another number, or in a
+  form that is not read, leaves out every community and user added
+  before it, and a row says so.  A new name is such a limit, for the old
+  one is given up.  Up to 0.8.2 a line that gives no `name=` was passed
+  over, and what it limited was answered to every host.
   The built-in community is `public`, and an export of a router that
   never renamed it need not print it: where SNMP is on and no line
   gives its name, it is not read and no output lets it in, and a row

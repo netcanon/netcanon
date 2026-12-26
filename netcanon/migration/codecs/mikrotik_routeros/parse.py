@@ -35,7 +35,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
-from collections.abc import Iterable, Iterator, Set
+from collections.abc import Iterable, Iterator, Mapping, Set
 from itertools import groupby, islice
 from typing import Any, NamedTuple
 
@@ -190,13 +190,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The v1/v2c communities, each with what its lines say
     # (:func:`_parse_snmp_community`); read after the last section.
     communities = Communities(default=False)
-    # How many SNMPv3 user records are disabled, so not in force.
-    users_disabled = 0
+    community_lines: list[str] = []
     # The SNMPv3 user records that a list of addresses, or no read
     # access, limits, by name; and what ``/snmp`` says of the service.
     users_limited: set[str] = set()
     service = _SnmpService()
-    built_in = _BuiltInCommunity()
     # How many entries of ``/radius`` the source holds disabled.
     radius_left_out = 0
     # The lines of ``/user``, wherever in the file they are, and those
@@ -255,10 +253,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif section == "/snmp":
             _parse_snmp_root(lines, intent, trap_hosts, service)
         elif section == "/snmp community":
-            users_disabled += _parse_snmp_community(
-                lines, intent, communities, users_limited,
-            )
-            built_in.read(lines)
+            community_lines.extend(lines)
         elif section == "/user":
             user_lines.extend(lines)
         elif section == "/ip dhcp-client":
@@ -283,6 +278,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             if section == "/user group":
                 group_lines.extend(lines)
 
+    users_disabled, records_in_doubt, built_in = _parse_snmp_community(
+        community_lines, intent, communities, users_limited,
+    )
     if service.enabled and service.vrf != "main":
         communities.set_aside(ANSWERED_IN_ANOTHER_VRF)
     if intent.snmp is not None:
@@ -292,8 +290,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dropped_tier3_sections.extend(
         _what_snmp_does_not_answer(intent, service, users_limited),
     )
+    intent.dropped_tier3_sections.extend(records_in_doubt)
     if service.enabled:
-        intent.dropped_tier3_sections.extend(built_in.rows())
+        intent.dropped_tier3_sections.extend(built_in)
     if users_disabled:
         intent.dropped_tier3_sections.append(
             f"/snmp community: {users_disabled} SNMPv3 user(s) disabled on "
@@ -526,24 +525,31 @@ def _menu_and_command(line: str) -> tuple[str, str] | None:
     return "/" + " ".join(path), ""
 
 
-#: Menus whose later lines are read (:mod:`.later_lines`), and the menus
-#: below each.  Another word after the path is a command cut short.
+#: Menus whose later lines are read (:mod:`.later_lines`).
+_LATER_LINES_COUNT = frozenset({"/user", "/snmp community"})
+
+#: The menus below some.  Another word after the path of a menu of
+#: :data:`_LATER_LINES_COUNT` that begins a command is a command cut
+#: short.  After another path it stays a menu, which a row names.
 _BELOW = {
     "/user": ("active", "aaa", "group", "settings", "ssh-keys"),
+    "/snmp": ("community",),
     "/snmp community": (),
 }
 
 
 def _with_the_command(menu: str, command: str) -> tuple[str, str]:
     """*menu* and *command*, where the path took a command that is cut
-    short (``/user dis ops``) for the name of a menu."""
+    short (``/user dis ops``) for the name of a menu, or the name of a
+    menu is cut short itself (``/snmp comm``)."""
     for above, below in _BELOW.items():
         if menu.startswith(above + " "):
-            rest = menu[len(above) + 1:]
-            word = rest.split(" ", 1)[0]
-            a_menu = len(word) > 2 and any(name.startswith(word) for name in below)
-            if begins_a_command(word) and not a_menu:
-                return above, f"{rest} {command}".rstrip()
+            word, _, rest = menu[len(above) + 1:].partition(" ")
+            meant = [name for name in below if len(word) > 2 and name.startswith(word)]
+            if len(meant) == 1:
+                menu = f"{above} {meant[0]} {rest}".rstrip()
+            elif above in _LATER_LINES_COUNT and begins_a_command(word.lower()):
+                return above, f"{word} {rest} {command}".rstrip()
     return menu, command
 
 
@@ -604,7 +610,9 @@ def _group_by_section(raw: str) -> _Menus:
     A line of several commands (:func:`_commands_of`) is as many lines.
     One that gives no path is in the menu of the command before it on
     the line: no page read says whether the router takes it there or in
-    the current menu, where it would most often be no command.
+    the current menu.  Where the two are not one menu, and either is of
+    :data:`_LATER_LINES_COUNT`, that menu is given the line in braces: a
+    form its reader does not take, so what may limit a record closes.
 
     A line before the first menu is in no menu, and so is a line that
     begins with ``/`` and names no menu (:func:`_menu_and_command`) or
@@ -638,6 +646,11 @@ def _group_by_section(raw: str) -> _Menus:
                         if menu is not None:
                             groups.append((menu, []))
                             continue
+            elif menu != current and not command.startswith("add "):
+                either = _LATER_LINES_COUNT & {menu, current}
+                groups.extend((place, ["{ " + command + " }"]) for place in sorted(either))
+                if menu in either:
+                    continue
             if menu is None:
                 in_no_menu += 1
                 first_in_no_menu = first_in_no_menu or number
@@ -2956,7 +2969,7 @@ def _parse_user(
     (:mod:`netcanon.migration._disabled_accounts`).
     """
     unread_hosts = unlimited = 0
-    users, unsettled = settle(
+    users, unsettled, _told = settle(
         lines, _parse_kv, keys=_USER_KEYS,
         defaults={"disabled": "no", "comment": "", "group": None},
     )
@@ -3070,9 +3083,17 @@ _MT_PRIV_MAP = {
 def _parse_snmp_community(
     lines: list[str], intent: CanonicalIntent, communities: Communities,
     users_limited: set[str],
-) -> int:
+) -> tuple[int, list[str], list[str]]:
     """Parse ``/snmp community set [ find default=yes ] name=X``
     + ``add name=Y`` lines.
+
+    A record is what the last line leaves of it (:func:`~.later_lines.settle`),
+    the one the router ships included, which it lists first, as number 0
+    (MikroTik, SNMP).  Up to 0.8.2 a line that gives no ``name=`` was passed over,
+    so a community limited by ``set ops addresses=...`` or ``disable ops``
+    was answered to every host on the target.  A later line that may limit
+    a record (:func:`_may_limit_a_community`) and does not say which leaves
+    out every record in force that was added before it, and a row says so.
 
     RouterOS keeps v1/v2c communities and SNMPv3 users in one menu, and
     a record's ``security`` says which it is (MikroTik, SNMP):
@@ -3107,16 +3128,31 @@ def _parse_snmp_community(
     trap host sent as it.
 
     Returns:
-        How many SNMPv3 user records of *lines* are disabled.
+        How many SNMPv3 user records of *lines* are disabled; the row for
+        the records left out, if any; and the row for the shipped record,
+        where no line gives its name (:func:`_built_in_community_rows`).
     """
-    disabled = 0
-    for line in ticked(lines):
-        kv = _parse_kv(line)
+    disabled = left_out = 0
+    records, unsettled, told = settle(
+        lines, _parse_kv, shipped=[{"default": "yes", "name": "public"}],
+        keys=_COMMUNITY_KEYS,
+        defaults={
+            "default": "no", "disabled": "no", "comment": "", "security": "none",
+            "read-access": "yes", "write-access": "no",
+        },
+        shipped_is_0=True,
+    )
+    limiting = [line for line in unsettled if _may_limit_a_community(line)]
+    in_doubt = max((line.before for line in limiting), default=0)
+    for number, kv in records.items():
         name = kv.get("name")
-        if not name:
+        if not name or number not in told:
             continue
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
+        if number < in_doubt and kv.get("disabled", "").strip().lower() not in ("yes", "true"):
+            left_out += 1
+            continue
         level = kv.get("security", "").strip().lower()
         if level in _V3_LEVELS:
             if kv.get("disabled", "").strip().lower() in ("yes", "true"):
@@ -3132,7 +3168,39 @@ def _parse_snmp_community(
                 users_limited.add(name)
         else:
             communities.state(name, *_community_says(kv))
-    return disabled
+    in_doubt_rows = [
+        f"/snmp community: {limiting[0].said('record')}; not translated: the "
+        f"{left_out} community or SNMPv3 user record(s) added before it"
+    ] if left_out else []
+    # A line that states the shipped record's own name speaks of it.
+    named = 0 in told or any(records[n].get("name") == "public" for n in told if n in records)
+    built_in = _built_in_community_rows(records[0]) if 0 in records and not named else []
+    return disabled, in_doubt_rows, built_in
+
+
+#: What a line can state of a record (MikroTik, "SNMP community").
+_COMMUNITY_KEYS = (
+    "addresses", "authentication-password", "authentication-protocol", "comment",
+    "default", "disabled", "encryption-password", "encryption-protocol", "name",
+    "read-access", "security", "write-access",
+)
+
+
+def _may_limit_a_community(line: Unsettled) -> bool:
+    """Whether *line* may take something from the record it changes.
+
+    A new name is a limit: the name is what lets a v1/v2c client in, and
+    the old one is given up.  A comment, ``enable``, every address and
+    the right to read or write take nothing.
+    """
+    if line.command != "set":
+        return line.command != "enable"
+    nothing_taken = {"disabled": "no", "read-access": "yes", "write-access": "yes"}
+    return any(
+        _clients_of(value.strip().lower()) is not None if key == "addresses"
+        else value != nothing_taken.get(key)
+        for key, value in line.values.items() if key != "comment"
+    )
 
 
 #: The ``security`` levels of a record that is an SNMPv3 user, each
@@ -3167,9 +3235,10 @@ def _v3_user(name: str, kv: dict[str, str], *, privacy: bool):
     return user
 
 
-class _BuiltInCommunity:
-    """The record ``/snmp community`` holds from the factory, where no
-    line of the text gives its name.
+def _built_in_community_rows(record: Mapping[str, str]) -> list[str]:
+    """The row for the record ``/snmp community`` holds from the factory,
+    where no line of the text gives its name and SNMP is on: none where
+    it answers no one.
 
     RouterOS has a community of its own, named ``public``, read-only,
     answered to every address (MikroTik, SNMP), and an export leaves out
@@ -3177,54 +3246,23 @@ class _BuiltInCommunity:
     only another of its settings, prints no line that names it.  The
     parser reads no community from such a text, so no output lets that
     name in.  Up to 0.8.2 no row said that the source answers it.
-
-    The name is given by a ``name=`` on a line that selects the record
-    (``set [ find default=yes ]``, ``set 0``, ``set public``), or by any
-    line that states ``name=public``.
     """
+    def said(key: str) -> str:
+        return record.get(key, "").strip().lower()
 
-    def __init__(self) -> None:
-        self._named = False
-        self._says: dict[str, str] = {}
-
-    def read(self, lines: list[str]) -> None:
-        """Keep what the lines of one ``/snmp community`` section say of
-        the record."""
-        for line in ticked(lines):
-            kv = _parse_kv(line)
-            words = line.split(None, 2)
-            if words[:1] == ["set"] and (
-                kv.get("default", "").rstrip("]") == "yes"
-                or words[1:2] in (["0"], ["public"])
-            ):
-                self._says.update(kv)
-                self._named = self._named or "name" in kv
-            elif kv.get("name") == "public":
-                self._named = True
-
-    def rows(self) -> list[str]:
-        """The row, for a router whose SNMP is on: none where a line
-        gives the record's name, or where it answers no one."""
-        def said(key: str) -> str:
-            return self._says.get(key, "").strip().lower()
-
-        if (
-            self._named
-            or said("disabled") in ("yes", "true")
-            or said("read-access") in ("no", "false")
-        ):
-            return []
-        access = "read-write" if said("write-access") in ("yes", "true") else "read-only"
-        version = "SNMPv3" if said("security") in _V3_LEVELS else "v1/v2c"
-        hosts = (
-            "every address" if _clients_of(said("addresses")) is None
-            else "the hosts of a list"
-        )
-        return [
-            f"/snmp community: the router's built-in record answers {version} "
-            f"queries, {access}, from {hosts}, and no line of the text gives "
-            "its name; not translated, so the output gives no access by it"
-        ]
+    if said("disabled") in ("yes", "true") or said("read-access") in ("no", "false"):
+        return []
+    access = "read-write" if said("write-access") in ("yes", "true") else "read-only"
+    version = "SNMPv3" if said("security") in _V3_LEVELS else "v1/v2c"
+    hosts = (
+        "every address" if _clients_of(said("addresses")) is None
+        else "the hosts of a list"
+    )
+    return [
+        f"/snmp community: the router's built-in record answers {version} "
+        f"queries, {access}, from {hosts}, and no line of the text gives "
+        "its name; not translated, so the output gives no access by it"
+    ]
 
 
 #: What ``addresses`` of a community is where it admits every host.

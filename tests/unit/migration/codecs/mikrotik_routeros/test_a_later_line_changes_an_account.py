@@ -179,6 +179,7 @@ OPS_READ = (1, *OPS_IS[1:])
     ('/user disable ops; /user remove "joe b"', OPS_OFF, None),
     ('/user disable ops; remove "joe b"', OPS_OFF, None),
     ("/ip address print; /user disable ops", OPS_OFF, JOE_IS),
+    ("/ip address print; print", OPS_IS, JOE_IS),
     ("/ip address\n/user; disable ops", OPS_OFF, JOE_IS),
     ("set ops address=192.0.2.0/24; print", (15, "fakePass1", ["192.0.2.0/24"], False), JOE_IS),
     ('set ops comment="a; disable ops"', OPS_IS, JOE_IS),
@@ -212,6 +213,11 @@ NOT_READ = "a later line is in a form that is not read"
     ("e ops", NOT_READ),
     ("/user s ops group=read", NOT_READ),
     ("edit ops password", NOT_READ),
+    ("Disable ops", NOT_READ),
+    ("/user DISABLE ops", NOT_READ),
+    # in `/user` or in the menu of the command before the `;`
+    ("/ip address print; disable ops", NOT_READ),
+    ("/ip address\n/user print; disable ops", NOT_READ),
     # a part of a script
     (":do { disable ops }", NOT_READ),
     ("{ dis ops }", NOT_READ),
@@ -243,6 +249,12 @@ def test_a_form_that_is_not_read_closes(line: str, how: str) -> None:
     assert users == {}
     assert len(rows) == 1
     assert rows[0].startswith(f"/user: {how}, so the text does not say which account it limits;")
+
+
+def test_an_account_added_after_a_semicolon_is_read() -> None:
+    users, rows = _read(OPS + "/ip address\n/user print; add group=read name=new\n")
+    assert users == {"ops": OPS_IS, "new": (1, "", [], False)}
+    assert rows == []
 
 
 def test_a_name_an_account_had_before_is_nobodys() -> None:

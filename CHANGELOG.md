@@ -1642,6 +1642,18 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **From RouterOS, an SNMP community that a later line limits keeps its
+  limit.** `set ops addresses=...`, `disable ops` and `remove ops` after
+  the line that adds the community were passed over, and so were such
+  lines for an SNMPv3 user: the target answered it to every host, in a
+  job that said nothing. The last line stands now. A line that limits a
+  community by a number other than 0, or in a form that is not read,
+  does not say which it means: every one added before it is left out,
+  and a row says so. `set public addresses=...` gives the router's own
+  community its name, so it is written with its list. An export never
+  holds such lines. If you translated such a text, check the
+  communities of the output you use.
+
 - **From RouterOS, an account that a later line changes is written as
   that line leaves it.** A text that adds an account and then limits it
   further down (`disable ops`, `set ops group=read`, a new password, a

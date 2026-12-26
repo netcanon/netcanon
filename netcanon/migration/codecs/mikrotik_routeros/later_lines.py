@@ -28,6 +28,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from ...limits import ticked
 
@@ -71,7 +72,7 @@ def _command_of(line: str) -> str | None:
         return _command_of(min(meant)) if len(meant) == 1 and len(word) > 2 else None
     held = any(
         len(word) > 2 and any(command.startswith(word) for command in _CHANGES | {"edit"})
-        for word in set(_WORDS.findall(line))
+        for word in set(_WORDS.findall(line.lower()))
     )
     return None if held else ""
 
@@ -100,6 +101,23 @@ class Unsettled:
         return f"a later {does} {self.by}, so the text does not say which {what} it limits"
 
 
+class Settled(NamedTuple):
+    """What :func:`settle` read.
+
+    Attributes:
+        records: The records by number, in the order they were added (a
+            shipped one first).
+        unsettled: The lines that could not be tied to a record.
+        told: The records whose name a line of the text gives: those it
+            added, renamed, or selected by it.  A shipped record that is
+            not here has a name the text does not show.
+    """
+
+    records: dict[int, dict[str, str]]
+    unsettled: list[Unsettled]
+    told: set[int]
+
+
 def settle(
     lines: Iterable[str],
     parse_kv: Callable[[str], dict[str, str]],
@@ -107,7 +125,8 @@ def settle(
     shipped: Iterable[Mapping[str, str]] = (),
     keys: Iterable[str],
     defaults: Mapping[str, str | None],
-) -> tuple[dict[int, dict[str, str]], list[Unsettled]]:
+    shipped_is_0: bool = False,
+) -> Settled:
     """The records of a menu once every line of it has been applied.
 
     Args:
@@ -120,19 +139,20 @@ def settle(
             what a record holds that does not state one (``None``: not
             known).  A search for another key is not settled: one value
             can be written in two ways (``10.0.0.1``, ``10.0.0.1/32``).
+        shipped_is_0: The first shipped record heads the router's list,
+            so the number 0 is that record for as long as it is there.
 
     Returns:
-        The records by number, in the order they were added (a shipped
-        one first), and the lines that could not be tied to a record.
-        A plain name no record has is the router's own or a mistake: it
-        changes nothing of the text's.
+        The records as they end.  A plain name no record has is the
+        router's own or a mistake: it changes nothing of the text's.
     """
-    menu = _Menu(parse_kv, frozenset(keys), defaults)
+    menu = _Menu(parse_kv, frozenset(keys), defaults, {"0"} if shipped_is_0 else set())
     for record in shipped:
         menu.add(dict(record))
+    menu.told.clear()
     for line in ticked(lines):
         menu.read(line.strip())
-    return menu.records, menu.unsettled
+    return Settled(menu.records, menu.unsettled, menu.told)
 
 
 class _Menu:
@@ -140,10 +160,13 @@ class _Menu:
 
     def __init__(
         self, parse_kv: Callable[[str], dict[str, str]], keys: frozenset[str],
-        defaults: Mapping[str, str | None],
+        defaults: Mapping[str, str | None], numbers: set[str],
     ) -> None:
         self.records: dict[int, dict[str, str]] = {}
         self.unsettled: list[Unsettled] = []
+        self.told: set[int] = set()
+        #: Numbers that are a record's whatever else the router holds.
+        self._numbers = numbers
         self._parse_kv = parse_kv
         self._keys = keys
         self._defaults = defaults
@@ -165,6 +188,7 @@ class _Menu:
         self._looks += 16
 
     def _call(self, number: int, name: str) -> None:
+        self.told.add(number)
         self._by_name.setdefault(name, {})[number] = None
         self._had.setdefault(name.casefold(), set()).add(name)
 
@@ -248,6 +272,8 @@ class _Menu:
 
     def _named(self, word: str) -> tuple[dict[int, None], str]:
         """The records of one name of a selector, and why it cannot be told."""
+        if word in self._numbers and int(word) in self.records:
+            return {int(word): None}, ""
         if word.replace("-", "").isdigit():
             return {}, "number"
         quoted = word[0] == '"'
@@ -271,6 +297,7 @@ class _Menu:
             return dict(found), "a name a line gave to a record by number or search"
         if name not in self._had.get(name.casefold(), {name}):
             return {}, "a name in another letter case"
+        self.told.update(found)
         return self._looked_at(found)
 
     def _search(self, asked: str) -> tuple[list[int], str]:
