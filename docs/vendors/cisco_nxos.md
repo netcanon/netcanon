@@ -827,11 +827,26 @@ translate it again from `show running-config` as the switch prints it.
   stanza for it.  A port in a switchport mode keeps the mode, and a
   sub-interface of it is written under a `! review:` line, which holds
   the job `partial`.  `mgmt0`, a loopback, a VLAN interface and a
-  tunnel never have the line.  A port that says `no switchport` on the
-  source and has neither an address nor a sub-interface is written
-  without it.  ⚠️ Up to 0.8.2 a port with no address of its own was
-  written as a switched port under its sub-interfaces, and a tunnel
-  with an address had the line.  Translate such a config again.
+  tunnel never have the line.  ⚠️ Up to 0.8.2 a port with no address of
+  its own was written as a switched port under its sub-interfaces, and
+  a tunnel with an address had the line.  Translate such a config
+  again.
+- **A routed port with no address, and the members of a routed port
+  channel.**  A port that says `no switchport` on an NX-OS, EOS, OS10
+  or IOS-XE source and has neither an address nor a sub-interface is in
+  no VLAN there, and has the line in the output.  Of two lines of one
+  port, `no switchport` and `switchport`, the last one counts; `default
+  interface <name>` is not read.  Cisco has the members of a port
+  channel all in Layer 2 or all in Layer 3, and puts `no switchport`
+  on a Layer 3 member ahead of `channel-group` (Nexus 9000 Interfaces
+  Configuration Guide, 7.x, "Configuring Port Channels", read as a
+  search excerpt and not on the page), so each member of a port channel
+  that the output writes as routed has the line too, and a member of
+  any other has none.  A source that gives a member of a port channel
+  sub-interfaces of its own contradicts itself: the member has no line
+  for them, and nothing says so.  ⚠️ Up to 0.8.2 neither was written:
+  such a port came out in the switch's default VLAN.  Translate such a
+  config again.
 - **One tag per sub-interface.**  The sub-interface statement this
   codec reads and writes is `encapsulation dot1q <id>`, one tag: a
   source's sub-interface of two tags (IOS-XE `second-dot1q`, EOS

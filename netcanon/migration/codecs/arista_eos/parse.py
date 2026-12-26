@@ -2740,11 +2740,9 @@ def _apply_iface_subcommand(  # noqa: C901
         if modes is not None:
             modes.not_held(iface.name, stated)
         return
-    if line == "no switchport":
-        # Explicit L2→L3.  We don't model L2/L3 state on
-        # CanonicalInterface (beyond ip addresses); record nothing
-        # but keep the branch to avoid falling through to
-        # "unrecognised" tolerance.
+    if trunks is not None and trunks.layer_line(iface.name, line):
+        # ``no switchport``: a routed port, noted on its record once the
+        # config has been read.  ``switchport`` takes it back.
         return
     # GAP 6: ``vrf <name>`` on an Ethernet / Port-Channel / Loopback /
     # Vlan interface sets per-interface VRF membership.

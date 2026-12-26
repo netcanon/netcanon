@@ -131,6 +131,10 @@ class TestAPortOnlyItsSubInterfacesName:
         name = _NAME["cisco_iosxe_cli", target]
         assert list(_stanzas(rendered)) == [name, f"{name}.100"]
         assert _LINE in _stanzas(rendered)[name]
+        # And it is up: its sub-interfaces are down with it.
+        assert "shutdown" not in _stanzas(rendered)[name]
+        if target == "cisco_nxos":
+            assert "no shutdown" in _stanzas(rendered)[name]
 
     @pytest.mark.parametrize(("target", "other"), [
         ("arista_eos", "Ethernet9"), ("cisco_nxos", "Ethernet1/9"),

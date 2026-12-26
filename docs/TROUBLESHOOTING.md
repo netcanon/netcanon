@@ -559,6 +559,14 @@ its own form for it.  What you may see:
   the port or the trunk group in the VLAN it is to be in, or write
   `disable` in the stanza of the port, or of each port of the group.
   The job is `partial` for this line.
+* **`; review: the source says that this port is routed (no
+  switchport), in no VLAN, and AOS-S has no form for that ...`** in an
+  AOS-S interface stanza.  The port has no address, so nothing else in
+  the output shows that it was in no VLAN; here it stays in the default
+  VLAN, open.  **Action:** as for the trunk above.  The job is `partial`
+  for this line.  A port that is shut has `; the source has this port in
+  no VLAN ...` instead, which holds no job: put it in its VLAN before
+  you enable it.
 * **`! review: the source trunk allows no VLAN ...`** in an AOS-CX
   interface stanza, and no `vlan trunk` line.  AOS-CX has no form
   for a trunk that carries nothing: a trunk left with no allowed

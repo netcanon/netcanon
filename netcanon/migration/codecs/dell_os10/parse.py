@@ -289,7 +289,6 @@ _IPV6_CIDR_RE = re.compile(
 _VRF_FORWARDING_RE = re.compile(
     r"^\s+ip\s+vrf\s+forwarding\s+(\S+)\s*$", re.IGNORECASE,
 )
-_NO_SWITCHPORT_RE = re.compile(r"^\s+no\s+switchport\s*$", re.IGNORECASE)
 _SWITCHPORT_MODE_RE = re.compile(
     r"^\s+switchport\s+mode\s+(access|trunk)\s*$", re.IGNORECASE,
 )
@@ -1890,10 +1889,12 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
             current["vrf"] = vm.group(1)
             return
 
-        if _NO_SWITCHPORT_RE.match(line):
+        if trunks.layer_line(current["trunk_key"], line):
             # Routed port.  OS10 defaults physical / LAG ports to L2, so
-            # the routed intent is stated explicitly; leaving
-            # switchport_mode None already encodes "routed".
+            # the routed intent is stated explicitly: noted on the
+            # record once the config has been read.  Not on a member of
+            # a port channel, where OS10 prints the line whatever the
+            # port channel is.
             return
         sm = _SWITCHPORT_MODE_RE.match(line)
         if sm:

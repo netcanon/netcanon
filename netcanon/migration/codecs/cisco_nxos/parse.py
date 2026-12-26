@@ -289,9 +289,9 @@ _VRF_MEMBER_RE = re.compile(r"^\s+vrf\s+member\s+(\S+)\s*$", re.IGNORECASE)
 # render-decides model: set ``switchport_mode`` only on explicit
 # mode/access/trunk lines, leave it ``None`` otherwise, and let render
 # emit ``no switchport`` for a physical/LAG port that carries an IP.
-# ``no switchport`` is consumed (it marks the port routed) but sets no
-# canonical field — ``switchport_mode=None`` already means "routed".
-_NO_SWITCHPORT_RE = re.compile(r"^\s+no\s+switchport\s*$", re.IGNORECASE)
+# ``no switchport`` itself is noted on the port's record
+# (``TrunksByName.layer_line``): on a port with no address nothing
+# else says that it is in no VLAN.
 #: GAP 7: routed sub-interface 802.1Q tag — NX-OS writes lowercase
 #: ``encapsulation dot1q <vlan>`` (e.g. under ``interface Ethernet1/1.100``),
 #: once :func:`_tag_read` has read the statement whole.
@@ -1896,9 +1896,9 @@ def _parse_interfaces(  # noqa: C901
             return
 
         # ── L2 switchport (Phase 2) ──
-        if _NO_SWITCHPORT_RE.match(line):
-            # Routed port — leave switchport_mode None (render emits
-            # ``no switchport`` for a physical/LAG port carrying an IP).
+        if trunks.layer_line(current["trunk_key"], line):
+            # Routed port — leave switchport_mode None; the record is
+            # noted once the config has been read.
             return
         sm = _SWITCHPORT_MODE_RE.match(line)
         if sm:

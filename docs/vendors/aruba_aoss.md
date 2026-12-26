@@ -1255,6 +1255,12 @@ no row; a banner's lines are text, and have no row.
   VLAN you add afterwards), and a trunk of no VLAN is tagged in none.
   Release 0.7.7 and earlier
   tagged a Cisco trunk with no list, and an AOS-CX `all`, in nothing.
+- **AOS-S has no port in no VLAN.**  A port that says `no switchport`
+  on an EOS, NX-OS, OS10 or IOS-XE source and has no address is in no
+  VLAN there.  Here it stays in the default VLAN (VID 1), so its stanza
+  says so in a `; review:` line, which holds the job `partial`.  A port
+  that is shut has a plain comment line instead, and holds nothing: put
+  it in its VLAN before you enable it.  ⚠️ Up to 0.8.2 nothing said it.
 - **The VLAN a port is untagged in is on its allowed list on the
   target.**  AOS-S states a port's untagged VLAN apart from its
   tagged ones (`untagged 1` in one VLAN, `tagged 1` in others), and

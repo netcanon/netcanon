@@ -16,7 +16,7 @@ renderers did.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .._said import review
 from ..canonical.intent import CanonicalInterface
@@ -31,15 +31,77 @@ class PortsOfUnits:
         interfaces: The interfaces to write, in their order: the ones
             asked about, and ahead of a port's first sub-interface a
             record of the port where it had none.
-        routed: The ports that carry a sub-interface and are in no
-            switchport mode.
+        routed: The ports that are in no switchport mode and carry a
+            sub-interface or are said to be routed
+            (:func:`said_routed`).
         switched: The mode of each port that carries one and is
             written as a switched port.
+        members: The members of a routed port channel, for a target
+            that wants its line on each of them as well
+            (:func:`with_members`).
     """
 
     interfaces: list[CanonicalInterface]
     routed: frozenset[str]
     switched: dict[str, str]
+    members: frozenset[str] = frozenset()
+
+
+def said_routed(
+    interfaces: list[CanonicalInterface], is_a_port: Callable[[str], bool],
+) -> frozenset[str]:
+    """The ports of *interfaces* the source says are routed (``no
+    switchport``), in lower case: they are in no VLAN.
+
+    A port map can put two source ports on one name.  Where a record of
+    the name has a switchport mode, or is a member of a LAG, the name is
+    not among them: the mode stands.
+
+    Args:
+        interfaces: The interfaces of the output.
+        is_a_port: Whether a name is a port or a port channel of the
+            target.
+    """
+    said = {
+        iface.name.lower() for iface in interfaces
+        if iface._no_switchport and is_a_port(iface.name)
+    }
+    if not said:
+        return frozenset()
+    return frozenset(said - {
+        iface.name.lower() for iface in interfaces
+        if iface.switchport_mode is not None or iface.lag_member_of
+    })
+
+
+def with_members(
+    ports: PortsOfUnits, is_a_port: Callable[[str], bool],
+) -> PortsOfUnits:
+    """*ports* with the members of each port channel that is written as
+    a routed one.
+
+    NX-OS wants the members of a port channel to be all switched or all
+    routed, and the steps for a routed one have ``no switchport`` on the
+    member ahead of ``channel-group`` (Cisco, Nexus 9000 Interfaces
+    Configuration Guide, read as a search excerpt).  A member whose
+    port channel is not among the interfaces is left as it is.
+    """
+    in_a_mode = {
+        iface.name.lower() for iface in ports.interfaces
+        if iface.switchport_mode is not None
+    }
+    routed = {
+        iface.name.lower() for iface in ports.interfaces
+        if is_a_port(iface.name) and (
+            iface.ipv4_addresses or iface.ipv6_addresses
+            or iface.dhcp_client or iface.dhcp_client_v6
+            or iface.name.lower() in ports.routed
+        )
+    } - in_a_mode
+    return replace(ports, members=frozenset(
+        iface.name.lower() for iface in ports.interfaces
+        if iface.lag_member_of and iface.lag_member_of.lower() in routed
+    ))
 
 
 def ports_of_units(
@@ -81,7 +143,9 @@ def ports_of_units(
         listed.append(iface)
     return PortsOfUnits(
         interfaces=listed,
-        routed=frozenset(name for name in ports if modes[name] is None),
+        routed=frozenset(
+            name for name in ports if modes[name] is None
+        ) | said_routed(interfaces, is_a_port),
         switched={
             name: mode for name in ports
             if (mode := modes[name]) and name not in routed_already

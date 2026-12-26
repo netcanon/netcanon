@@ -1399,6 +1399,12 @@ translate it again from `show running-config` as the device prints it.
   device "dhcp"`, `gateway=dhcp`) in a job that said `completed`;
   after an interface (`ip route ... GigabitEthernet1 dhcp`) it was
   read past, and the route went out that port with no next hop.
+- **`no switchport` on a port with no address** (CLI codec) — read:
+  the port is in no VLAN, and EOS, NX-OS, OS10 and AOS-S outputs say
+  so.  An IOS-XE output does not have the line yet, on any port: on a
+  Catalyst, write `no switchport` on each port that has an address or a
+  sub-interface before its address.  ⚠️ Up to 0.8.2 the line was not
+  read, and the port came out in the default VLAN of a switch.
 - **No `terminal length 0`.**  Netcanon uses `--More--`
   space-injection for paging.  This is a hard rule (see
   [`../../AGENTS.md`](../../AGENTS.md)) — don't try to bypass.

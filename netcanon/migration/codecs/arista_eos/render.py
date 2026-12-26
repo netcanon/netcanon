@@ -295,7 +295,8 @@ def _says_no_switchport(iface: Any, parents: frozenset[str]) -> bool:
     port mode", and a switched port ignores its IP configuration
     (Arista, EOS User Manual, read as a search excerpt).  So the line
     belongs on every one of them that has an address of either family,
-    and on one that carries sub-interfaces (*parents*, in lower case).
+    on one that carries sub-interfaces, and on one the source says is
+    routed (*parents*, in lower case: ``PortsOfUnits.routed``).
     Up to 0.8.2 it was written for :func:`_routed` alone: a port
     channel's address and a port's only IPv6 address did nothing.
 

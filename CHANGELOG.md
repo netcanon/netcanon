@@ -1642,6 +1642,23 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **A routed port with no address is no longer put in a VLAN.** A port
+  that says `no switchport` and has no address is in no VLAN. From EOS,
+  NX-OS, OS10 or IOS-XE it came out as an ordinary switched port, in the
+  default VLAN of the target switch, and nothing said so. If you
+  translated such a config with 0.8.2 or earlier, look for these ports
+  and translate it again:
+
+  - Onto EOS, NX-OS and OS10 the port has `no switchport` now. On NX-OS
+    so has each member of a port channel that is written as routed.
+  - AOS-S has no form for a port in no VLAN. A comment line in the port's
+    stanza says so, and the job is `partial`. A port that is shut has a
+    comment only.
+
+  An IOS-XE output does not have the line yet. `default interface` is not
+  read: a port reset that way later in the text keeps what it said
+  before.
+
 - **On EOS and NX-OS, a routed port is written as one.** Their ports are
   switched until the config says `no switchport`, and what needs a routed
   port does nothing on a switched one. If you translated a config onto

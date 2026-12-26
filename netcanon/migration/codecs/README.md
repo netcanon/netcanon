@@ -1801,7 +1801,11 @@ the policy locally:
   is_a_port)` gives the interfaces to write, with a record for a port
   that only its sub-interfaces name; the ports to write as routed; and
   the ports that keep a switchport mode, for whose sub-interfaces
-  `on_a_switched_port` gives the `review:` line.
+  `on_a_switched_port` gives the `review:` line.  `said_routed` gives
+  the ports the source says are routed (`no switchport`), which four
+  parsers note through `TrunksByName.layer_line`, never on a member of
+  a LAG; and `with_members` the members of a routed port channel, for
+  NX-OS.
 
 * **`netcanon/migration/codecs/_hsrp.py`** -- what an HSRP group
   states, read the same way from the IOS-XE CLI grammar (`standby

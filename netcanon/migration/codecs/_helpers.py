@@ -2108,6 +2108,10 @@ class TrunksByName:
         # The LAG each interface's stanza names (``channel-group N``),
         # by the LAG's key: the one stated last.
         self._member_of: dict[str, str] = {}
+        # Whether each interface says that it is routed (``no
+        # switchport``) or switched (``switchport``): the line met
+        # last.
+        self._routed: dict[str, bool] = {}
         # The interfaces that have stated an allowed line since a
         # record of them was last made: in the stanza being read.
         self._in_this_stanza: set[str] = set()
@@ -2156,6 +2160,31 @@ class TrunksByName:
         VLAN, and is owed no default.  A parser that keeps one
         record a name has it on the record."""
         self._native_stated.add(key)
+
+    def layer_line(self, key: str, line: str) -> bool:
+        """Read *line* of interface *key* where it is ``no
+        switchport`` or ``switchport`` alone: whether the port is
+        routed or switched, the line met last.  Returns whether it was
+        one of the two (:meth:`settle` says what becomes of it)."""
+        words = line.lower().split(None, 2)
+        if words not in (["no", "switchport"], ["switchport"]):
+            return False
+        self._routed[key] = words[0] == "no"
+        return True
+
+    def _settle_routed(self) -> None:
+        """Note on each record of a port that says it is routed that it
+        does.  Not where a record of the interface has a switchport
+        mode, which the output keeps, and not on a member of a LAG:
+        OS10 prints ``no switchport`` on each of them, whatever the
+        LAG is, so there the line does not say "in no VLAN"."""
+        others = {
+            key for iface, key, _own, _allowed, _from in self._made
+            if iface.switchport_mode is not None or iface.lag_member_of
+        } | self._member_of.keys()
+        for iface, key, _own, _allowed, _from in self._made:
+            if self._routed.get(key) and key not in others:
+                iface._no_switchport = True
 
     def member_line(self, key: str, lag_key: str) -> None:
         """Interface *key* is a member of the LAG whose key is
@@ -2370,6 +2399,7 @@ class TrunksByName:
                 iface.trunk_native_vlan = unstated_native_vlan(
                     self._codec, allowed,
                 )
+        self._settle_routed()
 
 
 def _digits_of(ordered: list[int]) -> int:

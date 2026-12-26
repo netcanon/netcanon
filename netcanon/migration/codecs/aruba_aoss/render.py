@@ -76,7 +76,12 @@ from ..._radius_secrets import (
 from ..._said import review, review_line
 from ..._time_zones import time_timezone_lines
 from ..._usm_keys import protocols_lacked, unstated_cipher, user_usm_is_migratable, user_usm_kind
-from ...canonical.intent import CanonicalIntent, CanonicalSNMPv3User, is_discard_hop
+from ...canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalSNMPv3User,
+    is_discard_hop,
+)
 from ...canonical.port_names import collect_port_names
 from ...canonical.transforms import (
     _natural_port_sort_key,
@@ -94,6 +99,7 @@ from .._helpers import (
     mode_not_written_review,
     no_trap_community,
 )
+from .._routed_ports import said_routed
 from ..base import RenderError
 from .accounts import account_lines
 from .dhcp_pools import Rendered, Stanza, render_pools
@@ -659,10 +665,56 @@ def _trunks_of_no_vlan(
     }
 
 
-def _of_no_vlan(group: bool) -> str:
+def _routed_in_no_vlan(tree: CanonicalIntent, on_vlan_1: set[str]) -> set[str]:
+    """The ports the source says are routed (``no switchport``), by name
+    (one spelling each), that no line of the output's VLANs names and
+    that are in no trunk group: the source has them in no VLAN, and
+    AOS-S has no form for that (:func:`_trunks_of_no_vlan`).
+
+    Not one with an address, whose own review line says that it has to
+    go into a VLAN and that the port is to be untagged in it.
+    """
+    said = said_routed(tree.interfaces, _is_a_port_of_the_device)
+    if not said:
+        return set()
+    named = on_vlan_1 | {
+        one_spelling(port)
+        for vlan in tree.vlans for port in (*vlan.tagged_ports, *vlan.untagged_ports)
+    } | {one_spelling(port) for lag in tree.lags for port in lag.members}
+    return {
+        one_spelling(iface.name) for iface in tree.interfaces
+        if iface.name.lower() in said and not (
+            iface.ipv4_addresses or iface.ipv6_addresses
+            or iface.dhcp_client or iface.dhcp_client_v6
+        )
+    } - named
+
+
+def _routed_in_no_vlan_line(iface: CanonicalInterface) -> str:
+    """What the stanza of a port of :func:`_routed_in_no_vlan` says.  A
+    port that is up is open in the default VLAN, which holds the job.
+    One that is shut is not, and the comment says what to do before it
+    is enabled."""
+    if not iface.enabled:
+        return (
+            "   ; the source has this port in no VLAN: put it in the VLAN "
+            "it is to be in before it is enabled"
+        )
+    return "   ; review: " + review(
+        _of_no_vlan(
+            trunk_number(iface.name) is not None,
+            "the source says that this port is routed (no switchport), "
+            "in no VLAN",
+        ),
+        f"interface {_stanza_name(iface.name)}",
+    )
+
+
+def _of_no_vlan(group: bool, what: str = "this trunk carries no VLAN") -> str:
     """What the stanza of a trunk of :func:`_trunks_of_no_vlan` says:
-    what AOS-S does with the port, or with the trunk group (*group*), in
-    HPE's words (:data:`_A_PORT_STAYS_IN_VLAN_1`).  No page of HPE's
+    *what* the source has, and what AOS-S does with the port, or with
+    the trunk group (*group*), in HPE's words
+    (:data:`_A_PORT_STAYS_IN_VLAN_1`).  No page of HPE's
     read for this shows ``disable`` on a trunk group, so for one the
     line speaks of its ports."""
     stays, shut = (
@@ -670,7 +722,7 @@ def _of_no_vlan(group: bool) -> str:
         else ("the port remains in the default VLAN (VID 1)", "it")
     )
     return (
-        f"this trunk carries no VLAN, and AOS-S has no form for that: "
+        f"{what}, and AOS-S has no form for that: "
         f"{stays} -- put it in the VLAN it is to be in, or disable {shut}"
     )
 
@@ -1336,6 +1388,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     }
     out_of_1 = _out_of_vlan_1(tree, on_vlan_1)
     of_no_vlan = _trunks_of_no_vlan(tree, on_vlan_1)
+    routed_in_none = _routed_in_no_vlan(tree, on_vlan_1)
     taken_out = {one_spelling(port) for port in out_of_1}
 
     def _said_of(vid: int) -> list[str]:
@@ -1698,7 +1751,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             and not iface.dhcp_client
             and _is_a_port_of_the_device(iface.name)
             and one_spelling(iface.name) in given_back
-            and one_spelling(iface.name) not in of_no_vlan
+            and one_spelling(iface.name) not in of_no_vlan | routed_in_none
             and not a_mode_not_written("aruba_aoss", iface.switchport_mode)
         ):
             continue
@@ -1736,6 +1789,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 _of_no_vlan(trunk_number(iface.name) is not None),
                 f"interface {_stanza_name(iface.name)}",
             ))
+        if one_spelling(iface.name) in routed_in_none:
+            lines.append(_routed_in_no_vlan_line(iface))
         if _LOOPBACK_NAME_RE.fullmatch(iface.name):
             lines.extend(_loopback_addresses(iface)[0])
         elif iface.ipv4_addresses or iface.ipv6_addresses:

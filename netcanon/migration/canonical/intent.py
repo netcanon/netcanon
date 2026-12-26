@@ -474,10 +474,18 @@ class CanonicalInterface(BaseModel):
     #: The ``set alias`` of a FortiOS interface whose ``set description``
     #: is the description here, ``""`` where it states no alias, and
     #: ``None`` on any other interface.  For the FortiOS renderer, the
-    #: one that writes both lines.  What walks the fields of the tree does not see it:
-    #: the renderer writes it on one line itself, and the sanitiser
-    #: empties it.  In no answer of the API.
+    #: one that writes both lines.  What walks the fields of the tree
+    #: does not see it: the renderer writes it on one line itself, and
+    #: the sanitiser empties it.  In no answer of the API.
     _alias: str | None = PrivateAttr(default=None)
+    #: Whether the source says that the port is routed (``no
+    #: switchport`` on IOS-XE, EOS, NX-OS and OS10): it is in no VLAN,
+    #: which on a port with no address nothing else in the tree says.
+    #: Never set for a port in a switchport mode or for a member of a
+    #: LAG (:meth:`.._helpers.TrunksByName.settle`).  A renderer asks
+    #: :func:`~netcanon.migration.codecs._routed_ports.said_routed`.
+    #: A note for the renderers, in no answer of the API.
+    _no_switchport: bool = PrivateAttr(default=False)
 
     def model_post_init(self, context: Any, /) -> None:
         charge("interfaces", 1, self.__dict__.get("name", ""))

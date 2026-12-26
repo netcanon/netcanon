@@ -2008,6 +2008,12 @@ def _parse_interfaces(  # noqa: C901
                 })
             return
 
+        if trunks.layer_line(current["trunk_key"], line):
+            # A routed port of a switch: noted on its record once the
+            # config has been read.  Up to 0.8.2 the line was not read,
+            # and a port with no address was in a VLAN on the target.
+            return
+
         sm = _SWITCHPORT_MODE_RE.match(line)
         if sm:
             # A mode the tree holds is held whole (``dynamic auto``,

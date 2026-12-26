@@ -562,6 +562,12 @@ distributed-anycast-gateway concept at all:
   written, and a review line in the stanza says so, which holds the
   job.  Up to 0.8.2 it was neither read nor written, and nothing
   said so.
+- **`no switchport` on a member of a port channel** — OS10 prints the
+  line on every member, whatever the port channel is, so it is not
+  taken to say that the member is in no VLAN, and it is not written on
+  one.  On a port that is no member the line is read and written, with
+  an address or with none: such a port is in no VLAN.  Up to 0.8.2 one
+  with no address was written without it, on EOS and NX-OS as well.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
 - **`/vlans/vlan/description`** — OS10 carries exactly one human label

@@ -648,12 +648,18 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   tunnel or `Vxlan1`.  A port in a switchport mode keeps the mode,
   whatever address the source states beside it; a sub-interface of
   such a port is written under a `! review:` line, which holds the job
-  `partial`.  A port that says `no switchport` on the source and has
-  neither an address nor a sub-interface is written without the line.
+  `partial`.  A member of a port channel that has sub-interfaces of its
+  own, which a source cannot mean, has no line for them, and nothing
+  says so.  A port that says `no switchport` on an EOS, NX-OS, OS10
+  or IOS-XE source and has neither an address nor a sub-interface is in
+  no VLAN there, and has the line as well.  Of two lines of one port,
+  `no switchport` and `switchport`, the last one counts; `default
+  interface <name>` is not read.
   ⚠️ Up to 0.8.2 only an Ethernet port with an IPv4 address or a DHCP
   client had it: the address of a port channel, a port's only IPv6
   address and every sub-interface of a port with no address did
-  nothing on the switch.  Translate such a config again.
+  nothing on the switch, and a routed port with no address came out in
+  the switch's default VLAN.  Translate such a config again.
 - **A VLAN's address with no interface of its own gets one, once.**
   A source can hold a VLAN's address on the VLAN itself: Junos folds
   the address of an `irb` unit that a VLAN binds with `l3-interface`

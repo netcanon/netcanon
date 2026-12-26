@@ -486,6 +486,14 @@ def _ports_in_modes_a_target_writes_no_line_for() -> CanonicalIntent:
     )
 
 
+def _a_routed_port_with_no_address() -> CanonicalIntent:
+    """A port in no VLAN, under a name AOS-S reads as a port: AOS-S has
+    no form for that."""
+    port = CanonicalInterface(name="5", enabled=True)
+    port._no_switchport = True
+    return CanonicalIntent(hostname="s32", interfaces=[port])
+
+
 def _a_v3_user_of_protocols_a_target_lacks() -> CanonicalIntent:
     """An SNMPv3 user of SHA-224 and 3DES whose keys are passphrases:
     RouterOS, OS10 and AOS-S have neither protocol, AOS-CX, FortiOS and
@@ -1488,6 +1496,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     ),
     "two VRFs of one L3 VNI": _two_vrfs_of_one_l3_vni,
     "a flood peer of IPv6": _a_flood_peer_of_ipv6,
+    "a routed port with no address": _a_routed_port_with_no_address,
     "a VRF's VNI with a group": _a_vrfs_vni_with_a_group,
     "an MTU past a target's largest": _an_mtu_past_a_targets_largest,
     "a link-local address of another length": _a_link_local_address_of_another_length,

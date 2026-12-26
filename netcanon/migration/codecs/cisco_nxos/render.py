@@ -95,7 +95,12 @@ from .._helpers import (
     written_as_another_protocol,
 )
 from .._hsrp import V1_GROUP_MAX
-from .._routed_ports import PortsOfUnits, on_a_switched_port, ports_of_units
+from .._routed_ports import (
+    PortsOfUnits,
+    on_a_switched_port,
+    ports_of_units,
+    with_members,
+)
 from . import port_names as _port_names
 from . import vrrp as _vrrp
 
@@ -373,10 +378,10 @@ def render_intent(tree: CanonicalIntent) -> str:
     # say the line for every trunk, and no record of its interface
     # has a native VLAN.
     stated = native_vlan_stated(tree.interfaces)
-    units = ports_of_units(
+    units = with_members(ports_of_units(
         [*tree.interfaces, *synth_svis], _is_a_port,
         is_written=lambda unit: unit.dot1q_inner_vlan is None,
-    )
+    ), _is_a_port)
     ordered = _sort_interfaces_nxos(units.interfaces)
     no_room = _dhcp_clients_past_the_limit(ordered)
     vrrp_version = _switch_vrrp_version(ordered)
@@ -916,8 +921,9 @@ def _render_switchport_lines(
     Extracted from ``_render_interface`` to keep it under the cyclomatic-
     complexity gate.  Physical, LAG, and unknown cross-vendor names default
     to L2 on NX-OS, so a routed one gets an explicit ``no switchport``:
-    one with an address, and one that carries sub-interfaces (*units*)
-    unless it is a member of a port channel.
+    one with an address, and of *units* one that carries sub-interfaces
+    or that the source says is routed, and the members of a routed port
+    channel (:func:`.._routed_ports.with_members`).
     """
     # A tunnel is asked for by its name: the classifier has no such kind,
     # so up to 0.8.2 a tunnel with an address was given ``no switchport``.
@@ -972,7 +978,9 @@ def _render_switchport_lines(
         # A DHCP client is routed as well.
         out.append("  no switchport")
         return out
-    elif units and iface.name.lower() in units.routed and not iface.lag_member_of:
+    elif units and iface.name.lower() in (
+        units.members if iface.lag_member_of else units.routed
+    ):
         out.append("  no switchport")
     if iface.switchport_mode != "trunk":
         # Trunk lines on a port that is not a trunk: NX-OS keeps them

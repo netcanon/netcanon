@@ -148,6 +148,7 @@ from .._helpers import (
     written_as_a_vrf_said,
     written_as_another_protocol,
 )
+from .._routed_ports import said_routed
 from . import parse as _parse
 from . import port_names as _port_names
 
@@ -321,6 +322,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     # ── Interfaces ──
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     untagged_stated = _untagged_stated(tree.interfaces)
+    said = said_routed(to_render, _is_a_port)
     _, name_not_written = _vlan_names_on_svis(tree)
     svis = _svis_by_vlan(tree.interfaces)
     for vlan_id, name in vlan_interfaces_by_another_name(tree, svis).items():
@@ -331,7 +333,7 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.extend(_render_interface(
             iface, lag_mode_by_name, untagged_stated,
             vlan_name=name_not_written.get(iface.name, ""),
-            vrrp_version=vrrp_version,
+            vrrp_version=vrrp_version, said=said,
         ))
         lines.append("!")
 
@@ -868,8 +870,17 @@ _VLAN_1_ON_THE_LIST = (
 )
 
 
+def _is_a_port(name: str) -> bool:
+    """Whether *name* is an OS10 port or port channel, which a config
+    says is routed."""
+    return "." not in name and _port_names.classify_port_name(name).kind in (
+        "physical", "lag",
+    )
+
+
 def _render_switchport_lines(
     iface: CanonicalInterface, untagged_stated: frozenset[str] = frozenset(),
+    said: frozenset[str] = frozenset(),
 ) -> list[str]:
     """The L2 switchport lines for an interface.
 
@@ -887,6 +898,8 @@ def _render_switchport_lines(
             that states one, and is written no ``no switchport access
             vlan``: OS10 applies the stanzas in turn, and the line would
             take that VLAN back.
+        said: The ports the source says are routed
+            (:func:`.._routed_ports.said_routed`).
     """
     kind = _port_names.classify_port_name(iface.name).kind
     if kind in ("svi", "loopback", "mgmt"):
@@ -944,10 +957,14 @@ def _render_switchport_lines(
             out.append(" switchport mode access")
     elif a_mode_not_written("dell_os10", iface.switchport_mode):
         out.append(" ! review: " + mode_not_written_review("OS10", iface))
-    elif iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
+    elif (
+        iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client
+        or iface.name.lower() in said
+    ):
         # Routed physical / LAG port — OS10 defaults switched ports to
         # L2, so the routed intent must be stated explicitly.  A DHCP
-        # client is routed as well.
+        # client is routed as well, and so is a port with no address
+        # that the source says is.
         out.append(" no switchport")
     return out
 
@@ -977,8 +994,10 @@ def _render_interface(
     untagged_stated: frozenset[str] = frozenset(),
     vlan_name: str = "",
     vrrp_version: int | None = None,
+    said: frozenset[str] = frozenset(),
 ) -> list[str]:
-    """Render one interface stanza.
+    """Render one interface stanza (*said*: see
+    :func:`_render_switchport_lines`).
 
     ``ip vrf forwarding`` precedes ``ip address`` because changing an
     interface's VRF clears its addresses on commit.  *untagged_stated*
@@ -1018,7 +1037,7 @@ def _render_interface(
                     f" ! {active_backup_review(f'port-channel{index}')}"
                 )
 
-    block.extend(_render_switchport_lines(iface, untagged_stated))
+    block.extend(_render_switchport_lines(iface, untagged_stated, said))
 
     if iface.mtu is not None:
         # The link MTU is a frame size: Dell's example puts "tagged
