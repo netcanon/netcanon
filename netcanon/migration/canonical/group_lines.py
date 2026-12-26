@@ -34,11 +34,11 @@ if TYPE_CHECKING:
 
 #: A word after which a VLAN stands, by its id or its name: ``vlan
 #: members``, ``protocols vstp vlan``, ``guest-vlan``.
-_THEN_A_VLAN = re.compile(r"(?:[a-z0-9-]+-)?vlan")
+_THEN_A_VLAN = re.compile(r"(?<![a-z0-9-])(?:[a-z0-9-]+-)?vlan")
 
 #: One after which its id stands and nothing else: ``vlan-id``,
 #: ``native-vlan-id``, ``vlan-id-list``, a filter's ``user-vlan-id``.
-_THEN_AN_ID = re.compile(r"(?:[a-z0-9-]+-)?vlan-id(?:-list)?")
+_THEN_AN_ID = re.compile(r"(?<![a-z0-9-])(?:[a-z0-9-]+-)?vlan-id(?:-list)?")
 
 #: One after which ONE range stands, which cannot be written as two.
 _THEN_ONE_RANGE = frozenset({"vlan-id-range"})
