@@ -151,6 +151,10 @@ FORMS: dict[str, tuple[list[str], list[Entry], Any, list[str], str | None]] = {
 }
 
 
+#: How the row for the interfaces a FortiGate answers SNMP on begins.
+ANSWERED_ON = "config system interface / set allowaccess: "
+
+
 def _read(text: str) -> tuple[Any, list[str], list[str]]:
     """The community's list (or ``"left out"``), its trap hosts, and the
     rows of the parse that name SNMP."""
@@ -162,7 +166,11 @@ def _read(text: str) -> tuple[Any, list[str], list[str]]:
         clients = communities[0].clients
     hosts = [h.address for h in (tree.snmp.trap_hosts if tree.snmp else [])]
     rows = [r for r in tree.dropped_tier3_sections if "snmp" in r]
-    return clients, hosts, rows
+    # The interfaces that answer SNMP have a row of their own, where a
+    # community is read.
+    of_the_interfaces = [r for r in rows if r.startswith(ANSWERED_ON)]
+    assert len(of_the_interfaces) == bool(communities), rows
+    return clients, hosts, [r for r in rows if r not in of_the_interfaces]
 
 
 @pytest.mark.parametrize("case", sorted(FORMS))

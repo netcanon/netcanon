@@ -520,6 +520,12 @@ def test_the_fortios_parser_reads_each_entry(case: str) -> None:
         (address, "fakeC") for address in trap_hosts
     ]
     rows = [r for r in tree.dropped_tier3_sections if "snmp" in r]
+    # The interfaces that answer SNMP have a row of their own, where a
+    # community is read.
+    answered_on = "config system interface / set allowaccess: "
+    of_the_interfaces = [r for r in rows if r.startswith(answered_on)]
+    assert len(of_the_interfaces) == bool(communities), rows
+    rows = [r for r in rows if r not in of_the_interfaces]
     if row is None:
         assert rows == []
     else:
