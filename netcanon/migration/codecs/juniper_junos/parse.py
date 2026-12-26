@@ -5269,7 +5269,8 @@ def _rows_of_groups(lost: dict[str, int], ranges: list[str], whole: list[str]) -
         rows.append(
             f"groups {a_few_named(whole)}: a condition of a filter or a policy "
             "names a routed unit that is left out, and would match another "
-            "one: no line of the group is written back"
+            "one: no line of the group is written back; a filter or policy it "
+            "defined can still be named elsewhere"
         )
     return rows
 

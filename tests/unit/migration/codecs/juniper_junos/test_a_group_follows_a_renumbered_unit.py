@@ -188,6 +188,24 @@ def test_a_condition_on_a_unit_left_out_takes_its_group() -> None:
     assert "no line of the group is written back" in row
 
 
+def test_a_filter_that_went_with_its_group_can_still_be_applied() -> None:
+    """Another group applies it by its name: that line stands, and the row
+    says that the output can name what it does not define."""
+    applied = "interfaces ge-0/0/1 unit 0 family inet filter input F"
+    job = _job(
+        _BASE + "set apply-groups H\n"
+        + _in_group([
+            "firewall family inet filter F term T from interface irb.101",
+            "firewall family inet filter F term T then discard",
+        ])
+        + _in_group([applied], "H"),
+    )
+    assert _group(job) == []
+    assert _group(job, "H") == [applied]
+    (row,) = _rows(job)
+    assert row.endswith("; a filter or policy it defined can still be named elsewhere")
+
+
 @pytest.mark.parametrize("line", [
     "system services dhcp-local-server group g interface irb.5 upto irb.9",
     "system services dhcp-local-server group g interface irb.3 upto irb.7",
