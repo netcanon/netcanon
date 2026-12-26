@@ -215,6 +215,49 @@ def test_a_unit_with_another_number_goes_by_its_vlans() -> None:
         assert f"ip route 192.0.2.0/24 Vlan{number}\n" in job.rendered
 
 
+# --- The older device, ``vlan.<N>`` -----------------------------------------
+
+
+def _older(text: str) -> str:
+    return text.replace("irb.", "vlan.").replace("interfaces irb ", "interfaces vlan ")
+
+
+@pytest.mark.parametrize("use", ["route", "route-first", "dhcp", "tracked", "vtep"])
+def test_a_vlan_and_its_older_unit_have_one_number(use: str) -> None:
+    job = _job(_JUNOS, _older(_USES[use]), {20: 40})
+    lines = job.rendered.splitlines()
+    assert "set vlans users vlan-id 40" in lines
+    assert "set vlans users l3-interface vlan.40" in lines
+    assert f"set interfaces vlan unit 40 family inet address {_ITS}/24" in lines
+    assert "vlan.20" not in job.rendered and "vlan unit 20" not in job.rendered
+
+
+def test_two_older_units_swap() -> None:
+    other = _UNIT.replace("20", "30").replace("users", "lab").replace(_ITS, "203.0.113.9")
+    lines = _job(_JUNOS, _older(_USES["route"] + other), {20: 30, 30: 20}).rendered.splitlines()
+    for line in (
+        "set vlans users l3-interface vlan.30", "set vlans lab l3-interface vlan.20",
+        f"set interfaces vlan unit 30 family inet address {_ITS}/24",
+        "set interfaces vlan unit 20 family inet address 203.0.113.9/24",
+        "set routing-options static route 192.0.2.0/24 next-hop vlan.30",
+    ):
+        assert line in lines, line
+
+
+def test_a_dropped_vlan_takes_its_older_unit_and_the_route() -> None:
+    job = _job(_JUNOS, _older(_USES["route"]), {20: None})
+    assert _ITS not in job.rendered and "192.0.2.0/24" not in job.rendered
+    assert any("'vlan.20' removed" in line and _ITS in line for line in job.warnings)
+    assert job.status is MigrationJobStatus.partial
+
+
+def test_two_older_vlans_made_one_have_one_unit() -> None:
+    other = _UNIT.replace("20", "30").replace("users", "lab").replace(_ITS, "203.0.113.9")
+    job = _job(_JUNOS, _older(_USES["route"] + other), {20: 30})
+    assert set(_holders(job, _JUNOS)) == set(_holders(job, _JUNOS, "203.0.113.9")) == {"vlan.30"}
+    assert "vlan.20" not in job.rendered
+
+
 # --- FortiOS states whether an interface is up ------------------------------
 
 

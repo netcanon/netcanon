@@ -1210,7 +1210,8 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   group that names it.  The Tier-3 banner lists the units that go by
   another number: what you add by hand, an OSPF interface say, has to
   name the new one.  The older device, `l3-interface vlan.5`, is read
-  the same way and stays `vlan`.  A unit whose number a VLAN's own
+  the same way and stays `vlan`; a VLAN map gives it, and the line that
+  binds it, the VLAN's new number.  A unit whose number a VLAN's own
   unit takes this way, and which no VLAN with a number names, is left
   out and said.  ⚠️ Up to 0.8.2 the unit's number was taken for the
   VLAN's: the address above was VLAN 5's on every target.  Translate

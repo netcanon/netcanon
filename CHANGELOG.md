@@ -1443,6 +1443,15 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VLAN of the older Junos grammar keeps its interface when a VLAN
+  map renumbers it.**  Between two Junos configs, a VLAN with
+  `l3-interface vlan.20` made VLAN 40 came out with no `l3-interface`
+  line, its address on `vlan unit 20` still, and a route out of
+  `vlan.20`, in a job that could say `completed`.  The unit, the line
+  that binds it and what names it go by the new number.  0.8.2 wrote
+  no `l3-interface vlan.<N>` line at all, with a map or without: look
+  for it in a Junos config that 0.8.2 made from one with such units.
+
 - **A route, a DHCP pool, a VTEP or a VRRP group that names a VLAN's
   Junos interface names the one in the output.**  A static route with
   `next-hop irb.20` came out onto IOS-XE, NX-OS, EOS, AOS-CX, OS10,

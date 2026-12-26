@@ -1383,11 +1383,11 @@ def _name_of_its_vlan(
 ) -> str:
     """*name*, the interface of VLAN *old_id*, for that VLAN renumbered
     *new_id*: the target's own name for it where *name* is that, any
-    spelling of ``Vlan<N>`` with the new id in it, and otherwise *name*,
-    which says no VLAN."""
+    spelling of ``Vlan<N>`` with the new id in it (``vlan.<N>`` of the
+    older Junos grammar too), and otherwise *name*, which says no VLAN."""
     if interface_name is not None and name and name == interface_name(old_id):
         return interface_name(new_id)
-    if vlan_of_interface(name) == old_id:
+    if vlan_of_interface(name) == old_id or name == f"vlan.{old_id}":
         return f"{name.rstrip('0123456789')}{new_id}"
     return name
 
