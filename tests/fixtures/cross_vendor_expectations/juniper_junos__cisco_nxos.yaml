@@ -66,7 +66,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Preserved on 10 of 11 cells; the eleventh drifts by GAINING a value the
+      Preserved on 11 of 12 cells; the eleventh drifts by GAINING a value the
       source never had.  `tsg8139_evpn_leaf_dhcpv6_junos232` carries no
       `set system host-name`, and the NX-OS render cannot emit "no hostname"
       — its VDC scaffold needs a name — so it opens with `hostname switch` +
@@ -107,8 +107,8 @@ per_field_expectation:
       back by its parser, and any other name as a comment line that holds
       the job (since 2026-12-06): a named zone is not written, the
       platform taking an offset and a summer-time rule, and no rule is
-      derived from the name.  Measured over 11 cells: drifted on 2,
-      preserved on 1, both sides empty on 8.
+      derived from the name.  Measured over 12 cells: drifted on 2,
+      preserved on 1, both sides empty on 9.
     references: [junos-nxos-surface]
 
   syslog_servers:
@@ -131,7 +131,7 @@ per_field_expectation:
       cross-mesh audit scores name STABILITY; native translation
       belongs to the orchestrator's port-rename layer, which this path
       does not engage.  Preserved on 10
-      of 11 cells, including `irb.<vid>` units and `fxp0`.  On
+      of 12 cells, including `irb.<vid>` units and `fxp0`.  On
       `saidvandeklundert_snmpv3_junos172` the list GAINS a record (49 -> 50):
       the Junos parser folds the address of `irb.698` onto VLAN 698 and keeps
       no interface for the unit, NX-OS states a VLAN's address on `interface
@@ -158,7 +158,7 @@ per_field_expectation:
 
   "interfaces[].description":
     disposition: good
-    note: "Free-form descriptions round-trip.  Preserved on 8 of 11 cells.  On 1 further cell the whole `interfaces` list drifted at once (see `interfaces[].name`)."
+    note: "Free-form descriptions round-trip.  Preserved on 8 of 12 cells.  On 2 further cells the whole `interfaces` list drifted at once (see `interfaces[].name`)."
     references: [junos-nxos-surface]
 
   "interfaces[].enabled":
@@ -170,7 +170,7 @@ per_field_expectation:
 
   "interfaces[].mtu":
     disposition: good
-    note: "Integer MTU round-trips.  Preserved on 6 of 11 cells.  On 1 further cell the whole `interfaces` list drifted at once (see `interfaces[].name`)."
+    note: "Integer MTU round-trips.  Preserved on 6 of 12 cells.  On 2 further cells the whole `interfaces` list drifted at once (see `interfaces[].name`)."
     references: [junos-nxos-surface]
 
   "interfaces[].ipv4_addresses":
@@ -217,8 +217,8 @@ per_field_expectation:
     disposition: good
     note: >
       Junos `family ethernet-switching interface-mode {access | trunk}` maps
-      to `switchport mode access|trunk`.  Preserved on 5 of 11 cells.  On 1
-      further cell the whole `interfaces` list drifted at once (see
+      to `switchport mode access|trunk`.  Preserved on 5 of 12 cells.  On 2
+      further cells the whole `interfaces` list drifted at once (see
       `interfaces[].name`).
     references: [junos-nxos-surface]
 
@@ -237,15 +237,15 @@ per_field_expectation:
     disposition: good
     note: >
       The routed sub-interface VLAN tag (Junos `unit <N> vlan-id <N>`, the
-      L3 sibling of `access_vlan`) round-trips.  Preserved on 3 of 11 cells.
-      On 1 further cell the whole `interfaces` list drifted at once (see
+      L3 sibling of `access_vlan`) round-trips.  Preserved on 3 of 12 cells.
+      On 2 further cells the whole `interfaces` list drifted at once (see
       `interfaces[].name`).
     references: [junos-nxos-surface]
 
   "interfaces[].trunk_allowed_vlans":
     disposition: lossy
     reason: >
-      Drifts on 2 of 6 populated cells, and the loss is ORDER only -- the
+      Drifts on 3 of 7 populated cells, and the loss is ORDER only -- the
       allowed-VLAN SET is byte-identical on every drifting record.
       `ksator_labmgmt_qfx5100_junos173` `xe-0/0/2` goes
       `[3006..3010, 2030, 2031, 2050, 2051]` -> `[2030, 2031, 2050, 2051,
@@ -296,7 +296,7 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      Drifts on all 5 cells that carry a bundle member: `ae1` ->
+      Drifts on all 6 cells that carry a bundle member: `ae1` ->
       `port-channel1`.  The MEMBERSHIP survives -- the port is re-attached to
       the renamed bundle via `channel-group <N>` -- but the token changes,
       because `ae<N>` is Junos's mandated aggregated-ethernet name and NX-OS
@@ -386,7 +386,7 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      `set vlans <name> vlan-id <N>` maps to `vlan <N>`: preserved on all 7
+      `set vlans <name> vlan-id <N>` maps to `vlan <N>`: preserved on all 8
       cells that define VLANs, no VLAN lost and none added.  Two of them have
       trunks of `vlan members all` that state no `native-vlan-id`.  Their
       outputs say `vlan dot1q tag native`, which changes the native VLAN of
@@ -432,7 +432,7 @@ per_field_expectation:
       from a trunk's native VLAN.  No committed fixture on this pair has a
       Junos access port; the one untagged member is the kitchen sink's trunk
       `ge-0/0/1`, whose `native-vlan-id 1` makes it untagged in VLAN 1.
-      Preserved on 1 of 11 cells, and empty on both sides on the other 10:
+      Preserved on 2 of 12 cells, and empty on both sides on the other 10:
       the trunks of `vlan members all` that state no `native-vlan-id` are
       written under `vlan dot1q tag native`, and are untagged members of no
       VLAN.
@@ -534,7 +534,7 @@ per_field_expectation:
     note: >
       `set snmp community <c> authorization read-only` maps to
       `snmp-server community <c> group network-operator`.  Preserved on 5 of
-      11 cells, and empty on both sides on the other 6.
+      12 cells, and empty on both sides on the other 7.
     references: [junos-nxos-surface]
 
   "snmp.location":
@@ -549,8 +549,8 @@ per_field_expectation:
     disposition: good
     note: >
       `set snmp trap-group <name> targets <ip>` maps to `snmp-server host
-      <ip>`; preserved on 1 of 11 cells, and empty on both sides on the other
-      10.
+      <ip>`; preserved on 1 of 12 cells, and empty on both sides on the other
+      11.
     references: [junos-nxos-surface]
 
   "snmp.v3_users":
@@ -579,7 +579,7 @@ per_field_expectation:
   "lags[].name":
     disposition: lossy
     reason: >
-      Drifts on all 5 cells that carry a LAG (`ae0` -> `port-channel0`, `ae1`
+      Drifts on all 6 cells that carry a LAG (`ae0` -> `port-channel0`, `ae1`
       -> `port-channel1`, `ae2` -> `port-channel2`).  `port-channel<N>` is
       NX-OS's name for an aggregated bundle, so this is a vendor-correct
       rename rather than lost data -- the bundle keeps its members and its
@@ -765,7 +765,7 @@ per_field_expectation:
   evpn_type5_routes:
     disposition: not_applicable
     note: >
-      Not populated on this pair (0 of 11 cells).  Both codecs model EVPN
+      Not populated on this pair (0 of 12 cells).  Both codecs model EVPN
       Type-5 IP-prefix advertisement as a VRF property via
       `CanonicalRoutingInstance.l3_vni` rather than as standalone route
       records -- both matrices declare `/evpn-type5-routes/route` lossy with
@@ -849,7 +849,7 @@ per_field_expectation:
   raw_sections:
     disposition: not_applicable
     note: >
-      Not populated on this pair (0 of 11 cells) and Tier 3 by design -- raw
+      Not populated on this pair (0 of 12 cells) and Tier 3 by design -- raw
       sections are vendor-private and never auto-rendered cross-vendor.  The
       NX-OS matrix declares two raw-section surfaces lossy on its own parse
       side (`vdc`, N7K virtualisation grammar with no canonical primitive, and
@@ -893,7 +893,7 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: not_applicable
     note: >
-      Empty on all 11 cells of the source: Junos has no chassis-wide
+      Empty on all 12 cells of the source: Junos has no chassis-wide
       anycast-gateway MAC, and the field is read from the `mac` of an `irb`
       unit whose VLAN has a VNI, which no committed cell has.  Such a unit's
       gateway is its own address, which NX-OS writes as `fabric forwarding

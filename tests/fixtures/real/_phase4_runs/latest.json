@@ -1,8 +1,8 @@
 {
-  "started_utc": "2026-12-25T13:46:27+00:00",
-  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261225T134623Z.json",
-  "mesh_run_started_utc": "2026-12-25T13:45:54+00:00",
-  "cells_total": 1495,
+  "started_utc": "2026-12-26T12:54:11+00:00",
+  "mesh_json": "tests/fixtures/real/_cross_mesh_runs/20261226T125339Z.json",
+  "mesh_run_started_utc": "2026-12-26T12:53:08+00:00",
+  "cells_total": 1508,
   "expectation_yamls_loaded": 156,
   "covered_codecs": [
     "arista_eos",
@@ -591,6 +591,11 @@
       "target_codec": "juniper_junos"
     },
     {
+      "fixture": "tests/fixtures/synthetic/juniper_junos/port_ranges.set",
+      "source_codec": "juniper_junos",
+      "target_codec": "juniper_junos"
+    },
+    {
       "fixture": "tests/fixtures/synthetic/mikrotik_routeros/interfaces_in_a_vrf.rsc",
       "source_codec": "mikrotik_routeros",
       "target_codec": "mikrotik_routeros"
@@ -613,19 +618,19 @@
   ],
   "cells_without_expectation_yaml": [],
   "aggregate": {
-    "ALIGNED": 9021,
+    "ALIGNED": 9064,
     "CODEC_BUG": 0,
-    "EXPECTED_LOSSY": 4346,
-    "EXPECTED_UNSUPPORTED": 2216,
-    "METHODOLOGY_ISSUE_under": 1762,
+    "EXPECTED_LOSSY": 4376,
+    "EXPECTED_UNSUPPORTED": 2223,
+    "METHODOLOGY_ISSUE_under": 1769,
     "METHODOLOGY_ISSUE_over": 9,
-    "STRUCTURAL_ONLY": 5914,
-    "TRIVIAL_EMPTY": 36360,
-    "fields_total": 59628,
+    "STRUCTURAL_ONLY": 6076,
+    "TRIVIAL_EMPTY": 36750,
+    "fields_total": 60267,
     "severity_high": 0,
     "severity_medium": 47,
-    "severity_low": 7638,
-    "severity_ok": 51943
+    "severity_low": 7807,
+    "severity_ok": 52413
   },
   "severity_matrix": {},
   "pair_codec_bug_counts": [],
@@ -701,6 +706,6 @@
     "note": "Committed mirror \u2014 high-severity CODEC_BUG cells only (the Phase 4b 'investigate first' set).  Lower-severity methodology / structural / ok cells are summarised in the full top-level `aggregate` block above; their per-cell detail is in the gitignored <timestamp>.json beside this file (regenerate with tools/run_phase4_reconciliation.py).",
     "filter": "summary.severity_high > 0  (CODEC_BUG cells)",
     "cells_committed": 0,
-    "cells_total_in_run": 1495
+    "cells_total_in_run": 1508
   }
 }

@@ -1,0 +1,61 @@
+# Time: 2026-12-26 00:00:00 UTC
+#
+# Made-up config for the juniper_junos codec: the ports of an access
+# switch stated through interface-range, in each form a range names its
+# ports in and with what a range gives a switch port.  No device's
+# config; the forms are from Juniper's pages on interface ranges.
+#
+# Inventory:
+#   - USERS:   member-range in one slot; access, a VLAN by name; one
+#              port has a description of its own, one VLANs of its own
+#   - PHONES:  numbers in square brackets; access, a VLAN by id
+#   - UPLINKS: member, twice; trunk, a list and a native VLAN; one of
+#              its ports is in USERS too, which is defined first
+#   - SPARE:   member-range over two slots, switched off; a port
+#              between its ends is stated on its own
+#   - UNUSED:  a member that is a wildcard, switched off
+#   - BUNDLE:  the members of ae1, through a range
+#
+set version 21.4R3.15
+set system host-name range-access-junos
+set vlans USERS-10 vlan-id 10
+set vlans USERS-10 l3-interface irb.10
+set vlans VOICE-20 vlan-id 20
+set vlans CAMERAS-21 vlan-id 21
+set vlans SERVERS-30 vlan-id 30
+set vlans NATIVE-99 vlan-id 99
+set interfaces interface-range USERS member-range ge-0/0/1 to ge-0/0/11
+set interfaces interface-range USERS description "user port"
+set interfaces interface-range USERS mtu 9014
+set interfaces interface-range USERS unit 0 family ethernet-switching interface-mode access
+set interfaces interface-range USERS unit 0 family ethernet-switching vlan members USERS-10
+set interfaces interface-range PHONES member "ge-0/0/[12-15]"
+set interfaces interface-range PHONES description "phone port"
+set interfaces interface-range PHONES unit 0 family ethernet-switching interface-mode access
+set interfaces interface-range PHONES unit 0 family ethernet-switching vlan members 20
+set interfaces interface-range UPLINKS member ge-0/0/11
+set interfaces interface-range UPLINKS member ge-0/0/20
+set interfaces interface-range UPLINKS member ge-0/0/21
+set interfaces interface-range UPLINKS description "uplink"
+set interfaces interface-range UPLINKS native-vlan-id 99
+set interfaces interface-range UPLINKS unit 0 family ethernet-switching interface-mode trunk
+set interfaces interface-range UPLINKS unit 0 family ethernet-switching vlan members USERS-10
+set interfaces interface-range UPLINKS unit 0 family ethernet-switching vlan members 20-21
+set interfaces interface-range UPLINKS unit 0 family ethernet-switching vlan members NATIVE-99
+set interfaces interface-range SPARE member-range ge-1/0/46 to ge-2/0/25
+set interfaces interface-range SPARE disable
+set interfaces interface-range UNUSED member "ge-3/0/*"
+set interfaces interface-range UNUSED disable
+set interfaces interface-range BUNDLE member ge-0/0/22
+set interfaces interface-range BUNDLE member ge-0/0/23
+set interfaces interface-range BUNDLE ether-options 802.3ad ae1
+set interfaces ge-0/0/3 description "printer"
+set interfaces ge-0/0/4 unit 0 family ethernet-switching interface-mode access
+set interfaces ge-0/0/4 unit 0 family ethernet-switching vlan members SERVERS-30
+set interfaces ge-1/0/47 description "spare, labelled"
+set interfaces ae1 description "to the core"
+set interfaces ae1 aggregated-ether-options lacp active
+set interfaces ae1 unit 0 family ethernet-switching interface-mode trunk
+set interfaces ae1 unit 0 family ethernet-switching vlan members 20-21
+set interfaces irb unit 10 family inet address 192.0.2.1/24
+set chassis aggregated-devices ethernet device-count 2

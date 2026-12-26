@@ -287,8 +287,8 @@ per_field_expectation:
     note: >
       The juniper_junos parser reads the NTP servers, and the opnsense
       renderer writes `<system><timeservers>`, joined by one space
-      (since 2026-11-20), read back by its parser.  Measured over 11
-      cells: drifted on 0, preserved on 6, both sides empty on 5.
+      (since 2026-11-20), read back by its parser.  Measured over 12
+      cells: drifted on 0, preserved on 6, both sides empty on 6.
     references: [junos-initial-config, opnsense-system]
 
   timezone:
@@ -298,8 +298,8 @@ per_field_expectation:
       system time-zone`, a name of the tz database or GMT and an offset,
       as a name of the tz database (since 2026-11-20), and the opnsense
       renderer writes it in `<system><timezone>`, read back by its
-      parser.  Measured over 11 cells: drifted on 0, preserved on 3,
-      both sides empty on 8.
+      parser.  Measured over 12 cells: drifted on 0, preserved on 3,
+      both sides empty on 9.
     references: [junos-initial-config, opnsense-system]
 
   syslog_servers:

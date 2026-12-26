@@ -69,7 +69,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Preserved verbatim on 10 of 11 cells; drifts on exactly one.  Both
+      Preserved verbatim on 11 of 12 cells; drifts on exactly one.  Both
       matrices declare `/system/hostname` supported and no hostname is ever
       lost — the single drift runs the other way.  On
       `tsg8139_evpn_leaf_dhcpv6_junos232.set` the Junos source sets no
@@ -85,8 +85,8 @@ per_field_expectation:
     note: >
       The juniper_junos parser reads the domain, and the aruba_aoscx
       renderer writes `ip dns domain-name <name>` (since 2026-11-20),
-      read back by its parser.  Measured over 11 cells: drifted on 0,
-      preserved on 2, both sides empty on 9.
+      read back by its parser.  Measured over 12 cells: drifted on 0,
+      preserved on 2, both sides empty on 10.
     references: [junos-aoscx-surface]
 
   dns_servers:
@@ -94,8 +94,8 @@ per_field_expectation:
     note: >
       The juniper_junos parser reads the resolvers, and the aruba_aoscx
       renderer writes `ip dns server-address <address>` (since
-      2026-11-20), read back by its parser.  Measured over 11 cells:
-      drifted on 0, preserved on 6, both sides empty on 5.
+      2026-11-20), read back by its parser.  Measured over 12 cells:
+      drifted on 0, preserved on 6, both sides empty on 6.
     references: [junos-aoscx-surface]
 
   ntp_servers:
@@ -105,8 +105,8 @@ per_field_expectation:
       aruba_aoscx renderer writes `ntp server <host>` with `ntp enable`
       (since 2026-11-20), read back by its parser; AOS-CX takes eight
       time servers at most; one after the eighth is left out under a `!
-      review:` line and the job is `partial`.  Measured over 11 cells:
-      drifted on 1, preserved on 5, both sides empty on 5.
+      review:` line and the job is `partial`.  Measured over 12 cells:
+      drifted on 1, preserved on 5, both sides empty on 6.
     references: [junos-aoscx-surface]
 
   timezone:
@@ -116,8 +116,8 @@ per_field_expectation:
       system time-zone`, a name of the tz database or GMT and an offset,
       as a name of the tz database (since 2026-11-20), and the aruba_aoscx
       renderer writes it in `clock timezone`, the name in lower case, read
-      back by its parser.  Measured over 11 cells: drifted on 0, preserved
-      on 3, both sides empty on 8.
+      back by its parser.  Measured over 12 cells: drifted on 0, preserved
+      on 3, both sides empty on 9.
     references: [junos-aoscx-surface]
 
   syslog_servers:
@@ -157,7 +157,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on 8 of 11 cells. On 1 further cell the whole `interfaces`
+      Preserved on 8 of 12 cells. On 2 further cells the whole `interfaces`
       list drifted at once (records added or dropped), and the reconciler
       attributes that single structural event to one owner sub-field rather
       than counting it against every sibling. So this field shows no loss of
@@ -173,7 +173,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on 10 of 11 cells. On 1 further cell the whole
+      Admin state preserved on 10 of 12 cells. On 2 further cells the whole
       `interfaces` list drifted at once (the target holds one interface more;
       see `interfaces[].name`).  The render emits explicit `no shutdown` /
       `shutdown` per interface, so a port that was disabled on Junos arrives
@@ -272,7 +272,7 @@ per_field_expectation:
   "interfaces[].vrrp_groups":
     disposition: unsupported
     reason: >
-      Measured over 11 cells: drifted on 1, preserved on 0, both sides empty
+      Measured over 12 cells: drifted on 2, preserved on 0, both sides empty
       on 10; the drift is the whole `interfaces` list (the target holds one
       interface more; see `interfaces[].name`). No committed Junos fixture in
       this corpus configures VRRP, so this rests on the matrices rather than
@@ -293,7 +293,7 @@ per_field_expectation:
   "vlans[].id":
     disposition: good
     note: >
-      Preserved on all 7 cells that populate VLANs — 120-plus records across
+      Preserved on all 8 cells that populate VLANs — 120-plus records across
       the corpus, including the 87-VLAN `saidvandeklundert` capture.  The
       render emits a `vlan <id>` stanza per record.
     references: [junos-aoscx-surface]
@@ -301,7 +301,7 @@ per_field_expectation:
   "vlans[].name":
     disposition: good
     note: >
-      Preserved on all 7 populated cells.  Junos `vlans <name> vlan-id <n>`
+      Preserved on all 8 populated cells.  Junos `vlans <name> vlan-id <n>`
       maps cleanly onto the AOS-CX `vlan <id>` / `name <name>` pair with no
       normalisation, so operator labelling survives.
     references: [junos-aoscx-surface]
@@ -330,25 +330,25 @@ per_field_expectation:
       trunk` lines under a port whose name it cannot read when the tree
       says the port switches, which its parser reads back.  Until it did,
       `ge-0/0/1` got no `vlan trunk native` line and VLAN 1 came back with
-      no untagged port.  Measured over 11 cells: drifted on 0, preserved on
-      1, both sides empty on 10.
+      no untagged port.  Measured over 12 cells: drifted on 0, preserved on
+      2, both sides empty on 10.
     references: [junos-aoscx-surface]
 
   "vlans[].tagged_ports":
     disposition: good
     note: >
-      Preserved on all 6 cells that populate it, by the same render as
+      Preserved on all 7 cells that populate it, by the same render as
       `vlans[].untagged_ports`: the `vlan trunk allowed` line is written
       under a name the AOS-CX render cannot read.  Until it was, all 120
       VLAN records that carry `tagged_ports` lost them, with no line of the
-      output to say so.  Measured over 11 cells: drifted on 0, preserved on
-      6, both sides empty on 5.
+      output to say so.  Measured over 12 cells: drifted on 0, preserved on
+      7, both sides empty on 5.
     references: [junos-aoscx-surface]
 
   "vlans[].description":
     disposition: not_applicable
     note: >
-      Trivially empty on all 11 cells: no Junos fixture sets a VLAN
+      Trivially empty on all 12 cells: no Junos fixture sets a VLAN
       description distinct from the VLAN name, so there is no observation
       and the disposition rests on that absence.  Recorded `not_applicable`
       rather than `good` because the pair has never been exercised in this
@@ -409,17 +409,17 @@ per_field_expectation:
 
   "snmp.communities":
     disposition: good
-    note: "Preserved on 5 of 11 cells, and empty on both sides on the other 6; both matrices declare `/snmp/community` supported."
+    note: "Preserved on 5 of 12 cells, and empty on both sides on the other 7; both matrices declare `/snmp/community` supported."
     references: [junos-aoscx-surface]
 
   "snmp.location":
     disposition: good
-    note: "Preserved on 2 of 11 cells, and empty on both sides on the other 9; both matrices declare `/snmp/location` supported."
+    note: "Preserved on 2 of 12 cells, and empty on both sides on the other 10; both matrices declare `/snmp/location` supported."
     references: [junos-aoscx-surface]
 
   "snmp.contact":
     disposition: good
-    note: "Preserved on 1 of 11 cells, and empty on both sides on the other 10; both matrices declare `/snmp/contact` supported."
+    note: "Preserved on 1 of 12 cells, and empty on both sides on the other 11; both matrices declare `/snmp/contact` supported."
     references: [junos-aoscx-surface]
 
   "snmp.trap_hosts":
@@ -455,7 +455,7 @@ per_field_expectation:
   radius_servers:
     disposition: unsupported
     reason: >
-      Trivially empty on all 11 cells, so no observation exists and this
+      Trivially empty on all 12 cells, so no observation exists and this
       rests on the matrices — stated plainly.  BOTH codecs declare
       `/radius-servers/server/host` and `/radius-servers/server/key`
       unsupported, aruba_aoscx with the reason "Render emits no AAA
@@ -470,7 +470,7 @@ per_field_expectation:
   lags:
     disposition: lossy
     reason: >
-      Drifts on all 5 cells that populate LAGs, 18 bundles in total, and the
+      Drifts on all 6 cells that populate LAGs, 18 bundles in total, and the
       loss is the LACP MODE, not the bundle.  Every one of the 18 goes
       `active -> static`; every one keeps its member list byte-identical.
       aruba_aoscx declares `/lags/lag/mode` lossy for precisely this
@@ -566,7 +566,7 @@ per_field_expectation:
   "vxlan_vnis[].mcast_group":
     disposition: not_applicable
     note: >
-      Trivially empty on all 11 cells — the Junos fixtures that carry VXLAN
+      Trivially empty on all 12 cells — the Junos fixtures that carry VXLAN
       use ingress replication, so no BUM multicast group is ever set and
       there is no observation to base a disposition on.  Both matrices
       declare `/vxlan-vnis/mcast-group` LOSSY, so a source that did carry
@@ -586,8 +586,8 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: not_applicable
     note: >
-      Measured over 11 cells: drifted on 1, preserved on 0, both sides empty
-      on 10. The source holds no value on any cell: juniper_junos reads the
+      Measured over 12 cells: drifted on 1, preserved on 0, both sides empty
+      on 11. The source holds no value on any cell: juniper_junos reads the
       field from the `mac` of an `irb` unit whose VLAN has a VNI, and no
       committed Junos config has one.  The gateways the cells do hold are
       `virtual-gateway-address`es, whose MAC is on the address — see
@@ -601,7 +601,7 @@ per_field_expectation:
   raw_sections:
     disposition: not_applicable
     note: >
-      Trivially empty on all 11 cells.  The second genuine source-side gap:
+      Trivially empty on all 12 cells.  The second genuine source-side gap:
       juniper_junos declares nothing under raw sections and never populates
       the field, so the aruba_aoscx `/system/raw-sections/version-banner`
       lossy declaration is never exercised in this direction.

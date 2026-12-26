@@ -228,7 +228,7 @@ per_field_expectation:
       other name as an XML comment that holds the job (since 2026-12-06):
       a named zone is not written, the platform taking an offset and a
       summer-time rule, and no rule is derived from the name.  Measured
-      over 11 cells: drifted on 2, preserved on 1, both sides empty on 8.
+      over 12 cells: drifted on 2, preserved on 1, both sides empty on 9.
     references: [oc-system]
 
   syslog_servers:

@@ -265,8 +265,8 @@ per_field_expectation:
       fortigate_cli renderer writes each resolver in a slot of its
       address family (since 2026-11-12): `set primary` and `set
       secondary` for IPv4, `set ip6-primary` and `set ip6-secondary` for
-      IPv6, read back by its parser.  Measured over 11 cells: drifted on
-      0, preserved on 6, both sides empty on 5.
+      IPv6, read back by its parser.  Measured over 12 cells: drifted on
+      0, preserved on 6, both sides empty on 6.
     references: [junos-initial-config, fortios-cli-reference]
 
   ntp_servers:
@@ -288,8 +288,8 @@ per_field_expectation:
       system time-zone`, a name of the tz database or GMT and an offset,
       as a name of the tz database (since 2026-11-20), and the
       fortigate_cli renderer writes it in `config system global` / `set
-      timezone`, read back by its parser.  Measured over 11 cells:
-      drifted on 0, preserved on 3, both sides empty on 8.
+      timezone`, read back by its parser.  Measured over 12 cells:
+      drifted on 0, preserved on 3, both sides empty on 9.
     references: [junos-initial-config, fortios-cli-reference]
 
   syslog_servers:

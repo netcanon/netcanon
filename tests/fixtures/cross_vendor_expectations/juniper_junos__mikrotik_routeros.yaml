@@ -307,8 +307,8 @@ per_field_expectation:
       system time-zone`, a name of the tz database or GMT and an offset,
       as a name of the tz database (since 2026-11-20), and the
       mikrotik_routeros renderer writes it in `/system clock`
-      `time-zone-name=`, read back by its parser.  Measured over 11
-      cells: drifted on 0, preserved on 3, both sides empty on 8.
+      `time-zone-name=`, read back by its parser.  Measured over 12
+      cells: drifted on 0, preserved on 3, both sides empty on 9.
     references: [junos-initial-config, mikrotik-clock]
 
   syslog_servers:
@@ -481,7 +481,7 @@ per_field_expectation:
     note: >
       Junos `set vlans <name> vlan-id N` -> RouterOS `/interface vlan add
       name=<name> vlan-id=N` on a bridge: a direct integer mapping, preserved
-      on all 7 cells that hold VLANs.  A routed unit with a `vlan-id` is a
+      on all 8 cells that hold VLANs.  A routed unit with a `vlan-id` is a
       VLAN interface on its port (`/interface vlan add interface=ge-0/0/1
       name=ge-0/0/1.100 vlan-id=100`), which the RouterOS parser reads back as
       a sub-interface, not as a VLAN.  Up to 0.7.7 it read back as a VLAN of

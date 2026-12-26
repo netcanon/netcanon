@@ -287,8 +287,8 @@ per_field_expectation:
       timezone`, read back by its parser, and any other name as a comment
       line that holds the job (since 2026-12-06): a named zone is not
       written, the platform taking an offset and a summer-time rule, and
-      no rule is derived from the name.  Measured over 11 cells: drifted
-      on 2, preserved on 1, both sides empty on 8.
+      no rule is derived from the name.  Measured over 12 cells: drifted
+      on 2, preserved on 1, both sides empty on 9.
     references: [junos-initial-config, cisco-fundamentals]
 
   syslog_servers:
@@ -461,7 +461,7 @@ per_field_expectation:
     disposition: good
     note: >
       Junos's ``set vlans <name> vlan-id N`` maps to Cisco's
-      ``vlan N`` for explicit per-VLAN bindings: preserved on all 7
+      ``vlan N`` for explicit per-VLAN bindings: preserved on all 8
       cells that define VLANs, no VLAN lost and none added.  Two of
       them have aggregated-Ethernet trunks of ``vlan members all``
       that state no ``native-vlan-id``.  Their outputs say ``vlan

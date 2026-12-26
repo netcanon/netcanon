@@ -75,7 +75,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Drifts on 1 of 11 cells, and the direction is the opposite of a
+      Drifts on 1 of 12 cells, and the direction is the opposite of a
       loss: on `tsg8139_evpn_leaf_dhcpv6_junos232.set` the Junos source
       sets no `host-name` at all, and the VyOS render emits the literal
       line `host-name vyos`, which the re-parse reads back.  No source
@@ -130,8 +130,8 @@ per_field_expectation:
       system time-zone`, a name of the tz database or GMT and an offset,
       as a name of the tz database (since 2026-11-20), and the vyos
       renderer writes it in `system time-zone`, read back by its parser.
-      Measured over 11 cells: drifted on 0, preserved on 3, both sides
-      empty on 8.
+      Measured over 12 cells: drifted on 0, preserved on 3, both sides
+      empty on 9.
     references: [junos-vyos-surface]
 
   syslog_servers:
@@ -166,7 +166,7 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on 11 of 11 cells: 147 source interface records, 147
+      Preserved on 12 of 12 cells: 147 source interface records, 147
       after parse -> render -> re-parse, identical name sets on every
       cell.  The VyOS render does not re-shape Junos 3-segment naming,
       does not collapse unit-qualified names such as `irb.100` or
@@ -266,7 +266,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 11 cells: 145 of 147 records lose the IANA type hint
+      Drifts on all 12 cells: 145 of 147 records lose the IANA type hint
       entirely, going to the empty string.  The 2 that "survive" carried
       no type on the source side to begin with, so the honest reading is
       that every typed record loses it.  The breakdown is uniform across
@@ -483,7 +483,7 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on 5 of 11 cells, and empty on both sides on the other 6 —
+      Preserved on 5 of 12 cells, and empty on both sides on the other 7 —
       `public` on each of the 5, inherited from the `POC_Lab` apply-group
       on the four ksator cells.  Both matrices declare
       `/snmp/community` supported.
@@ -717,7 +717,7 @@ per_field_expectation:
       choice: EVPN Type-5 IP-prefix advertisements are carried as a VRF
       property (`CanonicalRoutingInstance.l3_vni`) rather than as
       canonical route records.  `evpn_type5` appears nowhere in the Junos
-      parser, and the field measured empty on all 11 cells including the
+      parser, and the field measured empty on all 12 cells including the
       two EVPN leaf fixtures. vyos declares the path unsupported. Context, not
       a claim recorded anywhere as a loss: the `l3_vni` that actually carries
       this information does empty on the VyOS side — vyos declares
@@ -782,7 +782,7 @@ per_field_expectation:
       `raw_sections` appears in
       `netcanon/migration/codecs/juniper_junos/parse.py` only inside a
       docstring, nothing assigns it, and the field measured empty on both
-      sides of all 11 cells.  juniper_junos declares no path under raw
+      sides of all 12 cells.  juniper_junos declares no path under raw
       sections.
       vyos declares `/system/raw-sections/version-banner` lossy — the
       `// vyos-config-version` trailer and the not-yet-modelled
@@ -844,7 +844,7 @@ per_field_expectation:
       vyos declares `/anycast-gateway-mac` unsupported because VyOS has no
       VARP / distributed-anycast-gateway grammar at all.  juniper_junos
       reads the field from the `mac` of an `irb` unit whose VLAN has a VNI,
-      which no committed cell has.  Measured empty on both sides of all 11
+      which no committed cell has.  Measured empty on both sides of all 12
       cells, so this rests on the target's declaration rather than a
       round-trip.
       The per-address anycast material Junos DOES carry is measured and

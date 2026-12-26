@@ -113,8 +113,8 @@ per_field_expectation:
       system time-zone`, a name of the tz database or GMT and an offset,
       as a name of the tz database (since 2026-11-20), and the cisco_iosxr
       renderer writes it in `clock timezone`, a label and the name, read
-      back by its parser.  Measured over 11 cells: drifted on 0, preserved
-      on 3, both sides empty on 8.
+      back by its parser.  Measured over 12 cells: drifted on 0, preserved
+      on 3, both sides empty on 9.
     references: [junos-iosxr-surface]
 
   syslog_servers:
@@ -134,7 +134,7 @@ per_field_expectation:
   "interfaces[].name":
     disposition: good
     note: >
-      Preserved on all 11 cells — the load-bearing measurement for this whole
+      Preserved on all 12 cells — the load-bearing measurement for this whole
       block.  147 source interface records round-trip to 147, and the name set
       is identical on every cell: `ge-0/0/0`, `et-0/0/48`, `xe-0/0/35`, `ae0`,
       `irb.100`, `ge-0/0/1.100`, `lo0`, `fxp0`, `em0` all survive verbatim.
@@ -148,7 +148,7 @@ per_field_expectation:
   "interfaces[].description":
     disposition: good
     note: >
-      Preserved on all 9 cells that populate it, on every record — verified by
+      Preserved on all 10 cells that populate it, on every record — verified by
       comparing descriptions per interface name across the round-trip, not by
       counting records.  Both matrices declare
       `/interfaces/interface/config/description` supported.
@@ -157,7 +157,7 @@ per_field_expectation:
   "interfaces[].enabled":
     disposition: good
     note: >
-      Admin state preserved on all 11 cells.  A Junos `disable` and its
+      Admin state preserved on all 12 cells.  A Junos `disable` and its
       absence both survive into the IOS-XR render's shutdown state; no record
       flips in either direction on any cell.
     references: [junos-iosxr-surface]
@@ -165,7 +165,7 @@ per_field_expectation:
   "interfaces[].mtu":
     disposition: good
     note: >
-      Preserved on all 5 cells that populate it, including the 9192 / 9100 /
+      Preserved on all 6 cells that populate it, including the 9192 / 9100 /
       9000 jumbo values on the synthetic kitchen sink.  Both matrices declare
       `/interfaces/interface/config/mtu` supported.  The vSRX capture's
       `st0` units state `family inet mtu 1420`, which is an IP MTU

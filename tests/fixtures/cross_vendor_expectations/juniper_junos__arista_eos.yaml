@@ -235,8 +235,8 @@ per_field_expectation:
       system time-zone`, a name of the tz database or GMT and an offset,
       as a name of the tz database (since 2026-11-20), and the arista_eos
       renderer writes it in `clock timezone`, read back by its parser.
-      Measured over 11 cells: drifted on 0, preserved on 3, both sides
-      empty on 8.
+      Measured over 12 cells: drifted on 0, preserved on 3, both sides
+      empty on 9.
     references: [junos-initial-config, arista-system-management]
 
   syslog_servers:
@@ -336,7 +336,7 @@ per_field_expectation:
 
   vlans[].id:
     disposition: good
-    note: "Junos 'set vlans <name> vlan-id N' maps to Arista 'vlan N' directly: preserved on all 7 cells that define VLANs, no VLAN lost and none added. Two of them have trunks of 'vlan members all' that state no 'native-vlan-id'. Such a trunk is written 'switchport trunk native vlan tag', EOS's form for a trunk that drops untagged frames, so read back it is an untagged member of no VLAN, and no VLAN 1 record is made for it."
+    note: "Junos 'set vlans <name> vlan-id N' maps to Arista 'vlan N' directly: preserved on all 8 cells that define VLANs, no VLAN lost and none added. Two of them have trunks of 'vlan members all' that state no 'native-vlan-id'. Such a trunk is written 'switchport trunk native vlan tag', EOS's form for a trunk that drops untagged frames, so read back it is an untagged member of no VLAN, and no VLAN 1 record is made for it."
     references: [junos-vlans-statement, arista-vlan-cg]
 
   vlans[].name:

@@ -46,19 +46,19 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 11 cells are empty on both sides, so this
+      CORPUS — all 12 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. OS10
       expresses first-hop redundancy as real VRRP, not a chassis-wide
-      anycast-gateway MAC; nothing renders it. Measured over 11 cells:
-      drifted on 0, preserved on 0, both sides empty on 11.
+      anycast-gateway MAC; nothing renders it. Measured over 12 cells:
+      drifted on 0, preserved on 0, both sides empty on 12.
     references: [junos-os10-surface]
 
   apply_groups:
     disposition: lossy
     reason: >
       The anchor renders; the group does not, and what it sets does.  Measured
-      over 11 cells: drifted on 6, preserved on 0, both sides empty on 5.
+      over 12 cells: drifted on 6, preserved on 0, both sides empty on 6.
       Sample drift: all 1 apply_groups dropped.  Six inputs each apply one
       configuration group.  The Junos parser reads a group's lines into the
       tree as though they were written where they apply, so what the tree
@@ -73,8 +73,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. Phase 1 parses no DHCP
-      server pool. Measured over 11 cells: drifted on 2, preserved on
-      0, both sides empty on 9. Sample drift: all 4 dhcp_servers
+      server pool. Measured over 12 cells: drifted on 2, preserved on
+      0, both sides empty on 10. Sample drift: all 4 dhcp_servers
       dropped.
     references: [junos-os10-surface]
 
@@ -83,8 +83,8 @@ per_field_expectation:
     note: >
       The juniper_junos parser reads the name servers, and the dell_os10
       renderer writes `ip name-server <ip>` (since 2026-11-12), read
-      back by its parser.  Measured over 11 cells: drifted on 0,
-      preserved on 6, both sides empty on 5.
+      back by its parser.  Measured over 12 cells: drifted on 0,
+      preserved on 6, both sides empty on 6.
     references: [junos-os10-surface]
 
   domain:
@@ -92,8 +92,8 @@ per_field_expectation:
     note: >
       The juniper_junos parser reads the domain, and the dell_os10
       renderer writes `ip domain-name <name>` (since 2026-11-12), read
-      back by its parser.  Measured over 11 cells: drifted on 0,
-      preserved on 2, both sides empty on 9.
+      back by its parser.  Measured over 12 cells: drifted on 0,
+      preserved on 2, both sides empty on 10.
     references: [junos-os10-surface]
 
   evpn_type5_routes:
@@ -101,18 +101,18 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 11 cells are empty on both sides, so this
+      CORPUS — all 12 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. No EVPN is
-      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 11 cells:
-      drifted on 0, preserved on 0, both sides empty on 11.
+      rendered; BGP / EVPN is Tier-3 on OS10. Measured over 12 cells:
+      drifted on 0, preserved on 0, both sides empty on 12.
     references: [junos-os10-surface]
 
   group_content:
     disposition: lossy
     reason: >
       The group's body goes with its statement (see `apply_groups`).  Measured
-      over 11 cells: drifted on 6, preserved on 0, both sides empty on 5.
+      over 12 cells: drifted on 6, preserved on 0, both sides empty on 6.
       This key holds each of the 6 group bodies as the group states it, and
       OS10 has no configuration groups to write one into.  The lines of each
       body are also read into the tree where they apply, and what the tree
@@ -122,7 +122,7 @@ per_field_expectation:
   hostname:
     disposition: good
     note: >
-      Preserved on 10 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 11 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
@@ -130,7 +130,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders, and on this path every description comes back (84 of
-      84).  Measured over 11 cells: drifted on 7, preserved on 2, both sides
+      84).  Measured over 12 cells: drifted on 8, preserved on 2, both sides
       empty on 2.  The drift is the interfaces list growing, on the 7 inputs
       that have VLANs, by one record for each of their 127 VLANs.  OS10 has no
       `vlan` stanza: it makes a VLAN with its `interface vlan<N>` stanza,
@@ -145,7 +145,7 @@ per_field_expectation:
   interfaces[].enabled:
     disposition: good
     note: >
-      Preserved on 4 of 11 cells. On 7 further cells the whole
+      Preserved on 4 of 12 cells. On 8 further cells the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -159,7 +159,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders; on this path every interface comes back as `other`.
-      Measured over 11 cells: drifted on 11, preserved on 0, both sides empty
+      Measured over 12 cells: drifted on 12, preserved on 0, both sides empty
       on 0.  The OS10 parser reads an interface's type from its name
       (`ethernet`, `vlan`, `port-channel`, `loopback`, `mgmt`).  This check
       renders without port-name translation, so each Junos name is written as
@@ -177,7 +177,7 @@ per_field_expectation:
   interfaces[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 3 of 11 cells. On 7 further cells the whole
+      Preserved on 3 of 12 cells. On 8 further cells the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -190,7 +190,7 @@ per_field_expectation:
   interfaces[].ipv6_addresses:
     disposition: good
     note: >
-      Preserved on 3 of 11 cells. On 7 further cells the whole
+      Preserved on 3 of 12 cells. On 8 further cells the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -208,7 +208,7 @@ per_field_expectation:
       `channel-group` line (see `lags`).  The check counts the drift against
       `interfaces[].description` on the cells whose interfaces list grows
       (STRUCTURAL_ONLY) and finds this key empty on the others.  Measured over
-      11 cells: drifted on 7, preserved on 0, both sides empty on 4.  With
+      12 cells: drifted on 8, preserved on 0, both sides empty on 4.  With
       port names translated, as every API endpoint does (an absent port map is
       read as an empty one), 23 of the 25 come back as members of a
       port-channel. The other 2 are on one input where the translator gives
@@ -236,7 +236,7 @@ per_field_expectation:
   interfaces[].name:
     disposition: good
     note: >
-      Preserved on 4 of 11 cells. On 7 further cells the whole
+      Preserved on 4 of 12 cells. On 8 further cells the whole
       `interfaces` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -253,7 +253,7 @@ per_field_expectation:
       interfaces list growing by a record for each VLAN (see
       `interfaces[].description`), which the check counts against that key:
       this one is STRUCTURAL_ONLY on those cells and trivially empty on the
-      others.  Measured over 11 cells: drifted on 7, preserved on 0, both
+      others.  Measured over 12 cells: drifted on 8, preserved on 0, both
       sides empty on 4.
     references: [junos-os10-surface]
 
@@ -261,7 +261,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders, and on this path no LAG comes back as one.  Measured
-      over 11 cells: drifted on 5, preserved on 0, both sides empty on 6.
+      over 12 cells: drifted on 6, preserved on 0, both sides empty on 6.
       Sample drift: all 2 lags dropped.  Five inputs have LAGs, 18 in all.
       This check renders without port-name translation, so a LAG keeps its
       Junos name (`ae1`), from which OS10 reads no port-channel number.  It is
@@ -277,8 +277,8 @@ per_field_expectation:
   local_users:
     disposition: lossy
     reason: >
-      The anchor renders, and 8 of 13 accounts come back.  Measured over 11
-      cells: drifted on 8, preserved on 0, both sides empty on 3.  The 8 hold
+      The anchor renders, and 8 of 13 accounts come back.  Measured over 12
+      cells: drifted on 8, preserved on 0, both sides empty on 4.  The 8 hold
       an MD5 or a SHA-512 crypt (4 each), which OS10 takes as it stands, and
       each comes back differing in two fields: its secret's form (see
       `local_users[].hashed_password`) and its role, which is OS10's (see
@@ -293,8 +293,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Every secret that is written comes back as the same crypt, and the check
-      still counts a difference.  Measured over 11 cells: drifted on 8,
-      preserved on 0, both sides empty on 3.  The Junos parser stores each
+      still counts a difference.  Measured over 12 cells: drifted on 8,
+      preserved on 0, both sides empty on 4.  The Junos parser stores each
       secret in an envelope (`junos:<crypt>`), from which the shared secret
       check reads the crypt's own id; the OS10 render writes the crypt alone,
       and its parse reads it back so.  On 6 cells that difference of form is
@@ -306,7 +306,7 @@ per_field_expectation:
   local_users[].name:
     disposition: good
     note: >
-      Preserved on 6 of 11 cells. On 2 further cells the whole
+      Preserved on 6 of 12 cells. On 2 further cells the whole
       `local_users` list drifted at once (records added or dropped),
       and the reconciler attributes that single structural event to
       one owner sub-field rather than counting it against every
@@ -331,8 +331,8 @@ per_field_expectation:
     note: >
       The juniper_junos parser reads the NTP servers, and the dell_os10
       renderer writes `ntp server <host>` (since 2026-11-12), read back
-      by its parser.  Measured over 11 cells: drifted on 0, preserved on
-      6, both sides empty on 5.
+      by its parser.  Measured over 12 cells: drifted on 0, preserved on
+      6, both sides empty on 6.
     references: [junos-os10-surface]
 
   radius_servers:
@@ -340,11 +340,11 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. NOT EXERCISED BY THIS
-      CORPUS — all 11 cells are empty on both sides, so this
+      CORPUS — all 12 cells are empty on both sides, so this
       disposition rests on the target codec's own capability
       declaration rather than on an observed round-trip. Phase 1
-      parses no AAA radius-server config. Measured over 11 cells:
-      drifted on 0, preserved on 0, both sides empty on 11.
+      parses no AAA radius-server config. Measured over 12 cells:
+      drifted on 0, preserved on 0, both sides empty on 12.
     references: [junos-os10-surface]
 
   raw_sections:
@@ -359,8 +359,8 @@ per_field_expectation:
     disposition: lossy
     reason: >
       The anchor renders; each instance comes back with its name, as an OS10
-      VRF.  Measured over 11 cells: drifted on 6, preserved on 0, both sides
-      empty on 5.  All 17 instances come back, each written `ip vrf <name>`,
+      VRF.  Measured over 12 cells: drifted on 6, preserved on 0, both sides
+      empty on 6.  All 17 instances come back, each written `ip vrf <name>`,
       which holds a name and nothing else.  The codec declares each of the
       following lossy, and the output has no line for them: 10 instances lose
       their route distinguisher and route targets (on OS10 those live under
@@ -375,8 +375,8 @@ per_field_expectation:
   routing_instances[].description:
     disposition: lossy
     reason: >
-      The anchor renders, and the description does not.  Measured over 11
-      cells: drifted on 2, preserved on 0, both sides empty on 9.  Four
+      The anchor renders, and the description does not.  Measured over 12
+      cells: drifted on 2, preserved on 0, both sides empty on 10.  Four
       instances on 2 inputs have a description.  OS10's `ip vrf <name>` stanza
       has no description line, so each VRF is written without it (the codec
       declares this lossy).
@@ -385,43 +385,43 @@ per_field_expectation:
   routing_instances[].name:
     disposition: good
     note: >
-      Preserved on 6 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 6 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 5 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 5 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.contact:
     disposition: good
     note: >
-      Preserved on 1 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.location:
     disposition: good
     note: >
-      Preserved on 2 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.trap_hosts:
     disposition: good
     note: >
-      Preserved on 1 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 1 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   snmp.v3_users:
     disposition: lossy
     reason: >
-      The anchor renders, and no SNMPv3 user is written.  Measured over 11
-      cells: drifted on 2, preserved on 0, both sides empty on 9.  Two inputs
+      The anchor renders, and no SNMPv3 user is written.  Measured over 12
+      cells: drifted on 2, preserved on 0, both sides empty on 10.  Two inputs
       have 2 users each.  Junos stores a user's keys localised to its own
       engine ID, and such a key authenticates nobody on another agent, so the
       shared check (`netcanon/migration/_usm_keys.py`) refuses each user, and
@@ -432,7 +432,7 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on 9 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 9 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
@@ -441,8 +441,8 @@ per_field_expectation:
     note: >
       The juniper_junos parser reads the syslog servers, and the
       dell_os10 renderer writes `logging server <host>` (since
-      2026-11-12), read back by its parser.  Measured over 11 cells:
-      drifted on 0, preserved on 6, both sides empty on 5.
+      2026-11-12), read back by its parser.  Measured over 12 cells:
+      drifted on 0, preserved on 6, both sides empty on 6.
     references: [junos-os10-surface]
 
   timezone:
@@ -453,7 +453,7 @@ per_field_expectation:
       as a name of the tz database (since 2026-11-20), and the dell_os10
       renderer writes it in `clock timezone`, a fixed offset from UTC or
       `standard-timezone` and a name, read back by its parser.  Measured
-      over 11 cells: drifted on 0, preserved on 3, both sides empty on 8.
+      over 12 cells: drifted on 0, preserved on 3, both sides empty on 9.
     references: [junos-os10-surface]
 
   vlans[].description:
@@ -467,28 +467,28 @@ per_field_expectation:
   vlans[].id:
     disposition: good
     note: >
-      Preserved on 7 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 8 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   vlans[].ipv4_addresses:
     disposition: good
     note: >
-      Preserved on 1 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 2 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   vlans[].name:
     disposition: good
     note: >
-      Preserved on 7 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 8 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
   vlans[].tagged_ports:
     disposition: good
     note: >
-      Preserved on 6 of 11 cells; no cell drifts. Both codecs model
+      Preserved on 7 of 12 cells; no cell drifts. Both codecs model
       this surface.
     references: [junos-os10-surface]
 
@@ -507,8 +507,8 @@ per_field_expectation:
       cannot exist on the target side at all. OS10 VXLAN uses a
       `virtual-network <vnid>` indirection between VLAN and VNI rather
       than NX-OS's direct `vlan N / vn-segment` binding; deferred past
-      v1. Measured over 11 cells: drifted on 3, preserved on 0, both
-      sides empty on 8. Sample drift: all 4 vxlan_vnis dropped.
+      v1. Measured over 12 cells: drifted on 3, preserved on 0, both
+      sides empty on 9. Sample drift: all 4 vxlan_vnis dropped.
     references: [junos-os10-surface]
 
   vxlan_vnis[].mcast_group:
@@ -516,8 +516,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. No VXLAN overlay is
-      rendered. Measured over 11 cells: drifted on 3, preserved on 0,
-      both sides empty on 8.
+      rendered. Measured over 12 cells: drifted on 3, preserved on 0,
+      both sides empty on 9.
     references: [junos-os10-surface]
 
   vxlan_vnis[].vlan_id:
@@ -525,8 +525,8 @@ per_field_expectation:
     reason: >
       Dell OS10 renders no instance of this surface, so the record
       cannot exist on the target side at all. No VXLAN overlay is
-      rendered (see /vxlan-vnis/vni). Measured over 11 cells: drifted
-      on 3, preserved on 0, both sides empty on 8.
+      rendered (see /vxlan-vnis/vni). Measured over 12 cells: drifted
+      on 3, preserved on 0, both sides empty on 9.
     references: [junos-os10-surface]
 
   vxlan_vnis[].vni:
@@ -536,6 +536,6 @@ per_field_expectation:
       cannot exist on the target side at all. OS10 VXLAN uses a
       `virtual-network <vnid>` indirection between VLAN and VNI rather
       than NX-OS's direct `vlan N / vn-segment` binding; deferred past
-      v1. Measured over 11 cells: drifted on 3, preserved on 0, both
-      sides empty on 8.
+      v1. Measured over 12 cells: drifted on 3, preserved on 0, both
+      sides empty on 9.
     references: [junos-os10-surface]
