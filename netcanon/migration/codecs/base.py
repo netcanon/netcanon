@@ -815,6 +815,19 @@ class CodecBase(ABC):
             )
         return warnings
 
+    def notices(self, tree: Any) -> list[str]:
+        """What the operator is told of an output that has lost nothing:
+        the job's warnings that do not hold it ``partial``.
+
+        Read from the tree the renderer was given, after
+        :meth:`render`.  What the output leaves out or writes otherwise
+        belongs in :meth:`render_warnings` or in a review line.
+
+        Returns:
+            One sentence each.  The default has none.
+        """
+        return []
+
     def keeps_login_hosts(self, user: Any, source_vendor: str) -> bool:
         """Whether the networks *user* may log in from are in what
         :meth:`render` writes: the target has room for them

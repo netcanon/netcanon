@@ -18,7 +18,8 @@ from netcanon.services.migration_pipeline import run_plan_with_checked_names
 _LINE = "no switchport"
 _SOURCES = ("arista_eos", "cisco_iosxe_cli", "cisco_nxos", "dell_os10")
 #: The targets whose ports are switched until the config says otherwise
-#: and that have the line.  (IOS-XE has it and is not written it yet.)
+#: and that have the line.  (IOS-XE has it where something says that the
+#: target is a switch: test_a_routed_port_of_a_catalyst.py.)
 _TARGETS = ("arista_eos", "cisco_nxos", "dell_os10")
 
 _PORT = {
@@ -342,12 +343,12 @@ class TestOnAosSWithSubInterfaces:
 
 def test_every_other_target_is_written_as_before():
     """The others have such a port in no VLAN with no line of their own
-    for it, or (IOS-XE) are not written the line yet."""
+    for it.  IOS-XE has a comment line (its own test module)."""
     others = [
         name for name in list_public_codecs()
-        if name not in (*_TARGETS, "aruba_aoss")
+        if name not in (*_TARGETS, "aruba_aoss", "cisco_iosxe_cli")
     ]
-    assert len(others) >= 8
+    assert len(others) >= 7
     for target in others:
         with_line, without = (
             _job("dell_os10", target, _spare("dell_os10", *lines)).rendered

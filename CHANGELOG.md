@@ -1655,9 +1655,27 @@ timestamp if your timezone matters for an audit.
     stanza says so, and the job is `partial`. A port that is shut has a
     comment only.
 
-  An IOS-XE output does not have the line yet. `default interface` is not
-  read: a port reset that way later in the text keeps what it said
-  before.
+  `default interface` is not read: a port reset that way later in the text
+  keeps what it said before.
+
+- **On a Catalyst, a routed port is written as one.** The ports of a
+  Catalyst are switched until the config says `no switchport`, and an
+  address or a sub-interface does nothing on a switched port. No IOS-XE
+  output had the line, and nothing said so. If you translated a config
+  for a Catalyst with 0.8.2 or earlier, check each port and port channel
+  that has an address or a sub-interface, or translate it again with the
+  target device declared:
+
+  - With a Catalyst declared as the target, these ports, and the members of
+    such a port channel, have the line. The management port does not. A
+    2960-S or 2960-X has a comment line instead, and the job is `partial`:
+    Cisco supports static routing on them on VLAN interfaces only.
+  - From IOS-XE with no device declared, each port keeps what the source
+    said of it. Known limitation: a source read over NETCONF says nothing
+    of it, so its output has the line on no port and no comment says so.
+  - Otherwise the output may be for a router, whose ports do not have the
+    line. A comment at the top names the ports that need it on a Catalyst,
+    and the job has it as a warning. It holds nothing.
 
 - **On EOS and NX-OS, a routed port is written as one.** Their ports are
   switched until the config says `no switchport`, and what needs a routed

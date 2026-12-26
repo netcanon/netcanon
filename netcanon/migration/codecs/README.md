@@ -67,6 +67,10 @@ netcanon/migration/codecs/<vendor>/
 │                       # netcanon/migration/deployment_detect.py
 ├── vlan_heuristics.py  # (fortigate_cli) shared parse/render helpers
 │                       # for VLAN iface-name detection
+├── routed_ports.py     # (cisco_iosxe_cli) which ports of an output are
+│                       # written as routed ones: a platform that is on
+│                       # switches and on routers, told apart by the
+│                       # declared device (the tree's _ports_of_target)
 ├── dhcp_pools.py       # (cisco_iosxe_cli) one surface's reader AND its
 │                       # writer side by side, from one reading of the
 │                       # vendor's semantics (what a pool hands out), so

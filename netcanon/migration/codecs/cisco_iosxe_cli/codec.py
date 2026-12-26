@@ -71,6 +71,7 @@ from .dhcp_pools import render_pools
 from .parse import parse_intent, without_banner_bodies
 from .render import _cidr_to_dest_mask, render_intent
 from .render import refuses_snmpv3_user as _refuses_snmpv3_user
+from .routed_ports import routed_lines
 
 #: Every walkable path this codec writes nothing for -- a record it has
 #: no form for, or a field of a record declared unsupported -- by the
@@ -666,6 +667,14 @@ class CiscoIOSXECLICodec(CodecBase):
             interfaces = [*tree.interfaces, *synthesize_svis_from_vlan_l3(tree)]
             warnings += render_pools(tree.dhcp_servers, interfaces, _cidr_to_dest_mask)[1]
         return warnings
+
+    def notices(self, tree: Any) -> list[str]:
+        """The ports that need ``no switchport`` on a Catalyst, where
+        nothing says whether the target is one (:mod:`.routed_ports`)."""
+        if not isinstance(tree, CanonicalIntent):
+            return []
+        notice = routed_lines(tree, tree.interfaces).notice
+        return [notice] if notice else []
 
     # -----------------------------------------------------------------
     # iter_xpaths — same shape as the NETCONF codec

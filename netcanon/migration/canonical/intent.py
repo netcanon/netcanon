@@ -1735,6 +1735,13 @@ class CanonicalIntent(BaseModel):
     apply_groups: list[str] = Field(default_factory=list)
     group_content: dict[str, list[list[str]]] = Field(default_factory=dict)
 
+    #: The declared target device: the model of the switch each of its
+    #: ports is on, by the port's name in lower case, without its
+    #: management ports.  Empty where no device is declared.  A note for
+    #: the renderers, in no answer of the API: IOS-XE is on switches and
+    #: on routers, whose ports are not written alike
+    #: (:mod:`netcanon.migration.codecs.cisco_iosxe_cli.routed_ports`).
+    _ports_of_target: dict[str, str] = PrivateAttr(default_factory=dict)
     #: What the port translator left out of the output for a name
     #: another interface has there, as ``(place, why)``: a comment line
     #: each of the output says, and a warning of the job

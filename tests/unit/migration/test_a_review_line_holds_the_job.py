@@ -1402,6 +1402,19 @@ def _more_lags_than_aos_s_has_trunks() -> CanonicalIntent:
     )
 
 
+def _an_address_on_a_catalyst_that_routes_on_vlans_only() -> CanonicalIntent:
+    """The declared target is a 2960-X: no job here declares a device,
+    so its note is on the tree."""
+    tree = CanonicalIntent(
+        hostname="s30",
+        interfaces=[CanonicalInterface(
+            name="GigabitEthernet1/0/1", ipv4_addresses=[_address("192.0.2.1", 24)],
+        )],
+    )
+    tree._ports_of_target = {"gigabitethernet1/0/1": "WS-C2960X-24TD-L"}
+    return tree
+
+
 def _vlan_interfaces_under_other_names() -> CanonicalIntent:
     """The interface of VLAN 10 called ``users``, which Junos and OS10
     have no VLAN interface of that name for, and one that is a VLAN's by
@@ -1502,6 +1515,9 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a link-local address of another length": _a_link_local_address_of_another_length,
     "a LAG under its source's name": _a_lag_under_its_sources_name,
     "more LAGs than AOS-S has trunks": _more_lags_than_aos_s_has_trunks,
+    "an address on a Catalyst that routes on VLANs only": (
+        _an_address_on_a_catalyst_that_routes_on_vlans_only
+    ),
     **{
         f"an account in a role its {codec} config defines": (
             _an_account_in_a_role_its_config_defines(codec)

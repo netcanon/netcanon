@@ -520,6 +520,9 @@ def run_plan(
             job.rendered,
             target.local_user_target_label or target.name,
         ))
+        # And what the target has to say of an output that lost nothing.
+        # A warning and not a status, as above.
+        job.warnings.extend(target.notices(tree))
 
     except LimitExceeded as exc:
         # Not a fault and not a parse failure: the config was read and
@@ -3214,6 +3217,23 @@ def _says_it_left_out(left_out: list[tuple[str, str]]) -> TransformCallable:
     return transform
 
 
+def _names_the_target_device(inventory: Inventory) -> TransformCallable:
+    """A transform that notes the ports of the declared target device on
+    the tree that is rendered (``CanonicalIntent._ports_of_target``),
+    each with its switch's model and without a management port."""
+    models = {member.rank: member.model for member in inventory.members}
+    ports = {
+        port.name.lower(): models.get(port.member_rank or 0, "")
+        for port in inventory.ports if port.role != "mgmt"
+    }
+
+    def transform(intent: Any) -> Any:
+        intent._ports_of_target = dict(ports)
+        return intent
+
+    return transform
+
+
 def _classified_kind(codec: CodecBase, name: str) -> str | None:
     """The kind *codec*'s classifier reads *name* as, or ``None`` where
     it reads none or fails on it: a question about a name is a courtesy
@@ -4302,7 +4322,8 @@ def run_plan_with_models(
             # Last, so that what is counted is the tree handed to the
             # renderer.
             transforms=[
-                *binders, *(transforms or []), _says_it_left_out(left_out), count_interfaces,
+                *binders, *(transforms or []), _says_it_left_out(left_out),
+                _names_the_target_device(target_inventory), count_interfaces,
             ],
             transform_specs=transform_specs,
             force=force,

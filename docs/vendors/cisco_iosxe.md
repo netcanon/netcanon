@@ -1401,10 +1401,31 @@ translate it again from `show running-config` as the device prints it.
   read past, and the route went out that port with no next hop.
 - **`no switchport` on a port with no address** (CLI codec) — read:
   the port is in no VLAN, and EOS, NX-OS, OS10 and AOS-S outputs say
-  so.  An IOS-XE output does not have the line yet, on any port: on a
-  Catalyst, write `no switchport` on each port that has an address or a
-  sub-interface before its address.  ⚠️ Up to 0.8.2 the line was not
-  read, and the port came out in the default VLAN of a switch.
+  so.  ⚠️ Up to 0.8.2 the line was not read, and the port came out in
+  the default VLAN of a switch.
+- **`no switchport` in an output** (CLI codec) — a Catalyst's ports are
+  switched until the config says `no switchport`, and an address or a
+  sub-interface needs a routed port; a router's ports are routed and do
+  not have the line (Cisco, Catalyst 3650 command reference and Catalyst
+  9300 interface guide, read as search excerpts and not on the page).
+  An output does not say which of the two it is for, so:
+  - **With the target device declared**, each port and port channel that
+    has an address or a sub-interface, or that the source says is
+    routed, has the line, and so has each member of such a port channel.
+    The management port never has it.  A 2960-S or 2960-X has a
+    `! review:` line instead, which holds the job `partial`: Cisco
+    supports static routing on them on VLAN interfaces only.
+  - **From IOS-XE, with no device declared**, each port keeps what the
+    source said of it.  **Known limitation:** a source read over NETCONF
+    says nothing of it, and the translation does not tell the two IOS-XE
+    sources apart.  An output from such a source has the line on no port,
+    and nothing says so.  For a Catalyst, declare the target device.
+  - **Otherwise** no port has it.  One comment line at the top names the
+    ports that need it on a Catalyst, and the job has the same sentence
+    as a warning that does not hold it.
+  ⚠️ Up to 0.8.2 no output had the line and nothing said so: on a
+  Catalyst, the addresses and sub-interfaces of such ports do nothing.
+  Translate such a config again with the target device declared.
 - **No `terminal length 0`.**  Netcanon uses `--More--`
   space-injection for paging.  This is a hard rule (see
   [`../../AGENTS.md`](../../AGENTS.md)) — don't try to bypass.

@@ -1,6 +1,9 @@
 """
-The ports that sub-interfaces stand on, for a target whose ports are
-switched until the config says otherwise (EOS, NX-OS).
+The ports an output writes as routed ones though no address of their
+own says so, for a target whose ports are switched until the config says
+otherwise (EOS, NX-OS, a Catalyst): the ones sub-interfaces stand on,
+the ones the source says are routed (:func:`said_routed`) and the
+members of a routed port channel (:func:`with_members`).
 
 A sub-interface works only on a routed port there: "the parent
 interface must be configured as a routed port" (Arista, EOS User
@@ -83,8 +86,10 @@ def with_members(
     NX-OS wants the members of a port channel to be all switched or all
     routed, and the steps for a routed one have ``no switchport`` on the
     member ahead of ``channel-group`` (Cisco, Nexus 9000 Interfaces
-    Configuration Guide, read as a search excerpt).  A member whose
-    port channel is not among the interfaces is left as it is.
+    Configuration Guide, read as a search excerpt).  A Catalyst's steps
+    are the same (Catalyst 9300, "Configuring EtherChannels", read the
+    same way).  A member whose port channel is not among the interfaces
+    is left as it is.
     """
     in_a_mode = {
         iface.name.lower() for iface in ports.interfaces

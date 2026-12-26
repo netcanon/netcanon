@@ -1038,7 +1038,10 @@ asks for a check on the device (or says what the device's own form
 refuses when the record is edited there), and a line the target says
 another way
 (`render_warnings` for a credential, an account, a DHCP pool; the check
-of names for two source names on one).  Guarded by
+of names for two source names on one).  Nor a sentence about an output
+that has lost nothing, which `CodecBase.notices` gives: a warning that
+holds no job (an IOS-XE output's ports that need `no switchport` on a
+Catalyst, where no target device is declared).  Guarded by
 `tests/unit/migration/test_a_review_line_holds_the_job.py`, which reads
 every review line of every committed input onto every public codec, and
 of trees made to reach the lines no input reaches, as said, a doubt, or

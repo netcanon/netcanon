@@ -567,6 +567,18 @@ its own form for it.  What you may see:
   for this line.  A port that is shut has `; the source has this port in
   no VLAN ...` instead, which holds no job: put it in its VLAN before
   you enable it.
+* **`! On a Catalyst switch a port with an address or a sub-interface
+  needs the line ...`** at the top of an IOS-XE output.  The output does
+  not say whether it is for a switch or a router, and a router does not
+  take the line.  **Action:** for a Catalyst, declare the target device
+  and translate again, or write `no switchport` on each of the ports it
+  names ahead of the address.  For a router, nothing.  It holds no job.
+* **`! review: Cisco supports static routing on this model on VLAN
+  interfaces only ...`** in an IOS-XE interface stanza.  The declared
+  device is a Catalyst 2960-S or 2960-X, and the port has an address or
+  a sub-interface, or the source says that it is routed.  **Action:**
+  put the port in a VLAN of its own and move the address to that VLAN's
+  interface.  The job is `partial` for this line.
 * **`! review: the source trunk allows no VLAN ...`** in an AOS-CX
   interface stanza, and no `vlan trunk` line.  AOS-CX has no form
   for a trunk that carries nothing: a trunk left with no allowed
