@@ -1443,6 +1443,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A route, a DHCP pool, a VTEP or a VRRP group that names a VLAN's
+  Junos interface names the one in the output.**  A static route with
+  `next-hop irb.20` came out onto IOS-XE, NX-OS, EOS, AOS-CX, OS10,
+  FortiOS and RouterOS as a route out of, or a gateway, `irb.20`, a
+  name none of them has, in a job that could say `completed`.  Under a
+  VLAN map the route, the pool, the VTEP's source and the tracked
+  interface stayed on the old number, Junos to Junos included.  Each
+  names the interface now, under its new number.  VyOS and IOS XR,
+  which have no name for it here, leave the route out and say so.
+  Some jobs change their status: onto AOS-S one with such a route is
+  `partial`, since AOS-S's report declares a route out of an
+  interface as a loss; a pool under a map onto EOS, IOS-XE and
+  AOS-S, and a VTEP onto AOS-CX with a map or without, can be
+  `completed`, since the output has the interface they name.  0.8.2 writes the names no
+  target has and the old numbers too: if you translated a Junos config
+  with it, look in the output for
+  a static route whose next hop is `irb.<N>`, and after a VLAN map for
+  one on the old number (`irb.<N>`, `vlan.<N>`, `Vlan<N>`).
+
 - **A static route follows an interface into another VLAN's.**  Between
   two Junos configs, a VLAN map that made two VLANs one merged their
   interfaces, and a route whose next hop was the merged one

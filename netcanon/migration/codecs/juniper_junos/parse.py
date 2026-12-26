@@ -1461,6 +1461,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # O(1) id lookup for the fold; stubs appended below are added to the index
     # so a later irb entry sharing a vid still matches (2026-07-06 MEDIUM #32).
     fold_vlan_by_id: dict[int, CanonicalVlan] = {v.id: v for v in intent.vlans}
+    named_elsewhere = _units_another_record_names(intent, dhcp_group_iface)
     for vid, irb_entry in irb_state.items():
         if "vlan_name" not in irb_entry:
             # No l3-interface binding — preserve irb.<vid> as-is.
@@ -1481,6 +1482,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # it states anything beyond what the VLAN record holds.
         if sub_iface is not None and _states_more_than_a_vlan_holds(sub_iface, vid):
             # Load-bearing — leave the iface alone, don't fold to vlan.
+            continue
+        # And one a route, a DHCP group, a VTEP or a VRRP group names:
+        # folded, no record had the name they hold, so nothing moved it
+        # with the VLAN and no target had a name of its own for it.
+        if sub_iface is not None and sub_iface.name in named_elsewhere:
             continue
         vlan = fold_vlan_by_id.get(vid)
         if vlan is None and vid not in _VLAN_NUMBERS:
@@ -6628,6 +6634,20 @@ _VRRP6 = "vrrp6"
 #: VLAN's own, their gateways with them).  A ``vlan-id`` is held as
 #: well where it is the VLAN's own id (the renderer writes one).
 _A_FOLD_KEEPS = frozenset({"name", "interface_type", "ipv4_addresses"})
+
+
+def _units_another_record_names(
+    intent: CanonicalIntent, dhcp_group_iface: dict[str, str],
+) -> set[str]:
+    """The names a static route goes out of, a DHCP group serves, a VTEP
+    sends from or a VRRP group tracks."""
+    names = {getattr(intent, "_pending_vxlan_source_interface", ""), *dhcp_group_iface.values()}
+    for route in ticked(intent.static_routes):
+        names |= {route.gateway, route.interface}
+    for iface in ticked(intent.interfaces):
+        for group in iface.vrrp_groups:
+            names.update(group.track_interfaces, group.track_decrements)
+    return names
 
 
 def _states_more_than_a_vlan_holds(iface: CanonicalInterface, vid: int) -> bool:

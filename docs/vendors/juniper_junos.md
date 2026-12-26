@@ -1189,6 +1189,11 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   is anything but its IPv4 addresses and a `vlan-id` that is the
   VLAN's own: a description, a VRF, an IPv6 address, an MTU, a VRRP
   group or a DHCP client among them.  Such a unit stays `irb.100`.
+  So does one that a static route, a DHCP group, the VTEP or a VRRP
+  group names, wherever the line stands: what names it is then written
+  with the target's name for it, and moves with it under a VLAN map.
+  ⚠️ Up to 0.8.2 a route with `next-hop irb.100` had that name on
+  every target.
   ⚠️ Until then an IRB unit's MTU was lost where it was folded; up
   to 0.8.2 so were its VRRP groups and a DHCP client (`family inet
   dhcp`), Junos to Junos included; translate such a config again.
