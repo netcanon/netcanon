@@ -543,7 +543,9 @@ def unread_level_rows(
     protocols bgp``, ``set system services ssh``), never the name or
     the value after it, and ``<name>`` for a VLAN's or a routing
     instance's within it (``set routing-instances <name> protocols
-    bgp``); or, for a statement one of the detector's
+    bgp``), and under a path a reader takes a placeholder for each word
+    an operator chose (``set interfaces <name> speed``,
+    ``juniper_junos.unread_below``); or, for a statement one of the detector's
     patterns takes, that pattern's row (:func:`junos_section_row`) --
     what a group the config applies gives such a level, which the
     detector, reading the text, does not see under ``set groups``.
@@ -555,8 +557,7 @@ def unread_level_rows(
     names a secret as every row is; past :data:`LEFT_OUT_ROWS_SHOWN`
     one counts the rest.  The lines in no level are counted in one row
     with nothing of their text (:func:`no_level_row`), which is no sign
-    that the text was a config.  Not reached: a statement under a level
-    a reader takes that the reader does not take.
+    that the text was a config.
     """
     return _unread_rows(
         labels, _JUNOS_TIER3_HEADERS, "hierarchy levels", no_level_row,

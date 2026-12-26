@@ -46,7 +46,7 @@ output is the EX / QFX form: a bundle's members are written under
   is the lowest, or the one stated `primary`.  The word is read, and
   is written where the source's primary address is not the lowest;
   onto a platform with one primary address an interface, the others
-  are `secondary`.  `preferred` is not read.  ⚠️ Up to 0.8.2 no
+  are `secondary`.  `preferred` is not read, and is a row.  ⚠️ Up to 0.8.2 no
   address was marked, and EOS, NX-OS, IOS XR, AOS-CX and OS10 were
   written each as a line that takes the place of the one before it:
   translate such a config again
@@ -679,8 +679,8 @@ Every lossy path is severity `warn`.
   level the parser reads, never a word below it -- `set interfaces`,
   `set system login user`, `set snmp community`, `set routing-instances
   <name>` -- and two such blocks that end at one label are one row.  A
-  bare `set <path>` line is an empty block, and has none.  ⚠️ Up to
-  0.8.2 only `protocols { ... }` was a row.
+  bare `set <path>` line is an empty block, and has none, but for a
+  family (below).  ⚠️ Up to 0.8.2 only `protocols { ... }` was a row.
   A statement of a logical system or of a tenant is a row with
   `<name>` for the system's name (`set logical-systems <name>
   protocols`); its interfaces have rows of their own ("Common
@@ -689,14 +689,27 @@ Every lossy path is severity `warn`.
   this parser knows (a line that is no statement, or a statement
   whose first word is no top-level statement) is counted in one row
   that shows none of its text, numbered as the text that was given
-  numbers it.  What a level the parser reads holds that its reader
-  does not take (`storm-control` under a port's unit, `routing-options
-  rib <table> multipath` in an instance) has no row --
-  except what a port states of its bundle (above, "LAGs", and the SRX
-  chassis cluster) -- nor has a `delete` line, which is applied.  ⚠️ A
+  numbers it.  A `delete` line, which is applied, has no row.  ⚠️ A
   Junos to Junos job that moves no name writes an applied group's
   body as it was, the statements no reader takes included, and they
   still have their rows: on that path the banner over-reports.
+  What the parser reads only a part of -- a port, a unit, a user, a
+  syslog host, an NTP server, a static route, a DHCP pool, a trap
+  group -- has a row for each statement of it that is not read, after
+  the other rows, with a placeholder for every name, number and
+  address: `set interfaces <name> speed`, `set interfaces <name> unit
+  <N> family inet rpf-check`, `set system login user <name>
+  authentication ssh-rsa`, `set system syslog host <address> port`,
+  `set routing-options static route <address> tag`, `set access
+  address-assignment pool <name> family inet host`.  A line that
+  states several things is named by the first that is not read.  A
+  family with nothing under it (`family inet6;`) is such a row: it
+  turns the protocol on with no address, which no output is given.
+  The number of an account's record (`uid`) is not carried over and
+  has no row: the target assigns its own.  A unit's `description` is
+  still lost with no row where its port has one too.  ⚠️ Up to 0.8.2
+  none of these statements had a row, and the job could say
+  `completed`: check them by hand in a config 0.8.2 translated.
   Until 2026-12-03 only the detector's kinds (firewall filters,
   security, three kinds of policy option, class of service) had a
   row, and only at the top of the text.
@@ -1398,7 +1411,8 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   **Not read:** the wildcards of an interface-range `member`
   (`ge-0/0/*`) are not expanded — each becomes an interface of that
   name, and what the range holds is not given to the ports it means;
-  a `member-range` is not read at all, so nothing is made of it;
+  a `member-range` is not read at all, and is a row, and so are the
+  VLANs a range states for its ports;
   `apply-groups "${node}"` (an SRX cluster) is not resolved, so
   what is under `node0` / `node1` is not read: each is a row, `set
   groups node0` and `set groups node1`, and neither is called a

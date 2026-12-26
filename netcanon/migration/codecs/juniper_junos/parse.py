@@ -213,6 +213,8 @@ from .snmp_notify import LABELS as _NOTIFY_LABELS
 from .snmp_notify import LEVELS as _V3_ACCESS_LEVELS
 from .snmp_notify import V3Notifications, statement_key
 from .systems import SYSTEMS, SystemsOfTheirOwn
+from .unread_below import A_KEYWORD_RE as _A_KEYWORD_RE
+from .unread_below import what_is_not_read_below
 
 logger = logging.getLogger(__name__)
 
@@ -498,6 +500,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     unread_at: dict[str, int] = {}
     no_level = [0, 0]
     unread_in_groups: dict[str, tuple[dict[str, int], list[int]]] = {}
+    # Of those labels, the ones of statements under a path a reader
+    # takes.  They come after the others, so that where there are more
+    # than are listed it is not a whole level that goes unnamed.
+    under_read_paths: set[str] = set()
 
     def no_reader_takes(
         tokens: list[str], line: str | None, number: int,
@@ -526,7 +532,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 label = "set " + " ".join(tokens[:-1])
                 if shown < rows.get(label, shown + 1):
                     rows[label] = shown
-            return
+                return
+            path = what_is_not_read_below(tokens)
+            if path is None:
+                return
+            under_read_paths.add("set " + " ".join(path))
         if not path:
             _count_line(counted, shown)
             return
@@ -1833,7 +1843,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             "not a name of the tz database, nor GMT and an offset Junos takes",
         )] if found.zone_unread else []),
         *unread_level_rows(
-            sorted(unread_at, key=unread_at.__getitem__),
+            sorted(unread_at, key=lambda label: (label in under_read_paths, unread_at[label])),
             in_no_level=no_level[0], first_in_no_level=no_level[1],
         ),
     ]
@@ -3061,7 +3071,7 @@ _A_NAME = "<name>"
 #: calls, word for word (``version`` is read from the text,
 #: :func:`_extract_version`; ``groups`` and ``apply-groups`` by
 #: :func:`read_intent` itself).  What such a reader then leaves out of
-#: a statement under the path has no row of this kind.
+#: a statement under the path is asked of :mod:`.unread_below`.
 _READ: frozenset[tuple[str, ...]] = frozenset({
     ("version",), ("groups",), ("apply-groups",),
     ("interfaces",),
@@ -3147,11 +3157,6 @@ def _elided_path(tokens: list[str]) -> tuple[str, ...]:
         depth += 1
     return tuple(tokens[:depth])
 
-
-#: A word a row may show: a word of Junos's own, lower case with
-#: digits and hyphens, beginning with a letter.  An address, a quoted
-#: string or a name in capitals is not shown.
-_A_KEYWORD_RE = re.compile(r"[a-z][a-z0-9-]{0,63}")
 
 
 def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:

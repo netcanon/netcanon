@@ -55,9 +55,14 @@ two such blocks that end at one label are one row.  The check reads
 which blocks are not shown from the hierarchical text, by hand.  A bare
 line of a set form is an empty block, and says nothing.
 
-Not reached: a statement under a level a reader takes that the reader
-then does not take (``set interfaces ge-0/0/0 unit 0 family
-ethernet-switching storm-control ...``); a ``delete`` line, which the
+A statement under a path a reader takes that the reader then does not
+take (``set interfaces ge-0/0/0 unit 0 family inet rpf-check``) is a
+row as well, after the others: what each reader takes is typed in
+``unread_below_by_hand.py``, with an example of each that moves the
+tree.  Up to 0.8.2 such a statement was in no output and no row.
+
+Not reached: a statement that is read only where another is not there
+(a unit's description beside its port's); a ``delete`` line, which the
 parser does not read at all (pinned below); and a job onto Junos with no
 name moved, which writes an applied group's body as it was and still
 has its rows (pinned below).
@@ -77,9 +82,11 @@ from netcanon.migration._tier3_detection import (
     is_no_command_row,
 )
 from netcanon.migration.codecs.juniper_junos import parse as jp
+from netcanon.migration.codecs.juniper_junos import unread_below as ub
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.models.migration import MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
+from tests.unit.migration.codecs.juniper_junos.unread_below_by_hand import READ_BELOW, example_of, line_of, path_below
 from tests.unit.migration.test_vlan_members_reach_the_output import CAPTURES
 
 pytestmark = pytest.mark.unit
@@ -529,7 +536,7 @@ _BESIDE: dict[str, tuple[str, ...]] = {
 
 #: How many distinct rows of this kind the committed Junos inputs give
 #: together.  It moves when a path is read, or an input is added.
-COMMITTED_LEVEL_ROWS = 81
+COMMITTED_LEVEL_ROWS = 102
 
 
 def _under_a_name(words: list[str]) -> list[str]:
@@ -571,9 +578,16 @@ def _the_detectors(words: list[str]) -> str:
 
 
 def _is_a_filter_in_use(words: list[str]) -> bool:
-    """Whether *words* put a filter in use in a VLAN: such a statement has
-    a row of another kind, which says the filter and where
+    """Whether *words* put a filter in use, in a VLAN or on a unit: such a
+    statement has a row of another kind, which says the filter and where
     (``test_a_filter_in_use_is_named.py``)."""
+    if len(words) > 3 and words[0] == "interfaces":
+        rest = words[3 if words[1] == "interface-range" else 2:]
+        rest = rest[2:] if rest[:1] == ["unit"] else rest
+        rest = rest[2:] if rest[:1] == ["family"] else rest
+        return len(rest) > 2 and rest[0] in ("filter", "simple-filter") and rest[1] in (
+            "input", "output", "input-list", "output-list",
+        )
     return (
         len(words) == 6 and words[0] == "vlans" and words[2:4] == ["forwarding-options", "filter"]
         and words[4] in ("input", "output")
@@ -654,10 +668,12 @@ def _elided_paths(text: str) -> frozenset[tuple[str, ...]]:
 
 def _by_hand(
     set_text: str, elided: frozenset[tuple[str, ...]] = frozenset(),
-) -> tuple[list[str], list[int], set[int]]:
+) -> tuple[list[str], list[int], dict[int, int]]:
     """The rows of *set_text* that the parser gives for what no reader
-    takes, in the order of the first line each is on; the numbers of the
-    lines in no level; and the numbers of every line either names.
+    takes, in the order of the first line each is on, those under a path
+    that is read after the others; the numbers of the lines in no level;
+    and the number of every line either names, with how many of the
+    words after ``set`` are read.
     *elided* holds the paths of the blocks ``display max-depth`` does
     not show (:func:`_elided_paths`): the line each is written as is
     read, and what is in the block is said by a row."""
@@ -675,7 +691,8 @@ def _by_hand(
 
     rows: dict[str, int] = {}
     nowhere: list[int] = []
-    named: set[int] = set()
+    named: dict[int, int] = {}
+    below: set[str] = set()
     applied: list[str] = []
     in_groups: list[tuple[str, int, list[str]]] = []
 
@@ -687,8 +704,15 @@ def _by_hand(
             if (as_written or tuple(words)) in elided:
                 label = _elided_label(words)
                 rows[label] = min(rows.get(label, number), number)
+                return
+            under = None if _is_a_filter_in_use(words) else path_below(words)
+            if under is not None:
+                label = "set " + " ".join(under[0])
+                below.add(label)
+                rows[label] = min(rows.get(label, number), number)
+                named[number] = under[1] + (len(as_written) - len(words) if as_written else 0)
             return
-        named.add(number)
+        named[number] = 0
         if _is_a_filter_in_use(words):
             return
         if not path:
@@ -707,7 +731,7 @@ def _by_hand(
             ("set ", "delete ", "protect ", "unprotect ", "#", "deactivate ", "activate "),
         ):
             nowhere.append(number)
-            named.add(number)
+            named[number] = 0
             continue
         if not stripped.startswith("set "):
             continue
@@ -725,7 +749,7 @@ def _by_hand(
     for group, number, words in in_groups:
         if group in applied:
             note(words[2:], number, None, tuple(words))
-    return sorted(rows, key=rows.__getitem__), sorted(nowhere), named
+    return sorted(rows, key=lambda label: (label in below, rows[label])), sorted(nowhere), named
 
 
 def _counted_row(numbers: list[int], first: int | None = None) -> list[str]:
@@ -762,7 +786,8 @@ def _check_every_unread_statement_is_said(text: str, first: int | None = None) -
 def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
     """The set form of *text* with every line a row of this kind names
     taken out -- and the lines *also* -- parses to the tree *text*
-    parses to, its rows apart.  ``group_content`` is apart too: it is
+    parses to, its rows apart.  Of a line that is read down to a word,
+    that word and what is after it are taken out.  ``group_content`` is apart too: it is
     the body of each applied group as it was written, which a job onto
     Junos writes back (see ``test_onto_junos_a_groups_body_is_written_as_it_was``);
     and ``apply_groups``, which names those bodies.
@@ -778,8 +803,9 @@ def _without_what_rows_name(text: str, also: tuple[int, ...] = ()) -> None:
     set_text = _set_form(text)
     _rows, _nowhere, named = _by_hand(set_text)
     left = "\n".join(
-        line for number, line in enumerate(set_text.splitlines(), start=1)
-        if number not in named and number not in also
+        "set " + " ".join(re.findall(r'"[^"]*"|\S+', line)[1 : named[number] + 1]) if named.get(number) else line
+        for number, line in enumerate(set_text.splitlines(), start=1)
+        if named.get(number, 1) and number not in also
     )
 
     def tree_of(source: str) -> dict[str, Any]:
@@ -965,7 +991,7 @@ def test_a_bare_line_of_a_set_form_is_an_empty_block() -> None:
     text = "\n".join((
         "set system host-name r1",
         "set system login user ops",
-        "set interfaces ge-0/0/0 unit 0 family inet",
+        "set interfaces ge-0/0/0 unit 0",
         "set snmp community fakeCommunity",
         "",
     ))
@@ -1120,10 +1146,13 @@ def test_a_statement_under_a_name_is_a_row_with_no_name() -> None:
 
 def test_a_level_read_whole_says_nothing_of_a_name(monkeypatch: pytest.MonkeyPatch) -> None:
     """The check sees the defect: with ``vlans`` and
-    ``routing-instances`` counted as read, as they were, NAMED has no
-    row at all."""
+    ``routing-instances`` counted as read, as they were, NAMED has a row
+    only for what is under an instance's ``routing-options``, whose
+    statements are judged one by one."""
     monkeypatch.setattr(jp, "_READ", jp._READ | {("vlans",), ("routing-instances",)})
-    assert jp.read_intent(NAMED)[0].dropped_tier3_sections == []
+    assert jp.read_intent(NAMED)[0].dropped_tier3_sections == [
+        "set routing-instances <name> routing-options auto-export",
+    ]
     with pytest.raises(AssertionError):
         _check_every_unread_statement_is_said(NAMED)
 
@@ -1267,6 +1296,395 @@ def test_the_committed_inputs_give_their_rows() -> None:
         found.update(_check_every_unread_statement_is_said(text, first=first))
         _without_what_rows_name(text)
     assert len(found) == COMMITTED_LEVEL_ROWS
+
+
+# ---------------------------------------------------------------------------
+# Under a path a reader takes
+# ---------------------------------------------------------------------------
+
+#: Every port, unit, user, pool and instance the examples of READ_BELOW
+#: are under, so that an example moves the tree by what it says and not
+#: by naming a thing the tree did not have.
+_HOLDERS = (
+    *BASE,
+    "set system login user fakeUser class read-only",
+    "set snmp trap-group fakeTraps targets 192.0.2.9",
+    "set routing-instances fakeVrf instance-type vrf",
+    *(
+        f"set {at}routing-options static route 198.51.100.0/24 {hop} 192.0.2.9"
+        for at in ("", "routing-instances fakeVrf ") for hop in ("next-hop", "qualified-next-hop")
+    ),
+    "set interfaces interface-range fakeRange member ge-0/0/9",
+    "set system services dhcp pool 203.0.113.0/24 address-range low 203.0.113.50 high 203.0.113.60",
+    "set interfaces ge-0/0/0 vlan-tagging",
+    "set interfaces ge-0/0/0 unit 10 vlan-id 99",
+    *(
+        f"set interfaces {port} unit {unit} {rest}"
+        for port, n in (("ge-0/0/0", 1), ("irb", 2)) for unit in (0, 10)
+        for rest in (
+            f"family inet address 198.18.{n}{unit}.2/24",
+            f"family inet address 198.18.{n}{unit}.3/24 virtual-gateway-address 198.18.{n}{unit}.9",
+            f"family inet6 address 2001:db8:{n}{unit}::2/64",
+            f"family inet6 address 2001:db8:{n}{unit}::3/64 virtual-gateway-address 2001:db8:{n}{unit}::9",
+        )
+    ),
+)
+#: The examples that leave the tree as it is.  How a port is tagged is
+#: what its units say, and is written for them
+#: (``test_how_a_port_is_tagged_is_written``); and ``uid`` is the one
+#: statement that is not read and not said, by decision: it is the
+#: number of the account's record on this device, and every device has
+#: its own.
+_TAGGED = ("vlan-tagging", "stacked-vlan-tagging", "flexible-vlan-tagging")
+_LEAVES_THE_TREE = {
+    *(f"set interfaces {port} {how}" for port in ("irb", "ge-0/0/0") for how in _TAGGED),
+    "set system login user fakeUser uid 2001",
+}
+
+
+def _tree(lines: list[str]) -> dict[str, Any]:
+    return get_codec("juniper_junos").parse("\n".join(lines) + "\n").model_dump()
+
+
+@pytest.mark.parametrize("path", READ_BELOW)
+def test_each_statement_below_a_path_moves_the_tree(path: str) -> None:
+    """Each example of what a reader takes moves the tree, or the rows
+    of another kind it is in, and is no row of this kind."""
+    stayed = set()
+    for what in READ_BELOW[path]:
+        line = example_of(path, what)
+        others = [other for other in _HOLDERS if other != line]
+        tree, before = _tree([*others, line]), _tree(others)
+        if tree == before:
+            stayed.add(line)
+        assert not [
+            row for row in tree["dropped_tier3_sections"]
+            if _A_LEVEL_ROW.match(row) and row not in before["dropped_tier3_sections"]
+        ], line
+    assert stayed == {line for line in _LEAVES_THE_TREE if line.startswith(line_of(path) + " ")}
+
+
+@pytest.mark.parametrize(
+    "under",
+    [*READ_BELOW, "interfaces ge-0/0/0 unit 0", "interfaces irb unit 10", "interfaces ge-0/0/0 unit 0 family inet"],
+)
+def test_a_word_nobody_reads_leaves_the_tree(under: str) -> None:
+    """The control of the test above: a word no reader takes at the same
+    place is a row and moves nothing else of the tree."""
+    start = line_of(under) if under in READ_BELOW else f"set {under}"
+    if under in ("system name-server <address>", "system ntp server <address>"):
+        others = [*_HOLDERS, start]
+    else:
+        others = list(_HOLDERS)
+    tree, before = _tree([*others, f"{start} nothing-reads-this 1"]), _tree(others)
+    rows, rows_before = (t.pop("dropped_tier3_sections") for t in (tree, before))
+    assert tree == before
+    assert [row for row in rows if row not in rows_before] == [
+        "set " + " ".join(path_below([*_words(start[len("set "):]), "nothing-reads-this"])[0]),
+    ]
+
+
+def _paths_of(level: Any, above: tuple[str, ...] = ()) -> list[list[str]]:
+    """Every path of the parser's table, a place filled in."""
+    fill = {"<name>": "fakeName", "<N>": "10", "<address>": "192.0.2.5", "<value>": "7"}
+    found = [list(above)] if above else []
+    for word, below in (level or {}).items():
+        if word not in (ub._OTHER, ub._BARE):
+            found += _paths_of(below, (*above, fill.get(word, word)))
+    return found
+
+
+def test_the_table_is_the_one_typed_by_hand() -> None:
+    """The parser's table and READ_BELOW say the same of every path of
+    either, of what each path begins with, and of each with a word after
+    it that nothing reads -- a keyword's shape or not."""
+    paths = _paths_of(ub._BELOW)
+    paths += [_words(example_of(path, what)[len("set "):]) for path in READ_BELOW for what in READ_BELOW[path]]
+    assert len(paths) > 500
+    asked = 0
+    for whole in paths:
+        for words in (whole, [*whole, "nothing-reads-this"], [*whole, "Fake!"]):
+            if jp._what_no_reader_takes(words) is None:
+                asked += 1
+                by_hand = path_below(words)
+                assert ub.what_is_not_read_below(words) == (by_hand and by_hand[0]), words
+    assert asked > 1000
+
+
+#: What was in no output and no row up to 0.8.2, a line of each with its
+#: row.
+UNREAD_BELOW = {
+    "interfaces ge-0/0/0 speed 1g": "interfaces <name> speed",
+    "interfaces ge-0/0/0 link-mode full-duplex": "interfaces <name> link-mode",
+    "interfaces ge-0/0/0 ether-options no-auto-negotiation": "interfaces <name> ether-options no-auto-negotiation",
+    "interfaces ge-0/0/0 hold-time up 5000 down 0": "interfaces <name> hold-time",
+    "interfaces ge-0/0/0 esi 00:11:22:33:44:55:66:77:88:99": "interfaces <name> esi",
+    "interfaces ge-0/0/0 mac 02:00:00:00:00:01": "interfaces <name> mac",
+    "interfaces ae0 aggregated-ether-options minimum-links 2":
+        "interfaces <name> aggregated-ether-options minimum-links",
+    "interfaces ae0 aggregated-ether-options lacp periodic fast":
+        "interfaces <name> aggregated-ether-options lacp periodic",
+    "interfaces ge-0/0/0 unit 0 bandwidth 100m": "interfaces <name> unit <N> bandwidth",
+    "interfaces ge-0/0/0 unit 0 family iso": "interfaces <name> unit <N> family iso",
+    "interfaces ge-0/0/0 unit 0 family mpls": "interfaces <name> unit <N> family mpls",
+    "interfaces ge-0/0/0 unit 0 family inet rpf-check": "interfaces <name> unit <N> family inet rpf-check",
+    "interfaces ge-0/0/0 unit 0 family inet policer input fakePolicer":
+        "interfaces <name> unit <N> family inet policer",
+    "interfaces ge-0/0/0 unit 0 family inet unnumbered-address lo0.0":
+        "interfaces <name> unit <N> family inet unnumbered-address",
+    "interfaces ge-0/0/0 unit 0 family inet address 192.0.2.2/24 preferred":
+        "interfaces <name> unit <N> family inet address <address> preferred",
+    "interfaces ge-0/0/0 unit 0 family inet address 192.0.2.2/24 arp 192.0.2.8 mac 02:00:00:00:00:02":
+        "interfaces <name> unit <N> family inet address <address> arp",
+    "interfaces ge-0/0/0 unit 0 family inet6 dad-disable": "interfaces <name> unit <N> family inet6 dad-disable",
+    "interfaces ge-0/0/1 unit 0 family ethernet-switching storm-control default":
+        "interfaces <name> unit <N> family ethernet-switching storm-control",
+    "interfaces ge-0/0/1 unit 0 family inet": "interfaces <name> unit <N> family inet",
+    "interfaces ge-0/0/1 unit 0 family inet6": "interfaces <name> unit <N> family inet6",
+    "interfaces ge-0/0/1 unit 0 family ethernet-switching": "interfaces <name> unit <N> family ethernet-switching",
+    "interfaces interface-range fakeRange member-range ge-0/0/2 to ge-0/0/5":
+        "interfaces interface-range <name> member-range",
+    "interfaces interface-range fakeRange native-vlan-id 7": "interfaces interface-range <name> native-vlan-id",
+    "interfaces interface-range fakeRange unit 0 family ethernet-switching vlan members 10":
+        "interfaces interface-range <name> unit <N> family ethernet-switching",
+    "interfaces interface-range fakeRange unit 10 vlan-id 10": "interfaces interface-range <name> unit <N>",
+    "system login user u full-name fakeName": "system login user <name> full-name",
+    'system login user u authentication ssh-rsa "ssh-rsa fakeKey"':
+        "system login user <name> authentication ssh-rsa",
+    "system syslog host 192.0.2.5 daemon notice": "system syslog host <address> daemon",
+    "system syslog host 192.0.2.5 any notice": "system syslog host <address> any notice",
+    "system syslog host 192.0.2.5 port 5514": "system syslog host <address> port",
+    "system syslog host 192.0.2.5 match fakeWord": "system syslog host <address> match",
+    "system syslog host 192.0.2.5 source-address 192.0.2.1": "system syslog host <address> source-address",
+    "system syslog host 192.0.2.5 transport tls": "system syslog host <address> transport",
+    "system ntp server 192.0.2.6 prefer": "system ntp server <address> prefer",
+    "system ntp server 192.0.2.6 key 1": "system ntp server <address> key",
+    "routing-options static route 198.51.100.0/24 metric 5": "routing-options static route <address> metric",
+    "routing-options static route 198.51.100.0/24 tag 7": "routing-options static route <address> tag",
+    "routing-options static route 198.51.100.0/24 no-readvertise":
+        "routing-options static route <address> no-readvertise",
+    "routing-options static route 198.51.100.0/24 qualified-next-hop 192.0.2.8 tag 5":
+        "routing-options static route <address> qualified-next-hop <address> tag",
+    "routing-options static route 198.51.100.0/24 bfd-liveness-detection minimum-interval 300":
+        "routing-options static route <address> bfd-liveness-detection",
+    "routing-instances fakeVrf routing-options static route 198.51.100.0/24 tag 7":
+        "routing-instances <name> routing-options static route <address> tag",
+    "access address-assignment pool fakePool family inet host fakeHost hardware-address 02:00:00:00:00:03":
+        "access address-assignment pool <name> family inet host",
+    "access address-assignment pool fakePool family inet dhcp-attributes option 150 ip-address 192.0.2.4":
+        "access address-assignment pool <name> family inet dhcp-attributes option",
+    "access address-assignment pool fakePool family inet6 prefix 2001:db8::/64":
+        "access address-assignment pool <name> family inet6",
+    "snmp trap-group fakeTraps categories link": "snmp trap-group <name> categories",
+}
+
+
+@pytest.mark.parametrize("statement", UNREAD_BELOW)
+def test_a_statement_below_a_path_that_nobody_reads_is_a_row(statement: str) -> None:
+    """The row, and the same row of the statement in an applied group;
+    a group that is not applied has its own row and not this one."""
+    row = "set " + UNREAD_BELOW[statement]
+
+    def rows(*lines: str) -> list[str]:
+        text = "\n".join([*BASE, *lines, ""])
+        _check_every_unread_statement_is_said(text)
+        return jp.read_intent(text)[0].dropped_tier3_sections
+
+    assert rows(f"set {statement}").count(row) == 1
+    in_a_group = f"set groups fakeOther {statement}"
+    assert rows(in_a_group, "set apply-groups fakeOther").count(row) == 1
+    assert row not in rows(in_a_group)
+
+
+def test_the_rows_of_the_hierarchical_form_below_a_path() -> None:
+    """As ``show configuration`` prints it, and with a block that is not
+    shown, whose row stops at the path that is read."""
+    text = """\
+system {
+    host-name r1;
+    syslog {
+        host 192.0.2.5 {
+            any notice;
+            port 5514;
+        }
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        speed 1g;
+        unit 0 {
+            family inet {
+                rpf-check;
+                address 192.0.2.1/24 {
+                    preferred;
+                }
+            }
+            family inet6;
+        }
+    }
+    ge-0/0/1 {
+        unit 0 {
+            family inet { ... }
+        }
+    }
+}
+"""
+    assert jp.read_intent(text)[0].dropped_tier3_sections == [
+        "set interfaces",
+        "set system syslog host <address> any notice",
+        "set system syslog host <address> port",
+        "set interfaces <name> speed",
+        "set interfaces <name> unit <N> family inet rpf-check",
+        "set interfaces <name> unit <N> family inet address <address> preferred",
+        "set interfaces <name> unit <N> family inet6",
+    ]
+    _check_every_unread_statement_is_said(text)
+
+
+#: A name, a key or a community that reads as a word of Junos's own.
+@pytest.mark.parametrize("name", ["class", "uid", "unit", "irb", "description", "fakesecret", "0", "any"])
+def test_a_name_that_reads_as_a_keyword_is_not_shown(name: str) -> None:
+    """A name is known by its place: whatever an operator chose there, a
+    row has the placeholder, and what follows is judged as under any
+    other name."""
+    rows = jp.read_intent("\n".join((
+        f"set system login user {name} full-name {name}",
+        f"set system login user {name} authentication ssh-rsa {name}",
+        f"set system syslog host {name} match {name}",
+        f"set system ntp server {name} key {name}",
+        f"set snmp trap-group {name} categories {name}",
+        f"set access address-assignment pool {name} family inet host {name} ip-address 192.0.2.7",
+        f"set interfaces interface-range {name} member-range {name} to {name}",
+        f"set routing-instances {name} routing-options static route 192.0.2.0/24 community {name}",
+        f"set routing-options static route 192.0.2.0/24 qualified-next-hop 192.0.2.8 tag {name}",
+        "",
+    )))[0].dropped_tier3_sections
+    assert [row for row in rows if _A_LEVEL_ROW.match(row)] == [
+        "set system login user <name> full-name",
+        "set system login user <name> authentication ssh-rsa",
+        "set system syslog host <address> match",
+        "set system ntp server <address> key",
+        "set snmp trap-group <name> categories",
+        "set access address-assignment pool <name> family inet host",
+        "set interfaces interface-range <name> member-range",
+        "set routing-instances <name> routing-options static route <address> community",
+        "set routing-options static route <address> qualified-next-hop <address> tag",
+    ]
+
+
+def test_a_word_after_the_last_is_shown_only_as_a_value() -> None:
+    """A word where a keyword goes that is no keyword's shape -- a key,
+    an address, a quoted string -- is ``<value>``."""
+    rows = jp.read_intent("\n".join((
+        'set system login user ops authentication "fake Key"',
+        "set system syslog host 192.0.2.5 192.0.2.6",
+        "set interfaces ge-0/0/0 FAKE",
+        "",
+    )))[0].dropped_tier3_sections
+    assert rows == [
+        "set system login user <name> authentication <value>",
+        "set system syslog host <address> <value>",
+        "set interfaces <name> <value>",
+    ]
+
+
+_STATIC = "set routing-options static route 192.0.2.0/24"
+_ROW = "set routing-options static route <address>"
+_ADDRESS_OF = "set interfaces {} unit 0 family inet address 192.0.2.1/24"
+_ADDRESS_ROW = "set interfaces {} unit <N> family inet address <address>"
+
+
+@pytest.mark.parametrize("word", ["hunter2word", "preference", "any"])
+@pytest.mark.parametrize(
+    ("statement", "row"),
+    [
+        (f"{_STATIC} next-hop 192.0.2.8", f"{_ROW} next-hop <address>"),
+        (f"{_STATIC} preference 9", f"{_ROW} preference <value>"),
+        (f"{_STATIC} discard", f"{_ROW} discard"),
+        (f"{_STATIC} qualified-next-hop 192.0.2.8 preference 9",
+         f"{_ROW} qualified-next-hop <address> preference <value>"),
+        (f"{_STATIC} qualified-next-hop 192.0.2.8 metric 9",
+         f"{_ROW} qualified-next-hop <address> metric <value>"),
+        ("set routing-options static defaults preference 9", "set routing-options static defaults preference <value>"),
+        ("set system name-server 192.0.2.5 routing-instance fakeVrf",
+         "set system name-server <address> routing-instance <name>"),
+        ("set system ntp server 192.0.2.5 routing-instance fakeVrf",
+         "set system ntp server <address> routing-instance <name>"),
+        ("set system syslog host 192.0.2.5 routing-instance fakeVrf",
+         "set system syslog host <address> routing-instance <name>"),
+        ("set system syslog host 192.0.2.5 any any", "set system syslog host <address> any any"),
+        (_ADDRESS_OF.format("ge-0/0/0") + " primary", _ADDRESS_ROW.format("<name>") + " primary"),
+        (_ADDRESS_OF.format("ge-0/0/0") + " virtual-gateway-address 192.0.2.9",
+         _ADDRESS_ROW.format("<name>") + " virtual-gateway-address <value>"),
+        ("set interfaces ae0 aggregated-ether-options lacp active",
+         "set interfaces <name> aggregated-ether-options lacp active"),
+    ],
+)
+def test_a_word_after_the_end_of_a_statement_is_not_shown(statement: str, row: str, word: str) -> None:
+    """Such a word is nothing Junos has there, and may be anything an
+    operator typed: it is ``<value>`` in the shape of a keyword too."""
+    rows = jp.read_intent(f"{statement} {word}\n")[0].dropped_tier3_sections
+    assert f"{row} <value>" in rows
+    assert "hunter2word" not in " ".join(rows)
+
+
+@pytest.mark.parametrize(
+    ("statement", "row"),
+    [
+        (_ADDRESS_OF.format("interface-range fakeRange") + " preferred",
+         _ADDRESS_ROW.format("interface-range <name>") + " preferred"),
+        ("set system services dhcp-local-server group fakeDhcp interface ge-0/0/0.0 upto ge-0/0/9.0",
+         "set system services dhcp-local-server group <name> interface <name> upto"),
+    ],
+)
+def test_a_word_of_a_statement_that_holds_others_is_shown(statement: str, row: str) -> None:
+    """Where a statement may hold others and none is read, the first one
+    is named."""
+    assert jp.read_intent(f"{statement}\n")[0].dropped_tier3_sections == [row]
+
+
+def test_the_rows_below_a_path_come_last() -> None:
+    """Past the bound it is one of these that is not listed, and no row
+    of a whole level: what was said before is said still."""
+    levels = [f"set protocols kind{chr(97 + n // 26)}{chr(97 + n % 26)} x" for n in range(LEFT_OUT_ROWS_SHOWN)]
+    text = "\n".join(("set interfaces ge-0/0/0 speed 1g", *levels, ""))
+    rows = jp.read_intent(text)[0].dropped_tier3_sections
+    assert rows == [*(line[: -len(" x")] for line in levels), "(1 more hierarchy levels not read; not listed)"]
+    _check_every_unread_statement_is_said(text)
+
+
+def test_every_message_to_a_server_is_what_the_tree_holds() -> None:
+    """``any any`` is not said because it is held: a server of the tree is
+    sent every message, and is written with ``any any``."""
+    codec = get_codec("juniper_junos")
+    host = "set system syslog host 192.0.2.5"
+    with_it, without = codec.parse(f"{host} any any\n"), codec.parse(f"{host}\n")
+    assert with_it == without
+    assert with_it.dropped_tier3_sections == []
+    assert f"{host} any any" in codec.render(with_it).splitlines()
+
+
+@pytest.mark.parametrize(
+    ("how", "unit"),
+    [("vlan-tagging", "vlan-id 10"), ("stacked-vlan-tagging", "vlan-tags outer 10 inner 20")],
+)
+def test_how_a_port_is_tagged_is_written(how: str, unit: str) -> None:
+    """How a port is tagged is not said because the output holds it: it
+    is written for what the port's units say, with the statement in the
+    source or without."""
+    codec = get_codec("juniper_junos")
+    port = "set interfaces ge-0/0/0"
+    lines = [f"{port} unit 10 {unit}", f"{port} unit 10 family inet address 192.0.2.1/24"]
+    for text in ([f"{port} {how}", *lines], lines):
+        assert f"{port} {how}" in codec.render(codec.parse("\n".join(text) + "\n")).splitlines()
+
+
+def test_the_check_fails_without_the_rows_below_a_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = "set interfaces ge-0/0/0 speed 1g\n"
+    _check_every_unread_statement_is_said(text)
+    monkeypatch.setattr(jp, "what_is_not_read_below", lambda tokens: None)
+    with pytest.raises(AssertionError):
+        _check_every_unread_statement_is_said(text)
 
 
 # ---------------------------------------------------------------------------

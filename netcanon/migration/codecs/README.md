@@ -873,7 +873,10 @@ the policy locally:
   -- and a row made by `no_level_row` that counts the lines in no
   hierarchy level, by `unread_level_rows`; it classifies a statement
   when it reads it, against its tables `_TOP_LEVELS` and `_READ`, so
-  a new handler of a path goes in `_READ` in the same change.  A
+  a new handler of a path goes in `_READ` in the same change, and what
+  a reader takes of a statement under such a path goes in `_BELOW` in
+  `unread_below.py`, with an example in the tests' own table that
+  moves the tree.  A
   hierarchical text's lines are numbered as it was given.  The
   OPNsense parser adds a row for each element at the top of the
   document, under `<system>` and under `<OPNsense>`, that no reader of

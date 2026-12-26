@@ -273,7 +273,11 @@ set interfaces xe-0/0/0 unit 1 family inet address 10.0.0.1/8
 deactivate interfaces xe-0/0/0 unit 1
 """,
     interfaces={"ge-0/0/0": ["192.0.2.230/24"], "xe-0/0/0": ["198.51.100.1/24"]},
-    absent=["xe-0/0/0.1", "inactive:"], rows=["inactive: interfaces xe-0/0/0 unit 1" + _INACTIVE],
+    absent=["xe-0/0/0.1", "inactive:"],
+    rows=[
+        "inactive: interfaces xe-0/0/0 unit 1" + _INACTIVE,
+        "set interfaces <name> unit <N> family iso", "set interfaces <name> unit <N> family mpls",
+    ],
 )
 
 _pair(
@@ -423,7 +427,8 @@ set system login user ops class readonly
 # }``.  The set form has no line for one: its twin is the bare path, an
 # empty block.  So the two forms give one tree and not one list of rows:
 # each block not shown is a row of the printed form (``printed_rows``),
-# and of the set form only the bare ``set protocols`` is (``rows``).
+# and of the set form the bare ``set protocols`` is (``rows``), and the
+# bare ``family inet``, which turns IPv4 on with no address.
 _pair(
     "display max-depth",
     r"""
@@ -445,7 +450,8 @@ set system host-name r14
 set protocols
 """,
     hostname="r14", interfaces={"ge-0/0/0": []}, absent=["..."],
-    printed_rows=["set interfaces", "set protocols"], rows=["set protocols"],
+    printed_rows=["set interfaces", "set protocols"],
+    rows=["set protocols", "set interfaces <name> unit <N> family inet"],
 )
 
 _pair(
@@ -711,7 +717,7 @@ set interfaces ge-0/0/2 unit 0 family inet address 10.2.2.1/24
 """,
     hostname="r17", interfaces={"ge-0/0/1": ["10.1.1.1/24"], "ge-0/0/2": ["10.2.2.1/24"]},
     descriptions={"ge-0/0/1": 'uplink #1; to {core} "A"', "ge-0/0/2": "after"}, users={"ops": ""},
-    rows=["set system login message"],
+    rows=["set system login message", "set system login user <name> full-name"],
 )
 
 _pair(
@@ -848,7 +854,11 @@ set interfaces interface-range range1 ether-options flow-control
 set interfaces et-10/1/1 mtu 256
 """,
     # A name the classifier does not read keeps the number as it stands.
-    hostname="r20", mtus={"et-5/[0-5]/*": 256, "et-10/1/1": 242}, absent=["et-5/[0-5]"], rows=[],
+    hostname="r20", mtus={"et-5/[0-5]/*": 256, "et-10/1/1": 242}, absent=["et-5/[0-5]"],
+    rows=[
+        "set interfaces interface-range <name> hold-time",
+        "set interfaces interface-range <name> ether-options flow-control",
+    ],
 )
 
 _pair(
@@ -891,7 +901,7 @@ set interfaces ge-0/1/0 unit 0 family inet address 10.1.1.1/24
 set interfaces ge-0/1/1 unit 0 family inet address 10.2.2.1/24
 """,
     hostname="r21", interfaces={"ge-0/1/0": ["10.1.1.1/24"], "ge-0/1/1": ["10.2.2.1/24"]}, absent=["ge-0/0"],
-    rows=[],
+    rows=["set interfaces interface-range <name> unit <N> family ethernet-switching"],
 )
 
 _pair(
@@ -945,7 +955,7 @@ set interfaces ge-0/0/1 unit 0 family inet address 10.1.1.1/24
 """,
     hostname="r37", interfaces={"ge-0/0/1": ["10.1.1.1/24"]}, absent=["<*"], dns=["192.0.2.53"],
     ntp=["192.0.2.123"], groups=["ifstats", "other"],
-    rows=["a line in no hierarchy level this parser knows (line 26)"], set_first=7,
+    rows=["set interfaces <name> traps", "a line in no hierarchy level this parser knows (line 26)"], set_first=7,
 )
 
 _pair(

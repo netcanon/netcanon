@@ -1443,6 +1443,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **What a Junos port, unit, user, server, route or pool states and
+  the parser does not read is said.**  The parser reads some of the
+  statements of each, and the others were in no output and in no row,
+  in jobs that could say `completed`.  Each is a row of the banner
+  now, down to the word that is not read, with a placeholder for every
+  name, number and address.  The ones a reader would miss most:
+  `rpf-check` and a `policer` on a unit, `storm-control` on a switch
+  port, a unit with an `unnumbered-address`, a family that is on with
+  no address (`family inet6;`), a port's fixed `speed`, a bundle's
+  `minimum-links`, a syslog server's `port` or a severity other than
+  `any any`, an SSH key of an account that has a password as well, a
+  DHCP pool's reservation (`host`), and the VLANs and the
+  `member-range` of an `interface-range`.  Nothing else of an output
+  or a job's status moves.  0.8.2 says none of them: if you translated
+  a Junos config with it, look for these statements in the source and
+  configure them on the target by hand.
+
 - **A VLAN of the older Junos grammar keeps its interface when a VLAN
   map renumbers it.**  Between two Junos configs, a VLAN with
   `l3-interface vlan.20` made VLAN 40 came out with no `l3-interface`

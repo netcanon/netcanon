@@ -266,7 +266,10 @@ class TestWhatIsLeftOut:
             "set routing-options rib inet6.0 static route ::/0 next-hop 2001:db8::1",
             "set routing-options rib inet6.0 static route ::/0 preference 255",
         )
-        assert rows == [_qualified_row(1), _preference_row(3)]
+        assert rows == [
+            _qualified_row(1), _preference_row(3),
+            "set routing-instances <name> routing-options static route <address> qualified-next-hop <address> tag",
+        ]
 
     def test_the_rows_are_sections(self) -> None:
         """Each next hop is in force on the device."""

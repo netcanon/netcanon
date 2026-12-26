@@ -1742,6 +1742,13 @@ and true of the same sentence — they are not in the output:
   <name> interface`), one row for however many state it; and the VLANs
   with no number (`vlan-id none`, `all`, or none stated), which are not
   translated, are one row that names a few and counts the rest.  A
+  statement of something the parser reads a part of -- a port, a unit,
+  a user, a syslog host, a static route, a DHCP pool -- is a row down
+  to the first word that is not read, after the others, with a
+  placeholder for each name, number and address (`set interfaces
+  <name> unit <N> family inet rpf-check`, `set system login user <name>
+  authentication ssh-rsa`); an account's `uid`, for which every device
+  has its own, has none.  A
   statement one of the detector's
   patterns below takes is that pattern's row (`set firewall filter
   <name>`), in an applied group as well; one row a path, and past the

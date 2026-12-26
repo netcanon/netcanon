@@ -226,7 +226,11 @@ class TestTheParse:
                     "set interfaces pp0 unit 0 pppoe-options underlying-interface ge-0/0/0.0",
                     "set interfaces pp0 unit 0 family inet negotiate-address",
                 ],
-                ["interfaces ge-0/0/0.0" + _UNIT_ROW_TAIL],
+                [
+                    "interfaces ge-0/0/0.0" + _UNIT_ROW_TAIL,
+                    "set interfaces <name> unit <N> pppoe-options",
+                    "set interfaces <name> unit <N> family inet negotiate-address",
+                ],
                 id="the port under PPPoE",
             ),
             pytest.param(
@@ -252,7 +256,7 @@ class TestTheParse:
                     "set interfaces lt-0/0/0 unit 1 peer-unit 2",
                     "set interfaces lt-0/0/0 unit 1 family inet address 192.0.2.1/30",
                 ],
-                ["interfaces lt-0/0/0.1" + _ENCAPSULATION_ROW_TAIL],
+                ["interfaces lt-0/0/0.1" + _ENCAPSULATION_ROW_TAIL, "set interfaces <name> unit <N> peer-unit"],
                 id="a routed unit that states an encapsulation",
             ),
             pytest.param(
@@ -265,7 +269,7 @@ class TestTheParse:
                     "set interfaces ge-0/0/7 unit 0 family ethernet-switching vlan members v10",
                     "set vlans v10 vlan-id 10",
                 ],
-                [],
+                ["set interfaces <name> unit <N> family iso", "set interfaces <name> unit <N> family mpls"],
                 id="a routed port and a switchport",
             ),
         ],
