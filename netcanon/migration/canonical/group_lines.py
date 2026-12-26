@@ -189,6 +189,38 @@ def _read(line: list[str], moved: _Moved) -> tuple[str, list[list[str]]]:
     return _STANDS, [line]
 
 
+def _without(
+    bodies: dict[str, list[list[str]]], moved: _Moved,
+) -> tuple[dict[str, list[list[str]]], dict[str, tuple[int, int]]]:
+    """*bodies* without the lines that name what *moved*, and by group how
+    many went and how many stand though they name it."""
+    written: dict[str, list[list[str]]] = {}
+    counted: dict[str, tuple[int, int]] = {}
+    for group, body in bodies.items():
+        new_body: list[list[str]] = []
+        gone = still = 0
+        for line in ticked(body):
+            found, instead = _read(line, moved)
+            gone += found == _GOES
+            still += found == _STILL_NAMES
+            new_body.extend(instead)
+        written[group], counted[group] = new_body, (gone, still)
+    return written, counted
+
+
+def _write_back(
+    intent: CanonicalIntent, written: dict[str, list[list[str]]],
+) -> dict[str, int]:
+    """Give *intent* the bodies *written*.  A group with no line left is not
+    written, and a line of another that applies it would name a group the
+    output does not define: returned is how many such lines went, by group."""
+    emptied = {group for group, body in written.items() if not body}
+    more = without_groups(written, emptied)
+    intent.group_content = {group: body for group, body in written.items() if body}
+    intent.apply_groups = [g for g in intent.apply_groups if written.get(g, True)]
+    return more
+
+
 #: The groups the warnings name before one counts the rest.
 _GROUPS_NAMED = 20
 
@@ -238,22 +270,9 @@ def take_out_lines_of_moved_vlans(
                 for before, word in pairwise(line)
             ):
                 moved.pools.add(pool[0])
-    written: dict[str, list[list[str]]] = {}
-    counted: dict[str, tuple[int, int]] = {}
-    for group, body in intent.group_content.items():
-        new_body: list[list[str]] = []
-        gone = still = 0
-        for line in ticked(body):
-            found, instead = _read(line, moved)
-            gone += found == _GOES
-            still += found == _STILL_NAMES
-            new_body.extend(instead)
-        written[group], counted[group] = new_body, (gone, still)
-    # A group with no line left is not written, and a line of another that
-    # applies it would name a group the output does not define.
-    emptied = {group for group, body in written.items() if not body}
-    for group, left_out in without_groups(written, emptied).items():
-        counted[group] = (counted[group][0] + left_out, counted[group][1])
+    written, counted = _without(intent.group_content, moved)
+    for group, more in _write_back(intent, written).items():
+        counted[group] = (counted[group][0] + more, counted[group][1])
     said = []
     touched = 0
     for group, (gone, still) in counted.items():
@@ -280,8 +299,6 @@ def take_out_lines_of_moved_vlans(
         said.append(
             f"vlan_rename: {touched - _GROUPS_NAMED} more apply-group(s) have such lines"
         )
-    intent.group_content = {group: body for group, body in written.items() if body}
-    intent.apply_groups = [g for g in intent.apply_groups if written.get(g, True)]
     return said
 
 
