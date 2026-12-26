@@ -1204,7 +1204,10 @@ class TestGroupContentFlattenedOnRename:
         )
         assert intent.group_content == {}
         assert intent.apply_groups == []
-        assert any("apply-group" in w for w in result.warnings)
+        (said,) = [w for w in result.warnings if "apply-group" in w]
+        # Not that nothing is lost: a statement no reader takes is.
+        assert "what was read of them is in the output" in said
+        assert said.endswith("Look at them in the source for a setting that is in no output")
 
     def test_noop_keeps_group_content(self):
         # No rename applied (identity map) → verbatim bodies preserved for

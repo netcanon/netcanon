@@ -1454,6 +1454,12 @@ timestamp if your timezone matters for an audit.
   0.8.2 left out the statements it does not read, `authentication-order`
   and SSH settings among them, whatever VLAN was moved.
 
+- **A port map says that a setting of a Junos group can be in no
+  output.**  Between two Junos configs, a port map that moves a name
+  leaves the groups out, and its warning said that their content was in
+  the output all the same.  A statement the parser does not read is not.
+  The warning says so now; what is left out has not changed.
+
 - **A packet filter that is in use is named, with the place.**  No
   output holds an access list or a firewall filter, and the job named
   its rules.  Where the filter was in use had no row on most platforms

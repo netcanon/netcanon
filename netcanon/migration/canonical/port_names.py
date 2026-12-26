@@ -2727,19 +2727,22 @@ def translate_port_names(  # noqa: C901
     # (#4) A rename/drop invalidates any verbatim vendor-provenance group
     # bodies (Junos apply-groups): the target's render re-emits those bodies
     # UNCHANGED, resurrecting the PRE-rename interface names alongside the
-    # renamed ones (the same IP ends up on two ports).  The flattened
-    # canonical tree already carries the group semantics, so drop the
-    # verbatim bodies + apply-group refs once names have moved — mirrors the
-    # sanitizer's group_content strip.  Fail closed with a warning.
+    # renamed ones (the same IP ends up on two ports).  The tree has what
+    # was READ of the bodies, so drop them + the apply-group refs once names
+    # have moved — mirrors the sanitizer's group_content strip — and say
+    # where to look: a statement of a group that no reader takes is in no
+    # output, and not every such statement has a Tier-3 row.
     if (applied or reported_dropped) and (
         intent.group_content or intent.apply_groups
     ):
         intent.group_content = {}
         intent.apply_groups = []
         warnings.append(
-            "port_rename: cleared verbatim apply-group bodies because a "
-            "rename/drop was applied — group content was flattened into the "
-            "canonical tree to avoid resurrecting pre-rename names"
+            "port_rename: the apply-groups of the source are not written as "
+            "groups, because a port was renamed or dropped and their lines "
+            "have the old name; what was read of them is in the output outside "
+            "the groups. Look at them in the source for a setting that is in "
+            "no output"
         )
 
     logger.debug(
