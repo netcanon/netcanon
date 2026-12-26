@@ -67,7 +67,12 @@ translatable with caveats:
   `snmp-server contact`, and a v1/v2c trap host.  A community
   restricted to a view or an ACL, or printed `encrypted` (the value
   is the router's encryption of the community, not the community),
-  is not read.  A host is read only where its line states `udp-port
+  is not read.  Nor is any community where management plane protection
+  takes SNMP from named hosts only (`control-plane`,
+  `management-plane`, `allow SNMP peer` or `allow all peer` with an
+  address: Cisco, "Management Plane Protection Commands", as its text
+  is indexed); a row counts them, and up to 0.8.2 they were written for
+  every host.  A host is read only where its line states `udp-port
   162`: Cisco's IOS XR command reference gives 161 as the default
   port of `snmp-server host`, the tree holds no host's port, and
   every output writes a host to port 162, so a host whose line names

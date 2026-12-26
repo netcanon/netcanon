@@ -339,7 +339,19 @@ lossy where vendors disagree on representation.
   any VRF: the switch answers no one, and each community, SNMPv3 user
   and trap host is listed as `disabled:` (up to 0.8.2 the lines were
   passed over, and an AOS-CX output wrote none, so it answered no one;
-  it writes `snmp-server vrf default` now).  From 0.8.0 to 0.8.2
+  it writes `snmp-server vrf default` now).  What a source limits
+  over the whole of SNMP is left out and counted in a row, in these
+  forms: a list of hosts over all of SNMP (EOS; IOS XR
+  management plane protection with named peers; an ACL on an NX-OS
+  user), SNMP in another VRF only (EOS, RouterOS), SNMPv3 only (AOS-CX,
+  AOS-S), and SNMP switched off (EOS, NX-OS, Junos, FortiOS, RouterOS).
+  FortiOS and RouterOS print no line where SNMP is off, so a text without the line
+  that switches it on counts as off.  Not covered: a limit by interface
+  (Junos `snmp interface`) and the hosts of AOS-S `ip
+  authorized-managers`, which their rows say, and with no row OS10 `snmp-server
+  vrf`, OPNsense's listen interfaces, a VyOS `listen-address` and
+  FortiOS `allowaccess`, whose communities and users are written.  Up to
+  0.8.2 none of this was so.  From 0.8.0 to 0.8.2
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.2 the
   tree held one community: a second was in no output and a

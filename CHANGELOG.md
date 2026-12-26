@@ -1443,6 +1443,43 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A limit on who may ask SNMP is no longer lost.** If you translated
+  a config with 0.8.2 or earlier, compare who may ask SNMP on the source
+  and on the target, first of all where SNMP is switched off on the
+  source, and on a RouterOS target. A source can limit SNMP in other
+  places than the community's own line, and most of those were passed
+  over or were a row alone, with the communities and the SNMPv3 users
+  written for every host:
+
+  - SNMP switched off: EOS `no snmp-server vrf default`, NX-OS `no
+    snmp-server protocol enable`, Junos `system processes snmp disable`,
+    FortiOS without `set status enable` under `config system snmp
+    sysinfo`, RouterOS without `/snmp set enabled=yes`.
+  - A list of hosts over all of SNMP: EOS `snmp-server ipv4 | ipv6
+    access-list`, IOS XR management plane protection with named peers;
+    and on one user: NX-OS `use-ipv4acl`, RouterOS `addresses` and
+    `read-access=no`, a FortiOS user's `mib-view` and `queries disable`.
+  - SNMP in another VRF only: EOS and RouterOS.
+  - SNMPv3 only: AOS-S `snmpv3 only` and AOS-CX `snmp-server
+    snmpv3-only`.
+
+  What is limited is left out now, on a target of the same platform too,
+  a trap host sent notifications as such a user goes with it, and a row
+  counts them. **FortiOS and RouterOS print no line for a setting at its
+  default, so a text without the line that switches SNMP on counts as
+  switched off**: if you paste a part of a config, include that line.
+  Two limits are known and not carried yet, and their row says so: Junos
+  `snmp interface`, the interfaces SNMP is answered on, and AOS-S `ip
+  authorized-managers`, the hosts that may manage the switch, by SNMP
+  too. Where no page read says what a statement does to SNMP (AOS-S `no
+  snmp-server enable`, `no snmp-server` beside communities) the row says
+  what to check. A limit by interface or listening address is still not
+  carried for VyOS, FortiOS, OPNsense and OS10, and has no row there.
+
+  A text that holds nothing but such communities, as one pasted FortiOS
+  block does, names the missing line in the first sentence of the job's
+  error.
+
 - **A Junos `interface-range` gives what it states to the ports it
   means.**  A `member-range ge-0/0/1 to ge-0/0/24` was not read: a
   port named nowhere else was in no output, and one the config names

@@ -170,7 +170,7 @@ def test_the_parser_reads_each_value(prop: str, value: str) -> None:
         "authentication-protocol=SHA1"
     )
     tree = get_codec("mikrotik_routeros").parse(
-        "/snmp community\n"
+        "/snmp\nset enabled=yes\n/snmp community\n"
         f"add name=fakeUser security=private {prop}={value} {other}\n",
     )
     [user] = tree.snmp.v3_users

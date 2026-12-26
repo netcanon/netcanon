@@ -79,6 +79,7 @@ SOURCE = (
     "config system global\n"
     '    set hostname "r1"\n'
     "end\n"
+    "config system snmp sysinfo\n    set status enable\nend\n"
     "config system snmp community\n"
     "    edit 1\n"
     f'        set name "{OPEN}"\n'
@@ -447,6 +448,7 @@ def _fortios(entries: list[tuple[str, str | None]] | None, v6: int = 0) -> str:
     ``host-type`` or ``None``) and *v6* IPv6 hosts."""
     lines = [
         "config system global", '    set hostname "r1"', "end",
+        "config system snmp sysinfo", "    set status enable", "end",
         "config system snmp community", "    edit 1", '        set name "fakeC"',
     ]
     if entries is not None:
@@ -556,6 +558,7 @@ def _routeros(addresses: str | None) -> str:
     where = f" addresses={addresses}" if addresses is not None else ""
     return (
         "/system identity\nset name=r1\n"
+        "/snmp\nset enabled=yes\n"
         "/snmp community\n"
         "set [ find default=yes ] name=fakeRO\n"
         f"add name=fakeC{where}\n"

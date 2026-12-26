@@ -175,6 +175,9 @@ VYOS_HOST_SET = [
 #: ``security-level`` -- so the text of the host holds the user, and the
 #: user's text (:data:`USER_LINE`) is empty.
 FORTIOS_HOST = [
+    "config system snmp sysinfo",
+    "    set status enable",
+    "end",
     "config system snmp user",
     '    edit "fakeV3User"',
     "        set security-level auth-priv",
@@ -280,7 +283,7 @@ USER_LINE = {
     # A record of ``security=private`` is the user (MikroTik, RouterOS
     # manual, ``/snmp/community``).
     "mikrotik_routeros": (
-        "/snmp community\n"
+        "/snmp\nset enabled=yes\n/snmp community\n"
         "add name=fakeV3User security=private authentication-protocol=SHA1 "
         "authentication-password=fakeAuthPass encryption-protocol=AES "
         "encryption-password=fakePrivPass"

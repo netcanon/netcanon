@@ -276,6 +276,7 @@ def test_what_is_no_blob_adds_no_word_to_the_line(value: str) -> None:
 def test_a_fortios_key_comes_back_as_it_was() -> None:
     text = (
         "config system global\n    set hostname \"fw1\"\nend\n"
+        "config system snmp sysinfo\n    set status enable\nend\n"
         "config system snmp user\n"
         "    edit \"fakeUser\"\n"
         "        set security-level auth-priv\n"

@@ -223,6 +223,12 @@ read nothing else: every statement it understood was one the
 source held and did not run, or the text is not a config of the
 vendor chosen.
 
+A job that is `partial` with "Nothing was translated: SNMP counts as
+switched off" was given a part of a FortiOS or RouterOS config that has
+communities and not the line that switches SNMP on.  Neither platform
+prints a setting at its default, so the parser takes SNMP for off.  The
+sentence names the line: add it to the text and translate it again.
+
 **A pasted Junos `show configuration` came out empty or was
 refused.**  Read are the hierarchical form as a device prints it and
 the lines of the session around it (the prompt, `{master:0}`,

@@ -25,13 +25,13 @@ HOST = "192.0.2.40"
 HOST6 = "2001:db8::40"
 
 PRIVATE = (
-    "/snmp community\n"
+    "/snmp\nset enabled=yes\n/snmp community\n"
     "add name=fakeV3User security=private authentication-protocol=SHA1 "
     "authentication-password=fakeAuthPass encryption-protocol=AES "
     "encryption-password=fakePrivPass\n"
 )
 AUTHORIZED = (
-    "/snmp community\n"
+    "/snmp\nset enabled=yes\n/snmp community\n"
     "add name=fakeV3User security=authorized authentication-protocol=SHA256 "
     "authentication-password=fakeAuthPass\n"
 )
@@ -52,7 +52,7 @@ READ = [
      + PRIVATE + "/snmp\nset trap-community=fakeV3User\n",
      [(HOST, "fakeV3User", "priv")]),
     # No trap-community stated: the router's default, public.
-    ("/snmp community\n"
+    ("/snmp\nset enabled=yes\n/snmp community\n"
      "set [ find default=yes ] name=public security=authorized "
      "authentication-protocol=SHA1 authentication-password=fakeAuthPass\n"
      f"/snmp\nset trap-target={HOST} trap-version=3\n",
@@ -65,7 +65,7 @@ NOT_READ = [
     PRIVATE.replace("security=private", "security=private disabled=yes")
     + f"/snmp\nset trap-community=fakeV3User trap-target={HOST} trap-version=3\n",
     # The record is a community (security=none, the default).
-    "/snmp community\nadd name=fakeCommA\n"
+    "/snmp\nset enabled=yes\n/snmp community\nadd name=fakeCommA\n"
     f"/snmp\nset trap-community=fakeCommA trap-target={HOST} trap-version=3\n",
     # No record of that name.
     PRIVATE + f"/snmp\nset trap-community=fakeOther trap-target={HOST} trap-version=3\n",

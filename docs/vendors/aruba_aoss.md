@@ -222,7 +222,20 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   written, so an AOS-S config's users came out onto AOS-S on a switch
   that did not answer them, in a job that said `completed`, and a
   user with SNMPv3 off was written for every other target as one in
-  force.  `snmpv3 only` and `snmpv3 restricted-access` are rows.
+  force.  Under `snmpv3 only` the switch rejects every message that is
+  not SNMPv3, so its communities are left out, and a row counts them;
+  under `snmpv3 restricted-access` such messages read only, so a
+  community of write access is translated without it, and a row says so
+  (HP ProCurve Management and Configuration Guide, software K.12.XX,
+  chapter 14; no page of a later release was read).  Up to 0.8.2 both
+  were a row, and the communities were written as they stand.  `ip
+  authorized-managers` and `no snmp-server enable` are rows that say
+  what they may do to SNMP, and the communities and the users are
+  translated.  `ip authorized-managers` limits who may ask SNMPv1, v2c
+  and v3 where its line names no other `access-method` (HPE, Access
+  Security Guide of 16.10 and 16.11, as its text is indexed; the page
+  itself was not read), and the output holds no such list: set one on
+  the target.  No page read says what `no snmp-server enable` does.
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server

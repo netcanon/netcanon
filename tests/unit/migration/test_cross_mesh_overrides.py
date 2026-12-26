@@ -730,6 +730,7 @@ _SNMPV3_SRC_CONFIGS = {
     ),
     "mikrotik_routeros": (
         "# 2026-01-01 12:00:00 by RouterOS 7.18.2\n"
+        "/snmp\nset enabled=yes\n"
         "/snmp community\n"
         'add name=netadmin security=private authentication-protocol=SHA1 '
         'authentication-password="SHApass" '
@@ -741,6 +742,7 @@ _SNMPV3_SRC_CONFIGS = {
         "config system global\n"
         '    set hostname "fg1"\n'
         "end\n"
+        "config system snmp sysinfo\n    set status enable\nend\n"
         "config system snmp user\n"
         '    edit "netadmin"\n'
         "        set security-level auth-priv\n"

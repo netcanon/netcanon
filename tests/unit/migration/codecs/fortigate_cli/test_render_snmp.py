@@ -170,6 +170,7 @@ def test_fortigate_snmp_v3_sha224_round_trips() -> None:
     """End-to-end: a FortiGate config carrying ``set auth-proto sha224``
     survives parse -> render -> parse with the auth protocol intact."""
     cfg = (
+        "config system snmp sysinfo\n    set status enable\nend\n"
         "config system snmp user\n"
         '    edit "sha224user"\n'
         "        set security-level auth-priv\n"

@@ -72,6 +72,13 @@ from .._helpers import (
     server_elsewhere_rows,
 )
 from .._input_shape import detect_input_shape
+from .._snmp_reach import (
+    ANSWERED_IN_ANOTHER_VRF,
+    agent_in_another_vrf,
+    agent_off,
+    says_nothing,
+    users_left_out,
+)
 from ..base import ParseError
 from .port_names import classify_port_name, is_factory_port_name
 
@@ -184,6 +191,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     communities = Communities(default=False)
     # How many SNMPv3 user records are disabled, so not in force.
     users_disabled = 0
+    # The SNMPv3 user records that a list of addresses, or no read
+    # access, limits, by name; and what ``/snmp`` says of the service.
+    users_limited: set[str] = set()
+    service = _SnmpService()
     # The lines of ``/user``, wherever in the file they are, and those
     # of ``/user group``.
     user_lines: list[str] = []
@@ -238,9 +249,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # ``/ip route`` and ``/ipv6 route``: the same keys.
             _parse_ip_route(lines, intent, routes_left_out[section], vrfs)
         elif section == "/snmp":
-            _parse_snmp_root(lines, intent, trap_hosts)
+            _parse_snmp_root(lines, intent, trap_hosts, service)
         elif section == "/snmp community":
-            users_disabled += _parse_snmp_community(lines, intent, communities)
+            users_disabled += _parse_snmp_community(
+                lines, intent, communities, users_limited,
+            )
         elif section == "/user":
             user_lines.extend(lines)
         elif section == "/ip dhcp-client":
@@ -265,10 +278,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             if section == "/user group":
                 group_lines.extend(lines)
 
+    if service.enabled and service.vrf != "main":
+        communities.set_aside(ANSWERED_IN_ANOTHER_VRF)
     if intent.snmp is not None:
         intent.snmp.communities = communities.read()
     trap_hosts.read(intent)
     intent.dropped_tier3_sections.extend(communities.rows("/snmp community"))
+    intent.dropped_tier3_sections.extend(
+        _what_snmp_does_not_answer(intent, service, users_limited),
+    )
     if users_disabled:
         intent.dropped_tier3_sections.append(
             f"/snmp community: {users_disabled} SNMPv3 user(s) disabled on "
@@ -1975,21 +1993,78 @@ class _TrapHosts:
             )
 
 
+class _SnmpService:
+    """What the ``/snmp set`` lines say of the SNMP service: whether it
+    runs, and in which VRF it listens.
+
+    ``enabled`` is ``no`` by default and ``vrf`` is ``main`` (MikroTik,
+    RouterOS manual, ``/snmp``).  An export leaves out a setting at its
+    default, so a text that states no ``enabled`` is one of a router that
+    answers no one.  The last line that states a setting holds, whichever
+    ``/snmp`` section it is in.
+    """
+
+    def __init__(self) -> None:
+        self.stated = ""
+        self.vrf = "main"
+
+    @property
+    def enabled(self) -> bool:
+        return self.stated in ("yes", "true")
+
+
+def _what_snmp_does_not_answer(
+    intent: CanonicalIntent, service: _SnmpService, users_limited: set[str],
+) -> list[str]:
+    """Take out of the tree's SNMP, in place, what the router answers to
+    fewer than an output would, and give the rows: the users *users_limited*
+    names, then everything of a service that is off or listens in another
+    VRF (:class:`_SnmpService`).  Asked once the trap hosts are read, so
+    that a host sent as such a user goes with it."""
+    snmp = intent.snmp
+    rows = users_left_out(
+        snmp, users_limited, "/snmp community",
+        "answered only to the hosts of a list (addresses=) or given no read "
+        "access (read-access=no), which the tree has no form for",
+    )
+    if not service.enabled and service.stated:
+        rows += agent_off(
+            snmp, "SNMP is switched off on the source (`enabled=no` under `/snmp`)",
+        )
+    elif not service.enabled:
+        rows += agent_off(
+            snmp,
+            "SNMP counts as switched off, because the text has no "
+            "`enabled=yes` under `/snmp` (if it is on, add `/snmp set "
+            "enabled=yes` to the text and translate it again)",
+            "an export leaves out a setting at its default, which is off, "
+            "and a part of a config may lack the line",
+        )
+    elif service.vrf != "main":
+        rows += agent_in_another_vrf(snmp, "/snmp set vrf")
+    if rows and says_nothing(snmp):
+        intent.snmp = None
+    return rows
+
+
 def _parse_snmp_root(
     lines: list[str], intent: CanonicalIntent, trap_hosts: _TrapHosts,
+    service: _SnmpService,
 ) -> None:
     """Parse ``/snmp set enabled=yes contact=X location=Y`` (Tier 2).
 
     Sets global SNMP agent properties (contact + location).  The
     community strings live under ``/snmp community`` and are handled
     by :func:`_parse_snmp_community`; what the lines say of the trap
-    hosts is stated to *trap_hosts*, which the caller reads after the
-    last section.
+    hosts is stated to *trap_hosts*, and what they say of the service to
+    *service*, which the caller reads after the last section.
     """
     for line in ticked(lines):
         if not line.startswith("set"):
             continue
         kv = _parse_kv(line)
+        service.stated = kv.get("enabled", service.stated).strip().lower()
+        service.vrf = kv.get("vrf", service.vrf).strip()
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
         if "contact" in kv:
@@ -2870,6 +2945,7 @@ _MT_PRIV_MAP = {
 
 def _parse_snmp_community(
     lines: list[str], intent: CanonicalIntent, communities: Communities,
+    users_limited: set[str],
 ) -> int:
     """Parse ``/snmp community set [ find default=yes ] name=X``
     + ``add name=Y`` lines.
@@ -2901,7 +2977,10 @@ def _parse_snmp_community(
 
     An SNMPv3 user that is ``disabled`` is not in force either: it is
     not read, and the caller's row counts it.  Up to 0.8.2 it was read
-    as a user in force.
+    as a user in force.  One whose ``addresses`` are not every address,
+    or that has ``read-access=no``, is named in *users_limited*: the tree
+    has no form for either, and the caller leaves the user out with every
+    trap host sent as it.
 
     Returns:
         How many SNMPv3 user records of *lines* are disabled.
@@ -2922,6 +3001,11 @@ def _parse_snmp_community(
             intent.snmp.v3_users.append(
                 _v3_user(name, kv, privacy=_V3_LEVELS[level]),
             )
+            if (
+                kv.get("read-access", "").strip().lower() in ("no", "false")
+                or _clients_of(kv.get("addresses", "").strip().lower()) is not None
+            ):
+                users_limited.add(name)
         else:
             communities.state(name, *_community_says(kv))
     return disabled

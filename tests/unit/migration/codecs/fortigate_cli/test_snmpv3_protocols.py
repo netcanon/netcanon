@@ -186,6 +186,7 @@ def test_the_parser_reads_each_keyword(field: str, value: str) -> None:
     auth = value if field == "auth-proto" else "sha"
     priv = value if field == "priv-proto" else "des"
     tree = get_codec("fortigate_cli").parse(
+        "config system snmp sysinfo\n    set status enable\nend\n"
         "config system snmp user\n"
         '    edit "fakeUser"\n'
         "        set security-level auth-priv\n"

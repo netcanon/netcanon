@@ -4090,6 +4090,17 @@ class Communities:
         for community in self._access:
             self._why.setdefault(community, why)
 
+    def read_only(self) -> int:
+        """Every community stated so far reads and does not write,
+        whatever its own line says: a statement of the whole agent
+        (AOS-S ``snmpv3 restricted-access``).  Gives how many of those
+        that are read had write access."""
+        wrote = 0
+        for community, access in self._access.items():
+            wrote += access is True and community not in self._why
+            self._access[community] = False
+        return wrote
+
     def read(self) -> list[CanonicalSNMPCommunity]:
         """The communities that are read, in the order the config first
         states them."""

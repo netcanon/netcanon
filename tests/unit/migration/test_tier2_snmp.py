@@ -146,6 +146,7 @@ class TestMikroTikSNMP:
 
     def test_parse_community(self):
         raw = (
+            '/snmp\nset enabled=yes\n'
             '/snmp community\nset [ find default=yes ] name=mycomm\n'
         )
         tree = MikroTikRouterOSCodec().parse(raw)

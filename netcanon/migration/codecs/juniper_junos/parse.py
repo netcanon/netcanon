@@ -200,6 +200,7 @@ from .._helpers import (
     vtep_source_by_its_interface,
 )
 from .._input_shape import detect_input_shape
+from .._snmp_reach import agent_off, rows_with
 from ..base import ParseError
 from .dhcp_pools import exclusion_rows, own_addresses_of, pool_reading, pool_rows
 from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
@@ -1826,6 +1827,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         found.v3_groups.keep(intent.snmp, "snmp v3 usm local-engine user")
         if intent.snmp is not None else []
     )
+    if found.snmp_off:
+        v3_rows += agent_off(
+            intent.snmp,
+            "SNMP is switched off on the source (`system processes snmp disable`)",
+        )
     for label in [label for label in ticked(unread_at) if "\n" in label]:
         shown = unread_at.pop(label)
         row, key = label.split("\n", 1)
@@ -1873,10 +1879,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             "system time-zone",
             "not a name of the tz database, nor GMT and an offset Junos takes",
         )] if found.zone_unread else []),
-        *unread_level_rows(
+        *rows_with(unread_level_rows(
             sorted(unread_at, key=lambda label: (label in under_read_paths, unread_at[label])),
             in_no_level=no_level[0], first_in_no_level=no_level[1],
-        ),
+        ), _ANSWERED_ON_SOME_INTERFACES if intent.snmp is not None else {}),
     ]
     if not cut_lines:
         return intent, raw
@@ -3062,6 +3068,8 @@ class _Found:
         # Whether the last ``system time-zone`` line states a zone in a
         # form that is not read (:func:`_apply_system`).
         self.zone_unread = False
+        # ``system processes snmp disable``: the SNMP process is off.
+        self.snmp_off = False
         # The statements that make SNMPv3 trap hosts; read after the
         # last line, when every user's group is known
         # (:class:`~.snmp_notify.V3Notifications`).
@@ -3172,6 +3180,18 @@ _SAID_WHEN_BARE: frozenset[tuple[str, ...]] = frozenset({
 })
 
 
+#: What the row of ``snmp interface`` says beside its words: Juniper,
+#: ``interface`` (SNMP), "Configure the interfaces on which SNMP requests
+#: can be accepted".
+_ANSWERED_ON_SOME_INTERFACES = {
+    "set snmp interface": (
+        "the source answers SNMP on the interfaces it names only, and the "
+        "output on every one: limit SNMP on the target to the same "
+        "interfaces, or to the hosts that may ask"
+    ),
+}
+
+
 def _elided_path(tokens: list[str]) -> tuple[str, ...]:
     """What a row names of a block ``display max-depth`` does not show
     (``name { ... }``) at the path *tokens*, a path a reader takes in
@@ -3223,6 +3243,10 @@ def _what_no_reader_takes(tokens: list[str]) -> tuple[str, ...] | None:
     """
     if tokens[0] not in _TOP_LEVELS:
         return ()
+    if tokens == ["system", "processes", "snmp", "disable"]:
+        # Read (:func:`_apply_system`); every other statement of
+        # ``system processes`` is one row, which names the level.
+        return None
     if tokens[0] in _NAMED_LEVELS and len(tokens) > 1:
         if _applied_below(tokens) is not None:
             return None
@@ -3385,6 +3409,11 @@ def _apply_system(
         found = _Found(intent)
     if tokens[0] == "host-name" and len(tokens) >= 2:
         intent.hostname = tokens[1]
+        return
+    if tokens == ["processes", "snmp", "disable"]:
+        # "Disabling SNMP on a QFX Series" (Juniper, Junos 13.2): the
+        # SNMP process does not run, whatever ``snmp`` states.
+        found.snmp_off = True
         return
     if tokens[0] == "time-zone" and len(tokens) >= 2:
         # ``set system time-zone <name>``: a name of the tz database, or

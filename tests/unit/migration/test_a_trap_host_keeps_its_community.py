@@ -394,6 +394,7 @@ def test_the_tree_as_it_was_fails_the_table() -> None:
 _CX_ON = "snmp-server vrf default\n"
 
 _FORTIOS_UNDER_FIRST = (
+    "config system snmp sysinfo\n    set status enable\nend\n"
     "config system snmp community\n"
     "    edit 1\n"
     '        set name "fakeFirst"\n'
@@ -636,6 +637,7 @@ SOURCES: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
         "config system global\n"
         '    set hostname "r1"\n'
         "end\n"
+        "config system snmp sysinfo\n    set status enable\nend\n"
         "config system snmp community\n"
         "    edit 1\n"
         '        set name "fakeFirst"\n'

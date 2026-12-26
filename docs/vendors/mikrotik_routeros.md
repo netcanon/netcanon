@@ -134,6 +134,16 @@ export's hostname and users were in no output.
   ([MikroTik, SNMP community](https://manual.mikrotik.com/docs/cli-reference/snmp/community/)).
   A v3 user with `disabled=yes` is not in force: it is not read, and
   a row counts it (up to 0.8.2 it was read as a user in force).
+  Nor is one whose `addresses` name some hosts, or that has
+  `read-access=no`.  The service is off until `/snmp set enabled=yes`,
+  and an export prints no setting at its default
+  ([MikroTik, SNMP](https://manual.mikrotik.com/docs/cli-reference/snmp/)):
+  **a text without that line counts as one of a router that answers no
+  one**, and no community, user or trap host is read.  A row says so
+  first; if you pasted the communities alone and SNMP is on, add the
+  line to the text and translate it again.  With a `vrf` other than
+  `main` they are left out too, for the tree holds none.  Up to 0.8.2
+  each of these was written as in force, for every host.
   Up to 0.8.2 a record that printed an `authentication-protocol` was
   read as a v3 user — and an export that prints every property
   prints the default record's protocols, so its community was a v3

@@ -177,8 +177,10 @@ translatable with caveats:
 - SNMP v1 / v2c / v3 USM (community, contact, location, trap-hosts;
   v3 with auth + priv per user).  The CLI codec reads every
   community, `RO` or `RW` (read-only where the line says neither);
-  one with a `view` or an ACL is left out, with a row.  A trap host
-  is read with the community its host line names, and written with
+  one with a `view` or an ACL is left out, with a row.  `no
+  snmp-server` switches SNMP off, and a device then prints no
+  community; a text that holds both is translated, and a row says that
+  SNMP may be off.  A trap host is read with the community its host line names, and written with
   the community its source sends it (the tree's first, where the
   source names none for it); with none -- a config whose every
   community has a `view` or an ACL holds none -- it is a `review:`

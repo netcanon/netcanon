@@ -179,6 +179,7 @@ from ..migration._tier3_detection import (
     holds_the_job,
     is_left_out_row,
     is_no_command_row,
+    missing_line_said,
 )
 from ..migration._user_secrets import weak_hash_warnings
 from ..migration._vlan_labels import vlan_labels_as_names
@@ -588,7 +589,12 @@ def run_plan(
             # `partial` (not `completed`) makes the API / automation
             # contract honest, matching the UI's empty-result banner.
             job.status = MigrationJobStatus.partial
+            missing = missing_line_said(job.dropped_tier3_sections)
             job.error = (
+                f"Nothing was translated: {missing}. Nothing else was "
+                "recognized: if the text is not a config of the source "
+                "vendor chosen, choose the vendor it is from."
+            ) if missing else (
                 "No source constructs were recognized: the input is "
                 "non-empty but parsed to an empty configuration (0 "
                 "supported / lossy / unsupported paths) and rendered only "
@@ -596,7 +602,7 @@ def run_plan(
                 "does not match the input format — treat this as a failed "
                 "translation, not a clean result."
             )
-            if job.dropped_tier3_sections:
+            if job.dropped_tier3_sections and not missing:
                 # Every row names statements that were left out.  The
                 # rows are not counted here: one row may stand for
                 # several statements, and the last for all the rest.

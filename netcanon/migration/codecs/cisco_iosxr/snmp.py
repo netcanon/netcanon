@@ -34,6 +34,13 @@ SNMPv3 user.  A v1/v2c host sent ``informs`` is read as one
 ``traps``, ``view``, a ``vrf`` stanza and the hosts under it) is said by
 the row of the parse that counts the lines no reader takes.
 
+Who may ask.  ``control-plane`` / ``management-plane`` names the
+interfaces management traffic is taken on, a protocol at a time, and
+``allow {snmp | all} peer`` with ``address ipv4 <prefix>`` under it names
+the hosts it is taken from (Cisco, "Management Plane Protection
+Commands").  The tree has no form for such hosts, so a router that names
+some leaves every community out (:func:`_answered_to_peers`).
+
 What is written.  Each community, ``RO`` or ``RW``; the location and
 the contact; and each v1/v2c host as ``snmp-server host <address> traps
 version 2c <community> udp-port 162``, the port stated so that the line
@@ -163,6 +170,36 @@ def _host(words: list[str]) -> tuple[CanonicalSNMPTrapHost | None, str]:
     return host, ""
 
 
+#: Why no community is read where management plane protection names the
+#: hosts that may ask.
+_ONLY_TO_PEERS = (
+    "answered only to the hosts management plane protection names "
+    "(control-plane management-plane, allow ... peer): the tree has no form "
+    "for it, and written without it a community would be open to every host"
+)
+
+#: ``allow <protocol> peer``, as a line of ``management-plane``: the
+#: protocols that are SNMP or hold it.
+_PEERS_OF_SNMP = (["allow", "snmp", "peer"], ["allow", "all", "peer"])
+
+
+def _answered_to_peers(raw: str) -> bool:
+    """Whether *raw* takes SNMP from named hosts only on an interface of
+    its management plane: an ``allow`` of SNMP, or of every protocol,
+    with ``peer``.  One interface is enough, since an output answers on
+    every one."""
+    inside = False
+    for line in ticked(raw.splitlines()):
+        words = line.lower().split()
+        if not words or words[0] == "!":
+            continue
+        if not line[0].isspace():
+            inside = words == ["control-plane"]
+        elif inside and words in _PEERS_OF_SNMP:
+            return True
+    return False
+
+
 def read_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     """The SNMP an IOS XR config states, and the rows of what is left
     out.
@@ -199,6 +236,8 @@ def read_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
                 not_read[why] = not_read.get(why, 0) + 1
             else:
                 hosts.append(host)
+    if _answered_to_peers(raw):
+        communities.set_aside(_ONLY_TO_PEERS)
     rows = communities.rows("snmp-server community") + [
         f"snmp-server host: {count} host(s) {why}; not translated"
         for why, count in not_read.items()

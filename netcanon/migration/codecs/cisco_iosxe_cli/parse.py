@@ -125,6 +125,7 @@ from .._scanner import (
     scan_stanzas,
     without_text_bodies,
 )
+from .._snmp_reach import may_be_off_rows
 from .._vtep import Vtep
 from ..base import ParseError
 from .dhcp_pools import Pools, a_top_line, pools_of, read_pool_line, read_top
@@ -3955,6 +3956,7 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
             priv_kind=kind,
         ))
     rows += v3_groups_of(raw).keep(snmp, "snmp-server user", with_an_acl)
+    rows += may_be_off_rows(raw, snmp)
     if not (read or location_m or contact_m or snmp.trap_hosts or snmp.v3_users):
         return None, rows
     return snmp, rows

@@ -135,6 +135,7 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._scanner import Body, ends_anywhere, without_text_bodies
+from .._snmp_reach import ANSWERED_IN_V3_ONLY, rows_with
 from ..base import ParseError
 from .management_plane import MANAGEMENT_LINE_RE as _MANAGEMENT_LINE_RE
 from .management_plane import ManagementPlane
@@ -226,6 +227,32 @@ _SNMPV3_GROUP_BIND_RE = re.compile(
 # that has no such line is one it holds and answers no one as: left
 # out, and said (:func:`parse_intent`).
 _SNMPV3_ENABLE_RE = re.compile(r'^(no\s+)?snmpv3\s+enable\s*$', re.IGNORECASE)
+# ``[no] snmpv3 only``: "the switch will reject all non-SNMPv3
+# messages".  ``[no] snmpv3 restricted-access``: it restricts all
+# non-SNMPv3 agents "to read only access" (HP ProCurve Management and
+# Configuration Guide, software K.12.XX, chapter 14).  The later line of
+# each kind is what the switch runs.
+_SNMPV3_REACH_RE = re.compile(
+    r'^(no\s+)?snmpv3\s+(only|restricted-access)\s*$', re.IGNORECASE,
+)
+#: What a row of a statement no reader takes says beside its words, where
+#: the statement may limit who may ask SNMP.  ``ip authorized-managers``
+#: does: with no ``access-method`` on the line it covers SNMPv1, v2c and
+#: v3 with the rest (HPE, Access Security Guide of AOS-S 16.10 and 16.11,
+#: "Configuring IP Authorized Managers for the switch", as its text is
+#: indexed; the page itself was not read).  Nothing is left out for it
+#: yet.  No manual page read says what ``no snmp-server enable`` does.
+_MAY_LIMIT_SNMP = {
+    "no snmp-server enable": (
+        "SNMP may be switched off on the source, and the output answers the "
+        "communities and the users it has: if it is off, take them out of "
+        "the output"
+    ),
+    "ip authorized-managers": (
+        "the hosts that may manage the source, which may limit who may ask "
+        "SNMP too; the output holds no such list, so set one on the target"
+    ),
+}
 # A host the switch sends SNMPv3 notifications to is three lines, each
 # naming the next (HP ProCurve Management and Configuration Guide,
 # "Configuring SNMPv3 notification"; Aruba 2530 Management and
@@ -823,6 +850,7 @@ _TOP_LEVEL_LINES: tuple[re.Pattern[str], ...] = (
     _SNMP_SYSTEM_RE,
     _SNMP_HOST_RE,
     _SNMPV3_ENABLE_RE,
+    _SNMPV3_REACH_RE,
     _SNMPV3_USER_RE,
     _SNMPV3_GROUP_BIND_RE,
     _SNMPV3_NOTIFY_RE,
@@ -3026,6 +3054,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Whether the switch runs SNMPv3 (``[no] snmpv3 enable``, the later
     # line); with no such line it does not.
     snmpv3_enabled = False
+    # Whether it answers a community at all, and lets one write
+    # (:data:`_SNMPV3_REACH_RE`).
+    snmp_reach: dict[str, bool] = {}
     # Whether the switch routes (``ip routing``), and the routes each
     # ``ip default-gateway`` line made: which of them is in force is
     # known after the last line (:func:`_one_default`).
@@ -3165,6 +3196,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         v3_on = _SNMPV3_ENABLE_RE.match(stripped_line)
         if v3_on:
             snmpv3_enabled = v3_on.group(1) is None
+            i += 1
+            continue
+
+        reach = _SNMPV3_REACH_RE.match(stripped_line)
+        if reach:
+            snmp_reach[reach.group(2).lower()] = reach.group(1) is None
             i += 1
             continue
 
@@ -3660,6 +3697,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.syslog_servers = plane_read.syslog_servers
     intent.timezone = plane_read.timezone
     # The communities, once a later line has said all it does of each.
+    reach_rows: list[str] = []
+    if snmp_reach.get("only"):
+        communities.set_aside(ANSWERED_IN_V3_ONLY)
+    elif snmp_reach.get("restricted-access") and (wrote := communities.read_only()):
+        reach_rows = [
+            f"snmpv3 restricted-access: {wrote} community(ies) with write "
+            "access translated as read-only, since the source lets no SNMPv1 "
+            "or SNMPv2c message write"
+        ]
     read_communities = communities.read()
     if read_communities:
         if intent.snmp is None:
@@ -3713,8 +3759,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *vrrp_body.rows(),
         *router_vrrp.rows(),
         *communities.rows("snmp-server community"),
+        *reach_rows,
         *v3_host_rows,
-        *_rows_for_what_no_reader_takes(lines, unread),
+        *rows_with(
+            _rows_for_what_no_reader_takes(lines, unread),
+            _MAY_LIMIT_SNMP if intent.snmp is not None else {},
+        ),
     ]
 
     # LAG-member linkage post-pass.  The inline linking at the

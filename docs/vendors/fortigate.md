@@ -333,7 +333,17 @@ firewall translation is your primary need, see
   whose grant the source's parser does not state, is written under a
   `#` comment line that asks for a check (not between two FortiOS
   configs).
-  A record with `status disable` is left out, with a row.  A
+  A record with `status disable` is left out, with a row.  So is
+  everything where the SNMP service is off.  `config system snmp
+  sysinfo` switches it on with `set status enable`, it is off by
+  default (Fortinet, CLI reference of 7.0.5, 7.2.4, 7.6.5 and 8.0.0),
+  and `show` prints no line for a default: **a text without that line
+  counts as one of a FortiGate that answers no one.**  A row says so
+  first; if you pasted the community block alone and SNMP is on, add the
+  `sysinfo` block to the text and translate it again.  A user with a
+  `mib-view`, with `queries disable` or with `status disable` is left
+  out with the hosts it notifies, and a row counts them.  Up to 0.8.2
+  each of these was written as in force.  A
   record's `config hosts` table is two lists, by each entry's
   `host-type` (`any` where none is set): FortiOS answers a
   community's queries only from a manager within an entry of `any`

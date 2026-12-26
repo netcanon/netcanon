@@ -338,8 +338,9 @@ _LINE_NUMBER = re.compile(r"\((?:the first is )?line [0-9]+\)$")
 
 def _says(row: str, words: list[str]) -> bool:
     """Whether *row* names the line of *words*: its words begin the
-    line's (a row cut after a word that names a secret ends ``...``)."""
-    shown = _words(row.removesuffix(" ..."))
+    line's (a row cut after a word that names a secret ends ``...``, and
+    :data:`MANAGERS` says more in brackets)."""
+    shown = _words(row.split(" (", 1)[0].removesuffix(" ..."))
     return words[: len(shown)] == shown
 
 
@@ -406,7 +407,8 @@ def _rows_of_this_kind(tree_rows: list[str], text: str) -> list[str]:
     elsewhere = set(detect_tier3_sections_aoss(aoss_parse.without_banner_bodies(text)))
     return [
         row for row in tree_rows
-        if row not in elsewhere and ("(" not in row or _COUNTS_UNKNOWN.search(row))
+        if row not in elsewhere
+        and ("(" not in row or row == MANAGERS or _COUNTS_UNKNOWN.search(row))
         and not row.endswith("-- the time zone is not translated")
     ]
 
@@ -517,6 +519,14 @@ CONFIG = (
     'snmp-server host 192.0.2.164 community "fakeCommunityA" inform retries 3\n'
 )
 
+#: The row of ``ip authorized-managers``: the kind, then what it may mean
+#: for SNMP and what to do.
+MANAGERS = (
+    "ip authorized-managers (the hosts that may manage the source, which may "
+    "limit who may ask SNMP too; the output holds no such list, so set one on "
+    "the target)"
+)
+
 #: What CONFIG's lines in column 0 that nothing reads are, in the order
 #: they come: typed by hand.  The printout's first line is no line of
 #: the config; ``stacking``, ``oobm`` and the access list have rows of
@@ -527,7 +537,7 @@ CONFIG_ROWS = [
     "snmp-server enable",
     "snmpv3 user",
     "ip routing",
-    "ip authorized-managers",
+    MANAGERS,
     "ip ssh",
     "radius-server host",
     "radius-server timeout",
@@ -568,7 +578,7 @@ COMMITTED_ROWS = {
     "dhcp-snooping authorized-server",
     "dhcp-snooping vlan",
     "include-credentials",
-    "ip authorized-managers",
+    MANAGERS,
     "ip routing",
     "mac-delimiter",
     "management-vlan",
@@ -682,7 +692,7 @@ def test_a_row_shows_no_value() -> None:
         "password",
         "radius-server host",
         "snmpv3 user",
-        "ip authorized-managers",
+        MANAGERS,
         "no logging",
         "primary-vlan",
         ONE_UNKNOWN.format(first=10),

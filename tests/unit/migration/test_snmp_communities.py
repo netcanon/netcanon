@@ -174,6 +174,7 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
     # two are not; a disabled community is not in force.
     "mikrotik_routeros": (
         "/system identity\nset name=r1\n"
+        "/snmp\nset enabled=yes\n"
         "/snmp community\n"
         "set [ find default=yes ] name=fakeRO\n"
         "add name=fakeRW write-access=yes\n"
@@ -191,6 +192,7 @@ SOURCES: dict[str, tuple[str, list[tuple[str, bool]], list[str]]] = {
         "config system global\n"
         '    set hostname "r1"\n'
         "end\n"
+        "config system snmp sysinfo\n    set status enable\nend\n"
         "config system snmp community\n"
         "    edit 1\n"
         '        set name "fakeRO"\n'

@@ -111,6 +111,7 @@ from .._helpers import (
 from .._helpers import _prefix_to_mask as _shared_prefix_to_mask
 from .._input_shape import detect_input_shape
 from .._scanner import Body, without_text_bodies
+from .._snmp_reach import agent_off, says_nothing
 from ..base import ParseError
 from .dhcp_pools import pools_of
 from .port_names import classify_port_name
@@ -1603,15 +1604,26 @@ def _apply_snmp_user(
     others are a row (:mod:`.snmp_notify`).
     """
     unread = v6 = 0
+    # Per reason: how many users are not read, and the hosts they notify.
+    set_aside: dict[str, list[int]] = {}
     for edit in ticked(block.edits):
         name_tokens = [edit.edit_id] if edit.edit_id else (
             edit.settings.get("name") or []
         )
         if not name_tokens:
             continue
+        name = name_tokens[0]
+        why = _user_set_aside(edit)
+        if why:
+            counts = set_aside.setdefault(why, [0, 0])
+            counts[0] += 1
+            hosts, not_read, in_v6 = read_notify_hosts(name, edit.settings)
+            counts[1] += len(hosts)
+            unread += not_read
+            v6 += in_v6
+            continue
         if intent.snmp is None:
             intent.snmp = CanonicalSNMP()
-        name = name_tokens[0]
         from ...canonical.intent import CanonicalSNMPv3User
         # FortiOS auth-proto → canonical.
         _FG_AUTH_MAP = {
@@ -1669,6 +1681,75 @@ def _apply_snmp_user(
         unread += not_read
         v6 += in_v6
     intent.dropped_tier3_sections.extend(notify_rows(unread, v6))
+    intent.dropped_tier3_sections.extend(
+        f"config system snmp user: {users} SNMPv3 user(s) {why}"
+        + (
+            f"; {hosts} host(s) sent notifications as one of them are left "
+            "out too, and are sent nothing by the output" if hosts else ""
+        )
+        + "; not translated"
+        for why, (users, hosts) in set_aside.items()
+    )
+
+
+def _user_set_aside(edit: _EditBlock) -> str:
+    """Why the ``config system snmp user`` entry *edit* is not read, or
+    ``""`` (Fortinet, FortiOS 7.2.5 and 7.6.0 CLI reference, ``config
+    system snmp user``: ``status`` and ``queries`` are ``enable`` by
+    default, and ``mib-view`` is the "SNMP access control MIB view").
+
+    A user of ``queries disable`` sends notifications and is answered
+    nothing; the tree has no such user, and every output answers one."""
+    if _first(edit, "status").lower() == "disable":
+        return "disabled on the source, so not in force"
+    if _first(edit, "mib-view"):
+        return (
+            "restricted to a MIB view, which the tree has no form for: "
+            "written without it a user reads more objects"
+        )
+    if _first(edit, "queries").lower() == "disable":
+        return (
+            "that may ask nothing (set queries disable), which the tree has "
+            "no form for: every output would answer such a user"
+        )
+    return ""
+
+
+def _where_snmp_is_off(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> list[str]:
+    """Leave out what a FortiGate whose SNMP service is off holds, and
+    give the row.
+
+    The service is on by ``set status enable`` in ``config system snmp
+    sysinfo``, and off by default (Fortinet, CLI reference of 7.0.5,
+    7.2.4, 7.6.5 and 8.0.0); ``show`` leaves out a setting at its
+    default, so a text without the line is one of a FortiGate that
+    answers no one.  Read after every block: the communities, the users
+    and this one come in any order.
+    """
+    status = ""
+    for block in ticked(blocks):
+        if block.config_path == "system snmp sysinfo" and block.settings.get("status"):
+            status = block.settings["status"][0].lower()
+    if status == "enable":
+        return []
+    if status:
+        rows = agent_off(
+            intent.snmp,
+            "SNMP is switched off on the source (`set status disable` under "
+            "`config system snmp sysinfo`)",
+        )
+    else:
+        rows = agent_off(
+            intent.snmp,
+            "SNMP counts as switched off, because the text has no `set status "
+            "enable` under `config system snmp sysinfo` (if it is on, add "
+            "that line to the text and translate it again)",
+            "FortiOS prints no line for a setting at its default, which is "
+            "off, and a part of a config may lack the line",
+        )
+    if says_nothing(intent.snmp):
+        intent.snmp = None
+    return rows
 
 
 #: What FortiOS takes for a route's destination when no ``set dst``
@@ -2481,6 +2562,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_tags_with_no_form(blocks, intent))
     intent.dropped_tier3_sections.extend(_alias_beside_a_description(blocks, intent))
     intent.dropped_tier3_sections.extend(_out_of_their_vrf(intent, in_a_vrf))
+    intent.dropped_tier3_sections.extend(_where_snmp_is_off(blocks, intent))
     intent.dropped_tier3_sections.extend(_admin_settings_row(blocks))
     intent.dropped_tier3_sections.extend(_unread_block_rows(read))
 

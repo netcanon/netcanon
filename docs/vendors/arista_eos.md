@@ -53,7 +53,18 @@ captures of one are welcome (see
   the line says neither), contact, location, traps; v3 USM with
   auth + priv per user.  A community with a `view` or an ACL is
   left out, with a row: the tree has no form for what restricts
-  it.  A trap host is read with the community its host line names,
+  it.  Nor is there one for what limits all of SNMP.  Where
+  `snmp-server ipv4 access-list` or `ipv6 access-list` names a list
+  for the default VRF, the communities and the v3 users are left out,
+  with every trap host sent as one of those users, and rows count
+  them; one address family alone is a limit too.  The same where `no
+  snmp-server vrf default` stops SNMP in the default VRF: with
+  `snmp-server vrf <name>` it answers in that VRF only, and with none
+  it is off (Arista, [SNMP](https://www.arista.com/en/um-eos/eos-snmp),
+  as its text is indexed).  Up to 0.8.2 all of them were written for
+  every host.  A text with `no snmp-server` beside communities or users
+  is translated, and a row says that SNMP may be off.  A trap host is
+  read with the community its host line names,
   and written with the community its source sends it (the tree's
   first, where the source names none for it), one the device does
   not state included; with none, it is a `review:` line.  An

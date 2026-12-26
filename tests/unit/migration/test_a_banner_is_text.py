@@ -1342,7 +1342,10 @@ def _digest(codec: str, path: str) -> str:
 #: and the IOS-XE kitchen sink, whose ``ip default-gateway`` beside a
 #: route to the default, with neither ``ip routing`` line, is left out
 #: and said, the rest of its tree as it was
-#: (:func:`test_the_kitchen_sink_moved_by_its_gateway_alone`).
+#: (:func:`test_the_kitchen_sink_moved_by_its_gateway_alone`); and the
+#: AOS-S input with ``ip authorized-managers`` lines, when their row said
+#: that they may limit who may ask SNMP too, the rest of its tree as it
+#: was (``codecs/aruba_aoss/test_what_no_reader_takes.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1368,7 +1371,7 @@ BEFORE: dict[str, str] = {
     # `password manager` and `password operator` are each an account
     # that holds no secret (codecs/aruba_aoss/test_every_account_form.py):
     # was "fffcddd76bc4".
-    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "cc278e6c8303",
+    "real/aruba_aoss/hpe_community_2920_wb1608_dhcp_snooping.cfg": "e17f80213293",
     # Moved on purpose, by its local users and nothing else: its bare
     # `password manager` is an account that holds no secret
     # (test_every_account_form.py): was "06c7aeab8a24".

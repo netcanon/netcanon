@@ -154,6 +154,7 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
+from .._snmp_reach import ANSWERED_IN_V3_ONLY
 from ..base import ParseError
 from . import port_names as _port_names
 from .management_plane import DEFAULT_VRF, read_management_plane
@@ -342,6 +343,25 @@ def _enables_snmp_on_the_default_vrf(line: str) -> bool:
     row: the tree holds no agent's VRF."""
     m = _SNMP_VRF_RE.match(line)
     return m is not None and m.group(1) == DEFAULT_VRF
+
+
+#: ``[no] snmp-server snmpv3-only``: the switch accepts SNMPv3 messages
+#: only, and SNMPv1 and SNMPv2c are off (HPE, AOS-CX SNMP/MIB Guide of
+#: 10.15, ``snmp-server snmpv3-only``, as its text is indexed; a command
+#: of 10.10 and later).
+_SNMP_V3_ONLY_RE = re.compile(
+    r"^(no[^\S\n]+)?snmp-server[^\S\n]+snmpv3-only[^\S\n]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _accepts_v3_only(raw: str) -> bool:
+    """Whether *raw* has the switch accept SNMPv3 messages only: the last
+    :data:`_SNMP_V3_ONLY_RE` line decides."""
+    only = False
+    for m in ticked(_SNMP_V3_ONLY_RE.finditer(raw)):
+        only = m.group(1) is None
+    return only
 
 
 def _snmp_vrfs(raw: str) -> set[str]:
@@ -1034,6 +1054,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _SNMPV3_USER_RE.match,
     _SNMP_COMMUNITY_RE.match,
     _enables_snmp_on_the_default_vrf,
+    _SNMP_V3_ONLY_RE.match,
 )
 
 #: The readers that read the first line of their kind and no other,
@@ -2550,6 +2571,9 @@ def _parse_snmp(
       nothing: each is a statement it holds and does not run, left
       out and said in a row of its own (kind ``snmp-off``).
 
+    A switch that accepts SNMPv3 messages only answers no community:
+    each is left out, and counted in their row (:func:`_accepts_v3_only`).
+
     The location and the contact are read in each case.  Up to 0.8.2
     the lines were passed over, and an agent enabled on no VRF was
     written as one that answers.
@@ -2567,6 +2591,8 @@ def _parse_snmp(
     if trap_hosts is None:
         trap_hosts = _parse_trap_hosts(raw)
     communities = _parse_communities(raw)
+    if _accepts_v3_only(raw):
+        communities.set_aside(ANSWERED_IN_V3_ONLY)
     rows = communities.rows("snmp-server community")
     read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)

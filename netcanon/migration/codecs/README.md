@@ -820,6 +820,19 @@ the policy locally:
   reaches it -- a committed capture, or a tree in that module -- and a
   new doubt, or a line said another way, its words typed there.
 
+* **`netcanon/migration/codecs/_snmp_reach.py`** — what is left out
+  where a source limits the whole of SNMP in a form the tree does not
+  hold.  A parser reads its platform's statement and calls
+  `users_left_out` (the users, and every trap host sent as one),
+  `agent_in_another_vrf` or `agent_off`, each of which changes the
+  `CanonicalSNMP` in place and gives the row; its communities go
+  through `Communities.set_aside` with one of the reasons here.  Read
+  the statement after the last line, once the trap hosts are in the
+  tree.  A platform whose printout leaves out a default states "off" by
+  saying nothing (FortiOS, RouterOS).  A new form goes in `LIMITED` in
+  `tests/unit/migration/test_a_limit_on_snmp_is_not_lost.py`, beside
+  the same text without it.
+
 * **`netcanon/migration/_filters_in_use.py`** — the rows that say which
   packet filter a source has in use, and where
   (`filters_in_use_cli`, `filters_in_use_junos`, `vyos_filter_in_use`).

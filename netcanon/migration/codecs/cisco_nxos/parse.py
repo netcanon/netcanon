@@ -124,6 +124,7 @@ from .._scanner import (
     scan_stanzas,
     without_text_bodies,
 )
+from .._snmp_reach import agent_off, says_nothing, users_left_out
 from .._vtep import Replication, Vtep
 from ..base import ParseError
 from . import vrrp as _vrrp
@@ -2636,6 +2637,45 @@ def _group_of(nve: Vtep, said: Replication, text: str) -> None:
         nve.not_read(said)
 
 
+#: ``snmp-server user <name> use-ipv4acl <acl> [use-ipv6acl <acl>]`` (or
+#: ``use-acl``): a line of its own that names the hosts a user is
+#: answered from (Cisco, Nexus 9000 System Management Configuration
+#: Guide, "Filtering SNMP Requests", as its text is indexed).
+_SNMP_V3_USER_ACL_RE = re.compile(
+    r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+use-(?:ipv4acl|ipv6acl|acl)"
+    r"[^\S\n]+\S",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+#: ``[no] snmp-server protocol enable``: SNMP is on until the ``no`` form
+#: (the same guide, "Disabling SNMP").
+_SNMP_PROTOCOL_RE = re.compile(
+    r"^(no[^\S\n]+)?snmp-server[^\S\n]+protocol[^\S\n]+enable[^\S\n]*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _what_is_not_answered(raw: str, snmp: CanonicalSNMP) -> list[str]:
+    """Take out of *snmp*, in place, the users an ACL limits
+    (:data:`_SNMP_V3_USER_ACL_RE`) and everything where SNMP is switched
+    off (:data:`_SNMP_PROTOCOL_RE`; the last such line holds), and give
+    the rows."""
+    rows = users_left_out(
+        snmp, {m.group(1) for m in ticked(_SNMP_V3_USER_ACL_RE.finditer(raw))},
+        "snmp-server user",
+        "answered only to the hosts of an ACL (snmp-server user <name> "
+        "use-ipv4acl), which the tree has no form for",
+    )
+    off = False
+    for m in ticked(_SNMP_PROTOCOL_RE.finditer(raw)):
+        off = bool(m.group(1))
+    if off:
+        rows += agent_off(
+            snmp, "SNMP is switched off on the source (no snmp-server protocol enable)",
+        )
+    return rows
+
+
 def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     """Extract SNMP config from NX-OS text (v2c communities + v3 USM).
 
@@ -2646,12 +2686,14 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     lossy cross-vendor.  Every ``snmp-server community`` line is read,
     one record a string; a community that a line of its own restricts
     to an ACL, or gives a group other than the two roles, is left out,
-    and counted in a row (:class:`.._helpers.Communities`).
+    and counted in a row (:class:`.._helpers.Communities`).  So is a
+    user a line of its own restricts to an ACL, and all of it where SNMP
+    is switched off (:func:`_what_is_not_answered`).
 
     Returns:
         The SNMP record, or ``None`` when no ``snmp-server`` lines are
         present so the tree doesn't carry an empty stub; and the rows
-        for the communities left out.
+        for what is left out.
     """
     communities = Communities(default=False)
     for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
@@ -2706,7 +2748,8 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
             priv_kind=kind,
             engine_id=eng or "",
         ))
-    return snmp, rows
+    rows += _what_is_not_answered(raw, snmp)
+    return (None if says_nothing(snmp) else snmp), rows
 
 
 def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:

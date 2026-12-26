@@ -173,7 +173,9 @@ translatable with caveats:
   `disabled: snmpv3 user` or `disabled: snmp-server host`, a row that
   names none of them.  The location and the contact are read in each
   case.  An AOS-CX output writes `snmp-server vrf default` before its
-  communities, users and trap hosts.  ⚠️ Up to 0.8.2 the lines were
+  communities, users and trap hosts.  `snmp-server snmpv3-only` has the
+  switch accept SNMPv3 messages only: the communities are left out, and
+  a row counts them.  ⚠️ Up to 0.8.2 the lines were
   passed over: a switch that answered no one came out on every target
   as one that answers, and an AOS-CX output answered no one.
 - Local users — named AOS-CX `group` (administrators / operators /

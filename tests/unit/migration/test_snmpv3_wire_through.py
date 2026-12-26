@@ -286,6 +286,7 @@ class TestFortiGateCLISNMPv3:
             "config system global\n"
             '    set hostname "fg1"\n'
             "end\n"
+            "config system snmp sysinfo\n    set status enable\nend\n"
             "config system snmp user\n"
             '    edit "netadmin"\n'
             "        set security-level auth-priv\n"
@@ -308,6 +309,7 @@ class TestFortiGateCLISNMPv3:
 
     def test_parses_auth_no_priv_user(self):
         raw = (
+            "config system snmp sysinfo\n    set status enable\nend\n"
             "config system snmp user\n"
             '    edit "monitor"\n'
             "        set security-level auth-no-priv\n"
@@ -322,6 +324,7 @@ class TestFortiGateCLISNMPv3:
 
     def test_round_trip_idempotent(self):
         raw = (
+            "config system snmp sysinfo\n    set status enable\nend\n"
             "config system snmp user\n"
             '    edit "a"\n'
             "        set security-level auth-priv\n"
@@ -367,6 +370,8 @@ class TestMikroTikRouterOSSNMPv3:
         security=authorized ...`` line is v3.  Both populate the
         canonical tree without stepping on each other."""
         raw = (
+            "/snmp\n"
+            "set enabled=yes\n"
             "/snmp community\n"
             "set [ find default=yes ] name=public\n"
             'add name=netadmin security=authorized authentication-protocol=SHA1 '
@@ -401,6 +406,8 @@ class TestMikroTikRouterOSSNMPv3:
         record's protocols under ``security=none``: it is the router's
         community, not a v3 user with no key."""
         raw = (
+            "/snmp\n"
+            "set enabled=yes\n"
             "/snmp community\n"
             "set [ find default=yes ] addresses=::/0 "
             "authentication-protocol=MD5 disabled=no "
@@ -419,6 +426,8 @@ class TestMikroTikRouterOSSNMPv3:
         ``DES``), and the encryption settings an export prints under
         ``authorized`` encrypt nothing."""
         raw = (
+            "/snmp\n"
+            "set enabled=yes\n"
             "/snmp community\n"
             f"add encryption-protocol=DES name=fakeUser security={level}\n"
         )

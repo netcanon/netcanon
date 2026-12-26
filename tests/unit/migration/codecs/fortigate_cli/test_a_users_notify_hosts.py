@@ -38,6 +38,7 @@ def _text(*settings: str) -> str:
         "config system global",
         '    set hostname "r1"',
         "end",
+        "config system snmp sysinfo", "    set status enable", "end",
         "config system snmp user",
         '    edit "fakeV3User"',
         *(f"        set {s}" for s in settings),

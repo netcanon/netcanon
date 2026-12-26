@@ -1514,6 +1514,26 @@ def is_left_out_row(label: str) -> bool:
     return label.startswith(tuple(prefix for prefix, _why in _LEFT_OUT.values()))
 
 
+#: What a row says where the parser took a feature for switched off
+#: because no line of the text switches it on.
+_LACKS_A_LINE = "because the text has no `"
+
+
+def missing_line_said(rows: Iterable[str]) -> str:
+    """The words of the first of *rows* that names a line the text lacks,
+    without which the parser took a feature for switched off, or ``""``.
+
+    A part of a config lacks such a line more often than the feature is
+    off, so a job that translated nothing for it says it first: "most
+    likely another vendor" would send the reader the wrong way.
+    """
+    prefix, _why = _LEFT_OUT["disabled"]
+    for row in rows:
+        if row.startswith(prefix) and _LACKS_A_LINE in row:
+            return row.removeprefix(prefix).removesuffix("; not translated")
+    return ""
+
+
 #: What :func:`row_that_holds_the_job` ends a row with.
 _HOLDS_THE_JOB = "; the job is partial for this"
 

@@ -289,6 +289,9 @@ def test_each_user_is_written_with_its_sources_extension_or_said(
 
 
 _A_FORTIOS_USER = """\
+config system snmp sysinfo
+    set status enable
+end
 config system snmp user
     edit "fakeUser"
         set security-level auth-priv

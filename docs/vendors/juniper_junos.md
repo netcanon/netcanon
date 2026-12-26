@@ -143,7 +143,14 @@ output is the EX / QFX form: a bundle's members are written under
 
 - SNMP v1/v2c/v3 USM — `set snmp v3 usm local-engine user`
   authentication-key + privacy-key forms; VACM mappings via
-  `security-to-group`.  A user whose group restricts it is left out,
+  `security-to-group`.  Under `set system processes snmp disable` the
+  SNMP process does not run (Juniper, "Disabling SNMP on a QFX
+  Series", Junos 13.2): no community, user or trap host is read, and a
+  row counts them; up to 0.8.2 they were written as in force.  `set
+  snmp interface` names the interfaces requests are taken on, which
+  the tree does not hold: the communities and the users are written,
+  the output answers them on every interface, and the row says so.  A
+  user whose group restricts it is left out,
   with every trap host sent notifications as it, and a row (`snmp v3
   usm local-engine user`) counts them and names neither: a `vacm
   access` entry of the group for USM users (`security-model usm` or

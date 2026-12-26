@@ -55,6 +55,7 @@ def _text(settings: list[str], entries: list[Entry], name: str = "fakeC") -> str
     holds *entries*."""
     return "\n".join([
         "config system global", '    set hostname "r1"', "end",
+        "config system snmp sysinfo", "    set status enable", "end",
         *_record(1, name, settings, entries),
     ]) + "\n"
 
@@ -211,6 +212,7 @@ THERE = {
 
 SOURCE = "\n".join([
     "config system global", '    set hostname "r1"', "end",
+    "config system snmp sysinfo", "    set status enable", "end",
     *_record(1, "fakeComm", [], [
         ("every", "query", []),
         (HERE, "trap", []),

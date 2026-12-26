@@ -95,6 +95,12 @@ IPv4 Distributed Anycast Gateway.
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:
 
+- Who may ask SNMP -- a user whose own line names an ACL (`snmp-server
+  user <name> use-ipv4acl <acl>`, `use-ipv6acl`, `use-acl`) is left
+  out, with every trap host sent as it, as a community with one is; and
+  under `no snmp-server protocol enable` SNMP is off, so no community,
+  user or trap host is read.  A row counts them.  Up to 0.8.2 the user
+  was written for every host, and the second line was passed over.
 - SNMPv3 user groups -- an NX-OS user's group is a role:
   `network-admin` reads and writes every object and `network-operator`
   reads it (Cisco's predefined roles), and those two are read as that

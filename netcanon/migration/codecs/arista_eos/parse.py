@@ -53,7 +53,7 @@ import logging
 import re
 import sys
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 from ..._radius_secrets import EOS_ENVELOPE
 from ..._routing_instances import name_vlan_instances
@@ -111,6 +111,15 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._scanner import LINE_END_MESSAGE, first_flat_stanza, scan_stanzas
+from .._snmp_reach import (
+    ANSWERED_IN_ANOTHER_VRF,
+    LISTED_WITH_THE_AGENT,
+    agent_in_another_vrf,
+    agent_off,
+    every_user_left_out,
+    may_be_off_rows,
+    says_nothing,
+)
 from ..base import ParseError
 from . import port_names as _port_names
 from .dhcp_pools import IP_DHCP_POOL_RE, SERVER_HEADER_RE, pools_of, read_dhcp
@@ -996,12 +1005,84 @@ def _rows_for_what_no_reader_takes(raw: str) -> list[str]:
     )
 
 
+#: A statement of the whole SNMP agent: the VRF it runs in, or the list
+#: of hosts it answers in a VRF (:func:`_snmp_agent`).
+_SNMP_AGENT_RE = re.compile(
+    r"^(no[^\S\n]+)?snmp-server[^\S\n]+(vrf|ipv4|ipv6)[^\S\n]+(\S[^\n]*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+class _SnmpAgent(NamedTuple):
+    """Where the SNMP agent of an EOS config answers."""
+
+    #: In the default VRF, the one an output answers in.
+    on: bool
+    #: In another VRF.
+    elsewhere: bool
+    #: Whether a list limits who may ask it in the default VRF.
+    listed: bool
+
+
+def _snmp_agent(raw: str) -> _SnmpAgent:
+    """What *raw* says of its whole SNMP agent.
+
+    The agent runs in the default VRF as soon as a community or a user
+    exists, until ``no snmp-server vrf default``; ``snmp-server vrf
+    <name>`` runs it in another; and ``snmp-server {ipv4 | ipv6}
+    access-list <list> [vrf <name>]`` names the hosts it answers in a
+    VRF, the default one where the line names none (Arista, EOS User
+    Manual, "SNMP", as its text is indexed).  A later line holds against
+    an earlier one, as commands do.  A list of one address family alone
+    is a limit too: what the other family may ask, no reader says.
+    """
+    vrfs = {_DEFAULT_VRF}
+    lists: set[tuple[str, str]] = set()
+    for m in ticked(_SNMP_AGENT_RE.finditer(raw)):
+        removed, kind, words = bool(m.group(1)), m.group(2).lower(), m.group(3).split()
+        if kind == "vrf":
+            (vrfs.discard if removed else vrfs.add)(words[0])
+        elif words[0].lower() == "access-list":
+            named = len(words) > 2 and words[-2].lower() == "vrf"
+            entry = (kind, words[-1] if named else _DEFAULT_VRF)
+            (lists.discard if removed else lists.add)(entry)
+    return _SnmpAgent(
+        on=_DEFAULT_VRF in vrfs,
+        elsewhere=bool(vrfs - {_DEFAULT_VRF}),
+        listed=any(vrf == _DEFAULT_VRF for _family, vrf in lists),
+    )
+
+
+def _what_the_agent_limits(raw: str, snmp: CanonicalSNMP) -> list[str]:
+    """Take out of *snmp*, in place, what its agent answers to fewer than
+    an output would (:func:`_snmp_agent`), and give the rows.  The
+    communities a list or another VRF limits are out already
+    (:func:`_parse_snmp_communities`)."""
+    agent = _snmp_agent(raw)
+    if agent.on:
+        rows = every_user_left_out(
+            snmp, "snmp-server user",
+            "answered only to the hosts of a list over all of SNMP "
+            "(snmp-server ipv4 | ipv6 access-list), which the tree has no "
+            "form for",
+        ) if agent.listed else []
+    elif agent.elsewhere:
+        rows = agent_in_another_vrf(snmp, "snmp-server vrf")
+    else:
+        rows = agent_off(
+            snmp, "SNMP is switched off on the source (no snmp-server vrf default)",
+        )
+    return rows + may_be_off_rows(raw, snmp)
+
+
 def _parse_snmp_communities(
     raw: str,
 ) -> tuple[list[CanonicalSNMPCommunity], list[str]]:
     """Every ``snmp-server community`` line, one record a string, with
     its access; a community whose line names a view or an ACL is left
-    out, and counted in a row (:class:`.._helpers.Communities`).
+    out, and counted in a row (:class:`.._helpers.Communities`).  So is
+    every community where a list limits the whole agent, or where it
+    answers in a VRF other than the default only (:func:`_snmp_agent`).
 
     Returns:
         The communities, and the rows for the ones left out.
@@ -1012,6 +1093,11 @@ def _parse_snmp_communities(
             m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
         )
         communities.state(m.group(1), access, why)
+    agent = _snmp_agent(raw)
+    if agent.on and agent.listed:
+        communities.set_aside(LISTED_WITH_THE_AGENT)
+    elif agent.elsewhere and not agent.on:
+        communities.set_aside(ANSWERED_IN_ANOTHER_VRF)
     return communities.read(), communities.rows("snmp-server community")
 
 
@@ -1295,13 +1381,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # A user whose group restricts it to a view, an ACL or a context is
     # left out, with every trap host sent as it, and counted in a row
     # (:class:`.._helpers.V3Groups`).
+    # Then what the whole agent answers to fewer than an output would.
     user_rows = v3_groups_of(raw).keep(snmp, "snmp-server user")
+    user_rows += _what_the_agent_limits(raw, snmp)
     if user_rows:
         intent.dropped_tier3_sections.extend(user_rows)
-        snmp_hit = bool(
-            snmp.communities or snmp.location or snmp.contact
-            or snmp.trap_hosts or snmp.v3_users
-        )
+        snmp_hit = not says_nothing(snmp)
     if snmp_hit:
         intent.snmp = snmp
 
