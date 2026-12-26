@@ -241,6 +241,15 @@ _OWN = [
      [("syslog", "203.0.113.3")]),
 ]
 
+#: The row a Junos server's ``prefer`` has: no parser keeps it, and the
+#: Junos one says so, whichever table the server is reached in.
+_PREFER = "set system ntp server <address> prefer"
+
+
+def _preferred(codec: str, *lines: str) -> list[str]:
+    said = codec == "juniper_junos" and any("ntp server" in line and "prefer" in line for line in lines)
+    return [_PREFER] if said else []
+
 
 class TestTheParse:
     @pytest.mark.parametrize(("codec", "kind", "line", "count"), _ELSEWHERE)
@@ -249,13 +258,13 @@ class TestTheParse:
     ) -> None:
         kept, rows = _read(codec, line)
         assert kept == []
-        assert rows == [_row(codec, kind, count)]
+        assert rows == [_row(codec, kind, count), *_preferred(codec, line)]
 
     @pytest.mark.parametrize(("codec", "line", "read"), _OWN)
     def test_the_global_table_is_read(self, codec: str, line: str, read: list) -> None:
         kept, rows = _read(codec, line)
         assert kept == read
-        assert rows == []
+        assert rows == _preferred(codec, line)
 
     @pytest.mark.parametrize("codec", sorted(_BUILD))
     def test_one_row_a_kind_counts_them_all(self, codec: str) -> None:
@@ -267,7 +276,10 @@ class TestTheParse:
         for c, kind, _line, count in _ELSEWHERE:
             if c == codec:
                 counts[kind] += count
-        assert rows == [_row(codec, kind, counts[kind]) for kind in _KINDS if counts[kind]]
+        assert rows == [
+            *(_row(codec, kind, counts[kind]) for kind in _KINDS if counts[kind]),
+            *_preferred(codec, *lines, *own),
+        ]
 
     @pytest.mark.parametrize(("codec", "line"), [
         ("cisco_iosxe_cli", "logging host 198.51.100.9 vrf Mgmt-vrf"),
