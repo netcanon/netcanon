@@ -195,6 +195,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # access, limits, by name; and what ``/snmp`` says of the service.
     users_limited: set[str] = set()
     service = _SnmpService()
+    built_in = _BuiltInCommunity()
     # The lines of ``/user``, wherever in the file they are, and those
     # of ``/user group``.
     user_lines: list[str] = []
@@ -254,6 +255,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             users_disabled += _parse_snmp_community(
                 lines, intent, communities, users_limited,
             )
+            built_in.read(lines)
         elif section == "/user":
             user_lines.extend(lines)
         elif section == "/ip dhcp-client":
@@ -287,6 +289,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dropped_tier3_sections.extend(
         _what_snmp_does_not_answer(intent, service, users_limited),
     )
+    if service.enabled:
+        intent.dropped_tier3_sections.extend(built_in.rows())
     if users_disabled:
         intent.dropped_tier3_sections.append(
             f"/snmp community: {users_disabled} SNMPv3 user(s) disabled on "
@@ -3041,6 +3045,66 @@ def _v3_user(name: str, kv: dict[str, str], *, privacy: bool):
         user.priv_protocol = _MT_PRIV_MAP.get(priv, priv)
         user.priv_passphrase = kv.get("encryption-password", "")
     return user
+
+
+class _BuiltInCommunity:
+    """The record ``/snmp community`` holds from the factory, where no
+    line of the text gives its name.
+
+    RouterOS has a community of its own, named ``public``, read-only,
+    answered to every address (MikroTik, SNMP), and an export leaves out
+    what is at its default: a router that never renamed it, or changed
+    only another of its settings, prints no line that names it.  The
+    parser reads no community from such a text, so no output lets that
+    name in.  Up to 0.8.2 no row said that the source answers it.
+
+    The name is given by a ``name=`` on a line that selects the record
+    (``set [ find default=yes ]``, ``set 0``, ``set public``), or by any
+    line that states ``name=public``.
+    """
+
+    def __init__(self) -> None:
+        self._named = False
+        self._says: dict[str, str] = {}
+
+    def read(self, lines: list[str]) -> None:
+        """Keep what the lines of one ``/snmp community`` section say of
+        the record."""
+        for line in ticked(lines):
+            kv = _parse_kv(line)
+            words = line.split(None, 2)
+            if words[:1] == ["set"] and (
+                kv.get("default", "").rstrip("]") == "yes"
+                or words[1:2] in (["0"], ["public"])
+            ):
+                self._says.update(kv)
+                self._named = self._named or "name" in kv
+            elif kv.get("name") == "public":
+                self._named = True
+
+    def rows(self) -> list[str]:
+        """The row, for a router whose SNMP is on: none where a line
+        gives the record's name, or where it answers no one."""
+        def said(key: str) -> str:
+            return self._says.get(key, "").strip().lower()
+
+        if (
+            self._named
+            or said("disabled") in ("yes", "true")
+            or said("read-access") in ("no", "false")
+        ):
+            return []
+        access = "read-write" if said("write-access") in ("yes", "true") else "read-only"
+        version = "SNMPv3" if said("security") in _V3_LEVELS else "v1/v2c"
+        hosts = (
+            "every address" if _clients_of(said("addresses")) is None
+            else "the hosts of a list"
+        )
+        return [
+            f"/snmp community: the router's built-in record answers {version} "
+            f"queries, {access}, from {hosts}, and no line of the text gives "
+            "its name; not translated, so the output gives no access by it"
+        ]
 
 
 #: What ``addresses`` of a community is where it admits every host.

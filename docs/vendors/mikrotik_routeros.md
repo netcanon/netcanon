@@ -144,6 +144,13 @@ export's hostname and users were in no output.
   line to the text and translate it again.  With a `vrf` other than
   `main` they are left out too, for the tree holds none.  Up to 0.8.2
   each of these was written as in force, for every host.
+  The built-in community is `public`, and an export of a router that
+  never renamed it need not print it: where SNMP is on and no line
+  gives its name, it is not read and no output lets it in, and a row
+  says that the source answers it, with its access and whether
+  `addresses` limits it (up to 0.8.2 nothing said so).  If tools poll
+  the router by that name, give the new device a community of your own
+  for them.
   As a target, an output whose tree has no community switches the
   built-in one off (`set [ find default=yes ] disabled=yes`): it is
   named `public`, is read-only and answers every address.  Up to 0.8.2

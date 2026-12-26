@@ -1642,6 +1642,16 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **From RouterOS, a job says when the router answers its own SNMP
+  community and the text does not name it.** A RouterOS router has a
+  community from the factory, `public`, read-only, answered to every
+  address, and an export leaves out what is at its default. With SNMP
+  on and no line that gives the community's name, nothing was
+  translated for it, which stays so, and no job said that the old
+  router answered it. A row says so now, with the access and whether a
+  list limits it; tools that read the old router by that name find no
+  answer on the new device. No output and no job's status changes.
+
 - **Onto AOS-S, a trunk that carries no VLAN is said to stay in the
   default VLAN.**  On an IOS-XE or EOS trunk with `allowed vlan none`,
   or a Junos trunk with no member, no frame of any VLAN passes.  AOS-S
