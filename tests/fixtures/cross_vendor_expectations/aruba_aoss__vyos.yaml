@@ -428,7 +428,9 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 6 cells that carry an SNMP block (the seventh,
+      Preserved on all 5 cells that carry a community (one more has the
+      switch's list of hosts that may manage it, which limits SNMP too,
+      so its community is left out; the seventh,
       `aruba_central_5memberstack_rendered.cfg`, parses `intent.snmp` as
       None).  Both matrices declare `/snmp/community` supported and the
       string round-trips through `service snmp community <name>` unchanged.

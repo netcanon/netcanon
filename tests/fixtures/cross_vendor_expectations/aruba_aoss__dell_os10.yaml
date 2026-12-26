@@ -379,7 +379,7 @@ per_field_expectation:
   snmp.communities:
     disposition: good
     note: >
-      Preserved on 6 of 7 cells; no cell drifts. Both codecs model
+      Preserved on 5 of 7 cells; no cell drifts. Both codecs model
       this surface.
     references: [aoss-os10-surface]
 

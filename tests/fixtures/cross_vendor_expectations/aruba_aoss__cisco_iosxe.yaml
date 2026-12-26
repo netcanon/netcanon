@@ -395,9 +395,10 @@ per_field_expectation:
   snmp:
     disposition: lossy
     reason: >
-      Drifted on 1 of 6 committed cells that populate it, preserved on
-      5: the SNMPv3 user of that cell does not reach the device (see
-      `snmp.v3_users`).  cisco_iosxe writes SNMP in Cisco's native model
+      Drifted on 2 of 6 committed cells that populate it, preserved on
+      4: the SNMPv3 user of one does not reach the device (see
+      `snmp.v3_users`), and the trap host of the other is an XML comment
+      (see `snmp.trap_hosts`).  cisco_iosxe writes SNMP in Cisco's native model
       (the `snmp-server` container of Cisco-IOS-XE-native, with the
       nodes Cisco-IOS-XE-snmp adds to it, as IOS-XE 17.x holds them).
       It reads and writes no SNMPv3 user.  Up to 0.8.2 cisco_iosxe
@@ -408,7 +409,7 @@ per_field_expectation:
   "snmp.communities":
     disposition: good
     note: >
-      Preserved on all 6 committed cells that populate it; none drifts.
+      Preserved on all 5 committed cells that populate it; none drifts.
       Written as a `community-config` entry with its `permission` (`ro`
       or `rw`), its access kept.  A community the source answers only
       from listed hosts or networks is not written (the codec has no
@@ -439,9 +440,12 @@ per_field_expectation:
     references: [aoss-mcg, cisco-snmp-yang, aoss-asg]
 
   "snmp.trap_hosts":
-    disposition: good
-    note: >
-      Preserved on both committed cells that populate it; none drifts.
+    disposition: lossy
+    reason: >
+      Drifted on 1 of 2 committed cells that populate it, preserved on
+      1: on the cell that drifts the switch lists the hosts that may
+      manage it, so its community is left out, the host is sent a
+      community that is none of the output's, and it is an XML comment.
       Written as an `ip-community` entry of the native `host-config`
       (address, community, `version` 2c; the port is the model's
       default, 162).  A host sent SNMPv3 notifications, one with no
