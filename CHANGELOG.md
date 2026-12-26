@@ -1443,6 +1443,12 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A static route follows an interface into another VLAN's.**  Between
+  two Junos configs, a VLAN map that made two VLANs one merged their
+  interfaces, and a route whose next hop was the merged one
+  (`next-hop irb.20`) still named it, though the output has no such
+  unit.  It names the interface the two became.
+
 - **A VLAN's interface that the target has no name for is said with
   what it held.**  IOS XR and VyOS have no name for a VLAN's interface
   here, so it is not in the output.  The job named the interface alone:

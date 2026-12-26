@@ -569,6 +569,7 @@ def rewrite_port_names(
     *,
     units: bool,
     across_codecs: bool = False,
+    merged: Collection[str] = (),
 ) -> None:
     """Give every port name *intent* holds the name *resolve* returns
     for it, in place.
@@ -599,10 +600,13 @@ def rewrite_port_names(
             ``interface`` is the interface's new name and its
             ``gateway`` is empty, since a target reads a gateway as
             an address.
+        merged: Names of interfaces that were merged into another
+            and are in the tree no more: a next hop that names one
+            goes where *resolve* sends it.
     """
     # Interface names as the config wrote them: a route's next hop can
     # name one (see route_port_reference).
-    named_before = {iface.name for iface in intent.interfaces}
+    named_before = {iface.name for iface in intent.interfaces}.union(merged)
     for iface in intent.interfaces:
         iface.name = resolve(iface.name)
         if iface.lag_member_of:

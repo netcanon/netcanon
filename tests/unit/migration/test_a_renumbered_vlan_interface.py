@@ -203,6 +203,23 @@ def test_two_vlans_made_one_have_one_interface_with_both_addresses(target: str) 
     assert "(VLAN 10->20 rename)" in said
 
 
+def test_a_next_hop_that_names_the_merged_interface_goes_along() -> None:
+    """Between two Junos configs a next hop keeps the unit it names.  The
+    merged unit is out of the tree by the time names are rewritten."""
+    text = "".join(
+        f"set vlans v{n} vlan-id {n}\nset vlans v{n} l3-interface irb.{n}\n"
+        f"set interfaces irb unit {n} family inet mtu 1400\n"
+        f"set interfaces irb unit {n} family inet address 198.51.{n}.1/24\n"
+        for n in (20, 30)
+    ) + "set routing-options static route 192.0.2.0/24 next-hop irb.20\n"
+    codec = get_codec("juniper_junos")
+    job = run_plan_with_checked_names(
+        codec, codec, text, port_rename_map={}, vlan_rename_map={20: 30},
+    )
+    assert "set routing-options static route 192.0.2.0/24 next-hop irb.30\n" in job.rendered
+    assert "irb.20" not in job.rendered
+
+
 def test_onto_opnsense_the_second_address_is_the_declared_loss() -> None:
     """An OPNsense interface is written with one address."""
     job = _job("opnsense", {10: 20})

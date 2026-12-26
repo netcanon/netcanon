@@ -1099,7 +1099,9 @@ def _move_their_interfaces(
     _take_off_the_vlans(intent, off)
     result.interfaces.update(moves)
     if moves:
-        rewrite_port_names(intent, lambda name: moves.get(name, name), units=False)
+        rewrite_port_names(
+            intent, lambda name: moves.get(name, name), units=False, merged=moves,
+        )
 
 
 def _drop_their_interfaces(
