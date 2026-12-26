@@ -1443,6 +1443,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VLAN's interface that the target has no name for is said with
+  what it held.**  IOS XR and VyOS have no name for a VLAN's interface
+  here, so it is not in the output.  The job named the interface alone:
+  its IPv6 addresses and its VRF were nowhere, and from Junos neither
+  was the IPv4 address of a unit that states more than that (an MTU,
+  say).  A comment line of the output and a warning name them all now,
+  with the VLAN, by both its numbers where a VLAN map moved it.  0.8.2
+  names the interface at most, and a Junos unit with an IPv4 address
+  alone went onto IOS XR with nothing said, in a job that could say
+  `completed`: if you made an IOS XR config with 0.8.2, look for the
+  addresses of its VLAN interfaces.
+
 - **A Junos output applies no group that it does not define.**  Between
   two Junos configs a group is written back as the source states it.  A
   line of it that applies another group below the top level (`set groups

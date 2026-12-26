@@ -418,7 +418,11 @@ visible, not silent):
   are its virtual IPs, its tracked interfaces or its virtual MAC
 - **VLAN interfaces of another vendor** — an IOS-XE `Vlan20` has
   no VyOS form here: it is left out with its addresses, a warning
-  names it, and the job is `partial`.  (A GRE or IP-IP tunnel is
+  names it, and the job is `partial`.  Where it has an IPv6 address
+  or a VRF, or is a Junos unit that states more than an address, a
+  comment line at the end of the output names its addresses, its
+  VLAN and its VRF.  An address on a VLAN's record alone is in no
+  line; the report lists the path.  (A GRE or IP-IP tunnel is
   written: see Tier 2 above.)
 - **VXLAN control plane** — per-VNI EVPN RD/RT and symmetric-IRB
   **L3VNI**.  Onto VyOS the VLAN a VNI carries is not written

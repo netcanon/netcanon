@@ -2555,8 +2555,15 @@ in rendered output find every such site.
 
   (on one line), and the job is `partial`.  An entry of
   `port_rename_map` that drops the VLAN's interface (`{"Vlan10":
-  null}`) takes the address with it, and the line.  ⚠️ Up to 0.8.2
-  no line said so.
+  null}`) takes the address with it, and the line.
+
+  A VLAN's record holds no IPv6 address and no VRF, and nothing of a
+  Junos `irb` unit that states more than an address.  Such an interface
+  is said in a comment line at the end of the output, with its
+  addresses, its VLAN (by both numbers where a map moved it) and its
+  VRF.  VyOS has the same line for such an interface, and none for an
+  address on a VLAN's record alone: its report lists that path as
+  unsupported.  ⚠️ Up to 0.8.2 there was no line of either kind.
 
 * **A layer-2 routing instance written as a VRF**
   ([`netcanon/migration/codecs/_helpers.py`](../netcanon/migration/codecs/_helpers.py),

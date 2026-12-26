@@ -98,7 +98,7 @@ from __future__ import annotations
 import logging
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from typing import TYPE_CHECKING, Literal, NamedTuple, TypeVar
 
 from pydantic import BaseModel, Field
@@ -1039,6 +1039,18 @@ def _a_name_of_a_port_there(target: CodecBase, name: str) -> list[str]:
     ]
 
 
+#: How many things a warning or a comment line names before it counts
+#: the rest: an interface can have any number of addresses.
+NAMED_BEFORE_A_COUNT = 8
+
+
+def the_first(things: list[str]) -> str:
+    """*things* as a warning or a comment line names them: the first
+    :data:`NAMED_BEFORE_A_COUNT`, and a count of the others."""
+    more = len(things) - NAMED_BEFORE_A_COUNT
+    return ", ".join(things[:NAMED_BEFORE_A_COUNT]) + (f" and {more} more" if more > 0 else "")
+
+
 #: What an interface of each of :data:`_STATED_AS_NO_PORT` is called.
 _CALLED: dict[str, str] = {
     "ianaift:l3ipvlan": "VLAN interface",
@@ -1067,7 +1079,7 @@ def _left_out_for_a_port(
         for a in (*iface.ipv4_addresses, *iface.ipv6_addresses)
     ]
     holds = [
-        f"address {', '.join(addresses)}" if addresses
+        f"address {the_first(addresses)}" if addresses
         else "no address that was read"
     ]
     if vlan_id is None:
@@ -1100,6 +1112,63 @@ def _left_out_for_a_port(
         f"entry in port_rename_map that gives it another name brings back "
         f"what was read of it",
     )
+
+
+def _say_what_no_vlan_holds(
+    intent: CanonicalIntent, going: Collection[str], vlan_of: dict[str, int], target: str,
+) -> None:
+    """A comment line (:func:`_left_out_for_a_port`) for each VLAN
+    interface of *going*, which *target* has no name for, that has an
+    address its VLAN's record does not hold, or is in a VRF.
+
+    A target with no VLAN interface says the addresses on a VLAN's
+    record itself (IOS XR).  The record holds no IPv6 address and no
+    VRF, and of a Junos unit that is not folded onto it nothing: such an
+    interface went with its addresses, and only its name was said."""
+    held = {
+        vlan.id: {(a.ip, a.prefix_length) for a in vlan.ipv4_addresses}
+        for vlan in intent.vlans
+    }
+    for iface in intent.interfaces:
+        vlan_id = vlan_of.get(iface.name) if iface.name in going else None
+        if vlan_id is None or not (iface.ipv4_addresses or iface.ipv6_addresses):
+            continue
+        on_the_vlan = held.get(vlan_id, set())
+        if not iface.vrf and not iface.ipv6_addresses and all(
+            (a.ip, a.prefix_length) in on_the_vlan for a in iface.ipv4_addresses
+        ):
+            continue
+        said = _left_out_for_a_port(
+            iface, vlan_id, f"{target} has no name for the interface of a VLAN",
+        )
+        intent._left_out.append(said)
+        intent._left_out_of_a_vlan[said[0]] = (vlan_id, iface)
+
+
+def renumber_what_was_left_out(
+    intent: CanonicalIntent, renames: Mapping[int, int], drops: Collection[int],
+) -> list[tuple[int, CanonicalInterface]]:
+    """Bring the lines of :func:`_say_what_no_vlan_holds` to a VLAN map
+    (in place): a line goes with the VLAN it is of, and names a
+    renumbered one by both its numbers -- its reader works on the
+    target, where the source's number is another VLAN or none.
+
+    Returns:
+        The interface of each line that went, with its VLAN."""
+    lines, gone = [], []
+    for place, why in intent._left_out:
+        old, iface = intent._left_out_of_a_vlan.get(place, (None, None))
+        if iface is not None and old in drops:
+            gone.append((old, iface))
+            continue
+        if old in renames:
+            # The first is the line's own: only addresses stand before it.
+            why = why.replace(
+                f"; VLAN {old};", f"; VLAN {renames[old]} ({old} in the source);", 1,
+            )
+        lines.append((place, why))
+    intent._left_out = lines
+    return gone
 
 
 def left_out_for_the_targets_ports(
@@ -2526,6 +2595,9 @@ def translate_port_names(  # noqa: C901
         give_way_to_the_ports()
     if auto_dropped:
         warnings.extend(_parents_gone(intent, auto_dropped, stated_ports))
+        _say_what_no_vlan_holds(
+            intent, auto_dropped.difference(gave_way), vlan_of, target_codec.name,
+        )
         _strip_dropped_ports(intent, auto_dropped, taken)
 
     # Rewrite everywhere a port name might be referenced.  Order doesn't

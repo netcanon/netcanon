@@ -287,12 +287,14 @@ def test_each_target_has_the_address_on_vlan_101(target: str, text: str) -> None
     in no line."""
     job = _run(target, text)
     output = job.rendered or ""
-    commands = [line for line in output.splitlines() if not line.lstrip().startswith("!")]
+    commands = [
+        line for line in output.splitlines() if not line.lstrip().startswith(("!", "/*"))
+    ]
     if not any(ADDRESS in line for line in commands):
         # Only a target with no form for a VLAN's interface leaves it out;
-        # IOS XR names it, and its VLAN, in a comment line.
+        # IOS XR and VyOS name it, and its VLAN, in a comment line.
         assert target not in OPENS, output
-        assert "vlan 5:" not in output
+        assert "vlan 5:" not in output and "VLAN 5;" not in output
         return
     assert "Vlan5" not in output and "vlan5" not in output and "irb.5" not in output
     opens = OPENS.get(target)

@@ -204,8 +204,13 @@ translatable with caveats:
   VLAN (a Junos `irb` unit, a `Vlan<N>` of IOS-XE or EOS, whose name
   has no IOS XR form) is on no interface of the output: a
   `! review:` line gives it with its VLAN, and the job is `partial`.
-  Make the gateway again on a BVI by hand.  ⚠️ Up to 0.8.2 there was
-  no such line, and from Junos the job could stay `completed`.
+  Make the gateway again on a BVI by hand.  A VLAN's record holds no
+  IPv6 address and no VRF, and nothing of a Junos unit that states
+  more than an address: such an interface has a comment line of its
+  own at the end of the output, with all its addresses, its VLAN and
+  its VRF.  Under a VLAN map it gives both numbers (`VLAN 40 (20 in
+  the source)`).  ⚠️ Up to 0.8.2 there was no line of either kind, and
+  from Junos the job could stay `completed`.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes no DHCP client, IPv4 or IPv6: the interface is
   written without one.

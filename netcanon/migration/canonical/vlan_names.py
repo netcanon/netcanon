@@ -109,7 +109,15 @@ from pydantic import BaseModel, Field
 from .._routing_instances import name_vlan_instances, vlan_instances
 from .._tier3_detection import row_that_holds_the_job
 from .group_lines import take_out_lines_of_moved_vlans
-from .port_names import TakenWithDrops, _strip_dropped_ports, rewrite_port_names, split_unit
+from .port_names import (
+    NAMED_BEFORE_A_COUNT,
+    TakenWithDrops,
+    _strip_dropped_ports,
+    renumber_what_was_left_out,
+    rewrite_port_names,
+    split_unit,
+    the_first,
+)
 from .transforms import (
     TRUNK_ALLOWED_SPECIFICITY_BOUND,
     is_every_vlan,
@@ -992,6 +1000,10 @@ def _move_their_interfaces(
         tuple[str, int, int | None], list[tuple[int, CanonicalInterface]]
     ] = {}
     _drop_their_interfaces(intent, drops, old_tags, result)
+    result.warnings.extend(
+        _went_with_its_vlan(iface, vlan_id)
+        for vlan_id, iface in renumber_what_was_left_out(intent, renames, drops)
+    )
     for iface in intent.interfaces:
         if iface.dot1q_vlan is not None:
             old_tag, inner = old_tags.get(id(iface), iface.dot1q_vlan), iface.dot1q_inner_vlan
@@ -1119,13 +1131,7 @@ def _drop_their_interfaces(
             continue
         out.append(iface)
         result.gone[iface.name] = vlan_id
-        had = _what_it_had(iface)
-        result.warnings.append(
-            f"vlan_rename: {'sub-interface' if tagged else 'SVI interface'} "
-            f"{iface.name!r}{f' of VRF {iface.vrf}' if iface.vrf else ''} removed "
-            f"because VLAN {vlan_id} was dropped"
-            + (f", and with it {_the_first(had)}" if had else "")
-        )
+        result.warnings.append(_went_with_its_vlan(iface, vlan_id))
         if iface.dot1q_native:
             result.warnings.append(
                 f"vlan_rename: {iface.name!r} had the UNTAGGED traffic of its "
@@ -1136,6 +1142,17 @@ def _drop_their_interfaces(
     _strip_dropped_ports(intent, set(result.gone), result.taken)
     result.interfaces.update(dict.fromkeys(result.gone))
     _say_what_is_not_reached(intent, out, "an interface that went with its VLAN", result)
+
+
+def _went_with_its_vlan(iface: CanonicalInterface, vlan_id: int) -> str:
+    """The warning for *iface*, which went with VLAN *vlan_id*."""
+    had = _what_it_had(iface)
+    return (
+        f"vlan_rename: {'sub-interface' if iface.dot1q_vlan is not None else 'SVI interface'} "
+        f"{iface.name!r}{f' of VRF {iface.vrf}' if iface.vrf else ''} removed "
+        f"because VLAN {vlan_id} was dropped"
+        + (f", and with it {the_first(had)}" if had else "")
+    )
 
 
 def _what_it_had(iface: CanonicalInterface) -> list[str]:
@@ -1153,16 +1170,10 @@ def _what_it_had(iface: CanonicalInterface) -> list[str]:
         f"{group.mode.upper()} group {group.group_id}"
         + (f" ({', '.join(virtual)})" if (virtual := [
             *group.virtual_ips, *group.virtual_ipv6s,
-        ][:_NAMED]) else "")
+        ][:NAMED_BEFORE_A_COUNT]) else "")
         for group in iface.vrrp_groups
     )
     return had
-
-
-def _the_first(things: list[str]) -> str:
-    """*things* as a warning names them: the first few, and a count."""
-    more = len(things) - _NAMED
-    return ", ".join(things[:_NAMED]) + (f" and {more} more" if more > 0 else "")
 
 
 def _called_as(
@@ -1260,12 +1271,8 @@ def _say_what_is_not_reached(
         result.warnings.append(
             f"vlan_rename: {len(unreached)} static route(s) are not removed, though "
             f"their next hop was on the network of {went} and no other "
-            f"interface is on it: {_the_first(unreached)}"
+            f"interface is on it: {the_first(unreached)}"
         )
-
-
-#: How many things a warning names before it counts the rest.
-_NAMED = 8
 
 
 def _held(iface: CanonicalInterface) -> set[tuple[str, int]]:

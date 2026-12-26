@@ -1733,3 +1733,10 @@ class CanonicalIntent(BaseModel):
     #: (:func:`netcanon.migration._said.with_what_was_left_out`).  A
     #: note for the renderers, in no answer of the API.
     _left_out: list[tuple[str, str]] = PrivateAttr(default_factory=list)
+    #: By the place of such a line, the interface it is of and its VLAN,
+    #: for a VLAN's interface the target has no name for: a VLAN map
+    #: drops or renumbers the line with the VLAN
+    #: (``port_names.renumber_what_was_left_out``).
+    _left_out_of_a_vlan: dict[str, tuple[int, CanonicalInterface]] = PrivateAttr(
+        default_factory=dict,
+    )
