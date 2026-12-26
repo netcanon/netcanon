@@ -1410,9 +1410,9 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
 
   **The ports of an `interface-range`.**  What the range states (a
   description, an MTU, `disable`, a bundle, the addresses and DHCP
-  client of unit 0) is given to each of its members that does not
-  state it itself; the VLANs a range states for its ports are not
-  read, and are a row.
+  client of unit 0, the mode, the VLANs and the native VLAN of a
+  switch port) is given to each of its members that does not state it
+  itself.
   - `member ge-0/0/1`, and `member-range ge-0/0/1 to ge-0/0/24`,
     which is every port from the one to the other, named elsewhere
     in the config or not.
@@ -1436,6 +1436,17 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
     name every port of the several slots, which cannot be known; and,
     between two Junos configs, one whose range is in an applied group
     that is written back, where nothing is lost.
+  - A port that names VLANs of its own, or has them from an earlier
+    range, has those only, and a row says that the range's are not
+    given to it.  From release 14.1X53-D15 on Junos adds the range's to
+    the port's own, so check which VLANs that port carries on the
+    device.
+  - A port that states its `interface-mode` and no VLAN has its own
+    mode and the range's VLANs.  An access port takes them only where
+    they are one VLAN, and takes no native VLAN: those are a trunk's,
+    and a row says that they are not given to it.
+  - A port whose own unit 0 has an address or a tag is made no switch
+    port by its range; a row says so.
   - Of two ranges that give one port the same statement, the one
     defined first wins, as Juniper's page says.  **UNVERIFIED:** that
     what an applied group states for the port wins over its range,

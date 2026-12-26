@@ -911,8 +911,8 @@ What the texts measured above do now:
   asks what a trunk's list says once a port, not once a port for every
   VLAN.
 * The ports a Junos `interface-range` names (`member-range`, numbers in
-  square brackets) are counted before one is made, and its addresses before
-  they are copied onto its members.
+  square brackets) are counted before one is made, and its addresses
+  and VLANs before they are copied onto its members.
 * An OS10 `interface range` of Ethernet ports is read as each port it names
   with every line of the stanza, so a few bytes name many ports: `interface
   range ethernet1/1/1-1/1/999999999` is a billion.  Its lines are counted

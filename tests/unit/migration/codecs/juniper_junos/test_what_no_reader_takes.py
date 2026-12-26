@@ -1442,9 +1442,8 @@ UNREAD_BELOW = {
     "interfaces ge-0/0/1 unit 0 family inet": "interfaces <name> unit <N> family inet",
     "interfaces ge-0/0/1 unit 0 family inet6": "interfaces <name> unit <N> family inet6",
     "interfaces ge-0/0/1 unit 0 family ethernet-switching": "interfaces <name> unit <N> family ethernet-switching",
-    "interfaces interface-range fakeRange native-vlan-id 7": "interfaces interface-range <name> native-vlan-id",
-    "interfaces interface-range fakeRange unit 0 family ethernet-switching vlan members 10":
-        "interfaces interface-range <name> unit <N> family ethernet-switching",
+    "interfaces interface-range fakeRange unit 0 family ethernet-switching storm-control default":
+        "interfaces interface-range <name> unit <N> family ethernet-switching storm-control",
     "interfaces interface-range fakeRange unit 10 vlan-id 10": "interfaces interface-range <name> unit <N>",
     "system login user u full-name fakeName": "system login user <name> full-name",
     'system login user u authentication ssh-rsa "ssh-rsa fakeKey"':

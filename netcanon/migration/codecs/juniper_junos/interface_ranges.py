@@ -1,8 +1,9 @@
 """
-Which ports the members of a Junos ``interface-range`` are.
+Which ports the members of a Junos ``interface-range`` are, and the
+switching a member takes from it.
 
-What the range states is given to them where ``parse.parse_intent``
-folds the ranges.  The rules are Juniper's pages on
+What else the range states is given to them where
+``parse.parse_intent`` folds the ranges.  The rules are Juniper's pages on
 interface ranges, read as excerpts, not in full:
 
 * a ``member-range`` is "all possible interfaces between start-range
@@ -23,7 +24,7 @@ from __future__ import annotations
 
 import re
 from bisect import bisect_left, bisect_right
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from itertools import chain, product
 from typing import Any
 
@@ -68,12 +69,28 @@ SHUT_BY_HAND = (
     ".  The range switches its ports off (disable): shut the ports that are "
     "not in the output by hand on the target"
 )
-REASONS = (NO_MEMBER, WILDCARD, NOT_A_RANGE, ACROSS_SLOTS)
+OWN_VLANS = (
+    "the vlan members of an interface-range are not given to it -- the port, or "
+    "a range defined earlier, names VLANs, and it has those only; Junos adds the "
+    "range's to the port's own from release 14.1X53-D15 on"
+)
+ACCESS_PORT = (
+    "vlan members other than one VLAN, or a native VLAN, of an interface-range "
+    "are not given to it -- the port, or a range defined earlier, states "
+    "interface-mode access"
+)
+NO_SWITCHPORT = (
+    "the family ethernet-switching of an interface-range is not given to it -- "
+    "the port's own unit 0 is no switchport"
+)
+_PORTS_MISSING = (WILDCARD, NOT_A_RANGE, ACROSS_SLOTS)
+_OF_A_RANGE = (NO_MEMBER, *_PORTS_MISSING)
+_OF_A_PORT = (OWN_VLANS, ACCESS_PORT, NO_SWITCHPORT)
 
 
 class RangeRows:
     """What of the ranges is not translated: by reason, the ranges
-    it is said of, in the order met."""
+    or the ports it is said of, in the order met."""
 
     def __init__(self) -> None:
         self._met: dict[tuple[str, bool], dict[str, None]] = {}
@@ -86,14 +103,14 @@ class RangeRows:
     def rows(self) -> list[str]:
         """A row for each reason, a few names and a count of the rest;
         the ranges that switch their ports off in a row of their own.
-        But for a range with no member, the source configures ports the
-        output does not have: such a row holds the job ``partial``."""
+        Where the source configures ports the output does not have, the
+        row holds the job ``partial``."""
         return [
-            (str if reason == NO_MEMBER else row_that_holds_the_job)(
-                f"interfaces interface-range {a_few_named(list(self._met[reason, off]))}: "
-                f"{reason}{SHUT_BY_HAND if off else ''}"
+            (row_that_holds_the_job if reason in _PORTS_MISSING else str)(
+                f"interfaces {'interface-range ' if reason in _OF_A_RANGE else ''}"
+                f"{a_few_named(list(self._met[reason, off]))}: {reason}{SHUT_BY_HAND if off else ''}"
             )
-            for reason in REASONS for off in (False, True) if (reason, off) in self._met
+            for reason in (*_OF_A_RANGE, *_OF_A_PORT) for off in (False, True) if (reason, off) in self._met
         ]
 
 
@@ -198,3 +215,84 @@ def members_of_ranges(
             charge("ports", last - first, "member-range")
             members[rname].update((_name(kind, place), None) for place in places[first:last])
     return {rname: list(found) for rname, found in members.items()}
+
+
+def read_switching(state: dict[str, Any], what: list[str]) -> None:
+    """Read into *state* the words *what* under a unit 0's ``family
+    ethernet-switching``, a port's or a range's.
+
+    ELS (EX/QFX 15.1+ on most platforms) spells the mode
+    ``interface-mode``; pre-ELS Junos (and platforms like the EX4550
+    that stayed non-ELS at 15.1) ``port-mode``.  Both are read: a
+    ``port-mode trunk`` port with no mode in the tree would be an
+    access port, the switch's own default.  ``native-vlan-id`` here is
+    the older grammar's native VLAN, beside the trunk's members
+    (``parse._older_grammar_native``).  The last mode and the last
+    native VLAN read stand.
+    """
+    if what[:1] in (["interface-mode"], ["port-mode"]):
+        if what[1:2] in (["access"], ["trunk"]):
+            state["switchport_mode"] = what[1]
+    elif what[:2] == ["vlan", "members"] and len(what) > 2:
+        state.setdefault("l2_vlan_member_names", []).append(what[2])
+    elif what[:1] == ["native-vlan-id"] and len(what) > 1:
+        state["unit_native_vlan"] = what[1]
+
+
+def _one_vlan(names: list[str]) -> bool:
+    """Whether *names*, words after ``vlan members``, name one VLAN."""
+    low, _dash, high = names[0].partition("-")
+    return (
+        len(set(names)) == 1 and names[0] != "all"
+        and not (low.isdigit() and high.isdigit() and low != high)
+    )
+
+
+def give_switching(
+    member: str, state: dict[str, Any], attrs: dict[str, Any], *,
+    routes: bool, held_back: Callable[..., bool], said: RangeRows,
+) -> None:
+    """Give *member* the mode, the VLANs and the native VLAN its range
+    states, each if the port has none yet: what does not conflict
+    comes from both.  A port that names VLANs has those only.  One that
+    is an access port by its own statement, where the range does not
+    say so too, takes one VLAN and no native VLAN: a trunk's are not an
+    access port's.
+
+    Args:
+        member: The port's name.
+        state: What the port, its groups and the ranges before this
+            one state; added to.
+        attrs: What the range states.
+        routes: Whether the port's own unit 0 is no switchport.
+        held_back: Whether a statement is under a deactivated path.
+        said: Where what is not given is said.
+    """
+    unit = ("interfaces", member, "unit", "0", "family", "ethernet-switching")
+    mode = attrs.get("switchport_mode")
+    vlans = [
+        name for name in ticked(attrs.get("l2_vlan_member_names", ()))
+        if not held_back(*unit, "vlan", "members", name)
+    ]
+    if routes and (mode or vlans or "unit_native_vlan" in attrs):
+        said.say(NO_SWITCHPORT, member)
+        return
+    natives = [
+        key for key, path in (
+            ("unit_native_vlan", (*unit, "native-vlan-id")), ("trunk_native_vlan", (*unit[:2], "native-vlan-id")),
+        )
+        if key in attrs and not held_back(*path, str(attrs[key]))
+    ]
+    if state.get("switchport_mode") == "access" and mode != "access":
+        several = bool(vlans) and not _one_vlan(vlans)
+        if several or natives:
+            said.say(ACCESS_PORT, member)
+        natives = []
+        if several:
+            vlans = []
+    elif mode and not any(held_back(*unit, word, mode) for word in ("interface-mode", "port-mode")):
+        state.setdefault("switchport_mode", mode)
+    for key in natives:
+        state.setdefault(key, attrs[key])
+    if vlans and set(state.setdefault("l2_vlan_member_names", vlans)) != set(vlans):
+        said.say(OWN_VLANS, member)

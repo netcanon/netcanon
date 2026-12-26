@@ -203,7 +203,7 @@ from .._input_shape import detect_input_shape
 from ..base import ParseError
 from .dhcp_pools import exclusion_rows, own_addresses_of, pool_reading, pool_rows
 from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
-from .interface_ranges import RangeRows, members_of_ranges
+from .interface_ranges import RangeRows, give_switching, members_of_ranges, read_switching
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
     classify_port_name,
@@ -897,6 +897,14 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         if state.get(_OWN, {}).get("enabled") is False
     }
 
+    # The devices whose own unit 0 is no switchport, which an
+    # interface-range does not make one: asked before the units go.
+    routed_units_0 = {
+        name for name, state in ticked(iface_state.items())
+        if state.get(_UNIT_0, {}).get(_FAMILIES, set()) - {"ethernet-switching"}
+        or "tag_statements" in state.get(_UNIT_0, {})
+    }
+
     # A unit 0 the tree has no form for, left out; a unit 0 that
     # carries a tag, made a record of its own.
     units_not_held = _units_0_the_tree_does_not_hold(iface_state)
@@ -925,9 +933,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     ):
         attrs = rstate.get("attrs", {})
         members = members_by_range[rname]
-        # Every address of the range is copied onto every member: the
-        # product of two honest counts, counted before any is copied.
-        copied = len(attrs.get("ipv4", [])) + len(attrs.get("ipv6", []))
+        # Every address and VLAN of the range is copied onto every
+        # member: the product of two honest counts, counted before any
+        # is copied.
+        copied = sum(len(attrs.get(key, ())) for key in ("ipv4", "ipv6", "l2_vlan_member_names"))
         if copied:
             charge(
                 "copies", copied * len(members),
@@ -982,6 +991,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                     bundle[1], {"members": [], "mode": "static"},
                 )
                 found.once.add(entry["members"], member)
+            give_switching(
+                member, member_state, attrs, routes=member in routed_units_0,
+                held_back=held_back, said=range_rows,
+            )
             for key, family in (("dhcp_client", "inet"), ("dhcp_client_v6", "inet6")):
                 # A member that turns its client off does so in either
                 # spelling, whichever the range is written in.
@@ -4005,49 +4018,10 @@ def _apply_interfaces(  # noqa: C901
             target_state.setdefault("tag_statements", []).append(tokens[3:])
             target_state["tags_of"] = f"interfaces {name} unit {unit_num}"
 
-        # --- Phase 4 rank-4: L2 family ethernet-switching ---
-        # ``unit 0 family ethernet-switching interface-mode access|trunk``
-        # ELS (EX/QFX 15.1+ on most platforms) spells this ``interface-mode``;
-        # pre-ELS Junos (and platforms like the EX4550 that stayed non-ELS at
-        # 15.1) spell the identical construct ``port-mode``.  Accept both — a
-        # ``port-mode trunk`` port must record mode=trunk here, otherwise the
-        # ``vlan members``-without-explicit-mode default below (access, the
-        # switch's own) makes an access port of a trunk.
-        if (
-            unit_num == 0
-            and len(tokens) >= 7
-            and tokens[3] == "family"
-            and tokens[4] == "ethernet-switching"
-            and tokens[5] in ("interface-mode", "port-mode")
-        ):
-            mode = tokens[6]
-            if mode in ("access", "trunk"):
-                target_state["switchport_mode"] = mode
-
-        # ``unit 0 family ethernet-switching vlan members <NAME>``
-        if (
-            unit_num == 0
-            and len(tokens) >= 8
-            and tokens[3] == "family"
-            and tokens[4] == "ethernet-switching"
-            and tokens[5] == "vlan"
-            and tokens[6] == "members"
-        ):
-            target_state.setdefault(
-                "l2_vlan_member_names", [],
-            ).append(tokens[7])
-
-        # ``unit 0 family ethernet-switching native-vlan-id <id>``: the
-        # older grammar's native VLAN, beside the trunk's members
-        # (:func:`_older_grammar_native`).  The last one read stands.
-        if (
-            unit_num == 0
-            and len(tokens) >= 7
-            and tokens[3] == "family"
-            and tokens[4] == "ethernet-switching"
-            and tokens[5] == "native-vlan-id"
-        ):
-            target_state["unit_native_vlan"] = tokens[6]
+        # ``unit 0 family ethernet-switching ...``: the mode, the VLANs
+        # and the older grammar's native VLAN.
+        if unit_num == 0 and tokens[3:5] == ["family", "ethernet-switching"]:
+            read_switching(target_state, tokens[5:])
 
         # --- Phase 4 rank-4: IRB SVI L3 ---
         # ``set interfaces irb unit <vid> family inet address <ip>/<prefix>``
@@ -4173,6 +4147,9 @@ def _apply_interface_range(
     * ``interface-range <rname> unit 0 family inet address <ip>/<prefix>``
     * ``interface-range <rname> unit 0 family inet dhcp`` and ``family
       inet6 dhcpv6-client`` (each member is a client)
+    * ``interface-range <rname> unit 0 family ethernet-switching ...``
+      and ``native-vlan-id <N>``, as a port states them
+      (:func:`.interface_ranges.give_switching`)
 
     Collected state gets applied to each member interface at
     materialisation time so the canonical tree looks identical
@@ -4261,6 +4238,13 @@ def _apply_interface_range(
     # ``unit 0 family inet dhcp`` and ``family inet6 dhcpv6-client``.
     if tokens[1:4] == ["unit", "0", "family"] and _is_a_dhcp_client(tokens[4:]):
         _read_dhcp_client(state["attrs"], tokens[4:], f"interface-range {rname}", found)
+    if tokens[1:5] == ["unit", "0", "family", "ethernet-switching"]:
+        read_switching(state["attrs"], tokens[5:])
+    if sub == "native-vlan-id" and len(tokens) >= 3:
+        try:
+            state["attrs"]["trunk_native_vlan"] = int(tokens[2])
+        except ValueError:
+            pass
     # Everything else parses-and-ignores.
 
 

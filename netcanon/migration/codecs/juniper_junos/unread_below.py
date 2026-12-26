@@ -117,8 +117,9 @@ _IRB = {
 }
 _A_RANGE = {
     "member": _ALL, "member-range": _ALL,
-    "description": _ALL, "mtu": _ALL, "disable": _ALL, **_CONTAINERS,
+    "description": _ALL, "mtu": _ALL, "disable": _ALL, "native-vlan-id": _ALL, **_CONTAINERS,
     "unit": {"0": {"family": {
+        "ethernet-switching": _SWITCHING,
         "inet": {**_BARE_IS_SAID, "address": {_ADDRESS: _NONE_READ}, **_CLIENT},
         "inet6": {**_BARE_IS_SAID, "address": {_ADDRESS: _NONE_READ}, **_CLIENT_6},
     }}, _UNIT: _UNREAD},

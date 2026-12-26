@@ -1459,10 +1459,16 @@ timestamp if your timezone matters for an audit.
   wildcard with `disable` came out as a shut interface of that name.
   A job with a row for a wildcard, a `member-range` that is no range or
   one over several slots is `partial`.
+  The mode, the VLANs and the native VLAN a range states for switch
+  ports were not read either: a port whose VLANs only its range names
+  came out in no VLAN.  They are given to its ports as well.  A port
+  with VLANs of its own keeps those only, an access port takes no list
+  of several VLANs and no native VLAN, and a row says each.
   0.8.2 has all of these faults and says nothing: if you translated a
   Junos config that has an `interface-range` with it, check that every
-  port of a `member-range` is in the output, that the ports the range
-  disables are off, and that no interface is named with a wildcard.
+  port of a `member-range` is in the output, with the mode and the
+  VLANs its range states, that the ports the range disables are off,
+  and that no interface is named with a wildcard.
 
 - **What a Junos port, unit, user, server, route or pool states and
   the parser does not read is said.**  The parser reads some of the
@@ -1474,9 +1480,8 @@ timestamp if your timezone matters for an audit.
   port, a unit with an `unnumbered-address`, a family that is on with
   no address (`family inet6;`), a port's fixed `speed`, a bundle's
   `minimum-links`, a syslog server's `port` or a severity other than
-  `any any`, an SSH key of an account that has a password as well, a
-  DHCP pool's reservation (`host`), and the VLANs of an
-  `interface-range`.  Nothing else of an output
+  `any any`, an SSH key of an account that has a password as well, and
+  a DHCP pool's reservation (`host`).  Nothing else of an output
   or a job's status moves.  0.8.2 says none of them: if you translated
   a Junos config with it, look for these statements in the source and
   configure them on the target by hand.
