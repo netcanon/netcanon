@@ -1443,6 +1443,13 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos output applies no group that it does not define.**  Between
+  two Junos configs a group is written back as the source states it.  A
+  line of it that applies another group below the top level (`set groups
+  G vlans apply-groups H`) was written too where H is applied nowhere
+  else, and then H is not in the output.  The line is left out now; the
+  job named the level it is at, and does still.
+
 - **A VLAN map takes only the lines that name a moved VLAN out of a
   Junos group.**  Between two Junos configs, a map that renumbered or
   dropped any VLAN took out the body of every applied group, and a

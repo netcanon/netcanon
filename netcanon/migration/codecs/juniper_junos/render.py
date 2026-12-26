@@ -109,6 +109,7 @@ from ..._usm_keys import (
     user_usm_kind,
 )
 from ..._vrrp_keys import stored_by_junos, typed_key, why_not_written
+from ...canonical.group_lines import without_groups
 from ...canonical.intent import (
     CanonicalIntent,
     CanonicalInterface,
@@ -1288,12 +1289,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # canonical trees identical to the ORIGINAL parse (thanks
     # to idempotent list _apply_* functions) AND makes the
     # rendered output look like hand-written Junos again.
-    if tree.group_content:
+    # But for a line that applies a group below the top which this
+    # output does not define: its body was not kept, and the job
+    # names the level it was applied at.
+    bodies = {g: tree.group_content[g] for g in tree.apply_groups if tree.group_content.get(g)}
+    if bodies:
+        without_groups(bodies)
         for gname in tree.apply_groups:
-            body = tree.group_content.get(gname)
-            if not body:
-                continue
-            for tokens in body:
+            for tokens in bodies.get(gname, ()):
                 # Re-quote tokens containing whitespace or shell-
                 # special chars so the re-parser (shell-word rules)
                 # re-tokenises to the same token list.
@@ -1308,7 +1311,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # Never a group the output does not define: ``apply-groups``
         # beside no body applies nothing, or names a group of the
         # source's own (``${node}``) that the target is not given.
-        if tree.group_content.get(gname):
+        if bodies.get(gname):
             out.append(f"set apply-groups {_quote_if_needed(gname)}")
 
     # A bundle whose name is not its ``ae<N>``, where a line written

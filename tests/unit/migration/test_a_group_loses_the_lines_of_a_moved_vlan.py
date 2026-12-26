@@ -341,3 +341,15 @@ def test_the_warnings_are_bounded() -> None:
     job = run_plan_with_checked_names(junos, junos, base, port_rename_map={}, vlan_rename_map={20: 40})
     assert sum("apply-group" in w for w in job.warnings) == 21
     assert any("40 more apply-group(s)" in w for w in job.warnings)
+
+
+@pytest.mark.parametrize("line", ["vlans apply-groups H", "vlans apply-groups-except H"])
+def test_with_no_map_no_line_names_a_group_that_is_not_written(line: str) -> None:
+    """A group applied only below the top is given to its level as the
+    parser reads it, and its body is not kept."""
+    base = _BASE + "set groups H <*> description text\nset vlans apply-groups H\n"
+    junos = get_codec("juniper_junos")
+    text = base + f"set groups G {line}\n"
+    job = run_plan_with_checked_names(junos, junos, text, port_rename_map={})
+    assert _of_groups(job.rendered) == _of_groups(_BASE)
+    assert any(line.rsplit(" ", 1)[0] in row for row in job.dropped_tier3_sections)
