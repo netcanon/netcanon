@@ -1348,14 +1348,18 @@ BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "e36df4fc80e6",
     "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "83a3592c2bbd",
-    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "c6c0276349ce",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "c6c0276349ce".
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "f6725d7b622c",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
     # And again, by one row and nothing else: its `snmp-server vrf
     # default` is read as enabling the SNMP agent, and the row that named
     # the line went (codecs/aruba_aoscx/test_snmp_where_it_is_enabled.py):
     # was "40f4fe449bdd".
-    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "371c26e1121e",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "371c26e1121e".
+    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "e00a103a5d4f",
     "synthetic/aruba_aoscx/kitchen_sink.cfg": "788b562a1a59",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read
@@ -1395,7 +1399,9 @@ BEFORE: dict[str, str] = {
     # `tunnel-ip6`, a name IOS has no tunnel interface for, is given
     # no kind (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py):
     # was "5c31657f5445".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "0003eada8c7b",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "0003eada8c7b".
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "fadcd7f11aca",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
@@ -1413,7 +1419,9 @@ BEFORE: dict[str, str] = {
     # IOS-XE CLI parser refuses it, and it is kept under ``refused/``
     # (``test_a_flat_text_is_refused.py``).
     "real/cisco_iosxe/cml_saumur_iosxe1712_pvrstp.txt": "33de03286694",
-    "real/cisco_iosxe/ntc_carrier_interfaces.txt": "806b463dfba1",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "806b463dfba1".
+    "real/cisco_iosxe/ntc_carrier_interfaces.txt": "a99bea8ebd2f",
     "real/cisco_iosxe/racc_cat8000v_iosxe179_netconf.txt": "6a7bb5d63800",
     "real/cisco_iosxe/racc_csr1000v_iosxe169_bgp_ospf.txt": "4342112a3c23",
     # Moved on purpose, by its tunnels' ends and nothing else
@@ -1426,7 +1434,9 @@ BEFORE: dict[str, str] = {
     # `tunnel protection` is said
     # (codecs/cisco_iosxe_cli/test_a_tunnels_mode_is_read.py): was
     # "0052ea1b1707".
-    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "0ba06243e652",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "0ba06243e652".
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "2816206ebeea",
     # Moved on purpose, by a row and nothing else: `switch 1 provision
     # c9300-24ux` is listed among the sections not translated
     # (TestCatalystStack): was "7192fbc5fd5e".
@@ -1482,7 +1492,9 @@ BEFORE: dict[str, str] = {
     # again, by its SNMPv3 user, the trap host sent as it and a row, and
     # nothing else: the user's group reads one subtree, and both are left
     # out (test_a_v3_user_in_a_restricted_group.py): was "de70f2c5198c".
-    "real/dell_os10/azlocal_tor1.txt": "9f3878f32c38",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "9f3878f32c38".
+    "real/dell_os10/azlocal_tor1.txt": "c9c14ef3414e",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "88bb0da08716".  And
@@ -1491,10 +1503,14 @@ BEFORE: dict[str, str] = {
     # else (test_a_v3_trap_host_names_its_user.py): was "5486d64e0e69".
     # And again, by its SNMPv3 user, the trap host sent as it and a row
     # (the same): was "8bf245be6356".
-    "real/dell_os10/azlocal_tor2.txt": "b1236fe9110d",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "b1236fe9110d".
+    "real/dell_os10/azlocal_tor2.txt": "53c2e002bd72",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "3a2218642e70",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "aba515878b67",
-    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "d90df897bc10",
+    # And again, by its rows for the filters in use and nothing else
+    # (test_a_filter_in_use_is_named.py): was "d90df897bc10".
+    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "19f0382e5a58",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "34857fa6db7b".  And

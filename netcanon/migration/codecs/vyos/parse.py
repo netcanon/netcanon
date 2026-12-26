@@ -146,6 +146,7 @@ import re
 from bisect import bisect_left
 
 from ..._bonds import hash_not_read_row
+from ..._filters_in_use import VYOS_USE_DEPTH, FiltersInUse, vyos_filter_in_use
 from ..._tier3_detection import (
     VYOS_SECTION_DEPTH,
     left_out_rows,
@@ -657,6 +658,9 @@ _SETFORM_TAG_NODES = frozenset({
     # next-hop-interface <name>``.
     "interface-route", "interface-route6", "next-hop-interface",
     "name",            # `vrf name <X>` (and Tier-3 `firewall name <X>`)
+    # ``firewall in ipv6-name <X>`` of an interface: read as a
+    # container, the name was a node of its own.
+    "ipv6-name",
     "community", "user", "server", "interface",
     # ``service snmp trap-target <address>``: read as a container, the
     # address was a block of its own, and no trap target was read.
@@ -1145,6 +1149,18 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             sections[row] = None
         return row
 
+    uses = FiltersInUse()
+
+    def _use(key: str, value: str) -> None:
+        """Note the firewall name that the setting *key* *value* of the
+        node open at the top puts in use (a node in the set form, where
+        ``name`` takes the word after it)."""
+        if len(stack) <= VYOS_USE_DEPTH:
+            path = [_unquote(word) for node in ticked(stack) for word in node if word]
+            use = vyos_filter_in_use(path, key, _unquote(value))
+            if use is not None:
+                uses.add(*use[:3], box=use[3])
+
     def _note(word: str) -> None:
         """Note *word*, a node or a setting of the node open at the top,
         as a path no reader takes -- unless a reader takes it or it is a
@@ -1202,6 +1218,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             header = line[:-1].strip()
             node = _split_header(header)
             _section(node[0])
+            _use(node[0], node[1])
             stack.append(node)
             # A node at the top says what the nodes under it are; one
             # under a node the parser knows is a path, unless it is read
@@ -1456,6 +1473,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # a node at the top is a path, unless it is read.  A setting can
         # be a section with nothing under it (``protocols { rip }``).
         _section(key)
+        _use(key, value)
         if not stack or root_kind == _UNKNOWN:
             in_no_node += 1
             first_in_no_node = first_in_no_node or number
@@ -2103,6 +2121,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # read (a set form converted), then the parser's own, each kept once.
     intent.dropped_tier3_sections = list(dict.fromkeys([
         *vyos_section_rows(sections),
+        *uses.rows(),
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),
         *next_hop_elsewhere_rows(

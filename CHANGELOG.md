@@ -1443,6 +1443,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A packet filter that is in use is named, with the place.**  No
+  output holds an access list or a firewall filter, and the job named
+  its rules.  Where the filter was in use had no row on most platforms
+  and one without the place on others: a config whose vty lines, or
+  whose ports, were held to a list came out with no such hold, in a job
+  that could say `completed`.  Now each use has a row, in one form for
+  every source: `filter in use: access-class 10 in, on line vty 0 4`,
+  `filter in use: ip access-group BLOCK in, on interface Gi1/0/1,
+  Gi1/0/2`, `filter in use: family inet filter input ADMINS, on
+  interface lo0.0`.  The place has the source's name, a filter on many
+  ports is one row, and what guards the device itself comes first.
+  Read from IOS-XE, EOS, AOS-S, AOS-CX, NX-OS, OS10, IOS XR, Junos and
+  VyOS.  The rows `ip access-group BLOCK in` and `apply access-list`
+  are gone, each replaced by the one that says where.  A row changes no
+  status.  If you converted a config with 0.8.2, look in the source for
+  the lines that put a filter on a port, a line or the control plane,
+  and put one there on the target.
+
 - **Onto VyOS, a sub-interface goes with its VLAN when a VLAN map
   renumbers it.**  The number of a VyOS `vif` is its VLAN.  With VLAN
   20 renumbered 99 on the VLANs pane, a routed sub-interface of VLAN 20

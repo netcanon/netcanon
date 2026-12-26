@@ -1551,6 +1551,29 @@ and true of the same sentence — they are not in the output:
   written apart (`interface ethernet 1/2`; on OS10 `interface
   ethernet 1/1/14`, as Dell types it) is one name, and is read as
   the name the switch prints (`ethernet1/2`, `ethernet1/1/14`).
+* **`filter in use: <statement>, on <place>`** (every CLI source but
+  FortiOS and RouterOS) — a packet filter the source has in use, and
+  where: `filter in use: ip access-group BLOCK in, on interface
+  Gi1/0/1, Gi1/0/2`, `filter in use: access-class 10 in, on line vty 0
+  4`, `filter in use: family inet filter input ADMINS, on interface
+  lo0.0`.  No output holds a filter, so the port, the VLAN or the way
+  into the device it guarded is open on the target until you put one
+  there.  The statement is as the source writes it and the place has
+  the source's name.  A filter in one direction on several ports is one
+  row with its ports, up to 50; past 200 rows one counts the rest.
+  What guards the device itself (a line, the control plane, a
+  management service or port, a Junos `lo0`) comes first.  Read: `ip`,
+  `ipv6` and `mac access-group`, `ipv6 traffic-filter`, `access-class`,
+  AOS-CX `apply access-list`, a Junos `filter` on an interface, a unit
+  or a VLAN (each filter of an `input-list` in its order, and one an
+  applied group gives), a VyOS `firewall in name` and the like, its
+  later `firewall interface` form and a zone's.  Not read: a filter
+  inside a QoS policy on a control plane, a `vlan filter`, one that an
+  HTTP, SNMP or SSH server's line names, and VyOS 1.4's base chains
+  (`firewall ipv4 input filter`); FortiOS, OPNsense and RouterOS name
+  the interfaces in the firewall policy itself, which has its own row.
+  Such a row changes no status.  Up to 0.8.2 most of these had no row,
+  and the others did not say where.
 * **A command's words** (OS10, Arista EOS, Cisco NX-OS, Aruba AOS-CX,
   Cisco IOS XR, Aruba AOS-S, Cisco IOS-XE CLI) — each kind of line in
   column 0 that no reader of the parser takes and no pattern of the

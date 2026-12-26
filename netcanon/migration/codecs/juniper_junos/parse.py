@@ -146,6 +146,7 @@ import re
 from collections.abc import Container, Iterable, Iterator, Sequence
 from typing import Any
 
+from ..._filters_in_use import is_a_junos_filter_in_use
 from ..._tier3_detection import (
     junos_section_row,
     left_out_rows,
@@ -530,6 +531,8 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             return
         if line is not None and junos_section_row(line):
             return
+        if is_a_junos_filter_in_use(tokens):
+            return  # the detector's row says the filter and where
         label = junos_section_row("set " + " ".join(tokens)) or "set " + " ".join(path)
         if label in _NOTIFY_LABELS:
             # A statement that may make an SNMPv3 trap host: whether

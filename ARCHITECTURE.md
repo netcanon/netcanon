@@ -1429,6 +1429,15 @@ paths: Aruba `oobm` block, FortiGate `mgmt1` port, OPNsense
 canonical `kind` field; never emit a regular physical port for
 mgmt-classified interfaces.
 
+**Filters in use** (`netcanon/migration/_filters_in_use.py`).  No
+output holds a packet filter.  The Tier-3 rows name a filter's rules;
+this module names each place it is in use, in one form for every source
+(`filter in use: <statement>, on <place>`), read from the platform's own
+statement of the use.  The detectors of the section below add its rows,
+and the VyOS parser asks it of each setting as it walks the tree.  What
+guards the device itself comes first, so that the bound on the list
+never cuts it.
+
 **Tier-3 drop detection** (`netcanon/migration/_tier3_detection.py`).
 Tier-3 stanzas (firewall / NAT / VPN / routing-protocols) have no
 canonical surface, so codec parsers silently skip them.  Each parser

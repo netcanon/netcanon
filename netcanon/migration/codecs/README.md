@@ -820,6 +820,14 @@ the policy locally:
   reaches it -- a committed capture, or a tree in that module -- and a
   new doubt, or a line said another way, its words typed there.
 
+* **`netcanon/migration/_filters_in_use.py`** — the rows that say which
+  packet filter a source has in use, and where
+  (`filters_in_use_cli`, `filters_in_use_junos`, `vyos_filter_in_use`).
+  The detectors below call it.  A new codec whose platform binds a
+  filter to a port, a line or the control plane gives its statement
+  there, and a config with its rows in
+  `tests/unit/migration/test_a_filter_in_use_is_named.py`.
+
 * **`netcanon/migration/_tier3_detection.py`** — Tier-3 stanza-header
   detection.  One `detect_tier3_sections_<vendor>(raw)` per source codec
   (`iosxe_cli`, `iosxe_xml` [no-op], `fortios`, `junos`, `routeros`,

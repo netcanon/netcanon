@@ -570,6 +570,16 @@ def _the_detectors(words: list[str]) -> str:
     return ""
 
 
+def _is_a_filter_in_use(words: list[str]) -> bool:
+    """Whether *words* put a filter in use in a VLAN: such a statement has
+    a row of another kind, which says the filter and where
+    (``test_a_filter_in_use_is_named.py``)."""
+    return (
+        len(words) == 6 and words[0] == "vlans" and words[2:4] == ["forwarding-options", "filter"]
+        and words[4] in ("input", "output")
+    )
+
+
 def _path(words: list[str]) -> tuple[str, ...] | None:
     """What a row names of a statement of *words*: None where a path of
     READ is a beginning of it (or it ends in a level read in part that
@@ -679,6 +689,8 @@ def _by_hand(
                 rows[label] = min(rows.get(label, number), number)
             return
         named.add(number)
+        if _is_a_filter_in_use(words):
+            return
         if not path:
             nowhere.append(number)
             return
@@ -1083,7 +1095,6 @@ NAMED = "\n".join((
 NAMED_ROWS = [
     "set vlans <name> interface",
     "set vlans <name> vxlan ingress-node-replication",
-    "set vlans <name> forwarding-options",
     "set routing-instances <name> protocols bgp",
     "set routing-instances <name> vrf-table-label",
     "set routing-instances <name> vrf-import",

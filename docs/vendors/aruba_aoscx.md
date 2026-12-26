@@ -486,7 +486,7 @@ Every line in column 0 that no reader of the parser takes and no
 Tier-3 pattern names is a row of the job's Tier-3 list: its command
 word, and the word after it where that says which command it is
 (`vsx`, `evpn`, `ip dns`, `ip prefix-list`, `ssh server`,
-`spanning-tree priority`, `tacacs-server host`, `apply access-list`),
+`spanning-tree priority`, `tacacs-server host`),
 never a value; one row a kind, however
 many lines it has.  A `logging` line's row is the word alone, since
 AOS-CX takes a syslog server's host name right after it.  That

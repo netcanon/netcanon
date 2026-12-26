@@ -122,15 +122,20 @@ class TestIOSXECLI:
             "!\n"
         )
         result = detect_tier3_sections_iosxe_cli(raw)
-        assert "ip access-group BLOCK in" in result
-        assert "ipv6 access-group V6OUT out" in result
+        # ... and it says which interface.
+        assert result == [
+            "filter in use: ip access-group BLOCK in, on interface GigabitEthernet0/2",
+            "filter in use: ipv6 access-group V6OUT out, on interface GigabitEthernet0/2",
+        ]
 
     def test_interface_acl_binding_off_box_def_still_surfaces(self) -> None:
         # Worst case: ONLY the binding is in this config (the ACL definition
         # lives off-box), so the column-0 definition banner never fires — the
         # binding alone must still surface.
         raw = "interface Gi0/2\n ip access-group BLOCK in\n!\n"
-        assert detect_tier3_sections_iosxe_cli(raw) == ["ip access-group BLOCK in"]
+        assert detect_tier3_sections_iosxe_cli(raw) == [
+            "filter in use: ip access-group BLOCK in, on interface Gi0/2",
+        ]
 
     def test_igmp_access_group_not_flagged(self) -> None:
         # `ip igmp access-group` is a multicast join-filter, not an ACL packet
@@ -420,7 +425,9 @@ class TestCodecWiring:
             "!\n"
         )
         intent = CiscoIOSXECLICodec().parse(raw)
-        assert "ip access-group BLOCK in" in intent.dropped_tier3_sections
+        assert intent.dropped_tier3_sections == [
+            "filter in use: ip access-group BLOCK in, on interface GigabitEthernet0/2",
+        ]
 
     def test_cisco_iosxe_netconf_populates_field_as_empty(self) -> None:
         from netcanon.migration.codecs.cisco_iosxe.codec import (

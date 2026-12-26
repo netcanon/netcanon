@@ -290,7 +290,6 @@ CONFIG_ROWS = [
     "snmpv3 user",
     "snmpv3 context",
     "ip prefix-list",
-    "apply access-list",
     "vsx",
     "evpn",
     "aruba-central",
@@ -316,9 +315,9 @@ DISCARD_ROW = (
 #: ``mgmt`` VRF) or a
 #: detector's
 #: (``router bgp``, ``router ospf``, ``router pim``, ``access-list
-#: ip``, ``route-map``).
+#: ip``, ``route-map``, and an ``apply access-list`` line, whose row
+#: says where the list is in use).
 COMMITTED_ROWS = {
-    "apply access-list",
     "aruba-central",
     "configuration-lockout central",
     "evpn",

@@ -21,7 +21,9 @@ detector's.  The VyOS parser has no detector of text: it asks
 :func:`vyos_section_row` of each node as it walks the tree (a ``set``
 form converted to curly braces first), and puts its own rows after
 those.  The Junos codec puts its parser's rows ahead of the
-detector's.  The OPNsense parser calls its detector itself too, keeps
+detector's.  Where a packet filter is in use has rows of its own, which
+the CLI and Junos detectors add: :mod:`._filters_in_use`.  The OPNsense
+parser calls its detector itself too, keeps
 a detector's row only for a tag it did not meet where it looks, and
 puts its own rows after.)
 
@@ -132,6 +134,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable, Sequence
 
+from ._filters_in_use import filters_in_use_cli, filters_in_use_junos, names_a_filter_in_use
 from .limits import ticked
 
 # IOS-XE CLI / Arista EOS shape — patterns target only stanzas that
@@ -144,15 +147,10 @@ _IOSXE_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     re.compile(r"^ip access-list (?:extended|standard)[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^ipv6 access-list[^\S\n]+\S+", re.MULTILINE),
     re.compile(r"^access-list[^\S\n]+\d+[^\S\n]+(?:permit|deny)\b.*$", re.MULTILINE),
-    # Indented interface-level ACL binding (`ip access-group BLOCK in`). The
-    # ACL *definition* above is column-0, but the per-interface *binding* is
-    # indented under `interface`, so it slipped past the column-0 anchors —
-    # and a config that lost an inbound/outbound packet filter validated
-    # `severity=ok` with no banner (worse: when the ACL definition lives
-    # off-box, NOTHING fired). Require `ip`/`ipv6` immediately before
-    # `access-group` so `ip igmp access-group` (a multicast join-filter) is
-    # excluded, plus a trailing `in`/`out` direction (blind audit 81d9740 T0-4).
-    re.compile(r"^[^\S\n]+ip(?:v6)?[^\S\n]+access-group[^\S\n]+\S+[^\S\n]+(?:in|out)\b", re.MULTILINE),
+    # Where such a list is IN USE (`ip access-group BLOCK in` under an
+    # interface, `access-class` under a line) is no pattern here: its row
+    # names the place, which no pattern of one line knows
+    # (`_filters_in_use`).
     re.compile(r"^ip nat[^\S\n]+(?:inside|outside|pool)\b.*$", re.MULTILINE),
     re.compile(r"^class-map\b.*$", re.MULTILINE),
     re.compile(r"^policy-map\b.*$", re.MULTILINE),
@@ -171,7 +169,7 @@ _IOSXE_TIER3_HEADERS: tuple[re.Pattern[str], ...] = (
     # peer-address, peer-link).  `mlag <N>` is the INDENTED per-bundle
     # marker that makes a Port-Channel dual-homed across the pair; without
     # it the same Port-Channel is local to one switch.  Same shape as the
-    # `ip access-group` entry above and as `vlt-port-channel` in the Dell
+    # a filter in use (`_filters_in_use`) and as `vlt-port-channel` in the Dell
     # set: the meaning-bearing line is indented, so the column-0 anchors
     # every other entry uses walked straight past it.
     #
@@ -492,14 +490,17 @@ def detect_tier3_sections_iosxe_cli(raw: str) -> list[str]:
         Ordered list of unique stanza headers found.  Empty list when
         the input contains no Tier-3 stanzas.
     """
-    return _detect_regex(raw, _IOSXE_TIER3_HEADERS)
+    return [*_detect_regex(raw, _IOSXE_TIER3_HEADERS), *filters_in_use_cli(raw)]
 
 
 def detect_tier3_sections_aoss(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Aruba AOS-S CLI text: those
     :func:`detect_tier3_sections_iosxe_cli` detects, then AOS-S's own
     (``stacking``, ``vsf``, ``oobm``), each by its word."""
-    return _detect_regex(raw, _IOSXE_TIER3_HEADERS + _AOSS_TIER3_HEADERS)
+    return [
+        *_detect_regex(raw, _IOSXE_TIER3_HEADERS + _AOSS_TIER3_HEADERS),
+        *filters_in_use_cli(raw, flat=True),
+    ]
 
 
 def detect_tier3_sections_fortios(raw: str) -> list[str]:
@@ -516,7 +517,7 @@ def detect_tier3_sections_junos(raw: str) -> list[str]:
     hierarchical text itself this found nothing, and a firewall's
     filters, NAT and policies were dropped with no row to say so.
     """
-    return _detect_regex(raw, _JUNOS_TIER3_HEADERS)
+    return [*_detect_regex(raw, _JUNOS_TIER3_HEADERS), *filters_in_use_junos(raw)]
 
 
 def junos_section_row(line: str) -> str:
@@ -565,22 +566,22 @@ def unread_level_rows(
 
 def detect_tier3_sections_nxos(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Cisco NX-OS CLI text."""
-    return _detect_regex(raw, _NXOS_TIER3_HEADERS)
+    return [*_detect_regex(raw, _NXOS_TIER3_HEADERS), *filters_in_use_cli(raw)]
 
 
 def detect_tier3_sections_iosxr(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Cisco IOS-XR CLI text."""
-    return _detect_regex(raw, _IOSXR_TIER3_HEADERS)
+    return [*_detect_regex(raw, _IOSXR_TIER3_HEADERS), *filters_in_use_cli(raw)]
 
 
 def detect_tier3_sections_aoscx(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Aruba AOS-CX CLI text."""
-    return _detect_regex(raw, _AOSCX_TIER3_HEADERS)
+    return [*_detect_regex(raw, _AOSCX_TIER3_HEADERS), *filters_in_use_cli(raw)]
 
 
 def detect_tier3_sections_dellos10(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Dell SmartFabric OS10 CLI text."""
-    return _detect_regex(raw, _DELLOS10_TIER3_HEADERS)
+    return [*_detect_regex(raw, _DELLOS10_TIER3_HEADERS), *filters_in_use_cli(raw)]
 
 
 def no_command_row(count: int, first: int) -> str:
@@ -786,7 +787,9 @@ def is_an_aoss_section_line(line: str) -> bool:
     one line *line*, which then has a row of its own: what the Aruba
     AOS-S parser asks of every line in column 0 it reads nothing of
     (``aruba_aoss.parse._rows_for_what_no_reader_takes``)."""
-    return any(pattern.match(line) for pattern in _IOSXE_TIER3_HEADERS + _AOSS_TIER3_HEADERS)
+    return names_a_filter_in_use(line) or any(
+        pattern.match(line) for pattern in _IOSXE_TIER3_HEADERS + _AOSS_TIER3_HEADERS
+    )
 
 
 def is_an_aoscx_section_line(line: str) -> bool:
@@ -794,7 +797,9 @@ def is_an_aoscx_section_line(line: str) -> bool:
     one line *line*, which then has a row of its own: what the Aruba
     AOS-CX parser asks of every line in column 0 it does not read
     (``aruba_aoscx.parse._rows_for_what_no_reader_takes``)."""
-    return any(pattern.match(line) for pattern in _AOSCX_TIER3_HEADERS)
+    return names_a_filter_in_use(line) or any(
+        pattern.match(line) for pattern in _AOSCX_TIER3_HEADERS
+    )
 
 
 #: A word that says which command of a family a line is

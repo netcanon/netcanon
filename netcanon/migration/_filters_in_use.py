@@ -1,0 +1,351 @@
+"""The filters a config has in use, and where: a row for each.
+
+A packet filter (an access list, a Junos firewall filter, a VyOS
+firewall name) is Tier-3: the canonical tree has no form for it and no
+output holds one.  A config states it twice over, once where its rules
+are and once where it is in use -- on a port, on a VLAN, on the vty
+lines, on the control plane.  The first has a row from every parser that
+knows the grammar (:mod:`._tier3_detection`).  Up to 0.8.2 the second had
+none on most platforms, or one that did not say where: a config whose
+vty lines, or whose ports, were held to an access list came out with no
+such hold, and nothing said so.
+
+So a row says each use, in one form for every source:
+
+    ``filter in use: ip access-group BLOCK in, on interface Gi1/0/1, Gi1/0/2``
+
+that is the statement as the source writes it (which holds the vendor's
+word for a filter, the filter's name, the direction and the address
+family), then the place under the name the source gives it.  One filter
+in one direction on many ports is one row with its ports
+(:data:`PLACES_SHOWN`).  A use that guards the device itself (a line, the
+control plane, a management service or port, a Junos ``lo0``, VyOS's
+``local`` direction) comes ahead of the others, so that the bound on the
+list (:data:`USES_SHOWN`) cuts a port and not the one row about who may
+log in.
+
+What the rows show is the config's own words and no secret: a statement
+is taken to its direction and no further.
+
+Not read, here or by any row: a filter a QoS policy holds
+(``service-policy`` on a control plane), a VLAN access map (``vlan
+filter``), a filter an HTTP, SNMP or SSH server's line names, VyOS 1.4's
+base chains (``firewall ipv4 input filter``), and the firewall policies
+of FortiOS, OPNsense and RouterOS, whose rules name their interfaces
+themselves.
+
+Public functions:
+    * :class:`FiltersInUse` -- the uses met, and their rows.
+    * :func:`filters_in_use_cli` -- the rows of a config of the IOS
+      family's shape (IOS-XE, EOS, AOS-S, AOS-CX, NX-OS, OS10, IOS XR).
+    * :func:`filters_in_use_junos` -- the rows of a Junos set form.
+    * :func:`names_a_filter_in_use` /
+      :func:`is_a_junos_filter_in_use` -- whether one line has such a
+      row, which a parser asks of a line no reader of it takes.
+    * :func:`vyos_filter_in_use` -- the use a VyOS setting states, by its
+      place in the tree.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+from .limits import ticked
+
+#: The most rows given for the filters in use; one last row counts the
+#: rest.
+USES_SHOWN = 200
+
+#: The most places a row names; it counts the rest.  A switch's 48 ports
+#: are all named.
+PLACES_SHOWN = 50
+
+#: The first words of a row.
+_ROW = "filter in use: "
+
+#: The places a line of the IOS family's shape opens, by its first
+#: words.  Under any other header (a class map) no statement is a use,
+#: or its row names no place.
+_HEADERS = (
+    "interface", "line", "vlan", "management", "control-plane",
+    "system control-plane", "template", "port-profile", "group",
+)
+
+#: The kinds of place that carry traffic through the device; every other
+#: one guards the device itself.
+_THROUGH = frozenset({"", "interface", "vlan", "template", "port-profile", "group", "zone"})
+
+#: What the name of a port that leads to the device itself begins with.
+_PORTS_OF_THE_BOX = ("lo0", "mgmt", "management", "fxp0", "em0", "me0", "vme")
+
+#: What an ``interface`` line says after the name.
+_AFTER_A_NAME = frozenset({"l2transport", "point-to-point", "multipoint"})
+
+#: An interface's type and its number, written apart: `Ethernet 1/1` is
+#: `Ethernet1/1`, as the parsers read it.  A keyword is no type.
+_TYPE_AND_NUMBER = re.compile(r"(?<!\S)(?!(?:range|preconfigure|breakout) )([A-Za-z][A-Za-z-]*) (?=\d)")
+
+#: A use, as each platform of the IOS family's shape writes it, in a line
+#: whose words are one space apart.
+_CLI_USES: tuple[re.Pattern[str], ...] = (
+    # `ip access-group <name> in`; EOS `ip access-group <name> vrf <vrf>
+    # in`; NX-OS `ip port access-group`; OS10 `... mgmt in`; AOS-S
+    # `... vlan-in`; IOS XR `ipv4 access-group <name> ingress`.
+    re.compile(
+        r"(?:(?:ip|ipv4|ipv6|mac|ethernet-services) (?:port )?|mac-)access-group "
+        r"(?:common \S+ )?(?:\"[^\"]*\"|\S+)(?: vrf \S+| mgmt| data)?"
+        r"(?: (?:in|out|ingress|egress|vlan-in|vlan-out|vlan|connection-rate-filter))?(?!\S)"
+    ),
+    re.compile(r"ipv6 (?:port )?traffic-filter \S+(?: (?:in|out))?(?!\S)"),
+    # A line's: `access-class <name> in`; IOS XR `access-class ingress
+    # <name>`; OS10 `ip access-class <name>`.
+    re.compile(
+        r"(?:(?:ip|ipv4|ipv6) )?access-class (?:(?:ingress|egress) )?\S+"
+        r"(?: (?:in|out|ingress|egress))?(?: vrfname \S+| vrf-also)?(?!\S)"
+    ),
+    re.compile(
+        r"apply access-list (?:ip|ipv6|mac) (?:\"[^\"]*\"|\S+)"
+        r"(?: (?:in|out|routed-in|routed-out))?(?!\S)"
+    ),
+)
+
+#: What follows an AOS-CX list that is applied to the control plane.
+_CONTROL_PLANE = re.compile(r" control-plane( vrf \S+)?(?!\S)")
+
+#: A Junos filter in use on a unit, on an interface or in a VLAN, in the
+#: set form, its words one space apart.
+_JUNOS_USE = re.compile(
+    r"set (?:groups (?P<group>\S+) )?"
+    r"(?:interfaces (?P<port>(?:interface-range )?\S+)(?: unit (?P<unit>\S+))?"
+    r"|(?:vlans|bridge-domains) (?P<vlan>\S+)(?: forwarding-options)?)"
+    r"(?P<family> family \S+)? (?P<word>filter|simple-filter)"
+    r" (?P<way>input-list|output-list|input|output) (?P<names>.+)"
+)
+
+#: A name in what follows a Junos ``input-list``: a quoted one whole, and
+#: no bracket.
+_JUNOS_NAME = re.compile(r"\"[^\"]*\"|[^\s\[\]\"]+")
+
+#: The groups of a chassis cluster's nodes, which ``${node}`` applies.
+_NODE_GROUPS = frozenset({"node0", "node1"})
+
+#: The directions of a VyOS interface's firewall.
+_VYOS_WAYS = frozenset({"in", "out", "local"})
+
+#: The most nodes a VyOS setting that is a use is in (a zone's, in the
+#: set form, where each word is a node).
+VYOS_USE_DEPTH = 6
+
+
+class FiltersInUse:
+    """The filters a config has in use, in the order they are met."""
+
+    def __init__(self) -> None:
+        # A row's kind of place and statement, to the places it names.
+        self._places: dict[tuple[str, str], dict[str, None]] = {}
+        # Of these, the ones that guard the device itself.
+        self._of_the_box: set[tuple[str, str]] = set()
+
+    def add(self, statement: str, kind: str = "", name: str = "", *, box: bool = False) -> None:
+        """Note that *statement* is in use at the place *kind* *name*.
+
+        Args:
+            statement: The use, as the source writes it.
+            kind: The word for the place (``interface``, ``line``); empty
+                where the source states none.
+            name: The place's name in the source; empty where the kind
+                says it all.
+            box: Whether the use guards the device itself where neither
+                *kind* nor *name* says so.
+        """
+        key = (kind, statement)
+        self._places.setdefault(key, {})[name] = None
+        if box or kind not in _THROUGH or name.lower().startswith(_PORTS_OF_THE_BOX):
+            self._of_the_box.add(key)
+
+    def rows(self) -> list[str]:
+        """A row for each filter and kind of place: those that guard the
+        device itself first, then the others, each in the order met; past
+        :data:`USES_SHOWN` one more row counts the rest."""
+        keys = sorted(self._places, key=lambda key: key not in self._of_the_box)
+        rows = [self._row(key) for key in keys[:USES_SHOWN]]
+        if len(keys) > USES_SHOWN:
+            rows.append(f"({len(keys) - USES_SHOWN} more filters in use; not listed)")
+        return rows
+
+    def _row(self, key: tuple[str, str]) -> str:
+        kind, statement = key
+        if not kind:
+            return f"{_ROW}{statement}"
+        names = [name for name in self._places[key] if name]
+        shown = ", ".join(names[:PLACES_SHOWN])
+        more = len(names) - PLACES_SHOWN
+        if more > 0:
+            shown += f" and {more} more"
+        return f"{_ROW}{statement}, on {kind} {shown}".rstrip()
+
+
+def _cli_use(line: str) -> tuple[str, str, str] | None:
+    """What *line* puts in use: the statement, and the kind and name of
+    the place where the line itself says it (an AOS-CX list applied to
+    the control plane); None for a line that is no use."""
+    if "access-" not in line and "traffic-filter" not in line:
+        return None
+    words = " ".join(line.split())
+    for pattern in _CLI_USES:
+        match = pattern.match(words)
+        if match is not None:
+            plane = _CONTROL_PLANE.match(words, match.end())
+            if plane is None:
+                return match.group(), "", ""
+            return match.group(), "control-plane", (plane.group(1) or "").strip()
+    return None
+
+
+def names_a_filter_in_use(line: str) -> bool:
+    """Whether the one line *line*, in column 0, has a row of
+    :func:`filters_in_use_cli`: what the AOS-CX and AOS-S parsers ask of
+    a line no reader of them takes."""
+    return _cli_use(line) is not None
+
+
+def _place(line: str) -> tuple[str, str]:
+    """The kind and the name of the place the header *line* opens; two
+    empty strings for a header that opens none."""
+    words = line.split()
+    lowered = [word.lower() for word in words[:2]]
+    for kind in _HEADERS:
+        length = kind.count(" ") + 1
+        if " ".join(lowered[:length]) == kind:
+            name = [word for word in words[length:] if word not in _AFTER_A_NAME]
+            joined = " ".join(name)
+            return kind, _TYPE_AND_NUMBER.sub(r"\1", joined) if kind == "interface" else joined
+    return "", ""
+
+
+def filters_in_use_cli(raw: str, *, flat: bool = False) -> list[str]:
+    """The rows for the filters in use in a config of the IOS family's
+    shape.
+
+    A line in column 0 opens a place or is a statement of the top level;
+    an indented one is in the place that is open.  Under EOS's
+    ``management`` services, ``vrf <name>`` opens that service in the
+    VRF.  A filter on a port the router holds configuration for and does
+    not have (IOS XR ``interface preconfigure``) is not in use.
+
+    Args:
+        raw: The text the parser read, its banners' lines emptied.
+        flat: Whether the platform takes a stanza's lines in column 0
+            (AOS-S): such a line is in the place that is open.
+    """
+    uses = FiltersInUse()
+    kind = name = ""
+    for line in ticked(raw.splitlines()):
+        at_the_top = line[:1].isalpha()
+        use = _cli_use(line)
+        if use is not None:
+            statement, own_kind, own_name = use
+            if own_kind:
+                uses.add(statement, own_kind, own_name)
+            elif at_the_top and not flat:
+                uses.add(statement)
+            elif not (kind == "interface" and name.startswith("preconfigure ")):
+                uses.add(statement, kind, name)
+        elif at_the_top:
+            opened = _place(line)
+            if opened[0] or not flat:
+                kind, name = opened
+        elif kind == "management" and line.split(None, 1)[:1] == ["vrf"]:
+            name = f"{name.partition(' vrf ')[0]} {' '.join(line.split())}"
+    return uses.rows()
+
+
+def is_a_junos_filter_in_use(tokens: Sequence[str]) -> bool:
+    """Whether the Junos statement *tokens* (the words after ``set``)
+    puts a filter in use where :func:`filters_in_use_junos` looks."""
+    if "filter" not in tokens and "simple-filter" not in tokens:
+        return False
+    return _JUNOS_USE.match("set " + " ".join(tokens)) is not None
+
+
+def filters_in_use_junos(as_read: str) -> list[str]:
+    """The rows for the filters in use in a Junos config: on a unit or
+    an interface, for a family or for every one, and in a VLAN.  A list
+    (``input-list``) has a row for each filter, in the order the list
+    has them, which is the order Junos asks them in.
+
+    A group's statement is in use where the group is applied, and its
+    row names the group; one of a group nothing applies has no row.
+
+    Args:
+        as_read: The set form the parser read, without the statements the
+            source had deactivated.
+    """
+    lines = [
+        line for line in ticked(as_read.splitlines())
+        if "filter " in line or "apply-groups " in line
+    ]
+    applied: set[str] = set()
+    for line in ticked(lines):
+        words = line.replace("[", " ").replace("]", " ").replace('"', "").split()
+        if "apply-groups" in words:
+            applied.update(words[words.index("apply-groups") + 1:])
+    if "${node}" in applied:
+        applied |= _NODE_GROUPS
+    uses = FiltersInUse()
+    for line in ticked(lines):
+        match = _JUNOS_USE.match(" ".join(line.split()))
+        if match is None:
+            continue
+        group = match["group"]
+        if group is not None and group.strip('"') not in applied:
+            continue
+        if match["port"] is None:
+            kind, name = "vlan", match["vlan"]
+        else:
+            kind, name = "interface", match["port"]
+            if match["unit"] is not None:
+                name = f"{name}.{match['unit']}"
+        if group is not None:
+            name = f"{name} (group {group})"
+        way = f"{match['family'] or ''} {match['word']} {match['way']}".strip()
+        names = _JUNOS_NAME.findall(match["names"])
+        # `input <name> precedence <n>` names one; a list, each word.
+        for filter_name in names if way.endswith("-list") else names[:1]:
+            uses.add(f"{way} {filter_name}", kind, name)
+    return uses.rows()
+
+
+def vyos_filter_in_use(
+    path: Sequence[str], key: str, value: str,
+) -> tuple[str, str, str, bool] | None:
+    """The use the VyOS setting *key* *value* states, as the arguments
+    of :meth:`FiltersInUse.add`; None for a setting that is no use.
+
+    ``interfaces ethernet eth0 vif 10 firewall in name <f>`` (up to
+    1.3), ``firewall interface eth0 in name <f>`` (the first 1.4
+    releases), and a zone's ``from <zone> firewall name <f>``.
+
+    Args:
+        path: The words of the nodes the setting is in, from the top.
+        key: The setting's word.
+        value: Its value, without quotes.
+    """
+    if key not in ("name", "ipv6-name") or not value or len(path) < 4:
+        return None
+    way = path[-1]
+    if way in _VYOS_WAYS:
+        on = None
+        if path[0] == "interfaces" and path[-2] == "firewall" and len(path) >= 5:
+            on = ".".join([path[2], *path[4:-2:2]])
+        elif list(path[:2]) == ["firewall", "interface"] and len(path) == 4:
+            on = path[2]
+        if on is not None:
+            return f"firewall {way} {key} {value}", "interface", on, way == "local"
+    if (
+        path[0] in ("firewall", "zone-policy") and len(path) == 6
+        and path[1] == "zone" and path[3] == "from" and way == "firewall"
+    ):
+        return f"from {path[4]} firewall {key} {value}", "zone", path[2], False
+    return None
