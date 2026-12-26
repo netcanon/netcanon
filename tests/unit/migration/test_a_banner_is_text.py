@@ -1347,7 +1347,11 @@ def _digest(codec: str, path: str) -> str:
 #: that they may limit who may ask SNMP too, and again when its one
 #: community, answered only to those hosts, was left out with a row of
 #: its own, the rest of its tree as it was
-#: (``codecs/aruba_aoss/test_what_no_reader_takes.py``).
+#: (``codecs/aruba_aoss/test_what_no_reader_takes.py``); and the two
+#: IOS-XE inputs and the NX-OS one whose lines name the list of an SNMP
+#: community, an SNMPv3 group or the NTP server, when a row named that
+#: list, the rest of each tree as it was
+#: (``test_a_filter_in_use_is_named.py``).
 BEFORE: dict[str, str] = {
     "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
     "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
@@ -1413,7 +1417,7 @@ BEFORE: dict[str, str] = {
     # was "ab1f0cce8811".
     "real/cisco_iosxe/batfish_cisco_ip_route.txt": "8c473f531317",
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
-    "real/cisco_iosxe/batfish_cisco_snmp.txt": "dd01dda83c02",
+    "real/cisco_iosxe/batfish_cisco_snmp.txt": "13c974a989d2",
     # Moved on purpose, by its one VRRP group's version and nothing
     # else: a group of the classic form, in a config with no `fhrp
     # version vrrp v3`, is IOS-XE's version 2
@@ -1459,7 +1463,7 @@ BEFORE: dict[str, str] = {
     # `ip routing` line, so the gateway is left out and said
     # (codecs/cisco_iosxe_cli/test_a_gateway_a_router_does_not_use.py):
     # was KITCHEN_SINK_BEFORE_ITS_GATEWAY, below.
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "cb12350a35d0",
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "acb1bb71346b",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "a7b021880d64",
@@ -1476,7 +1480,7 @@ BEFORE: dict[str, str] = {
     # And again, by its `hsrp version 2` and nothing else: the version
     # is kept on the group, and its row is gone (test_hsrp_is_read.py):
     # was "1f4ef3b24b35".
-    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "c88e607e0fe7",
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "a456a2250071",
     "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "aeee05bb7bc6",
     "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "40407e7c1d55",
     "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
@@ -1645,7 +1649,8 @@ def test_the_kitchen_sink_moved_by_its_gateway_alone() -> None:
     as its first route line, a route to the default beside it, and
     neither ``ip routing`` line: its gateway is left out, and one row
     says so.  With the route put back where its line is and that row
-    taken out, the tree is the one pinned before: nothing else moved."""
+    taken out, the tree is the one pinned before: nothing else moved
+    but the view the row of its restricted community names."""
     path = "synthetic/cisco_iosxe_cli/kitchen_sink.txt"
     tree = _parse("cisco_iosxe_cli", _read(path))
     gateway = CanonicalStaticRoute(destination="0.0.0.0/0", gateway="10.0.0.1")
@@ -1657,6 +1662,11 @@ def test_the_kitchen_sink_moved_by_its_gateway_alone() -> None:
     (row,) = left_out_rows([("unstated-gateway", ["ip", "default-gateway"])])
     assert tree.dropped_tier3_sections.count(row) == 1
     tree.dropped_tier3_sections.remove(row)
+    named = " (view OPS-MIBVIEW)"
+    assert len([said for said in tree.dropped_tier3_sections if named in said]) == 1
+    tree.dropped_tier3_sections = [
+        said.replace(named, "") for said in tree.dropped_tier3_sections
+    ]
     tree.static_routes.insert(0, gateway)
     before = tree.model_dump(mode="json", exclude_defaults=True)
     digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]

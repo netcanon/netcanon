@@ -4000,6 +4000,57 @@ def community_access(
     return None, RESTRICTED
 
 
+#: The words of a community's or a user's line that are followed by the
+#: name of what restricts it, each as a platform writes it.
+_HELD_BY = frozenset({
+    "view", "ipv4", "ipv6", "acl", "access-list", "client-list-name",
+    "use-acl", "use-ipv4acl", "use-ipv6acl",
+})
+
+#: The words of such a line that restrict nothing: the access, and the
+#: owner IOS XR writes after it.
+_NAMES_NO_LIST = frozenset({"ro", "rw", "sdrowner", "systemowner"})
+
+
+def held_by(words: Sequence[str]) -> str:
+    """What restricts an SNMP community or user, as its line writes it:
+    ``view OPS ipv6 ADMINS6 10``, for a row that must not hold the
+    community string or the user's name.
+
+    A line is read whole or not at all.  A name stands behind the word
+    that says what it is (:data:`_HELD_BY`), or last on the line, where
+    it is a number or comes after the access.  With anything else, or a
+    quote mark, which a string of several words has, the words may be
+    part of a community string, and none is given.
+
+    Args:
+        words: The words of the line after the community string or the
+            user's name.
+
+    Returns:
+        The restriction, or ``""``.
+    """
+    shown: list[str] = []
+    after_the_access = False
+    rest = iter(words)
+    for word in rest:
+        lowered = word.lower()
+        if "\"" in word or "'" in word:
+            return ""
+        if lowered in _NAMES_NO_LIST:
+            after_the_access = True
+        elif lowered in _HELD_BY:
+            name = next(rest, "")
+            if not name or "\"" in name or "'" in name:
+                return ""
+            shown.append(f"{word} {name}")
+        elif (after_the_access or word.isdigit()) and next(rest, None) is None:
+            shown.append(word)
+        else:
+            return ""
+    return " ".join(shown)
+
+
 class _ClientsNotStated:
     """The type of :data:`CLIENTS_NOT_STATED`."""
 
@@ -4056,10 +4107,13 @@ class Communities:
         self._access: dict[str, bool | None] = {}
         self._why: dict[str, str] = {}
         self._clients: dict[str, list[str] | None] = {}
+        # What restricts the communities, as their lines write it.
+        self._held_by: dict[str, None] = {}
 
     def state(
         self, community: str, access: bool | None = None, why: str = "",
         clients: list[str] | _ClientsNotStated | None = CLIENTS_NOT_STATED,
+        by: str = "",
     ) -> None:
         """One statement of *community*: its *access* and *clients*, or
         *why* it is not read (``""``: nothing restricts it).
@@ -4071,7 +4125,11 @@ class Communities:
             clients: The networks it is answered from, ``None`` for
                 every host, or :data:`CLIENTS_NOT_STATED`.  A statement
                 that does not pass it says nothing of the list.
+            by: What restricts it, as its line writes it
+                (:func:`held_by`), which the row names.
         """
+        if by:
+            self._held_by.setdefault(by)
         if community not in self._access:
             self._access[community] = None
         if why:
@@ -4121,7 +4179,8 @@ class Communities:
 
     def rows(self, head: str) -> list[str]:
         """One row for each reason a community is left out, with how
-        many, never which.
+        many, never which, and the names of the lists and views that
+        restrict them.
 
         Args:
             head: Where the communities are, as the row begins
@@ -4134,10 +4193,11 @@ class Communities:
                 why = "no access stated, which the platform requires"
             if why is not None:
                 by_reason[why] = by_reason.get(why, 0) + 1
+        by = f" ({a_few_named(list(self._held_by))})" if self._held_by else ""
         return [
             f"{head}: {count} community(ies) "
             + (
-                "restricted to an ACL, a view or a list of clients: the "
+                f"restricted to an ACL, a view or a list of clients{by}: the "
                 "tree has no form for what restricts a community, and "
                 "written without it the community would be open to more "
                 "hosts or objects"

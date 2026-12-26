@@ -401,7 +401,6 @@ COMMITTED_ROWS = {
     "no lldp tlv-select",
     "no password",
     "no password ...",
-    "ntp access-group",
     "ntp source-interface",
     "nv overlay",
     "nxapi ssl",
@@ -579,7 +578,9 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
 def test_a_row_shows_no_value() -> None:
     """A row is a command's words: a secret, a community, an address or
     a name that follows them is not in it, nor is any word of a line
-    that begins with no command the parser knows."""
+    that begins with no command the parser knows.  The row that counts
+    the restricted communities names the list that restricts them, and
+    no community."""
     text = (
         "hostname leaf1\n"
         "interface Ethernet1/1\n  no switchport\n"
@@ -588,7 +589,7 @@ def test_a_row_shows_no_value() -> None:
         "username admin password 5 $5$fake$hash role network-admin\n"
         "username admin sshkey ssh-rsa fakeKey\n"
         "snmp-server community fakeCommunityA group network-operator\n"
-        "snmp-server community fakeCommunityA use-ipv4acl fakeAcl\n"
+        "snmp-server community fakeCommunityA use-ipv4acl NMS-ACL\n"
         "key chain fakeChain\n"
         "fakeword fakeSecret\n"
     )
@@ -613,7 +614,7 @@ TWO_COMMUNITIES = (
     "snmp-server community fakeCommunityA group network-operator\n"
     "snmp-server community fakeCommunityB group network-admin\n"
     "snmp-server community fakeCommunityC group network-operator\n"
-    "snmp-server community fakeCommunityC use-ipv4acl fakeAcl\n"
+    "snmp-server community fakeCommunityC use-ipv4acl NMS-ACL\n"
     "snmp-server community fakeCommunityD group fakeGroup\n"
 )
 

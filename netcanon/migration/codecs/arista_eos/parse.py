@@ -94,6 +94,7 @@ from .._helpers import (
     a_mode_read,
     a_tag,
     community_access,
+    held_by,
     host_line_trap_host,
     keyword_stanza_rows,
     merge_trunk_allowed,
@@ -1089,10 +1090,9 @@ def _parse_snmp_communities(
     """
     communities = Communities(default=False)
     for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
-        access, why = community_access(
-            m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
-        )
-        communities.state(m.group(1), access, why)
+        words = m.group(2).split()
+        access, why = community_access(words, _COMMUNITY_RO, _COMMUNITY_RW)
+        communities.state(m.group(1), access, why, by=held_by(words))
     agent = _snmp_agent(raw)
     if agent.on and agent.listed:
         communities.set_aside(LISTED_WITH_THE_AGENT)

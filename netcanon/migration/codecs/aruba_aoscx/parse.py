@@ -147,6 +147,7 @@ from .._helpers import (
     a_few_named,
     a_tag,
     address_key,
+    held_by,
     ip_mtu_read,
     vlan_id_run,
     vtep_source_by_its_address,
@@ -2442,7 +2443,7 @@ def _parse_communities(raw: str) -> Communities:
         if access:
             communities.state(open_name, access.group(1) == "rw")
         else:
-            communities.state(open_name, why=RESTRICTED)
+            communities.state(open_name, why=RESTRICTED, by=held_by(line.split()))
     return communities
 
 

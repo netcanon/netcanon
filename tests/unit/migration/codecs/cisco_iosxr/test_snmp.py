@@ -48,9 +48,9 @@ COMMUNITY_LINES: list[tuple[str, tuple[str, bool] | None]] = [
     ("snmp-server community fakeOwner RW SystemOwner", ("fakeOwner", True)),
     ("snmp-server community fakeSdr RO SDROwner", ("fakeSdr", False)),
     ("snmp-server community clear fakeClear RO", ("fakeClear", False)),
-    ("snmp-server community fakeView view fakeViewName RO", None),
-    ("snmp-server community fakeAcl RO fakeAclName", None),
-    ("snmp-server community fakeV4 RO ipv4 fakeAclName", None),
+    ("snmp-server community fakeView view OPS-VIEW RO", None),
+    ("snmp-server community fakeAcl RO NMS-ACL", None),
+    ("snmp-server community fakeV4 RO ipv4 NMS-ACL", None),
     ("snmp-server community encrypted fakeEncrypted RO", None),
 ]
 

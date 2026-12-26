@@ -524,7 +524,9 @@ def test_what_the_parser_reads_is_still_read() -> None:
 def test_a_row_shows_no_value() -> None:
     """A row is a command's words: a secret, a community, an address or
     a name that follows them is not in it, nor is any word of a line
-    that begins with no command the parser knows."""
+    that begins with no command the parser knows.  The row that counts
+    the restricted communities names the list that restricts them, and
+    no community."""
     text = (
         "hostname leaf1\n"
         "tacacs-server key ciphertext AQBfakeTacacsKey==\n"
@@ -532,9 +534,9 @@ def test_a_row_shows_no_value() -> None:
         "user admin group administrators password ciphertext AQBfakeCipherA==\n"
         "user admin group operators password ciphertext AQBfakeCipherB==\n"
         "snmp-server community fakeCommunityA\n"
-        "    view fakeView\n"
+        "    view OPS-VIEW\n"
         "snmp-server community fakeCommunityB\n"
-        "    access-list fakeAcl\n"
+        "    access-list NMS-ACL\n"
         "ntp authentication-key 1 sha1 ciphertext AQBfakeNtpKey==\n"
         "fakeword fakeSecret\n"
         "logging loghost vrf mgmt\n"
@@ -604,10 +606,10 @@ TWO_COMMUNITIES = (
     "    access-level rw\n"
     "\n"
     "snmp-server community fakeCommunityC\n"
-    "    view fakeView\n"
+    "    view OPS-VIEW\n"
     "snmp-server community fakeCommunityD\n"
     "    access-level ro\n"
-    "    access-list fakeAcl\n"
+    "    access-list NMS-ACL\n"
 )
 
 

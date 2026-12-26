@@ -98,6 +98,7 @@ from .._helpers import (
     a_tag,
     address_key,
     community_access,
+    held_by,
     host_line_trap_host,
     ip_mtu_read,
     ipv6_mtu_read,
@@ -3889,10 +3890,9 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     """
     communities = Communities(default=False)
     for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
-        access, why = community_access(
-            m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
-        )
-        communities.state(m.group(1), access, why)
+        words = m.group(2).split()
+        access, why = community_access(words, _COMMUNITY_RO, _COMMUNITY_RW)
+        communities.state(m.group(1), access, why, by=held_by(words))
     location_m = _SNMP_LOCATION_RE.search(raw)
     contact_m = _SNMP_CONTACT_RE.search(raw)
     hosts = [

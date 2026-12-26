@@ -189,6 +189,7 @@ from .._helpers import (
     _normalise_mac_to_colon_hex,
     a_few_named,
     a_tag,
+    held_by,
     ip_mtu_read,
     ipv6_mtu_read,
     mtu_read,
@@ -6297,7 +6298,7 @@ def _apply_snmp(
         elif rest[0] == "clients" and len(rest) in (2, 3):
             _community_client(found, tokens[1], rest[1], rest[2:])
         else:
-            found.communities.state(tokens[1], why=RESTRICTED)
+            found.communities.state(tokens[1], why=RESTRICTED, by=held_by(rest))
     elif head == "location" and len(tokens) >= 2:
         intent.snmp.location = tokens[1]
     elif head == "contact" and len(tokens) >= 2:

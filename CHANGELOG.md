@@ -1628,6 +1628,20 @@ timestamp if your timezone matters for an audit.
   the lines that put a filter on a port, a line or the control plane,
   and put one there on the target.
 
+- **The list that says who may ask a device's own server is named.**
+  An access list on the HTTP, NTP, SSH or SNMP server holds the way into
+  the device as one on its vty lines does.  No output holds it, and the
+  job gave the command's words and not the list (`ip http`, `ntp
+  access-group`, `ssh server`), or, for the `access-group` lines of an
+  IOS XR `ntp` block, nothing.  Each has a row now: `filter in use: ip
+  http access-class ipv4 WEB`, `filter in use: ntp access-group peer
+  ALLOW`, `filter in use: access-group ipv4 peer PEERS, on ntp`.  Read
+  from IOS-XE, NX-OS, EOS and IOS XR.  The row that counts the SNMP
+  communities left out for an access list, a view or a list of clients
+  names those lists, and never a community.  A row changes no status,
+  and nothing else in any output moves.  If you converted such a config
+  with 0.8.2, limit who may reach these servers on the target.
+
 - **Onto VyOS, a sub-interface goes with its VLAN when a VLAN map
   renumbers it.**  The number of a VyOS `vif` is its VLAN.  With VLAN
   20 renumbered 99 on the VLANs pane, a routed sub-interface of VLAN 20

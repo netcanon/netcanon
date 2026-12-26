@@ -95,10 +95,12 @@ from .._helpers import (
     _is_link_local_v6,
     _normalise_mac_to_colon_hex,
     _parse_vlan_list,
+    a_few_named,
     a_mode_read,
     a_tag,
     address_key,
     community_access,
+    held_by,
     host_line_trap_host,
     is_a_host_name,
     keyword_stanza_rows,
@@ -2642,8 +2644,8 @@ def _group_of(nve: Vtep, said: Replication, text: str) -> None:
 #: answered from (Cisco, Nexus 9000 System Management Configuration
 #: Guide, "Filtering SNMP Requests", as its text is indexed).
 _SNMP_V3_USER_ACL_RE = re.compile(
-    r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+use-(?:ipv4acl|ipv6acl|acl)"
-    r"[^\S\n]+\S",
+    r"^snmp-server[^\S\n]+user[^\S\n]+(\S+)[^\S\n]+"
+    r"(use-(?:ipv4acl|ipv6acl|acl)[^\S\n]+\S[^\n]*)",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -2660,11 +2662,18 @@ def _what_is_not_answered(raw: str, snmp: CanonicalSNMP) -> list[str]:
     (:data:`_SNMP_V3_USER_ACL_RE`) and everything where SNMP is switched
     off (:data:`_SNMP_PROTOCOL_RE`; the last such line holds), and give
     the rows."""
+    limited: set[str] = set()
+    # A user's IPv4 and IPv6 lists may stand on two lines; no page found
+    # says that the second takes the first back, so each is named.
+    lists: dict[str, None] = {}
+    for m in ticked(_SNMP_V3_USER_ACL_RE.finditer(raw)):
+        limited.add(m.group(1))
+        lists.setdefault(held_by(m.group(2).split()))
     rows = users_left_out(
-        snmp, {m.group(1) for m in ticked(_SNMP_V3_USER_ACL_RE.finditer(raw))},
-        "snmp-server user",
+        snmp, limited, "snmp-server user",
         "answered only to the hosts of an ACL (snmp-server user <name> "
-        "use-ipv4acl), which the tree has no form for",
+        f"{a_few_named([name for name in lists if name]) or 'use-ipv4acl'}), "
+        "which the tree has no form for",
     )
     off = False
     for m in ticked(_SNMP_PROTOCOL_RE.finditer(raw)):
@@ -2697,10 +2706,9 @@ def _parse_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     """
     communities = Communities(default=False)
     for m in ticked(_SNMP_COMMUNITY_RE.finditer(raw)):
-        access, why = community_access(
-            m.group(2).split(), _COMMUNITY_RO, _COMMUNITY_RW,
-        )
-        communities.state(m.group(1), access, why)
+        words = m.group(2).split()
+        access, why = community_access(words, _COMMUNITY_RO, _COMMUNITY_RW)
+        communities.state(m.group(1), access, why, by=held_by(words))
     rows = communities.rows("snmp-server community")
     read = communities.read()
     location_m = _SNMP_LOCATION_RE.search(raw)

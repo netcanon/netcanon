@@ -27,10 +27,17 @@ log in.
 What the rows show is the config's own words and no secret: a statement
 is taken to its direction and no further.
 
+A list that a server's own line names -- who may ask the device's HTTP,
+SSH, NTP or SNMP server -- guards the device in the same way, and is
+such a row: ``filter in use: ip http access-class ipv4 ADMINS``.  The
+list of one SNMP community or user is not one, since its line holds the
+community or the user's name: the row that counts those names the list
+(:func:`netcanon.migration.codecs._helpers.held_by`).
+
 Not read, here or by any row: a filter a QoS policy holds
 (``service-policy`` on a control plane), a VLAN access map (``vlan
-filter``), a filter an HTTP, SNMP or SSH server's line names, VyOS 1.4's
-base chains (``firewall ipv4 input filter``), and the firewall policies
+filter``), the list of IOS XR's HTTP server and of IOS-XE's ``snmp-server
+file-transfer``, VyOS 1.4's base chains (``firewall ipv4 input filter``), and the firewall policies
 of FortiOS, OPNsense and RouterOS, whose rules name their interfaces
 themselves.
 
@@ -69,7 +76,7 @@ _ROW = "filter in use: "
 #: or its row names no place.
 _HEADERS = (
     "interface", "line", "vlan", "management", "control-plane",
-    "system control-plane", "template", "port-profile", "group",
+    "system control-plane", "template", "port-profile", "group", "ntp",
 )
 
 #: The kinds of place that carry traffic through the device; every other
@@ -107,6 +114,35 @@ _CLI_USES: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"apply access-list (?:ip|ipv6|mac) (?:\"[^\"]*\"|\S+)"
         r"(?: (?:in|out|routed-in|routed-out))?(?!\S)"
+    ),
+)
+
+#: A list a server's own line names, which holds who may ask the device
+#: itself; the words one space apart.  Each form is from the vendor's
+#: command reference, as the text of its page is indexed.
+_SERVER_USES: tuple[re.Pattern[str], ...] = (
+    # IOS-XE: a number, or `ipv4` or `ipv6` and a name.
+    re.compile(r"ip http access-class (?:ipv4 |ipv6 )?\S+(?!\S)"),
+    # IOS-XE and NX-OS, on one line; IOS XR, in its `ntp` block.
+    re.compile(
+        r"(?:ntp )?access-group (?:vrf \S+ )?(?:ipv4 |ipv6 )?"
+        r"(?:peer|query-only|serve|serve-only) \S+(?: kod)?(?!\S)"
+    ),
+    # EOS: every SNMP request in a VRF, the default one where none is
+    # named.
+    re.compile(r"snmp-server (?:ipv4|ipv6) access-list \S+(?: vrf \S+)?(?!\S)"),
+    # IOS XR.
+    re.compile(
+        r"ssh server (?:netconf )?vrf \S+ (?:ipv4|ipv6) access-list \S+"
+        r"(?: (?:ipv4|ipv6) access-list \S+)?(?!\S)"
+    ),
+    # IOS-XE, a group's users; a release may print the context and the
+    # views after the list.  Of an SNMPv3 group only: the name of a v1 or
+    # v2c group can be a community string.
+    re.compile(
+        r"snmp-server group \S+ v3 (?:auth|noauth|priv)"
+        r"(?: (?:context|match|read|write|notify) \S+)*+ access "
+        r"(?:ipv6 \S+(?: (?!(?:context|match|read|write|notify) )\S+)?|\S+)(?!\S)"
     ),
 )
 
@@ -186,11 +222,15 @@ class FiltersInUse:
         return f"{_ROW}{statement}, on {kind} {shown}".rstrip()
 
 
-def _cli_use(line: str) -> tuple[str, str, str] | None:
-    """What *line* puts in use: the statement, and the kind and name of
-    the place where the line itself says it (an AOS-CX list applied to
-    the control plane); None for a line that is no use."""
-    if "access-" not in line and "traffic-filter" not in line:
+def _cli_use(line: str) -> tuple[str, str, str, bool] | None:
+    """What *line* puts in use: the statement, the kind and name of the
+    place where the line itself says it (an AOS-CX list applied to the
+    control plane), and whether it is a server's own list, which guards
+    the device; None for a line that is no use."""
+    if (
+        "access-" not in line and "traffic-filter" not in line
+        and not line.startswith("snmp-server group ")
+    ):
         return None
     words = " ".join(line.split())
     for pattern in _CLI_USES:
@@ -198,15 +238,19 @@ def _cli_use(line: str) -> tuple[str, str, str] | None:
         if match is not None:
             plane = _CONTROL_PLANE.match(words, match.end())
             if plane is None:
-                return match.group(), "", ""
-            return match.group(), "control-plane", (plane.group(1) or "").strip()
+                return match.group(), "", "", False
+            return match.group(), "control-plane", (plane.group(1) or "").strip(), False
+    for pattern in _SERVER_USES:
+        match = pattern.match(words)
+        if match is not None:
+            return match.group(), "", "", True
     return None
 
 
 def names_a_filter_in_use(line: str) -> bool:
     """Whether the one line *line*, in column 0, has a row of
-    :func:`filters_in_use_cli`: what the AOS-CX and AOS-S parsers ask of
-    a line no reader of them takes."""
+    :func:`filters_in_use_cli`: what the parsers of the IOS family's
+    shape ask of a line no reader of them takes."""
     return _cli_use(line) is not None
 
 
@@ -245,11 +289,11 @@ def filters_in_use_cli(raw: str, *, flat: bool = False) -> list[str]:
         at_the_top = line[:1].isalpha()
         use = _cli_use(line)
         if use is not None:
-            statement, own_kind, own_name = use
+            statement, own_kind, own_name, of_a_server = use
             if own_kind:
                 uses.add(statement, own_kind, own_name)
-            elif at_the_top and not flat:
-                uses.add(statement)
+            elif at_the_top and (of_a_server or not flat):
+                uses.add(statement, box=of_a_server)
             elif not (kind == "interface" and name.startswith("preconfigure ")):
                 uses.add(statement, kind, name)
         elif at_the_top:

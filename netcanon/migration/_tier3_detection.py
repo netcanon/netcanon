@@ -754,7 +754,9 @@ def is_a_dellos10_section_line(line: str) -> bool:
     the OS10 parser asks of every line in column 0 it does not read
     (``dell_os10.parse._rows_for_what_no_reader_takes``), a quarter
     of the time a call of the detector for each line took."""
-    return any(pattern.match(line) for pattern in _DELLOS10_TIER3_HEADERS)
+    return names_a_filter_in_use(line) or any(
+        pattern.match(line) for pattern in _DELLOS10_TIER3_HEADERS
+    )
 
 
 def is_an_iosxe_cli_section_line(line: str) -> bool:
@@ -764,7 +766,9 @@ def is_an_iosxe_cli_section_line(line: str) -> bool:
     column 0 they do not read
     (``arista_eos.parse._rows_for_what_no_reader_takes``,
     ``cisco_iosxe_cli.parse._rows_for_what_no_reader_takes``)."""
-    return any(pattern.match(line) for pattern in _IOSXE_TIER3_HEADERS)
+    return names_a_filter_in_use(line) or any(
+        pattern.match(line) for pattern in _IOSXE_TIER3_HEADERS
+    )
 
 
 def is_a_nxos_section_line(line: str) -> bool:
@@ -772,7 +776,9 @@ def is_a_nxos_section_line(line: str) -> bool:
     one line *line*, which then has a row of its own: what the Cisco
     NX-OS parser asks of every line in column 0 it does not read
     (``cisco_nxos.parse._rows_for_what_no_reader_takes``)."""
-    return any(pattern.match(line) for pattern in _NXOS_TIER3_HEADERS)
+    return names_a_filter_in_use(line) or any(
+        pattern.match(line) for pattern in _NXOS_TIER3_HEADERS
+    )
 
 
 def is_an_iosxr_section_line(line: str) -> bool:
@@ -780,7 +786,9 @@ def is_an_iosxr_section_line(line: str) -> bool:
     one line *line*, which then has a row of its own: what the Cisco
     IOS XR parser asks of every line in column 0 it does not read
     (``cisco_iosxr.parse._rows_for_what_no_reader_takes``)."""
-    return any(pattern.match(line) for pattern in _IOSXR_TIER3_HEADERS)
+    return names_a_filter_in_use(line) or any(
+        pattern.match(line) for pattern in _IOSXR_TIER3_HEADERS
+    )
 
 
 def is_an_aoss_section_line(line: str) -> bool:

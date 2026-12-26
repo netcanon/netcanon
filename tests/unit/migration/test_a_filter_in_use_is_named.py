@@ -28,6 +28,7 @@ from netcanon.migration._filters_in_use import (
     filters_in_use_cli,
     filters_in_use_junos,
 )
+from netcanon.migration.codecs._helpers import held_by
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
@@ -319,6 +320,92 @@ USES: dict[str, tuple[str, str, list[str]]] = {
 }
 
 
+#: A source codec, a config of it whose server's own line names a list,
+#: and every row for a use it has.  The forms are the vendors' command
+#: references', read as the text of their pages is indexed.
+OF_A_SERVER: dict[str, tuple[str, str, list[str]]] = {
+    "ios-xe": (
+        "cisco_iosxe_cli",
+        "hostname r1\n"
+        "!\n"
+        "interface GigabitEthernet1/0/1\n"
+        " ip address 192.0.2.1 255.255.255.0\n"
+        " ip access-group BLOCK in\n"
+        "!\n"
+        "ip http server\n"
+        "ip http access-class ipv4 WEB\n"
+        "ip http access-class ipv6 WEB6\n"
+        "ntp access-group peer 10\n"
+        "ntp access-group ipv6 serve-only CLOCK6 kod\n"
+        "snmp-server group OPS v3 priv read ALL access 50\n"
+        "snmp-server group OPS6 v3 auth access ipv6 NMS6\n"
+        "snmp-server group OPS7 v3 priv context vlan- match prefix read ALL access 52\n"
+        "snmp-server group OPS8 v3 priv access ipv6 NMS6 53 context vlan-1\n"
+        "snmp-server group OPS9 v3 priv access ipv6 NMS6 context vlan-1\n"
+        "snmp-server group fakeCommunity v2c access 51\n"
+        "end\n",
+        [
+            "ip http access-class ipv4 WEB",
+            "ip http access-class ipv6 WEB6",
+            "ntp access-group peer 10",
+            "ntp access-group ipv6 serve-only CLOCK6 kod",
+            "snmp-server group OPS v3 priv read ALL access 50",
+            "snmp-server group OPS6 v3 auth access ipv6 NMS6",
+            "snmp-server group OPS7 v3 priv context vlan- match prefix read ALL access 52",
+            "snmp-server group OPS8 v3 priv access ipv6 NMS6 53",
+            "snmp-server group OPS9 v3 priv access ipv6 NMS6",
+            "ip access-group BLOCK in, on interface GigabitEthernet1/0/1",
+        ],
+    ),
+    "ios-xe, by number": (
+        "cisco_iosxe_cli",
+        "hostname r1\n!\nip http access-class 10\nend\n",
+        ["ip http access-class 10"],
+    ),
+    "nx-os": (
+        "cisco_nxos",
+        "hostname n1\n"
+        "ntp access-group peer ALLOW\n"
+        "ntp access-group serve DROP\n",
+        ["ntp access-group peer ALLOW", "ntp access-group serve DROP"],
+    ),
+    "eos": (
+        "arista_eos",
+        "hostname sw1\n"
+        "!\n"
+        "snmp-server ipv4 access-list NMS\n"
+        "snmp-server ipv6 access-list NMS6 vrf MGMT\n"
+        "!\n"
+        "end\n",
+        [
+            "snmp-server ipv4 access-list NMS",
+            "snmp-server ipv6 access-list NMS6 vrf MGMT",
+        ],
+    ),
+    "ios xr": (
+        "cisco_iosxr",
+        "hostname r1\n"
+        "ntp\n"
+        " server 192.0.2.9\n"
+        " access-group ipv4 peer PEERS\n"
+        " access-group vrf MGMT ipv6 serve CLOCK6\n"
+        " access-group query-only ASK\n"
+        "!\n"
+        "ssh server v2\n"
+        "ssh server vrf MGMT ipv4 access-list ADMINS ipv6 access-list ADMINS6\n"
+        "ssh server netconf vrf MGMT ipv4 access-list ADMINS\n"
+        "end\n",
+        [
+            "access-group ipv4 peer PEERS, on ntp",
+            "access-group vrf MGMT ipv6 serve CLOCK6, on ntp",
+            "access-group query-only ASK, on ntp",
+            "ssh server vrf MGMT ipv4 access-list ADMINS ipv6 access-list ADMINS6",
+            "ssh server netconf vrf MGMT ipv4 access-list ADMINS",
+        ],
+    ),
+}
+
+
 def _uses(rows: list[str]) -> list[str]:
     return [row.removeprefix(_ROW) for row in rows if row.startswith(_ROW)]
 
@@ -336,6 +423,129 @@ def test_each_use_has_one_row_that_says_where(which: str) -> None:
     others = [row for row in rows if not row.startswith(_ROW)]
     for word in ("access-group", "access-class", "traffic-filter", "apply access-list", "vlans <name>"):
         assert not [row for row in others if word in row], others
+
+
+@pytest.mark.parametrize("which", OF_A_SERVER)
+def test_a_list_of_a_server_has_one_row(which: str) -> None:
+    codec, config, expected = OF_A_SERVER[which]
+    rows = get_codec(codec).parse(config).dropped_tier3_sections
+    assert _uses(rows) == expected
+    # No second row for the same line, under the command's words.
+    others = [row for row in rows if not row.startswith(_ROW)]
+    assert not [row for row in others if row in ("ntp access-group", "snmp-server")], others
+    # The name of a v1 or v2c group can be a community string.
+    assert not [row for row in rows if "fakeCommunity" in row], rows
+
+
+def test_the_servers_other_lines_keep_their_row() -> None:
+    _codec, config, _expected = OF_A_SERVER["ios-xe"]
+    assert "ip http" in get_codec("cisco_iosxe_cli").parse(config).dropped_tier3_sections
+    _codec, config, _expected = OF_A_SERVER["ios xr"]
+    assert "ssh server" in get_codec("cisco_iosxr").parse(config).dropped_tier3_sections
+
+
+@pytest.mark.parametrize("line", [
+    "no ip http access-class ipv4 WEB",
+    "ntp server 192.0.2.9",
+    "ntp access-group match-all",
+    "snmp-server ipv4 dscp 10",
+    "snmp-server group OPS v3 priv read ALL",
+    "ssh server vrf MGMT",
+    "username x access-class ipv4 WEB",
+])
+def test_a_server_line_that_names_no_list_is_no_use(line: str) -> None:
+    assert filters_in_use_cli(f"{line}\n") == []
+
+
+#: A source codec, the line of a community or a user that a list
+#: restricts, and what the row that counts it says of the list.
+NAMED_IN_THE_COUNT: dict[str, tuple[str, str, str]] = {
+    "ios-xe": (
+        "cisco_iosxe_cli",
+        "snmp-server community fakeSecret view OPS RO ipv6 NMS6 10\n",
+        "(view OPS ipv6 NMS6 10)",
+    ),
+    "ios-xe, no access": ("cisco_iosxe_cli", "snmp-server community fakeSecret 10\n", "(10)"),
+    "eos": ("arista_eos", "snmp-server community fakeSecret ro NMS\n", "(NMS)"),
+    "nx-os": (
+        "cisco_nxos",
+        "snmp-server community fakeSecret group network-operator\n"
+        "snmp-server community fakeSecret use-ipv4acl NMS use-ipv6acl NMS6\n",
+        "(use-ipv4acl NMS use-ipv6acl NMS6)",
+    ),
+    "nx-os, a user": (
+        "cisco_nxos",
+        "snmp-server user fakeSecret network-operator auth sha 0xfake localizedkey\n"
+        "snmp-server user fakeSecret use-ipv4acl NMS\n",
+        "(snmp-server user <name> use-ipv4acl NMS)",
+    ),
+    "nx-os, a user with two lines": (
+        "cisco_nxos",
+        "snmp-server user fakeSecret network-operator auth sha 0xfake localizedkey\n"
+        "snmp-server user fakeSecret use-ipv4acl NMS\n"
+        "snmp-server user fakeSecret use-ipv6acl NMS6\n",
+        "1 SNMPv3 user(s) answered only to the hosts of an ACL "
+        "(snmp-server user <name> use-ipv4acl NMS, use-ipv6acl NMS6)",
+    ),
+    "nx-os, a community with two lines": (
+        "cisco_nxos",
+        "snmp-server community fakeSecret group network-operator\n"
+        "snmp-server community fakeSecret use-ipv4acl NMS\n"
+        "snmp-server community fakeSecret use-ipv6acl NMS6\n",
+        "(use-ipv4acl NMS, use-ipv6acl NMS6)",
+    ),
+    "os10": ("dell_os10", "snmp-server community fakeSecret ro acl NMS\n", "(acl NMS)"),
+    "ios xr": (
+        "cisco_iosxr",
+        "snmp-server community fakeSecret RO SystemOwner IPv4 NMS IPv6 NMS6\n",
+        "(IPv4 NMS IPv6 NMS6)",
+    ),
+    "ios xr, a bare name": (
+        "cisco_iosxr", "snmp-server community fakeSecret RO NMS\n", "(NMS)",
+    ),
+    "aos-cx": (
+        "aruba_aoscx",
+        "snmp-server community fakeSecret\n    access-list NMS\n",
+        "(access-list NMS)",
+    ),
+    "junos": (
+        "juniper_junos",
+        "set snmp community fakeSecret client-list-name NMS\n",
+        "(client-list-name NMS)",
+    ),
+}
+
+
+@pytest.mark.parametrize("which", NAMED_IN_THE_COUNT)
+def test_the_row_that_counts_a_restricted_community_names_the_list(which: str) -> None:
+    codec, lines, said = NAMED_IN_THE_COUNT[which]
+    first = "set system host-name r1\n" if codec == "juniper_junos" else "hostname r1\n"
+    rows = get_codec(codec).parse(first + lines).dropped_tier3_sections
+    assert len([row for row in rows if said in row]) == 1, rows
+    assert not [row for row in rows if "fakeSecret" in row], rows
+
+
+@pytest.mark.parametrize("words", [
+    # The rest of a community string of several words.
+    '"fake secret" RO 10',
+    "fake secret RO",
+    "fake secret RO 10",
+    "fake secret",
+    # A form that is not known.
+    "fake RO 10 more",
+    "fake group ops",
+    "fake view",
+    "fake",
+    "fake RO",
+])
+def test_no_word_is_shown_of_a_line_that_is_not_read_whole(words: str) -> None:
+    assert held_by(words.split()[1:]) == ""
+
+
+def test_many_lists_are_counted_and_not_all_named() -> None:
+    lines = "".join(f"snmp-server community c{n} RO {n}\n" for n in range(1, 41))
+    rows = get_codec("cisco_iosxe_cli").parse("hostname r1\n" + lines).dropped_tier3_sections
+    assert len([row for row in rows if "40 community(ies)" in row and "(1, 2, 3 and 37 more)" in row]) == 1
 
 
 def test_every_job_of_such_a_config_says_it() -> None:

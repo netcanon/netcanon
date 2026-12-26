@@ -1583,9 +1583,17 @@ and true of the same sentence — they are not in the output:
   AOS-CX `apply access-list`, a Junos `filter` on an interface, a unit
   or a VLAN (each filter of an `input-list` in its order, and one an
   applied group gives), a VyOS `firewall in name` and the like, its
-  later `firewall interface` form and a zone's.  Not read: a filter
-  inside a QoS policy on a control plane, a `vlan filter`, one that an
-  HTTP, SNMP or SSH server's line names, and VyOS 1.4's base chains
+  later `firewall interface` form and a zone's.  So is the list a
+  server's own line names, which says who may ask the device's server
+  and has no place of its own: `ip http access-class` (IOS-XE), `ntp
+  access-group` (IOS-XE, NX-OS, and in the `ntp` block of IOS XR), `ssh
+  server ... access-list` (IOS XR), `snmp-server ipv4 access-list`
+  (EOS) and an SNMPv3 group's `access` (IOS-XE).  The list of an SNMP
+  community, and an NX-OS SNMPv3 user's, is named in the row that counts
+  the ones left out, which shows no community string and no user.  Not
+  read: a filter inside a QoS policy on a control plane, a `vlan
+  filter`, the list of IOS XR's HTTP server and of IOS-XE's
+  `snmp-server file-transfer`, and VyOS 1.4's base chains
   (`firewall ipv4 input filter`); FortiOS, OPNsense and RouterOS name
   the interfaces in the firewall policy itself, which has its own row.
   Such a row changes no status.  Up to 0.8.2 most of these had no row,

@@ -712,7 +712,9 @@ def test_what_the_parser_reads_is_still_read() -> None:
 def test_a_row_shows_no_value() -> None:
     """A row is a command's words: a secret, a community, an address or
     a name that follows them is not in it, nor is any word of a line
-    that begins with no command the parser knows."""
+    that begins with no command the parser knows.  The row that counts
+    the restricted communities names the list that restricts them, and
+    no community."""
     text = (
         "hostname r1\n"
         "interface GigabitEthernet1\n no switchport\n"
@@ -722,7 +724,7 @@ def test_a_row_shows_no_value() -> None:
         "username admin secret 9 $9$fake$hashA\n"
         "username admin secret 9 $9$fake$hashB\n"
         "snmp-server community fakeCommunityA RO\n"
-        "snmp-server community fakeCommunityB view fakeView RO\n"
+        "snmp-server community fakeCommunityB view OPS-VIEW RO\n"
         "key chain fakeChain\n"
         "sampler fakeSampler\n"
         "fakeword fakeSecret\n"
@@ -1069,7 +1071,7 @@ TWO_COMMUNITIES = (
     "hostname r1\n"
     "snmp-server community fakeCommunityA RO\n"
     "snmp-server community fakeCommunityB RW\n"
-    "snmp-server community fakeCommunityC view fakeView RO\n"
+    "snmp-server community fakeCommunityC view OPS-VIEW RO\n"
     "snmp-server community fakeCommunityD RO\n"
     "snmp-server community fakeCommunityD RO 10\n"
     "snmp-server community fakeCommunityE\n"

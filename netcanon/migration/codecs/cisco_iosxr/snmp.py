@@ -69,6 +69,7 @@ from .._helpers import (
     RESTRICTED,
     TRAP_PORT,
     Communities,
+    held_by,
     host_line_trap_host,
     no_trap_community,
     second_host_line_doubted,
@@ -148,7 +149,7 @@ def _state_community(communities: Communities, words: list[str]) -> None:
         elif word not in _OWNERS:
             # ``view <view>``, an access list (named, or after ``ipv4``
             # or ``ipv6``): each restricts the community.
-            communities.state(name, why=RESTRICTED)
+            communities.state(name, why=RESTRICTED, by=held_by(words[1:]))
             return
     communities.state(name, access)
 
