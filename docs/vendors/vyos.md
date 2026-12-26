@@ -125,7 +125,12 @@ translatable with caveats:
   table, so under such a binding no community, SNMPv3 user or trap
   target is read: the rows `service snmp community` and `service
   snmp vrf` count them, and the location and contact are read (up
-  to 0.8.2 the binding was passed over with nothing said).  As a
+  to 0.8.2 the binding was passed over with nothing said).  An agent
+  with a `listen-address` answers at the addresses it names; with none
+  it listens on every address of the router (VyOS, SNMP).  The
+  communities and users are read, and the row `service snmp
+  listen-address` says to limit SNMP on the target (up to 0.8.2 nothing
+  was said).  As a
   target, a trap target is sent the community its source sends it
   (the tree's first, where the source names none for it).  VyOS
   takes an address for a trap target and refuses one with no

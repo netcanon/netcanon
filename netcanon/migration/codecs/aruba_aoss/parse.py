@@ -135,7 +135,13 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._scanner import Body, ends_anywhere, without_text_bodies
-from .._snmp_reach import ANSWERED_IN_V3_ONLY, rows_with
+from .._snmp_reach import (
+    ANSWERED_IN_V3_ONLY,
+    LISTED_WITH_THE_AGENT,
+    every_user_left_out,
+    rows_with,
+    says_nothing,
+)
 from ..base import ParseError
 from .management_plane import MANAGEMENT_LINE_RE as _MANAGEMENT_LINE_RE
 from .management_plane import ManagementPlane
@@ -235,23 +241,52 @@ _SNMPV3_ENABLE_RE = re.compile(r'^(no\s+)?snmpv3\s+enable\s*$', re.IGNORECASE)
 _SNMPV3_REACH_RE = re.compile(
     r'^(no\s+)?snmpv3\s+(only|restricted-access)\s*$', re.IGNORECASE,
 )
+# ``ip authorized-managers <address> [<mask>] [access manager|operator]
+# [access-method all|ssh|telnet|web|snmp|tftp]``, and ``ipv6
+# authorized-managers`` in the same form: the hosts that may manage the
+# switch.  With no ``access-method`` the line covers every method, and
+# SNMP is SNMPv1, v2c and v3 there.  By excerpt, 16.10 and 16.11: HPE's
+# Access Security Guide ("Configuring IP Authorized Managers for the
+# switch") and IPv6 Configuration Guide, as their text is indexed; the
+# pages themselves were not read.
+_AUTHORIZED_MANAGERS_RE = re.compile(
+    r'^ip(?:v6)?\s+authorized-managers\b(.*)$', re.IGNORECASE,
+)
+#: The methods a line may name that are not SNMP: a list for one of them
+#: alone limits nobody who asks SNMP.
+_NOT_SNMP = frozenset({"ssh", "telnet", "web", "tftp"})
+
+
+def _limits_snmp(words: list[str]) -> bool:
+    """Whether an ``authorized-managers`` line of *words* limits who may
+    ask SNMP: it names no method, or one that is not known to be
+    another than SNMP."""
+    low = [word.lower() for word in words]
+    if "access-method" not in low:
+        return True
+    named = low[low.index("access-method") + 1:]
+    return not named or named[0] not in _NOT_SNMP
+
+
 #: What a row of a statement no reader takes says beside its words, where
-#: the statement may limit who may ask SNMP.  ``ip authorized-managers``
-#: does: with no ``access-method`` on the line it covers SNMPv1, v2c and
-#: v3 with the rest (HPE, Access Security Guide of AOS-S 16.10 and 16.11,
-#: "Configuring IP Authorized Managers for the switch", as its text is
-#: indexed; the page itself was not read).  Nothing is left out for it
-#: yet.  No manual page read says what ``no snmp-server enable`` does.
+#: the statement may limit who may ask SNMP.  No manual page read says
+#: what ``no snmp-server enable`` does.
 _MAY_LIMIT_SNMP = {
     "no snmp-server enable": (
         "SNMP may be switched off on the source, and the output answers the "
         "communities and the users it has: if it is off, take them out of "
         "the output"
     ),
-    "ip authorized-managers": (
-        "the hosts that may manage the source, which may limit who may ask "
-        "SNMP too; the output holds no such list, so set one on the target"
-    ),
+}
+#: The same for the hosts that may manage the switch.  What the list
+#: means for SNMP the communities' and the users' own rows say.
+_THE_MANAGERS = (
+    "the hosts that may manage the source; the output holds no such list, "
+    "so set one on the target"
+)
+_SAID_OF_MANAGERS = {
+    "ip authorized-managers": _THE_MANAGERS,
+    "ipv6 authorized-managers": _THE_MANAGERS,
 }
 # A host the switch sends SNMPv3 notifications to is three lines, each
 # naming the next (HP ProCurve Management and Configuration Guide,
@@ -851,6 +886,7 @@ _TOP_LEVEL_LINES: tuple[re.Pattern[str], ...] = (
     _SNMP_HOST_RE,
     _SNMPV3_ENABLE_RE,
     _SNMPV3_REACH_RE,
+    _AUTHORIZED_MANAGERS_RE,
     _SNMPV3_USER_RE,
     _SNMPV3_GROUP_BIND_RE,
     _SNMPV3_NOTIFY_RE,
@@ -3057,6 +3093,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # Whether it answers a community at all, and lets one write
     # (:data:`_SNMPV3_REACH_RE`).
     snmp_reach: dict[str, bool] = {}
+    # Whether only the hosts of a list may ask it
+    # (:data:`_AUTHORIZED_MANAGERS_RE`).
+    snmp_listed = False
     # Whether the switch routes (``ip routing``), and the routes each
     # ``ip default-gateway`` line made: which of them is in force is
     # known after the last line (:func:`_one_default`).
@@ -3204,6 +3243,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             snmp_reach[reach.group(2).lower()] = reach.group(1) is None
             i += 1
             continue
+
+        # The list itself is in no output: the line goes on to the rows
+        # of what no reader takes.
+        managers = _AUTHORIZED_MANAGERS_RE.match(stripped_line)
+        if managers and _limits_snmp(managers.group(1).split()):
+            snmp_listed = True
 
         # SNMPv3 user line: ``snmpv3 user "<name>" auth <p> "<k>"
         # priv <p> "<k>"``.  Group binding comes on a separate
@@ -3700,6 +3745,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     reach_rows: list[str] = []
     if snmp_reach.get("only"):
         communities.set_aside(ANSWERED_IN_V3_ONLY)
+    elif snmp_listed:
+        communities.set_aside(LISTED_WITH_THE_AGENT)
     elif snmp_reach.get("restricted-access") and (wrote := communities.read_only()):
         reach_rows = [
             f"snmpv3 restricted-access: {wrote} community(ies) with write "
@@ -3744,6 +3791,14 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         snmp = intent.snmp
         if not (snmp.communities or snmp.location or snmp.contact or snmp.trap_hosts):
             intent.snmp = None
+    if snmp_listed:
+        reach_rows += every_user_left_out(
+            intent.snmp, "snmpv3 user",
+            "answered only to the hosts of a list over all of SNMP "
+            "(ip | ipv6 authorized-managers), which the tree has no form for",
+        )
+        if says_nothing(intent.snmp):
+            intent.snmp = None
     defaults_left_out = _one_default(intent, gateways, routing)
     intent.dropped_tier3_sections = [
         *memberships.rows(),
@@ -3763,7 +3818,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *v3_host_rows,
         *rows_with(
             _rows_for_what_no_reader_takes(lines, unread),
-            _MAY_LIMIT_SNMP if intent.snmp is not None else {},
+            _SAID_OF_MANAGERS | (_MAY_LIMIT_SNMP if intent.snmp is not None else {}),
         ),
     ]
 

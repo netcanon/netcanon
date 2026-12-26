@@ -347,6 +347,20 @@ def _says(row: str, words: list[str]) -> bool:
 #: How the row that counts the restricted communities begins and ends.
 COMMUNITY_ROW = "snmp-server community: {count} community(ies) restricted to "
 _COMMUNITY_ROW_END = "; not translated"
+#: How it begins where a list of hosts limits every community.
+LISTED_ROW = "snmp-server community: {count} community(ies) answered only to the hosts of a list "
+
+
+def _a_list_limits_snmp(text: str) -> bool:
+    """Whether a line in column 0 states the hosts that may manage the
+    switch by SNMP: with no ``access-method``, by every method."""
+    for line in aoss_parse.without_banner_bodies(text).splitlines():
+        words = _words(line)
+        if line[:1].isspace() or words[1:2] != ["authorized-managers"] or words[0] == "no":
+            continue
+        if "access-method" not in words or words[-1] in ("all", "snmp"):
+            return True
+    return False
 
 
 def _communities_by_hand(text: str) -> tuple[list[tuple[str, bool]], int]:
@@ -387,12 +401,15 @@ def _check_the_communities(text: str) -> None:
     there are none)."""
     tree = get_codec("aruba_aoss").parse(text)
     read, restricted = _communities_by_hand(text)
+    begins = COMMUNITY_ROW
+    if _a_list_limits_snmp(text):
+        read, restricted, begins = [], len(read) + restricted, LISTED_ROW
     held = [(c.community, c.read_write) for c in (tree.snmp.communities if tree.snmp else [])]
     assert held == read
     rows = [r for r in tree.dropped_tier3_sections if r.startswith("snmp-server community:")]
     if restricted:
         assert len(rows) == 1, rows
-        assert rows[0].startswith(COMMUNITY_ROW.format(count=restricted)), rows
+        assert rows[0].startswith(begins.format(count=restricted)), rows
         assert rows[0].endswith(_COMMUNITY_ROW_END), rows
     else:
         assert rows == []
@@ -461,7 +478,7 @@ CONFIG = (
     "ip route 10.9.0.0 255.255.0.0 192.0.2.254\n"  # 20
     "ip route 10.8.0.0/16 reject\n"
     "ip routing\n"
-    "ip authorized-managers 192.0.2.0 255.255.255.0 access manager\n"
+    "ip authorized-managers 192.0.2.0 255.255.255.0 access manager access-method ssh\n"
     "ip ssh filetransfer\n"
     'radius-server host 192.0.2.50 key "fakeRadiusKey"\n'  # 25
     "radius-server host 2001:db8::50\n"
@@ -519,12 +536,11 @@ CONFIG = (
     'snmp-server host 192.0.2.164 community "fakeCommunityA" inform retries 3\n'
 )
 
-#: The row of ``ip authorized-managers``: the kind, then what it may mean
-#: for SNMP and what to do.
+#: The row of ``ip authorized-managers``: the kind, then what to do.
+#: What the list means for SNMP is in the communities' own row.
 MANAGERS = (
-    "ip authorized-managers (the hosts that may manage the source, which may "
-    "limit who may ask SNMP too; the output holds no such list, so set one on "
-    "the target)"
+    "ip authorized-managers (the hosts that may manage the source; the output "
+    "holds no such list, so set one on the target)"
 )
 
 #: What CONFIG's lines in column 0 that nothing reads are, in the order
@@ -661,7 +677,7 @@ VALUES = (
     "password minimum-length 8\n"
     'radius-server host 2001:db8::50 key "fakeRadiusKey"\n'
     'snmpv3 user "fakeUser" auth sha "fakeAuthPass" extra\n'
-    "ip authorized-managers 192.0.2.0 255.255.255.0 access manager\n"
+    "ip authorized-managers 192.0.2.0 255.255.255.0 access manager access-method ssh\n"
     "no logging loghost\n"
     "primary-vlan 10\n"
     "fakeword fakeSecret\n"

@@ -229,13 +229,18 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   (HP ProCurve Management and Configuration Guide, software K.12.XX,
   chapter 14; no page of a later release was read).  Up to 0.8.2 both
   were a row, and the communities were written as they stand.  `ip
-  authorized-managers` and `no snmp-server enable` are rows that say
-  what they may do to SNMP, and the communities and the users are
-  translated.  `ip authorized-managers` limits who may ask SNMPv1, v2c
-  and v3 where its line names no other `access-method` (HPE, Access
-  Security Guide of 16.10 and 16.11, as its text is indexed; the page
-  itself was not read), and the output holds no such list: set one on
-  the target.  No page read says what `no snmp-server enable` does.
+  authorized-managers` and `ipv6 authorized-managers` name the hosts
+  that may manage the switch.  A line with no `access-method`, or with
+  `all` or `snmp`, limits who may ask SNMPv1, v2c and v3 (HPE, Access
+  Security Guide and IPv6 Configuration Guide of 16.10 and 16.11, as
+  their text is indexed; the pages themselves were not read), so the
+  communities, the SNMPv3 users and the hosts sent notifications as one
+  of them are left out, and rows count them.  A line for `ssh`,
+  `telnet`, `web` or `tftp` alone does nothing to SNMP.  The list
+  itself is in no output, which its own row says: set one on the
+  target.  Up to 0.8.2 the line was a row alone.  `no snmp-server
+  enable` is a row that says what it may do to SNMP, and the communities
+  and the users are translated: no page read says what it does.
 - RADIUS — `radius-server host <ip> key <secret>`
 - DHCP server pools: **read and written.**  The parser reads a
   `dhcp-server pool` where the server is enabled (`dhcp-server

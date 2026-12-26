@@ -187,6 +187,7 @@ from .._helpers import (
     vtep_source_by_its_address,
 )
 from .._input_shape import detect_input_shape
+from .._snmp_reach import answered_in_part
 from ..base import ParseError
 from .snmp_targets import ROW as _V3_TARGET_ROW
 from .snmp_targets import V3TrapTargets
@@ -961,6 +962,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The VRF the SNMP agent runs in (``service snmp vrf <name>``), or
     # ``""``; read after the last line, since it may follow what it binds.
     snmp_vrf = ""
+    # Whether the agent listens on named addresses only.
+    snmp_listens = False
     # Each SNMPv3 ``v3 trap-target``, read after the last line, when
     # every user is known (:mod:`.snmp_targets`).
     v3_targets = V3TrapTargets()
@@ -1351,6 +1354,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 and stack[0][0] == "service"
             ):
                 snmp_seen = True
+            # ``snmp { listen-address <address> { port <n> } }``, the
+            # brace form; the set form writes ``listen-address`` as a
+            # block that holds the address.
+            elif (
+                node[0] == "listen-address"
+                and len(stack) == 3
+                and stack[0][0] == "service" and stack[1][0] == "snmp"
+            ):
+                snmp_listens = True
             # ── Phase 3: ``snmp { community <name> { ... } }`` (v1/v2c),
             # read-only unless its ``authorization`` is ``rw``; the
             # networks and hosts it answers are its ``network`` and
@@ -1745,6 +1757,17 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             snmp_vrf = value
             continue
 
+        # The addresses the SNMP agent listens on (service / snmp /
+        # listen-address): with none it "listens on all local IPv4 and
+        # IPv6 addresses" (VyOS, SNMP, as its text is indexed).
+        if (
+            key == "listen-address" and value
+            and len(stack) == 2
+            and stack[0][0] == "service" and stack[1][0] == "snmp"
+        ):
+            snmp_listens = True
+            continue
+
         # A ``trap-target <address>`` with nothing under it (VyOS's own
         # guide shows ``set service snmp trap-target 203.0.113.10``).
         if (
@@ -2036,6 +2059,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         v3_groups.keep(intent.snmp, "service snmp v3 user")
         if intent.snmp is not None else []
     )
+    if snmp_listens:
+        agent_rows += answered_in_part(
+            intent.snmp, "service snmp listen-address", "at the addresses it names",
+        )
     intent.routing_instances = [
         CanonicalRoutingInstance(name=name) for name in vrf_order
     ]

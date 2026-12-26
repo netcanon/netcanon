@@ -83,6 +83,10 @@ _PEERS = (
     "control-plane\n management-plane\n  inband\n   interface TenGigE0/0/0/0\n"
     "    allow {protocol} peer\n     address ipv4 192.0.2.0/24\n    !\n   !\n  !\n !\n!\n"
 )
+_INTERFACES = (
+    "control-plane\n management-plane\n  inband\n   interface {which}\n"
+    "    allow {what}\n   !\n  !\n !\n!\n"
+)
 _JUNOS = (
     "set system host-name r1\n"
     "{limit}"
@@ -104,6 +108,16 @@ _AOSS = (
     "snmpv3 enable\n"
     'snmpv3 user "fakeUser" auth sha "fakeAuth123" priv aes "fakePriv123"\n'
     'snmpv3 group "operatorauth" user "fakeUser" sec-model ver3\n'
+)
+_AOSS_HOST = (
+    _AOSS.replace("{access}", "operator")
+    + 'snmpv3 notify "n1" tagvalue "t1"\n'
+    'snmpv3 targetaddress "a1" params "p1" 192.0.2.77 taglist "t1"\n'
+    'snmpv3 params "p1" user "fakeUser" sec-model ver3 message-processing ver3 priv\n'
+)
+_AOSS_LISTED = (
+    "snmp-server community: 1 ",
+    "snmpv3 user: 1 SNMPv3 user(s) answered only to the hosts of a list",
 )
 _FORTIOS = (
     'config system global\n    set hostname "r1"\nend\n'
@@ -180,8 +194,9 @@ LIMITED: dict[str, Limited] = {
     "IOS XR: SNMP from named peers": Limited(
         "cisco_iosxr", _IOSXR, _with(_PEERS, protocol="SNMP"),
         ("snmp-server community: 1 ",),
-        # No limit by host.  It is one by interface, which is not carried:
-        # the router answers SNMP on the management Ethernet alone then.
+        # No limit by host.  It is one by interface, which a row says
+        # (IN_PART): the router answers SNMP on the management Ethernet
+        # alone then.
         without=_with(_PEERS, protocol="SSH"),
     ),
     "IOS XR: every protocol from named peers": Limited(
@@ -202,6 +217,30 @@ LIMITED: dict[str, Limited] = {
         "aruba_aoss", _with(_AOSS, access="operator"), "snmpv3 only\n",
         ("snmp-server community: 1 ",), user_stays=True,
         without="snmpv3 only\nno snmpv3 only\n",
+    ),
+    "AOS-S: the hosts that may manage it": Limited(
+        "aruba_aoss", _AOSS_HOST, "ip authorized-managers 192.0.2.0 255.255.255.0 access manager\n",
+        _AOSS_LISTED,
+        without=(
+            "ip authorized-managers 192.0.2.0 255.255.255.0 access manager access-method ssh\n"
+            "ip authorized-managers 192.0.2.0 255.255.255.0 access-method telnet\n"
+            "ip authorized-managers 192.0.2.9 access-method web\n"
+            "ipv6 authorized-managers 2001:db8::9 access-method tftp\n"
+        ),
+    ),
+    "AOS-S: every method named": Limited(
+        "aruba_aoss", _AOSS_HOST, "ip authorized-managers 192.0.2.9 access operator access-method all\n",
+        _AOSS_LISTED,
+    ),
+    "AOS-S: SNMP named behind another method": Limited(
+        "aruba_aoss", _AOSS_HOST,
+        "ip authorized-managers 192.0.2.9 access-method ssh\n"
+        "ip authorized-managers 192.0.2.9 access-method snmp\n",
+        _AOSS_LISTED,
+    ),
+    "AOS-S: the IPv6 hosts that may manage it": Limited(
+        "aruba_aoss", _AOSS_HOST, "ipv6 authorized-managers 2001:db8::9 access manager\n",
+        _AOSS_LISTED,
     ),
     "FortiOS: no status line": Limited(
         "fortigate_cli", _FORTIOS, "",
@@ -525,14 +564,86 @@ SAID: dict[str, tuple[str, str, str]] = {
         "aruba_aoss", _with(_AOSS, access="operator", limit="no snmp-server enable\n"),
         "no snmp-server enable (SNMP may be switched off on the source",
     ),
-    "AOS-S: the hosts that may manage it": (
+    "AOS-S: the hosts that may manage it by SSH": (
         "aruba_aoss", _with(
             _AOSS, access="operator",
-            limit="ip authorized-managers 192.0.2.0 255.255.255.0 access manager\n",
+            limit="ip authorized-managers 192.0.2.0 255.255.255.0 access-method ssh\n",
         ),
-        "ip authorized-managers (the hosts that may manage the source",
+        "ip authorized-managers (the hosts that may manage the source; ",
     ),
 }
+
+
+#: A limit by interface or by the switch's own address: what it limits
+#: is translated, and a row says where the source answers.  The text,
+#: how the row begins, and the same text with no such limit.
+IN_PART = {
+    "VyOS: a listen address": (
+        "vyos", "set system host-name r1\nset service snmp community fakeComm authorization ro\n",
+        "set service snmp listen-address 192.0.2.1\n",
+        "service snmp listen-address: the source answers SNMP at the addresses it names only, ",
+        "",
+    ),
+    "VyOS: a listen address with its port": (
+        "vyos", "set system host-name r1\nset service snmp community fakeComm authorization ro\n",
+        "set service snmp listen-address 192.0.2.1 port 161\n",
+        "service snmp listen-address: the source answers SNMP at the addresses it names only, ",
+        "",
+    ),
+    "VyOS: a listen address in braces": (
+        "vyos",
+        "system {\n    host-name r1\n}\nservice {\n    snmp {\n"
+        "        community fakeComm {\n            authorization ro\n        }\n{limit}    }\n}\n",
+        "        listen-address 192.0.2.1 {\n            port 161\n        }\n",
+        "service snmp listen-address: the source answers SNMP at the addresses it names only, ",
+        "",
+    ),
+    "IOS XR: SNMP on one interface": (
+        "cisco_iosxr", _IOSXR, _INTERFACES.replace("{which}", "TenGigE0/0/0/0").replace("{what}", "SNMP"),
+        "control-plane management-plane: the source answers SNMP on the interfaces ",
+        _INTERFACES.replace("{which}", "all").replace("{what}", "SNMP"),
+    ),
+    "IOS XR: SSH on every interface, SNMP on none": (
+        "cisco_iosxr", _IOSXR, _INTERFACES.replace("{which}", "all").replace("{what}", "SSH"),
+        "control-plane management-plane: the source answers SNMP on the interfaces ",
+        _INTERFACES.replace("{which}", "all").replace("{what}", "all"),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", sorted(IN_PART))
+def test_a_limit_by_interface_is_said(case: str) -> None:
+    """The community is in the output, a row says where the source
+    answers it, and a text with no such limit has no such row."""
+    codec, text, limit, row, without = IN_PART[case]
+    whole = text if "{limit}" in text else text + "{limit}"
+    job = _job(codec, "arista_eos", whole.replace("{limit}", limit))
+    [said] = [r for r in job.dropped_tier3_sections if r.startswith(row)]
+    assert "limit SNMP on the target in the same way" in said
+    assert COMMUNITY in job.rendered and not any(s in said for s in SECRETS)
+    assert "192.0.2" not in said
+    other = _job(codec, "arista_eos", whole.replace("{limit}", without))
+    assert COMMUNITY in other.rendered
+    assert not [r for r in other.dropped_tier3_sections if "answers SNMP" in r]
+
+
+@pytest.mark.parametrize("access", ["ping https snmp", "ping"])
+def test_fortios_answers_where_an_interface_lists_it(access: str) -> None:
+    """FortiOS answers SNMP nowhere by itself, so its row is there for
+    every text whose SNMP is on, with the number of interfaces."""
+    interface = (
+        'config system interface\n    edit "port1"\n'
+        f"        set ip 192.0.2.1 255.255.255.0\n        set allowaccess {access}\n    next\nend\n"
+    )
+    text = _with(_FORTIOS, limit=interface + _FOS_ON)
+    job = _job("fortigate_cli", "arista_eos", text)
+    [said] = [r for r in job.dropped_tier3_sections if "answers SNMP" in r]
+    count = int("snmp" in access)
+    assert said.startswith("config system interface / set allowaccess: ")
+    assert f"on the interfaces that list snmp ({count} in this text) only" in said
+    assert COMMUNITY in job.rendered
+    off = _job("fortigate_cli", "arista_eos", _with(_FORTIOS, limit=interface))
+    assert not [r for r in off.dropped_tier3_sections if "answers SNMP" in r]
 
 
 @pytest.mark.parametrize("case", sorted(SAID))

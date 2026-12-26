@@ -111,7 +111,7 @@ from .._helpers import (
 from .._helpers import _prefix_to_mask as _shared_prefix_to_mask
 from .._input_shape import detect_input_shape
 from .._scanner import Body, without_text_bodies
-from .._snmp_reach import agent_off, says_nothing
+from .._snmp_reach import agent_off, answered_in_part, says_nothing
 from ..base import ParseError
 from .dhcp_pools import pools_of
 from .port_names import classify_port_name
@@ -1715,6 +1715,29 @@ def _user_set_aside(edit: _EditBlock) -> str:
     return ""
 
 
+def _where_snmp_is_answered(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> list[str]:
+    """The row for the interfaces a FortiGate answers SNMP on: the ones
+    whose ``allowaccess`` or ``ip6-allowaccess``, "Permitted types of
+    management access to this interface", lists ``snmp`` ("SNMP
+    access"; Fortinet, CLI reference, ``config system interface``, as
+    its text is indexed).  Read after :func:`_where_snmp_is_off`, so
+    that a service that is off has no such row."""
+    listed = 0
+    for block in ticked(blocks):
+        if block.config_path != "system interface":
+            continue
+        for edit in ticked(block.edits):
+            words = [
+                *edit.settings.get("allowaccess", ()),
+                *edit.settings.get("ip6-allowaccess", ()),
+            ]
+            listed += "snmp" in {word.lower() for word in words}
+    return answered_in_part(
+        intent.snmp, "config system interface / set allowaccess",
+        f"on the interfaces that list snmp ({listed} in this text)",
+    )
+
+
 def _where_snmp_is_off(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> list[str]:
     """Leave out what a FortiGate whose SNMP service is off holds, and
     give the row.
@@ -2563,6 +2586,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_alias_beside_a_description(blocks, intent))
     intent.dropped_tier3_sections.extend(_out_of_their_vrf(intent, in_a_vrf))
     intent.dropped_tier3_sections.extend(_where_snmp_is_off(blocks, intent))
+    intent.dropped_tier3_sections.extend(_where_snmp_is_answered(blocks, intent))
     intent.dropped_tier3_sections.extend(_admin_settings_row(blocks))
     intent.dropped_tier3_sections.extend(_unread_block_rows(read))
 

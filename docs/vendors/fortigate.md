@@ -343,7 +343,11 @@ firewall translation is your primary need, see
   `sysinfo` block to the text and translate it again.  A user with a
   `mib-view`, with `queries disable` or with `status disable` is left
   out with the hosts it notifies, and a row counts them.  Up to 0.8.2
-  each of these was written as in force.  A
+  each of these was written as in force.  Where SNMP is on, a row says
+  that the FortiGate answers it on the interfaces whose `allowaccess`
+  or `ip6-allowaccess` lists `snmp` (Fortinet, CLI reference, `config
+  system interface`), and how many of the text's do: no output states
+  that, so limit SNMP on the target.  A
   record's `config hosts` table is two lists, by each entry's
   `host-type` (`any` where none is set): FortiOS answers a
   community's queries only from a manager within an entry of `any`

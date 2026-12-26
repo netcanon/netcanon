@@ -72,7 +72,11 @@ translatable with caveats:
   `management-plane`, `allow SNMP peer` or `allow all peer` with an
   address: Cisco, "Management Plane Protection Commands", as its text
   is indexed); a row counts them, and up to 0.8.2 they were written for
-  every host.  A host is read only where its line states `udp-port
+  every host.  With interfaces named and no host, "no interfaces except
+  designated management interfaces accept network management traffic"
+  (Cisco, "Implementing Management Plane Protection", as its text is
+  indexed): the communities are read, and a row says to limit SNMP on
+  the target, unless `interface all` allows SNMP.  A host is read only where its line states `udp-port
   162`: Cisco's IOS XR command reference gives 161 as the default
   port of `snmp-server host`, the tree holds no host's port, and
   every output writes a host to port 162, so a host whose line names

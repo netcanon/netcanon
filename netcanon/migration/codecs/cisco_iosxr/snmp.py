@@ -39,7 +39,9 @@ interfaces management traffic is taken on, a protocol at a time, and
 ``allow {snmp | all} peer`` with ``address ipv4 <prefix>`` under it names
 the hosts it is taken from (Cisco, "Management Plane Protection
 Commands").  The tree has no form for such hosts, so a router that names
-some leaves every community out (:func:`_answered_to_peers`).
+some leaves every community out (:func:`_answered_to_peers`).  With no
+host named, the communities are read, and a row says that SNMP is
+answered on some interfaces only (:func:`_answered_on_some_interfaces`).
 
 What is written.  Each community, ``RO`` or ``RW``; the location and
 the contact; and each v1/v2c host as ``snmp-server host <address> traps
@@ -73,6 +75,7 @@ from .._helpers import (
     trap_only_community,
     v3_trap_user_not_written,
 )
+from .._snmp_reach import answered_in_part
 
 #: The words of an ``snmp-server`` line this module reads (the second
 #: word of the line).
@@ -200,6 +203,27 @@ def _answered_to_peers(raw: str) -> bool:
     return False
 
 
+def _answered_on_some_interfaces(raw: str) -> bool:
+    """Whether the management plane of *raw* names interfaces, and not
+    every one for SNMP: "no interfaces except designated management
+    interfaces accept network management traffic destined to the
+    device" once it does (Cisco, "Implementing Management Plane
+    Protection", as its text is indexed).  ``interface all`` that
+    allows SNMP, or every protocol, is no limit."""
+    inside = named = every = False
+    for line in ticked(raw.splitlines()):
+        words = line.lower().split()
+        if not words or words[0] == "!":
+            continue
+        if not line[0].isspace():
+            inside = words == ["control-plane"]
+        elif inside and words[0] == "interface":
+            named, every = True, words[1:] == ["all"]
+        elif inside and every and words in (["allow", "snmp"], ["allow", "all"]):
+            return False
+    return named
+
+
 def read_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     """The SNMP an IOS XR config states, and the rows of what is left
     out.
@@ -244,10 +268,16 @@ def read_snmp(raw: str) -> tuple[CanonicalSNMP | None, list[str]]:
     ]
     if not seen:
         return None, rows
-    return CanonicalSNMP(
+    snmp = CanonicalSNMP(
         communities=communities.read(), location=location, contact=contact,
         trap_hosts=hosts,
-    ), rows
+    )
+    if _answered_on_some_interfaces(raw):
+        rows += answered_in_part(
+            snmp, "control-plane management-plane",
+            "on the interfaces its management plane allows it on",
+        )
+    return snmp, rows
 
 
 def snmp_lines(snmp: Any) -> list[str]:

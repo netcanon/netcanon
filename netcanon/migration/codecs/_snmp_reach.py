@@ -178,6 +178,31 @@ def may_be_off_rows(raw: str, snmp: CanonicalSNMP | None) -> list[str]:
     ]
 
 
+def answered_in_part(snmp: CanonicalSNMP | None, head: str, where: str) -> list[str]:
+    """The row for a source that answers SNMP on some of its interfaces
+    or addresses only.  The tree holds no such limit, and what it limits
+    is translated: a host the source answers there is one the output
+    answers too, and which of the target's interfaces are meant is the
+    reader's to say.
+
+    Args:
+        snmp: The SNMP record the parser made, or ``None``.
+        head: The statement, as the row begins
+            (``service snmp listen-address``).
+        where: Where the source answers (``on ...``, ``at ...``).
+
+    Returns:
+        The row, or none where the tree holds no community and no user.
+    """
+    if snmp is None or not (snmp.communities or snmp.v3_users):
+        return []
+    return [
+        f"{head}: the source answers SNMP {where} only, and the output does "
+        "not state it: limit SNMP on the target in the same way, or to the "
+        "hosts that may ask; not translated"
+    ]
+
+
 def says_nothing(snmp: CanonicalSNMP | None) -> bool:
     """Whether *snmp* holds nothing any more, so that the tree is given
     none rather than an empty one."""

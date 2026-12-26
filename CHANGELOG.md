@@ -1456,9 +1456,11 @@ timestamp if your timezone matters for an audit.
     FortiOS without `set status enable` under `config system snmp
     sysinfo`, RouterOS without `/snmp set enabled=yes`.
   - A list of hosts over all of SNMP: EOS `snmp-server ipv4 | ipv6
-    access-list`, IOS XR management plane protection with named peers;
-    and on one user: NX-OS `use-ipv4acl`, RouterOS `addresses` and
-    `read-access=no`, a FortiOS user's `mib-view` and `queries disable`.
+    access-list`, IOS XR management plane protection with named peers,
+    AOS-S `ip authorized-managers` and `ipv6 authorized-managers` unless
+    the line names another method than SNMP; and on one user: NX-OS
+    `use-ipv4acl`, RouterOS `addresses` and `read-access=no`, a FortiOS
+    user's `mib-view` and `queries disable`.
   - SNMP in another VRF only: EOS and RouterOS.
   - SNMPv3 only: AOS-S `snmpv3 only` and AOS-CX `snmp-server
     snmpv3-only`.
@@ -1468,13 +1470,13 @@ timestamp if your timezone matters for an audit.
   counts them. **FortiOS and RouterOS print no line for a setting at its
   default, so a text without the line that switches SNMP on counts as
   switched off**: if you paste a part of a config, include that line.
-  Two limits are known and not carried yet, and their row says so: Junos
-  `snmp interface`, the interfaces SNMP is answered on, and AOS-S `ip
-  authorized-managers`, the hosts that may manage the switch, by SNMP
-  too. Where no page read says what a statement does to SNMP (AOS-S `no
-  snmp-server enable`, `no snmp-server` beside communities) the row says
-  what to check. A limit by interface or listening address is still not
-  carried for VyOS, FortiOS, OPNsense and OS10, and has no row there.
+  A limit by interface or by the source's own address is not carried,
+  and a row says so: Junos `snmp interface`, IOS XR management plane
+  protection with no peer named, VyOS `listen-address` and FortiOS
+  `allowaccess`; OPNsense's `<listen>` is a row of its path. Set the
+  same limit on the target. Where no page read says what a statement
+  does to SNMP (AOS-S `no snmp-server enable`, `no snmp-server` beside
+  communities) the row says what to check.
 
   A text that holds nothing but such communities, as one pasted FortiOS
   block does, names the missing line in the first sentence of the job's

@@ -342,15 +342,17 @@ lossy where vendors disagree on representation.
   it writes `snmp-server vrf default` now).  What a source limits
   over the whole of SNMP is left out and counted in a row, in these
   forms: a list of hosts over all of SNMP (EOS; IOS XR
-  management plane protection with named peers; an ACL on an NX-OS
-  user), SNMP in another VRF only (EOS, RouterOS), SNMPv3 only (AOS-CX,
+  management plane protection with named peers; AOS-S `ip | ipv6
+  authorized-managers`, unless its line names another method than SNMP;
+  an ACL on an NX-OS user), SNMP in another VRF only (EOS, RouterOS), SNMPv3 only (AOS-CX,
   AOS-S), and SNMP switched off (EOS, NX-OS, Junos, FortiOS, RouterOS).
   FortiOS and RouterOS print no line where SNMP is off, so a text without the line
-  that switches it on counts as off.  Not covered: a limit by interface
-  (Junos `snmp interface`) and the hosts of AOS-S `ip
-  authorized-managers`, which their rows say, and with no row OS10 `snmp-server
-  vrf`, OPNsense's listen interfaces, a VyOS `listen-address` and
-  FortiOS `allowaccess`, whose communities and users are written.  A
+  that switches it on counts as off.  A limit by interface or by the
+  source's own address is not carried: the communities and the users are
+  written, and a row says where the source answers them (Junos `snmp
+  interface`, IOS XR management plane protection with no peer named, a
+  VyOS `listen-address`, FortiOS `allowaccess`; for OPNsense the row is
+  the path of the setting, `<listen>`).  A
   RouterOS or AOS-CX output with no community closes the built-in one
   those platforms have; an AOS-S output leaves the switch's own
   `public` as it is.  Up to 0.8.2 none of this was so.  From 0.8.0 to 0.8.2
