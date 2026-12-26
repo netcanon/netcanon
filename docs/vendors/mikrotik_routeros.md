@@ -36,7 +36,15 @@ export's hostname and users were in no output.
   `disabled=yes` is held by the router and answers on nothing: it is
   left out, and a row says so (`disabled: ip address <prefix>`,
   `ipv6 address` for IPv6).  ⚠️ Up to 0.8.2 the flag was not read,
-  and such an address came out live on every target.  RouterOS has one
+  and such an address came out live on every target.  An interface is
+  shut where the last line of the text shuts it: `disable ether5`, `set
+  wan disabled=yes` or `[ find name=wan ]`, in its own menu or in
+  `/interface`, by its name or its factory name, and one that is
+  removed is written shut.  A line that may shut
+  one and does not say which (a number, another search, a script)
+  shuts nothing, and a row says how many there are: check the ports
+  before you connect them.  Up to 0.8.2 all of these were passed over.
+  RouterOS has one
   MTU: another vendor's IP MTU of its own is written as `mtu` where
   no other MTU is stated, and is lost where one is (the job's
   report says so).  A sub-interface of another vendor (IOS-XE

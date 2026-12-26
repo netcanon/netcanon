@@ -1642,6 +1642,16 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **From RouterOS, a port that a later line shuts is shut.** In a typed
+  text, `disable ether5` or `set wan disabled=yes` below the line of the
+  port was passed over, so the port came out open, in a job that said
+  nothing. The last line stands now, for ports, VLAN, bridge, bonding
+  and tunnel interfaces, and a VRRP instance shut so is left out. A line
+  that shuts a port by a number, or in a form that is not read, does not
+  say which: no port is shut on its word, and a row says how many such
+  lines there are. Check the ports before you connect them. An export
+  never holds such lines.
+
 - **From RouterOS, SNMP that a later line switches off is off.** In a
   typed text, `set enab=no`, `se enabled=no` or `Set enabled=no` under
   `/snmp` was passed over, so the communities of a router that answers no

@@ -81,6 +81,7 @@ from .._snmp_reach import (
 )
 from ..base import ParseError
 from .later_lines import Unsettled, begins_a_command, settle, stated
+from .later_ports import may_be_shut_row, says_state_only, shut_by_later_lines
 from .port_names import classify_port_name, is_factory_port_name
 
 logger = logging.getLogger(__name__)
@@ -270,6 +271,11 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             dhcp.other.setdefault(section, []).extend(lines)
         elif section == "/radius":
             radius_left_out += _parse_radius(lines, intent)
+        elif section == "/interface" and all(
+            says_state_only(line, _parse_kv) for line in ticked(lines)
+        ):
+            # Read below, once every interface is known.
+            pass
         elif lines:
             # No handler reads this menu: a row says so
             # (:func:`.._tier3_detection.unread_menu_rows`).  Up to
@@ -278,6 +284,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             if section == "/user group":
                 group_lines.extend(lines)
 
+    may_shut = shut_by_later_lines(sections, iface_by_name, vrrp_scratch, _parse_kv)
+    if may_shut:
+        intent.dropped_tier3_sections.append(may_be_shut_row(may_shut))
     users_disabled, records_in_doubt, built_in = _parse_snmp_community(
         community_lines, intent, communities, users_limited,
     )
@@ -1727,7 +1736,7 @@ def _vrrp_held_disabled(
     return [
         ("disabled-vrrp", ["interface", "vrrp", name])
         for name, scratch in vrrp_scratch.items()
-        if scratch["disabled"]
+        if scratch["disabled"] and not scratch.get("removed")
     ]
 
 

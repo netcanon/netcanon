@@ -114,6 +114,10 @@ netcanon/migration/codecs/<vendor>/
 │                       # line that cannot be tied to a record is given
 │                       # back, for the caller to close what it may
 │                       # have limited
+├── later_ports.py      # (mikrotik_routeros) which interfaces such lines
+│                       # shut: only the state is taken, by a name the
+│                       # port has or has had, and a line that does not
+│                       # say which port it shuts is counted for a row
 ├── systems.py          # (juniper_junos) the logical systems and the
 │                       # tenants of a config, which are routers of
 │                       # their own and are not read: which interfaces
