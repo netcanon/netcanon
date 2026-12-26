@@ -66,6 +66,16 @@
       targetHits[effective].push(src);
     });
 
+    // Said before the choice: the output cannot show what is not in it.
+    var dropNote = document.createElement('p');
+    dropNote.className = 'mig-rename-vlans-drop-note';
+    dropNote.setAttribute('data-testid', 'migrate-rename-vlans-drop-note');
+    dropNote.textContent = 'Dropping a VLAN also drops its routed interface '
+      + 'and every sub-interface with its tag, with their addresses and the '
+      + 'static routes and DHCP pools that name them. The job\'s warnings '
+      + 'name each.';
+    sectionsEl.appendChild(dropNote);
+
     var table = document.createElement('table');
     table.className = 'mig-rename-table';
     table.setAttribute('data-testid', 'migrate-rename-vlans-table');

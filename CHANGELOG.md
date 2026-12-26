@@ -1486,6 +1486,21 @@ timestamp if your timezone matters for an audit.
   the interfaces of two VLANs are.  A port's untagged frames that go to
   one of the two only are said, and the job is `partial`.
 
+- **A VLAN that a VLAN map drops takes its routed sub-interface with
+  it, on every target.**  Only the VLAN's own interface went.  A
+  sub-interface with the VLAN's tag stayed and its tag was cleared: onto
+  IOS-XE, EOS and NX-OS it was one with an address and no encapsulation
+  line, onto VyOS `vif 20` and onto FortiOS `set vlanid 20`, which carry
+  VLAN 20 still, in a job that could say `completed`.  0.8.2 does that
+  too: look again at a conversion for which a VLAN with a routed
+  sub-interface was dropped.  Now it is removed, and the job names it
+  with its addresses and VRRP groups, and the routes, DHCP pools,
+  tracked interfaces, VTEP and tunnel sources that named it; the same is
+  said of a VLAN's own interface, whose addresses were not named.  An
+  entry of the port map for an interface that went with its VLAN is said
+  not to have been used.  The VLANs pane says what a drop takes with it
+  before it is chosen.
+
 - **A FortiOS interface's `set description` is translated.**  A FortiOS
   interface has two texts, `set alias` (at most 25 characters) and `set
   description` (at most 255).  The parser read the alias only.  A

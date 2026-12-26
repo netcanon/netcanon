@@ -87,8 +87,11 @@ that are not, the one the map moves is left out with what refers to it,
 since the source keeps their networks apart.  Dropped with its VLAN, an
 interface takes what refers to it, and the job says so.
 
-A routed sub-interface is not a VLAN's interface: its 802.1Q tag is
-rewritten, and its name stands -- but on a target that names one by its
+A routed sub-interface is not a VLAN's interface, and with its VLAN
+dropped it goes as one does: its tag cleared, its addresses were on an
+interface of no VLAN, or of VLAN 20 still where the target reads the tag
+in its name.  Its outer tag decides; the inner one is a customer's.
+Renumbered, its 802.1Q tag is rewritten, and its name stands -- but on a target that names one by its
 tag (VyOS ``eth1 vif 20`` is ``eth1.20`` and carries VLAN 20), where it
 goes with its tag.  On every target two that end on one tag of one port
 are one, by the same rules.
@@ -151,6 +154,10 @@ class VlanRenameResult(BaseModel):
     taken: TakenWithDrops = Field(default_factory=TakenWithDrops)
     """What went with the interfaces of the dropped VLANs: a static
     route out of one, a DHCP pool on one."""
+
+    gone: dict[str, int] = Field(default_factory=dict)
+    """Each interface that went with its dropped VLAN, a sub-interface
+    among them, to that VLAN: its name as in :attr:`interfaces`."""
 
     left_out: list[str] = Field(default_factory=list)
     """A row for each interface that is not in the output: the map made
@@ -400,7 +407,7 @@ def translate_vlan_ids(  # noqa: C901
     # Which VLAN each EVPN instance is of, before a name moves (Pass 4).
     evpn_instances = vlan_instances(intent)
 
-    unnamed = _give_merged_vlans_their_interfaces(intent, renames, drops, interface_name)
+    unnamed = _give_vlans_their_interfaces(intent, renames, drops, interface_name)
 
     # Build the post-rewrite vlans list.  We defer actually assigning
     # back onto intent.vlans until we've resolved all collisions,
@@ -521,26 +528,11 @@ def translate_vlan_ids(  # noqa: C901
         # renders ``encapsulation dot1Q <old>`` on the renumbered VLAN —
         # L3 dead on deploy.  Rewrite like access_vlan.  The inner tag
         # of a Q-in-Q sub-interface is a customer's tag inside this
-        # VLAN, not a VLAN of the device: a map does not move it, and
-        # it goes with the outer tag it is inside of.
-        if iface.dot1q_vlan is not None:
-            if iface.dot1q_vlan in drops:
-                inner = (
-                    f" and its inner tag {iface.dot1q_inner_vlan}"
-                    if iface.dot1q_inner_vlan is not None else ""
-                )
-                result.warnings.append(
-                    f"vlan_rename: interface {iface.name!r} had 802.1Q "
-                    f"sub-interface VLAN {iface.dot1q_vlan} which was dropped "
-                    f"— tag{inner} cleared"
-                )
-                iface.dot1q_vlan = None
-                iface.dot1q_inner_vlan = None
-                # The port's untagged frames went to the tag.
-                iface.dot1q_native = False
-            elif iface.dot1q_vlan in renames:
-                old_tags[id(iface)] = iface.dot1q_vlan
-                iface.dot1q_vlan = renames[iface.dot1q_vlan]
+        # VLAN, not a VLAN of the device: a map does not move it.  One
+        # whose VLAN is dropped goes with it (pass 2b).
+        if iface.dot1q_vlan in renames:
+            old_tags[id(iface)] = iface.dot1q_vlan
+            iface.dot1q_vlan = renames[iface.dot1q_vlan]
 
         # Trunk allowed list — remove drops, rename renames, dedupe.
         #
@@ -703,9 +695,17 @@ def translate_vlan_ids(  # noqa: C901
     # definitions alongside the renumbered ones.  The flattened canonical tree
     # already carries the semantics, so clear the bodies + apply-group refs
     # once IDs have moved — mirrors the port-rename orchestrator + sanitizer.
-    if (result.applied or result.dropped) and (
-        intent.group_content or intent.apply_groups
-    ):
+    # Where no VLAN record moved, only the tag of a sub-interface, a body
+    # that does not hold the tag is as right as it was, and it can say
+    # what the tree does not.
+    moved_tags = {str(tag) for tag in (*old_tags.values(), *result.gone.values())}
+    if (
+        result.applied or result.dropped
+        or any(
+            not moved_tags.isdisjoint(line)
+            for body in intent.group_content.values() for line in body
+        )
+    ) and (intent.group_content or intent.apply_groups):
         intent.group_content = {}
         intent.apply_groups = []
         result.warnings.append(
@@ -838,21 +838,22 @@ def _untagged_and_tagged_warning(vid: int, ports: list[str]) -> str:
     )
 
 
-def _give_merged_vlans_their_interfaces(
+def _give_vlans_their_interfaces(
     intent: CanonicalIntent,
     renames: dict[int, int],
     drops: set[int],
     interface_name: Callable[[int], str] | None,
 ) -> set[int]:
-    """Give each VLAN of *intent* the map makes one with another, and that
-    has an address and no interface, its interface (in place), where
-    another of them has one.
+    """Give each VLAN of *intent* that has an address and no interface
+    its interface (in place), where the map drops it, or makes it one
+    with another VLAN that has one.
 
     A Junos ``irb`` unit of which the config says nothing but an address
     is on its VLAN's record alone, for the renderer to make an interface
     of.  Merged with a VLAN that has an interface there would be none to
     compare that with, and the renderer, finding one, made no other: the
-    address was in no line of the output.
+    address was in no line of the output.  Dropped with its VLAN it went
+    with nothing said.
 
     The addresses of the interface the other one has go on its VLAN's
     record too, as :func:`~.transforms.project_svi_to_vlan` puts them: a
@@ -868,10 +869,11 @@ def _give_merged_vlans_their_interfaces(
         if vlan.id not in drops:
             ends.setdefault(renames.get(vlan.id, vlan.id), []).append(vlan.id)
     merged = [ids for ids in ends.values() if len(ids) > 1]
-    if not merged:
+    if not merged and not drops:
         return set()
     have = vlans_with_an_interface(intent)
     wanted = {vid for ids in merged if have.intersection(ids) for vid in ids} - have
+    wanted |= drops - have
     vlans = [vlan for vlan in intent.vlans if vlan.id in wanted and vlan.ipv4_addresses]
     if not vlans:
         return set()
@@ -894,7 +896,7 @@ def _give_merged_vlans_their_interfaces(
         intent.interfaces.append(svi)
     return {
         id(svi) for vlan, svi in zip(vlans, made, strict=True)
-        if not (interface_name and interface_name(vlan.id))
+        if vlan.id not in drops and not (interface_name and interface_name(vlan.id))
     }
 
 
@@ -957,7 +959,8 @@ def _move_their_interfaces(
     """Take each VLAN's routed interface where the map takes the VLAN
     (in place), and everything that refers to it.
 
-    And each sub-interface, on its own port: a port carries a tag once,
+    And each sub-interface: with a VLAN that is dropped it goes, as the
+    VLAN's interface does.  Renumbered, on its own port: a port carries a tag once,
     so two the map gives one tag are one interface, as two VLAN
     interfaces are.  Where the target names it by its tag it is renamed
     too: left as ``eth1.20`` with its tag moved to 99, a VyOS ``vif 20``
@@ -981,7 +984,7 @@ def _move_their_interfaces(
         named_by_tag: As :func:`translate_vlan_ids`.
         unnamed: The ``id()`` of each interface that was made for the map
             and has no name on the target
-            (:func:`_give_merged_vlans_their_interfaces`).
+            (:func:`_give_vlans_their_interfaces`).
     """
     old_tags = old_tags or {}
     # Each VLAN interface by the id its VLAN has now ("" is no port), and
@@ -990,7 +993,7 @@ def _move_their_interfaces(
     by_new_id: dict[
         tuple[str, int, int | None], list[tuple[int, CanonicalInterface]]
     ] = {}
-    gone: dict[str, int] = {}
+    _drop_their_interfaces(intent, drops, old_tags, result)
     for iface in intent.interfaces:
         if iface.dot1q_vlan is not None:
             old_tag, inner = old_tags.get(id(iface), iface.dot1q_vlan), iface.dot1q_inner_vlan
@@ -1015,19 +1018,9 @@ def _move_their_interfaces(
         vlan_id = its_vlan(iface)
         if vlan_id is None:
             continue
-        if vlan_id in drops:
-            gone[iface.name] = vlan_id
-            continue
         by_new_id.setdefault(
             ("", renames.get(vlan_id, vlan_id), None), [],
         ).append((vlan_id, iface))
-    for name, vlan_id in gone.items():
-        result.warnings.append(
-            f"vlan_rename: SVI interface {name!r} removed because VLAN "
-            f"{vlan_id} was dropped"
-        )
-    if gone:
-        _strip_dropped_ports(intent, set(gone), result.taken)
 
     moves: dict[str, str] = {}
     ids: dict[str, tuple[int, int]] = {}
@@ -1094,10 +1087,83 @@ def _move_their_interfaces(
         )
         moves[iface.name] = name
     _take_off_the_vlans(intent, off)
-    result.interfaces.update(dict.fromkeys(gone))
     result.interfaces.update(moves)
     if moves:
         rewrite_port_names(intent, lambda name: moves.get(name, name), units=False)
+
+
+def _drop_their_interfaces(
+    intent: CanonicalIntent,
+    drops: set[int],
+    old_tags: dict[int, int],
+    result: VlanRenameResult,
+) -> None:
+    """Take out of *intent* the interface of each VLAN of *drops*, and
+    each sub-interface with its tag, with what refers to them (in place).
+    The output cannot show what is not in it, so what each had is said.
+
+    Args:
+        intent: The tree.
+        drops: The ids of the VLANs dropped.
+        old_tags: As :func:`_move_their_interfaces`: a sub-interface the
+            same map moves ONTO a dropped VLAN's id is not that VLAN's.
+        result: Gets the warnings, :attr:`VlanRenameResult.gone`,
+            :attr:`VlanRenameResult.interfaces` and
+            :attr:`VlanRenameResult.taken`.
+    """
+    if not drops:
+        return
+    out: list[CanonicalInterface] = []
+    for iface in intent.interfaces:
+        tagged = iface.dot1q_vlan is not None
+        vlan_id = old_tags.get(id(iface), iface.dot1q_vlan) if tagged else its_vlan(iface)
+        if vlan_id not in drops:
+            continue
+        out.append(iface)
+        result.gone[iface.name] = vlan_id
+        had = _what_it_had(iface)
+        result.warnings.append(
+            f"vlan_rename: {'sub-interface' if tagged else 'SVI interface'} "
+            f"{iface.name!r} removed because VLAN {vlan_id} was dropped"
+            + (f", and with it {_the_first(had)}" if had else "")
+        )
+        if iface.dot1q_native:
+            result.warnings.append(
+                f"vlan_rename: {iface.name!r} had the UNTAGGED traffic of its "
+                f"port, as VLAN {vlan_id}: no interface of the output has it now"
+            )
+    if not out:
+        return
+    _strip_dropped_ports(intent, set(result.gone), result.taken)
+    result.interfaces.update(dict.fromkeys(result.gone))
+    _say_what_is_not_reached(intent, out, "an interface that went with its VLAN", result)
+
+
+def _what_it_had(iface: CanonicalInterface) -> list[str]:
+    """What the hosts of a network reach *iface* by, each in words."""
+    had = []
+    for address in (*iface.ipv4_addresses, *iface.ipv6_addresses):
+        had.append(f"{address.ip}/{address.prefix_length}")
+        if address.virtual_gateway_address:
+            had.append(f"virtual gateway {address.virtual_gateway_address}")
+    if iface.dhcp_client:
+        had.append("its address from DHCP")
+    if iface.dhcp_client_v6:
+        had.append("the IPv6 address it asks for")
+    had.extend(
+        f"{group.mode.upper()} group {group.group_id}"
+        + (f" ({', '.join(virtual)})" if (virtual := [
+            *group.virtual_ips, *group.virtual_ipv6s,
+        ][:_NAMED]) else "")
+        for group in iface.vrrp_groups
+    )
+    return had
+
+
+def _the_first(things: list[str]) -> str:
+    """*things* as a warning names them: the first few, and a count."""
+    more = len(things) - _NAMED
+    return ", ".join(things[:_NAMED]) + (f" and {more} more" if more > 0 else "")
 
 
 def _called_as(
@@ -1179,19 +1245,28 @@ def _leave_out(
         result.interfaces[iface.name] = None
     _strip_dropped_ports(intent, set(apart), result.taken_with_left_out)
     _take_off_the_vlans(intent, off)
+    _say_what_is_not_reached(intent, out, "an interface left out", result)
+
+
+def _say_what_is_not_reached(
+    intent: CanonicalIntent,
+    out: list[CanonicalInterface],
+    went: str,
+    result: VlanRenameResult,
+) -> None:
+    """Warn of the static routes whose next hop was on a network of *out*
+    (:func:`_next_hops_not_reached`); *went* is what the line calls one."""
     unreached = _next_hops_not_reached(intent, out)
     if unreached:
-        more = len(unreached) - _NAMED_ROUTES
         result.warnings.append(
             f"vlan_rename: {len(unreached)} static route(s) are not removed, though "
-            f"their next hop was on the network of an interface left out and no other "
-            f"interface is on it: {', '.join(unreached[:_NAMED_ROUTES])}"
-            + (f" and {more} more" if more > 0 else "")
+            f"their next hop was on the network of {went} and no other "
+            f"interface is on it: {_the_first(unreached)}"
         )
 
 
-#: How many routes a warning names before it counts the rest.
-_NAMED_ROUTES = 8
+#: How many things a warning names before it counts the rest.
+_NAMED = 8
 
 
 def _held(iface: CanonicalInterface) -> set[tuple[str, int]]:
@@ -1449,6 +1524,7 @@ def build_vlan_rename_transform(
         result.dropped.extend(outcome.dropped)
         result.warnings.extend(outcome.warnings)
         result.interfaces.update(outcome.interfaces)
+        result.gone.update(outcome.gone)
         result.taken.add(outcome.taken)
         result.left_out.extend(outcome.left_out)
         result.taken_with_left_out.add(outcome.taken_with_left_out)

@@ -825,6 +825,7 @@ surfaces under a shared left-rail navigation):
 | `migrate-rename-vlans-pane`           | `<div>`    | VLANs category pane wrapper.  `active` CSS class when visible |
 | `migrate-rename-vlans-empty`          | `<div>`    | Empty-state message when the source config declared no VLANs |
 | `migrate-rename-vlans-sections`       | `<div>`    | Container the VLAN pane renderer clears and rebuilds on each call |
+| `migrate-rename-vlans-drop-note`      | `<p>`      | What dropping a VLAN takes with it (its interface, the sub-interfaces with its tag, their addresses, routes and DHCP pools), above the table: said before the choice |
 | `migrate-rename-vlans-table`          | `<table>`  | The single VLAN rewrite table — no per-kind sections, since VLAN IDs don't have a physical taxonomy |
 | `migrate-rename-vlan-row-<id>`        | `<tr>`     | One per source VLAN; `<id>` is the literal integer source VLAN ID (e.g. `10`, `4094`).  CSS classes `has-override` / `has-drop` / `has-auto-drop` / `has-collision` signal row state |
 | `migrate-rename-vlan-override-<id>`   | `<input>`  | Integer target-ID input.  `type="number"` with `min=1 max=4094`; blank = accept auto default.  A number that is no VLAN id (out of range, not a whole number) is not sent and takes the place of any earlier entry for that VLAN: the field goes on showing it with `aria-invalid="true"` and the title "Not a VLAN id (1-4094): nothing is sent for VLAN <id>", also after the table is redrawn.  The map, the preview and the summary change on every key; the table is redrawn when the field is left |

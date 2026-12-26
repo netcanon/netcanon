@@ -2766,6 +2766,28 @@ class TestRenameModalLeftRail:
         override = page.locator('[data-testid="migrate-rename-vlan-override-10"]')
         expect(override).to_be_visible()
 
+    def test_what_a_drop_takes_is_said_before_it_is_chosen(
+        self, migrate_with_cisco_to_aruba: MigratePage, page: Page,
+    ):
+        """The interface of a dropped VLAN goes with it, and so does a
+        sub-interface with its tag: the operator reads that above the
+        drop buttons, not in the job's warnings afterwards."""
+        page.locator('[data-testid="migrate-rename-open-btn"]').click()
+        page.locator('[data-testid="migrate-rename-rail-vlans"]').click()
+        note = page.locator('[data-testid="migrate-rename-vlans-drop-note"]')
+        drop = page.locator('[data-testid="migrate-rename-vlan-drop-10"]')
+        expect(drop).to_have_text("drop")
+        expect(note).to_be_visible()
+        for words in ("routed interface", "sub-interface", "addresses", "static routes"):
+            expect(note).to_contain_text(words)
+        above, below = note.bounding_box(), drop.bounding_box()
+        assert above and below
+        assert above["y"] + above["height"] <= below["y"]
+        # Once, also after the table is drawn again.
+        drop.click()
+        expect(drop).to_have_text("un-drop")
+        expect(note).to_have_count(1)
+
     def test_vlan_rail_count_matches_source_vlans(
         self, migrate_with_cisco_to_aruba: MigratePage, page: Page,
     ):

@@ -1050,6 +1050,16 @@ def run_plan_with_overrides(  # noqa: C901
         job.warnings.extend(what_went_lines(
             "vlan_rename", dropped="VLAN's interface", **vlan_result.taken.model_dump(),
         ))
+        # A name an entry of the port map gave to one of them is in no
+        # line of the output either: the VLAN map is applied after it.
+        # Unquoted: the page reads a quoted name as a row of its table.
+        job.warnings.extend(
+            f"vlan_rename: the entry {name} -> {value.strip()} of the port map was "
+            f"not used: VLAN {vlan_result.gone[value.strip()]} is dropped, and the "
+            f"interface with it"
+            for name, value in (port_rename_map or {}).items()
+            if isinstance(value, str) and value.strip() in vlan_result.gone
+        )
         # An interface whose VLAN the map made one with that of an
         # interface in another routing table is not in the output, and
         # nothing else says so where a program looks.  Nor for one that

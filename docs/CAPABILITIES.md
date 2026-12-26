@@ -2811,15 +2811,24 @@ goes along:
   of the port map that names a sub-interface with a number other than
   its tag (`eth1.77`) stands before the VLAN map: a `/* review */` line
   and a warning say that it carries VLAN 77;
-* `null` drops the VLAN with its interface, and the job says which
-  routes and pools went with it.
+* `null` drops the VLAN with its interface, and with each routed
+  sub-interface that has its tag (the outer one of two).  The job names
+  each, with its addresses and VRRP groups and the routes, DHCP pools,
+  tracked interfaces, VTEP and tunnel sources that named it, and stays
+  `completed`: it is what you asked for.  Where the sub-interface had
+  its port's untagged traffic a warning says that too.  A static route
+  by a next hop on its network is not removed, and a warning names it.
+  An entry of the port map for such an interface is not used, and a
+  warning says so.
 
 Up to 0.8.2 that was so on EOS, IOS-XE, NX-OS and AOS-S alone, for one
 VLAN at a time and without the route.  The other targets had the
 address on both the old interface and a new one.  Two interfaces in
-different VRFs were joined, and two sub-interfaces that ended on one tag
+different VRFs were joined, a sub-interface whose VLAN was dropped was
+written without its tag, or with it (VyOS, FortiOS), and two sub-interfaces that ended on one tag
 of a port were written as two, in jobs that could say `completed`: look
-again at a conversion for which a VLAN map made two VLANs one.
+again at a conversion for which a VLAN map dropped a VLAN or made two
+VLANs one.
 
 Up to 0.8.2, too, an entry for a VLAN interface was not taken whole:
 most targets wrote the address a second time, under the

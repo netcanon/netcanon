@@ -372,7 +372,7 @@ class TestDot1qAndVxlanRewrite:
         assert intent.vxlan_vnis[0].vlan_id == 20
         assert result.applied == {10: 20}
 
-    def test_drop_clears_dot1q_and_removes_vni(self):
+    def test_drop_takes_the_sub_interface_and_removes_vni(self):
         intent = CanonicalIntent(
             vlans=[CanonicalVlan(id=10, name="V10")],
             interfaces=[
@@ -381,9 +381,9 @@ class TestDot1qAndVxlanRewrite:
             vxlan_vnis=[CanonicalVxlan(vlan_id=10, vni=10010)],
         )
         result = translate_vlan_ids(intent, rename_map={10: None})
-        assert intent.interfaces[0].dot1q_vlan is None
+        assert intent.interfaces == []
         assert intent.vxlan_vnis == []
-        assert any("802.1Q sub-interface" in w for w in result.warnings)
+        assert any("sub-interface 'Gi0/1.10' removed" in w for w in result.warnings)
         assert any("VNI 10010" in w for w in result.warnings)
 
     def test_reference_only_via_dot1q_not_flagged(self):

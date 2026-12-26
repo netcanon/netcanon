@@ -803,17 +803,16 @@ def test_a_vyos_service_vlan_is_said(text: str) -> None:
 # --- the VLAN map --------------------------------------------------------------
 
 
-def test_a_dropped_outer_tag_takes_the_inner_with_it() -> None:
+def test_a_dropped_outer_tag_takes_the_sub_interface_with_it() -> None:
     intent = CanonicalIntent(interfaces=[CanonicalInterface(
         name="Gi0/1.20", dot1q_vlan=20, dot1q_inner_vlan=30,
         ipv4_addresses=[CanonicalIPv4Address(ip="203.0.113.1", prefix_length=24)],
     )])
     result = translate_vlan_ids(intent, {20: None})
-    iface = intent.interfaces[0]
-    assert (iface.dot1q_vlan, iface.dot1q_inner_vlan) == (None, None)
+    assert not intent.interfaces
     assert result.warnings == [
-        "vlan_rename: interface 'Gi0/1.20' had 802.1Q sub-interface VLAN "
-        "20 which was dropped — tag and its inner tag 30 cleared"
+        "vlan_rename: sub-interface 'Gi0/1.20' removed because VLAN 20 was "
+        "dropped, and with it 203.0.113.1/24"
     ]
 
 

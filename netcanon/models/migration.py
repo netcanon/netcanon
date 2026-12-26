@@ -448,7 +448,9 @@ class MigrationJob(BaseModel):
             before render — :class:`CanonicalVlan` entry removed,
             ``access_vlan`` detached, ``trunk_allowed_vlans``
             entries removed, ``trunk_native_vlan`` / ``voice_vlan``
-            cleared on affected interfaces.  A trunk left with no
+            cleared on affected interfaces, and the VLAN's routed
+            interface and each sub-interface with its tag removed
+            with what names them.  A trunk left with no
             entry allows no VLAN and is rendered so, with a warning
             in :attr:`warnings`; a list of every id (every VLAN) is
             left as it is.
