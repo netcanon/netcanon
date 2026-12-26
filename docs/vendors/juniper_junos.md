@@ -331,7 +331,7 @@ output is the EX / QFX form: a bundle's members are written under
   on every target, Junos included: no target writes an account with
   no password
 - **`apply-groups`** + group content — between two Junos configs
-  that move no port name and no VLAN, each applied group's body is
+  that move no port name, each applied group's body is
   written back statement for statement (Junos-specific structural
   primitive); see *Common gotchas*
 - Routing instances + VRFs
@@ -1302,11 +1302,16 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
 - **`apply-groups` content** is written back statement for
   statement between two Junos configs, and is **opaque to
   translation**: a group's body is kept as the source states it.
-  When a port name or a VLAN moves or is dropped, the bodies and
-  their `apply-groups` lines are left out and the config is written
-  flat -- what each group gave the tree is in it already -- and a
-  warning says so: a body kept would bring the old names back beside
-  the new ones.  When migrating TO Junos from a non-Junos source,
+  When a port name moves or is dropped, the bodies and their
+  `apply-groups` lines are left out and the config is written flat --
+  what was read of each group is in it already -- and a warning says
+  so: a body kept would bring the old names back beside the new ones.
+  When a VLAN moves or is dropped, only the lines of a group that name
+  it go: its number, its name where the VLAN is gone, its interface, and
+  a static route or a DHCP pool that went with that.  A line that names
+  others beside it (`members 10-30`) stays for the others.  A condition
+  of a filter or a policy stays as it is, since the term matches more
+  without it.  A warning counts both kinds for each group.  When migrating TO Junos from a non-Junos source,
   configs come out flat (no apply-groups inheritance).
 - **Renaming or dropping the bare `irb` in the rename modal does
   nothing to its units.**  Where a line configures the IRB device

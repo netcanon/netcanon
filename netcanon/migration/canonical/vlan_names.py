@@ -108,6 +108,7 @@ from pydantic import BaseModel, Field
 
 from .._routing_instances import name_vlan_instances, vlan_instances
 from .._tier3_detection import row_that_holds_the_job
+from .group_lines import take_out_lines_of_moved_vlans
 from .port_names import TakenWithDrops, _strip_dropped_ports, rewrite_port_names, split_unit
 from .transforms import (
     TRUNK_ALLOWED_SPECIFICITY_BOUND,
@@ -367,6 +368,9 @@ def translate_vlan_ids(  # noqa: C901
     # Collect which IDs exist in the source tree so "rename to
     # already-existing ID" is detectable.
     source_ids = {v.id for v in intent.vlans}
+    vlan_names_before = {
+        v.name for v in intent.vlans if v.name and (v.id in renames or v.id in drops)
+    }
 
     # (#49a) Warn on map entries whose source VLAN is present nowhere — not as
     # a stanza (source_ids) and not as an interface reference (rewritten by
@@ -465,6 +469,8 @@ def translate_vlan_ids(  # noqa: C901
     # ------------------------------------------------------------------
     # Pass 2 — update every VLAN-referring field on interfaces.
     # ------------------------------------------------------------------
+    names_before = {iface.name for iface in intent.interfaces}
+    routes_before = {(r.vrf, r.destination) for r in intent.static_routes}
     # The tag each sub-interface had, where the map gives it another.
     old_tags: dict[int, int] = {}
     for iface in intent.interfaces:
@@ -690,29 +696,21 @@ def translate_vlan_ids(  # noqa: C901
         intent, {vid: ri for vid, ri in kept_instances.items() if id(ri) not in still_said},
     )
 
-    # (#4) A rename/drop invalidates verbatim vendor-provenance group bodies
-    # (Junos apply-groups): re-emitting them resurrects the PRE-renumber VLAN
-    # definitions alongside the renumbered ones.  The flattened canonical tree
-    # already carries the semantics, so clear the bodies + apply-group refs
-    # once IDs have moved — mirrors the port-rename orchestrator + sanitizer.
-    # Where no VLAN record moved, only the tag of a sub-interface, a body
-    # that does not hold the tag is as right as it was, and it can say
-    # what the tree does not.
-    moved_tags = {str(tag) for tag in (*old_tags.values(), *result.gone.values())}
-    if (
-        result.applied or result.dropped
-        or any(
-            not moved_tags.isdisjoint(line)
-            for body in intent.group_content.values() for line in body
-        )
-    ) and (intent.group_content or intent.apply_groups):
-        intent.group_content = {}
-        intent.apply_groups = []
-        result.warnings.append(
-            "vlan_rename: cleared verbatim apply-group bodies because a "
-            "rename/drop was applied — group content was flattened into the "
-            "canonical tree to avoid resurrecting pre-rename VLAN ids"
-        )
+    renamed = {was for was, now in result.interfaces.items() if was != now}
+    if interface_name is not None:
+        # One with an address and nothing else is on its VLAN's record,
+        # and no interface of the tree has its name.
+        renamed |= {interface_name(vid) for vid in (*result.applied, *result.dropped)} - names_before
+    went = (result.taken, result.taken_with_left_out)
+    result.warnings.extend(take_out_lines_of_moved_vlans(
+        intent,
+        ids={*result.applied, *result.dropped, *old_tags.values(), *result.gone.values()},
+        names=vlan_names_before - {v.name for v in intent.vlans},
+        interfaces=renamed | (names_before - {iface.name for iface in intent.interfaces}),
+        routes=routes_before - {(r.vrf, r.destination) for r in intent.static_routes},
+        networks={n for taken in went for n in taken.lost_dhcp_pools}
+        - {pool.network for pool in intent.dhcp_servers},
+    ))
 
     logger.debug(
         "translate_vlan_ids: exit applied=%d dropped=%d warnings=%d",

@@ -1443,6 +1443,17 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VLAN map takes only the lines that name a moved VLAN out of a
+  Junos group.**  Between two Junos configs, a map that renumbered or
+  dropped any VLAN took out the body of every applied group, and a
+  warning said that what the groups hold had been kept.  It had been
+  only where a reader takes the statement.  Now the lines that name the
+  VLAN, or its interface, are not written back, the others stand, and a
+  warning counts the lines for each group.  If you ran a Junos config
+  through a VLAN map to Junos with 0.8.2, look at what its groups hold:
+  0.8.2 left out the statements it does not read, `authentication-order`
+  and SSH settings among them, whatever VLAN was moved.
+
 - **A packet filter that is in use is named, with the place.**  No
   output holds an access list or a firewall filter, and the job named
   its rules.  Where the filter was in use had no row on most platforms

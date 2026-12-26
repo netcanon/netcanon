@@ -398,8 +398,10 @@ class TestDot1qAndVxlanRewrite:
 
 
 class TestGroupContentFlattenedOnVlanRename:
-    """(#4) A VLAN renumber must clear verbatim apply-group bodies — else
-    the render re-emits the group's pre-renumber VLAN definitions."""
+    """(#4) A VLAN renumber must clear the verbatim body of an apply-group
+    of the lines that name the VLAN — else the render re-emits the
+    group's pre-renumber VLAN definitions.  The whole of it is in
+    ``test_a_group_loses_the_lines_of_a_moved_vlan.py``."""
 
     def test_rename_clears_group_content_and_warns(self):
         intent = CanonicalIntent(
