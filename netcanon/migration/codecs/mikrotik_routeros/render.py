@@ -1202,8 +1202,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # Each user written as a record, with the record's level: what
         # a v3 trap host may be sent as.
         written: dict[str, str] = {}
+        lines.append("/snmp community")
+        # Whether a community of this output has the default record.
+        taken_over = False
         if tree.snmp.communities or tree.snmp.v3_users:
-            lines.append("/snmp community")
             # The first community is the router's default one, renamed;
             # each other is added.  A community does not write unless
             # ``write-access=yes``, and answers only the network its
@@ -1211,8 +1213,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             # list is not one network never reaches here: the boundary
             # every render crosses leaves it out
             # (`writes_snmp_clients_of`, `netcanon.migration._snmp_clients`).
-            for number, c in enumerate(tree.snmp.communities):
-                command = "set [ find default=yes ]" if number == 0 else "add"
+            for c in tree.snmp.communities:
+                command = "add" if taken_over else "set [ find default=yes ]"
                 write = " write-access=yes" if c.read_write else ""
                 only = (
                     f" addresses={_quote_if_needed(c.clients[0])}"
@@ -1221,6 +1223,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 lines.append(
                     f"{command} name={_quote_if_needed(c.community)}{write}{only}"
                 )
+                taken_over = True
             for u in tree.snmp.v3_users:
                 # ⚠️ `authentication-password=` takes the operator's
                 # PASSPHRASE -- RouterOS derives the localised USM key from it.
@@ -1339,7 +1342,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 lines.append(" ".join(add_parts))
                 if u.auth_protocol:
                     written[u.name] = "priv" if u.priv_protocol else "auth"
-            lines.append("")
+        if not taken_over:
+            lines.extend(_built_in_community_off(targets))
+        lines.append("")
         # The record the trap hosts are sent, named once it is made
         # (it is one of the communities added above).
         if sent and sent != tree.snmp.trap_community:
@@ -2080,6 +2085,34 @@ _SNMPV3_AUTH = {
 _SNMPV3_PRIV = {
     "des": "DES", "aes": "AES", "aes128": "AES", "aes256": "AES256",
 }
+
+
+def _built_in_community_off(targets: list[str]) -> list[str]:
+    """The lines for an SNMP service that runs with no community written.
+
+    RouterOS has a community of its own: ``public``, read-only, from
+    every address (MikroTik, SNMP).  The first community written takes
+    its record over; with none, the service the output turns on would
+    answer everyone by that name.
+
+    ``trap-community`` is that record too where nothing names another,
+    and no page read says whether RouterOS sends traps as a record that
+    is switched off.  So where *targets*, the hosts sent v1 / v2c traps,
+    are written, the line says what to check, and holds the job.
+    """
+    said = (
+        "# no community is translated: the built-in one, which "
+        "answers every address, is switched off"
+    )
+    if targets:
+        said = "# " + review_line(
+            "/snmp trap-target",
+            "no community is translated, so the built-in one, which answers "
+            "every address, is switched off. RouterOS sends its v1/v2c traps "
+            "as that record, and may send none now: check that they arrive, "
+            "or add a community of your own and name it as trap-community",
+        )
+    return [said, "set [ find default=yes ] disabled=yes"]
 
 
 def snmpv3_protocols_lacked(user) -> list[str]:

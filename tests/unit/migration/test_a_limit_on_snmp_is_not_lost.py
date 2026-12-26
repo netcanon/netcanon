@@ -12,14 +12,26 @@ vendors' pages the parsers name.  Beside each stands the same text
 without the statement, whose output has the community and the user: a
 reader that finds nothing in either would pass the first half alone.
 Outputs are read as text, for the names; the readers are Python's ``in``.
+
+A target can answer with nothing written, too.  RouterOS and AOS-CX have
+a community of their own, ``public``, for as long as no other is there
+(:class:`TestABuiltInCommunity`).
 """
 
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
 import pytest
 
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalSNMP,
+    CanonicalSNMPCommunity,
+    CanonicalSNMPTrapHost,
+    CanonicalSNMPv3User,
+)
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -375,6 +387,116 @@ def test_the_other_targets_name_no_community_for_such_a_host(target: str) -> Non
         "snmp-server host 192.0.2.31 version 2c fakeComm\n"
     )
     assert COMMUNITY not in (_job("arista_eos", target, text).rendered or "")
+
+
+# ---------------------------------------------------------------------------
+# A target that answers with nothing written
+# ---------------------------------------------------------------------------
+
+
+def _tree(*, user: bool = False, host: bool = False) -> CanonicalIntent:
+    return CanonicalIntent(hostname="r1", source_vendor="arista_eos", snmp=CanonicalSNMP(
+        location="here",
+        v3_users=[CanonicalSNMPv3User(
+            name=USER, group="network-operator", auth_protocol="sha",
+            auth_passphrase="fakeAuth123", priv_protocol="aes128",
+            priv_passphrase="fakePriv123",
+        )] if user else [],
+        trap_hosts=[
+            CanonicalSNMPTrapHost(address="192.0.2.31", community="fakeTrap"),
+        ] if host else [],
+    ))
+
+
+class TestABuiltInCommunity:
+    """RouterOS (``public``, in the record ``find default=yes``) and
+    AOS-CX (``public``, until another is made) answer a community nobody
+    wrote.  An output that turns SNMP on and writes none closes it."""
+
+    ROUTEROS_OFF = "set [ find default=yes ] disabled=yes"
+    AOSCX_OFF = "snmp-server snmpv3-only"
+
+    @pytest.mark.parametrize("with_what", [{"user": True}, {"host": True}, {}])
+    def test_routeros(self, with_what: dict[str, bool]) -> None:
+        codec = get_codec("mikrotik_routeros")
+        out = codec.render(_tree(**with_what))
+        lines = out.splitlines()
+        assert "set enabled=yes" in out
+        assert lines.count(self.ROUTEROS_OFF) == 1
+        assert lines.index(self.ROUTEROS_OFF) > lines.index("/snmp community")
+        assert codec.parse(out).snmp.communities == []
+
+    def test_routeros_with_a_community_gives_it_the_record(self) -> None:
+        out = _job("arista_eos", "mikrotik_routeros", _with(_EOS, limit="")).rendered
+        assert self.ROUTEROS_OFF not in out
+        assert re.search(r"^set \[ find default=yes \] .*name=fakeComm", out, re.MULTILINE)
+
+    def test_routeros_closes_it_by_what_was_written(self) -> None:
+        """A community RouterOS cannot hold, the only one, is left out
+        before the render: the record is closed all the same.  Beside one
+        it can hold, that one takes the record, whichever comes first."""
+        two = CanonicalSNMPCommunity(
+            community=COMMUNITY, clients=["192.0.2.0/25", "198.51.100.0/25"],
+        )
+        tree = _tree()
+        tree.snmp.communities = [two]
+        codec = get_codec("mikrotik_routeros")
+        out = codec.render(tree)
+        assert COMMUNITY not in out and out.splitlines().count(self.ROUTEROS_OFF) == 1
+        tree.snmp.communities = [two, CanonicalSNMPCommunity(community="fakeOther")]
+        out = codec.render(tree)
+        assert COMMUNITY not in out and self.ROUTEROS_OFF not in out
+        assert "set [ find default=yes ] name=fakeOther" in out.splitlines()
+
+    @pytest.mark.parametrize("source", ["vyos", "mikrotik_routeros"])
+    def test_routeros_with_trap_hosts_says_what_to_check(self, source: str) -> None:
+        """Whether traps are sent as a record that is switched off is on
+        no page read: the comment line says so, and holds the job."""
+        text = {
+            "vyos": "set system host-name r1\nset service snmp trap-target 192.0.2.31\n",
+            "mikrotik_routeros": (
+                "/system identity\nset name=r1\n/snmp community\n"
+                "set [ find default=yes ] disabled=yes\n"
+                "/snmp\nset enabled=yes trap-target=192.0.2.31\n"
+            ),
+        }[source]
+        job = _job(source, "mikrotik_routeros", text)
+        lines = job.rendered.splitlines()
+        assert "set enabled=yes trap-target=192.0.2.31" in lines
+        [said] = [line for line in lines if "check that they arrive" in line]
+        assert lines[lines.index(said) + 1] == self.ROUTEROS_OFF
+        assert job.status is MigrationJobStatus.partial
+        assert [w for w in job.warnings if "check that they arrive" in w]
+
+    def test_aoscx_with_users_only(self) -> None:
+        codec = get_codec("aruba_aoscx")
+        lines = codec.render(_tree(user=True)).splitlines()
+        assert lines.count(self.AOSCX_OFF) == 1 and "snmp-server vrf default" in lines
+        [said] = [line for line in lines if line.startswith("! " + self.AOSCX_OFF)]
+        assert "before 10.10" in said and "configure a community of your own" in said
+        assert "trap hosts" not in said
+
+    def test_aoscx_with_trap_hosts_says_what_to_check(self) -> None:
+        """Whether v1/v2c traps are sent under the line is on no page
+        read: the comment line says so, and holds the job."""
+        text = (
+            "hostname r1\nsnmp-server ipv4 access-list MGMT\n"
+            "snmp-server community fakeComm ro\n"
+            "snmp-server host 192.0.2.31 version 2c fakeComm\n"
+        )
+        job = _job("arista_eos", "aruba_aoscx", text)
+        lines = job.rendered.splitlines()
+        assert self.AOSCX_OFF in lines
+        [said] = [line for line in lines if line.startswith("! " + self.AOSCX_OFF)]
+        assert "check that they arrive" in said
+        assert job.status is MigrationJobStatus.partial
+        assert [w for w in job.warnings if "check that they arrive" in w]
+
+    def test_aoscx_with_a_community_or_with_no_snmp(self) -> None:
+        with_one = _job("arista_eos", "aruba_aoscx", _with(_EOS, limit="")).rendered
+        assert self.AOSCX_OFF not in with_one
+        nothing = get_codec("aruba_aoscx").render(_tree())
+        assert self.AOSCX_OFF not in nothing and "snmp-server vrf" not in nothing
 
 
 # ---------------------------------------------------------------------------

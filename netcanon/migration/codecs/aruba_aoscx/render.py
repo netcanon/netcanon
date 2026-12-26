@@ -753,6 +753,38 @@ def _render_local_user(user, source_vendor: str = "") -> str:
     return f"user {user.name} group {role} password {kind} {payload}"
 
 
+def _no_community_answers(snmp) -> list[str]:
+    """The lines for an SNMP agent that runs with no community written.
+
+    AOS-CX has a community of its own then: ``public``, read-only, which
+    is there until another is made (HPE, AOS-CX SNMP/MIB Guide of 10.14,
+    ``snmp-server community``, as its text is indexed).  The output runs
+    the agent for the users and the trap hosts it writes, so without
+    ``snmp-server snmpv3-only`` it would answer everyone by that name.
+    The command is one of 10.10 and later: an earlier release refuses the
+    line, and ``public`` answers still.  No page read says whether v1 and
+    v2c traps are sent under it, nor that a trap is sent with the agent
+    on no VRF.  The comment line says what to do for each; it holds the
+    job only where there are such trap hosts, whose traps may be lost.
+    """
+    place = "snmp-server snmpv3-only"
+    why = (
+        "no community is translated, and AOS-CX answers a built-in one to "
+        "every host while it has no other, so this output accepts SNMPv3 "
+        "messages only. A release before 10.10 refuses this line and answers "
+        "the built-in community still: configure a community of your own "
+        "there, which takes its place"
+    )
+    if any(not host.v3_user for host in snmp.trap_hosts):
+        said = review_line(place, why + (
+            ". The v1/v2c trap hosts below may not be sent their traps under "
+            "this line: check that they arrive"
+        ))
+    else:
+        said = f"{place} -- review: {why}; check it on the device"
+    return [f"! {said}", place]
+
+
 def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     """Render AOS-CX ``snmp-server`` + ``snmpv3 user`` lines.
 
@@ -766,7 +798,9 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     ``snmpv3 security-level`` disables it.  The trap hosts follow the
     users (:func:`.snmp_trap_hosts.trap_host_lines`).  They are the
     global table's, and the switch enables SNMP on no VRF until a line
-    names one, so ``snmp-server vrf default`` is written before them.
+    names one, so ``snmp-server vrf default`` is written before them;
+    and where no community is written, the built-in one is kept from
+    answering (:func:`_no_community_answers`).
 
     ⚠️ The v3 key keyword is a CLAIM about the value.  ``auth-pass
     ciphertext <blob>`` says the value is encrypted under THIS device's key,
@@ -791,6 +825,7 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
     # 0.8.2 the line was not written, and the output answered no one.
     if snmp.communities or snmp.v3_users or snmp.trap_hosts:
         lines.append("snmp-server vrf default")
+    answered = False
     # A community is one word ("spaces are not allowed").  Its access is
     # a line of its context, read-only where the context has none.
     for c in snmp.communities:
@@ -798,8 +833,11 @@ def _render_snmp(snmp, source_vendor: str = "") -> list[str]:
             lines.append("! " + left_out("an SNMP community", "ArubaOS-CX"))
             continue
         lines.append(f"snmp-server community {c.community}")
+        answered = True
         if c.read_write:
             lines.append("    access-level rw")
+    if lines and not answered:
+        lines.extend(_no_community_answers(snmp))
     if snmp.location:
         lines.append(f"snmp-server system-location {snmp.location}")
     if snmp.contact:

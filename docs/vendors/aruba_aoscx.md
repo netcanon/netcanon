@@ -175,7 +175,16 @@ translatable with caveats:
   case.  An AOS-CX output writes `snmp-server vrf default` before its
   communities, users and trap hosts.  `snmp-server snmpv3-only` has the
   switch accept SNMPv3 messages only: the communities are left out, and
-  a row counts them.  ⚠️ Up to 0.8.2 the lines were
+  a row counts them.  As a target, an output with no community writes
+  that line itself.  While no other community is there AOS-CX answers a
+  built-in one, `public`, read-only and to every host (HPE, AOS-CX
+  SNMP/MIB Guide of 10.14, `snmp-server community`, as its text is
+  indexed).  The command is one of 10.10 and later: **an earlier
+  release refuses the line, and `public` answers still.  Configure a
+  community of your own there, which takes its place.**  Whether v1 and
+  v2c traps are sent under the line is on no page found: an output with
+  such trap hosts and no community asks you to check that they arrive,
+  and the job is `partial`.  ⚠️ Up to 0.8.2 the lines were
   passed over: a switch that answered no one came out on every target
   as one that answers, and an AOS-CX output answered no one.
 - Local users — named AOS-CX `group` (administrators / operators /

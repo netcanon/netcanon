@@ -1480,6 +1480,21 @@ timestamp if your timezone matters for an audit.
   block does, names the missing line in the first sentence of the job's
   error.
 
+- **An output with no SNMP community no longer answers the built-in
+  one.** RouterOS and AOS-CX have a read-only community of their own,
+  `public`, for as long as no other is there. A RouterOS output that
+  turned SNMP on for its users, its trap hosts or its location left that
+  record answering every host; it switches the record off now. **On a
+  RouterOS device migrated with 0.8.2 or earlier, check whether `public`
+  answers.** Where such an output has v1 or v2c trap hosts and no
+  community, it says to check that the traps arrive, and the job is
+  `partial`. An AOS-CX output of those releases turned SNMP on in no
+  VRF, so it answered no one: check `public` there if you turned SNMP on
+  by hand since. An AOS-CX output turns it on now, and with no community
+  has the switch accept SNMPv3 messages only. An AOS-CX release before
+  10.10 has no such command: configure a community of your own there,
+  which takes the built-in one's place.
+
 - **A Junos `interface-range` gives what it states to the ports it
   means.**  A `member-range ge-0/0/1 to ge-0/0/24` was not read: a
   port named nowhere else was in no output, and one the config names

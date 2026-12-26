@@ -350,8 +350,10 @@ lossy where vendors disagree on representation.
   (Junos `snmp interface`) and the hosts of AOS-S `ip
   authorized-managers`, which their rows say, and with no row OS10 `snmp-server
   vrf`, OPNsense's listen interfaces, a VyOS `listen-address` and
-  FortiOS `allowaccess`, whose communities and users are written.  Up to
-  0.8.2 none of this was so.  From 0.8.0 to 0.8.2
+  FortiOS `allowaccess`, whose communities and users are written.  A
+  RouterOS or AOS-CX output with no community closes the built-in one
+  those platforms have; an AOS-S output leaves the switch's own
+  `public` as it is.  Up to 0.8.2 none of this was so.  From 0.8.0 to 0.8.2
   every host line that sends SNMPv3 notifications was a row, and
   before 0.8.0 it was read as a v2c host.  Up to 0.8.2 the
   tree held one community: a second was in no output and a

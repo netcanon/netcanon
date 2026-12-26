@@ -96,7 +96,9 @@ _DOUBTS = (
     # A value written as it stands where no page says its place reads
     # to the end of the line (``_one_value``); and a second host line
     # for one address, sent another community, where no page says
-    # whether it adds a receiver (EOS, NX-OS, OS10).
+    # whether it adds a receiver (EOS, NX-OS, OS10).  Also the AOS-CX
+    # line that closes the built-in community, which a release before
+    # 10.10 refuses.
     "check it on the device",
     # A trunk's untagged VLAN, written as the tree holds it, where the
     # vendor's pages disagree on what the switch does with it (OS10)

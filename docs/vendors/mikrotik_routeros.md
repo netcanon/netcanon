@@ -144,6 +144,13 @@ export's hostname and users were in no output.
   line to the text and translate it again.  With a `vrf` other than
   `main` they are left out too, for the tree holds none.  Up to 0.8.2
   each of these was written as in force, for every host.
+  As a target, an output whose tree has no community switches the
+  built-in one off (`set [ find default=yes ] disabled=yes`): it is
+  named `public`, is read-only and answers every address.  Up to 0.8.2
+  the output left it on.  RouterOS sends v1 and v2c traps as that record
+  where no other is named, and no page read says whether it does so once
+  the record is switched off: an output with such trap hosts says to
+  check it, and the job is `partial`.
   Up to 0.8.2 a record that printed an `authentication-protocol` was
   read as a v3 user — and an export that prints every property
   prints the default record's protocols, so its community was a v3

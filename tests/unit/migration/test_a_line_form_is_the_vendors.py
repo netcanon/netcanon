@@ -463,6 +463,9 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             vrf <v> > rd <v>
             vrf <v> > route-target {export|import} <v> evpn
         """,
+        "AOS-CX 10.15 SNMP/MIB Guide, `snmp-server snmpv3-only` (one word)": """
+            snmp-server <v>
+        """,
         "AOS-CX 10.13 and 10.14 SNMP/MIB Guide": """
             snmp-server community <v>
             snmp-server community <v> > access-level rw
