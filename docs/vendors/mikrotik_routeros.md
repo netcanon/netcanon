@@ -288,7 +288,23 @@ export's hostname and users were in no output.
   with no password (as in every export), it is left out and said
   (`disabled: user`, a row that names no account).  ⚠️ Up to 0.8.2
   `disabled=` was read by nothing on a `/user` line, and the account
-  came out live on every target that took its password
+  came out live on every target that took its password.
+  An account is what the last line of the text leaves of it: a later
+  `set`, `disable`, `enable` or `remove` is applied where it selects by
+  name (`ops`, `ops,joe`, `numbers=ops`) or by a search for equal
+  values (`[ find name=ops ]`, `[ find ]`).  The line may give its menu
+  (`/user disable ops`), a `;` may part it from another, and a command
+  or a key may be cut short (`dis ops`), which RouterOS takes where it
+  is not ambiguous
+  ([MikroTik, Command Line Interface](https://help.mikrotik.com/docs/spaces/ROS/pages/328134/Command+Line+Interface)).
+  A name that no account has changes nothing, unless an account's name
+  differs from it in letter case alone.  A number is a place in a
+  list that holds the router's own `admin` as well, so the text does
+  not say whose it is; such a line, or one in a form not read here, that
+  may limit an account leaves out every account added before it, and a
+  `/user` row says so (and that no account is in the output, where none
+  is left).  ⚠️ Up to 0.8.2 only the `add` line was read, so an account
+  limited further down was written without the limit
 - An interface that takes its IPv4 address from a DHCP server — `/ip
   dhcp-client`, read and written (`add disabled=no interface=ether1`),
   beside a static address too, since RouterOS keeps the two apart.  A

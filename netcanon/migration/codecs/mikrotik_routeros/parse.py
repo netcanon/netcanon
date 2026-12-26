@@ -80,6 +80,7 @@ from .._snmp_reach import (
     users_left_out,
 )
 from ..base import ParseError
+from .later_lines import Unsettled, begins_a_command, settle
 from .port_names import classify_port_name, is_factory_port_name
 
 logger = logging.getLogger(__name__)
@@ -525,6 +526,51 @@ def _menu_and_command(line: str) -> tuple[str, str] | None:
     return "/" + " ".join(path), ""
 
 
+#: Menus whose later lines are read (:mod:`.later_lines`), and the menus
+#: below each.  Another word after the path is a command cut short.
+_BELOW = {
+    "/user": ("active", "aaa", "group", "settings", "ssh-keys"),
+    "/snmp community": (),
+}
+
+
+def _with_the_command(menu: str, command: str) -> tuple[str, str]:
+    """*menu* and *command*, where the path took a command that is cut
+    short (``/user dis ops``) for the name of a menu."""
+    for above, below in _BELOW.items():
+        if menu.startswith(above + " "):
+            rest = menu[len(above) + 1:]
+            word = rest.split(" ", 1)[0]
+            a_menu = len(word) > 2 and any(name.startswith(word) for name in below)
+            if begins_a_command(word) and not a_menu:
+                return above, f"{rest} {command}".rstrip()
+    return menu, command
+
+
+#: What parts a line into commands, and what can hold a ``;`` that does not.
+_A_PART_RE = re.compile(r'"(?:\\.|[^"\\])*+"|[;"(){}\[\]]')
+
+
+def _commands_of(line: str) -> list[str]:
+    """The commands of *line*, which a ``;`` ends as a line break does
+    (MikroTik, "Scripting"), outside quotes and brackets.  A line with a
+    quote that is not closed is one command."""
+    commands, start, depth = [], 0, 0
+    for part in _A_PART_RE.finditer(line):
+        text = part.group()
+        if text == '"':
+            return [line]
+        if text == ";" and depth <= 0:
+            commands.append(line[start:part.start()].strip())
+            start = part.end()
+        elif text in "({[":
+            depth += 1
+        elif text in ")}]":
+            depth -= 1
+    commands.append(line[start:].strip())
+    return [command for command in commands if command]
+
+
 class _Menus(NamedTuple):
     """The lines of a RouterOS text by the menu they are in
     (:func:`_group_by_section`)."""
@@ -555,6 +601,11 @@ def _group_by_section(raw: str) -> _Menus:
     output.  Each command is given to its menu without the path, as
     the usual export prints it under the menu's line.
 
+    A line of several commands (:func:`_commands_of`) is as many lines.
+    One that gives no path is in the menu of the command before it on
+    the line: no page read says whether the router takes it there or in
+    the current menu, where it would most often be no command.
+
     A line before the first menu is in no menu, and so is a line that
     begins with ``/`` and names no menu (:func:`_menu_and_command`) or
     a menu whose first word is not one of :data:`_TOP_MENUS`; such a
@@ -573,28 +624,28 @@ def _group_by_section(raw: str) -> _Menus:
         if not stripped or _COMMENT_RE.match(stripped):
             continue
         menu = current
-        command = stripped
-        if stripped.startswith("/"):
-            named = _menu_and_command(stripped)
-            if named is None:
-                menu = None
-            else:
-                menu, command = named
-                if menu[1:].split(" ", 1)[0] not in _TOP_MENUS:
+        for command in _commands_of(stripped) if ";" in stripped else (stripped,):
+            if command.startswith("/"):
+                named = _menu_and_command(command)
+                if named is None:
                     menu = None
-                if not command:
-                    current = menu
-                    if menu is not None:
-                        groups.append((menu, []))
-                        continue
-        if menu is None:
-            in_no_menu += 1
-            first_in_no_menu = first_in_no_menu or number
-            continue
-        if groups and groups[-1][0] == menu:
-            groups[-1][1].append(command)
-        else:
-            groups.append((menu, [command]))
+                else:
+                    menu, command = _with_the_command(*named)
+                    if menu[1:].split(" ", 1)[0] not in _TOP_MENUS:
+                        menu = None
+                    if not command:
+                        current = menu
+                        if menu is not None:
+                            groups.append((menu, []))
+                            continue
+            if menu is None:
+                in_no_menu += 1
+                first_in_no_menu = first_in_no_menu or number
+                continue
+            if groups and groups[-1][0] == menu:
+                groups[-1][1].append(command)
+            else:
+                groups.append((menu, [command]))
     return _Menus(groups, in_no_menu, first_in_no_menu)
 
 
@@ -2872,6 +2923,14 @@ def _parse_user(
 ) -> None:
     """Parse ``/user`` section entries into CanonicalLocalUser records.
 
+    An account is what the last line leaves of it: a ``set``, ``disable``,
+    ``enable`` or ``remove`` after its ``add`` is applied
+    (:func:`~.later_lines.settle`).  Up to 0.8.2 only the ``add`` line was
+    read, so an account that was limited further down had its first group,
+    password and hosts on the target.  A later line that may limit an
+    account (:func:`_may_limit_an_account`) and does not say which leaves
+    out every account added before it, and a row says so.
+
     RouterOS ``/export`` intentionally omits password hashes (they
     live in a separate protected store), so a user of an export has an
     empty ``hashed_password``.  A ``password=`` on an ``add`` line -- a
@@ -2897,12 +2956,19 @@ def _parse_user(
     (:mod:`netcanon.migration._disabled_accounts`).
     """
     unread_hosts = unlimited = 0
-    for line in ticked(lines):
-        if not line.startswith("add"):
-            continue
-        kv = _parse_kv(line)
+    users, unsettled = settle(
+        lines, _parse_kv, keys=_USER_KEYS,
+        defaults={"disabled": "no", "comment": "", "group": None},
+    )
+    limiting = [line for line in unsettled if _may_limit_an_account(line)]
+    in_doubt = max((line.before for line in limiting), default=0)
+    left_out = sum(1 for number, kv in users.items() if number < in_doubt and kv.get("name"))
+    if left_out:
+        intent.dropped_tier3_sections.append(
+            _accounts_in_doubt_row(limiting[0], left_out, len(users)))
+    for number, kv in users.items():
         name = kv.get("name")
-        if not name:
+        if not name or number < in_doubt:
             continue
         allowed_from, unread = _login_hosts(kv.get("address", ""))
         unread_hosts += unread
@@ -2933,6 +2999,42 @@ def _parse_user(
                f"without a limit each could log in from any host"
                if unlimited else "")
         )
+
+
+#: What a line can state of an account (MikroTik, "User").
+_USER_KEYS = (
+    "address", "comment", "disabled", "group", "inactivity-policy",
+    "inactivity-timeout", "name", "password",
+)
+
+
+def _may_limit_an_account(line: Unsettled) -> bool:
+    """Whether *line* may take something from the account it changes.
+
+    A new password is a limit too: whoever knows the old one is kept out.
+    A comment, a new name, ``enable``, the group ``full`` and the end of
+    a limit to some hosts take nothing.
+    """
+    if line.command != "set":
+        return line.command != "enable"
+    nothing_taken = {"disabled": "no", "group": "full", "address": ""}
+    return any(
+        value != nothing_taken.get(key)
+        for key, value in line.values.items() if key not in ("comment", "name")
+    )
+
+
+def _accounts_in_doubt_row(line: Unsettled, left_out: int, stated: int) -> str:
+    """The row for the accounts *line* may have limited."""
+    row = (
+        f"/user: {line.said('account')}; not translated: the {left_out} "
+        f"account(s) added before it"
+    )
+    if left_out == stated:
+        row += (
+            ".  No account of the text is in the output: add one before you use it"
+        )
+    return row
 
 
 _ROUTEROS_GROUP_TO_PRIVILEGE = {

@@ -108,6 +108,12 @@ netcanon/migration/codecs/<vendor>/
 │                       # tagged on its port, a VLAN interface as the
 │                       # VLAN its record names, by id and never by
 │                       # name; a review line for each it cannot write
+├── later_lines.py      # (mikrotik_routeros) what the lines after an
+│                       # `add` leave of the record: applied in order,
+│                       # by name or by a search for equal values; a
+│                       # line that cannot be tied to a record is given
+│                       # back, for the caller to close what it may
+│                       # have limited
 ├── systems.py          # (juniper_junos) the logical systems and the
 │                       # tenants of a config, which are routers of
 │                       # their own and are not read: which interfaces

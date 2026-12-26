@@ -1642,6 +1642,24 @@ timestamp if your timezone matters for an audit.
   and nothing else in any output moves.  If you converted such a config
   with 0.8.2, limit who may reach these servers on the target.
 
+- **From RouterOS, an account that a later line changes is written as
+  that line leaves it.** A text that adds an account and then limits it
+  further down (`disable ops`, `set ops group=read`, a new password, a
+  limit to some hosts, `remove`) gave the target the account of the
+  `add` line: in force, with its first group and password, in a job
+  that said nothing. An export never holds such lines; a script or a
+  text put together by hand can. The last line stands now, also where it
+  gives its menu (`/user disable ops`), where a `;` parts two commands
+  on one line, and where a command or a key is cut short (`dis ops`,
+  `set ops gr=read`). A line that limits an account by its number, by a
+  name in another letter case, or in a form that is not read, does not
+  say which account it means: every account added before it is left out,
+  and a row says so. If you translated such a text, check the accounts
+  of the output you use.
+
+- **From RouterOS, a `;` ends a command.** The words after it on the line
+  were read as part of the command before it, or not at all.
+
 - **From RouterOS, a RADIUS server that is disabled is left out.** A
   `/radius` entry of `disabled=yes` is held by the router and asked
   nothing, and it was written on the target as a server in use, with
