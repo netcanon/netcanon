@@ -418,7 +418,7 @@ def test_a_row_shows_no_value() -> None:
         "radius-server key 7 fakeRadiusKey\n"
         "username admin secret 10 $6$fake$hashA\n"
         "username admin secret 10 $6$fake$hashB\n"
-        "snmp-server community fakeCommunityA view fakeView RO\n"
+        "snmp-server community fakeCommunityA view OPS-VIEW RO\n"
         "snmp-server community encrypted fakeCommunityB RO\n"
         "key chain fakeChain\n"
         "fakeword fakeSecret\n"
