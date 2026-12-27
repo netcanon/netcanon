@@ -479,7 +479,8 @@ class CanonicalInterface(BaseModel):
     #: the sanitiser empties it.  In no answer of the API.
     _alias: str | None = PrivateAttr(default=None)
     #: Whether the source says that the port is routed (``no
-    #: switchport`` on IOS-XE, EOS, NX-OS and OS10): it is in no VLAN,
+    #: switchport`` on IOS-XE, EOS, NX-OS and OS10, a unit 0 of ``family
+    #: inet`` or ``inet6`` on Junos): it is in no VLAN,
     #: which on a port with no address nothing else in the tree says.
     #: Never set for a port in a switchport mode or for a member of a
     #: LAG (:meth:`.._helpers.TrunksByName.settle`).  A renderer asks

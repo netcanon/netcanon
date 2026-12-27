@@ -1698,6 +1698,15 @@ timestamp if your timezone matters for an audit.
   job is `partial`. An NX-OS tunnel with an address was given the line,
   and is not any more.
 
+- **From Junos too, a routed port with no address is no longer put in a
+  VLAN.** A port or an `ae` bundle whose unit 0 has `family inet` or
+  `family inet6`, and no address, is in no VLAN. It came out as an
+  ordinary port, in the default VLAN of the target switch, and nothing
+  said so. EOS, NX-OS and OS10 outputs have `no switchport` on it now.
+  An AOS-S output says it in a comment line, and the job is `partial`; a
+  port that is shut has a comment only. If you translated such a config
+  with 0.8.2 or earlier, look for these ports and translate it again.
+
 - **A port that borrows its address is named.** `ip unnumbered` on IOS-XE
   and NX-OS, `ipv6 unnumbered` on IOS-XE, `ip address unnumbered` on EOS
   and `ipv4 unnumbered` on IOS XR give a port the address of another

@@ -703,8 +703,7 @@ def _routed_in_no_vlan_line(iface: CanonicalInterface) -> str:
     return "   ; review: " + review(
         _of_no_vlan(
             trunk_number(iface.name) is not None,
-            "the source says that this port is routed (no switchport), "
-            "in no VLAN",
+            "the source says that this port is routed, in no VLAN",
         ),
         f"interface {_stanza_name(iface.name)}",
     )

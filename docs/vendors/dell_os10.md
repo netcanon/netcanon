@@ -568,6 +568,8 @@ distributed-anycast-gateway concept at all:
   one.  On a port that is no member the line is read and written, with
   an address or with none: such a port is in no VLAN.  Up to 0.8.2 one
   with no address was written without it, on EOS and NX-OS as well.
+  A Junos port whose unit 0 has `family inet` or `inet6` and no address
+  has the line too.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
 - **`/vlans/vlan/description`** — OS10 carries exactly one human label

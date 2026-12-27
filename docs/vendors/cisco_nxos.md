@@ -845,7 +845,8 @@ translate it again from `show running-config` as the switch prints it.
 - **A routed port with no address, and the members of a routed port
   channel.**  A port that says `no switchport` on an NX-OS, EOS, OS10
   or IOS-XE source and has neither an address nor a sub-interface is in
-  no VLAN there, and has the line in the output.  Of two lines of one
+  no VLAN there, and has the line in the output.  So has a Junos port
+  whose unit 0 has `family inet` or `inet6` and no address.  Of two lines of one
   port, `no switchport` and `switchport`, the last one counts; `default
   interface <name>` is not read.  Cisco has the members of a port
   channel all in Layer 2 or all in Layer 3, and puts `no switchport`

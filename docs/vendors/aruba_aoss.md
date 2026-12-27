@@ -1257,7 +1257,8 @@ no row; a banner's lines are text, and have no row.
   tagged a Cisco trunk with no list, and an AOS-CX `all`, in nothing.
 - **AOS-S has no port in no VLAN.**  A port that says `no switchport`
   on an EOS, NX-OS, OS10 or IOS-XE source and has no address is in no
-  VLAN there.  Here it stays in the default VLAN (VID 1), so its stanza
+  VLAN there, and so is a Junos port whose unit 0 has `family inet` or
+  `inet6` and no address.  Here it stays in the default VLAN (VID 1), so its stanza
   says so in a `; review:` line, which holds the job `partial`.  A port
   that is shut has a plain comment line instead, and holds nothing: put
   it in its VLAN before you enable it.  ⚠️ Up to 0.8.2 nothing said it.

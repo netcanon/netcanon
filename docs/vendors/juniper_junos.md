@@ -1363,6 +1363,18 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   ethernet-switching ...` only) used to be dropped on render until
   the placeholder-line fix landed; now preserved with empty unit
   attributes.
+- **A routed port with no address is in no VLAN on the target.**  A
+  port (a channel of one, as `xe-0/0/6:2`, too), an `ae` bundle or a
+  `reth` whose unit 0 has `family inet` or `family inet6`, and neither
+  an address nor a DHCP client, is routed: the EOS,
+  NX-OS and OS10 outputs have `no switchport` on it.  AOS-S has no form
+  for a port in no VLAN: a `; review:` line in the port's stanza says
+  so, and the job is `partial`; a port that is shut has a plain comment.
+  An IOS-XE output names the port in the comment line that lists where a
+  Catalyst needs `no switchport`.  Not read for this: `family inet` of
+  an `interface-range`, a port with `unnumbered-address`, and a unit 0
+  of `family iso` or `mpls` alone.  ⚠️ Up to 0.8.2 the port came out in
+  the default VLAN of the target switch, and nothing said so.
 - **Set-form and hierarchical** — both are read, detection offers
   the Junos codec for either, and both list the same Tier-3
   sections.  Of the hierarchical form, read:

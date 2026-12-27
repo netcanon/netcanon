@@ -1192,6 +1192,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             tunnel_source_address=state.get("tunnel_source_address", ""),
             tunnel_destination=state.get("tunnel_destination", ""),
         )
+        iface._no_switchport = _routed_with_no_address(name, state)
         # Wave B/C: per-address anycast-gateway companions + per-unit
         # MAC overrides.  Junos's ``virtual-gateway-v4-mac`` is per-
         # unit (one MAC covers every v4 address on that unit); the
@@ -3864,6 +3865,8 @@ def _apply_interfaces(  # noqa: C901
         # unit's own: each line adds one word.
         if tokens[3] == "family" and len(tokens) >= 5:
             target_state.setdefault(_FAMILIES, set()).add(tokens[4])
+            if tokens[5:6] == ["unnumbered-address"]:
+                target_state[_BORROWS] = True
         elif tokens[3] == "encapsulation" and len(tokens) >= 5:
             target_state[_ENCAPSULATION] = True
         # ``unit <N> family inet|inet6 mtu <M>``: the largest packet of
@@ -4413,6 +4416,10 @@ _SWITCHING_KEYS = ("switchport_mode", "l2_vlan_member_names", "unit_native_vlan"
 _FAMILIES = "families"
 _ENCAPSULATION = "encapsulation"
 
+#: Where it keeps that a family of it borrows another interface's
+#: address (``unnumbered-address``).
+_BORROWS = "borrows"
+
 #: The families a routed unit states.  A unit that states another is
 #: no sub-interface the tree holds.
 _ROUTED_FAMILIES = frozenset({"inet", "inet6", "iso", "mpls"})
@@ -4464,6 +4471,33 @@ def _a_unit_the_tree_holds(state: dict[str, Any], *, unit_0: bool) -> bool:
         ):
             return False
     return _ENCAPSULATION not in state or bool(families & _INET_FAMILIES)
+
+
+def _routed_with_no_address(name: str, state: dict[str, Any]) -> bool:
+    """Whether the device *name* is an Ethernet port or a bundle that is
+    routed and that no address says it of: its unit 0 states ``family
+    inet`` or ``inet6`` and has no address, takes none by DHCP and
+    borrows none.  The port is in no VLAN, and nothing else in the tree
+    says so.
+
+    A channel of a port and a cluster's ``reth`` are among them
+    (:func:`.port_names.takes_vlan_tagging`).  The classifier does not
+    read those two names, so an operator's map is what names them on the
+    target, and the note goes there with the interface.  Not a unit that
+    is a record of its own, a device that switches as well, a member of
+    a bundle, a management port, ``irb``, ``lo0`` or a tunnel.  *state*
+    is the device's own once a unit 0 with a tag has left it
+    (:func:`_tagged_units_0`), so such a unit does not count.
+    """
+    return (
+        "." not in name
+        and bool(state.get(_FAMILIES, set()) & _INET_FAMILIES)
+        and not any(state.get(key) for key in (
+            "ipv4", "ipv6", "dhcp_client", "dhcp_client_v6", _BORROWS,
+            "lag_member_of", "access_vlan", *_SWITCHING_KEYS,
+        ))
+        and takes_vlan_tagging(name)
+    )
 
 
 def _down_with_its_device(name: str, disabled_devices: set[str]) -> bool:

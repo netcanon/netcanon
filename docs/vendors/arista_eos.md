@@ -652,7 +652,8 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   own, which a source cannot mean, has no line for them, and nothing
   says so.  A port that says `no switchport` on an EOS, NX-OS, OS10
   or IOS-XE source and has neither an address nor a sub-interface is in
-  no VLAN there, and has the line as well.  Of two lines of one port,
+  no VLAN there, and has the line as well.  So has a Junos port whose
+  unit 0 has `family inet` or `inet6` and no address.  Of two lines of one port,
   `no switchport` and `switchport`, the last one counts; `default
   interface <name>` is not read.
   ⚠️ Up to 0.8.2 only an Ethernet port with an IPv4 address or a DHCP
