@@ -839,6 +839,17 @@ def _find_lines(job: dict) -> list[str]:
     return [line for line in job["rendered"].splitlines() if "find default-name=" in line]
 
 
+def _partial_for_its_bridge_alone(job: dict) -> bool:
+    """The capture has a bridge with ports, which no output connects:
+    one row says so and holds the job.  Nothing about a name does."""
+    held = [row for row in job["dropped_tier3_sections"] if row.endswith("the job is partial for this")]
+    return (
+        job["status"] == "partial"
+        and len(held) == 1 and held[0].startswith("/interface bridge port ")
+        and not any(job[key] for key in ("fused_ports", "unresolved_ports", "untranslated_ports"))
+    )
+
+
 class TestAPortsFactoryName:
     """An entry of ``port_rename_map`` on RouterOS gives a port a
     name, and the output finds the port by the factory name it always
@@ -864,7 +875,7 @@ class TestAPortsFactoryName:
             "raw_text": CAPTURE_CRS310,
             "port_rename_map": {"Desktop": "uplink-to-core"},
         }).json()
-        assert job["status"] == "completed", path
+        assert _partial_for_its_bridge_alone(job), path
         assert job["port_renames"] == {"Desktop": "uplink-to-core"}
         (line,) = [text for text in _find_lines(job) if "uplink-to-core" in text]
         assert line.startswith("set [ find default-name=ether1 ] name=uplink-to-core ")
@@ -879,7 +890,7 @@ class TestAPortsFactoryName:
             "source_profile": "mikrotik_routeros/CRS310-8G+2S+",
             "target_profile": "mikrotik_routeros/CCR2004-1G-12S+2XS",
         }).json()
-        assert job["status"] == "completed"
+        assert _partial_for_its_bridge_alone(job)
         found = {}
         for line in _find_lines(job):
             lookup = re.search(r'find default-name=(\S+) \](?: name=("[^"]*"|\S+))?', line)
