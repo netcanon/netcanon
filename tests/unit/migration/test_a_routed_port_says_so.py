@@ -101,11 +101,15 @@ class TestThePortUnderASubInterface:
         assert "no shutdown" not in port
         assert _LINE in port
 
-    @pytest.mark.parametrize(("target", "group", "member"), [
-        ("arista_eos", "Port-Channel7", "Ethernet5"),
-        ("cisco_nxos", "port-channel7", "Ethernet0/5"),
+    @pytest.mark.parametrize(("target", "group", "member", "of_the_member"), [
+        ("arista_eos", "Port-Channel7", "Ethernet5", []),
+        # NX-OS wants the members of a routed group routed, with the
+        # line ahead of the one that puts them in the group.
+        ("cisco_nxos", "port-channel7", "Ethernet0/5", [_LINE]),
     ])
-    def test_the_line_is_the_groups_and_not_its_members(self, target, group, member):
+    def test_the_line_of_a_group_and_of_its_members(
+        self, target, group, member, of_the_member,
+    ):
         text = (
             "hostname r1\n!\ninterface Ethernet5\n   channel-group 7 mode active\n!\n"
             "interface Port-Channel7\n   no switchport\n!\n"
@@ -114,8 +118,10 @@ class TestThePortUnderASubInterface:
         )
         found = _stanzas(_job("arista_eos", target, text).rendered)
         assert _LINE in found[group]
-        assert _LINE not in found[member]
-        assert "channel-group 7 mode active" in found[member]
+        in_the_group = "channel-group 7 mode active"
+        assert [
+            line for line in found[member] if line in (_LINE, in_the_group)
+        ] == [*of_the_member, in_the_group]
 
 
 #: The same, in a text that has no stanza of the port.

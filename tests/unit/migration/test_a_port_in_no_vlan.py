@@ -204,6 +204,18 @@ class TestAMemberOfAPortChannel:
         assert _LINE not in _stanza(out, "member")
 
 
+#: AOS-S has no name for a port of a module other than 0, so with no
+#: entry the port translator leaves these two out and says so.
+_ON_AOSS = {
+    "cisco_nxos": {"Ethernet1/2": "2"},
+    "dell_os10": {"ethernet1/1/2": "2"},
+}
+
+
+def _to_aoss(source: str, text: str):
+    return _job(source, "aruba_aoss", text, _ON_AOSS.get(source))
+
+
 class TestOnAosS:
     """AOS-S has no form for a port in no VLAN."""
 
@@ -213,7 +225,7 @@ class TestOnAosS:
 
     @pytest.mark.parametrize("source", _SOURCES)
     def test_a_port_that_is_up_holds_the_job(self, source):
-        job = _job(source, "aruba_aoss", _spare(source, _LINE, "no shutdown"))
+        job = _to_aoss(source, _spare(source, _LINE, "no shutdown"))
         said = [line for line in _stanza(job.rendered) if "review:" in line]
         assert len(said) == 1
         assert "the port remains in the default VLAN" in said[0]
@@ -222,8 +234,8 @@ class TestOnAosS:
 
     @pytest.mark.parametrize("source", _SOURCES)
     def test_a_port_that_is_shut_does_not(self, source):
-        job = _job(source, "aruba_aoss", _spare(source, _LINE, "shutdown"))
-        plain = _job(source, "aruba_aoss", _spare(source, "shutdown"))
+        job = _to_aoss(source, _spare(source, _LINE, "shutdown"))
+        plain = _to_aoss(source, _spare(source, "shutdown"))
         stanza = _stanza(job.rendered)
         assert "disable" in stanza
         assert any("before it is enabled" in line for line in stanza)
@@ -231,12 +243,13 @@ class TestOnAosS:
         assert (job.status, job.warnings) == (plain.status, plain.warnings)
 
     def test_a_port_that_does_not_say_it(self):
-        job = _job("dell_os10", "aruba_aoss", _spare("dell_os10", "no shutdown"))
+        job = _to_aoss("dell_os10", _spare("dell_os10", "no shutdown"))
+        assert _stanza(job.rendered)[0] == "interface 2"
         assert "in no VLAN" not in job.rendered
 
     def test_a_port_with_an_address_has_the_line_of_its_address(self):
         text = _spare("dell_os10", _LINE, "ip address 192.0.2.1/24", "no shutdown")
-        job = _job("dell_os10", "aruba_aoss", text)
+        job = _to_aoss("dell_os10", text)
         assert "address 192.0.2.1" in job.rendered
         assert not self._said(job)
 
@@ -254,7 +267,9 @@ class TestOnAosS:
             ("port-channel5", ("switchport mode trunk", "switchport trunk allowed vlan 10")),
             ("ethernet1/1/2", ("no shutdown", "channel-group 5 mode active", _LINE)),
         )
-        assert not self._said(_job("dell_os10", "aruba_aoss", text))
+        job = _to_aoss("dell_os10", text)
+        assert "trunk 2 " in job.rendered
+        assert not self._said(job)
 
 
 #: The 802.1Q line of a sub-interface.  OS10's states no tag that is read.
@@ -286,7 +301,7 @@ class TestOnAosSWithSubInterfaces:
             for n, (tag, state) in enumerate(units)
         ]
         return [
-            _job(source, "aruba_aoss", _config(
+            _to_aoss(source, _config(
                 (port, ("description spare", *line, "no shutdown")), *stanzas,
             ))
             for line in ((_LINE,), ())
