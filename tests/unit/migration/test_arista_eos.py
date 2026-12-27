@@ -381,7 +381,11 @@ class TestRoutedSubifDot1q:
         # EOS form REQUIRES the ``vlan`` keyword.
         assert "   encapsulation dot1q vlan 100" in out
         # A sub-interface is inherently L3 on EOS — no ``no switchport``.
-        assert "no switchport" not in out
+        # Its port is not: the config names it nowhere else, so it is
+        # given a stanza with the line, ahead of the sub-interface.
+        port, unit = out.split("interface Ethernet1.100\n")
+        assert "interface Ethernet1\n   no switchport\n" in port
+        assert "no switchport" not in unit
         sub = next(
             i for i in codec.parse(out).interfaces
             if i.name == "Ethernet1.100"
