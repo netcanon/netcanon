@@ -26,6 +26,15 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A warning says "dropped" where the interface is dropped.**  For an
+  interface or a loopback the target has no form for, the job's warning
+  ended "left verbatim" or "drop or carry as raw_section", over an output
+  that does not have the interface.  Both now end "dropped, so it is not
+  in the output".  No status, no output and no list of a job changes: the
+  name was in the job's dropped ports already.
+
 ## [0.9.0] - 2026-12-28
 
 Netcanon now carries the limits a config puts on who may ask SNMP, and

@@ -49,6 +49,8 @@ from netcanon.migration.codecs.cisco_iosxe_cli import CiscoIOSXECLICodec
 from netcanon.migration.codecs.fortigate_cli import FortiGateCLICodec
 from netcanon.migration.codecs.mikrotik_routeros import MikroTikRouterOSCodec
 from netcanon.migration.codecs.opnsense import OPNsenseCodec
+from netcanon.migration.codecs.registry import get_codec
+from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
 pytestmark = pytest.mark.unit
 
@@ -814,6 +816,51 @@ class TestAutoDropUnmappable:
         assert any("FortyGigabitEthernet1/1/1" in w for w in result.warnings)
         # Not auto-dropped.
         assert "FortyGigabitEthernet1/1/1" not in result.dropped
+
+    @pytest.mark.parametrize(("name", "says"), [
+        ("FortyGigabitEthernet1/1/1",
+         "aruba_aoss: no native representation for physical "
+         "'FortyGigabitEthernet1/1/1' (source cisco_iosxe_cli); "),
+        # AOS-S has loopbacks 0 to 7.
+        ("Loopback9",
+         "aruba_aoss: cisco_iosxe_cli loopback 'Loopback9' has no native "
+         "representation; "),
+    ])
+    @pytest.mark.parametrize(("strip", "became"), [
+        (True, "dropped, so it is not in the output."),
+        (False, "left verbatim."),
+    ])
+    def test_the_warning_says_what_became_of_the_name(self, name, says, strip, became):
+        """Up to 0.9.0 the line ended "left verbatim" over an interface
+        that was dropped, on every path a job takes."""
+        from netcanon.migration.canonical.intent import (
+            CanonicalIntent,
+            CanonicalInterface,
+        )
+        intent = CanonicalIntent(interfaces=[CanonicalInterface(name=name)])
+        result = translate_port_names(
+            intent, CiscoIOSXECLICodec(), ArubaAOSSCodec(), strip_unmappable=strip,
+        )
+        assert result.warnings == [says + became]
+        assert [i.name for i in intent.interfaces] == ([] if strip else [name])
+
+    def test_a_job_says_a_dropped_interface_is_dropped(self):
+        """The whole path of a job: the line is read beside the output."""
+        text = (
+            "/interface bridge\nadd name=br-a\n"
+            "/ip address\nadd address=192.0.2.1/24 interface=br-a\n"
+        )
+        for target in ("cisco_nxos", "juniper_junos", "vyos"):
+            job = run_plan_with_checked_names(
+                get_codec("mikrotik_routeros"), get_codec(target), text, port_rename_map={},
+            )
+            assert job.port_drops == ["br-a"]
+            assert (
+                f"{target}: no native representation for virtual 'br-a' "
+                f"(source mikrotik_routeros); dropped, so it is not in the output."
+            ) in job.warnings
+            assert not [line for line in job.warnings if "left verbatim" in line]
+            assert "192.0.2.1" not in (job.rendered or "")
 
     def test_verbatim_user_override_beats_auto_drop(self):
         """Operators who explicitly want to keep an unmappable name

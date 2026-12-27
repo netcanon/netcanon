@@ -2369,6 +2369,10 @@ def translate_port_names(  # noqa: C901
             # representation" blurb.  The breakout / hw_aggregate cases
             # cannot be resolved without hardware-aware context; the
             # UI (Tier 3) turns these into an interactive punch list.
+            what_became = (
+                "dropped, so it is not in the output" if strip_unmappable
+                else "left verbatim"
+            )
             if ident.kind == "breakout":
                 warnings.append(
                     f"{target_codec.name}: {source_codec.name} port {name!r} "
@@ -2387,8 +2391,7 @@ def translate_port_names(  # noqa: C901
             elif ident.kind == "loopback":
                 warnings.append(
                     f"{target_codec.name}: {source_codec.name} loopback "
-                    f"{name!r} has no native representation; drop or "
-                    f"carry as raw_section."
+                    f"{name!r} has no native representation; {what_became}."
                 )
             elif ident.kind == "tunnel":
                 warnings.append(
@@ -2407,7 +2410,7 @@ def translate_port_names(  # noqa: C901
                 warnings.append(
                     f"{target_codec.name}: no native representation for "
                     f"{ident.kind} {name!r} "
-                    f"(source {source_codec.name}); left verbatim."
+                    f"(source {source_codec.name}); {what_became}."
                 )
             # Auto-drop: the target codec can't represent this name,
             # so leaving it verbatim in the canonical tree pollutes

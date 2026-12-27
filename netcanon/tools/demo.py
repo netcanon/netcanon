@@ -367,8 +367,8 @@ def _run_scenario(scenario: Scenario) -> int:
         print()
 
     # Advisories: port names the target codec has no clean equivalent
-    # for (left verbatim), plus any other per-pane warnings — honest
-    # about what the auto-heuristic could not resolve.
+    # for (each line says what became of it), plus any other per-pane
+    # warnings — honest about what the auto-heuristic could not resolve.
     if job.warnings:
         _print_section("Advisories")
         for entry in job.warnings:
