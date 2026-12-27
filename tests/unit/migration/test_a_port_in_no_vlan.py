@@ -257,6 +257,74 @@ class TestOnAosS:
         assert not self._said(_job("dell_os10", "aruba_aoss", text))
 
 
+#: The 802.1Q line of a sub-interface.  OS10's states no tag that is read.
+_TAG = {
+    "arista_eos": "encapsulation dot1q vlan {}",
+    "cisco_iosxe_cli": "encapsulation dot1Q {}",
+    "cisco_nxos": "encapsulation dot1q {}",
+}
+
+
+@pytest.mark.parametrize("source", _TAG)
+class TestOnAosSWithSubInterfaces:
+    """The usual form of a routed port: no address of its own, and
+    sub-interfaces.  AOS-S has each as the VLAN of its tag, tagged on
+    the port, or refuses it."""
+
+    @staticmethod
+    def _jobs(source: str, *units: tuple[int, str]):
+        """The job of a port that says it is routed, and of the same
+        port without the line.  *units*: a tag and the unit's state."""
+        port = _PORT[source]
+        stanzas = [
+            (f"{port}.{tag}", (
+                _TAG[source].format(tag),
+                f"ip address 192.0.2.{n * 16 + 1} 255.255.255.240"
+                if source == "cisco_iosxe_cli" else f"ip address 192.0.2.{n * 16 + 1}/28",
+                state,
+            ))
+            for n, (tag, state) in enumerate(units)
+        ]
+        return [
+            _job(source, "aruba_aoss", _config(
+                (port, ("description spare", *line, "no shutdown")), *stanzas,
+            ))
+            for line in ((_LINE,), ())
+        ]
+
+    @pytest.mark.parametrize("units", [
+        ((100, "no shutdown"),),
+        ((100, "no shutdown"), (200, "shutdown")),
+    ], ids=["written", "one-of-two-written"])
+    def test_a_port_that_is_tagged_has_no_line(self, source, units):
+        """It is in a VLAN of the output, and out of the default VLAN:
+        its untagged frames are in none, as on the source."""
+        job, plain = self._jobs(source, *units)
+        port = _stanza(job.rendered)[0].removeprefix("interface ")
+        lines = job.rendered.splitlines()
+        assert f"   tagged {port}" in lines
+        assert f"   no untagged {port}" in lines
+        assert not any("review:" in line for line in _stanza(job.rendered))
+        assert (job.rendered, job.status, job.warnings) == (
+            plain.rendered, plain.status, plain.warnings,
+        )
+
+    def test_a_port_whose_units_are_all_refused_has_it(self, source):
+        """No VLAN of the output names it, so it stays in the default
+        VLAN.  The refused unit holds the job on its own."""
+        job, plain = self._jobs(source, (100, "shutdown"))
+        said = [line for line in _stanza(job.rendered) if "review:" in line]
+        assert len(said) == 1
+        assert "the port remains in the default VLAN" in said[0]
+        assert not any(
+            line.lstrip().startswith(("tagged ", "no untagged "))
+            for line in job.rendered.splitlines()
+        )
+        assert job.status == plain.status
+        assert plain.status.value == "partial"
+        assert len(job.warnings) == len(plain.warnings) + 1
+
+
 def test_every_other_target_is_written_as_before():
     """The others have such a port in no VLAN with no line of their own
     for it, or (IOS-XE) are not written the line yet."""
