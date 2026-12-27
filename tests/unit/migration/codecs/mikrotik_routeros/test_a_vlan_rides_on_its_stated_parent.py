@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from netcanon.migration._tier3_detection import holds_the_job
 from netcanon.migration.canonical.intent import CanonicalVlan
 from netcanon.migration.codecs.mikrotik_routeros import MikroTikRouterOSCodec
 from netcanon.services.migration_pipeline import run_plan, run_plan_with_overrides
@@ -43,6 +44,12 @@ STATED = {
         "uservlan10": "bridge",
     },
     "routeros_diff_verbose_export.rsc": {"gn-mgmt": "ether3"},
+}
+
+#: Capture -> its bridges that have ports, whose rows hold the job.
+BRIDGES = {
+    "user_contrib_crs310_ros7.rsc": ["bridge"],
+    "routeros_diff_verbose_export.rsc": ["upstream", "downstream"],
 }
 
 
@@ -79,7 +86,12 @@ def test_the_parser_keeps_the_parent_the_config_states(capture: str) -> None:
 def test_a_round_trip_writes_each_vlan_on_its_own_parent(capture: str) -> None:
     codec = MikroTikRouterOSCodec()
     job = run_plan(codec, codec, _text(capture))
-    assert job.status == "completed"
+    # ``partial`` for its bridges' ports alone, which no output connects.
+    assert job.status == "partial"
+    assert [row.partition(":")[0] for row in job.dropped_tier3_sections if holds_the_job(row)] == [
+        f"/interface bridge port {name}" for name in BRIDGES[capture]
+    ]
+    assert job.error.startswith("The output does not hold every interface")
     assert _vlan_lines(job.rendered) == STATED[capture]
     assert "bridge1" not in job.rendered
 

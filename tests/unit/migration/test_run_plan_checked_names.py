@@ -2451,6 +2451,27 @@ def _captures() -> dict[str, list[Path]]:
 
 CAPTURES = _captures()
 
+
+def without_bridge_ports(text: str) -> str:
+    """*text*, a RouterOS export, without its lines of ``/interface
+    bridge port``.
+
+    A bridge with a port holds the job by a row of its own, on every
+    target (``test_a_bridge_is_said.py``), and nearly every RouterOS
+    input has one.  Read whole, no job of such an input would be
+    ``completed``, and nothing here would be asked of its names.  The
+    lines say nothing of a name and change no output, which that module
+    holds as well.
+    """
+    kept, inside = [], False
+    for line in text.splitlines(keepends=True):
+        if line.startswith("/"):
+            inside = line.startswith("/interface bridge port")
+        if not inside:
+            kept.append(line)
+    return "".join(kept)
+
+
 #: Jobs that were ``completed`` and are ``partial``, with an empty port
 #: map, by source codec and by reason.  The columns, in order: a name
 #: of the output shared by source names one of which is a hardware
@@ -3043,6 +3064,8 @@ class TestEveryCommittedCapture:
         asked = _READ_BACKS["asked"]
         for path in CAPTURES[codec_name]:
             text = path.read_text(encoding="utf-8", errors="replace")
+            if codec_name == "mikrotik_routeros":
+                text = without_bridge_ports(text)
             tree = source.parse(text)
             every = collect_port_names(tree)
             hardware = collect_hardware_port_names(tree, classify=source.classify_port_name)

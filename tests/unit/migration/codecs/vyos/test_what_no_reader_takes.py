@@ -206,9 +206,16 @@ CONFIG = "\n".join((
     "",
 ))
 
+#: The row of CONFIG's bridge, which names it and its port
+#: (``tests/unit/migration/test_a_bridge_is_said.py``).
+BRIDGE_ROW = (
+    "interfaces bridge br0: it connects eth1, which is not translated: "
+    "connect them on the target by hand, as the source does; the job is partial for this"
+)
+
 #: CONFIG's rows, typed by hand.  First the sections', in the order of
 #: their tables (``nat`` and ``vpn`` at the top, then ``bgp`` under
-#: ``protocols``); then the parser's, for the paths nothing reads in the
+#: ``protocols``) and the bridge's; then the parser's, for the paths nothing reads in the
 #: order they come, ``service`` alone for a word that is not shown, and
 #: ``qos policy`` for the ``policy`` node of ``qos``, which is no
 #: section; and last the three lines in no node it knows: ``lorem`` and
@@ -217,6 +224,7 @@ CONFIG_ROWS = [
     "nat",
     "vpn",
     "bgp",
+    BRIDGE_ROW,
     "interfaces bridge",
     "interfaces wireguard",
     "protocols bfd",
@@ -365,10 +373,11 @@ def test_each_node_nothing_reads_is_a_row() -> None:
 
 def test_a_row_shows_no_value() -> None:
     """A row is a path: a name, a key or a value under it is not in it,
-    nor any word of a line in no node."""
+    nor any word of a line in no node.  The bridge's own row names the
+    bridge and its port, and is compared whole above."""
     rows = get_codec("vyos").parse(CONFIG).dropped_tier3_sections
     assert not [
-        row for row in rows
+        row for row in rows if row != BRIDGE_ROW
         if "fake" in row.lower() or "lorem" in row or "br0" in row or "wg0" in row
     ], rows
 

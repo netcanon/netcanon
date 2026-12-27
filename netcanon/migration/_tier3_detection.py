@@ -1564,7 +1564,8 @@ def row_that_holds_the_job(row: str) -> str:
     (``ip unnumbered``, :mod:`.codecs._unnumbered`).  And for one that says
     the source configures ports the output does not have, because the
     config does not say which they are (a Junos ``interface-range`` of
-    ``ge-0/0/*``).  Nothing else says it
+    ``ge-0/0/*``), or connects ports the output does not connect (a
+    bridge, :mod:`.codecs._bridges`).  Nothing else says it
     where a program looks: the tree the parser made has no such address
     for the validation report to list, or has one it takes for the
     global table's.  Up to 0.8.2 a FortiOS interface of ``set vrf 5``

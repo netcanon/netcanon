@@ -143,8 +143,12 @@ CONFIG = (
 #: lines, in the order their lines come, each once (a firewall menu
 #: written with ``/`` is the detector's row as the usual form gives
 #: it; ``/ip service``'s line comes after it), then the lines in no
-#: menu: ``/container`` and its line, and ``/export``.
+#: menu: ``/container`` and its line, and ``/export``.  First of all
+#: the row of the bridge that has a port
+#: (``tests/unit/migration/test_a_bridge_is_said.py``).
 CONFIG_ROWS = [
+    "/interface bridge port bridge1: it connects ether2, which is not translated: "
+    "connect them on the target by hand, as the source does; the job is partial for this",
     "/interface wireless security-profiles",
     "/interface bridge port",
     "/ip firewall filter",

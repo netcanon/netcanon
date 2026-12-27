@@ -1708,6 +1708,16 @@ timestamp if your timezone matters for an audit.
   translated a config with such a line with 0.8.2 or earlier, look at
   these ports in the output.
 
+- **From RouterOS and VyOS, a bridge is named with its ports.** Which
+  ports a bridge connects is not translated: the ports came out as
+  ports of no bridge, nothing said so, and the job could say
+  `completed`, RouterOS to RouterOS and VyOS to VyOS among them. The job
+  now names each bridge and its ports, and is `partial`: connect the
+  ports on the target by hand, and keep those of two bridges apart. An
+  address on a VyOS bridge, or on a `vif` of one, is in no output either,
+  and is named with it. If you translated a config with bridges with
+  0.8.2 or earlier, look at which ports are connected on the target.
+
 - **On AOS-S, two VLANs that the VLAN map made one name the way out.**
   Two routed sub-interfaces on two ports are two networks, and in one
   VLAN of AOS-S they would be one, so neither is written and the job

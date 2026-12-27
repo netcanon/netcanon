@@ -189,6 +189,7 @@ from .._helpers import (
 from .._input_shape import detect_input_shape
 from .._snmp_reach import answered_in_part
 from ..base import ParseError
+from .bridges import VyosBridges
 from .snmp_targets import ROW as _V3_TARGET_ROW
 from .snmp_targets import V3TrapTargets
 from .tunnels import Tunnels
@@ -1153,6 +1154,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         return row
 
     uses = FiltersInUse()
+    bridges = VyosBridges()
 
     def _use(key: str, value: str) -> None:
         """Note the firewall name that the setting *key* *value* of the
@@ -1222,6 +1224,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             node = _split_header(header)
             _section(node[0])
             _use(node[0], node[1])
+            bridges.node(stack, node[0], _unquote(node[1]))
             stack.append(node)
             # A node at the top says what the nodes under it are; one
             # under a node the parser knows is a path, unless it is read
@@ -1486,6 +1489,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         # be a section with nothing under it (``protocols { rip }``).
         _section(key)
         _use(key, value)
+        bridges.node(stack, key, value)
         if not stack or root_kind == _UNKNOWN:
             in_no_node += 1
             first_in_no_node = first_in_no_node or number
@@ -2149,6 +2153,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dropped_tier3_sections = list(dict.fromkeys([
         *vyos_section_rows(sections),
         *uses.rows(),
+        *bridges.rows(),
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),
         *next_hop_elsewhere_rows(

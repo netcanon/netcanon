@@ -1696,7 +1696,9 @@ and true of the same sentence — they are not in the output:
   know as the top of a menu (`/container`, a file's path) -- is
   counted in the one row, as above, that shows none of its text and
   is no sign that the text was a config.  A line of a menu a handler
-  reads that the handler does not take has no row.  Until 2026-12-03
+  reads that the handler does not take has no row.  A bridge with a
+  port in force has a row of its own beside its menu's, which names
+  the bridge and its ports and makes the job `partial`.  Until 2026-12-03
   only the detector's menus had a row, and only where the usual
   export's form wrote them: every other menu was in no output and no
   row.
@@ -1743,7 +1745,9 @@ and true of the same sentence — they are not in the output:
   with -- is counted in one row, `<n> lines in no configuration node
   this parser knows (the first is line <k>)`, which shows none of
   its text and is no sign that the text was a config.  A `set` form's
-  lines are counted as they were written.  What a node the parser
+  lines are counted as they were written.  A bridge in force with a
+  port or an address has a row of its own beside its node's, which
+  names them and makes the job `partial`.  What a node the parser
   reads holds that its reader does not take (`system login radius`, a
   setting of an `interfaces ethernet` node) has no row of this kind.
   Until 2026-12-03 only the detector's nodes had a row: every other

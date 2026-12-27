@@ -456,6 +456,19 @@ Deliberately deferred to [Tier
   top.  A section is named by its place in the tree, never by its
   word alone: the `policy` node of `qos` (a traffic policy) is the
   row `qos policy` below
+- **Bridges** — `interfaces bridge`, VyOS to VyOS included.  A bridge
+  puts its ports in one network, apart from the ports of every other
+  bridge, and no output says so.  Each bridge that is not `disable`d
+  has a row that names it and its ports (`member interface <name>`, or
+  the older `bridge-group` of a port), and the job is `partial`:
+  connect them on the target by hand, as the source does.  Where the
+  target is a switch, that is a VLAN of its own for each bridge, or,
+  for a bridge with `enable-vlan`, the VLANs its members name.  An
+  address on the bridge or on a `vif` of it is in no output either, and
+  the row names the interface.  (Forms: VyOS, "Bridge", 1.4, and the
+  VyOS Support Portal's "Bridge Interfaces", read as search excerpts
+  and not on the pages.)  ⚠️ Up to 0.8.2 no row said any of this, and
+  the job could say `completed`
 - **Everything else no reader takes** — each node in the top two
   levels that the parser does not read is a row of the banner, its
   path and never a name or a value under it: `service ssh`, `service

@@ -3791,7 +3791,10 @@ class TestAPortsFactoryName:
         job = run_plan_with_models(
             mikrotik, mikrotik, _CRS310_CAPTURE, _profile(_CRS310), _profile(_CCR2004),
         )
-        assert job.status == MigrationJobStatus.completed
+        # ``partial`` for its bridge's ports alone, which no output connects.
+        assert job.status == MigrationJobStatus.partial
+        assert job.error.startswith("The output does not hold every interface")
+        assert "1 row(s) of what was not translated" in job.error
         found = {}
         for line in _find_lines(job):
             lookup = re.search(r'find default-name=(\S+) \](?: name=("[^"]*"|\S+))?', line)

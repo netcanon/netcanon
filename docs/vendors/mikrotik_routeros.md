@@ -739,7 +739,18 @@ can appear BEFORE `/interface vrrp` in the source.
   RouterOS to RouterOS included.  ⚠️ Up to 0.8.2 this page listed it
   as carried through.
 - **A bridge's ports and VLAN table** — `/interface bridge port`,
-  `/interface bridge vlan` (see [What translates well](#what-translates-well))
+  `/interface bridge vlan` (see [What translates well](#what-translates-well)),
+  RouterOS to RouterOS included.  A bridge puts its ports in one
+  network, apart from the ports of every other bridge, and no output
+  says so.  Each bridge with a port in force has a row that names it
+  and its ports, and the job is `partial`: connect them on the target
+  by hand, as the source does.  Where the target is a switch, that is a
+  VLAN of its own for each bridge, or, for a bridge with
+  `vlan-filtering=yes`, the VLANs of its VLAN table.  A port or a
+  bridge that is `disabled=yes` has no such row, and a port that is an
+  interface list is named as one.  The bridge's own address is read as
+  any interface's.  ⚠️ Up to 0.8.2 no row said any of this, and
+  the job could say `completed`.
 - **Routing protocols** — `/routing bgp`, `/routing ospf`,
   `/routing rip`
 - **MPLS** — `/mpls`
@@ -1068,8 +1079,10 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   `/routing bgp` among them.
 - **Bridge port + VLAN mapping** — not read: a bridge's port
   memberships (pvid, tagged, untagged) are not translated in either
-  direction, RouterOS included, and each menu is a row of the
-  banner.  ⚠️ Up to 0.8.2 this line said they were translated.
+  direction, RouterOS included.  Each menu is a row of the banner, and
+  each bridge with a port in force is one that names its ports and
+  makes the job `partial` ([What we don't do](#what-we-dont-do)).
+  ⚠️ Up to 0.8.2 this line said they were translated.
 - **Backup-side**: definition YAML lives at
   [`../../netcanon/definitions/library/mikrotik/`](../../netcanon/definitions/library/mikrotik/);
   uses `cisco_more_paging: false`.

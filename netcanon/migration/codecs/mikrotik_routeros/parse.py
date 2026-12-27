@@ -80,6 +80,7 @@ from .._snmp_reach import (
     users_left_out,
 )
 from ..base import ParseError
+from .bridge_ports import bridge_rows
 from .later_lines import Unsettled, begins_a_command, settle, stated
 from .later_ports import may_be_shut_row, says_state_only, shut_by_later_lines
 from .port_names import classify_port_name, is_factory_port_name
@@ -287,6 +288,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     may_shut = shut_by_later_lines(sections, iface_by_name, vrrp_scratch, _parse_kv)
     if may_shut:
         intent.dropped_tier3_sections.append(may_be_shut_row(may_shut))
+    intent.dropped_tier3_sections.extend(bridge_rows(sections, iface_by_name, _parse_kv))
     users_disabled, records_in_doubt, built_in = _parse_snmp_community(
         community_lines, intent, communities, users_limited,
     )
