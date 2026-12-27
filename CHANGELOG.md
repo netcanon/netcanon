@@ -34,6 +34,18 @@ timestamp if your timezone matters for an audit.
   that does not have the interface.  Both now end "dropped, so it is not
   in the output".  No status, no output and no list of a job changes: the
   name was in the job's dropped ports already.
+- **A Junos bridge domain is named with its interfaces, and the job is
+  `partial`.**  A bridge domain, of the router or of a virtual switch,
+  connects interfaces.  Nothing in an output does, and up to 0.9.0 no
+  row said so, in jobs most of which were `completed`.  Each domain has a
+  row now with the interfaces its lines name, and one more row names the
+  units that join by their VLANs (`family bridge`).
+- **The routed unit of a Junos bridge domain is on the domain's VLAN.**
+  With `vlan-id 10` and `routing-interface irb.5` the unit's address was
+  VLAN 5's on every target; it is VLAN 10's now, and a row says which unit
+  goes by another number.  If a Junos config you translated has a domain
+  whose unit and `vlan-id` differ, translate it again: up to 0.9.0 its
+  address is on the wrong VLAN.
 
 ## [0.9.0] - 2026-12-28
 

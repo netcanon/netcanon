@@ -217,7 +217,12 @@ class TestTheParse:
                     "set interfaces ge-1/0/0 unit 0 family bridge interface-mode trunk",
                     "set interfaces ge-1/0/0 unit 0 family bridge vlan-id-list 100-200",
                 ],
-                ["interfaces ge-1/0/0.0" + _UNIT_ROW_TAIL],
+                [
+                    "interfaces ge-1/0/0.0: family bridge puts a unit into the bridge domain "
+                    "of each of its VLANs, which is not translated: put the port into those "
+                    "VLANs on the target by hand; the job is partial for this",
+                    "interfaces ge-1/0/0.0" + _UNIT_ROW_TAIL,
+                ],
                 id="a bridge port",
             ),
             pytest.param(

@@ -203,6 +203,7 @@ from .._helpers import (
 from .._input_shape import detect_input_shape
 from .._snmp_reach import agent_off, rows_with
 from ..base import ParseError
+from .bridge_domains import BridgeDomains
 from .dhcp_pools import exclusion_rows, own_addresses_of, pool_reading, pool_rows
 from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
 from .interface_ranges import RangeRows, give_switching, members_of_ranges, read_switching
@@ -1855,6 +1856,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *left_out_rows(statement for _number, statement in out_of_force),
         *unread_tags,
         *_switching_units_0_row(tagged_units_0),
+        *found.bridge_domains.rows(),
         *_units_not_held_row(units_not_held),
         *_encapsulation_row(encapsulated),
         *_bundle_rows(found),
@@ -3083,6 +3085,9 @@ class _Found:
         # What the statements of a logical system and of a tenant say of
         # interfaces (:class:`~.systems.SystemsOfTheirOwn`).
         self.systems = SystemsOfTheirOwn()
+        # The bridge domains and the interfaces each connects
+        # (:class:`~.bridge_domains.BridgeDomains`).
+        self.bridge_domains = BridgeDomains()
 
 
 #: The first words of a statement that this parser knows as a top-level
@@ -3090,7 +3095,8 @@ class _Found:
 #: statements in Juniper's "CLI Configuration Mode Overview", with
 #: ``apply-groups``, those the committed Junos inputs hold besides
 #: (``multi-chassis``, ``poe``, ``switch-options``, ``version``,
-#: ``virtual-chassis``, ``vlans``), and the two levels that hold a
+#: ``virtual-chassis``, ``vlans``), ``bridge-domains``, which Juniper's
+#: MX examples write at ``[edit]``, and the two levels that hold a
 #: router of its own (``logical-systems``, ``tenants``:
 #: :mod:`.systems`).  A statement that begins with any
 #: other word is counted, in one row that shows nothing of its text
@@ -3102,12 +3108,14 @@ _TOP_LEVELS: frozenset[str] = frozenset({
     "firewall", "forwarding-options", "groups", "interfaces", "policy-options",
     "protocols", "routing-instances", "routing-options", "security", "snmp", "system",
     "multi-chassis", "poe", "switch-options", "version", "virtual-chassis", "vlans",
-    "logical-systems", "tenants",
+    "logical-systems", "tenants", "bridge-domains",
 })
 
 #: The levels whose next word is a name the operator chose, and what
 #: a path has in the name's place, in the tables and in a row.
-_NAMED_LEVELS = frozenset({"routing-instances", "vlans", "logical-systems", "tenants"})
+_NAMED_LEVELS = frozenset({
+    "routing-instances", "vlans", "logical-systems", "tenants", "bridge-domains",
+})
 _A_NAME = "<name>"
 
 #: The paths of the statements a reader of this parser takes, with
@@ -3353,6 +3361,8 @@ def _dispatch_set(
     if not tokens or _applied_below(tokens) is not None:
         return
     head = tokens[0]
+    if found is not None:
+        found.bridge_domains.read(tokens)
     if head == "system":
         _apply_system(tokens[1:], intent, dhcp_pool_state, dhcp_group_iface, found)
     elif head == "access":
@@ -5219,7 +5229,8 @@ def _units_by_their_vlans_number(
     found: _Found,
 ) -> list[str]:
     """Give each routed unit the number of the VLAN that names it in
-    ``l3-interface``, everywhere the tree has the unit's name.
+    ``l3-interface``, or of the bridge domain that names it in
+    ``routing-interface``, everywhere the tree has the unit's name.
 
     A unit's number is any number the operator picks: Juniper calls it
     arbitrary, and matching it to the VLAN's a convention.  The tree
@@ -5242,8 +5253,8 @@ def _units_by_their_vlans_number(
             each unit now goes by; ``unit`` in an entry is its own.
         dhcp_group_iface: By DHCP group, the interface it serves;
             changed likewise.
-        found: What the lines stated, the VLANs' numbers and their
-            ``l3-interface`` among it.
+        found: What the lines stated, the VLANs' and the bridge
+            domains' numbers and routed units among it.
 
     Returns:
         The rows of ``dropped_tier3_sections``: the units that go by
@@ -5252,16 +5263,16 @@ def _units_by_their_vlans_number(
     """
     from ...canonical.transforms import _natural_port_sort_key
 
-    numbers = found.vlans_numbered
-    if all(
-        numbers.get(vlan) == _unit_number(unit) for vlan, unit in ticked(found.l3_interfaces.items())
-    ):
+    domains = found.bridge_domains
+    numbers = {**found.vlans_numbered, **domains.numbers}
+    routed = {**found.l3_interfaces, **domains.routed}
+    if all(numbers.get(vlan) == _unit_number(unit) for vlan, unit in ticked(routed.items())):
         return []
     numbered = set(numbers.values())
     moves: dict[str, str] = {}
     left_out: dict[str, None] = {}
     taken: set[str] = set()
-    for vlan, unit in ticked(found.l3_interfaces.items()):
+    for vlan, unit in ticked(routed.items()):
         number = _unit_number(unit)
         if number is None:
             continue
@@ -5277,7 +5288,7 @@ def _units_by_their_vlans_number(
         taken.add(name)
         if name != unit:
             moves[unit] = name
-    named = set(found.l3_interfaces.values())
+    named = set(routed.values())
     held = [iface.name for iface in ticked(intent.interfaces)]
     held.extend(f"irb.{unit}" for unit in ticked(irb_state))
     # A group can state a unit by a line that no reader takes: its lines are
@@ -5315,17 +5326,20 @@ def _units_by_their_vlans_number(
             entry["unit"] = number
             irb_state[_unit_number(moves.get(unit, unit)) or number] = entry
     rows: list[str] = []
+    by = "`l3-interface`"
+    if domains.routed:
+        by = "`l3-interface` or `routing-interface`" if found.l3_interfaces else "`routing-interface`"
     if moves:
         rows.append(
             f"interfaces {a_few_named([f'{unit} -> {name}' for unit, name in moves.items()])}: "
             "a routed unit goes by the number of the VLAN that names it in "
-            "`l3-interface`; a statement added to the output by hand names "
+            f"{by}; a statement added to the output by hand names "
             "the unit by that number"
         )
     if left_out:
         rows.append(
             f"interfaces {a_few_named(list(left_out))}: the unit has the "
-            "number of a VLAN whose `l3-interface` is another unit, and is "
+            f"number of a VLAN whose {by} is another unit, and is "
             "that of no VLAN with a number of its own, so it is not "
             "translated, nor is a route, a DHCP group or a tracked "
             "interface that names it"

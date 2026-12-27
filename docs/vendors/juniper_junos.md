@@ -1096,6 +1096,18 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   (`encapsulation dot1Q 54` and the unit's address on the main
   interface), its description took the device's place, and a
   routing instance bound the port; translate such a config again.
+- **A bridge domain is not translated, and the job is `partial`.**  A
+  row names each domain (`set bridge-domains <name>`, or one of a
+  virtual switch) and the interfaces its own lines name; one more row
+  names the units that join by their VLANs (`family bridge` with
+  `interface-mode`, `vlan-id` or `vlan-id-list`).  Connect them on the
+  target by hand: ports of separate bridge domains are not kept apart in
+  the output.  The `irb` unit of a domain (`routing-interface`) is
+  translated, as the interface of the domain's `vlan-id`.  ⚠️ Up to
+  0.9.0 it was the interface of the VLAN with the unit's own number: a
+  config whose unit and `vlan-id` differ has its address on the wrong
+  VLAN, so translate it again.  Not named: `family
+  bridge` on an `interface-range`, and the circuits of a VPLS instance.
 - **A VRF is a `virtual-router` unless it is in an MPLS or EVPN
   VPN.**  Other platforms have one kind of VRF; Junos has two.
   Juniper's `instance-type` page says of `vrf` that you must

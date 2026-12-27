@@ -161,7 +161,10 @@ SEEN_TOPS = frozenset({
 })
 #: The two levels that hold routers of their own, which neither has.
 SYSTEMS = frozenset({"logical-systems", "tenants"})
-TOPS = TABLE_TOPS | SEEN_TOPS | SYSTEMS
+#: What Juniper's MX examples write at ``[edit]`` and neither has: named
+#: by its level, and by the interfaces each domain connects.
+BRIDGING = frozenset({"bridge-domains"})
+TOPS = TABLE_TOPS | SEEN_TOPS | SYSTEMS | BRIDGING
 
 #: A word a row may show, as this test reads one.
 _KEYWORD = re.compile(r"[a-z][a-z0-9-]{0,63}\Z")
