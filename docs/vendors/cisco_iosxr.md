@@ -482,6 +482,17 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   with a row of the Tier-3 banner (`... -- not one 802.1Q tag and at most one inner tag, so the
   sub-interface is not translated`).  The older form, `dot1q vlan 20`
   (`dot1q vlan 20 30` for two tags), is read the same way.
+- **A port that borrows its address is named, not translated.** `ipv4
+  unnumbered <type> <number>`: the port uses the address of the
+  interface it names. The tree has no form for that and no output has
+  the statement, so the port is in the output without that address. A
+  row of the sections not translated names the port and the interface
+  it borrows from, and the job is `partial`: write the target's own
+  form, or an address, by hand. (Form: Cisco's IP Addresses and
+  Services Command Reference for the NCS 5500, read as a search
+  excerpt and not on the page; no page was found for an IPv6 form, and
+  such a line has the row too.) ⚠️ Up to 0.8.2 nothing said it, in
+  jobs that said `completed`.
 - **A host's active-backup bond has no form on IOS XR.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
   `active-backup`, `transmit-load-balance` or `adaptive-load-balance`

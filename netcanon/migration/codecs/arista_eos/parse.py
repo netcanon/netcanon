@@ -121,6 +121,7 @@ from .._snmp_reach import (
     may_be_off_rows,
     says_nothing,
 )
+from .._unnumbered import Unnumbered
 from ..base import ParseError
 from . import port_names as _port_names
 from .dhcp_pools import IP_DHCP_POOL_RE, SERVER_HEADER_RE, pools_of, read_dhcp
@@ -1618,6 +1619,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     # the order of the lines does not matter.
     varp: dict[str, list[tuple[str, list[str]]]] = {}
     unread_ends: dict[str, dict[str, None]] = {}
+    borrowed = Unnumbered()
     vrrp_said = _VrrpSaid()
     modes = ModesNotHeld(
         "the port is read without its mode line (on EOS an access "
@@ -1726,6 +1728,8 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
 
         # Indented = sub-command of the currently-open stanza.
         if current_iface is not None:
+            if borrowed.line(current_iface.name, stripped):
+                continue
             _apply_iface_subcommand(
                 current_iface, stripped, lag_members, lag_modes, intent,
                 vxlan_state, once, trunks, varp, unread_ends, vrrp_said,
@@ -1751,6 +1755,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
         _bind_virtual_router_addresses(iface_by_name, varp)
     )
     intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
+    intent.dropped_tier3_sections.extend(borrowed.rows())
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, vrrp_said, once)
     )

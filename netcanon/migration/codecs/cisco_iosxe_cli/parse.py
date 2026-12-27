@@ -127,6 +127,7 @@ from .._scanner import (
     without_text_bodies,
 )
 from .._snmp_reach import may_be_off_rows
+from .._unnumbered import Unnumbered
 from .._vtep import Vtep
 from ..base import ParseError
 from .dhcp_pools import Pools, a_top_line, pools_of, read_pool_line, read_top
@@ -1225,9 +1226,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
         "cisco_iosxe_cli",
     )
     own_macs: dict[str, tuple[str, bool]] = {}
+    borrowed = Unnumbered()
     intent.interfaces = _parse_interfaces(
         raw, standby_unread, vrrp_unread, unread_tunnel, decremented, vrrp_blocks, modes,
-        own_macs,
+        own_macs, borrowed,
     )
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(
@@ -1237,6 +1239,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(standby_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_unread.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
+    intent.dropped_tier3_sections.extend(borrowed.rows())
     intent.dropped_tier3_sections.extend(vrrp_blocks.rows())
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp_blocks.left_out, rest="disabled-vrrp"),
@@ -1741,6 +1744,7 @@ def _parse_interfaces(  # noqa: C901
     vrrp_blocks: _VrrpBlocks | None = None,
     modes: ModesNotHeld | None = None,
     own_macs: dict[str, tuple[str, bool]] | None = None,
+    borrowed: Unnumbered | None = None,
 ) -> list[CanonicalInterface]:
     """Extract interface stanzas from IOS config text.
 
@@ -1769,7 +1773,12 @@ def _parse_interfaces(  # noqa: C901
         own_macs: Given, by interface, the MAC its ``mac-address`` line
             states and whether it has a ``lisp mobility`` line, for
             :func:`_gateways_by_their_mac`.
+        borrowed: Given each ``unnumbered`` line, for the row the caller
+            makes of a port that takes its address from another
+            interface (:class:`.._unnumbered.Unnumbered`).
     """
+    if borrowed is None:
+        borrowed = Unnumbered()
     if unread_tunnel is None:
         unread_tunnel = {}
     if modes is None:
@@ -1975,6 +1984,8 @@ def _parse_interfaces(  # noqa: C901
             return
 
         if _tunnel_line(line, current, unread_tunnel):
+            return
+        if borrowed.line(current["name"], line):
             return
 
         v6m = _IPV6_RE.match(line)

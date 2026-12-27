@@ -1811,6 +1811,13 @@ the policy locally:
   a LAG; and `with_members` the members of a routed port channel, for
   NX-OS.
 
+* **`netcanon/migration/codecs/_unnumbered.py`** -- a port that takes
+  its address from another interface (`ip unnumbered Loopback0`), for
+  the four parsers whose platform has the statement.  A parser hands
+  each line of an interface to `Unnumbered().line(port, line)`, and
+  `rows()` gives one row of `dropped_tier3_sections` a port, which
+  names the interface it borrows from and holds the job `partial`.
+
 * **`netcanon/migration/codecs/_hsrp.py`** -- what an HSRP group
   states, read the same way from the IOS-XE CLI grammar (`standby
   [<group>] <statement>`, one line each) and the NX-OS grammar (an

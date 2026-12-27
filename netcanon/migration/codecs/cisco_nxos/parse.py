@@ -127,6 +127,7 @@ from .._scanner import (
     without_text_bodies,
 )
 from .._snmp_reach import agent_off, says_nothing, users_left_out
+from .._unnumbered import Unnumbered
 from .._vtep import Replication, Vtep
 from ..base import ParseError
 from . import vrrp as _vrrp
@@ -1269,13 +1270,16 @@ def parse_intent(raw: str) -> CanonicalIntent:
         "the port is written in no mode, and on most targets in no VLAN",
         "cisco_nxos",
     )
+    borrowed = Unnumbered()
     intent.interfaces = _parse_interfaces(
         raw, hsrp_unread, unread_tunnel, modes, vrrp_read=vrrp_read,
+        borrowed=borrowed,
     )
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_read.rows())
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
+    intent.dropped_tier3_sections.extend(borrowed.rows())
 
     intent.vlans = _parse_vlans(raw)
     # Derive VLAN records from ``interface Vlan<N>`` SVIs that had no
@@ -1754,6 +1758,7 @@ def _parse_interfaces(  # noqa: C901
     modes: ModesNotHeld | None = None,
     *,
     vrrp_read: _vrrp.Read | None = None,
+    borrowed: Unnumbered | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from NX-OS config text.
 
@@ -1779,10 +1784,15 @@ def _parse_interfaces(  # noqa: C901
         vrrp_read: Given what each interface's ``vrrp`` and
             ``vrrpv3`` lines did not read, and each group not in
             force, for the rows (:class:`.vrrp.Read`).
+        borrowed: Given each ``unnumbered`` line, for the row the caller
+            makes of a port that takes its address from another
+            interface (:class:`.._unnumbered.Unnumbered`).
 
     Returns:
         The interfaces, in the order of their stanzas.
     """
+    if borrowed is None:
+        borrowed = Unnumbered()
     if modes is None:
         modes = ModesNotHeld("", "cisco_nxos")
     # What each interface states about its trunk, by the name its
@@ -1821,7 +1831,8 @@ def _parse_interfaces(  # noqa: C901
         if _hsrp_line(line, current):
             return
         # ``vrrp <N>`` and ``vrrpv3 <N> ...`` blocks, the same way.
-        if _vrrp_line(line, current):
+        # And a port that takes its address from another interface.
+        if _vrrp_line(line, current) or borrowed.line(current["name"], line):
             return
 
         dm = _DESC_RE.match(line)

@@ -831,6 +831,17 @@ translate it again from `show running-config` as the switch prints it.
   its own was written as a switched port under its sub-interfaces, and
   a tunnel with an address had the line.  Translate such a config
   again.
+- **A port that borrows its address is named, not translated.** `ip
+  unnumbered loopback <number>`: the port uses the address of the
+  interface it names. The tree has no form for that and no output has
+  the statement, so the port is in the output without that address. A
+  row of the sections not translated names the port and the interface
+  it borrows from, and the job is `partial`: write the target's own
+  form, or an address, by hand. (Form: Nexus 9000 Interfaces
+  Configuration Guide, 7.x, "Configuring Layer 3 Interfaces", read as
+  a search excerpt and not on the page; no page was found that has
+  `ipv6 unnumbered` on NX-OS, and such a line has the row too.) ⚠️ Up
+  to 0.8.2 nothing said it, in jobs that said `completed`.
 - **A routed port with no address, and the members of a routed port
   channel.**  A port that says `no switchport` on an NX-OS, EOS, OS10
   or IOS-XE source and has neither an address nor a sub-interface is in

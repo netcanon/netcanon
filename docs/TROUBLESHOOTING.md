@@ -1059,7 +1059,10 @@ Junos logical system or tenant are left out, or written without their
 addresses, since neither is read.  An interface that a routing instance
 of the Junos device's own names as well has its addresses in the output:
 its row says `check which it is in`, and there is nothing to put back
-where the output has it right.  And a Junos `interface-range` whose
+where the output has it right.  A port that borrows its address (`ip
+unnumbered` on IOS-XE or NX-OS, `ip address unnumbered` on EOS, `ipv4
+unnumbered` on IOS XR) is written without one: write the target's own
+form for it, or give it an address.  And a Junos `interface-range` whose
 ports the config does not spell out (`member "ge-0/0/*"`, a
 `member-range` over several slots) is not given to all the ports it
 means: configure the others by hand, and shut them where the row says

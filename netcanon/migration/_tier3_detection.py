@@ -1560,7 +1560,8 @@ def row_that_holds_the_job(row: str) -> str:
     For a row that says the output does not hold an interface's
     addresses as the source has them: they were left out, or are
     written where the source does not have them (in the global table,
-    of an interface the source keeps in a VRF).  And for one that says
+    of an interface the source keeps in a VRF), or the port borrows one
+    (``ip unnumbered``, :mod:`.codecs._unnumbered`).  And for one that says
     the source configures ports the output does not have, because the
     config does not say which they are (a Junos ``interface-range`` of
     ``ge-0/0/*``).  Nothing else says it

@@ -77,7 +77,7 @@ from types import ModuleType
 import pytest
 
 from netcanon.migration._tier3_detection import left_out_rows
-from netcanon.migration.canonical.intent import CanonicalStaticRoute
+from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalStaticRoute
 from netcanon.migration.codecs import _scanner
 from netcanon.migration.codecs.arista_eos import parse as eos_parse
 from netcanon.migration.codecs.aruba_aoscx import codec as aoscx_codec
@@ -1410,7 +1410,7 @@ BEFORE: dict[str, str] = {
     # was "5c31657f5445".
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "0003eada8c7b".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "fadcd7f11aca",
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "97d039ae4f78",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
@@ -1423,7 +1423,7 @@ BEFORE: dict[str, str] = {
     # version vrrp v3`, is IOS-XE's version 2
     # (test_vrrp_version_not_stated.py): was "a815181890bd".
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "19ce0d2f60bb",
-    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "bb8fdbca3777",
+    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "ad597c60a42b",
     # The IOSv capture whose every line is at column 0 was here: the
     # IOS-XE CLI parser refuses it, and it is kept under ``refused/``
     # (``test_a_flat_text_is_refused.py``).
@@ -1445,7 +1445,7 @@ BEFORE: dict[str, str] = {
     # "0052ea1b1707".
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "0ba06243e652".
-    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "2816206ebeea",
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "01422cca7726",
     # Moved on purpose, by a row and nothing else: `switch 1 provision
     # c9300-24ux` is listed among the sections not translated
     # (TestCatalystStack): was "7192fbc5fd5e".
@@ -1480,7 +1480,7 @@ BEFORE: dict[str, str] = {
     # And again, by its `hsrp version 2` and nothing else: the version
     # is kept on the group, and its row is gone (test_hsrp_is_read.py):
     # was "1f4ef3b24b35".
-    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "a456a2250071",
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "84f5a2d1eedf",
     "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "aeee05bb7bc6",
     "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "40407e7c1d55",
     "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
@@ -1673,6 +1673,34 @@ def test_the_kitchen_sink_moved_by_its_gateway_alone() -> None:
     assert digest == KITCHEN_SINK_BEFORE_ITS_GATEWAY
 
 
+def _take_out_borrowed_address_rows(tree: CanonicalIntent) -> int:
+    """Take the rows of ports that borrow their address out of *tree*,
+    and say how many there were."""
+    rows = tree.dropped_tier3_sections
+    tree.dropped_tier3_sections = [row for row in rows if " unnumbered " not in row]
+    return len(rows) - len(tree.dropped_tier3_sections)
+
+
+#: By input that has an ``unnumbered`` line: its codec, how many of its
+#: ports have one, and its pin before each was a row.
+BEFORE_THE_BORROWED_ADDRESS_ROWS = {
+    "real/cisco_iosxe/batfish_cisco_interface.txt": ("cisco_iosxe_cli", 1, "fadcd7f11aca"),
+    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": ("cisco_iosxe_cli", 3, "bb8fdbca3777"),
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": ("cisco_iosxe_cli", 1, "2816206ebeea"),
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": ("cisco_nxos", 2, "a456a2250071"),
+}
+
+
+@pytest.mark.parametrize("path", sorted(BEFORE_THE_BORROWED_ADDRESS_ROWS))
+def test_an_input_moved_by_its_borrowed_address_rows_alone(path: str) -> None:
+    codec, ports, pinned = BEFORE_THE_BORROWED_ADDRESS_ROWS[path]
+    tree = _parse(codec, _read(path))
+    assert _take_out_borrowed_address_rows(tree) == ports
+    before = tree.model_dump(mode="json", exclude_defaults=True)
+    digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    assert digest == pinned
+
+
 #: The Catalyst leaf's pin before the VLAN of its L3 VNI was read.
 LEAF_BEFORE_ITS_L3_VNI = "2ec5c1582fdb"
 
@@ -1686,6 +1714,7 @@ def test_the_leaf_moved_by_the_vlan_of_its_l3_vni_alone() -> None:
     (record,) = [v for v in tree.vxlan_vnis if v.vni == 100200]
     assert record.vlan_id == 200
     tree.vxlan_vnis.remove(record)
+    assert _take_out_borrowed_address_rows(tree) == 3
     before = tree.model_dump(mode="json", exclude_defaults=True)
     digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
     assert digest == LEAF_BEFORE_ITS_L3_VNI

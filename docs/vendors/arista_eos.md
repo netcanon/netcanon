@@ -660,6 +660,16 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   address and every sub-interface of a port with no address did
   nothing on the switch, and a routed port with no address came out in
   the switch's default VLAN.  Translate such a config again.
+- **A port that borrows its address is named, not translated.** `ip
+  address unnumbered <interface>`: the port uses the address of the
+  interface it names. The tree has no form for that and no output has
+  the statement, so the port is in the output without that address. A
+  row of the sections not translated names the port and the interface
+  it borrows from, and the job is `partial`: write the target's own
+  form, or an address, by hand. (Form: Arista's EOS 4.23.0F notes,
+  read as a search excerpt and not on the page; no page was found for
+  an IPv6 form, and such a line has the row too.) ⚠️ Up to 0.8.2
+  nothing said it, in jobs that said `completed`.
 - **A VLAN's address with no interface of its own gets one, once.**
   A source can hold a VLAN's address on the VLAN itself: Junos folds
   the address of an `irb` unit that a VLAN binds with `l3-interface`

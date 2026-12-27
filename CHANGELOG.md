@@ -1698,6 +1698,16 @@ timestamp if your timezone matters for an audit.
   job is `partial`. An NX-OS tunnel with an address was given the line,
   and is not any more.
 
+- **A port that borrows its address is named.** `ip unnumbered` on IOS-XE
+  and NX-OS, `ipv6 unnumbered` on IOS-XE, `ip address unnumbered` on EOS
+  and `ipv4 unnumbered` on IOS XR give a port the address of another
+  interface. No output has the statement, so the port came out without an
+  address, and nothing said so. The job now names each such port and the
+  interface it borrows from, and is `partial`. It is still not
+  translated: write the target's own form, or an address, by hand. If you
+  translated a config with such a line with 0.8.2 or earlier, look at
+  these ports in the output.
+
 - **On AOS-S, two VLANs that the VLAN map made one name the way out.**
   Two routed sub-interfaces on two ports are two networks, and in one
   VLAN of AOS-S they would be one, so neither is written and the job

@@ -184,6 +184,7 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
+from .._unnumbered import Unnumbered
 from ..base import ParseError
 from . import port_names as _port_names
 from . import snmp as _snmp
@@ -1263,8 +1264,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections += zone_rows
 
     unread_ends: dict[str, dict[str, None]] = {}
-    intent.interfaces = _parse_interfaces(raw, unread_ends)
+    borrowed = Unnumbered()
+    intent.interfaces = _parse_interfaces(raw, unread_ends, borrowed)
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
+    intent.dropped_tier3_sections.extend(borrowed.rows())
 
     # VRF declarations (top-level ``vrf <name>`` stanzas: description +
     # route-target import/export).  The route-distinguisher lives in the
@@ -1456,6 +1459,7 @@ def _in_a_submode(line: str, current: dict) -> bool:
 def _parse_interfaces(
     raw: str,
     unread_ends: dict[str, dict[str, None]] | None = None,
+    borrowed: Unnumbered | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from IOS-XR config text.
 
@@ -1477,12 +1481,17 @@ def _parse_interfaces(
             a line of a form that is not read, for the rows
             (:func:`_unread_tunnel_rows`).  A caller that has none may
             leave it out.
+        borrowed: Given each ``unnumbered`` line, for the row the caller
+            makes of a port that takes its address from another
+            interface (:class:`.._unnumbered.Unnumbered`).
 
     Returns:
         The interfaces, in the order of their stanzas.
     """
+    borrowed = borrowed or Unnumbered()
+
     def _on_line(line: str, current: dict) -> None:
-        if _in_a_submode(line, current):
+        if _in_a_submode(line, current) or borrowed.line(current["name"], line):
             return
         dm = _DESC_RE.match(line)
         if dm:

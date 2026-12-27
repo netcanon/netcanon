@@ -1429,6 +1429,17 @@ translate it again from `show running-config` as the device prints it.
   ⚠️ Up to 0.8.2 no output had the line and nothing said so: on a
   Catalyst, the addresses and sub-interfaces of such ports do nothing.
   Translate such a config again with the target device declared.
+- **A port that borrows its address is named, not translated** (CLI
+  codec). `ip unnumbered <type> <number>`, with or without `poll`, and
+  `ipv6 unnumbered <type> <number>`: the port uses the address of the
+  interface it names. The tree has no form for that and no output has
+  the statement, so the port is in the output without that address. A
+  row of the sections not translated names the port and the interface
+  it borrows from, and the job is `partial`: write the target's own
+  form, or an address, by hand. (Forms: Cisco's IOS IPv6 command
+  reference and the Catalyst 9200 command reference, 17.8.x, read as
+  search excerpts and not on the pages.) ⚠️ Up to 0.8.2 nothing said
+  it, in jobs that said `completed`.
 - **No `terminal length 0`.**  Netcanon uses `--More--`
   space-injection for paging.  This is a hard rule (see
   [`../../AGENTS.md`](../../AGENTS.md)) — don't try to bypass.
