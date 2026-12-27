@@ -576,8 +576,9 @@ its own form for it.  What you may see:
   Where it says that the model of the declared target device **is not
   known here as a Catalyst**, the device is declared under a name that
   Netcanon does not know, such as a target profile of your own.  If it is
-  a Catalyst, write the line on these ports by hand, or give the profile
-  the model name Cisco sells it under (`C9300-24T`).
+  a Catalyst, write the line on these ports by hand.  If it is one of the
+  models Netcanon knows (2960 to 9600), you can instead give the profile
+  the name Cisco sells it under (`C9300-24T`) and translate again.
 * **`! review: Cisco supports static routing on this model on VLAN
   interfaces only ...`** in an IOS-XE interface stanza.  The declared
   device is a Catalyst 2960-S or 2960-X, and the port has an address or
