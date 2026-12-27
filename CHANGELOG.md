@@ -53,6 +53,11 @@ timestamp if your timezone matters for an audit.
   out, with its address, where its VLAN has no number and the unit's is
   another VLAN's, or where two VLANs have one number.  A row said so, and
   the job could say `completed`.
+- **An OPNsense bridge is named with the ports it connects, and the job
+  is `partial`.**  Nothing in an output connects a bridge's members, and
+  up to 0.9.0 one row named the `<bridges>` element and no more, in a job
+  that could say `completed`.  A member whose zone is disabled is not
+  named.  No output changes.
 
 ## [0.9.0] - 2026-12-28
 

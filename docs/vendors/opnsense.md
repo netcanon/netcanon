@@ -415,6 +415,12 @@ XML element mapping:
 - **PKI / certificates** — `<cert>` / `<ca>`: not read, not kept and
   not written (each is a row of the banner, below).  Until 2026-12-03
   this page said they were kept byte for byte; no code ever kept them.
+- **A bridge's ports** — `<bridges>`.  Which ports a bridge connects
+  is not translated.  A row names each bridge and the devices of its
+  members (`<members>` lists zones, a disabled one is left out), and the
+  job is `partial`: connect them on the target by hand, and keep the
+  ports of two bridges apart.  ⚠️ Up to 0.9.0 a row named the
+  `<bridges>` element alone, and the job could say `completed`.
 - **Everything else no reader takes** — each element at the top of
   the document, under `<system>` or under `<OPNsense>`, that the
   parser does not read is a row of the banner: its path, its tags as

@@ -457,7 +457,8 @@ def test_what_the_rows_name_is_not_read(text: object) -> None:
 def test_the_bridges_are_consulted_and_said() -> None:
     """``<bridges>`` names the bridges, and a VLAN whose parent it names
     is on a bridge: taken out, the VLAN's parent is a port.  No bridge is
-    translated, so it is a row all the same."""
+    translated, so it is a row all the same, beside the one that names
+    the bridge and what it connects."""
     text = (
         "<opnsense><interfaces><lan><if>fakebr</if><ipaddr>192.0.2.1</ipaddr>"
         "<subnet>24</subnet></lan></interfaces>"
@@ -467,7 +468,9 @@ def test_the_bridges_are_consulted_and_said() -> None:
     )
     whole, cut = _without(text, lambda element, place: not place and element.tag == "bridges")
     assert _tree(cut) != _tree(whole)
-    assert get_codec("opnsense").parse(text).dropped_tier3_sections == ["<bridges>"]
+    named, element = get_codec("opnsense").parse(text).dropped_tier3_sections
+    assert named.startswith("<bridges> fakebr: it connects igb1, ")
+    assert element == "<bridges>"
 
 
 #: For each element the lists call read, a fragment beside BASE that it

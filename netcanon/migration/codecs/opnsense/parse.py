@@ -150,6 +150,7 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import ticked
+from .._bridges import Bridges
 from .._helpers import Uniques
 from .._xml_read import read_xml
 from ..base import ParseError
@@ -510,6 +511,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # through this map.  See docs/v0.2.0-planning/01-vrrp-canonical/
     # 02-per-vendor-grammar.md § 8 "OPNsense" edge cases.
     iface_alias_to_canonical: dict[str, str] = {}
+    # The zones the config holds disabled.
+    zones_off: set[str] = set()
     # The subnet of each zone's own address (<ipaddr>/<subnet>), which
     # is the subnet the zone's DHCP server hands addresses out of.
     zone_networks: dict[str, str] = {}
@@ -525,9 +528,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 # text if present, else the zone tag — same rule as
                 # _parse_interface_zone_canonical).
                 iface_alias_to_canonical[zone_el.tag] = iface.name
+                if not iface.enabled:
+                    zones_off.add(zone_el.tag)
                 network = _zone_network(iface)
                 if network:
                     zone_networks[zone_el.tag] = network
+
+    intent.dropped_tier3_sections += _bridge_rows(root, iface_alias_to_canonical, zones_off)
 
     # ----- <virtualip> block — CARP / VRRP groups and IP aliases -----
     # Each <vip> by its <mode> (see the module docstring): a CARP or
@@ -784,7 +791,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 #: an element under it has no row of this kind.  ``<bridges>`` is not
 #: among them: the VLAN reader asks it only for the names of the bridges,
 #: to tell a VLAN on a bridge from one on a port, and no bridge is
-#: translated.
+#: translated: :func:`_bridge_rows` names each with its ports.
 _READ: frozenset[str] = frozenset({
     "interfaces", "virtualip", "ntpd", "vlans", "dhcpd", "laggs", "snmpd",
 })
@@ -1639,6 +1646,31 @@ def _text_of(el: ET.Element, tag: str) -> str:
     """The stripped text of *el*'s child *tag*, or ``""``."""
     child = el.find(tag)
     return (child.text or "").strip() if child is not None else ""
+
+
+def _bridge_rows(
+    root: ET.Element, devices: dict[str, str], off: set[str],
+) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for the bridges, each with
+    the devices it connects (:class:`.._bridges.Bridges`).
+
+    ``<members>`` lists zones (``lan,opt1``): OPNsense's guide assigns
+    and enables each port, and picks the assignments as the bridge's
+    members.
+
+    Args:
+        root: The ``<opnsense>`` element.
+        devices: By zone, the name of its device.
+        off: The zones that are disabled: such a port is not in force.
+    """
+    bridges = Bridges("<bridges>")
+    for bridge in ticked(root.findall("bridges/bridged")):
+        name = (bridge.findtext("bridgeif") or "").strip() or "with no name"
+        for zone in ticked((bridge.findtext("members") or "").split(",")):
+            zone = zone.strip()
+            if zone and zone not in off:
+                bridges.port(name, devices.get(zone, zone))
+    return bridges.rows()
 
 
 def _names_of(root: ET.Element, path: str) -> set[str]:
