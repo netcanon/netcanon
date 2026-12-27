@@ -1041,7 +1041,7 @@ another way
 of names for two source names on one).  Nor a sentence about an output
 that has lost nothing, which `CodecBase.notices` gives: a warning that
 holds no job (an IOS-XE output's ports that need `no switchport` on a
-Catalyst, where no target device is declared).  Guarded by
+Catalyst, where nothing says whether the target is one).  Guarded by
 `tests/unit/migration/test_a_review_line_holds_the_job.py`, which reads
 every review line of every committed input onto every public codec, and
 of trees made to reach the lines no input reaches, as said, a doubt, or

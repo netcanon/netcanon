@@ -1675,7 +1675,9 @@ timestamp if your timezone matters for an audit.
     of it, so its output has the line on no port and no comment says so.
   - Otherwise the output may be for a router, whose ports do not have the
     line. A comment at the top names the ports that need it on a Catalyst,
-    and the job has it as a warning. It holds nothing.
+    and the job has it as a warning. It holds nothing. The same holds for
+    a declared device whose model is not known as a Catalyst, such as a
+    target profile of your own under another name.
 
 - **On EOS and NX-OS, a routed port is written as one.** Their ports are
   switched until the config says `no switchport`, and what needs a routed

@@ -10,17 +10,22 @@ support Cisco-routed ports" (the same page).  Both run IOS-XE, and the
 text of an output does not say which it is for, so the line is written
 only where something else says so:
 
-1. **The target device is declared** and is a Catalyst: every port of it
-   that has an address or a sub-interface, or that the source says is
-   routed, and the same of a port channel.  A management port never has
-   it, told by its role in the device's port list.
+1. **The target device is declared** and is known as a Catalyst by its
+   model (:data:`_CATALYST_RE`): every port of it that has an address
+   or a sub-interface, or that the source says is routed, and the same
+   of a port channel.  A management port never has it, told by its role
+   in the device's port list.
 2. **The source is IOS-XE too**: each port keeps what the source said of
    it.  A source read over NETCONF says nothing of it, and the tree does
    not tell it from a CLI one: no port has the line, and no comment says
    so (a known limitation, on the vendor page).
 3. **Otherwise** no port has it.  One comment line at the top names the
    ports that need it on a Catalyst, and the job has a warning that does
-   not hold it (:attr:`RoutedLines.notice`).
+   not hold it (:attr:`RoutedLines.notice`).  So it is for a declared
+   device whose model is not known as a Catalyst, whatever the source: a
+   profile of an operator's own has a name of the operator's choosing.
+   There is no list of routers to be silent for, since a name such a
+   list missed would be silent too.
 
 Cisco's pages were read as search excerpts, not as pages.
 """
@@ -97,8 +102,10 @@ class RoutedLines:
             *ports* has a comment line instead.
         units: The ports the sub-interfaces stand on, where the target
             is a declared Catalyst.
-        unsaid: The ports that need the line on a Catalyst, where
-            nothing says whether the target is one.
+        unsaid: The ports that need the line on a Catalyst and do not
+            have it, where nothing says whether the target is one.
+        declared: Whether a target device is declared, of a model that
+            is not known as a Catalyst.
     """
 
     interfaces: list[CanonicalInterface]
@@ -106,12 +113,22 @@ class RoutedLines:
     on_vlans_only: bool = False
     units: PortsOfUnits | None = None
     unsaid: list[str] = field(default_factory=list)
+    declared: bool = False
 
     @property
     def notice(self) -> str:
         """The sentence for the ports in *unsaid*, or ``""``."""
         if not self.unsaid:
             return ""
+        if self.declared:
+            return (
+                f"On a Catalyst switch a port with an address or a "
+                f"sub-interface needs the line `no switchport`, and these "
+                f"ports of the output do not have it, since the model of the "
+                f"declared target device is not known here as a Catalyst: "
+                f"{a_few_named(self.unsaid)}. If it is one, write "
+                f"`no switchport` on each of these ports ahead of its address."
+            )
         return (
             f"On a Catalyst switch a port with an address or a sub-interface "
             f"needs the line `no switchport`, and this output has it on no "
@@ -171,11 +188,9 @@ def routed_lines(
             (``_ports_of_target``) and its source.
         interfaces: The interfaces of the output.  Not changed.
     """
-    device = {
-        name: model for name, model in tree._ports_of_target.items()
-        if _CATALYST_RE.match(model)
-    }
-    if device:
+    device = tree._ports_of_target
+    if any(_CATALYST_RE.match(model) for model in device.values()):
+        # What is stacked with a Catalyst is one.
         return _on_a_catalyst(device, interfaces)
 
     management = _management_ports(interfaces)
@@ -186,23 +201,38 @@ def routed_lines(
             and name.lower() not in management
         )
 
+    in_a_mode = _in_a_mode(interfaces)
+    ports: frozenset[str] = frozenset()
     if tree.source_vendor == "cisco_iosxe":
         said = said_routed(interfaces, is_a_port)
-        return RoutedLines(interfaces, ports=(said | {
+        ports = (said | {
             iface.name.lower() for iface in interfaces
             if iface.lag_member_of and iface.lag_member_of.lower() in said
-        }) - _in_a_mode(interfaces))
-    if tree._ports_of_target:
-        # A declared device whose model is not known to be a switch.
-        return RoutedLines(interfaces)
-    units = ports_of_units(interfaces, is_a_port)
-    in_a_mode = _in_a_mode(interfaces)
-    return RoutedLines(interfaces, unsaid=list(dict.fromkeys(
-        iface.name for iface in units.interfaces
-        if is_a_port(iface.name) and iface.name.lower() not in in_a_mode
-        and not iface.lag_member_of
-        and (_has_an_address(iface) or iface.name.lower() in units.routed)
-    )))
+        }) - in_a_mode
+        if not device:
+            return RoutedLines(interfaces, ports=ports)
+
+    def may_need_it(name: str) -> bool:
+        """A port of the declared device, which leaves its management
+        port out by its role, or a port by its name."""
+        return _is_on(device, name) if device else is_a_port(name)
+
+    units = ports_of_units(interfaces, may_need_it)
+    return RoutedLines(interfaces, ports=ports, declared=bool(device), unsaid=list(
+        dict.fromkeys(
+            iface.name for iface in units.interfaces
+            if may_need_it(iface.name)
+            and iface.name.lower() not in ports | in_a_mode
+            and not iface.lag_member_of
+            and (_has_an_address(iface) or iface.name.lower() in units.routed)
+        )
+    ))
+
+
+def _is_on(device: dict[str, str], name: str) -> bool:
+    """Whether *name* is a port of the declared *device*, or a port
+    channel."""
+    return name.lower() in device or _GROUP_RE.fullmatch(name) is not None
 
 
 def _on_a_catalyst(
@@ -212,7 +242,7 @@ def _on_a_catalyst(
     the switch each port is on, by the port's name in lower case."""
 
     def is_a_port(name: str) -> bool:
-        return name.lower() in device or _GROUP_RE.fullmatch(name) is not None
+        return _is_on(device, name)
 
     units = with_members(ports_of_units(interfaces, is_a_port), is_a_port)
     return RoutedLines(
@@ -224,6 +254,7 @@ def _on_a_catalyst(
         }) - _in_a_mode(interfaces),
         on_vlans_only=all(
             _ROUTES_ON_VLANS_RE.match(model) for model in device.values()
+            if _CATALYST_RE.match(model)
         ),
         units=units,
     )

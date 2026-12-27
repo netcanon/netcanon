@@ -240,17 +240,83 @@ def test_the_2960_xr_has_routed_ports():
     assert LINE in found[P1]
 
 
-def test_a_declared_router_has_neither_the_line_nor_the_comment():
-    """A profile of an operator's own.  The shipped devices are all
-    Catalysts."""
-    router = inventory_from_profile(TargetProfile(
-        vendor=VENDOR, model="ISR4331",
-        ports=[TargetPort(id=f"GigabitEthernet0/0/{n}", kind="physical") for n in (0, 1)],
-    ))
-    job = _declared(_config((P1, (V4,))), target=router)
-    assert V4 in job.rendered
-    assert LINE not in job.rendered
+@pytest.mark.parametrize("name", sorted(_devices()))
+def test_every_shipped_device_is_known_as_a_catalyst(name):
+    """A device whose name the pattern misses would have a comment at
+    the top instead of its lines."""
+    device = _devices()[name]
+    first = next(port.name for port in device.ports if port.role != "mgmt")
+    job = _declared(_config((P1, (V4,))), target=device, ports={P1: first})
+    stanza = _stanzas(job.rendered)[first]
+    assert V4 in stanza
+    has_it = LINE in stanza
+    is_said = any(
+        line.startswith("! review:") and "VLAN interfaces only" in line
+        for line in stanza
+    )
+    assert has_it != is_said, stanza
     assert not _notices(job)
+
+
+def _own_profile(model: str):
+    """A profile of an operator's own, under a name of their choosing."""
+    return inventory_from_profile(TargetProfile(
+        vendor=VENDOR, model=model,
+        ports=[
+            *(TargetPort(id=f"GigabitEthernet1/0/{n}", kind="physical") for n in (1, 2, 3)),
+            TargetPort(id="GigabitEthernet0/0", kind="mgmt"),
+        ],
+    ))
+
+
+@pytest.mark.parametrize("model", ["Catalyst 9300", "C1000-24T", "IE-3300", "ISR4331"])
+class TestADeclaredDeviceOfAModelThatIsNotKnown:
+    def test_the_output_says_which_ports_need_it_on_a_catalyst(self, model):
+        job = _declared(
+            _config((P1, (V4,)), (P2, ())), target=_own_profile(model),
+        )
+        assert not any(LINE in lines for lines in _stanzas(job.rendered).values())
+        [notice] = _notices(job)
+        assert job.rendered.count(f"! {notice}\n") == 1
+        assert P1 in notice
+        assert P2 not in notice
+        assert "not known here as a Catalyst" in notice
+        # It is declared: that is no way out here.
+        assert "Declare the target device" not in notice
+        plain = _declared(
+            _config((P1, ()), (P2, ())), target=_own_profile(model),
+        )
+        assert job.status == plain.status, "it holds nothing"
+
+    def test_what_the_source_says_stays_and_is_not_named(self, model):
+        text = _config(
+            (P1, (LINE, V4)),
+            (P2, ("ip address 198.51.100.1 255.255.255.0",)),
+        )
+        job = _declared(text, target=_own_profile(model))
+        found = _stanzas(job.rendered)
+        assert LINE in found[P1]
+        assert LINE not in found[P2]
+        [notice] = _notices(job)
+        assert P1 not in notice
+        assert P2 in notice
+
+    def test_the_management_port_is_not_named(self, model):
+        text = _config(
+            ("GigabitEthernet0/0", ("vrf forwarding Mgmt-vrf", V4)), (P1, ()),
+        )
+        job = _declared(text, target=_own_profile(model))
+        assert V4 in _stanzas(job.rendered)["GigabitEthernet0/0"]
+        assert not _notices(job)
+
+
+def test_a_switch_stacked_with_a_known_one_has_the_line():
+    other = "GigabitEthernet2/0/1"
+    tree = get_codec(CLI).parse(_config((P1, (V4,)), (other, (V4,))))
+    tree._ports_of_target = {P1.lower(): "C9300-24T", other.lower(): "a second one"}
+    found = _stanzas(get_codec(CLI).render(tree))
+    assert LINE in found[P1]
+    assert LINE in found[other]
 
 
 def test_another_vendors_config_onto_a_declared_catalyst():

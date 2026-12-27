@@ -573,6 +573,11 @@ its own form for it.  What you may see:
   take the line.  **Action:** for a Catalyst, declare the target device
   and translate again, or write `no switchport` on each of the ports it
   names ahead of the address.  For a router, nothing.  It holds no job.
+  Where it says that the model of the declared target device **is not
+  known here as a Catalyst**, the device is declared under a name that
+  Netcanon does not know, such as a target profile of your own.  If it is
+  a Catalyst, write the line on these ports by hand, or give the profile
+  the model name Cisco sells it under (`C9300-24T`).
 * **`! review: Cisco supports static routing on this model on VLAN
   interfaces only ...`** in an IOS-XE interface stanza.  The declared
   device is a Catalyst 2960-S or 2960-X, and the port has an address or

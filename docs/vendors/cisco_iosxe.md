@@ -1422,7 +1422,10 @@ translate it again from `show running-config` as the device prints it.
     and nothing says so.  For a Catalyst, declare the target device.
   - **Otherwise** no port has it.  One comment line at the top names the
     ports that need it on a Catalyst, and the job has the same sentence
-    as a warning that does not hold it.
+    as a warning that does not hold it.  A declared device whose model is
+    not known as a Catalyst (a target profile of your own under another
+    name, or a router) has the same comment; from IOS-XE, the ports whose
+    line the source states keep it and are not named.
   ⚠️ Up to 0.8.2 no output had the line and nothing said so: on a
   Catalyst, the addresses and sub-interfaces of such ports do nothing.
   Translate such a config again with the target device declared.
