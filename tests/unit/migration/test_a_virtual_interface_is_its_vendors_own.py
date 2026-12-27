@@ -52,13 +52,12 @@ _NAMES = {
 }
 
 #: A RouterOS router's own default configuration, cut to the bridge
-#: that holds the LAN's gateway and the port that faces the WAN.
+#: that holds the LAN's gateway and the port that faces the WAN.  The
+#: ports of the bridge are cut too: a bridge with ports holds the job
+#: ``partial`` by itself, and the check has to see what the name does.
 _ROUTEROS_LAN = "\n".join([
     "/interface bridge",
     "add name=bridge",
-    "/interface bridge port",
-    "add bridge=bridge interface=ether2",
-    "add bridge=bridge interface=ether3",
     "/ip address",
     "add address=192.168.88.1/24 interface=bridge network=192.168.88.0",
     "add address=10.0.0.2/30 interface=ether1 network=10.0.0.0",
