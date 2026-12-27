@@ -26,6 +26,65 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
+Netcanon now carries the limits a config puts on who may ask SNMP, and
+says far more often what it did not translate.  More jobs end `partial`
+than with 0.8.2 for the same config, most of them because the job now
+names what was missing before as well.
+
+**If you loaded a config that 0.8.2 or earlier translated,** translate
+the source again with 0.9.0, compare the two outputs, and look at these
+first:
+
+- **SNMP.**  Who may ask it on the source and on the target, above all
+  where the source has SNMP switched off or limited to some hosts.  On
+  a RouterOS target, check whether the built-in community `public`
+  answers.
+- **Ports of a Junos `interface-range`.**  Each member port's mode and
+  VLANs, and that the ports the range disables are off.
+- **Interfaces of a RouterOS VRF, a Junos logical system or a Junos
+  tenant:** that they are not in the target's global table.
+- **A VLAN interface, loopback, tunnel or bridge named like a port**
+  (`DMZ`, `wan2`, `ether9`), from FortiOS or RouterOS: that its address
+  is not on a physical port of the target.
+- **LAGs**, from a source with several, onto AOS-S or Junos: that each
+  is there with its own ports.
+- **VLAN maps** that made two VLANs one, renumbered one or dropped one:
+  the addresses, routes and sub-interfaces of those VLANs.
+- **Bridges** of a RouterOS or VyOS source, and routed ports with no
+  address: which ports are connected on the target, and in which VLAN.
+- **Packet filters.**  None is translated.  The job names where each was
+  in use, and 0.8.2 often did not.
+
+**When you upgrade:**
+
+- A script that reads a job's `status` meets `partial` more often.  The
+  job's warnings and its list of sections not translated say why.
+- FortiOS and RouterOS print no line for a setting at its default, so a
+  text without the line that switches SNMP on counts as switched off.
+  Include that line when you paste a part of a config.
+
+**Known limits:**
+
+- Which ports a bridge connects is not translated from any platform.  A
+  job names a RouterOS or VyOS bridge with its ports and is `partial`.
+  It does not name the ports of an OPNsense bridge, a Junos bridge
+  domain or a FortiOS software switch, and can say `completed`: check
+  by hand that the ports of two bridges are kept apart on the target.
+- Junos bridge domains: check the VLAN of each routed interface
+  (`routing-interface`) by hand.
+- Access lists and firewall filters are named, not translated.
+- A limit on SNMP by interface, or by the address the source listens on,
+  is named, not carried.
+- A setting that only a Junos group states and no reader takes is a row
+  of the job, and the job can still say `completed`.
+- AOS-S has no form for a port in no VLAN.  Such a port stays in the
+  switch's default VLAN, and a comment line of the output says so.
+- A warning can say that an interface's name was `left verbatim` where
+  the interface is not in the output.
+- There is no Windows installer of this release.
+
 ### Added
 
 - **A page says when the result it shows is an earlier request's.**

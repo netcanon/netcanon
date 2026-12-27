@@ -2785,6 +2785,16 @@ that have shipped:
   the target.  A release of that fix alone, on 0.8.1's code.  See
   [`SECURITY.md`](SECURITY.md) § "Accounts translated by 0.8.1 or
   earlier".
+- **v0.9.0 — what is not translated is said** — the limits on who may
+  ask SNMP are carried or named, SNMPv3 users keep their own protocols
+  or are left out, and what a parser does not read is a row of the job,
+  which is `partial` more often.  Interfaces go by what the config
+  states of them, not by what their names look like, and a VLAN map
+  takes a VLAN's interfaces, routes and pools with it.  New to the tree:
+  several SNMP communities, each with its access, the user of an SNMPv3
+  trap host, every range of a DHCP pool and the version of a VRRP
+  group.  Its section of [`CHANGELOG.md`](CHANGELOG.md) opens with what
+  to check on devices migrated earlier, and with the known limits.
 
 What's queued:
 - Opportunistic grammar-diversity fixtures (FortiGate multi-VDOM,

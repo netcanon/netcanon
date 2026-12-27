@@ -22,9 +22,10 @@ on.  Some have more rights than the source gives them.  Fixed in 0.8.2.**
   (FortiOS), the group `admins` (OPNsense), and any login user (VyOS).
   Look for `class operator` (Junos) and `group=write` (RouterOS) too.
 - **What to do:** lower or delete an account that has more than it had on
-  the source.  Upgrade to 0.8.2 before you translate again.  There is no
-  Windows installer of 0.8.2 yet: run the desktop app from source, as the
-  README says, or use the web app.  The source device was never changed.
+  the source.  Upgrade to 0.8.2 or later before you translate again.
+  There is no Windows installer of 0.8.0 or later yet: run the desktop
+  app from source, as the README says, or use the web app.  The source
+  device was never changed.
 - **Full administrator.**  An account the source gives its top privilege
   level, or an administrators' group, and limits in another way lost the
   limit.  It was written as a full administrator of another platform, and
@@ -48,6 +49,22 @@ on.  Some have more rights than the source gives them.  Fixed in 0.8.2.**
   10 to 14 was put in the group `write`, which can change the
   configuration.  Onto Junos, one from 5 to 14 (up to 0.7.7, from 1 to
   14) was given the class `operator`, which can clear, restart and trace.
+
+## SNMP access translated by 0.8.2 or earlier
+
+**Check who may ask SNMP on any device you loaded a translated config
+on.  A limit of the source may be missing there.  Fixed in 0.9.0.**
+
+- **Affected:** every release from 0.1.1 to 0.8.2.  A list of hosts, an
+  ACL, a view, SNMPv3 only or SNMP switched off was not carried from
+  AOS-S, AOS-CX, EOS, FortiOS, IOS-XE, Junos, NX-OS, OS10, RouterOS or
+  VyOS, and nearly every job said `completed`.
+- **How to check:** compare the target's communities, SNMPv3 users and
+  the hosts each one answers with the source's.  On RouterOS, look for
+  the built-in community `public` too.
+- **What to do:** set the limit on the target, or switch SNMP off there.
+  Upgrade to 0.9.0 or later before you translate again, and read what
+  the job says it left out.
 
 ---
 
