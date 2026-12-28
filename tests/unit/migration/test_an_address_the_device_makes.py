@@ -53,6 +53,16 @@ _SOURCES = {
         "hostname r1\ninterface 1/1/1\n    no shutdown\n{}",
         "1/1/1", "    ipv6 address {}\n", f"    ipv6 address {PREFIX} eui64\n", "eui64",
     ),
+    "mikrotik_routeros": (
+        "/ipv6 address\n{}/system identity\nset name=r1\n",
+        "ether1", "add address={} interface=ether1\n",
+        f"add address={PREFIX} eui-64=yes interface=ether1\n", "eui-64=yes",
+    ),
+    "vyos": (
+        "set system host-name r1\n{}",
+        "eth1", "set interfaces ethernet eth1 address {}\n",
+        f"set interfaces ethernet eth1 ipv6 address eui64 {PREFIX}\n", "eui64",
+    ),
 }
 #: The targets whose output says of a port that it is routed in a line
 #: of its own, whatever the source.
@@ -87,7 +97,7 @@ def test_every_public_codec_whose_parser_reads_a_cli_is_asked() -> None:
         # Neither has the statement in its form of a config.
         "cisco_iosxe", "fortigate_cli", "opnsense",
         # Not read yet.
-        "mikrotik_routeros", "juniper_junos", "vyos",
+        "juniper_junos",
     }
 
 
@@ -128,7 +138,7 @@ def test_the_port_stays_routed(source: str, target: str) -> None:
     assert re.search(r"^\s+no switchport$", job.rendered, re.M)
 
 
-@pytest.mark.parametrize("source", ["aruba_aoscx", "cisco_iosxr"])
+@pytest.mark.parametrize("source", ["aruba_aoscx", "cisco_iosxr", "vyos"])
 def test_the_port_is_listed_on_iosxe(source: str) -> None:
     """An IOS-XE output for no declared device has the line on no port:
     a comment line lists the ports that need it on a Catalyst."""
@@ -219,6 +229,46 @@ class TestLinkLocalOnly:
     def test_the_port_without_it_holds_nothing(self) -> None:
         job = _job("cisco_nxos", self.TEXT.format("  ipv6 address 2001:db8:7::1/64\n"))
         assert job.status.value == "completed"
+
+
+class TestRouterOS:
+    def test_an_address_the_export_has_filled_in_is_left_out_as_stated(self) -> None:
+        stated = "2001:db8:5:0:211:22ff:fe33:4455/64"
+        job = _job("mikrotik_routeros",
+                   f"/ipv6 address\nadd address={stated} eui-64=yes interface=ether1\n/system identity\nset name=r1\n")
+        assert "2001:db8:5" not in _lines(job)
+        (row,) = _rows(job)
+        assert f"ipv6 address {stated} eui-64=yes" in row
+
+    def test_eui_64_no_is_an_ordinary_address(self) -> None:
+        job = _job("mikrotik_routeros",
+                   "/ipv6 address\nadd address=2001:db8:7::1/64 eui-64=no interface=ether1\n")
+        assert (_rows(job), "2001:db8:7::1/64" in _lines(job)) == ([], True)
+
+    def test_one_that_is_disabled_has_the_row_of_a_disabled_address(self) -> None:
+        job = _job("mikrotik_routeros",
+                   f"/ipv6 address\nadd address={PREFIX} disabled=yes eui-64=yes interface=ether1\n")
+        assert _rows(job) == []
+        assert [row for row in job.dropped_tier3_sections if "disabled" in row]
+
+
+def test_a_vif_of_vyos_has_a_row_under_its_own_name() -> None:
+    job = _job("vyos", (
+        "interfaces {\n    ethernet eth1 {\n        vif 10 {\n            ipv6 {\n                address {\n"
+        f"                    eui64 {PREFIX}\n                }}\n            }}\n        }}\n    }}\n}}\n"
+    ))
+    assert [row.split(":")[0] for row in _rows(job)] == ["interface eth1.10"]
+
+
+def test_a_vrrp_group_beside_it_is_translated() -> None:
+    """The group's address is one the config states."""
+    job = _job("mikrotik_routeros", (
+        "/interface vrrp\nadd interface=ether1 name=vrrp1 v3-protocol=ipv6 version=3 vrid=5\n"
+        f"/ipv6 address\nadd address={PREFIX} eui-64=yes interface=ether1\n"
+        "add address=2001:db8:5::9/64 interface=vrrp1\n"
+    ))
+    assert "vrrp 5 ipv6 2001:db8:5::9" in job.rendered
+    assert len(_rows(job)) == 1
 
 
 def test_no_row_shows_a_text_that_is_no_address() -> None:

@@ -72,6 +72,7 @@ from .._helpers import (
     server_elsewhere_rows,
 )
 from .._input_shape import detect_input_shape
+from .._made_addresses import MadeAddresses, stay_routed
 from .._snmp_reach import (
     ANSWERED_IN_ANOTHER_VRF,
     agent_in_another_vrf,
@@ -187,6 +188,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The addresses the source holds disabled (``disabled=yes``): left
     # out, a row each (:func:`left_out_rows`).
     addresses_held_disabled: list[tuple[str, list[str]]] = []
+    # The IPv6 addresses the router makes itself (``eui-64=yes``).
+    made = MadeAddresses()
     servers = _Servers()
     routes_left_out = {section: _RoutesLeftOut(section) for section in _ROUTE_SECTIONS}
     # The v1/v2c communities, each with what its lines say
@@ -248,7 +251,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         elif section == "/ip address":
             _parse_ip_address(lines, iface_by_name, vrrp_scratch, addresses_held_disabled)
         elif section == "/ipv6 address":              # GAP-EVPN-3
-            _parse_ipv6_address(lines, iface_by_name, vrrp_scratch, addresses_held_disabled)
+            _parse_ipv6_address(
+                lines, iface_by_name, vrrp_scratch, addresses_held_disabled, made,
+            )
         elif section in routes_left_out:
             # ``/ip route`` and ``/ipv6 route``: the same keys.
             _parse_ip_route(lines, intent, routes_left_out[section], vrfs)
@@ -341,6 +346,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         [*_vrrp_held_disabled(vrrp_scratch), *addresses_held_disabled],
         rest="disabled-address",
     ))
+    intent.dropped_tier3_sections.extend(made.rows())
+    stay_routed(iface_by_name.values(), made.ports())
     intent.dropped_tier3_sections.extend(_vrrp_script_rows(vrrp_scratch))
     intent.dropped_tier3_sections.extend(_tunnel_rows(tunnel_unread))
     if bonds_hashed:
@@ -1950,6 +1957,7 @@ def _parse_ipv6_address(
     iface_by_name: dict[str, CanonicalInterface],
     vrrp_scratch: dict[str, dict[str, Any]] | None = None,
     held_disabled: list[tuple[str, list[str]]] | None = None,
+    made: MadeAddresses | None = None,
 ) -> None:
     """Parse ``/ipv6 address`` section entries (GAP-EVPN-3).
 
@@ -1963,7 +1971,11 @@ def _parse_ipv6_address(
     v6 address is routed into the scratch record's ``virtual_ipv6s``
     list rather than minting a phantom CanonicalInterface.  An address
     of ``disabled=yes`` goes to *held_disabled* (``ipv6 address
-    <X/Y>``) and nowhere else, as in :func:`_parse_ip_address`.
+    <X/Y>``) and nowhere else, as in :func:`_parse_ip_address`.  One
+    of ``eui-64=yes`` goes to *made*, whatever its last 64 bits are: the
+    router makes them ("Whether to calculate EUI-64 address and use it as
+    last 64 bits of the IPv6 address", MikroTik, IP Addressing, read as a
+    search excerpt).
     """
     for line in ticked(lines):
         if not line.startswith("add"):
@@ -1976,6 +1988,15 @@ def _parse_ipv6_address(
         if kv.get("disabled", "").lower() in ("yes", "true"):
             if held_disabled is not None:
                 held_disabled.append(("disabled-address", ["ipv6", "address", addr]))
+            continue
+        if made is not None and kv.get("eui-64", "").lower() in ("yes", "true"):
+            made.made(iface_name, addr, "eui-64=yes")
+            if vrrp_scratch is None or iface_name not in vrrp_scratch:
+                # The port is there, with no address.
+                iface_by_name.setdefault(iface_name, CanonicalInterface(
+                    name=iface_name,
+                    interface_type=_infer_iface_type_from_name(iface_name),
+                ))
             continue
         if "/" not in addr:
             continue

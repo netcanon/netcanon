@@ -878,6 +878,19 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   `/interface vlan`, named `vlan<N>`.  ⚠️ Up to 0.8.2 the VLAN was
   written and its address was in no line; the job listed
   `/vlans/vlan/ipv4/address/ip` as lossy and could stay `completed`.
+- **An address the device makes itself is named, not translated.**
+  `/ipv6 address add address=<prefix> eui-64=yes`: the config states a
+  prefix, and the device makes the last 64 bits from its own hardware
+  address, so no config has the address and another device would make
+  another one. It is in no output. A row of the sections not translated
+  names the interface and the prefix, and the job is `partial`: write
+  an address on the target by hand. An ordinary address beside it is
+  translated. An address whose last 64 bits the export has filled in is
+  left out as well: it is this router's, and its row shows it. (Form:
+  MikroTik's "IP Addressing", read as a search excerpt and not on the
+  page.) ⚠️ Up to 0.9.0 the prefix itself was written as the
+  interface's address (`2001:db8::/64`), in jobs that could say
+  `completed`: look for such an address in an old output.
 - **Renamed ports** — operators commonly rename `ether2` to
   meaningful names like "Access Point" or "PROD - PVE3"; the
   parser captures both `name` and `default-name`, and the renderer

@@ -23,8 +23,9 @@ Two relevant flags per address:
   exclusive with global addresses.  Without this flag, RouterOS auto-
   derives a link-local from the EUI-64 of the interface MAC.
 * `eui-64=yes` — Cisco-equivalent `ipv6 address X eui-64`; auto-
-  derives the host bits from the interface MAC.  RouterOS-side
-  parsing of this is a deferred audit pass.
+  derives the host bits from the interface MAC.  Such an
+  address is left out of every output, and a row that names it holds
+  the job `partial`.
 
 The MikroTik parser populates
 `CanonicalIPv6Address.scope = "link-local"` when the source carries

@@ -586,6 +586,17 @@ real set-form) capture are welcomed via
   location or contact is written `'` (VyOS refuses one even escaped).
   An NTP or DNS server, the domain or a route's gateway that holds
   either is left out and said, the route whole.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address eui64 <prefix>`, of an interface or a `vif`: the config
+  states a prefix, and the device makes the last 64 bits from its own
+  hardware address, so no config has the address and another device
+  would make another one. It is in no output. A row of the sections not
+  translated names the interface and the prefix, and the job is
+  `partial`: write an address on the target by hand. An ordinary
+  address beside it is translated. A bridge's own is in the row of the
+  bridge. (Form: VyOS 1.5, "Bridge", read as a search excerpt and not
+  on the page.) ⚠️ Up to 0.9.0 nothing said it, in jobs that could say
+  `completed`.
 - **A review comment shows `*/` in a name as `* /`.**  VyOS ends a
   `/* */` comment at its first `*/`, so a name that held one (a source
   account left out for its password) would have ended the comment, and

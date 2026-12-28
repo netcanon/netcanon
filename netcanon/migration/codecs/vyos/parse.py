@@ -187,6 +187,7 @@ from .._helpers import (
     vtep_source_by_its_address,
 )
 from .._input_shape import detect_input_shape
+from .._made_addresses import MadeAddresses, stay_routed
 from .._snmp_reach import answered_in_part
 from ..base import ParseError
 from .bridges import VyosBridges
@@ -1155,6 +1156,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
     uses = FiltersInUse()
     bridges = VyosBridges()
+    made = MadeAddresses()
 
     def _use(key: str, value: str) -> None:
         """Note the firewall name that the setting *key* *value* of the
@@ -1622,6 +1624,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             if sc is not None:
                 sc["autoconf"] = True
                 continue
+        # And one that makes it from a prefix and its hardware address.
+        above, prefix = _above_eui64(stack, key, value)
+        if above and above[1][0] != "tunnel":
+            sc = _current_iface(above)
+            if sc is not None:
+                made.made(sc["name"], prefix, "eui64")
+                continue
 
         # ── Phase 2: bond mode (interfaces / bonding bondN / mode <m>) ──
         # `802.3ad` is LACP -> "active"; a bond whose peer needs no
@@ -1941,6 +1950,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         _build_iface(iface_scratch[name]) for name in iface_order
         if name not in tunnels_left_out
     ]
+    stay_routed(intent.interfaces, made.ports())
     intent.static_routes = [
         CanonicalStaticRoute(
             destination=r["destination"],
@@ -2154,6 +2164,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *vyos_section_rows(sections),
         *uses.rows(),
         *bridges.rows(),
+        *made.rows(),
         *vif_s_rows,
         *left_out_rows(routes_left_out, rest="disabled-route"),
         *next_hop_elsewhere_rows(
@@ -2535,6 +2546,22 @@ def _above_autoconf(
     else:
         return []
     return above if len(above) > 1 else []
+
+
+def _above_eui64(
+    stack: list[tuple[str, str]], key: str, value: str,
+) -> tuple[list[tuple[str, str]], str]:
+    """The nodes above the ``ipv6 address eui64 <prefix>`` this leaf is
+    and its prefix, or an empty list for any other leaf.  The two forms
+    are those of :func:`_above_autoconf`."""
+    word, _, prefix = value.partition(" ")
+    if key == "eui64" and value and stack[-2:] == [("ipv6", ""), ("address", "")]:
+        above, prefix = stack[:-2], value
+    elif key == "address" and word == "eui64" and prefix and stack[-1:] == [("ipv6", "")]:
+        above = stack[:-1]
+    else:
+        return [], ""
+    return (above if len(above) > 1 else []), prefix.strip(" '\"")
 
 
 def _autoconf_beside_dhcpv6_rows(names: list[str]) -> list[str]:
