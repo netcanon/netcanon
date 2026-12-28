@@ -14,8 +14,11 @@ The spelling, by the vendors' pages, read as search excerpts:
 ``eui-64`` on IOS-XE, IOS XR, AOS-S, OS10 and Junos, ``eui64`` on NX-OS
 and AOS-CX, ``eui-64=yes`` on RouterOS, and ``ipv6 address eui64
 <prefix>`` on VyOS.  No page of Arista's was seen that prints the EOS
-form.  Both spellings are read from every platform: a line nobody reads
-is worse than a row for it.
+form.  :meth:`MadeAddresses.line` reads both spellings, for the seven
+platforms that state it as ``ipv6 address <prefix> eui-64``: a line
+nobody reads is worse than a row for it.  The Junos parser reads
+``eui-64`` alone, the VyOS one ``eui64`` alone, and the RouterOS one its
+key.
 
 ``ipv6 address use-link-local-only`` (NX-OS) turns IPv6 on with the
 link-local address the device makes, and is named the same way.
