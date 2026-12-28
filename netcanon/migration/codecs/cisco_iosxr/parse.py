@@ -1271,6 +1271,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.interfaces = _parse_interfaces(raw, unread_ends, borrowed, after)
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
     intent.dropped_tier3_sections.extend(borrowed.rows())
+    borrowed.stay_routed(intent.interfaces)
     intent.dropped_tier3_sections.extend(after.rows())
 
     # VRF declarations (top-level ``vrf <name>`` stanzas: description +

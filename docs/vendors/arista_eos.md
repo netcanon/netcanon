@@ -671,6 +671,17 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   read as a search excerpt and not on the page; no page was found for
   an IPv6 form, and such a line has the row too.) ⚠️ Up to 0.8.2
   nothing said it, in jobs that said `completed`.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address <prefix> eui-64`, or `eui64`: the config states a
+  prefix, and the device makes the last 64 bits from its own hardware
+  address, so no config has the address and another device would make
+  another one. It is in no output. A row of the sections not translated
+  names the interface and the prefix, and the job is `partial`: write
+  an address on the target by hand. An ordinary address beside it is
+  translated. (No page of Arista's was found that has the form.) ⚠️ Up
+  to 0.9.0 the prefix itself was written as the interface's address
+  (`2001:db8::/64`), in jobs that could say `completed`: look for such
+  an address in an old output.
 - **A VLAN's address with no interface of its own gets one, once.**
   A source can hold a VLAN's address on the VLAN itself: Junos folds
   the address of an `irb` unit that a VLAN binds with `l3-interface`

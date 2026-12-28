@@ -204,7 +204,9 @@ def routed_lines(
     in_a_mode = _in_a_mode(interfaces)
     ports: frozenset[str] = frozenset()
     if tree.source_vendor == "cisco_iosxe":
-        said = said_routed(interfaces, is_a_port)
+        said = said_routed(
+            [iface for iface in interfaces if not iface._routed_by_its_address], is_a_port,
+        )
         ports = (said | {
             iface.name.lower() for iface in interfaces
             if iface.lag_member_of and iface.lag_member_of.lower() in said

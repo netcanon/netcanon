@@ -1284,6 +1284,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
     intent.dropped_tier3_sections.extend(borrowed.rows())
+    borrowed.stay_routed(intent.interfaces)
     intent.dropped_tier3_sections.extend(after.rows())
 
     intent.vlans = _parse_vlans(raw)

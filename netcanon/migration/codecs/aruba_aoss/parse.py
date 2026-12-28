@@ -134,6 +134,7 @@ from .._helpers import (
     community_access,
 )
 from .._input_shape import detect_input_shape
+from .._made_addresses import MadeAddresses
 from .._scanner import Body, ends_anywhere, without_text_bodies
 from .._snmp_reach import (
     ANSWERED_IN_V3_ONLY,
@@ -1534,6 +1535,7 @@ def _parse_vlan_stanza(
     dhcp_vlans: set[int] | None = None,
     vrrp_body: _VrrpBody | None = None,
     clients: set[int] | None = None,
+    made: MadeAddresses | None = None,
 ) -> tuple[
     CanonicalVlan, list[CanonicalVRRPGroup], list[CanonicalIPv6Address], int
 ]:
@@ -1563,6 +1565,8 @@ def _parse_vlan_stanza(
             leaves disabled is then not among the groups returned.
         clients: Given *vlan_id* if the stanza has an ``ip address
             dhcp-bootp`` line (the VLAN's interface is a DHCP client).
+        made: Given each IPv6 address the switch makes itself
+            (:class:`.._made_addresses.MadeAddresses`).
     """
     vlan = CanonicalVlan(id=vlan_id)
     # ``no untagged`` takes a port out of everything stated above it.
@@ -1653,6 +1657,9 @@ def _parse_vlan_stanza(
         v6 = _an_ipv6_address(stripped)
         if v6 is not None:
             svi_ipv6.append(v6)
+            i += 1
+            continue
+        if made is not None and made.line(f"Vlan{vlan_id}", stripped):
             i += 1
             continue
 
@@ -1859,6 +1866,7 @@ def _parse_interface_stanza(
     into: CanonicalInterface | None = None,
     vlan_lines: list[re.Match[str]] | None = None,
     loopback: bool = False,
+    made: MadeAddresses | None = None,
 ) -> tuple[CanonicalInterface, int]:
     """Parse an ``interface X`` stanza starting at *start*.
 
@@ -1879,6 +1887,8 @@ def _parse_interface_stanza(
             reads them and keeps nothing.
         loopback: The stanza is a loopback's, whose addresses are given
             with no mask (:func:`_read_a_host_address`).
+        made: Given each IPv6 address the switch makes itself
+            (:class:`.._made_addresses.MadeAddresses`).
 
     Returns the parsed :class:`CanonicalInterface` and the index of
     the first line AFTER the stanza's ``exit``.
@@ -1951,6 +1961,9 @@ def _parse_interface_stanza(
         v6 = _an_ipv6_address(stripped)
         if v6 is not None:
             iface.ipv6_addresses.append(v6)
+            i += 1
+            continue
+        if made is not None and made.line(iface_name, stripped):
             i += 1
             continue
 
@@ -3128,6 +3141,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The VLANs whose interface is a DHCP client (``ip address
     # dhcp-bootp``).
     dhcp_clients: set[int] = set()
+    made = MadeAddresses()
     # Whether the switch runs VRRP, read before the VLANs' groups are
     # decided, and what the VRRP groups' bodies state that the tree does
     # not hold.
@@ -3562,7 +3576,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             vlan_id = int(vm.group(1))
             vlan, vrrp_groups, svi_ipv6, next_i = _parse_vlan_stanza(
                 lines, i + 1, vlan_id, dhcp_vlans=dhcp.vlans, vrrp_body=vrrp_body,
-                clients=dhcp_clients,
+                clients=dhcp_clients, made=made,
             )
             # Aruba AOS-S VLAN reassignment semantic: when a port
             # is added to a later VLAN's ``untagged`` list, it is
@@ -3684,7 +3698,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             vlan_lines: list[re.Match[str]] = []
             iface, next_i = _parse_interface_stanza(
                 lines, i + 1, iface_name, into=earlier, vlan_lines=vlan_lines,
-                loopback=loopback is not None,
+                loopback=loopback is not None, made=made,
             )
             if several:
                 if iface != _fresh_record(iface_name):
@@ -3802,6 +3816,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     defaults_left_out = _one_default(intent, gateways, routing)
     intent.dropped_tier3_sections = [
         *memberships.rows(),
+        *made.rows(),
         *plane_read.zone_rows,
         *left_out_rows(
             [

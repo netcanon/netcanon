@@ -853,6 +853,19 @@ translate it again from `show running-config` as the switch prints it.
   a search excerpt and not on the page; no page was found that has
   `ipv6 unnumbered` on NX-OS, and such a line has the row too.) ⚠️ Up
   to 0.8.2 nothing said it, in jobs that said `completed`.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address <prefix> eui64`: the config states a prefix, and the
+  device makes the last 64 bits from its own hardware address, so no
+  config has the address and another device would make another one. It
+  is in no output. A row of the sections not translated names the
+  interface and the prefix, and the job is `partial`: write an address
+  on the target by hand. An ordinary address beside it is translated.
+  `ipv6 address use-link-local-only`, which turns IPv6 on with the
+  link-local address the switch makes, has a row as well and holds the
+  job the same way: turn IPv6 on there by hand. (Forms: Nexus 9000
+  command reference, 9.3(x), "I Commands", read as a search excerpt and
+  not on the page.) ⚠️ Up to 0.9.0 nothing said it, in jobs that could
+  say `completed`.
 - **A routed port with no address, and the members of a routed port
   channel.**  A port that says `no switchport` on an NX-OS, EOS, OS10
   or IOS-XE source and has neither an address nor a sub-interface is in

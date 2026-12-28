@@ -482,11 +482,19 @@ class CanonicalInterface(BaseModel):
     #: switchport`` on IOS-XE, EOS, NX-OS and OS10, a unit 0 of ``family
     #: inet`` or ``inet6`` on Junos): it is in no VLAN,
     #: which on a port with no address nothing else in the tree says.
+    #: Set as well for a port whose address the parser leaves out,
+    #: borrowed or made by the device (:func:`~netcanon.migration.codecs.
+    #: _made_addresses.stay_routed`).
     #: Never set for a port in a switchport mode or for a member of a
     #: LAG (:meth:`.._helpers.TrunksByName.settle`).  A renderer asks
     #: :func:`~netcanon.migration.codecs._routed_ports.said_routed`.
     #: A note for the renderers, in no answer of the API.
     _no_switchport: bool = PrivateAttr(default=False)
+    #: Whether the note above rests on an address that was left out and
+    #: not on a line of the source.  An IOS-XE config goes back to
+    #: IOS-XE with the lines it has: a router takes no ``no switchport``.
+    #: A note for the renderers, in no answer of the API.
+    _routed_by_its_address: bool = PrivateAttr(default=False)
 
     def model_post_init(self, context: Any, /) -> None:
         charge("interfaces", 1, self.__dict__.get("name", ""))

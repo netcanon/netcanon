@@ -94,7 +94,7 @@ def test_an_ipv4_address_with_a_known_word_is_named_as_well(source: str, words: 
 
 
 @pytest.mark.parametrize("source", sorted(_PORT))
-@pytest.mark.parametrize("words", ["eui64", "eui-64", "anycast", "tag", "tag x", "tag 10 more"])
+@pytest.mark.parametrize("words", ["anycast", "tag", "tag x", "tag 10 more"])
 def test_an_ipv6_address_with_another_word_is_left_out_and_holds_the_job(
     source: str, words: str,
 ) -> None:
@@ -153,7 +153,7 @@ def test_an_ipv6_secondary_is_a_word_of_nxos_alone() -> None:
 
 @pytest.mark.parametrize("source", sorted(_PORT))
 def test_the_ordinary_address_beside_one_that_is_left_out_stays(source: str) -> None:
-    job = _job(source, V6, "ipv6 address 2001:db8:5::/64 eui64")
+    job = _job(source, V6, "ipv6 address 2001:db8:5::/64 anycast")
     assert "ipv6 address 2001:db8::1/64" in job.rendered
     assert "2001:db8:5" not in job.rendered
     assert job.status.value == "partial"

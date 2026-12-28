@@ -1240,6 +1240,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(vrrp_unread.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
     intent.dropped_tier3_sections.extend(borrowed.rows())
+    borrowed.stay_routed(intent.interfaces)
     intent.dropped_tier3_sections.extend(vrrp_blocks.rows())
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp_blocks.left_out, rest="disabled-vrrp"),

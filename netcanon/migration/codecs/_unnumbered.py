@@ -17,13 +17,20 @@ unnumbered loopback <number>`` (NX-OS), ``ipv4 unnumbered <type>
 <number>`` (IOS XR) and ``ip address unnumbered <interface>`` (EOS).
 An ``ipv6`` line is taken from each of them, though only the IOS pages
 were seen to have it: a line nobody reads is worse than a row for it.
+
+An IPv6 address the device makes itself is the other address a config
+does not have, and the same parsers read it here
+(:class:`._made_addresses.MadeAddresses`).
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 from .._tier3_detection import LEFT_OUT_ROWS_SHOWN, row_that_holds_the_job
+from ..canonical.intent import CanonicalInterface
+from ._made_addresses import MadeAddresses, stay_routed
 
 #: What a row shows as the lender's name: letters first, and the
 #: characters an interface name is made of.  Anything else on the line
@@ -35,9 +42,10 @@ _FAMILY = {"ip": "IPv4", "ipv4": "IPv4", "ipv6": "IPv6"}
 
 class Unnumbered:
     """The ports of one config that take an address from another
-    interface, in the order they are met."""
+    interface, in the order they are met, and those that make one."""
 
     def __init__(self) -> None:
+        self._made = MadeAddresses()
         # By port, by family (``IPv4``, ``IPv6``): the statement, and
         # the lender it names.
         self._ports: dict[str, dict[str, tuple[str, str]]] = {}
@@ -51,8 +59,11 @@ class Unnumbered:
 
         Returns:
             Whether the line was an ``unnumbered`` statement, or the
-            ``no`` form of one, which takes it back.
+            ``no`` form of one, which takes it back; or states an
+            address the device makes itself.
         """
+        if self._made.line(port, line):
+            return True
         words = line.split(None, 7)
         taken_back = bool(words) and words[0].lower() == "no"
         if taken_back:
@@ -71,7 +82,8 @@ class Unnumbered:
     def rows(self) -> list[str]:
         """One row for each port, whichever families it borrows; past
         :data:`.._tier3_detection.LEFT_OUT_ROWS_SHOWN` of them one that
-        counts the rest.  Each holds the job ``partial``."""
+        counts the rest.  Then those of the addresses the device makes.
+        Each holds the job ``partial``."""
         ports = [(port, stated) for port, stated in self._ports.items() if stated]
         rows = [_row(port, stated) for port, stated in ports[:LEFT_OUT_ROWS_SHOWN]]
         more = len(ports) - LEFT_OUT_ROWS_SHOWN
@@ -80,7 +92,13 @@ class Unnumbered:
                 f"interface ...: {more} more that take an address from another "
                 "interface; not listed"
             ))
-        return rows
+        return rows + self._made.rows()
+
+    def stay_routed(self, interfaces: Iterable[CanonicalInterface]) -> None:
+        """Note on the ports of *interfaces* whose address is not in the
+        tree that they are routed (:func:`._made_addresses.stay_routed`)."""
+        borrows = {port for port, stated in self._ports.items() if stated}
+        stay_routed(interfaces, borrows | set(self._made.ports()))
 
 
 def _lender(words: list[str]) -> str:

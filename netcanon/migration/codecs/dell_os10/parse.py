@@ -193,6 +193,7 @@ from .._helpers import (
 )
 from .._hsrp import Unread, group_number
 from .._input_shape import detect_input_shape
+from .._made_addresses import MadeAddresses, stay_routed
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
@@ -1813,9 +1814,11 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
         The interfaces, and the rows of ``dropped_tier3_sections`` for the
         statements of their VRRP groups that are not read, and for each
         group with a ``shutdown`` indented under it, which is left out
-        (:func:`_on_vrrp_line`).
+        (:func:`_on_vrrp_line`), and for each IPv6 address the switch
+        makes itself (:mod:`.._made_addresses`).
     """
     vrrp_unread = Unread("vrrp")
+    made = MadeAddresses()
     # ``("disabled-vrrp", path)`` for each group that is left out.
     vrrp_left_out: list[tuple[str, tuple[str, ...]]] = []
     # What each interface states about its trunk, by the name its
@@ -1833,7 +1836,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
     def _on_line(line: str, current: dict) -> None:
         if _on_vrrp_line(current, line, vrrp_unread):
             return
-        if _on_tag_line(current, line):
+        if _on_tag_line(current, line) or made.line(current["name"], line):
             return
 
         dm = _DESC_RE.match(line)
@@ -1955,7 +1958,8 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
             iface.trunk_allowed_vlans = trunk_list_read(
                 _VENDOR, iface.trunk_allowed_vlans, iface.trunk_native_vlan,
             )
-    return interfaces, vrrp_unread.rows() + left_out_rows(vrrp_left_out)
+    stay_routed(interfaces, made.ports())
+    return interfaces, vrrp_unread.rows() + left_out_rows(vrrp_left_out) + made.rows()
 
 
 def _build_canonical_interface(raw: dict) -> CanonicalInterface:

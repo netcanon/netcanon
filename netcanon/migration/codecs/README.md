@@ -1817,6 +1817,17 @@ the policy locally:
   each line of an interface to `Unnumbered().line(port, line)`, and
   `rows()` gives one row of `dropped_tier3_sections` a port, which
   names the interface it borrows from and holds the job `partial`.
+  `line` also takes the next module's lines, and `stay_routed` notes
+  that the ports of both are routed.
+
+* **`netcanon/migration/codecs/_made_addresses.py`** -- an IPv6 address
+  the device makes itself (`ipv6 address 2001:db8::/64 eui-64`), for
+  every parser whose platform has the statement: it is kept out of the
+  tree, and a row names the interface and the prefix and holds the job
+  `partial`.  A parser hands each line of an interface to
+  `MadeAddresses().line(port, line)`, or what it has read already to
+  `made(port, prefix, word)`; `stay_routed(interfaces, ports)` keeps a
+  port routed whose only address was left out.
 
 * **`netcanon/migration/codecs/_address_words.py`** -- the words after
   an interface's address (`ipv6 address 2001:db8::1/64 tag 10`), for

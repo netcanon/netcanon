@@ -1440,6 +1440,16 @@ translate it again from `show running-config` as the device prints it.
   reference and the Catalyst 9200 command reference, 17.8.x, read as
   search excerpts and not on the pages.) ⚠️ Up to 0.8.2 nothing said
   it, in jobs that said `completed`.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address <prefix> eui-64` (CLI codec): the config states a
+  prefix, and the device makes the last 64 bits from its own hardware
+  address, so no config has the address and another device would make
+  another one. It is in no output. A row of the sections not translated
+  names the interface and the prefix, and the job is `partial`: write
+  an address on the target by hand. An ordinary address beside it is
+  translated. (Form: Cisco's IP Addressing Configuration Guide for IOS
+  XE, read as a search excerpt and not on the page.) ⚠️ Up to 0.9.0
+  nothing said it, in jobs that could say `completed`.
 - **No `terminal length 0`.**  Netcanon uses `--More--`
   space-injection for paging.  This is a hard rule (see
   [`../../AGENTS.md`](../../AGENTS.md)) — don't try to bypass.

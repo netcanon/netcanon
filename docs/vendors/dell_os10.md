@@ -562,6 +562,16 @@ distributed-anycast-gateway concept at all:
   written, and a review line in the stanza says so, which holds the
   job.  Up to 0.8.2 it was neither read nor written, and nothing
   said so.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address <prefix> eui-64`: the config states a prefix, and the
+  device makes the last 64 bits from its own hardware address, so no
+  config has the address and another device would make another one. It
+  is in no output. A row of the sections not translated names the
+  interface and the prefix, and the job is `partial`: write an address
+  on the target by hand. An ordinary address beside it is translated.
+  (Form: Dell's OS10 user guide, 10.5.1, "IPv6 address", read as a
+  search excerpt and not on the page.) ⚠️ Up to 0.9.0 nothing said it,
+  in jobs that could say `completed`.
 - **`no switchport` on a member of a port channel** — OS10 prints the
   line on every member, whatever the port channel is, so it is not
   taken to say that the member is in no VLAN, and it is not written on

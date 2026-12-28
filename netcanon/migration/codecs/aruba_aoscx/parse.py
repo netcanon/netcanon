@@ -155,6 +155,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
+from .._made_addresses import MadeAddresses, stay_routed
 from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
 from .._snmp_reach import ANSWERED_IN_V3_ONLY
 from ..base import ParseError
@@ -1290,9 +1291,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     not_read: dict[str, dict[str, None]] = {}
     vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
     after = _address_words()
-    intent.interfaces = _parse_interfaces(raw, not_read, vrrp, after)
+    made = MadeAddresses()
+    intent.interfaces = _parse_interfaces(raw, not_read, vrrp, after, made)
+    stay_routed(intent.interfaces, made.ports())
     intent.dropped_tier3_sections.extend(_not_read_rows(not_read))
     intent.dropped_tier3_sections.extend(after.rows())
+    intent.dropped_tier3_sections.extend(made.rows())
     intent.dropped_tier3_sections.extend(vrrp.rows())
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp.left_out, rest="disabled-vrrp"),
@@ -1903,6 +1907,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
 def _parse_interfaces(
     raw: str, not_read: dict[str, dict[str, None]] | None = None,
     vrrp: _VrrpRead | None = None, after: AddressWords | None = None,
+    made: MadeAddresses | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from AOS-CX config text.
 
@@ -1934,6 +1939,8 @@ def _parse_interfaces(
         after: Given the words behind each address, for the rows the
             caller makes of them
             (:class:`.._address_words.AddressWords`).
+        made: Given each IPv6 address the switch makes itself
+            (:class:`.._made_addresses.MadeAddresses`).
 
     Returns:
         The interfaces, in the order their stanzas open.
@@ -1941,6 +1948,8 @@ def _parse_interfaces(
     noted: dict[str, dict[str, None]] = {} if not_read is None else not_read
     if after is None:
         after = _address_words()
+    if made is None:
+        made = MadeAddresses()
     if vrrp is None:
         vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
     # The MAC every active gateway of the switch is written with.
@@ -1991,7 +2000,7 @@ def _parse_interfaces(
                 pass
             return
 
-        if _on_an_address_line(line, current, after):
+        if made.line(current["name"], line) or _on_an_address_line(line, current, after):
             return
 
         vm = _VRF_ATTACH_RE.match(line)

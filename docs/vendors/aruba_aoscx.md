@@ -669,12 +669,22 @@ translate it again from `show running-config` as the switch prints it.
   `ipv6 address` with `tag <n>`, and an `ip address` with one if a
   config has it.  The address is translated; the tag has no form in the
   tree, and a row of the sections not translated names it with its
-  interfaces.  Any other word can change what the address is (`eui64`),
+  interfaces.  Any other word can change what the address is,
   so an IPv6 address with one is left out, and its row holds the job
   `partial`.  (Form: HPE's `ipv6 address` command page, 10.07, read as a
   search excerpt and not on the page.)  ⚠️ Up to 0.9.0 an address with a
   tag, IPv4 or IPv6, was in no output and no row, in jobs that could say
   `completed`.  Translate such a config again.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address <prefix> eui64`: the config states a prefix, and the
+  device makes the last 64 bits from its own hardware address, so no
+  config has the address and another device would make another one. It
+  is in no output. A row of the sections not translated names the
+  interface and the prefix, and the job is `partial`: write an address
+  on the target by hand. An ordinary address beside it is translated.
+  (Form: HPE's `ipv6 address` command page, 10.07, read as a search
+  excerpt and not on the page.) ⚠️ Up to 0.9.0 nothing said it, in jobs
+  that could say `completed`.
 - **A host's active-backup bond has no form on AOS-CX.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
   `active-backup`, `transmit-load-balance` or `adaptive-load-balance`

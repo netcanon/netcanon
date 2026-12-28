@@ -504,6 +504,16 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   excerpt and not on the page; no page was found for an IPv6 form, and
   such a line has the row too.) ⚠️ Up to 0.8.2 nothing said it, in
   jobs that said `completed`.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address <prefix> eui-64`: the config states a prefix, and the
+  device makes the last 64 bits from its own hardware address, so no
+  config has the address and another device would make another one. It
+  is in no output. A row of the sections not translated names the
+  interface and the prefix, and the job is `partial`: write an address
+  on the target by hand. An ordinary address beside it is translated.
+  (Form: Cisco's IP Addresses and Services Command Reference for the
+  8000, read as a search excerpt and not on the page.) ⚠️ Up to 0.9.0
+  nothing said it, in jobs that could say `completed`.
 - **A host's active-backup bond has no form on IOS XR.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
   `active-backup`, `transmit-load-balance` or `adaptive-load-balance`

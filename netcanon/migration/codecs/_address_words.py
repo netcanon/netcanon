@@ -11,13 +11,15 @@ same way; NX-OS and IOS XR read one, and its tag was not mentioned.
 A word the parser knows leaves the address as it is, and is named in a
 row of ``dropped_tier3_sections`` that does not hold the job: the
 address is right.  A word it does not know can change what the address
-is (``eui64`` makes the last 64 bits from the hardware address, and
-``anycast`` is an address other devices have as well), so an IPv6
+is (``anycast`` is an address other devices have as well), so an IPv6
 address is left out with it, and the row holds the job ``partial``
 (:func:`.._tier3_detection.row_that_holds_the_job`).  An IPv4 address is
 read, under a row that holds the job too.  No row shows the word: it is
 text of the config.  Nor does one show what stands in the place of the
-address where that is no address (:func:`_shown`).
+address where that is no address (:func:`shown`).
+
+An address with ``eui64`` is one the device makes itself, and is read
+ahead of this (:mod:`._made_addresses`).
 
 The words, by the vendors' pages, read as search excerpts:
 
@@ -44,7 +46,7 @@ from ._helpers import a_few_named
 _OF_AN_ADDRESS = frozenset("0123456789abcdef:./")
 
 
-def _shown(statement: str) -> str:
+def shown(statement: str) -> str:
     """*statement* (``ipv6 address 2001:db8::1/64``) for a row: its
     address only where it is made of an address's characters, since the
     parsers take any text up to the slash."""
@@ -123,7 +125,7 @@ class AddressWords:
         unknown = list(self._unknown.items())
         for (port, address), kept in unknown[:LEFT_OUT_ROWS_SHOWN]:
             rows.append(row_that_holds_the_job(
-                f"interface {port}: {_shown(address)} has more after it that is not read; "
+                f"interface {port}: {shown(address)} has more after it that is not read; "
                 + ("the address is read without it: check it against the source" if kept
                    else "the address is left out: write it on the target by hand")
             ))

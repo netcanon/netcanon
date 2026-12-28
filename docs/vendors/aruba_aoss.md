@@ -1188,6 +1188,16 @@ no row; a banner's lines are text, and have no row.
   say which the target is.  ⚠️ Up to
   0.7.7 such a port was written `0/2`, a member AOS-S does not have, in
   a job that said `completed`.
+- **An address the device makes itself is named, not translated.**
+  `ipv6 address <prefix> eui-64` in a `vlan` stanza: the config states
+  a prefix, and the device makes the last 64 bits from its own hardware
+  address, so no config has the address and another device would make
+  another one. It is in no output. A row of the sections not translated
+  names the interface and the prefix, and the job is `partial`: write
+  an address on the target by hand. An ordinary address beside it is
+  translated. (Form: HPE's IPv6 Configuration Guide for AOS-S 16.11,
+  read as a search excerpt and not on the page.) ⚠️ Up to 0.9.0 nothing
+  said it, in jobs that could say `completed`.
 - **A host's active-backup bond has no form on AOS-S.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
   `active-backup`, `transmit-load-balance` or `adaptive-load-balance`

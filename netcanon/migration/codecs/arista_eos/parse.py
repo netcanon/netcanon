@@ -1756,6 +1756,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     )
     intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
     intent.dropped_tier3_sections.extend(borrowed.rows())
+    borrowed.stay_routed(intent.interfaces)
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, vrrp_said, once)
     )
