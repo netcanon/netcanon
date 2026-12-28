@@ -240,10 +240,17 @@ approve:
 gate:
   stage: gate
   image: $PYTHON_IMAGE
+  # A limit of its own.  Without one the project's holds, a setting this file
+  # does not show, and the tests grow with every release.  GitLab lets a
+  # job's limit be longer than the project's and never longer than the
+  # runner's.  UNVERIFIED: that the runner's allows this; the first line of
+  # the log prints the limit GitLab applied, in seconds.
+  timeout: 2h
   needs:
     - job: approve
       artifacts: false
   script:
+    - 'echo "Time limit of this job: ${CI_JOB_TIMEOUT:-not stated} seconds"'
     - apt-get update && apt-get install -y --no-install-recommends git
     - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - |

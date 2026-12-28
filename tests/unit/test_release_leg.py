@@ -9,6 +9,7 @@ publish.  What this module holds:
   publishes, so a mirror that runs its workflows publishes nothing;
 * the GitLab pipeline runs for nothing but a release tag with the switch on,
   and every job in it waits for its own gate;
+* that gate states its own time limit, and prints the one that holds;
 * no job has a name GitLab reads at the top level as a keyword, which makes
   the whole file invalid;
 * the GitLab pipeline asks GitHub nothing and signs nothing GitHub built;
@@ -332,6 +333,41 @@ def test_the_gate_check_fails_on_each_defect() -> None:
     assert jobs_not_behind_the_gate({**good, "c": {"needs": ["d"]}, "d": {"needs": ["c"]}}) \
         == ["c", "d"]
     assert any(p.startswith("gate") for p in jobs_not_behind_the_gate({"a": {"needs": ["gate"]}}))
+
+
+def gate_limit_problems(doc: dict) -> list[str]:
+    """What would leave the gate's time limit to a setting nobody reads here.
+
+    The gate runs the whole unit tier, so it is the longest job, and the
+    project's own limit is not in this file.  The limit it states is hours
+    written out: GitLab takes no variable there.  The runner's maximum can
+    still lower it, so the log's first line says which one holds.
+    """
+    gate = _jobs(doc).get("gate", {})
+    problems = []
+    if not re.fullmatch(r"[2-9]h", str(gate.get("timeout", ""))):
+        problems.append("no limit of two hours or more")
+    first = (_items(gate.get("script")) or [""])[0]
+    if not (first.startswith("echo ") and "${CI_JOB_TIMEOUT:-" in first):
+        problems.append("the first line does not print the limit")
+    return problems
+
+
+def test_the_gate_states_its_time_limit() -> None:
+    assert gate_limit_problems(_yaml(_GITLAB)) == []
+
+
+def test_the_time_limit_check_fails_on_each_defect() -> None:
+    doc = _yaml(_GITLAB)
+    gate = doc["gate"]
+    unlimited = {key: value for key, value in gate.items() if key != "timeout"}
+    assert gate_limit_problems({**doc, "gate": unlimited}) == ["no limit of two hours or more"]
+    for limit in ("1h", "60m", 3600, "$GATE_LIMIT"):
+        assert gate_limit_problems({**doc, "gate": {**gate, "timeout": limit}}) \
+            == ["no limit of two hours or more"], limit
+    silent = {**gate, "script": gate["script"][1:]}
+    assert gate_limit_problems({**doc, "gate": silent}) \
+        == ["the first line does not print the limit"]
 
 
 def approve_job_problems(doc: dict) -> list[str]:
