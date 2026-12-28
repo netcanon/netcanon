@@ -69,6 +69,15 @@ timestamp if your timezone matters for an audit.
   no output, and up to 0.9.0 a job for a bridge with no port and no
   other address could say `completed`.  The bridge's row names the
   interface now, and the job is `partial`.
+- **An IPv6 address with a tag after it is translated, from NX-OS, IOS
+  XR and AOS-CX.**  `ipv6 address 2001:db8::1/64 tag 10` (`route-tag` on
+  IOS XR) was read by nothing: up to 0.9.0 the address was in no output
+  and in no row, onto the same platform too, in jobs that could say
+  `completed`; from AOS-CX an IPv4 address with a tag was lost the same
+  way.  The address is read now, and a row names the word after it,
+  which no output has, for IPv4 too.  A word that is not known holds the
+  job `partial`, and an IPv6 address with one is left out.  Translate a
+  config that has such addresses again.
 
 ## [0.9.0] - 2026-12-28
 

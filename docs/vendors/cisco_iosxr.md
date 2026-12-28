@@ -482,6 +482,17 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   with a row of the Tier-3 banner (`... -- not one 802.1Q tag and at most one inner tag, so the
   sub-interface is not translated`).  The older form, `dot1q vlan 20`
   (`dot1q vlan 20 30` for two tags), is read the same way.
+- **A word after an interface's address is named, not translated.**
+  `ipv4 address` and `ipv6 address` with `route-tag <n>` or `algorithm
+  <n>`.
+  The address is translated; the word has no form in the tree, and a
+  row of the sections not translated names it with its interfaces. Any
+  other word can change what the address is, so an IPv6 address with
+  one is left out, and its row holds the job `partial`. (Forms:
+  Cisco's IP Addresses and Services Command Reference, for the 8000 and
+  the NCS 5500, read as search excerpts and not on the page.) ⚠️ Up to
+  0.9.0 an IPv6 address with such a word was in no output and no row,
+  in jobs that could say `completed`. Translate such a config again.
 - **A port that borrows its address is named, not translated.** `ipv4
   unnumbered <type> <number>`: the port uses the address of the
   interface it names. The tree has no form for that and no output has

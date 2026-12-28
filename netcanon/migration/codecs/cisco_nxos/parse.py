@@ -86,6 +86,7 @@ from ...canonical.intent import (
     CanonicalVxlan,
 )
 from ...limits import ticked
+from .._address_words import AddressWords
 from .._helpers import (
     TRAP_PORT,
     Communities,
@@ -251,10 +252,11 @@ _TUNNEL_STATEMENTS = frozenset({
 #: How many interfaces a row of tunnel lines not read names; it counts
 #: them all.
 _NAMED_IN_A_TUNNEL_ROW = 3
-#: ``ip address 10.10.10.1/24`` — CIDR form, NEVER dotted mask.  The
-#: optional ``secondary`` trailer is consumed but not modelled in Phase 1.
+#: ``ip address 10.10.10.1/24`` — CIDR form, NEVER dotted mask.  What
+#: is after it (``secondary``, ``tag <n>``) is read by its words
+#: (:func:`_on_an_address_line`).
 _IP_CIDR_RE = re.compile(
-    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?",
+    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d{1,3})(?!\d)",
     re.IGNORECASE,
 )
 #: ``ip address dhcp [<options>]``: the interface takes its IPv4
@@ -265,10 +267,11 @@ _IP_CIDR_RE = re.compile(
 _IP_DHCP_RE = re.compile(
     r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+dhcp(?:[^\S\n]|$)", re.IGNORECASE,
 )
-#: ``ipv6 address 2001:db8::1/64`` — CIDR form.  Optional ``link-local``
-#: trailer tags scope explicitly; fe80::/10 prefix infers it otherwise.
+#: ``ipv6 address 2001:db8::1/64`` — CIDR form.  What is after it is
+#: read by its words (:func:`_on_an_address_line`): up to 0.9.0 an
+#: address with ``tag <n>`` after it was not read at all.
 _IPV6_CIDR_RE = re.compile(
-    r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
+    r"^[^\S\n]+ipv6[^\S\n]+address[^\S\n]+([^\s/]+)/(\d{1,3})(?!\S)",
     re.IGNORECASE,
 )
 #: ``ipv6 link-local fe80::1``: the link-local address of an interface,
@@ -1271,15 +1274,17 @@ def parse_intent(raw: str) -> CanonicalIntent:
         "cisco_nxos",
     )
     borrowed = Unnumbered()
+    after = _address_words()
     intent.interfaces = _parse_interfaces(
         raw, hsrp_unread, unread_tunnel, modes, vrrp_read=vrrp_read,
-        borrowed=borrowed,
+        borrowed=borrowed, after=after,
     )
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_read.rows())
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
     intent.dropped_tier3_sections.extend(borrowed.rows())
+    intent.dropped_tier3_sections.extend(after.rows())
 
     intent.vlans = _parse_vlans(raw)
     # Derive VLAN records from ``interface Vlan<N>`` SVIs that had no
@@ -1733,22 +1738,57 @@ def _open_vrrp(
         groups.left_out(prefix + "a group number of both versions", gid)
 
 
-def _an_ipv6_address(line: str) -> dict | None:
-    """The IPv6 address *line* states (:data:`_IPV6_LINK_LOCAL_RE`,
-    :data:`_IPV6_CIDR_RE`).  An address of ``fe80::/10`` is link-local
-    with or without the word."""
+def _address_words() -> AddressWords:
+    """The words NX-OS has after an address that leave it as it is."""
+    return AddressWords(("tag", "route-preference"), ("secondary",))
+
+
+def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
+    """Read *line* as the interface's IPv4 or IPv6 address, and give
+    *after* the words behind it (:class:`.._address_words.AddressWords`).
+
+    An IPv6 address with a word that is not known is left out: the word
+    can say that the address is not the one that is written.
+
+    Returns:
+        Whether it is an address line.
+    """
+    m = _IP_CIDR_RE.match(line)
+    if m:
+        tail = line[m.end():]
+        after.read(
+            current["name"], " ".join(m.group(0).split()), tail,
+            held=("secondary",), kept=True,
+        )
+        current["ipv4"].append({
+            "ip": m.group(1),
+            "prefix_length": int(m.group(2)),
+            "is_secondary": "secondary" in tail.lower().split(),
+        })
+        return True
     own = _IPV6_LINK_LOCAL_RE.match(line)
     if own:
-        return {"ip": own.group(1), "prefix_length": 64, "scope": "link-local"}
+        current["ipv6"].append(
+            {"ip": own.group(1), "prefix_length": 64, "scope": "link-local"},
+        )
+        return True
     m = _IPV6_CIDR_RE.match(line)
     if m is None:
-        return None
-    link_local = m.group(3) or _is_link_local_v6(m.group(1))
-    return {
-        "ip": m.group(1),
-        "prefix_length": int(m.group(2)),
-        "scope": "link-local" if link_local else "global",
-    }
+        return False
+    if after.read(
+        current["name"], " ".join(m.group(0).split()), line[m.end():],
+        held=("link-local",),
+    ):
+        link_local = (
+            "link-local" in line[m.end():].lower().split()
+            or _is_link_local_v6(m.group(1))
+        )
+        current["ipv6"].append({
+            "ip": m.group(1),
+            "prefix_length": int(m.group(2)),
+            "scope": "link-local" if link_local else "global",
+        })
+    return True
 
 
 def _parse_interfaces(  # noqa: C901
@@ -1759,6 +1799,7 @@ def _parse_interfaces(  # noqa: C901
     *,
     vrrp_read: _vrrp.Read | None = None,
     borrowed: Unnumbered | None = None,
+    after: AddressWords | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from NX-OS config text.
 
@@ -1787,12 +1828,17 @@ def _parse_interfaces(  # noqa: C901
         borrowed: Given each ``unnumbered`` line, for the row the caller
             makes of a port that takes its address from another
             interface (:class:`.._unnumbered.Unnumbered`).
+        after: Given the words behind each address, for the rows the
+            caller makes of them
+            (:class:`.._address_words.AddressWords`).
 
     Returns:
         The interfaces, in the order of their stanzas.
     """
     if borrowed is None:
         borrowed = Unnumbered()
+    if after is None:
+        after = _address_words()
     if modes is None:
         modes = ModesNotHeld("", "cisco_nxos")
     # What each interface states about its trunk, by the name its
@@ -1870,21 +1916,7 @@ def _parse_interfaces(  # noqa: C901
             current["dhcp_client"] = True
             return
 
-        im = _IP_CIDR_RE.match(line)
-        if im:
-            try:
-                current["ipv4"].append({
-                    "ip": im.group(1),
-                    "prefix_length": int(im.group(2)),
-                    "is_secondary": im.group(3) is not None,
-                })
-            except ValueError:
-                pass
-            return
-
-        v6 = _an_ipv6_address(line)
-        if v6 is not None:
-            current["ipv6"].append(v6)
+        if _on_an_address_line(line, current, after):
             return
 
         vm = _VRF_MEMBER_RE.match(line)

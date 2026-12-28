@@ -136,6 +136,7 @@ from ...canonical.intent import (
     CanonicalVxlan,
 )
 from ...limits import charge, ticked
+from .._address_words import AddressWords
 from .._helpers import (
     RESTRICTED,
     Communities,
@@ -208,13 +209,14 @@ _IP_MTU_RE = re.compile(r"^\s+ip\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: port's ``ip static`` form is read by ``_MGMT_STATIC_RE`` and its
 #: ``ip dhcp`` by ``_IP_DHCP_RE``.
 _IP_CIDR_RE = re.compile(
-    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?\s*$",
+    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d{1,3})(?!\S)",
     re.IGNORECASE,
 )
-#: ``ipv6 address 2001:db8::1/64`` — CIDR form.  An optional ``link-local``
-#: trailer tags scope explicitly; the fe80::/10 prefix infers it otherwise.
+#: ``ipv6 address 2001:db8::1/64`` — CIDR form.  What is after it is
+#: read by its words (:func:`_on_an_address_line`): up to 0.9.0 an
+#: address with ``tag <n>`` after it was not read at all.
 _IPV6_CIDR_RE = re.compile(
-    r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
+    r"^[^\S\n]+ipv6[^\S\n]+address[^\S\n]+([^\s/]+)/(\d{1,3})(?!\S)",
     re.IGNORECASE,
 )
 #: ``ipv6 address link-local fe80::1/64``: AOS-CX has the keyword ahead
@@ -1287,8 +1289,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     not_read: dict[str, dict[str, None]] = {}
     vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
-    intent.interfaces = _parse_interfaces(raw, not_read, vrrp)
+    after = _address_words()
+    intent.interfaces = _parse_interfaces(raw, not_read, vrrp, after)
     intent.dropped_tier3_sections.extend(_not_read_rows(not_read))
+    intent.dropped_tier3_sections.extend(after.rows())
     intent.dropped_tier3_sections.extend(vrrp.rows())
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp.left_out, rest="disabled-vrrp"),
@@ -1843,27 +1847,62 @@ def _first_what_no_reader_takes(
     return read
 
 
-def _an_ipv6_address(line: str) -> dict | None:
-    """The IPv6 address *line* states (:data:`_IPV6_LINK_LOCAL_RE`,
-    :data:`_IPV6_CIDR_RE`).  An address of ``fe80::/10`` is link-local
-    with or without the word."""
+def _address_words() -> AddressWords:
+    """The word AOS-CX has after an address that leaves it as it is."""
+    return AddressWords(("tag",))
+
+
+def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
+    """Read *line* as the interface's IPv4 or IPv6 address, and give
+    *after* the words behind it (:class:`.._address_words.AddressWords`).
+
+    An IPv6 address with a word that is not known is left out: the word
+    can say that the address is not the one that is written.
+
+    Returns:
+        Whether it is an address line.
+    """
+    m = _IP_CIDR_RE.match(line)
+    if m:
+        tail = line[m.end():]
+        after.read(
+            current["name"], " ".join(m.group(0).split()), tail,
+            held=("secondary",), kept=True,
+        )
+        current["ipv4"].append({
+            "ip": m.group(1),
+            "prefix_length": int(m.group(2)),
+            "is_secondary": "secondary" in tail.lower().split(),
+        })
+        return True
     own = _IPV6_LINK_LOCAL_RE.match(line)
     if own:
-        return {"ip": own.group(1), "prefix_length": int(own.group(2)), "scope": "link-local"}
+        current["ipv6"].append({
+            "ip": own.group(1), "prefix_length": int(own.group(2)), "scope": "link-local",
+        })
+        return True
     m = _IPV6_CIDR_RE.match(line)
     if m is None:
-        return None
-    link_local = m.group(3) or _is_link_local_v6(m.group(1))
-    return {
-        "ip": m.group(1),
-        "prefix_length": int(m.group(2)),
-        "scope": "link-local" if link_local else "global",
-    }
+        return False
+    if after.read(
+        current["name"], " ".join(m.group(0).split()), line[m.end():],
+        held=("link-local",),
+    ):
+        link_local = (
+            "link-local" in line[m.end():].lower().split()
+            or _is_link_local_v6(m.group(1))
+        )
+        current["ipv6"].append({
+            "ip": m.group(1),
+            "prefix_length": int(m.group(2)),
+            "scope": "link-local" if link_local else "global",
+        })
+    return True
 
 
 def _parse_interfaces(
     raw: str, not_read: dict[str, dict[str, None]] | None = None,
-    vrrp: _VrrpRead | None = None,
+    vrrp: _VrrpRead | None = None, after: AddressWords | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from AOS-CX config text.
 
@@ -1892,11 +1931,16 @@ def _parse_interfaces(
             (:class:`_VrrpRead`); where not given, the switch is
             read as running VRRP if it states ``router vrrp
             enable``.
+        after: Given the words behind each address, for the rows the
+            caller makes of them
+            (:class:`.._address_words.AddressWords`).
 
     Returns:
         The interfaces, in the order their stanzas open.
     """
     noted: dict[str, dict[str, None]] = {} if not_read is None else not_read
+    if after is None:
+        after = _address_words()
     if vrrp is None:
         vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
     # The MAC every active gateway of the switch is written with.
@@ -1947,21 +1991,7 @@ def _parse_interfaces(
                 pass
             return
 
-        im = _IP_CIDR_RE.match(line)
-        if im:
-            try:
-                current["ipv4"].append({
-                    "ip": im.group(1),
-                    "prefix_length": int(im.group(2)),
-                    "is_secondary": im.group(3) is not None,
-                })
-            except ValueError:
-                pass
-            return
-
-        v6 = _an_ipv6_address(line)
-        if v6 is not None:
-            current["ipv6"].append(v6)
+        if _on_an_address_line(line, current, after):
             return
 
         vm = _VRF_ATTACH_RE.match(line)

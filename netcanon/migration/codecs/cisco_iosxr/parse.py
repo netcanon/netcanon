@@ -164,6 +164,7 @@ from ...canonical.intent import (
     CanonicalVlan,
 )
 from ...limits import tick, ticked
+from .._address_words import AddressWords
 from .._helpers import (
     Tags,
     Uniques,
@@ -311,14 +312,15 @@ _IPV6_MTU_RE = re.compile(r"^\s+ipv6\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: mask, NOT CIDR.  Mirrors IOS-XE's ``ip address`` shape but with the
 #: ``ipv4`` keyword.
 _IPV4_RE = re.compile(
-    r"^\s+ipv4\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)"
-    r"(?:\s+(secondary))?",
+    r"^\s+ipv4\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)",
     re.IGNORECASE,
 )
-#: ``ipv6 address 2001:db8::1/64`` — CIDR form, and the ``link-local``
-#: after it that an output of an earlier release can have.
+#: ``ipv6 address 2001:db8::1/64`` — CIDR form.  What is after it is
+#: read by its words (:func:`_on_an_address_line`): up to 0.9.0 an
+#: address with ``route-tag <n>`` after it was not read at all.  A
+#: ``link-local`` there is of an output of an earlier release.
 _IPV6_RE = re.compile(
-    r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
+    r"^[^\S\n]+ipv6[^\S\n]+address[^\S\n]+([^\s/]+)/(\d{1,3})(?!\S)",
     re.IGNORECASE,
 )
 #: ``ipv6 address fe80::1 link-local``: the link-local address of an
@@ -1265,9 +1267,11 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     unread_ends: dict[str, dict[str, None]] = {}
     borrowed = Unnumbered()
-    intent.interfaces = _parse_interfaces(raw, unread_ends, borrowed)
+    after = _address_words()
+    intent.interfaces = _parse_interfaces(raw, unread_ends, borrowed, after)
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
     intent.dropped_tier3_sections.extend(borrowed.rows())
+    intent.dropped_tier3_sections.extend(after.rows())
 
     # VRF declarations (top-level ``vrf <name>`` stanzas: description +
     # route-target import/export).  The route-distinguisher lives in the
@@ -1456,10 +1460,70 @@ def _in_a_submode(line: str, current: dict) -> bool:
     return width > current["body_indent"]
 
 
+def _address_words() -> AddressWords:
+    """The words IOS XR has after an address that leave it as it is."""
+    return AddressWords(("route-tag", "algorithm"))
+
+
+def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
+    """Read *line* as the interface's IPv4 or IPv6 address, and give
+    *after* the words behind it (:class:`.._address_words.AddressWords`).
+
+    An IPv6 address with a word that is not known is left out: the word
+    can say that the address is not the one that is written.
+
+    Returns:
+        Whether it is an address line.
+    """
+    m = _IPV4_RE.match(line)
+    if m:
+        tail = line[m.end():]
+        after.read(
+            current["name"], " ".join(m.group(0).split()), tail,
+            held=("secondary",), kept=True,
+        )
+        try:
+            current["ipv4"].append({
+                "ip": m.group(1),
+                "prefix_length": _mask_to_prefix(m.group(2), vendor="cisco_iosxr"),
+                "is_secondary": "secondary" in tail.lower().split(),
+            })
+        except ParseError:
+            pass
+        return True
+    own = _IPV6_LINK_LOCAL_RE.match(line)
+    if own:
+        after.read(
+            current["name"], " ".join(own.group(0).split()), line[own.end():], kept=True,
+        )
+        current["ipv6"].append(
+            {"ip": own.group(1), "prefix_length": 64, "scope": "link-local"},
+        )
+        return True
+    m = _IPV6_RE.match(line)
+    if m is None:
+        return False
+    if after.read(
+        current["name"], " ".join(m.group(0).split()), line[m.end():],
+        held=("link-local",),
+    ):
+        link_local = (
+            "link-local" in line[m.end():].lower().split()
+            or _is_link_local_v6(m.group(1))
+        )
+        current["ipv6"].append({
+            "ip": m.group(1),
+            "prefix_length": int(m.group(2)),
+            "scope": "link-local" if link_local else "global",
+        })
+    return True
+
+
 def _parse_interfaces(
     raw: str,
     unread_ends: dict[str, dict[str, None]] | None = None,
     borrowed: Unnumbered | None = None,
+    after: AddressWords | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from IOS-XR config text.
 
@@ -1484,11 +1548,16 @@ def _parse_interfaces(
         borrowed: Given each ``unnumbered`` line, for the row the caller
             makes of a port that takes its address from another
             interface (:class:`.._unnumbered.Unnumbered`).
+        after: Given the words behind each address, for the rows the
+            caller makes of them
+            (:class:`.._address_words.AddressWords`).
 
     Returns:
         The interfaces, in the order of their stanzas.
     """
     borrowed = borrowed or Unnumbered()
+    if after is None:
+        after = _address_words()
 
     def _on_line(line: str, current: dict) -> None:
         if _in_a_submode(line, current) or borrowed.line(current["name"], line):
@@ -1521,40 +1590,7 @@ def _parse_interfaces(
             except ValueError:
                 pass
             return
-        im = _IPV4_RE.match(line)
-        if im:
-            try:
-                current["ipv4"].append({
-                    "ip": im.group(1),
-                    "prefix_length": _mask_to_prefix(im.group(2), vendor="cisco_iosxr"),
-                    "is_secondary": im.group(3) is not None,
-                })
-            except ParseError:
-                pass
-            return
-        own = _IPV6_LINK_LOCAL_RE.match(line)
-        if own:
-            current["ipv6"].append({
-                "ip": own.group(1), "prefix_length": 64, "scope": "link-local",
-            })
-            return
-        v6m = _IPV6_RE.match(line)
-        if v6m:
-            addr = v6m.group(1)
-            keyword_ll = v6m.group(3)
-            try:
-                scope = (
-                    "link-local"
-                    if (keyword_ll or _is_link_local_v6(addr))
-                    else "global"
-                )
-                current["ipv6"].append({
-                    "ip": addr,
-                    "prefix_length": int(v6m.group(2)),
-                    "scope": scope,
-                })
-            except ValueError:
-                pass
+        if _on_an_address_line(line, current, after):
             return
         bm = _BUNDLE_ID_RE.match(line)
         if bm:

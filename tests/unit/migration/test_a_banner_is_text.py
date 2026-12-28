@@ -1465,7 +1465,7 @@ BEFORE: dict[str, str] = {
     # was KITCHEN_SINK_BEFORE_ITS_GATEWAY, below.
     "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "acb1bb71346b",
     "iosxe/show_run_simple.txt": "b7afff98990f",
-    "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "46008b538eab",
+    "real/cisco_nxos/akarneliuk_evpn_vxlan_mcast_leaf_c1l1_nxos939.txt": "fd0b0e4243d9",
     "real/cisco_nxos/batfish_nxos_bgp_redist_d1.txt": "a7b021880d64",
     "real/cisco_nxos/batfish_nxos_evpn_l2vni_nx1.txt": "8828fd1669be",
     "real/cisco_nxos/batfish_nxos_evpn_l3vni_nx1.txt": "9178de9b8ab2",

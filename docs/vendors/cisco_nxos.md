@@ -831,6 +831,17 @@ translate it again from `show running-config` as the switch prints it.
   its own was written as a switched port under its sub-interfaces, and
   a tunnel with an address had the line.  Translate such a config
   again.
+- **A word after an interface's address is named, not translated.**
+  `ip address` and `ipv6 address` with `tag <n>` or `route-preference
+  <n>`, and `ipv6 address` with `secondary`.
+  The address is translated; the word has no form in the tree, and a
+  row of the sections not translated names it with its interfaces. Any
+  other word can change what the address is, so an IPv6 address with
+  one is left out, and its row holds the job `partial`. (Forms:
+  Nexus 9000 command reference, "I Commands", read as a search excerpt
+  and not on the page.) ⚠️ Up to
+  0.9.0 an IPv6 address with such a word was in no output and no row,
+  in jobs that could say `completed`. Translate such a config again.
 - **A port that borrows its address is named, not translated.** `ip
   unnumbered loopback <number>`: the port uses the address of the
   interface it names. The tree has no form for that and no output has

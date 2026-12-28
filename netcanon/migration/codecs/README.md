@@ -1818,6 +1818,14 @@ the policy locally:
   `rows()` gives one row of `dropped_tier3_sections` a port, which
   names the interface it borrows from and holds the job `partial`.
 
+* **`netcanon/migration/codecs/_address_words.py`** -- the words after
+  an interface's address (`ipv6 address 2001:db8::1/64 tag 10`), for
+  the NX-OS, IOS XR and AOS-CX parsers.  A parser hands the rest of the
+  line to `AddressWords(numbered, alone).read(port, address, tail)`: a
+  known word leaves the address as it is and is named in a row; with
+  one that is not known an IPv6 address is left out, and its row holds
+  the job `partial`.  `rows()` gives them.
+
 * **`netcanon/migration/codecs/_bridges.py`** -- the ports a bridge
   connects, for the parsers of the platforms that have bridges and read
   no membership (RouterOS, VyOS, Junos bridge domains, OPNsense, the
