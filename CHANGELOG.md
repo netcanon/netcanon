@@ -86,6 +86,13 @@ timestamp if your timezone matters for an audit.
   in jobs that could say `completed`.  A row names the interface and the
   prefix now, from all ten, and the job is `partial`.  Look for an
   address that ends in `::` in an output you have from those three.
+- **A RouterOS IPv6 address with its prefix from a pool is left out and
+  named.**  In `address=::1/64 from-pool=isp` the config states the last
+  part of the address, and the router takes the rest from the pool.  Up
+  to 0.9.0 the output had `::1/64` as the address of the port, in jobs
+  that could say `completed`; with no length (`address=::1`) it had
+  nothing, and said nothing.  A row names the interface now, and the job
+  is `partial`.  Look for `::1/64` on a port in an output you have.
 - **NX-OS `ipv6 address use-link-local-only` is named, and holds the job
   `partial`.**  No output turns IPv6 on for such an interface, and up to
   0.9.0 no row said so.

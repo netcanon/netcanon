@@ -1063,7 +1063,9 @@ where the output has it right.  A port that borrows its address (`ip
 unnumbered` on IOS-XE or NX-OS, `ip address unnumbered` on EOS, `ipv4
 unnumbered` on IOS XR) is written without one: write the target's own
 form for it, or give it an address.  So is a port whose IPv6 address
-the device makes itself (`eui-64`): the row shows the prefix.  A bridge of a RouterOS or VyOS
+the device makes itself (`eui-64`): the row shows the prefix.  And so is
+a RouterOS port whose IPv6 address has its prefix from a pool
+(`from-pool=`).  A bridge of a RouterOS or VyOS
 config is named with its ports, since no output says which ports it
 connects: connect them on the target by hand, and keep the ports of two
 bridges apart.  And a Junos `interface-range` whose

@@ -891,6 +891,17 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   page.) ⚠️ Up to 0.9.0 the prefix itself was written as the
   interface's address (`2001:db8::/64`), in jobs that could say
   `completed`: look for such an address in an old output.
+- **An address with its prefix from a pool is named, not translated.**
+  `/ipv6 address add address=::1/64 from-pool=isp`: the router takes the
+  prefix from the pool, often one the provider hands out, and `address=`
+  is the last part. The config does not say what the address is, so it
+  is in no output. A row of the sections not translated names the
+  interface and the part that is stated, and the job is `partial`: write
+  an address on the target by hand. The port stays routed. (Form:
+  MikroTik's "IP Addressing" and "DHCP", read as search excerpts and not
+  on the pages.) ⚠️ Up to 0.9.0 the last part was written as the whole
+  address, `::1/64`, in jobs that could say `completed`; with no length
+  (`address=::1`) nothing was written and nothing said.
 - **Renamed ports** — operators commonly rename `ether2` to
   meaningful names like "Access Point" or "PROD - PVE3"; the
   parser captures both `name` and `default-name`, and the renderer

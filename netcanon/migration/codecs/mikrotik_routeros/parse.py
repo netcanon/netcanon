@@ -188,7 +188,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The addresses the source holds disabled (``disabled=yes``): left
     # out, a row each (:func:`left_out_rows`).
     addresses_held_disabled: list[tuple[str, list[str]]] = []
-    # The IPv6 addresses the router makes itself (``eui-64=yes``).
+    # The IPv6 addresses the router makes itself (``eui-64=yes``) or
+    # takes the prefix of from a pool (``from-pool=``).
     made = MadeAddresses()
     servers = _Servers()
     routes_left_out = {section: _RoutesLeftOut(section) for section in _ROUTE_SECTIONS}
@@ -1975,7 +1976,9 @@ def _parse_ipv6_address(
     of ``eui-64=yes`` goes to *made*, whatever its last 64 bits are: the
     router makes them ("Whether to calculate EUI-64 address and use it as
     last 64 bits of the IPv6 address", MikroTik, IP Addressing, read as a
-    search excerpt).
+    search excerpt).  So does one of ``from-pool=<name>``: its prefix is
+    the pool's, and ``address=`` is the last part of it, with a length or
+    with none.
     """
     for line in ticked(lines):
         if not line.startswith("add"):
@@ -1983,14 +1986,18 @@ def _parse_ipv6_address(
         kv = _parse_kv(line)
         addr = kv.get("address")
         iface_name = kv.get("interface")
-        if not addr or not iface_name:
+        from_a_pool = bool(kv.get("from-pool"))
+        if not iface_name or not (addr or from_a_pool):
             continue
         if kv.get("disabled", "").lower() in ("yes", "true"):
             if held_disabled is not None:
-                held_disabled.append(("disabled-address", ["ipv6", "address", addr]))
+                held_disabled.append(("disabled-address", ["ipv6", "address", addr or "from a pool"]))
             continue
-        if made is not None and kv.get("eui-64", "").lower() in ("yes", "true"):
-            made.made(iface_name, addr, "eui-64=yes")
+        if made is not None and (from_a_pool or kv.get("eui-64", "").lower() in ("yes", "true")):
+            if from_a_pool:
+                made.pooled(iface_name, addr)
+            else:
+                made.made(iface_name, addr or "", "eui-64=yes")
             if vrrp_scratch is None or iface_name not in vrrp_scratch:
                 # The port is there, with no address.
                 iface_by_name.setdefault(iface_name, CanonicalInterface(
@@ -1998,7 +2005,7 @@ def _parse_ipv6_address(
                     interface_type=_infer_iface_type_from_name(iface_name),
                 ))
             continue
-        if "/" not in addr:
+        if not addr or "/" not in addr:
             continue
         ip_str, prefix_str = addr.split("/", 1)
         try:

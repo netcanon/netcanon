@@ -23,6 +23,13 @@ key.
 ``ipv6 address use-link-local-only`` (NX-OS) turns IPv6 on with the
 link-local address the device makes, and is named the same way.
 
+So is an address whose prefix the device takes from a pool: RouterOS
+``address=::1/64 from-pool=isp``.  The config states the last part, and
+the pool gives the prefix, often one a provider hands out (MikroTik, "IP
+Addressing" and "DHCP", read as search excerpts).  Up to 0.9.0 the last
+part was read as the whole address, and the output had ``::1/64`` on the
+port.
+
 A port whose only address is left out is still a routed port, and the
 output has to say so on a target whose ports are switched until told
 otherwise (:func:`stay_routed`).
@@ -39,15 +46,28 @@ from ._address_words import shown
 #: The word for an address made from the hardware address.
 EUI_64 = ("eui-64", "eui64")
 
+#: What a row says of each kind of statement.
+_FROM_A_PREFIX = (
+    "the device makes the address from this prefix and its own hardware "
+    "address, so it is left out: write an address on the target by hand"
+)
+_LINK_LOCAL = (
+    "IPv6 runs on the link-local address the device makes, which is not "
+    "translated: turn IPv6 on there by hand"
+)
+_FROM_A_POOL = (
+    "the device takes the prefix of this address from a pool as it runs, so "
+    "the address is left out: write an address on the target by hand"
+)
+
 
 class MadeAddresses:
     """The IPv6 addresses of one config that the device makes itself, in
     the order they are met."""
 
     def __init__(self) -> None:
-        # By port: the statements, each with whether it is a prefix the
-        # device completes (else it is ``use-link-local-only``).
-        self._ports: dict[str, dict[str, bool]] = {}
+        # By port: the statements, each with what its row says of it.
+        self._ports: dict[str, dict[str, str]] = {}
 
     def line(self, port: str, line: str) -> bool:
         """Read *line* of the stanza of *port*, on a platform that
@@ -64,7 +84,7 @@ class MadeAddresses:
         if len(words) < 3 or [word.lower() for word in words[:2]] != ["ipv6", "address"]:
             return False
         if words[2].lower() == "use-link-local-only":
-            self._ports.setdefault(port, {})["ipv6 address use-link-local-only"] = False
+            self._ports.setdefault(port, {})["ipv6 address use-link-local-only"] = _LINK_LOCAL
             return True
         word = next((word.lower() for word in words[3:] if word.lower() in EUI_64), None)
         if word is None:
@@ -75,7 +95,14 @@ class MadeAddresses:
     def made(self, port: str, prefix: str, word: str) -> None:
         """*port* states *prefix* (``2001:db8::/64``) for an address the
         device makes, which *word* says (``eui-64=yes``)."""
-        self._ports.setdefault(port, {})[f"{shown(f'ipv6 address {prefix}')} {word}"] = True
+        self._ports.setdefault(port, {})[f"{shown(f'ipv6 address {prefix}')} {word}"] = _FROM_A_PREFIX
+
+    def pooled(self, port: str, address: str | None) -> None:
+        """*port* takes the prefix of an address from a pool; *address* is
+        what the config states of it (``::1/64``), if anything.  The row
+        does not show the pool's name, which can be any text."""
+        stated = shown(f"ipv6 address {address}") if address else "ipv6 address"
+        self._ports.setdefault(port, {})[f"{stated} from a pool"] = _FROM_A_POOL
 
     def ports(self) -> Collection[str]:
         """The ports that have such an address."""
@@ -86,19 +113,13 @@ class MadeAddresses:
         :data:`.._tier3_detection.LEFT_OUT_ROWS_SHOWN` of them one that
         counts the rest.  Each holds the job ``partial``."""
         stated = [
-            (port, statement, completed)
+            (port, statement, said)
             for port, statements in self._ports.items()
-            for statement, completed in statements.items()
+            for statement, said in statements.items()
         ]
         rows = [
-            row_that_holds_the_job(f"interface {port}: {statement} -- " + (
-                "the device makes the address from this prefix and its own "
-                "hardware address, so it is left out: write an address on the "
-                "target by hand" if completed else
-                "IPv6 runs on the link-local address the device makes, which is "
-                "not translated: turn IPv6 on there by hand"
-            ))
-            for port, statement, completed in stated[:LEFT_OUT_ROWS_SHOWN]
+            row_that_holds_the_job(f"interface {port}: {statement} -- {said}")
+            for port, statement, said in stated[:LEFT_OUT_ROWS_SHOWN]
         ]
         more = len(stated) - LEFT_OUT_ROWS_SHOWN
         if more > 0:

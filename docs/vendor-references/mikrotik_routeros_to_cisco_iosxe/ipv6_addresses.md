@@ -27,6 +27,9 @@ Two relevant flags per address:
   address is left out of every output, and a row that names it holds
   the job `partial`.
 
+`from-pool=<name>` makes `address=` the last part of an address whose
+prefix is the pool's.  It is left out and named the same way.
+
 The MikroTik parser populates
 `CanonicalIPv6Address.scope = "link-local"` when the source carries
 `link-local=yes`, and `"global"` otherwise.

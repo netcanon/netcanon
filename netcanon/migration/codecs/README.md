@@ -1826,8 +1826,9 @@ the policy locally:
   tree, and a row names the interface and the prefix and holds the job
   `partial`.  A parser hands each line of an interface to
   `MadeAddresses().line(port, line)`, or what it has read already to
-  `made(port, prefix, word)`; `stay_routed(interfaces, ports)` keeps a
-  port routed whose only address was left out.
+  `made(port, prefix, word)`, and an address whose prefix comes from a
+  pool to `pooled(port, address)`; `stay_routed(interfaces, ports)` keeps
+  a port routed whose only address was left out.
 
 * **`netcanon/migration/codecs/_address_words.py`** -- the words after
   an interface's address (`ipv6 address 2001:db8::1/64 tag 10`), for
