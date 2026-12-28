@@ -194,6 +194,7 @@ def test_a_unit_that_is_no_vlans_number_makes_no_vlan(unit: int, number: str) ->
 # ---------------------------------------------------------------------------
 
 LEFT_OUT = ": the unit has the number of a VLAN whose `l3-interface` is another unit"
+HOLDS = "the job is partial for this"
 
 
 def test_a_unit_in_no_vlan_gives_the_number_up() -> None:
@@ -208,7 +209,8 @@ def test_a_unit_in_no_vlan_gives_the_number_up() -> None:
     assert _on(tree, ADDRESS) == ["irb.101"]
     assert _on(tree, "198.51.100.1") == []
     assert tree.static_routes == []
-    assert [row for row in tree.dropped_tier3_sections if row.startswith("interfaces irb.101" + LEFT_OUT)]
+    (row,) = [r for r in tree.dropped_tier3_sections if r.startswith("interfaces irb.101" + LEFT_OUT)]
+    assert not row.endswith(HOLDS)
 
 
 def test_a_vlan_with_no_number_takes_no_other_vlans() -> None:
@@ -222,8 +224,23 @@ def test_a_vlan_with_no_number_takes_no_other_vlans() -> None:
     assert _on(tree, ADDRESS) == []
     assert [(v.id, v.name) for v in tree.vlans] == [(101, "tenant")]
     rows = tree.dropped_tier3_sections
-    assert [row for row in rows if row.startswith("interfaces irb.101" + LEFT_OUT)]
+    (row,) = [r for r in rows if r.startswith("interfaces irb.101" + LEFT_OUT)]
+    assert row.endswith(HOLDS)
     assert [row for row in rows if row.startswith("vlans overlay: no number")]
+
+
+def test_two_vlans_of_one_number() -> None:
+    """The tree has one VLAN 101, with the first one's unit; the other
+    unit's address is missing, so its row holds the job."""
+    tree = JUNOS.parse(
+        UNIT_5 + "set vlans second vlan-id 101\nset vlans second l3-interface irb.6\n"
+        "set interfaces irb unit 6 family inet address 198.51.100.1/24\n",
+    )
+    assert _on(tree, ADDRESS) == ["vlan 101"]
+    assert _on(tree, "198.51.100.1") == []
+    (row,) = [r for r in tree.dropped_tier3_sections if r.startswith("interfaces irb.6: ")]
+    assert "the unit's VLAN has the number of another VLAN" in row
+    assert row.endswith(HOLDS)
 
 
 def test_a_unit_no_vlan_names_keeps_its_number() -> None:

@@ -1106,7 +1106,10 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   translated, as the interface of the domain's `vlan-id`.  ⚠️ Up to
   0.9.0 it was the interface of the VLAN with the unit's own number: a
   config whose unit and `vlan-id` differ has its address on the wrong
-  VLAN, so translate it again.  Not named: `family
+  VLAN, so translate it again.  Two virtual switches can each have a
+  domain with the same `vlan-id`, and an output has one VLAN of a number:
+  the unit of the first domain is translated, a row names the other's,
+  whose address is in no output, and the job is `partial`.  Not named: `family
   bridge` on an `interface-range`, and the circuits of a VPLS instance.
 - **A VRF is a `virtual-router` unless it is in an MPLS or EVPN
   VPN.**  Other platforms have one kind of VRF; Junos has two.
@@ -1245,7 +1248,9 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   the same way and stays `vlan`; a VLAN map gives it, and the line that
   binds it, the VLAN's new number.  A unit whose number a VLAN's own
   unit takes this way, and which no VLAN with a number names, is left
-  out and said.  An applied group that is written back has the unit's
+  out and said; so is the unit of a VLAN whose number another VLAN has.
+  Where a VLAN names the unit, its address is missing from the output and
+  the job is `partial`.  An applied group that is written back has the unit's
   new number in its lines too.  A line of it that names a unit left
   out goes, and so does a DHCP range (`interface irb.5 upto irb.9`)
   that a unit was renumbered in, for all its units; a group whose

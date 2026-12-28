@@ -151,6 +151,7 @@ from ..._filters_in_use import is_a_junos_filter_in_use
 from ..._tier3_detection import (
     junos_section_row,
     left_out_rows,
+    row_that_holds_the_job,
     shown_words,
     unread_level_rows,
 )
@@ -5270,7 +5271,11 @@ def _units_by_their_vlans_number(
         return []
     numbered = set(numbers.values())
     moves: dict[str, str] = {}
-    left_out: dict[str, None] = {}
+    # The units left out: of a VLAN with no number, of a VLAN whose number
+    # another VLAN has, and of no VLAN.
+    unnumbered: dict[str, None] = {}
+    doubled: dict[str, None] = {}
+    idle: dict[str, None] = {}
     taken: set[str] = set()
     for vlan, unit in ticked(routed.items()):
         number = _unit_number(unit)
@@ -5283,7 +5288,7 @@ def _units_by_their_vlans_number(
             continue
         name = f"{unit.partition('.')[0]}.{vid}"
         if vid is None or name in taken:
-            left_out.setdefault(unit)
+            (unnumbered if vid is None else doubled).setdefault(unit)
             continue
         taken.add(name)
         if name != unit:
@@ -5300,7 +5305,8 @@ def _units_by_their_vlans_number(
     )
     for unit in ticked(held):
         if unit in taken and unit not in named:
-            left_out.setdefault(unit)
+            idle.setdefault(unit)
+    left_out = {**unnumbered, **doubled, **idle}
     if not moves and not left_out:
         return []
     # A group's body is written back between two Junos configs, and names
@@ -5336,15 +5342,48 @@ def _units_by_their_vlans_number(
             f"{by}; a statement added to the output by hand names "
             "the unit by that number"
         )
-    if left_out:
-        rows.append(
-            f"interfaces {a_few_named(list(left_out))}: the unit has the "
-            f"number of a VLAN whose {by} is another unit, and is "
-            "that of no VLAN with a number of its own, so it is not "
-            "translated, nor is a route, a DHCP group or a tracked "
-            "interface that names it"
-        )
-    return rows + group_rows
+    return rows + _rows_of_units_left_out(by, unnumbered, doubled, idle) + group_rows
+
+
+def _rows_of_units_left_out(
+    by: str, unnumbered: dict[str, None], doubled: dict[str, None], idle: dict[str, None],
+) -> list[str]:
+    """The rows for the units :func:`_units_by_their_vlans_number` leaves
+    out, by the reason for each.
+
+    A unit that a VLAN names routes for that VLAN, so its address is
+    missing from the output and its row holds the job ``partial``.  One
+    in no VLAN carries no frame, and its row holds none.
+
+    Args:
+        by: The statements that name a unit, as a row says them.
+        unnumbered: The units of a VLAN or a bridge domain that states
+            no number.
+        doubled: The units of one whose number another has, as the
+            bridge domains of two virtual switches can.
+        idle: The units that no VLAN names.
+    """
+    gone = (
+        "so it is not translated, nor is a route, a DHCP group or a "
+        "tracked interface that names it"
+    )
+    no_number = (
+        f"the unit has the number of a VLAN whose {by} is another unit, "
+        f"and is that of no VLAN with a number of its own, {gone}"
+    )
+    rows = []
+    if unnumbered:
+        rows.append(row_that_holds_the_job(f"interfaces {a_few_named(list(unnumbered))}: {no_number}"))
+    if doubled:
+        rows.append(row_that_holds_the_job(
+            f"interfaces {a_few_named(list(doubled))}: the unit's VLAN has "
+            "the number of another VLAN, as two virtual switches can each "
+            "have one, and the output has one VLAN of a number, with the "
+            f"other's unit, {gone}"
+        ))
+    if idle:
+        rows.append(f"interfaces {a_few_named(list(idle))}: {no_number}")
+    return rows
 
 
 def _rows_of_groups(lost: dict[str, int], ranges: list[str], whole: list[str]) -> list[str]:

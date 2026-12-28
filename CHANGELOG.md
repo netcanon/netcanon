@@ -45,7 +45,14 @@ timestamp if your timezone matters for an audit.
   VLAN 5's on every target; it is VLAN 10's now, and a row says which unit
   goes by another number.  If a Junos config you translated has a domain
   whose unit and `vlan-id` differ, translate it again: up to 0.9.0 its
-  address is on the wrong VLAN.
+  address is on the wrong VLAN.  Where two domains have the same
+  `vlan-id`, as those of two virtual switches can, the first one's unit
+  is translated, and a row names the other's and holds the job `partial`.
+- **A Junos unit left out for its VLAN's number holds the job
+  `partial`.**  Up to 0.9.0 the unit that `l3-interface` names was left
+  out, with its address, where its VLAN has no number and the unit's is
+  another VLAN's, or where two VLANs have one number.  A row said so, and
+  the job could say `completed`.
 
 ## [0.9.0] - 2026-12-28
 

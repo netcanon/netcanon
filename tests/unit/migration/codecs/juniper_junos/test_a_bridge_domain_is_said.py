@@ -187,3 +187,52 @@ def test_the_row_says_which_unit_moved() -> None:
     assert "Vlan5" not in job.rendered
     (row,) = [r for r in job.dropped_tier3_sections if "irb.5 -> irb.10" in r]
     assert "`routing-interface`" in row
+
+
+def _two_domains(first: str, second: str, one: int, other: int, second_vlan: int = 10) -> str:
+    """Two bridge domains, the first of VLAN 10, each with a routed unit."""
+    return (
+        "set system host-name r1\n"
+        f"set interfaces irb unit {one} family inet address 192.0.2.1/24\n"
+        f"set interfaces irb unit {other} family inet address 198.51.100.1/24\n"
+        f"set {first} vlan-id 10\nset {first} routing-interface irb.{one}\n"
+        f"set {second} vlan-id {second_vlan}\nset {second} routing-interface irb.{other}\n"
+    )
+
+
+_VS1 = "routing-instances VS1 bridge-domains A"
+_VS2 = "routing-instances VS2 bridge-domains B"
+
+
+@pytest.mark.parametrize("target", ["arista_eos", "juniper_junos"])
+@pytest.mark.parametrize(("first", "second", "one", "other"), [
+    (_VS1, _VS2, 5, 6),
+    ("bridge-domains A", _VS2, 10, 11),
+    (_VS2, "bridge-domains A", 11, 10),
+], ids=["two virtual switches", "the router's first", "the router's second"])
+def test_two_domains_of_one_number(first: str, second: str, one: int, other: int, target: str) -> None:
+    """An output has one VLAN 10: the second unit's address is in none,
+    so its row says why and the job is ``partial``."""
+    job = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec(target),
+        _two_domains(first, second, one, other), port_rename_map={},
+    )
+    assert job.status.value == "partial"
+    assert "192.0.2.1" in job.rendered
+    assert "198.51.100.1" not in job.rendered
+    (row,) = [r for r in job.dropped_tier3_sections if r.startswith(f"interfaces irb.{other}: ")]
+    assert "the unit's VLAN has the number of another VLAN" in row
+    assert "of no VLAN" not in row
+    assert row.endswith("the job is partial for this")
+
+
+def test_two_domains_of_two_numbers() -> None:
+    """The other side: both addresses are in the output, and no row
+    holds the job."""
+    job = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec("arista_eos"),
+        _two_domains(_VS1, _VS2, 5, 6, second_vlan=20), port_rename_map={},
+    )
+    assert job.status.value == "completed"
+    assert "interface Vlan10\n   ip address 192.0.2.1/24" in job.rendered
+    assert "interface Vlan20\n   ip address 198.51.100.1/24" in job.rendered
