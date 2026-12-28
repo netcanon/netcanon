@@ -1389,9 +1389,24 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   so, and the job is `partial`; a port that is shut has a plain comment.
   An IOS-XE output names the port in the comment line that lists where a
   Catalyst needs `no switchport`.  Not read for this: `family inet` of
-  an `interface-range`, a port with `unnumbered-address`, and a unit 0
-  of `family iso` or `mpls` alone.  ⚠️ Up to 0.8.2 the port came out in
+  an `interface-range`, and a unit 0 of `family iso` or `mpls` alone.
+  A port whose address is not in the output, since it borrows one
+  (`unnumbered-address`) or makes it itself (`eui-64`), has the line too;
+  ⚠️ up to 0.9.0 one that borrows its address had none.  ⚠️ Up to 0.8.2 the port came out in
   the default VLAN of the target switch, and nothing said so.
+- **An address the device makes itself is named, not translated.**
+  `family inet6 address <prefix> eui-64`, of a unit, `irb` or an
+  `interface-range`: the config states a prefix, and the device makes
+  the last 64 bits from its own hardware address, so no config has the
+  address and another device would make another one. It is in no
+  output. A row of the sections not translated names the interface and
+  the prefix, and the job is `partial`: write an address on the target
+  by hand. An ordinary address beside it is translated. (Form:
+  Juniper's IPv6 neighbor discovery example, read as a search excerpt
+  and not on the page.) ⚠️ Up to 0.9.0 the prefix itself was written as
+  the interface's address (`2001:db8::/64`), under a row that did not
+  name the interface, in jobs that could say `completed`: look for such
+  an address in an old output.
 - **Set-form and hierarchical** — both are read, detection offers
   the Junos codec for either, and both list the same Tier-3
   sections.  Of the hierarchical form, read:

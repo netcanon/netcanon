@@ -74,7 +74,7 @@ _INET = {
 _INET6 = {
     **_BARE_IS_SAID,
     "address": {_ADDRESS: {
-        "virtual-gateway-address": _ONE, "vrrp-inet6-group": _ALL,
+        "eui-64": _END, "virtual-gateway-address": _ONE, "vrrp-inet6-group": _ALL,
     }},
     "mtu": _ALL, **_CLIENT_6,
 }
@@ -121,7 +121,7 @@ _A_RANGE = {
     "unit": {"0": {"family": {
         "ethernet-switching": _SWITCHING,
         "inet": {**_BARE_IS_SAID, "address": {_ADDRESS: _NONE_READ}, **_CLIENT},
-        "inet6": {**_BARE_IS_SAID, "address": {_ADDRESS: _NONE_READ}, **_CLIENT_6},
+        "inet6": {**_BARE_IS_SAID, "address": {_ADDRESS: {"eui-64": _END}}, **_CLIENT_6},
     }}, _UNIT: _UNREAD},
 }
 

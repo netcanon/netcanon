@@ -78,6 +78,24 @@ timestamp if your timezone matters for an audit.
   which no output has, for IPv4 too.  A word that is not known holds the
   job `partial`, and an IPv6 address with one is left out.  Translate a
   config that has such addresses again.
+- **An IPv6 address the device makes itself is left out and named.**
+  `ipv6 address 2001:db8::/64 eui-64` states a prefix, and the device
+  makes the rest from its own hardware address.  Up to 0.9.0 the prefix
+  itself was written as the address from EOS, RouterOS and Junos, and
+  from every other platform the address was in no output and in no row,
+  in jobs that could say `completed`.  A row names the interface and the
+  prefix now, from all ten, and the job is `partial`.  Look for an
+  address that ends in `::` in an output you have from those three.
+- **NX-OS `ipv6 address use-link-local-only` is named, and holds the job
+  `partial`.**  No output turns IPv6 on for such an interface, and up to
+  0.9.0 no row said so.
+- **A port stays routed when its only address is left out.**  A port that
+  borrows its address (`ip unnumbered`) or makes it itself (`eui-64`) is
+  in no VLAN.  From IOS-XE, IOS XR, AOS-CX, Junos and VyOS the EOS, NX-OS
+  and OS10 outputs said nothing of it, up to 0.9.0, so the port came out
+  as a switch port, in the default VLAN.  It has `no switchport` now, and
+  onto IOS-XE from the other four it is in the comment line that lists
+  such ports.
 
 ## [0.9.0] - 2026-12-28
 

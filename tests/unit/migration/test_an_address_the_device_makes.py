@@ -58,6 +58,11 @@ _SOURCES = {
         "ether1", "add address={} interface=ether1\n",
         f"add address={PREFIX} eui-64=yes interface=ether1\n", "eui-64=yes",
     ),
+    "juniper_junos": (
+        "set system host-name r1\n{}",
+        "ge-0/0/1", "set interfaces ge-0/0/1 unit 0 family inet6 address {}\n",
+        f"set interfaces ge-0/0/1 unit 0 family inet6 address {PREFIX} eui-64\n", "eui-64",
+    ),
     "vyos": (
         "set system host-name r1\n{}",
         "eth1", "set interfaces ethernet eth1 address {}\n",
@@ -96,8 +101,6 @@ def test_every_public_codec_whose_parser_reads_a_cli_is_asked() -> None:
     assert set(list_public_codecs()) - set(_SOURCES) == {
         # Neither has the statement in its form of a config.
         "cisco_iosxe", "fortigate_cli", "opnsense",
-        # Not read yet.
-        "juniper_junos",
     }
 
 
@@ -138,7 +141,7 @@ def test_the_port_stays_routed(source: str, target: str) -> None:
     assert re.search(r"^\s+no switchport$", job.rendered, re.M)
 
 
-@pytest.mark.parametrize("source", ["aruba_aoscx", "cisco_iosxr", "vyos"])
+@pytest.mark.parametrize("source", ["aruba_aoscx", "cisco_iosxr", "juniper_junos", "vyos"])
 def test_the_port_is_listed_on_iosxe(source: str) -> None:
     """An IOS-XE output for no declared device has the line on no port:
     a comment line lists the ports that need it on a Catalyst."""
@@ -176,6 +179,7 @@ def test_a_management_port_has_no_such_line(source: str, port: str, target: str)
 @pytest.mark.parametrize(("source", "lines"), [
     ("cisco_iosxe_cli", " ip unnumbered Loopback0\n"),
     ("cisco_iosxr", " ipv4 unnumbered Loopback0\n"),
+    ("juniper_junos", "set interfaces ge-0/0/1 unit 0 family inet unnumbered-address lo0.0\n"),
 ])
 def test_a_port_that_borrows_its_address_stays_routed(source: str, lines: str, target: str) -> None:
     job = _job(source, _SOURCES[source][0].format(lines), target)
@@ -250,6 +254,47 @@ class TestRouterOS:
                    f"/ipv6 address\nadd address={PREFIX} disabled=yes eui-64=yes interface=ether1\n")
         assert _rows(job) == []
         assert [row for row in job.dropped_tier3_sections if "disabled" in row]
+
+
+class TestJunos:
+    UNIT = "set interfaces ge-0/0/1 unit 0 family inet6 address "
+
+    def test_another_line_of_the_same_address_does_not_bring_it_back(self) -> None:
+        for lines in ([" eui-64", " preferred"], [" preferred", " eui-64"]):
+            text = "".join(f"{self.UNIT}{PREFIX}{end}\n" for end in lines)
+            job = _job("juniper_junos", "set system host-name r1\n" + text)
+            assert "2001:db8:5" not in _lines(job)
+            assert len(_rows(job)) == 1
+
+    def test_the_form_with_braces(self) -> None:
+        text = (
+            "system {\n    host-name r1;\n}\ninterfaces {\n    ge-0/0/1 {\n        unit 0 {\n"
+            f"            family inet6 {{\n                address {PREFIX} {{\n"
+            "                    eui-64;\n                }\n            }\n        }\n    }\n}\n"
+        )
+        job = _job("juniper_junos", text)
+        assert "2001:db8:5" not in _lines(job)
+        assert len(_rows(job)) == 1
+
+    def test_the_ports_of_a_range_have_a_row_each(self) -> None:
+        job = _job("juniper_junos", (
+            "set system host-name r1\n"
+            "set interfaces interface-range R member ge-0/0/1\n"
+            "set interfaces interface-range R member ge-0/0/2\n"
+            f"set interfaces interface-range R unit 0 family inet6 address {PREFIX} eui-64\n"
+        ))
+        assert [row.split(":")[0] for row in _rows(job)] == ["interface ge-0/0/1", "interface ge-0/0/2"]
+        assert len(re.findall(r"^\s+no switchport$", job.rendered, re.M)) == 2
+
+    def test_a_unit_that_is_a_vlans_interface(self) -> None:
+        job = _job("juniper_junos", (
+            "set system host-name r1\nset vlans a vlan-id 10\nset vlans a l3-interface irb.10\n"
+            "set interfaces irb unit 10 family inet address 192.0.2.1/24\n"
+            f"set interfaces irb unit 10 family inet6 address {PREFIX} eui-64\n"
+        ))
+        assert "192.0.2.1/24" in job.rendered
+        assert "2001:db8:5" not in _lines(job)
+        assert [row.split(":")[0] for row in _rows(job)] == ["interface irb.10"]
 
 
 def test_a_vif_of_vyos_has_a_row_under_its_own_name() -> None:

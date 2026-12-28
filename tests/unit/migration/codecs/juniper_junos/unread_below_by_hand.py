@@ -24,6 +24,7 @@ _FAMILY_INET = {
 }
 _FAMILY_INET6 = {
     "address <address>": "address 2001:db8::77/64",
+    "address <address> eui-64": "address 2001:db8:77::/64 eui-64",
     "address <address> virtual-gateway-address <value>":
         "address 2001:db8::77/64 virtual-gateway-address 2001:db8::1",
     "address <address> vrrp-inet6-group ...":
@@ -92,6 +93,7 @@ _RANGE = {
     "unit 0 family inet dhcp ...": "unit 0 family inet dhcp",
     "unit 0 family inet dhcp-client ...": "unit 0 family inet dhcp-client",
     "unit 0 family inet6 address <address>": "unit 0 family inet6 address 2001:db8::77/64",
+    "unit 0 family inet6 address <address> eui-64": "unit 0 family inet6 address 2001:db8:77::/64 eui-64",
     "unit 0 family inet6 dhcpv6-client ...": "unit 0 family inet6 dhcpv6-client client-type stateful",
 }
 _ROUTE = {

@@ -202,6 +202,7 @@ from .._helpers import (
     vtep_source_by_its_interface,
 )
 from .._input_shape import detect_input_shape
+from .._made_addresses import MadeAddresses
 from .._snmp_reach import agent_off, rows_with
 from ..base import ParseError
 from .bridge_domains import BridgeDomains
@@ -1035,6 +1036,9 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                         existing = member_state.setdefault("ipv6", [])
                         pair = (ip_str, prefix)
                         found.once.add(existing, pair)
+                        if addr in attrs.get(_MADE, ()):
+                            member_state.setdefault(_MADE, {})[pair] = None
+                            member_state.setdefault(_FAMILIES, set()).add("inet6")
                     except ValueError:
                         pass
 
@@ -1151,6 +1155,15 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             if "mtu" in state
             else None
         )
+        if _MADE in state:
+            # The device completes these from its hardware address, and
+            # another line can state the same address (``address X
+            # preferred``): none of them is an address of the tree.
+            for ip, prefix in state[_MADE]:
+                found.made.made(name, f"{ip}/{prefix}", "eui-64")
+            state["ipv6"] = [
+                pair for pair in state.get("ipv6", []) if pair not in state[_MADE]
+            ]
         iface = CanonicalInterface(
             name=name,
             enabled=(
@@ -1865,6 +1878,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_tunnel_rows(found),
         *_client_option_rows(found),
         *_vrrp6_rows(found),
+        *found.made.rows(),
         *found.systems.rows(),
         *unit_rows,
         *macs_not_read,
@@ -2978,6 +2992,8 @@ class _Found:
             lambda user: user.name,
         )
         self.once = Uniques()
+        # The IPv6 addresses the device makes itself.
+        self.made = MadeAddresses()
         self.stated: set[str] = set()
         self.tagging: dict[str, str] = {}
         # Which reading of the lines this is: one for each applied
@@ -3876,8 +3892,6 @@ def _apply_interfaces(  # noqa: C901
         # unit's own: each line adds one word.
         if tokens[3] == "family" and len(tokens) >= 5:
             target_state.setdefault(_FAMILIES, set()).add(tokens[4])
-            if tokens[5:6] == ["unnumbered-address"]:
-                target_state[_BORROWS] = True
         elif tokens[3] == "encapsulation" and len(tokens) >= 5:
             target_state[_ENCAPSULATION] = True
         # ``unit <N> family inet|inet6 mtu <M>``: the largest packet of
@@ -3995,6 +4009,8 @@ def _apply_interfaces(  # noqa: C901
                     existing = target_state.setdefault("ipv6", [])
                     pair = (ip_str, prefix)
                     once.add(existing, pair)
+                    if tokens[7:8] == ["eui-64"]:
+                        target_state.setdefault(_MADE, {})[pair] = None
                     # Wave C: ``family inet6 address <ip>/<prefix>
                     # virtual-gateway-address <vga>``.
                     if (
@@ -4279,6 +4295,8 @@ def _apply_interface_range(
         and tokens[5] == "address"
     ):
         state["attrs"].setdefault("ipv6", []).append(tokens[6])
+        if tokens[7:8] == ["eui-64"]:
+            state["attrs"].setdefault(_MADE, {})[tokens[6]] = None
     # ``unit 0 family inet dhcp`` and ``family inet6 dhcpv6-client``.
     if tokens[1:4] == ["unit", "0", "family"] and _is_a_dhcp_client(tokens[4:]):
         _read_dhcp_client(state["attrs"], tokens[4:], f"interface-range {rname}", found)
@@ -4427,9 +4445,9 @@ _SWITCHING_KEYS = ("switchport_mode", "l2_vlan_member_names", "unit_native_vlan"
 _FAMILIES = "families"
 _ENCAPSULATION = "encapsulation"
 
-#: Where it keeps that a family of it borrows another interface's
-#: address (``unnumbered-address``).
-_BORROWS = "borrows"
+#: The key of a unit's state for the IPv6 addresses it states with
+#: ``eui-64``: a prefix whose last 64 bits the device makes.
+_MADE = "ipv6_made"
 
 #: The families a routed unit states.  A unit that states another is
 #: no sub-interface the tree holds.
@@ -4487,9 +4505,10 @@ def _a_unit_the_tree_holds(state: dict[str, Any], *, unit_0: bool) -> bool:
 def _routed_with_no_address(name: str, state: dict[str, Any]) -> bool:
     """Whether the device *name* is an Ethernet port or a bundle that is
     routed and that no address says it of: its unit 0 states ``family
-    inet`` or ``inet6`` and has no address, takes none by DHCP and
-    borrows none.  The port is in no VLAN, and nothing else in the tree
-    says so.
+    inet`` or ``inet6``, has no address in the tree and takes none by
+    DHCP.  The port is in no VLAN, and nothing else in the tree says so.
+    One that borrows its address (``unnumbered-address``), or whose
+    address the device makes itself (``eui-64``), is such a port.
 
     A channel of a port and a cluster's ``reth`` are among them
     (:func:`.port_names.takes_vlan_tagging`).  The classifier does not
@@ -4504,7 +4523,7 @@ def _routed_with_no_address(name: str, state: dict[str, Any]) -> bool:
         "." not in name
         and bool(state.get(_FAMILIES, set()) & _INET_FAMILIES)
         and not any(state.get(key) for key in (
-            "ipv4", "ipv6", "dhcp_client", "dhcp_client_v6", _BORROWS,
+            "ipv4", "ipv6", "dhcp_client", "dhcp_client_v6",
             "lag_member_of", "access_vlan", *_SWITCHING_KEYS,
         ))
         and takes_vlan_tagging(name)

@@ -6,6 +6,11 @@ a switch has in its default VLAN, in a job that said nothing.  What the
 targets write for such a port has its tests in
 ``tests/unit/migration/test_a_port_in_no_vlan.py``; here is which Junos
 port is one, and that the line reaches the output.
+
+A port that borrows its address (``unnumbered-address``) is one as well.
+Up to 0.9.0 it was not, and the test said so: the port is routed, its
+address is not in the output, and without the note it came out as a
+switch port on the target.
 """
 
 from __future__ import annotations
@@ -40,6 +45,9 @@ def _job(target: str, text: str):
     (_INET, "ge-0/0/1"),
     (f"{_PORT}unit 0 family inet6\n", "ge-0/0/1"),
     (f"{_PORT}unit 0 family inet mtu 1400\n", "ge-0/0/1"),
+    # Its address is another interface's, or one the device makes.
+    (f"{_PORT}unit 0 family inet unnumbered-address lo0.0\n", "ge-0/0/1"),
+    (f"{_PORT}unit 0 family inet6 address 2001:db8::/64 eui-64\n", "ge-0/0/1"),
     (f"{_PORT}unit 0 family inet filter input IN\n", "ge-0/0/1"),
     ("set interfaces ae1 unit 0 family inet\n", "ae1"),
     ("set interfaces reth0 unit 0 family inet\n", "reth0"),
@@ -63,7 +71,6 @@ def test_the_form_with_braces() -> None:
     f"{_INET}{_PORT}unit 0 family inet6 address 2001:db8::1/64\n",
     f"{_PORT}unit 0 family inet dhcp\n",
     f"{_PORT}unit 0 family inet6 dhcpv6-client client-type stateful\n",
-    f"{_PORT}unit 0 family inet unnumbered-address lo0.0\n",
     f"{_PORT}unit 0 family ethernet-switching vlan members 10\nset vlans v vlan-id 10\n",
     f"{_INET}{_PORT}unit 0 family ethernet-switching interface-mode trunk\n",
     f"{_INET}{_PORT}ether-options 802.3ad ae1\n",
