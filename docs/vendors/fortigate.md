@@ -97,9 +97,20 @@ firewall translation is your primary need, see
   preserves the name, so no advisory fires.  The switch itself is a
   row of the Tier-3 banner: no target is written one.  Not read: a
   port the listing names that no `edit` of `config system interface`
-  configures, and a software switch (`config system
+  configures, and the members of a software switch (`config system
   switch-interface`).  The bare aggregate (`internal` / `lan` with no
   number) has no cross-vendor equivalent at all and warns separately.
+- **The ports a switch connects** are not translated, onto FortiOS
+  either.  A row names each software switch (`config system
+  switch-interface`), hardware switch (`config system virtual-switch`)
+  and virtual wire pair (`config system virtual-wire-pair`) with its
+  ports, and the job is `partial`: connect them on the target by hand,
+  and keep the ports of two switches apart.  Small FortiGates often have
+  a hardware switch, so many of their jobs are `partial` for it.  The
+  address of a switch is on the interface of its name, which is read as
+  any other.  Not named: a switch that is `set status down`, one with
+  no port, and a port that is down.  ⚠️ Up to 0.9.0 a row named the
+  block alone, and the job could say `completed`.
 - **A loopback or a tunnel is what its `set type` says, whatever its
   name.**  FortiOS names both freely (Fortinet's own loopback example
   is `Lo-BGP-RID`; an IPsec tunnel interface takes the name of its

@@ -124,6 +124,7 @@ from .snmp_notify import (
     read_notify_hosts,
 )
 from .snmp_notify import rows as notify_rows
+from .switches import switch_rows
 from .vlan_heuristics import infer_iface_type as _infer_iface_type
 from .vrrp import VrrpFound, read_vrrp_groups
 from .zone_index import zone_of_index
@@ -984,11 +985,12 @@ def _hardware_switch_members(
 
     The block is still a row of ``dropped_tier3_sections``
     (:func:`_unread_block_rows`): no target is written a hardware
-    switch, and its ports are written as ports.  Not reached: a
+    switch, and its ports are written as ports.  So is each switch,
+    with its ports (:mod:`.switches`).  Not reached: a
     port the listing names that no ``edit`` of ``config system
-    interface`` configures has no record, and is marked nowhere; a
-    software switch (``config system switch-interface``) is not
-    read here.
+    interface`` configures has no record, and is marked nowhere; the
+    members of a software switch (``config system switch-interface``)
+    are not marked.
 
     Run once, after every block.
     """
@@ -2588,6 +2590,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_where_snmp_is_off(blocks, intent))
     intent.dropped_tier3_sections.extend(_where_snmp_is_answered(blocks, intent))
     intent.dropped_tier3_sections.extend(_admin_settings_row(blocks))
+    intent.dropped_tier3_sections.extend(switch_rows(blocks))
     intent.dropped_tier3_sections.extend(_unread_block_rows(read))
 
     logger.debug(

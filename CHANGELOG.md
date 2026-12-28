@@ -58,6 +58,12 @@ timestamp if your timezone matters for an audit.
   up to 0.9.0 one row named the `<bridges>` element and no more, in a job
   that could say `completed`.  A member whose zone is disabled is not
   named.  No output changes.
+- **A FortiOS switch is named with the ports it connects, and the job is
+  `partial`.**  Nothing in an output, a FortiOS one among them, connects
+  the ports of a software switch, a hardware switch or a virtual wire
+  pair, and up to 0.9.0 one row named the block and no more, in a job
+  that could say `completed`.  Small FortiGates often have a hardware
+  switch, so many of their jobs say `partial` now.  No output changes.
 
 ## [0.9.0] - 2026-12-28
 

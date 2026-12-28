@@ -1819,11 +1819,12 @@ the policy locally:
   names the interface it borrows from and holds the job `partial`.
 
 * **`netcanon/migration/codecs/_bridges.py`** -- the ports a bridge
-  connects, for the parsers of the platforms that have software bridges
-  and read no membership (RouterOS, VyOS).  A parser notes each
+  connects, for the parsers of the platforms that have bridges and read
+  no membership (RouterOS, VyOS, Junos bridge domains, OPNsense, the
+  FortiOS switches).  A parser notes each
   `port(bridge, name)`, each `address(bridge, interface)` it does not
-  put into the tree, and each bridge or VLAN interface that is `off`;
-  `rows()` gives one row of `dropped_tier3_sections` a bridge, which
+  put into the tree, each bridge whose own interface it does read
+  (`apart`), and each bridge or VLAN interface that is `off`; `rows()` gives one row of `dropped_tier3_sections` a bridge, which
   names its ports and holds the job `partial`.
 
 * **`netcanon/migration/codecs/_hsrp.py`** -- what an HSRP group

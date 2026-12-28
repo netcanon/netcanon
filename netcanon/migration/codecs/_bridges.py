@@ -1,5 +1,5 @@
 """The bridges of one config and the ports each connects, for the parsers
-of the platforms that have software bridges and read no membership.
+of the platforms that have bridges and read no membership.
 
 A bridge puts its ports in one layer 2 network, apart from the ports of
 every other bridge.  The canonical tree has no form for that, and no
@@ -46,6 +46,8 @@ class Bridges:
         self._addressed: dict[str, dict[str, None]] = {}
         # The interfaces of a bridge the source holds disabled.
         self._off: set[str] = set()
+        # The bridges whose own interface the parser reads.
+        self._apart: set[str] = set()
 
     def port(self, bridge: str, name: str) -> None:
         """Note that *name*, as a row is to say it, is a port of *bridge*."""
@@ -56,6 +58,11 @@ class Bridges:
         on it, that the parser does not put into the tree."""
         self._ports.setdefault(bridge, {})
         self._addressed.setdefault(bridge, {})[interface] = None
+
+    def apart(self, bridge: str) -> None:
+        """Note that the parser reads the interface *bridge* itself, with
+        its address, so that the row is about the connection alone."""
+        self._apart.add(bridge)
 
     def off(self, interface: str) -> None:
         """Note that the source holds *interface*, a bridge or a VLAN
@@ -90,6 +97,11 @@ class Bridges:
                 f"it connects {_named(ports)}, which is not translated: "
                 "connect them on the target by hand, as the source does"
             )
+            if bridge in self._apart:
+                by_hand.append(
+                    "this row is about the connection alone, and the "
+                    "interface of that name is read with any address it has"
+                )
         if addressed:
             by_hand.append(
                 f"the address of {_named(addressed)} is not translated: "
