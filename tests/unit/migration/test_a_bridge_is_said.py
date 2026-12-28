@@ -175,6 +175,10 @@ class TestAnAddressOfABridge:
         ("bridge br0 address '192.0.2.1/24'", "br0"),
         ("bridge br0 address dhcp", "br0"),
         ("bridge br0 vif 10 address 192.0.2.1/24", "br0.10"),
+        ("bridge br0 ipv6 address autoconf", "br0"),
+        ("bridge br0 ipv6 address eui64 '2001:db8::/64'", "br0"),
+        ("bridge br0 vif 10 ipv6 address autoconf", "br0.10"),
+        ("bridge br0 vif 10 ipv6 address eui64 2001:db8::/64", "br0.10"),
     ])
     def test_vyos_loses_it_and_the_row_names_the_interface(
         self, line: str, named: str, target: str,
@@ -182,7 +186,29 @@ class TestAnAddressOfABridge:
         text = _vyos(line)
         assert _rows(_VYOS, text) == [f"interfaces bridge br0: the address of {named} {_ADDRESS}{_HOLDS}"]
         job = _job(_VYOS, target, text)
-        assert "192.0.2.1" not in job.rendered and job.status.value == "partial"
+        assert "192.0.2.1" not in job.rendered and "2001:db8" not in job.rendered.lower()
+        assert job.status.value == "partial"
+
+    @pytest.mark.parametrize("made", ["autoconf", "autoconf { }", "eui64 2001:db8::/64"])
+    @pytest.mark.parametrize("vif", [False, True])
+    def test_vyos_loses_one_it_makes_itself_in_braces(self, made: str, vif: bool) -> None:
+        inner = f"ipv6 {{\naddress {{\n{made}\n}}\n}}\n"
+        if vif:
+            inner = f"vif 10 {{\n{inner}}}\n"
+        text = f"interfaces {{\nbridge br0 {{\n{inner}}}\nethernet eth1 {{\n}}\n}}\n"
+        named = "br0.10" if vif else "br0"
+        assert _rows(_VYOS, text) == [f"interfaces bridge br0: the address of {named} {_ADDRESS}{_HOLDS}"]
+        assert _job(_VYOS, _VYOS, text).status.value == "partial"
+
+    @pytest.mark.parametrize("line", [
+        "bridge br0 ipv6 address no-default-link-local",
+        "bridge br0 vif 10 ipv6 address no-default-link-local",
+        "bridge br0 ipv6 dup-addr-detect-transmits 2",
+    ])
+    def test_vyos_states_no_address_with(self, line: str) -> None:
+        text = _vyos(line)
+        assert _rows(_VYOS, text) == []
+        assert _job(_VYOS, _VYOS, text).status.value == "completed"
 
     def test_one_on_a_vif_that_is_off_is_not_named(self) -> None:
         text = _vyos("bridge br0 member interface eth1", "bridge br0 vif 10 address 192.0.2.1/24",

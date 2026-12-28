@@ -64,6 +64,11 @@ timestamp if your timezone matters for an audit.
   pair, and up to 0.9.0 one row named the block and no more, in a job
   that could say `completed`.  Small FortiGates often have a hardware
   switch, so many of their jobs say `partial` now.  No output changes.
+- **An IPv6 address that a VyOS bridge makes itself is named.**  `ipv6
+  address autoconf` or `eui64`, on a bridge or on a `vif` of one, is in
+  no output, and up to 0.9.0 a job for a bridge with no port and no
+  other address could say `completed`.  The bridge's row names the
+  interface now, and the job is `partial`.
 
 ## [0.9.0] - 2026-12-28
 

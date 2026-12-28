@@ -14,6 +14,9 @@ from collections.abc import Sequence
 
 from .._bridges import Bridges
 
+#: What ``ipv6 address`` takes that makes an address (VyOS, "Bridge").
+_MADE = ("autoconf", "eui64")
+
 
 class VyosBridges:
     """What the nodes of a configuration say of its bridges."""
@@ -45,15 +48,31 @@ class VyosBridges:
         if len(stack) == 3 and stack[2][0] == "member":
             if key == "interface" and value:
                 self._bridges.port(bridge, value)
-        elif len(stack) == 2 or (len(stack) == 3 and stack[2][0] == "vif"):
-            if key == "address" and value:
-                self._bridges.address(bridge, _interface_of(stack))
-            elif key == "disable":
-                self._bridges.off(_interface_of(stack))
+            return
+        # What stands under the bridge, or under a ``vif`` of it.
+        under = stack[3:] if len(stack) > 2 and stack[2][0] == "vif" else stack[2:]
+        if not under and key == "disable":
+            self._bridges.off(_interface_of(stack))
+        elif _states_an_address([word for word, _name in under], key, value):
+            self._bridges.address(bridge, _interface_of(stack))
 
     def rows(self) -> list[str]:
         """The rows of the bridges (:meth:`.._bridges.Bridges.rows`)."""
         return self._bridges.rows()
+
+
+def _states_an_address(under: list[str], key: str, value: str) -> bool:
+    """Whether *key* *value*, in the nodes *under* an interface, gives it
+    an address: ``address``, or ``ipv6 address`` with ``autoconf`` or
+    ``eui64 <prefix>``.  ``no-default-link-local`` gives none.
+
+    A config prints the second as ``ipv6 { address { autoconf } }``, and
+    the set form is read as the leaf ``address autoconf`` in ``ipv6``.
+    """
+    if key == "address":
+        word = value.split(maxsplit=1)[0] if value else ""
+        return bool(word) if not under else under == ["ipv6"] and word in _MADE
+    return under == ["ipv6", "address"] and key in _MADE
 
 
 def _interface_of(stack: Sequence[tuple[str, str]]) -> str:
