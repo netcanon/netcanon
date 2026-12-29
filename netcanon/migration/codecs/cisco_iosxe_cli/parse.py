@@ -2972,7 +2972,7 @@ def _parse_vlans(raw: str) -> VlanStanzas:
     """
     vlans = VlanStanzas()
     for line in ticked(raw.splitlines()):
-        if vlans.opens_several(line):
+        if vlans.opens_several(line) or vlans.shut_by_its_id(line):
             continue
         vm = _VLAN_RE.match(line)
         if vm:
@@ -2984,6 +2984,8 @@ def _parse_vlans(raw: str) -> VlanStanzas:
                 vlans.says("name", nm.group(1).strip())
             elif line and not line[0].isspace():
                 vlans.close()
+            else:
+                vlans.service_line(line)
     vlans.close()
     return vlans
 

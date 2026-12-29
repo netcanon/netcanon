@@ -170,6 +170,15 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   of the list that names no VLAN has a row and the job is `partial`.
   ⚠️ Up to 0.9.0 the CLI codec read the first VLAN of such a line and
   not the others, and the job could say `completed`
+- A VLAN out of service (CLI codec) — `state suspend` and `shutdown`
+  below its `vlan` line, and `shutdown vlan <id>`, which is written below
+  the `vlan` line.  They are two settings, and taking one back leaves the
+  other.  By Cisco's guides `shutdown` is for VLANs 2-1001 alone, so
+  another platform's VLAN above 1005 is suspended instead; VLAN 1 and
+  1002-1005 take neither, and get a `! vlan <id> -- review:` line that
+  makes the job `partial`.  A NETCONF output has no VLAN state, and a row
+  names the VLAN.  ⚠️ Up to 0.9.0 none of these was read, and the VLAN was
+  in service in the output
 - Static routes
 - LAGs (`Port-channel<N>` reconciled with cross-vendor names like
   `ae<N>` / `trk<N>`); `Port-channel<N>.<M>` is a sub-interface of

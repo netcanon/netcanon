@@ -139,6 +139,7 @@ from .._helpers import (
 )
 from .._hsrp import V1_GROUP_MAX
 from .._management_vrf import ManagementVrfs
+from .._vlan_service import SHUTDOWN, SUSPEND, ServiceForms
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .routed_ports import routed_lines
@@ -254,6 +255,15 @@ def _vrf_address_families(tree: Any) -> dict[str, set[str]]:
                 "ipv6" if ":" in (route.destination or "") else "ipv4",
             )
     return uses
+
+
+#: ``state suspend`` and ``shutdown`` under a VLAN (Cisco, *LAN Switching
+#: Command Reference* and the Catalyst 3850 VLAN commands, read as search
+#: excerpts): ``shutdown`` for VLANs 2-1001 alone, and neither for VLAN 1
+#: and the reserved 1002-1005.
+_SERVICE = ServiceForms("cisco_iosxe_cli", "IOS-XE", {
+    SUSPEND: ((2, 1001), (1006, 4094)), SHUTDOWN: ((2, 1001),),
+})
 
 
 def render_intent(tree: Any) -> str:  # noqa: C901
@@ -1017,10 +1027,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # carried on the per-interface ``switchport access vlan`` /
     # ``trunk allowed vlan`` lines above; this block is just the
     # VLAN-database declaration.
+    out.extend(
+        f"! {said}" for said in _SERVICE.left_in(tree.vlans, tree.source_vendor)
+    )
     for vlan in tree.vlans:
         out.append(f"vlan {vlan.id}")
         if vlan.name:
             out.append(f" name {vlan.name}")
+        out.extend(f" {line}" for line in _SERVICE.lines(vlan, tree.source_vendor))
     if tree.vlans:
         out.append("!")
 

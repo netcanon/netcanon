@@ -81,6 +81,11 @@ and the symmetric-IRB L3 VNI of a VRF.
   alone, and a part of the list that names no VLAN has a row and the job
   is `partial`.  ⚠️ Up to 0.9.0 such a line declared no VLAN, and the job
   could say `completed`
+- A VLAN out of service — `shutdown` below its `vlan` line, read and
+  written.  A VLAN that another platform has suspended is written with it
+  too, but for VLAN 1, which gets a `! vlan 1 -- review:` line and makes
+  the job `partial`: no page read says whether AOS-CX shuts it.  ⚠️ Up to
+  0.9.0 the line was not read, and the VLAN was in service in the output
 - Static routes — of the global table and of a VRF (`ip route
   <destination> <next hop> [distance <n>] [vrf <name>]`, and `ipv6
   route`; see Common gotchas).  ⚠️ Up to 0.7.7 a route of a VRF was

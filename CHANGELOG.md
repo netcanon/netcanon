@@ -28,6 +28,17 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VLAN the source has out of service is not in service in the output
+  without a word.**  `state suspend` (EOS, IOS-XE, NX-OS) and `shutdown`
+  (AOS-CX, IOS-XE, NX-OS) under a `vlan` line, and `shutdown vlan <id>`
+  on IOS, stop the VLAN's traffic.  Up to 0.9.0 no parser read them, and
+  the VLAN forwarded in every output, in jobs that could say
+  `completed`.  Now an EOS, IOS-XE, NX-OS or AOS-CX output has the VLAN
+  out of service, with the source's own word where the platform has it
+  and with its other word where not.  For an id the platform is not known
+  to take the word for (VLAN 1; 1002-1005 on IOS-XE; above 1001 on
+  NX-OS), and on every other target, the job names the VLAN and is
+  `partial`.
 - **A front port in a management VRF stays a front port.**  Up to 0.9.0
   any port of an NX-OS or IOS-XE config in a VRF called `management` or
   `mgmt` (on IOS-XE `Mgmt-vrf` too) was taken for the management port and

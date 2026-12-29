@@ -1074,8 +1074,11 @@ ports the config does not spell out (`member "ge-0/0/*"`, a
 means: configure the others by hand, and shut them where the row says
 that the range switches its ports off.  No entry of a map settles
 it: put the interface in its VRF on the target, and compare its
-addresses with the source.  If it
-begins **"Port mapping is incomplete"** you
+addresses with the source.  If it says **"The source has VLANs out of
+service that the output does not"**, the rows name VLANs the source has
+suspended or shut.  The output has no form for that, so they forward on
+the target: take them out of service there by hand, or off its ports.
+If it begins **"Port mapping is incomplete"** you
 declared both devices: see that section below.  If it says **"Port
 names are not settled"**, names were translated by the shape of the
 name — every name, where you declared no devices; with both

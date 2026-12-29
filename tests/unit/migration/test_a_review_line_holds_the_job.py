@@ -1521,7 +1521,15 @@ def _vlans_of_one_name() -> CanonicalIntent:
     ])
 
 
+def _a_vlan_out_of_service() -> CanonicalIntent:
+    """VLAN 1 is, which no target but the source's own is known to take."""
+    tree = CanonicalIntent(hostname="s1", vlans=[CanonicalVlan(id=1, name="")])
+    tree.vlans[0]._shut = True
+    return tree
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
+    "a VLAN out of service": _a_vlan_out_of_service,
     "an IOS XR management port with both": _an_iosxr_management_port_with_both,
     "VLANs of one name": _vlans_of_one_name,
     "VLAN interfaces under other names": _vlan_interfaces_under_other_names,

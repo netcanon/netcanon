@@ -1925,6 +1925,15 @@ the policy locally:
   `opens_several(line)` first, `open(vid)` for its own header of one,
   `says(field, value)` for a line below, `close()` where the stanza ends,
   and adds `rows()` to the Tier-3 rows.  Each VLAN is one record.
+* **`netcanon/migration/codecs/_vlan_service.py`** -- a VLAN the source
+  has out of service (`state suspend`, `shutdown`).  A parser hands each
+  line below a `vlan` header it has no other reader for to
+  `VlanStanzas.service_line`.  A renderer that has a form keeps a
+  `ServiceForms` with the ids the platform takes each word for, writes
+  `left_in(...)` as comment lines ahead of the VLANs and `lines(vlan, ...)`
+  below each header, and its codec sets `writes_vlans_out_of_service`.
+  For every other target the pipeline adds a row for each such VLAN, and
+  the job is `partial`.
 
 * **`netcanon/migration/codecs/_management_vrf.py`** -- an interface
   that is not the management port, in the VRF a platform has for that

@@ -104,6 +104,7 @@ from .._helpers import (
     written_as_a_vrf_said,
 )
 from .._management_vrf import ManagementVrfs
+from .._vlan_service import SHUTDOWN, ServiceForms
 from .dhcp_clients import client_lines
 from .management_plane import DEFAULT_VRF, management_lines
 from .snmp_trap_hosts import trap_host_lines
@@ -227,6 +228,11 @@ def snmpv3_keys_missing(user) -> list[str]:
     return missing
 
 
+#: ``shutdown`` under a VLAN (HPE, *AOS-CX CLI Bank*, read as a search
+#: excerpt); whether VLAN 1 takes it is not said there.
+_SERVICE = ServiceForms("aruba_aoscx", "AOS-CX", {SHUTDOWN: ((2, 4094),)})
+
+
 def render_intent(tree: CanonicalIntent) -> str:
     """Render a :class:`CanonicalIntent` as Aruba AOS-CX config text."""
     # A name that is not one word where AOS-CX reads one is written as
@@ -288,12 +294,16 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.extend(_render_vrf(ri))
 
     # ── VLANs (one stanza per id, sorted) ──
+    lines.extend(
+        f"! {said}" for said in _SERVICE.left_in(tree.vlans, tree.source_vendor)
+    )
     for vlan in sorted(tree.vlans, key=lambda v: v.id):
         lines.append(f"vlan {vlan.id}")
         if vlan.name:
             lines.append(f"    name {vlan.name}")
         if vlan.description:
             lines.append(f"    description {vlan.description}")
+        lines.extend(f"    {line}" for line in _SERVICE.lines(vlan, tree.source_vendor))
 
     # ── Static routes ──
     for route in tree.static_routes:

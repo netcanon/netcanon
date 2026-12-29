@@ -99,6 +99,7 @@ from .._helpers import (
     written_as_a_vrf_said,
 )
 from .._routed_ports import on_a_switched_port, ports_of_units
+from .._vlan_service import SUSPEND, ServiceForms
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .port_names import classify_port_name
@@ -615,6 +616,11 @@ def _runs_version_3(group: Any) -> bool:
     return group.vrrp_version == 3 or bool(group.virtual_ipv6s and not group.virtual_ips)
 
 
+#: ``state suspend`` under a VLAN (Arista, *EOS User Manual*, "Virtual
+#: LANs"); whether VLAN 1 takes it is not said there.
+_SERVICE = ServiceForms("arista_eos", "EOS", {SUSPEND: ((2, 4094),)})
+
+
 def render_intent(tree: Any) -> str:  # noqa: C901
     """Render a :class:`CanonicalIntent` as Arista EOS CLI text.
 
@@ -1040,11 +1046,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # names (the same-vendor round-trip case) emit unchanged.
     # Finding #17 in user_smoke_findings.md (post-fix re-paste).
     if tree.vlans:
+        out.extend(
+            f"! {said}" for said in _SERVICE.left_in(tree.vlans, tree.source_vendor)
+        )
         for vlan in tree.vlans:
             out.append(f"vlan {vlan.id}")
             if vlan.name:
                 safe_name = re.sub(r"\s+", "_", vlan.name.strip())
                 out.append(f"   name {safe_name}")
+            out.extend(f"   {line}" for line in _SERVICE.lines(vlan, tree.source_vendor))
         out.append("!")
 
     # --- Interfaces ---

@@ -87,6 +87,12 @@ IPv4 Distributed Anycast Gateway.
   list that names no VLAN has a row and the job is `partial`.  ⚠️ Up to
   0.9.0 such a name was read as nothing, and the job could say
   `completed`
+- A VLAN out of service — `state suspend` and `shutdown` below its `vlan`
+  line.  They are two settings, and taking one back leaves the other.
+  By Cisco's guides VLAN 1 and those above 1001 take neither, so such a
+  VLAN of another platform gets a `! vlan <id> -- review:` line, and the
+  job is `partial`.  ⚠️ Up to 0.9.0 neither was read, and the VLAN was in
+  service in the output
 - Static routes — default VRF **and** per-VRF (`ip route` under
   `vrf context <name>`); a `vrf <name>` after a route's next hop
   names the next hop's VRF, and such a route is left out and counted

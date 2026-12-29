@@ -17,6 +17,7 @@ from .._tier3_detection import row_that_holds_the_job
 from ..canonical.intent import CanonicalVlan
 from ..limits import ticked
 from ._helpers import _parse_vlan_list
+from ._vlan_service import stated as _service_stated
 
 #: A ``vlan`` header that names more than one id: digits, and then a
 #: comma or a hyphen.  Whatever follows is a part of the list, read or
@@ -42,6 +43,12 @@ def _ids_of(part: str) -> tuple[list[int], bool]:
     return ids, 1 <= low <= high <= 4094
 
 
+#: ``shutdown vlan 20`` and ``no shutdown vlan 20``, top-level lines of IOS.
+_SHUT_BY_ID_RE = re.compile(
+    r"^(no[^\S\n]+)?shutdown[^\S\n]+vlan[^\S\n]+([0-9]{1,10})[^\S\n]*$", re.IGNORECASE
+)
+
+
 class VlanStanzas:
     """The VLANs a config declares, one record each, in the order they
     are first named.
@@ -57,7 +64,7 @@ class VlanStanzas:
         self.vlans: list[CanonicalVlan] = []
         self._by_id: dict[int, CanonicalVlan] = {}
         self._open: list[int] = []
-        self._stated: dict[str, str] = {}
+        self._stated: dict[str, str | bool] = {}
         self._parts_not_read = 0
 
     def opens_several(self, line: str) -> bool:
@@ -78,18 +85,43 @@ class VlanStanzas:
         """Open the stanza of the VLANs *ids*, each of which there is."""
         self.close()
         for vid in ids:
-            if vid not in self._by_id:
-                self._by_id[vid] = CanonicalVlan(id=vid, name="")
-                self.vlans.append(self._by_id[vid])
+            self._declared(vid)
         self._open = list(ids)
+
+    def _declared(self, vid: int) -> CanonicalVlan:
+        """The record of the VLAN *vid*, made where there is none."""
+        if vid not in self._by_id:
+            self._by_id[vid] = CanonicalVlan(id=vid, name="")
+            self.vlans.append(self._by_id[vid])
+        return self._by_id[vid]
+
+    def shut_by_its_id(self, line: str) -> bool:
+        """Read ``shutdown vlan <id>`` or its ``no`` form, which IOS takes
+        outside any stanza, and say whether *line* is one.  A VLAN that is
+        taken out of service so is one the config has."""
+        said = _SHUT_BY_ID_RE.match(line)
+        if said is None:
+            return False
+        self.close()
+        vid = int(said.group(2))
+        if 1 <= vid <= 4094 and (vid in self._by_id or not said.group(1)):
+            self._declared(vid)._shut = not said.group(1)
+        return True
 
     @property
     def is_open(self) -> bool:
         return bool(self._open)
 
-    def says(self, field: str, value: str) -> None:
+    def says(self, field: str, value: str | bool) -> None:
         """The open stanza states *value* for *field*."""
         self._stated[field] = value
+
+    def service_line(self, line: str) -> None:
+        """Read a *line* of the open stanza that takes its VLANs out of
+        service or puts them back (:mod:`._vlan_service`)."""
+        note = _service_stated(line)
+        if note is not None:
+            self.says(*note)
 
     def close(self) -> None:
         """The stanza ends; what it states is each of its VLANs'."""

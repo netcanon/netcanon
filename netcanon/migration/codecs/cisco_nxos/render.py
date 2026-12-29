@@ -110,6 +110,7 @@ from .._routed_ports import (
     ports_of_units,
     with_members,
 )
+from .._vlan_service import SHUTDOWN, SUSPEND, ServiceForms
 from . import port_names as _port_names
 from . import vrrp as _vrrp
 
@@ -269,6 +270,14 @@ def _clock_lines(tree: CanonicalIntent) -> list[str]:
     return [*clock_timezone_lines(tree.timezone, "NX-OS"), ""]
 
 
+#: ``state suspend`` and ``shutdown`` under a VLAN, as two settings (Cisco,
+#: *Nexus 9000 Layer 2 Switching* 6.x, read as a search excerpt): not for
+#: the default VLAN, and on the Nexus 6000 not above 1001.
+_SERVICE = ServiceForms("cisco_nxos", "NX-OS", {
+    SUSPEND: ((2, 1001),), SHUTDOWN: ((2, 1001),),
+})
+
+
 def render_intent(tree: CanonicalIntent) -> str:
     """Render a :class:`CanonicalIntent` as Cisco NX-OS config text."""
     # A name that is not one word where NX-OS reads one is written as
@@ -361,17 +370,23 @@ def render_intent(tree: CanonicalIntent) -> str:
     all_vlan_ids = sorted({v.id for v in tree.vlans} | set(vni_by_vlan))
     lines.extend(_derived_vni_vlans(tree))
     if all_vlan_ids:
+        lines.extend(
+            f"! {said}" for said in _SERVICE.left_in(tree.vlans, tree.source_vendor)
+        )
         lines.append(f"vlan {_coalesce_vlan_ids(all_vlan_ids)}")
         names = {v.id: v.name for v in tree.vlans if v.name}
+        service = {v.id: _SERVICE.lines(v, tree.source_vendor) for v in tree.vlans}
         for vid in all_vlan_ids:
             name = names.get(vid)
             vni = vni_by_vlan.get(vid)
-            if name or vni is not None:
+            off = service.get(vid)
+            if name or off or vni is not None:
                 lines.append(f"vlan {vid}")
                 if name:
                     lines.append(f"  name {name}")
                 if vni is not None:
                     lines.append(f"  vn-segment {vni}")
+                lines.extend(f"  {line}" for line in off or ())
         lines.append("")
 
     # ── VRF contexts (name + description + rd + route-target + per-VRF

@@ -841,6 +841,12 @@ class CodecBase(ABC):
         """
         return ()
 
+    #: Whether :meth:`render` takes a VLAN out of service that the source
+    #: has out of service, or says in a review line that it does not.
+    #: Where it does neither the pipeline makes a row of each
+    #: (:mod:`._vlan_service`).
+    writes_vlans_out_of_service: ClassVar[bool] = False
+
     def clients_left_out(self, iface: CanonicalInterface) -> Collection[str]:
         """The families (``"ipv4"``, ``"ipv6"``) in which *iface* may take
         its address from the network, by a DHCP client or from a router's

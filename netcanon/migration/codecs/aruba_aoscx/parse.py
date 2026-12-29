@@ -2731,6 +2731,8 @@ def _parse_vlans(raw: str) -> VlanStanzas:
             # Any non-indented line closes the stanza.
             elif line and not line[0].isspace():
                 vlans.close()
+            else:
+                vlans.service_line(line)
     vlans.close()
     return vlans
 

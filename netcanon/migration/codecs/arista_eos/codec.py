@@ -166,6 +166,8 @@ class AristaEOSCodec(CodecBase):
 
     #: See ``CodecBase.vlans_have_only_a_name``.
     vlans_have_only_a_name: ClassVar[bool] = True
+    #: See ``CodecBase.writes_vlans_out_of_service``.
+    writes_vlans_out_of_service: ClassVar[bool] = True
 
     _CAPS: ClassVar[CapabilityMatrix] = CapabilityMatrix(
         adapter="arista_eos",

@@ -186,6 +186,7 @@ from ..migration._vlan_labels import vlan_labels_as_names
 from ..migration._vlan_parents import vlan_parents_lost
 from ..migration.codecs._lost_clients import rows_of_clients_left_out
 from ..migration.codecs._lost_statements import rows_of_what_is_lost
+from ..migration.codecs._vlan_service import rows_of_vlans_left_in_service
 from ..migration.codecs.base import CodecBase, ParseError, RenderError
 from ..migration.limits import LimitExceeded
 from ..models.migration import (
@@ -487,6 +488,12 @@ def run_plan(
         job.dropped_tier3_sections.extend(
             rows_of_clients_left_out(getattr(tree, "interfaces", ()), target.clients_left_out)
         )
+        # A VLAN the source has out of service forwards in the output of a
+        # target that has no form for it.
+        left_in_service: list[str] = []
+        if not getattr(target, "writes_vlans_out_of_service", False):
+            left_in_service = rows_of_vlans_left_in_service(getattr(tree, "vlans", ()))
+            job.dropped_tier3_sections.extend(left_in_service)
 
         # Stage 4 — validate
         job.status = MigrationJobStatus.validating
@@ -649,7 +656,7 @@ def run_plan(
                 "job's warnings name each place."
             )
             _hold(job, message)
-        held = sum(map(holds_the_job, job.dropped_tier3_sections))
+        held = sum(map(holds_the_job, job.dropped_tier3_sections)) - len(left_in_service)
         if held:
             # Ports or addresses a parser left out, or addresses that are
             # written where the source does not have them: the tree has
@@ -659,6 +666,11 @@ def run_plan(
                 "interface's addresses, as the source has them; "
                 f"{held} row(s) of what was not translated say which "
                 "interfaces, and why."
+            ))
+        if left_in_service:
+            _hold(job, (
+                "The source has VLANs out of service that the output does not; "
+                f"{len(left_in_service)} row(s) of what was not translated name them."
             ))
 
     job.completed_at = datetime.now(UTC)

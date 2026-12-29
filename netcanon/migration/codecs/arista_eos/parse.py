@@ -1587,6 +1587,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 # ---------------------------------------------------------------------------
 
 
+def _on_a_vlan_line(vlans: VlanStanzas, stripped: str) -> None:
+    """Read one line below a ``vlan`` header: its name, or whether it is
+    in service."""
+    if stripped.startswith("name "):
+        vlans.says("name", stripped.split(None, 1)[1].strip())
+    else:
+        vlans.service_line(stripped)
+
+
 def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     """Line-scanner for interface + vlan stanzas.
 
@@ -1742,8 +1751,8 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
                 vxlan_state, once, trunks, varp, unread_ends, vrrp_said,
                 modes,
             )
-        elif vlans.is_open and stripped.startswith("name "):
-            vlans.says("name", stripped.split(None, 1)[1].strip())
+        elif vlans.is_open:
+            _on_a_vlan_line(vlans, stripped)
     vlans.close()
     intent.dropped_tier3_sections.extend(vlans.rows())
 

@@ -209,6 +209,8 @@ class ArubaAOSCXCodec(CodecBase):
         "ip route 0.0.0.0/0 192.0.2.2\n"
     )
     output_extension: ClassVar[str] = "cfg"
+    #: See ``CodecBase.writes_vlans_out_of_service``.
+    writes_vlans_out_of_service: ClassVar[bool] = True
 
     # The render writes no logging line and no RADIUS server
     # (``/system/syslog-server`` and ``/radius-servers`` are

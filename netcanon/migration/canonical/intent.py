@@ -515,6 +515,16 @@ class CanonicalVlan(BaseModel):
     untagged_ports: list[str] = Field(default_factory=list)
     # SVI addressing (the VLAN interface's L3 config).
     ipv4_addresses: list[CanonicalIPv4Address] = Field(default_factory=list)
+    #: The source has the VLAN out of service: ``state suspend`` (EOS,
+    #: IOS-XE, NX-OS) and ``shutdown`` (AOS-CX, IOS-XE, NX-OS) in its own
+    #: stanza, two settings of which neither lifts the other.  Notes for
+    #: the renderers, in no answer of the API
+    #: (:mod:`netcanon.migration.codecs._vlan_service`).
+    _suspended: bool = PrivateAttr(default=False)
+    _shut: bool = PrivateAttr(default=False)
+    #: A VLAN map moved it here: the source has no VLAN of this id, or
+    #: another one, so its lines are not known to stand for this id.
+    _renumbered: bool = PrivateAttr(default=False)
 
 
 #: The interface the tree names as the next hop of a route that

@@ -445,10 +445,19 @@ def translate_vlan_ids(  # noqa: C901
                 )
         in_place = v.id == new_id
         v.id = new_id
+        v._renumbered = not in_place
         if new_id in by_target_id:
             # Collision: merge this VLAN's data into the existing entry.
             existing = by_target_id[new_id]
             on_both_before = _on_both_lists(existing) | _on_both_lists(v)
+            if _out_of_service(existing) != _out_of_service(v):
+                result.warnings.append(
+                    f"vlan_rename: one of the source VLANs mapped to {new_id} is out "
+                    f"of service and another is not -- {new_id} is "
+                    + ("out of service" if any(_out_of_service(v if in_place else existing))
+                       else "in service")
+                    + " in the output; check it"
+                )
             _merge_vlan(existing, v, into_src=in_place)
             result.warnings.append(
                 f"vlan_rename: multiple source VLANs mapped to {new_id} — "
@@ -908,14 +917,19 @@ def _give_vlans_their_interfaces(
     }
 
 
+def _out_of_service(vlan) -> tuple[bool, bool]:
+    """How the source has *vlan* out of service: suspended, shut."""
+    return vlan._suspended, vlan._shut
+
+
 def _merge_vlan(dest, src, *, into_src: bool = False) -> None:
     """Merge *src* into *dest* in-place (union port lists, concat
     SVI addresses, preserve dest's name/description if set).
 
     *into_src*: *src* is the VLAN that has the id already, and *dest*
     the one the map moved onto it, met first.  The VLAN is still *src*:
-    its name, its description and the order of its addresses, the first
-    of which is the primary one, stand."""
+    its name, its description, whether it is in service and the order of
+    its addresses, the first of which is the primary one, stand."""
     existing_tagged = set(dest.tagged_ports)
     for p in src.tagged_ports:
         if p not in existing_tagged:
@@ -929,6 +943,8 @@ def _merge_vlan(dest, src, *, into_src: bool = False) -> None:
             dest.untagged_ports.append(p)
 
     if into_src:
+        dest._suspended, dest._shut = _out_of_service(src)
+        dest._renumbered = False
         dest.ipv4_addresses = _one_primary(src.ipv4_addresses, dest.ipv4_addresses)
     else:
         dest.ipv4_addresses = _one_primary(dest.ipv4_addresses, src.ipv4_addresses)
