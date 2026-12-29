@@ -4747,6 +4747,17 @@ matter; the matrix is honest about both.
     not applied to it (from OS10 it is).
     FortiOS and AOS-S as sources still make a record of each `edit`
     or stanza.
+  * **A port in both layers is said, not settled.**  A port that
+    states a switchport mode or a VLAN, and an address, a DHCP client
+    or a VRF as well, has a row that names it, and the job is
+    `partial` (from IOS-XE CLI, NX-OS, EOS, OS10, AOS-CX and Junos).
+    The output has what the target can write of the two; which one
+    holds on the source is not read.  A port that says `no switchport`
+    is routed and has no such row, and neither has a VLAN interface, a
+    loopback, a management port, a sub-interface that states its tag or
+    a switched Junos port in a layer-2 instance (`mac-vrf`).
+    From AOS-S a port with an address that a VLAN lists has no row:
+    whether the switch itself prints that has not been read.
 * **A trunk's allowed list holds its native VLAN.**  The list is
   what the trunk carries, the native VLAN among them, and a native
   VLAN the list leaves out is stated and not carried.  The platforms

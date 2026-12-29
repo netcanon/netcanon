@@ -1074,7 +1074,11 @@ ports the config does not spell out (`member "ge-0/0/*"`, a
 means: configure the others by hand, and shut them where the row says
 that the range switches its ports off.  No entry of a map settles
 it: put the interface in its VRF on the target, and compare its
-addresses with the source.  If it says **"The source has VLANs out of
+addresses with the source.  If it says **"The source sets a port up both
+as a switched and as a routed port"**, the rows name each port that
+states a switchport mode or a VLAN and an address or a VRF.  Look on the
+source device which of the two it is, and see that the target has that
+one alone.  If it says **"The source has VLANs out of
 service that the output does not"**, the rows name VLANs the source has
 suspended or shut.  The output has no form for that, so they forward on
 the target: take them out of service there by hand, or off its ports.

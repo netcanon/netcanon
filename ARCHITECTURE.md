@@ -1556,6 +1556,20 @@ source, whose parsers make a record a stanza), and has its own rule for
 each value the two disagree on.  Held by
 `tests/unit/migration/test_a_stanza_met_again_goes_on.py`.
 
+**A port in both layers is said, not settled**
+(`netcanon/migration/codecs/_both_layers.py`).  A port that states a
+switchport mode or a VLAN and an address or a VRF is written with what
+the target can write of the two, and the pipeline makes one row a port,
+which holds the job.  What is a port is noted right after the parse, by
+the source's own names (`note_what_is_no_port`): the name a target or an
+operator gives an interface need not say it.  A layer-2 instance (Junos
+`mac-vrf`) is no VRF, and a switched port in one is in one layer.  Which
+of the two holds is the device's rule, and is not read.  A codec is in
+the table of parsers that take both from a port's own lines
+(`STATED_BY_THE_PORT`), or in `LEFT_OUT` with the reason why its ports
+get no row.  Held by
+`tests/unit/migration/test_a_port_in_both_layers_is_said.py`.
+
 **An entry stated twice is one entry**
 (`netcanon/migration/_stated_twice.py`).  A config merged by hand, or
 pasted with a stanza in it twice, states a route, an address or a

@@ -184,6 +184,7 @@ from ..migration._tier3_detection import (
 from ..migration._user_secrets import weak_hash_warnings
 from ..migration._vlan_labels import vlan_labels_as_names
 from ..migration._vlan_parents import vlan_parents_lost
+from ..migration.codecs._both_layers import note_what_is_no_port, rows_of_ports_in_both_layers
 from ..migration.codecs._lost_clients import rows_of_clients_left_out
 from ..migration.codecs._lost_statements import rows_of_what_is_lost
 from ..migration.codecs._vlan_service import rows_of_vlans_left_in_service
@@ -447,6 +448,10 @@ def run_plan(
             getattr(iface, "name", "") for iface in getattr(tree, "interfaces", ())
         )
 
+        note_what_is_no_port(
+            getattr(tree, "interfaces", ()), lambda name: source.classify_port_name(name).kind,
+        )
+
         # Stage 3 — transforms
         job.status = MigrationJobStatus.transforming
         logger.debug(
@@ -488,6 +493,12 @@ def run_plan(
         job.dropped_tier3_sections.extend(
             rows_of_clients_left_out(getattr(tree, "interfaces", ()), target.clients_left_out)
         )
+        # A port that states a switched port and a routed one is written
+        # as both.  After every map: one that drops the port settles it.
+        in_both_layers = rows_of_ports_in_both_layers(
+            getattr(tree, "interfaces", ()), getattr(tree, "routing_instances", ()), source.name,
+        )
+        job.dropped_tier3_sections.extend(in_both_layers)
         # A VLAN the source has out of service forwards in the output of a
         # target that has no form for it.
         left_in_service: list[str] = []
@@ -656,7 +667,7 @@ def run_plan(
                 "job's warnings name each place."
             )
             _hold(job, message)
-        held = sum(map(holds_the_job, job.dropped_tier3_sections)) - len(left_in_service)
+        held = sum(map(holds_the_job, job.dropped_tier3_sections)) - len(left_in_service) - len(in_both_layers)
         if held:
             # Ports or addresses a parser left out, or addresses that are
             # written where the source does not have them: the tree has
@@ -671,6 +682,11 @@ def run_plan(
             _hold(job, (
                 "The source has VLANs out of service that the output does not; "
                 f"{len(left_in_service)} row(s) of what was not translated name them."
+            ))
+        if in_both_layers:
+            _hold(job, (
+                "The source sets a port up both as a switched and as a routed port; "
+                f"{len(in_both_layers)} row(s) of what was not translated name each."
             ))
 
     job.completed_at = datetime.now(UTC)

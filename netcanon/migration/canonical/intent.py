@@ -490,7 +490,14 @@ class CanonicalInterface(BaseModel):
     #: :func:`~netcanon.migration.codecs._routed_ports.said_routed`.
     #: A note for the renderers, in no answer of the API.
     _no_switchport: bool = PrivateAttr(default=False)
-    #: Whether the note above rests on an address that was left out and
+    #: Whether the source's own name for the interface is one of no port:
+    #: a VLAN interface, a loopback, a management port, a tunnel.  Noted
+    #: by the pipeline before any map, since not every target's classifier
+    #: reads the name it is given (AOS-S ``oobm``, an operator's word), and
+    #: only where the interface states a switched and a routed port.
+    #: In no answer of the API.
+    _no_port: bool = PrivateAttr(default=False)
+    #: Whether ``_no_switchport`` rests on an address that was left out and
     #: not on a line of the source.  An IOS-XE config goes back to
     #: IOS-XE with the lines it has: a router takes no ``no switchport``.
     #: A note for the renderers, in no answer of the API.

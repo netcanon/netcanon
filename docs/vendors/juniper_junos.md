@@ -1459,6 +1459,14 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   ethernet-switching ...` only) used to be dropped on render until
   the placeholder-line fix landed; now preserved with empty unit
   attributes.
+- **A unit with `family ethernet-switching` and `family inet` holds the
+  job.**  A port is switched or routed.  Where one unit states both, the
+  output has what the target can write of the two, a row names the port,
+  and the job is `partial`; which of the two holds is not read.  Two
+  units of one port are two interfaces, and have no such row, and
+  neither has a switched port in a layer-2 instance (`mac-vrf`,
+  `virtual-switch`), which is no VRF.  ⚠️ Up to 0.9.0 such a job said `completed` onto EOS, IOS-XE, NX-OS, OS10 and
+  Junos.
 - **A routed port with no address is in no VLAN on the target.**  A
   port (a channel of one, as `xe-0/0/6:2`, too), an `ae` bundle or a
   `reth` whose unit 0 has `family inet` or `family inet6`, and neither

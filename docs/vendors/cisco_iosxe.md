@@ -1139,6 +1139,12 @@ translate it again from `show running-config` as the device prints it.
   takes its interface with it.  ⚠️ Up to 0.8.2 the CLI codec wrote
   some of these again under the old name, renamed or dropped.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
+- **A port with a switchport mode and an address holds the job.**  A port is
+  switched or routed.  Where the config states both on one, the output
+  has what the target can write of the two, a row names the port, and
+  the job is `partial`; which of the two holds is not read.  ⚠️ Up to
+  0.9.0 such a job said `completed` onto EOS, IOS-XE, NX-OS, OS10 and
+  Junos.
 - **An interface opened in more than one stanza is one interface.**
   Its lines are applied in the order they stand, and the output has
   one stanza.  Up to 0.9.0 the CLI codec made an interface of each

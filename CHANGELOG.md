@@ -28,6 +28,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A port that is set up both as a switched and as a routed port holds
+  the job.**  A port is one or the other.  A config merged or typed by
+  hand can state a switchport mode or a VLAN and an address or a VRF on
+  one port, and what a device makes of the pair is its own rule.  Up to
+  0.9.0 the output had what the target could write of the two, and onto
+  EOS, IOS-XE, NX-OS, OS10 and Junos the job said `completed`.  From
+  IOS-XE CLI, NX-OS, EOS, OS10, AOS-CX and Junos such a port now has a
+  row that names it and what it states, and the job is `partial`.  The
+  row does not say which of the two holds.  A port that says `no
+  switchport` is routed, as before, and has no such row.
 - **An interface opened in more than one stanza is one interface.**  From
   IOS-XE CLI, NX-OS, OS10, AOS-CX and IOS XR the lines of an interface
   are applied in the order they stand, whichever of its stanzas they are

@@ -1872,6 +1872,14 @@ the policy locally:
   (`CodecBase.clients_left_out`), and the pipeline makes one row an
   interface, which holds the job, after every map.
 
+* **`netcanon/migration/codecs/_both_layers.py`** -- a port that states
+  a switchport mode or a VLAN, and an address or a VRF as well.  The
+  pipeline makes one row a port, which holds the job, after every map.
+  A new codec goes in `STATED_BY_THE_PORT` where its parser puts a mode
+  or a VLAN on a port only because the port's own lines say so, and in
+  `LEFT_OUT` with the reason where it does not; a test fails until it is
+  in one of the two.
+
 * **`netcanon/migration/codecs/_address_words.py`** -- the words after
   an interface's address (`ipv6 address 2001:db8::1/64 tag 10`), for
   `_address_lines.py`.  `AddressWords(numbered, alone).read(port,

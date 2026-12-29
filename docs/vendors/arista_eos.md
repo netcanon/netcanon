@@ -676,6 +676,12 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   address and every sub-interface of a port with no address did
   nothing on the switch, and a routed port with no address came out in
   the switch's default VLAN.  Translate such a config again.
+- **A port with a switchport mode and an address holds the job.**  A port is
+  switched or routed.  Where the config states both on one, the output
+  has what the target can write of the two, a row names the port, and
+  the job is `partial`; which of the two holds is not read.  ⚠️ Up to
+  0.9.0 such a job said `completed` onto EOS, IOS-XE, NX-OS, OS10 and
+  Junos.
 - **A port that borrows its address is named, not translated.** `ip
   address unnumbered <interface>`: the port uses the address of the
   interface it names. The tree has no form for that and no output has

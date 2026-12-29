@@ -862,6 +862,12 @@ translate it again from `show running-config` as the switch prints it.
   warning ([`TROUBLESHOOTING.md`](../TROUBLESHOOTING.md) § "A
   trunk's allowed list is not what I wrote").  The vendors'
   own sentences are in the [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
+- **A port with a VLAN and an address holds the job.**  A port is
+  switched or routed.  Where the config states both on one, the output
+  has what the target can write of the two, a row names the port, and
+  the job is `partial`; which of the two holds is not read.  ⚠️ Up to
+  0.9.0 such a job said `completed` onto EOS, IOS-XE, NX-OS, OS10 and
+  Junos.
 - **An interface opened in more than one stanza is one interface.**
   Its lines are applied in the order they stand, and the output has one
   stanza.  Up to 0.9.0 the output had it twice, and VyOS, FortiOS and
