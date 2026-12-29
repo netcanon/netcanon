@@ -312,7 +312,28 @@ output is the EX / QFX form: a bundle's members are written under
   and where the second's differ a `# review:` line names what is left
   out and holds the job.  ⚠️ Up to 0.9.0 the two had one
   name, so the second pool's network was written over the first's, in
-  a job that could say `completed`.  As a source, a pool is read as every run it hands out: its
+  a job that could say `completed`.
+  As a source, a pool is on the interface that serves it.  A server
+  group can bind many interfaces, and Juniper's pages say that a pool is
+  picked by the network of the interface a request comes in on, unless
+  `pool-match-order` puts another method before `ip-address-first`.  So
+  a pool goes on the bound interface that has an address in its network
+  (of several, the one of the group with the pool's name, or else the
+  first).  Only interfaces of no routing instance are looked at, since
+  the DHCP server of an instance is not read.  Where none has such an
+  address, the pool goes on the last interface of the group with its
+  name, or of the one group for the one pool.  A row holds the job
+  `partial` for a bound interface that no pool is on (`interface all`
+  too), for a pool on no interface where a group binds a range (`upto`,
+  not expanded), and for a pool with more than one `router`, of which
+  the last is translated.  None is given where the output keeps those
+  lines in their configuration group.  A config with no pool at all has
+  such a row and is not held for it: its server may ask a RADIUS server
+  or relay.  ⚠️ Up to 0.9.0 the last interface of each group was taken
+  whatever its address, so a pool could be written on another VLAN's
+  interface, or on none, in a job that said `completed`; and an
+  interface under `exclude` was read as bound.
+  A pool is read as every run it hands out: its
   ranges (ranges that meet or overlap are one run) or, with none, its
   network.  What it excludes (`excluded-address`, `excluded-range`,
   and the older form's `exclude-address`) is taken out of that, with

@@ -142,7 +142,7 @@ from .._helpers import (
 )
 from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
-from .pools_in_groups import settle
+from .pools_in_groups import settle, statements_written
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
     is_in_the_management_instance,
@@ -3258,6 +3258,12 @@ def dhcp_pool_notices(tree: CanonicalIntent) -> list[str]:
     holds the job."""
     settled = settle(tree, _dhcp_pool_name)
     return [f"Junos DHCP pools: {settled.said()}"] if settled.gone and not settled.lost else []
+
+
+def statements_of_the_groups(tree: CanonicalIntent) -> set[tuple[str, ...]]:
+    """The statements of the apply-groups the output of *tree* has, or
+    says itself that it does not (:mod:`.pools_in_groups`)."""
+    return statements_written(settle(tree, _dhcp_pool_name))
 
 
 def _dhcp_pool_name(pool: Any, idx: int) -> str:

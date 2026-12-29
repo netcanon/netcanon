@@ -1641,7 +1641,9 @@ def test_a_word_after_the_end_of_a_statement_is_not_shown(statement: str, row: s
 def test_a_word_of_a_statement_that_holds_others_is_shown(statement: str, row: str) -> None:
     """Where a statement may hold others and none is read, the first one
     is named."""
-    assert jp.read_intent(f"{statement}\n")[0].dropped_tier3_sections == [row]
+    rows = jp.read_intent(f"{statement}\n")[0].dropped_tier3_sections
+    # A server group in a config with no pool has a row of its own.
+    assert [r for r in rows if not r.startswith("system services dhcp-local-server: ")] == [row]
 
 
 def test_the_rows_below_a_path_come_last() -> None:

@@ -335,15 +335,16 @@ def test_a_pattern_goes_that_matches_the_name_made_for_a_pool() -> None:
 
 
 def test_a_server_group_whose_interface_is_stated_outside_holds_the_job() -> None:
-    """Two pools and a server group of another name: its interface is on
-    no pool, so what the group says of it would bind none."""
+    """Two pools and a server group of another name: the pool of its
+    interface's network is on it, and is written outside with it.  What
+    the group says of the server group would then bind none."""
     text = (
         _group("G", *POOL_P[:4], *POOL_Q[:3], f"{SERVER} SRV overrides interface-client-limit 5")
         + "set apply-groups G\n" + _top(f"{SERVER} SRV interface irb.101")
     )
     job = _run(text)
-    assert _servers(job.rendered) == set()
-    assert _pools(job.rendered) == {("G", "P"), ("G", "Q")}
+    assert _servers(job.rendered) == {("", "pool_irb_101")}
+    assert _pools(job.rendered) == {("", "pool_irb_101"), ("G", "Q")}
     assert job.status.value == "partial"
 
 

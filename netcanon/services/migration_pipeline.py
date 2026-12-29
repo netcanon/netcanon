@@ -184,6 +184,7 @@ from ..migration._tier3_detection import (
 from ..migration._user_secrets import weak_hash_warnings
 from ..migration._vlan_labels import vlan_labels_as_names
 from ..migration._vlan_parents import vlan_parents_lost
+from ..migration.codecs._lost_statements import rows_of_what_is_lost
 from ..migration.codecs.base import CodecBase, ParseError, RenderError
 from ..migration.limits import LimitExceeded
 from ..models.migration import (
@@ -474,6 +475,11 @@ def run_plan(
         if gated is not tree:
             tree = gated
             job.dropped_tier3_sections = list(tree.dropped_tier3_sections)
+        # What only the source's applied groups state is lost where the
+        # target does not write their lines back.
+        job.dropped_tier3_sections.extend(
+            rows_of_what_is_lost(tree, lambda settled: target.statements_of_the_groups(settled))
+        )
 
         # Stage 4 — validate
         job.status = MigrationJobStatus.validating

@@ -287,7 +287,7 @@ def take_out_lines_of_moved_vlans(
                 moved.names.add(line[1])
             if (
                 line[:4] == _SERVER_GROUP and line[5:6] == ["interface"] and len(line) > 6
-                and interfaces.isdisjoint(line[6:])
+                and interfaces.isdisjoint(line[6:]) and "exclude" not in line[7:]
             ):
                 moved.serving.add(line[4])
             pool = _pool_of(line)

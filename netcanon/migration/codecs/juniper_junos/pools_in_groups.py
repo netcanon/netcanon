@@ -45,6 +45,7 @@ from .dhcp_pools import own_addresses_of, pool_names, shown_name, unread_stateme
 from .group_wildcards import MOST_PATTERNS, is_wildcard, read_pattern
 from .parse import apply_access, apply_system_services_dhcp, pool_of_entry, unit_0_as_held
 from .port_names import logical_unit
+from .server_groups import ServerGroups
 
 #: Where a pool, a pool of the older form and a server group stand, each
 #: followed by its name.
@@ -70,7 +71,7 @@ class Settled:
             are written outside and of the server groups left with no
             interface.
         gone: How many lines that is.
-        lost: How many of them state what is in no output.
+        lost: Those of them that state what is in no output.
         groups: The groups they were in, as a sentence shows them.
     """
 
@@ -78,7 +79,7 @@ class Settled:
     bound: set[str] = field(default_factory=set)
     bodies: dict[str, list[list[str]]] = field(default_factory=dict)
     gone: int = 0
-    lost: int = 0
+    lost: list[tuple[str, ...]] = field(default_factory=list)
     groups: list[str] = field(default_factory=list)
 
     def said(self) -> str:
@@ -93,7 +94,7 @@ class Settled:
         if not self.lost:
             return lines
         return (
-            f"{lines}, and {self.lost} of the lines state(s) something that is in no output. "
+            f"{lines}, and {len(self.lost)} of the lines state(s) something that is in no output. "
             "Look at those groups in the source, and write it by hand"
         )
 
@@ -109,19 +110,19 @@ def _pool_named(line: Sequence[str]) -> str:
 
 def _bound(line: Sequence[str]) -> str:
     """The logical interface *line* binds a server group to, or ``""``."""
-    if line[:4] == _SERVER and len(line) > 6 and line[5] == "interface":
+    if line[:4] == _SERVER and len(line) > 6 and line[5] == "interface" and "exclude" not in line[7:]:
         return logical_unit(line[6])
     return ""
 
 
 def _given(
     bodies: Mapping[str, list[list[str]]], applied: Iterable[str],
-) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+) -> tuple[dict[str, dict[str, Any]], ServerGroups]:
     """The pools and the server groups' interfaces that the lines of the
     groups *applied* give, read as the parser reads them: the first
     group's last, so that its values win."""
     pools: dict[str, dict[str, Any]] = {}
-    binds: dict[str, str] = {}
+    binds = ServerGroups()
     for group in reversed(list(applied)):
         for line in ticked(bodies.get(group, ())):
             if is_wildcard(_pool_named(line)):
@@ -153,16 +154,14 @@ def settle(
     given, binds = _given(bodies, tree.apply_groups)
     own = own_addresses_of(tree)
     records = {i.name for i in ticked(tree.interfaces)}
-    bound = {unit_0_as_held(name, records) for name in binds.values()}
+    bound = {unit_0_as_held(name, records) for units in binds.groups().values() for name in ticked(units)}
     places: list[int] = []
     served_outside: set[str] = set()
     for place, pool in enumerate(ticked(tree.dhcp_servers)):
         entry = given.get(pool._name)
-        binding = unit_0_as_held(binds.get(pool._name, ""), records)
-        # A single pool is read with the interface of the single server
-        # group whatever the group is called, so one of another name
-        # that binds the pool's interface is the pool's.
-        same_interface = pool.interface == binding or (not binding and pool.interface in bound)
+        # A pool is linked to its interface by address, whatever the
+        # server group that binds it is called (:mod:`.server_groups`).
+        same_interface = not pool.interface or pool.interface in bound
         served = logical_unit(pool.interface) if pool.interface else ""
         if entry is not None and same_interface and _alike(pool, pool_of_entry(entry, own)):
             settled.bound.add(served)
@@ -177,6 +176,14 @@ def settle(
     }
     _take_out(settled, outside, served_outside - settled.bound - {""})
     return settled
+
+
+def statements_written(settled: Settled) -> set[tuple[str, ...]]:
+    """The statements of the groups the output has, or whose loss a review
+    line says.  A line that states more of an interface of a server group
+    binds the interface as well."""
+    lines = [*settled.lost, *(tuple(line) for body in settled.bodies.values() for line in ticked(body))]
+    return {*lines, *(line[:7] for line in ticked(lines) if list(line[:4]) == _SERVER and "exclude" not in line)}
 
 
 def _alike(pool: CanonicalDHCPPool, other: CanonicalDHCPPool) -> bool:
@@ -206,7 +213,7 @@ def _is_not_read(line: Sequence[str]) -> bool:
     if line[:3] == _POOL and (len(line) < 5 or line[4:] == ["family", "inet"]):
         return False
     pools: dict[str, dict[str, Any]] = {}
-    binds: dict[str, str] = {}
+    binds = ServerGroups()
     if line[:3] == _POOL:
         apply_access(line[1:], pools)
         return not any(pools.values())
@@ -319,7 +326,8 @@ def _take_out(settled: Settled, outside: Mapping[str, _Outside], served: set[str
         kept: list[list[str]] = []
         for line in ticked(body):
             goes, lost = becomes(line)
-            settled.lost += lost
+            if lost:
+                settled.lost.append(tuple(line))
             if not goes:
                 kept.append(line)
         if len(kept) < len(body):

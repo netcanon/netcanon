@@ -132,6 +132,17 @@ timestamp if your timezone matters for an audit.
   job is `partial`.  Look for a pool with two `network` lines in a Junos
   output you have.
 
+- **A DHCP pool of a Junos config is on the interface that serves it.**
+  A `dhcp-local-server` group can bind many interfaces.  Up to 0.9.0 its
+  last one was taken, whatever its address, so a pool could come out on
+  another VLAN's interface, or on none, in jobs that said `completed`.
+  A pool goes on the bound interface with an address in its network now.
+  A bound interface that no pool is on, and a second `router` of a pool,
+  have a row and hold the job `partial`, unless the output keeps the
+  configuration group that states them.  An interface under `exclude` is
+  no longer read as bound.  Look at the interface of each DHCP pool in an
+  output you have from a Junos config with more than one bound interface.
+
 ## [0.9.0] - 2026-12-28
 
 Netcanon now carries the limits a config puts on who may ask SNMP, and

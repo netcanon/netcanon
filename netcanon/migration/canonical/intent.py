@@ -1762,6 +1762,11 @@ class CanonicalIntent(BaseModel):
     #: on routers, whose ports are not written alike
     #: (:mod:`netcanon.migration.codecs.cisco_iosxe_cli.routed_ports`).
     _ports_of_target: dict[str, str] = PrivateAttr(default_factory=dict)
+    #: What the parser found stated in applied groups alone and holds
+    #: nowhere else: lost, unless the target writes the groups back
+    #: (:mod:`netcanon.migration.codecs._lost_statements`).  A note for the
+    #: pipeline, in no answer of the API.
+    _lost_unless_in_a_group: list[Any] = PrivateAttr(default_factory=list)
     #: What the port translator left out of the output for a name
     #: another interface has there, as ``(place, why)``: a comment line
     #: each of the output says, and a warning of the job

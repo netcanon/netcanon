@@ -203,6 +203,7 @@ from .._helpers import (
     vtep_source_by_its_interface,
 )
 from .._input_shape import detect_input_shape
+from .._lost_statements import note_losses
 from .._made_addresses import MadeAddresses
 from .._snmp_reach import agent_off, rows_with
 from ..base import ParseError
@@ -210,8 +211,10 @@ from .bridge_domains import BridgeDomains
 from .dhcp_pools import (
     Reading,
     exclusion_rows,
+    more_routers,
     note_what_is_not_of_the_primary,
     own_addresses_of,
+    pool_interfaces,
     pool_reading,
     pool_rows,
 )
@@ -224,6 +227,7 @@ from .port_names import (
     media_mtu_counts_a_tag,
     takes_vlan_tagging,
 )
+from .server_groups import ServerGroups, link
 from .snmp_notify import LABELS as _NOTIFY_LABELS
 from .snmp_notify import LEVELS as _V3_ACCESS_LEVELS
 from .snmp_notify import V3Notifications, statement_key
@@ -459,9 +463,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     #    "gateway": "...", "dns_servers": [...], "lease_time": int|None,
     #    "domain_name": "..."}
     dhcp_pool_state: dict[str, dict[str, Any]] = {}
-    # group -> interface mapping (modern form: ``set system services
-    # dhcp-local-server group <G> interface <iface>``).
-    dhcp_group_iface: dict[str, str] = {}
+    # The interfaces the DHCP local server listens on (modern form:
+    # ``set system services dhcp-local-server group <G> interface
+    # <iface>``).
+    server_groups = ServerGroups()
     # Structural-collapse accumulator: Junos's ``set interfaces
     # interface-range <name>`` grammar declares shared config
     # across multiple physical interfaces.  We collect members
@@ -790,6 +795,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # and every level under it, from inheriting the group.
         kept_from = _Paths(excepted.get(gname, ()))
         found.round += 1
+        found.in_a_group = True
         for tokens in ticked(statements):
             if kept_from and kept_from.over(tokens) is not None:
                 continue
@@ -799,7 +805,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
                 continue
             _dispatch_set(
                 tokens, intent, iface_state, range_state,
-                lag_state, irb_state, dhcp_pool_state, dhcp_group_iface,
+                lag_state, irb_state, dhcp_pool_state, server_groups,
                 vlan_by_id, vlan_by_name, found,
             )
 
@@ -865,10 +871,11 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # content get overwritten; list-shaped fields accumulate
     # (duplicate-add protection lives in each _apply_* function).
     found.round += 1
+    found.in_a_group = False
     for tokens in ticked(top_level_lines):
         _dispatch_set(
             tokens, intent, iface_state, range_state,
-            lag_state, irb_state, dhcp_pool_state, dhcp_group_iface,
+            lag_state, irb_state, dhcp_pool_state, server_groups,
             vlan_by_id, vlan_by_name, found,
         )
     # A route's preference is stated on lines of their own, in any
@@ -1352,7 +1359,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # What an interface routes that a logical system's or a tenant's
     # routing instance names (:mod:`.systems`): left out here, where
     # each interface has its record and no unit is folded onto a VLAN.
-    found.systems.leave_out(intent, irb_state, dhcp_group_iface)
+    found.systems.leave_out(intent, irb_state, server_groups)
 
     # --- Phase 4 rank-4: LAG / IRB / L2 vlan-members post-pass ---
     #
@@ -1521,14 +1528,14 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # The number of a unit is any number, and its VLAN is the one that
     # names it: each unit goes by its VLAN's number before the fold,
     # which reads the VLAN from the unit's name.
-    unit_rows = _units_by_their_vlans_number(intent, irb_state, dhcp_group_iface, found)
+    unit_rows = _units_by_their_vlans_number(intent, irb_state, server_groups, found)
     if unit_rows:
         iface_by_name = {i.name: i for i in ticked(intent.interfaces)}
     bound_vids: set[int] = set()
     # O(1) id lookup for the fold; stubs appended below are added to the index
     # so a later irb entry sharing a vid still matches (2026-07-06 MEDIUM #32).
     fold_vlan_by_id: dict[int, CanonicalVlan] = {v.id: v for v in intent.vlans}
-    named_elsewhere = _units_another_record_names(intent, dhcp_group_iface)
+    named_elsewhere = _units_another_record_names(intent, server_groups)
     for vid, irb_entry in irb_state.items():
         if "vlan_name" not in irb_entry:
             # No l3-interface binding — preserve irb.<vid> as-is.
@@ -1710,49 +1717,33 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     intent.vlans = [v for v in intent.vlans if v.id in legitimate_vlan_ids]
 
     # Cluster E.1-B: materialise CanonicalDHCPPool records from the
-    # DHCP accumulator.  Pool-to-interface linkage on Junos:
-    #
-    #  * Modern form: ``set access address-assignment pool <P>`` and
-    #    ``set system services dhcp-local-server group <G> interface
-    #    <iface>`` are independent statements.  Junos itself doesn't
-    #    require name-equality between <P> and <G> -- the runtime
-    #    pool selection is by network match against the request's
-    #    source subnet.  Our render emits ``pool <X>`` AND ``group
-    #    <X>`` with identical names so a same-vendor round-trip can
-    #    recover the iface field.  When the operator hand-authored
-    #    mismatched names, we still preserve the pool body but leave
-    #    ``CanonicalDHCPPool.interface`` empty (lossy on this single
-    #    field is the right tradeoff vs. dropping the whole pool).
-    #
-    #  * Legacy form: pools have no explicit name (we keyed them by
-    #    ``_legacy:<network>``); there's no group binding to resolve.
-    # Pre-compute the modern-form pool list (excluding legacy keys)
-    # so we can apply a 1-to-1 fallback when the operator authored
-    # ONE pool + ONE dhcp-local-server group with mismatched names.
-    _modern_pool_keys = [
-        k for k in dhcp_pool_state if not k.startswith("_legacy:")
-    ]
-    _single_group_iface = (
-        next(iter(dhcp_group_iface.values()))
-        if len(dhcp_group_iface) == 1
-        else ""
+    # DHCP accumulator.  The modern form's pools and server groups are
+    # independent statements, which the interfaces' addresses link
+    # (:mod:`.server_groups`).  A pool of the older form (we keyed it by
+    # ``_legacy:<network>``) has no name and no group.
+    modern = {
+        key: entry.get("network", "") for key, entry in ticked(dhcp_pool_state.items())
+        if not key.startswith("_legacy:")
+    }
+    records = {i.name for i in ticked(intent.interfaces)}
+    # A group names a logical interface (``ge-0/0/1.0``), and the tree
+    # keeps unit 0 in the device's record, as it does for a routing
+    # instance's ``interface lo0.0``.  Up to 0.8.2 the pool was on
+    # ``ge-0/0/1.0``, a name no record has, and another vendor's output
+    # served it nowhere.
+    linked = link(
+        modern, server_groups, pool_interfaces(intent), lambda unit: unit_0_as_held(unit, records),
+        left_out=found.systems.networks, older=len(modern) < len(dhcp_pool_state),
     )
-    _single_pool_fallback = (
-        _single_group_iface
-        if (len(_modern_pool_keys) == 1 and _single_group_iface)
-        else ""
-    )
+    pool_losses = list(linked.losses)
     unread_ranges: list[str] = []
     no_addresses: list[str] = []
     # Each pool by whether it is of the older form, and its name.
     none_left: list[tuple[bool, str]] = []
     unread_exclusions: list[tuple[bool, str]] = []
     own = own_addresses_of(intent)
-    records = {i.name for i in ticked(intent.interfaces)}
     for pool_key, entry in ticked(dhcp_pool_state.items()):
-        interface = "" if pool_key.startswith("_legacy:") else (
-            dhcp_group_iface.get(pool_key, "") or _single_pool_fallback
-        )
+        interface = linked.interfaces.get(pool_key, "")
         if found.systems.serves(interface, entry.get("network", "")):
             continue
         # A pool's ranges are read by name; the tree holds every run of
@@ -1774,25 +1765,9 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         if not (entry.get("network") or start_ip or end_ip):
             no_addresses.append(name)
             continue
-        iface_val = ""
-        if not pool_key.startswith("_legacy:"):
-            iface_val = dhcp_group_iface.get(pool_key, "")
-            # 1-to-1 fallback: a single pool + single group with
-            # different names is the common operator pattern (Junos
-            # doesn't link pools to groups by name natively, so
-            # operators author whatever names read well).  Carry the
-            # iface across so cross-vendor renders preserve the
-            # binding.
-            if not iface_val and _single_pool_fallback:
-                iface_val = _single_pool_fallback
-            # The group names a logical interface (``ge-0/0/1.0``),
-            # and the tree keeps unit 0 in the device's record, as it
-            # does for a routing instance's ``interface lo0.0``.  Up to
-            # 0.8.2 the pool was on ``ge-0/0/1.0``, a name no record
-            # has, and another vendor's output served it nowhere.
-            iface_val = unit_0_as_held(iface_val, records)
+        pool_losses.extend(more_routers(pool_key, entry))
         pool = pool_of_entry(entry, own, reading)
-        pool.interface = iface_val
+        pool.interface = interface
         pool._name = pool_key
         intent.dhcp_servers.append(pool)
     note_what_is_not_of_the_primary(intent)
@@ -1882,6 +1857,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *_no_native_unit_row(no_native_unit),
         *_older_native_rows(older_native),
         *pool_rows(unread_ranges, no_addresses),
+        *note_losses(intent, pool_losses),
         *exclusion_rows(none_left, unread_exclusions),
         *_static_routes_not_held_rows(found.routes_not_held),
         *_routes_of_other_tables_row(found.routes_of_other_tables),
@@ -2994,6 +2970,8 @@ class _Found:
         # Which reading of the lines this is: one for each applied
         # group, the last applied first, and the top level's own last.
         self.round = 0
+        #: Whether an ``apply-groups`` group states the line being read.
+        self.in_a_group = False
         # Each device that states an ``encapsulation`` of its own, in
         # the order read (:func:`_encapsulation_row`).
         self.encapsulated: dict[str, None] = {}
@@ -3336,7 +3314,7 @@ def _dispatch_set(
     lag_state: dict[str, dict[str, Any]] | None = None,
     irb_state: dict[int, dict[str, Any]] | None = None,
     dhcp_pool_state: dict[str, dict[str, Any]] | None = None,
-    dhcp_group_iface: dict[str, str] | None = None,
+    server_groups: ServerGroups | None = None,
     vlan_by_id: dict[int, CanonicalVlan] | None = None,
     vlan_by_name: dict[str, CanonicalVlan] | None = None,
     found: _Found | None = None,
@@ -3358,7 +3336,7 @@ def _dispatch_set(
     ``irb_state`` cover the Phase 4 rank-4 surfaces (LAG ae<N> +
     IRB SVI L3); also optional for legacy callers.
 
-    ``dhcp_pool_state`` / ``dhcp_group_iface`` cover the Cluster
+    ``dhcp_pool_state`` / ``server_groups`` cover the Cluster
     E.1-B DHCP-server surfaces (modern + legacy grammars).  Both
     optional for legacy callers.
 
@@ -3376,7 +3354,7 @@ def _dispatch_set(
     if found is not None:
         found.bridge_domains.read(tokens)
     if head == "system":
-        _apply_system(tokens[1:], intent, dhcp_pool_state, dhcp_group_iface, found)
+        _apply_system(tokens[1:], intent, dhcp_pool_state, server_groups, found)
     elif head == "access":
         # Cluster E.1-B: ``set access address-assignment pool <P>
         # family inet ...`` (modern form DHCP server pool grammar).
@@ -3424,7 +3402,7 @@ def _apply_system(
     tokens: list[str],
     intent: CanonicalIntent,
     dhcp_pool_state: dict[str, dict[str, Any]] | None = None,
-    dhcp_group_iface: dict[str, str] | None = None,
+    server_groups: ServerGroups | None = None,
     found: _Found | None = None,
 ) -> None:
     if not tokens:
@@ -3457,7 +3435,7 @@ def _apply_system(
         and tokens[1] in ("dhcp-local-server", "dhcp")
     ):
         apply_system_services_dhcp(
-            tokens[1:], dhcp_pool_state, dhcp_group_iface, found,
+            tokens[1:], dhcp_pool_state, server_groups, found,
         )
         return
     # GAP 8: richer system-scalar inheritance exercised primarily via
@@ -5240,7 +5218,7 @@ _ROUTED_UNIT_RE = re.compile(r"(irb|vlan)\.([0-9]{1,10})")
 def _units_by_their_vlans_number(
     intent: CanonicalIntent,
     irb_state: dict[int, dict[str, Any]],
-    dhcp_group_iface: dict[str, str],
+    server_groups: ServerGroups,
     found: _Found,
 ) -> list[str]:
     """Give each routed unit the number of the VLAN that names it in
@@ -5266,7 +5244,7 @@ def _units_by_their_vlans_number(
         irb_state: By unit, what the lines of ``irb`` and the VLANs'
             ``l3-interface`` lines state.  Keyed again by the number
             each unit now goes by; ``unit`` in an entry is its own.
-        dhcp_group_iface: By DHCP group, the interface it serves;
+        server_groups: The DHCP server groups;
             changed likewise.
         found: What the lines stated, the VLANs' and the bridge
             domains' numbers and routed units among it.
@@ -5331,13 +5309,11 @@ def _units_by_their_vlans_number(
     out = {*left_out, *(unit[:-2] for unit in left_out if unit.endswith(".0"))}
     if out:
         _without_units(intent, out)
-        for group in [g for g, unit in ticked(dhcp_group_iface.items()) if unit in out]:
-            del dhcp_group_iface[group]
+        server_groups.rename(lambda unit: None if unit in out else unit)
     names = {**of_unit_0, **moves}
     rewrite_port_names(intent, lambda name: names.get(name, name), units=False)
     intent.interfaces.sort(key=lambda i: _natural_port_sort_key(i.name))
-    for group, unit in dhcp_group_iface.items():
-        dhcp_group_iface[group] = names.get(unit, unit)
+    server_groups.rename(lambda unit: names.get(unit, unit))
     entries = list(irb_state.items())
     irb_state.clear()
     for number, entry in ticked(entries):
@@ -5682,6 +5658,7 @@ def apply_access(
         val = sub[2]
         if attr == "router":
             entry["gateway"] = val
+            _note_router(entry, val, found)
             return
         if attr == "name-server":
             servers = entry.setdefault("dns_servers", [])
@@ -5700,18 +5677,27 @@ def apply_access(
     # parse-and-ignore -- Tier 3.
 
 
+def _note_router(entry: dict[str, Any], router: str, found: _Found | None) -> None:
+    """Note a router of a pool, and whether an ``apply-groups`` group
+    states it: the tree holds one, the last
+    (:func:`.dhcp_pools.more_routers`)."""
+    if found is not None:
+        routers = entry.setdefault("routers", {})
+        routers[router] = routers.get(router, False) or found.in_a_group
+
+
 def apply_system_services_dhcp(
     tokens: list[str],
     dhcp_pool_state: dict[str, dict[str, Any]] | None,
-    dhcp_group_iface: dict[str, str] | None,
+    server_groups: ServerGroups | None,
     found: _Found | None = None,
 ) -> None:
     """Two grammars share this entry point:
 
     * ``services dhcp-local-server group <G> interface <iface>`` --
       modern form group-to-interface binding.  Recorded in
-      *dhcp_group_iface*; resolved into the matching pool's
-      ``interface`` field by the post-pass after parse() finishes.
+      *server_groups*; resolved into the ``interface`` field of the
+      pool that serves it after parse() has read every line.
 
     * ``services dhcp pool <network> ...`` -- legacy EX 4.x form.
       Each ``set system services dhcp pool <CIDR> ...`` line is a
@@ -5724,14 +5710,12 @@ def apply_system_services_dhcp(
     """
     if not tokens:
         return
-    if tokens[0] == "dhcp-local-server" and dhcp_group_iface is not None:
+    if tokens[0] == "dhcp-local-server" and server_groups is not None:
         # ``dhcp-local-server group <G> interface <iface>``
-        if (
-            len(tokens) >= 5
-            and tokens[1] == "group"
-            and tokens[3] == "interface"
-        ):
-            dhcp_group_iface[tokens[2]] = tokens[4]
+        server_groups.read(
+            tokens[1:], round_=found.round if found is not None else 0,
+            in_a_group=found is not None and found.in_a_group,
+        )
         return
     if tokens[0] == "dhcp" and dhcp_pool_state is not None:
         # Legacy ``services dhcp pool <CIDR> ...`` form.
@@ -5759,6 +5743,7 @@ def apply_system_services_dhcp(
             return
         if head == "router" and len(sub) >= 2:
             entry["gateway"] = sub[1]
+            _note_router(entry, sub[1], found)
             return
         if head == "name-server" and len(sub) >= 2:
             servers = entry.setdefault("dns_servers", [])
@@ -6863,11 +6848,11 @@ _A_FOLD_KEEPS = frozenset({"name", "interface_type", "ipv4_addresses"})
 
 
 def _units_another_record_names(
-    intent: CanonicalIntent, dhcp_group_iface: dict[str, str],
+    intent: CanonicalIntent, server_groups: ServerGroups,
 ) -> set[str]:
     """The names a static route goes out of, a DHCP group serves, a VTEP
     sends from or a VRRP group tracks."""
-    names = {getattr(intent, "_pending_vxlan_source_interface", ""), *dhcp_group_iface.values()}
+    names = {getattr(intent, "_pending_vxlan_source_interface", ""), *server_groups.units()}
     for route in ticked(intent.static_routes):
         names |= {route.gateway, route.interface}
     for iface in ticked(intent.interfaces):

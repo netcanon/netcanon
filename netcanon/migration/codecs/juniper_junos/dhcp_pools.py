@@ -89,6 +89,7 @@ from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from ...limits import tick, ticked
 from .._dhcp_pools import Handed, OwnAddresses, as_int, as_text, hosts, what_it_hands_out
 from .._helpers import a_few_named
+from .._lost_statements import Loss
 from .port_names import logical_unit
 
 #: How many characters of a pool's name a row shows.
@@ -406,6 +407,30 @@ def pool_rows(unread_ranges: Sequence[str], no_addresses: Sequence[str]) -> list
             "hold; not translated",
         )
     return rows
+
+
+def more_routers(key: str, entry: Mapping[str, Any]) -> list[Loss]:
+    """The routers of the pool the parser keeps as *key* that the tree has
+    no place for: it holds one, the last.  A row shows no address.
+
+    Args:
+        key: The pool's name, or ``_legacy:`` and its network.
+        entry: What the parser has read of the pool.
+    """
+    others = {router: at for router, at in entry.get("routers", {}).items() if router != entry.get("gateway")}
+    if not others:
+        return []
+    name = key.removeprefix("_legacy:")
+    head: tuple[str, ...] = (
+        ("system", "services", "dhcp", "pool", name, "router") if name != key
+        else ("access", "address-assignment", "pool", name, "family", "inet", "dhcp-attributes", "router")
+    )
+    lines = tuple((*head, router) for router in others) if all(others.values()) else ()
+    return [Loss(
+        " ".join(head[:head.index("pool") + 1]), shown_name(name),
+        "more than one `router`: the tree holds one for a pool, the last stated, and the "
+        "others are not translated", lines,
+    )]
 
 
 def exclusion_rows(

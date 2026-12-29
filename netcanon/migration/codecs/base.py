@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import functools
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 from pydantic import ValidationError
@@ -827,6 +827,18 @@ class CodecBase(ABC):
             One sentence each.  The default has none.
         """
         return []
+
+    def statements_of_the_groups(self, tree: Any) -> Collection[tuple[str, ...]]:
+        """The statements of the source's applied configuration groups that
+        the output has as the source states them, each its words, or whose
+        loss the output says.  The pipeline asks it where a parser noted
+        something that is lost unless such a statement is written
+        (:mod:`._lost_statements`).
+
+        Returns:
+            The default has none: the target writes no group.
+        """
+        return ()
 
     def keeps_login_hosts(self, user: Any, source_vendor: str) -> bool:
         """Whether the networks *user* may log in from are in what

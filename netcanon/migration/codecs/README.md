@@ -122,6 +122,8 @@ netcanon/migration/codecs/<vendor>/
 │                       # shut: only the state is taken, by a name the
 │                       # port has or has had, and a line that does not
 │                       # say which port it shuts is counted for a row
+├── server_groups.py    # (juniper_junos) which interface each DHCP pool
+│                       # serves, by the network of its address
 ├── pools_in_groups.py  # (juniper_junos) which DHCP pools the lines of
 │                       # an output's groups give, so that each is
 │                       # written once
@@ -1832,6 +1834,15 @@ the policy locally:
   `made(port, prefix, word)`, and an address whose prefix comes from a
   pool to `pooled(port, address)`; `stay_routed(interfaces, ports)` keeps
   a port routed whose only address was left out.
+
+* **`netcanon/migration/codecs/_lost_statements.py`** -- what a source
+  states and the tree does not hold, where a target may still write it:
+  Junos to Junos, an applied configuration group is written back with
+  its lines.  A parser gives `note_losses(intent, losses)` a `Loss` for
+  each, with the statements that say it where groups state them all; the
+  rows for the others come back at once.  The pipeline makes the rest
+  into rows for the lines the target did not write
+  (`CodecBase.statements_of_the_groups`).
 
 * **`netcanon/migration/codecs/_address_words.py`** -- the words after
   an interface's address (`ipv6 address 2001:db8::1/64 tag 10`), for

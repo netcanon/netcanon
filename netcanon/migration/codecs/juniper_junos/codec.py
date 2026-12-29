@@ -55,6 +55,7 @@ bodies + the ``set apply-groups`` statements.
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from typing import Any, ClassVar
 
 from ....models.migration import (
@@ -78,6 +79,7 @@ from .render import (
     dhcp_pool_notices,
     dhcp_pool_warnings,
     render_intent,
+    statements_of_the_groups,
     vrrp_placement_warnings,
 )
 from .render import refuses_snmpv3_user as _refuses_snmpv3_user
@@ -679,6 +681,11 @@ class JunosCodec(CodecBase):
         if not isinstance(tree, CanonicalIntent):
             return []
         return [*super().notices(tree), *dhcp_pool_notices(tree)]
+
+    def statements_of_the_groups(self, tree: Any) -> Collection[tuple[str, ...]]:
+        """Those of the applied groups, whose bodies this renderer writes
+        back between two Junos configs (:mod:`.pools_in_groups`)."""
+        return statements_of_the_groups(tree) if isinstance(tree, CanonicalIntent) else ()
 
     def takes_password(self, hashed: str) -> bool:
         """The question the renderer asks of a password

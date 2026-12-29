@@ -38,7 +38,7 @@ routing instance are.
 from __future__ import annotations
 
 import ipaddress
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from ..._tier3_detection import row_that_holds_the_job
@@ -46,13 +46,10 @@ from ...canonical.intent import CanonicalIntent
 from ...limits import ticked
 from .._helpers import a_few_named
 from .dhcp_pools import shown_name
+from .server_groups import LEFT_OUT, ServerGroups
 
 #: The levels that hold systems by name, and what a row calls one.
 SYSTEMS = {"logical-systems": "logical system", "tenants": "tenant"}
-
-#: What a DHCP group serves whose interface is left out: a name no
-#: statement can give.
-_LEFT_OUT = "\n"
 
 _NOT_READ = "no logical system and no tenant of a Junos config is read"
 
@@ -92,7 +89,7 @@ class SystemsOfTheirOwn:
 
     def leave_out(
         self, intent: CanonicalIntent, irb_state: dict[int, dict[str, Any]],
-        dhcp_group_iface: dict[str, str],
+        server_groups: ServerGroups,
     ) -> None:
         """Leave out what each interface :attr:`_named` routes, and the
         static routes out of it; its record stays.
@@ -105,8 +102,8 @@ class SystemsOfTheirOwn:
                 no routed unit folded onto its VLAN yet.
             irb_state: By unit, what the lines of ``irb`` state; the
                 addresses of a unit are there a second time.
-            dhcp_group_iface: By DHCP group, the interface it serves; one
-                left out is marked, for :meth:`serves`.
+            server_groups: The DHCP server groups; an interface left out
+                is marked in them, for :meth:`serves`.
         """
         if not self._named:
             return
@@ -147,9 +144,7 @@ class SystemsOfTheirOwn:
             route for route in ticked(intent.static_routes)
             if route.gateway not in out and route.interface not in out
         ]
-        for group, unit in dhcp_group_iface.items():
-            if unit in out:
-                dhcp_group_iface[group] = _LEFT_OUT
+        server_groups.rename(lambda unit: LEFT_OUT if unit in out else unit)
         # A group's body is written back word for word onto a Junos
         # target, the addresses in it.  One that can state what is left
         # out is not kept.
@@ -163,11 +158,16 @@ class SystemsOfTheirOwn:
         ]
 
     def serves(self, interface: str, network: str) -> bool:
-        """Whether a DHCP pool is one of an interface left out: the
-        pool's group names it, or the pool names no interface and is of
+        """Whether a DHCP pool is one of an interface left out: it is on
+        that interface (:func:`.server_groups.link`), or on none and of
         a network the interface was in (Junos picks a pool by the
         network a request comes from)."""
-        return interface == _LEFT_OUT if interface else network in self._networks
+        return interface == LEFT_OUT if interface else network in self._networks
+
+    @property
+    def networks(self) -> Collection[str]:
+        """The networks of the addresses left out."""
+        return self._networks
 
     def rows(self) -> list[str]:
         """The rows of ``dropped_tier3_sections``, one a kind, each
