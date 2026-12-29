@@ -1526,10 +1526,16 @@ translate it again from `show running-config` as the device prints it.
 - **A Catalyst's management port is `GigabitEthernet0/0` in a
   management VRF** (`Mgmt-vrf`, `management`, `mgmt` and their
   spellings), and comes out as the target's management port (AOS-S
-  `oobm`, EOS `Management1`).  Any other port in such a VRF is a front
+  `oobm`, EOS `Management1`).  In the VRFs that Cisco's software makes for
+  it (`Mgmt-intf`, `Mgmt-vrf`, `mgmtVrf`), `GigabitEthernet0` (a router's),
+  `FastEthernet0` (a 2960-X's) and `FastEthernet1` (a Catalyst 4500's, by a
+  community config alone) are the management port too, and
+  `GigabitEthernet0/0` is in `Mgmt-intf`.  Any other port in such a VRF is a front
   port that is routed there, and keeps a front port's name.  ⚠️ Up to
   0.9.0 it was taken for the management port as well: check the
-  interfaces of that VRF in an output of 0.9.0 or earlier.
+  interfaces of that VRF in an output of 0.9.0 or earlier.  The VRF keeps
+  its name: NX-OS, OS10 and AOS-CX have one of their own for the port, so
+  onto them the port has a review line and the job is `partial`.
 - **Another interface in `Mgmt-vrf` or `Mgmt-intf`.**  As a target
   (CLI codec), an interface that another platform's config has in a VRF
   of that name is written in it, under a review line, and the job is
@@ -1607,9 +1613,10 @@ translate it again from `show running-config` as the device prints it.
   SFP+ uplinks, `TenGigabitEthernet1/0/1-2`, are `inferred`, since
   Cisco's guides name them only in examples, on module 0 in one
   release and on module 1 in the next.  The stack's management port is
-  `FastEthernet0`, which the name translator does not read: declared,
-  it pairs with the other side's management port; with no device
-  declared, a job onto another vendor lists it as untranslated.  The
+  `FastEthernet0`: declared, it pairs with the other side's management
+  port; with no device declared, it is known by its VRF (`Mgmt-vrf`,
+  above), and in none a job onto another vendor lists it as
+  untranslated.  The
   WS-C2960X-24PSQ-L, and a stack with a Catalyst 2960-S, are not
   modelled.  The 2960-X runs Cisco IOS 15.2, which the codec reads as
   it reads the IOSv captures.

@@ -1279,10 +1279,13 @@ def _route_interface_words(name: str) -> str:
 
 #: "You can assign only management interfaces to the management VRF
 #: instance" (Dell, *SmartFabric OS10 User Guide*, on the management VRF;
-#: read as a search excerpt: Dell's site refused the page itself).
+#: read as a search excerpt: Dell's site refused the page itself).  The
+#: guide's steps move the management port from the default VRF to that one
+#: (``ip vrf management``, ``interface management``); of a third VRF no
+#: page read says anything.
 _MANAGEMENT_VRFS = ManagementVrfs(
     "Dell OS10", lambda name: _port_names.classify_port_name(name).kind == "mgmt",
-    closed={"management": "by Dell's guide"},
+    closed={"management": "by Dell's guide"}, own="management",
 )
 
 

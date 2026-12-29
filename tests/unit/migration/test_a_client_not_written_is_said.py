@@ -184,6 +184,10 @@ def test_the_management_port_is_the_targets(target: str, mgmt: str, front: str, 
         (_MGMT.format(mgmt=_BOTH, front=""), to_front, front),
         (_MGMT.format(mgmt="", front=_BOTH), to_mgmt, mgmt),
     ):
+        if target == "dell_os10" and name == mgmt:
+            # The VRF OS10 has for its management port: one of another
+            # name is said, and holds the job.
+            text = text.replace("Mgmt-vrf", "management")
         job = run_plan_with_checked_names(
             get_codec("cisco_iosxe_cli"), get_codec(target), text, port_rename_map=port_map,
         )

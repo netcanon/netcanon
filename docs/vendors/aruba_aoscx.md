@@ -891,6 +891,14 @@ translate it again from `show running-config` as the switch prints it.
   a VRF `mgmt` is written with `vrf attach mgmt` under a review line, and
   the job is `partial`: no page was found that says whether the switch
   takes it there.
+- **The port `mgmt` in a VRF of another name.**  As a target, a management
+  port that another platform's config has in a VRF of another name
+  (`Mgmt-vrf`, NX-OS's `management`) is written with `vrf attach` of that
+  name, and its routes as that VRF's, under a review line that names
+  `mgmt`; the job is `partial`.  No page was found that says whether
+  AOS-CX takes the port in another VRF than its own.  ⚠️ Up to 0.9.0
+  nothing was said, and the job could be `completed`: check an output of
+  0.9.0 or earlier.
 - **A static route's VRF and distance come after its next hop.**
   HPE's form is `ip route <destination> <next hop> [distance <n>]
   [vrf <name>]`; with no VRF the route is the default VRF's, and

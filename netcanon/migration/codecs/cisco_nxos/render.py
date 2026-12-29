@@ -962,17 +962,19 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
     return block
 
 
-#: NX-OS has ``mgmt0`` in its VRF ``management``; no page was found that
-#: says whether another interface can be in it.
+#: "Only the mgmt 0 interface can be in the management VRF", and that port
+#: can be in no other (Cisco, *Nexus 9000 Series NX-OS Unicast Routing
+#: Configuration Guide*, 9.x, "Management VRF").
 _MANAGEMENT_VRFS = ManagementVrfs(
     "NX-OS", lambda name: _port_names.classify_port_name(name).kind == "mgmt",
-    open=frozenset({"management"}),
+    closed={"management": "by Cisco's guide"}, own="management", alone="by Cisco's guide",
 )
 
 
 def _in_the_management_vrf(iface: CanonicalInterface) -> list[str]:
     """The review line of an interface that is in the management port's
-    VRF and is not that port (:data:`_MANAGEMENT_VRFS`)."""
+    VRF and is not that port, or that is the port and is in another
+    (:data:`_MANAGEMENT_VRFS`)."""
     said = _MANAGEMENT_VRFS.says(iface)
     return [f"  ! review: {said}"] if said else []
 

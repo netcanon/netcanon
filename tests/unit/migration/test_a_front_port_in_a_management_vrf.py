@@ -5,9 +5,10 @@ Up to 0.9.0 the IOS-XE and NX-OS parsers took any port in a VRF called
 management port, so a front port came out under the target's name for that
 one: ``Ethernet1/1`` as ``mgmt0``, ``GigabitEthernet1/0/1`` as
 ``Management1/0/1``.  The VRF says where a port's traffic is routed; what
-the port is, its name says.  One name does not: a Catalyst's management
-port is ``GigabitEthernet0/0``, which reads as a front port's, and its VRF
-tells it apart.
+the port is, its name says.  Some of Cisco's names do not: a Catalyst's
+management port is ``GigabitEthernet0/0``, a router's
+``GigabitEthernet0``, a 2960-X's ``FastEthernet0``, which are front ports
+elsewhere, and the VRF tells them apart.
 
 Beside the names: a front port that lands in the VRF a target has for its
 own management port, where a page says that no other interface can be in
@@ -96,8 +97,7 @@ def test_no_front_port_is_marked(vrf: str) -> None:
 @pytest.mark.parametrize("vrf", SPELLINGS)
 def test_the_catalysts_management_port_is(vrf: str) -> None:
     ports = {p.name: p.kind for p in _tree("cisco_iosxe_cli", _iosxe(vrf)).interfaces}
-    # ``Mgmt-intf`` is a router's, whose port is ``GigabitEthernet0``.
-    assert ports["GigabitEthernet0/0"] == ("" if vrf == "Mgmt-intf" else "mgmt")
+    assert ports["GigabitEthernet0/0"] == "mgmt"
     assert ports["GigabitEthernet1/0/1"] == ""
 
 
@@ -105,6 +105,46 @@ def test_the_case_of_the_name_is_not_asked() -> None:
     text = _iosxe("Mgmt-vrf").replace("GigabitEthernet0/0", "gigabitethernet0/0")
     ports = {p.name.lower(): p.kind for p in _tree("cisco_iosxe_cli", text).interfaces}
     assert ports["gigabitethernet0/0"] == "mgmt"
+
+
+#: The management ports of other IOS and IOS-XE platforms: a router's, a
+#: 2960-X's and a Catalyst 4500's.
+OTHERS = ("GigabitEthernet0", "FastEthernet0", "FastEthernet1")
+#: The VRFs that Cisco's software makes for the management port.
+MADE = ("Mgmt-intf", "Mgmt-vrf", "mgmtVrf")
+
+
+def _other(name: str, vrf: str, *, front: bool = True) -> str:
+    """:func:`_iosxe` with the management port under *name*, or that port
+    alone."""
+    text = _iosxe(vrf).replace("interface GigabitEthernet0/0\n", f"interface {name}\n")
+    if not front:
+        start = text.index("interface GigabitEthernet1/0/1\n")
+        text = text[:start] + text[text.index(f"interface {name}\n"):]
+    return text
+
+
+@pytest.mark.parametrize("name", OTHERS)
+def test_another_name_is_the_management_port_in_a_vrf_made_for_it(name: str) -> None:
+    for vrf in (*MADE, "mgmt-INTF"):
+        for typed in (name, name.lower()):
+            ports = {p.name: p.kind for p in _tree("cisco_iosxe_cli", _other(typed, vrf)).interfaces}
+            assert ports == {typed: "mgmt", "GigabitEthernet1/0/1": ""}, (typed, vrf)
+    # A VRF of an operator's own, whatever it is called, says nothing of a
+    # small router's front port; nor does no VRF.
+    for vrf in ("management", "mgmt", "mgmt_vrf", "BLUE", "Mgmt-intf2", "Mgmt"):
+        ports = {p.name: p.kind for p in _tree("cisco_iosxe_cli", _other(name, vrf)).interfaces}
+        assert ports[name] == "", vrf
+    text = _other(name, "Mgmt-vrf").replace(" vrf forwarding Mgmt-vrf\n ip address 198", " ip address 198")
+    port = next(p for p in _tree("cisco_iosxe_cli", text).interfaces if p.name == name)
+    assert (port.vrf, port.kind) == ("", "")
+
+
+def test_a_port_beside_these_names_is_a_front_port() -> None:
+    for name in ("FastEthernet0/0", "FastEthernet0/1", "GigabitEthernet1", "FastEthernet2",
+                 "GigabitEthernet0.10", "TenGigabitEthernet0"):
+        port = _tree("cisco_iosxe_cli", _other(name, "Mgmt-intf", front=False)).interfaces[0]
+        assert (port.name, port.kind) == (name, ""), name
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +191,7 @@ _PORTS = {
     "cisco_nxos": ("Ethernet1/1", "mgmt0"),
     "cisco_iosxe_cli": ("GigabitEthernet1/0/1", "GigabitEthernet0/0"),
 }
-_VRFS = {"cisco_nxos": ("management", "mgmt"), "cisco_iosxe_cli": SPELLINGS[:-1]}
+_VRFS = {"cisco_nxos": ("management", "mgmt"), "cisco_iosxe_cli": SPELLINGS}
 
 
 def _by_address(target: str, job: MigrationJob) -> dict[str, list[str]]:
@@ -192,6 +232,53 @@ def test_a_front_port_and_the_management_port_are_two(source: str, target: str) 
         assert held.get(FRONT, []) == ([front] if front else []), what
         if management and target != "cisco_iosxe":
             assert held.get(MANAGEMENT, []) == [management], what
+
+
+@pytest.mark.parametrize("name", OTHERS)
+@pytest.mark.parametrize("target", sorted(list_public_codecs()))
+def test_the_other_names_get_the_targets_management_port(target: str, name: str) -> None:
+    """The translator does not read these names: what says that one is the
+    management port is the parser, from its VRF."""
+    front, management = NAMES["cisco_iosxe_cli"][target]
+    if target in ("cisco_iosxe", "cisco_iosxe_cli"):
+        management = name  # the platform's own name stands
+    for vrf in MADE:
+        job = _job("cisco_iosxe_cli", target, _other(name, vrf))
+        assert not job.fused_ports, vrf
+        assert job.port_renames.get("GigabitEthernet1/0/1", "GigabitEthernet1/0/1") == front, vrf
+        if management is None:
+            # No name for a management port: the source's stays, and is said.
+            assert job.status.value == "partial", vrf
+            assert job.untranslated_ports == [name], vrf
+            assert _by_address(target, job).get(MANAGEMENT) == [name], vrf
+            continue
+        assert job.untranslated_ports == [], vrf
+        assert job.port_renames.get(name, name) == management, vrf
+        if target == "aruba_aoss":
+            stanza = re.search(r"^oobm\n(?: .*\n)+", job.rendered, re.M)
+            assert stanza and MANAGEMENT in stanza[0], vrf
+        elif target != "cisco_iosxe":
+            assert _by_address(target, job).get(MANAGEMENT) == [management], vrf
+
+
+@pytest.mark.parametrize("name", OTHERS)
+def test_with_nothing_else_the_job_is_completed(name: str) -> None:
+    """Onto a platform that has a management port and no VRF of its own
+    for it, and is a job that lists the port where the VRF is an
+    operator's own."""
+    for target in ("arista_eos", "cisco_iosxr"):
+        job = _job("cisco_iosxe_cli", target, _other(name, "Mgmt-intf", front=False))
+        assert (job.status.value, job.untranslated_ports) == ("completed", []), target
+        job = _job("cisco_iosxe_cli", target, _other(name, "BLUE", front=False))
+        assert (job.status.value, job.untranslated_ports) == ("partial", [name]), target
+
+
+def test_an_entry_of_the_port_map_comes_first() -> None:
+    text = _other("GigabitEthernet0", "Mgmt-intf", front=False)
+    job = _job("cisco_iosxe_cli", "arista_eos", text, {"GigabitEthernet0": "Ethernet7"})
+    assert _by_address("arista_eos", job) == {MANAGEMENT: ["Ethernet7"]}
+    job = _job("cisco_iosxe_cli", "arista_eos", text, {"GigabitEthernet0": None})
+    assert MANAGEMENT not in job.rendered
 
 
 @pytest.mark.parametrize("source", sorted(NAMES))
@@ -235,7 +322,7 @@ SAID = {
         "IOS-XE", f"by Cisco's guide to the Catalyst 8400 {_CLOSED}",
     ),
     ("cisco_iosxe_cli", "Mgmt-vrf"): ("IOS-XE", _OPEN),
-    ("cisco_nxos", "management"): ("NX-OS", _OPEN),
+    ("cisco_nxos", "management"): ("NX-OS", f"by Cisco's guide {_CLOSED}"),
     ("aruba_aoscx", "mgmt"): ("AOS-CX", _OPEN),
 }
 
@@ -287,6 +374,104 @@ def test_an_interface_that_is_no_port_is_said_too() -> None:
     job = _job("cisco_nxos", "dell_os10", text)
     assert len(_lines(job)) == 1
     assert "Review: interface loopback5 -- VRF management" in " ".join(job.warnings)
+
+
+# ---------------------------------------------------------------------------
+# The management port in a VRF that is not the target's own
+# ---------------------------------------------------------------------------
+
+_ALONE = "by Cisco's guide takes the port in no other -- put"
+_UNKNOWN = (
+    "no page found says whether it takes the port in this one -- check that, or put"
+)
+#: By target, typed by hand: its management port and that port's VRF.
+ITS_VRF = {
+    "cisco_nxos": ("NX-OS", "mgmt0", "management", _ALONE),
+    "dell_os10": ("Dell OS10", "mgmt1/1/1", "management", _UNKNOWN),
+    "aruba_aoscx": ("AOS-CX", "mgmt", "mgmt", _UNKNOWN),
+}
+
+
+def _the_port(source: str, vrf: str) -> str:
+    """A config whose one interface is the management port, in *vrf*."""
+    if source == "cisco_nxos":
+        context, member = (f"vrf context {vrf}\n", f"  vrf member {vrf}\n") if vrf else ("", "")
+        return f"hostname s1\n{context}interface mgmt0\n{member}  ip address {MANAGEMENT}/24\n"
+    if source == "arista_eos":
+        instance, line = (f"vrf instance {vrf}\n!\n", f"   vrf {vrf}\n") if vrf else ("", "")
+        return (
+            f"hostname s1\n!\n{instance}interface Management1\n{line}"
+            f"   ip address {MANAGEMENT}/24\n!\n"
+        )
+    definition, line = (
+        (f"vrf definition {vrf}\n !\n address-family ipv4\n exit-address-family\n!\n",
+         f" vrf forwarding {vrf}\n") if vrf else ("", "")
+    )
+    return (
+        f"hostname s1\n!\n{definition}interface GigabitEthernet0/0\n{line}"
+        f" ip address {MANAGEMENT} 255.255.255.0\n!\nend\n"
+    )
+
+
+def _said_of_the_port(job: MigrationJob) -> list[str]:
+    return [line for line in job.rendered.splitlines() if "of its own for the management port" in line]
+
+
+@pytest.mark.parametrize("target", sorted(ITS_VRF))
+@pytest.mark.parametrize("source, vrf", [
+    ("cisco_iosxe_cli", "Mgmt-vrf"), ("cisco_iosxe_cli", "Mgmt-intf"), ("cisco_nxos", "management"),
+    ("cisco_nxos", "BLUE"), ("arista_eos", "MGMT"), ("arista_eos", "mgmt"), ("arista_eos", "management"),
+])
+def test_the_port_in_a_vrf_that_is_not_the_targets_own_is_said(source: str, vrf: str, target: str) -> None:
+    platform, port, own, words = ITS_VRF[target]
+    job = _job(source, target, _the_port(source, vrf))
+    if source == target or vrf == own:
+        assert _said_of_the_port(job) == []
+        assert job.status.value == "completed"
+        return
+    said = (
+        f"{platform} has a VRF of its own for the management port, {own}, and {words} the "
+        f"port and any routes of VRF {vrf} there"
+    )
+    [line] = _said_of_the_port(job)
+    assert line.strip() == f"! review: {said}"
+    assert f"Review: interface {port} -- {said}." in job.warnings
+    assert job.status.value == "partial"
+    lines = [line.strip() for line in job.rendered.splitlines()]
+    assert lines[lines.index(line.strip()) + 1].endswith(f" {vrf}")
+    assert _by_address(target, job)[MANAGEMENT] == [port]
+
+
+@pytest.mark.parametrize("target", sorted(ITS_VRF))
+@pytest.mark.parametrize("source", ["arista_eos", "cisco_nxos"])
+def test_the_port_in_no_vrf_has_no_line(source: str, target: str) -> None:
+    job = _job(source, target, _the_port(source, ""))
+    assert _said_of_the_port(job) == [] and job.status.value == "completed"
+
+
+@pytest.mark.parametrize("target, named", [
+    ("arista_eos", "Management1"), ("cisco_iosxr", "MgmtEth0/RP0/CPU0/0"),
+])
+def test_an_operator_names_that_vrf_on_eos_and_ios_xr(target: str, named: str) -> None:
+    job = _job("cisco_iosxe_cli", target, _the_port("cisco_iosxe_cli", "Mgmt-vrf"))
+    assert _by_address(target, job)[MANAGEMENT] == [named]
+    assert _said_of_the_port(job) == [] and job.status.value == "completed"
+    assert "review" not in job.rendered
+
+
+@pytest.mark.parametrize("name", ["GigabitEthernet0/0", "GigabitEthernet0", "FastEthernet0", "FastEthernet1"])
+def test_the_vrf_stated_last_says_what_the_port_is(name: str) -> None:
+    def kind(*vrfs: str) -> tuple[str, str]:
+        lines = "".join(f" vrf forwarding {vrf}\n" for vrf in vrfs)
+        [iface] = _tree("cisco_iosxe_cli", f"hostname s1\n!\ninterface {name}\n{lines}!\nend\n").interfaces
+        return iface.vrf, iface.kind
+
+    assert kind("Mgmt-intf") == ("Mgmt-intf", "mgmt")
+    assert kind("Mgmt-intf", "BLUE") == ("BLUE", "")
+    assert kind("BLUE", "Mgmt-intf") == ("Mgmt-intf", "mgmt")
+    twice = "".join(f"interface {name}\n vrf forwarding {vrf}\n!\n" for vrf in ("Mgmt-intf", "BLUE"))
+    [iface] = _tree("cisco_iosxe_cli", f"hostname s1\n!\n{twice}end\n").interfaces
+    assert (iface.vrf, iface.kind) == ("BLUE", "")
 
 
 # ---------------------------------------------------------------------------

@@ -814,17 +814,37 @@ _MGMT_VRF_RE = re.compile(
 #: front port's: only the VRF it is in says which it is.
 _MANAGEMENT_PORT = "gigabitethernet0/0"
 
+#: What other platforms call theirs, in lower case.  "The Gigabit Ethernet
+#: Management port is always GigabitEthernet0" (Cisco, on the ASR 920);
+#: ``FastEthernet0`` is the 2960-X's (Cisco, "Configuring the Ethernet
+#: Management Port").  ``FastEthernet1`` in ``mgmtVrf`` is a Catalyst
+#: 4500's by a config in Cisco's community, and by no page of Cisco's
+#: that was read.  A small router has front ports of these names.
+_OTHER_MANAGEMENT_PORTS = frozenset({"gigabitethernet0", "fastethernet0", "fastethernet1"})
 
-def _is_mgmt_vrf(vrf_name: str) -> bool:
-    """Return True when *vrf_name* matches the management-VRF heuristic.
+#: The VRFs that Cisco's own software makes for the management port, in
+#: lower case: ``Mgmt-intf`` "is dedicated to the Management Ethernet
+#: interface; no other interfaces can join this VRF" (Cisco, ASR 1000),
+#: a Catalyst has ``Mgmt-vrf``, a Catalyst 4500 ``mgmtVrf``.  An operator
+#: may put a router's front port in a VRF called ``management``.
+_MADE_FOR_MANAGEMENT = frozenset({"mgmt-intf", "mgmt-vrf", "mgmtvrf"})
 
-    Used by :func:`_parse_interfaces` to promote the port
-    :data:`_MANAGEMENT_PORT` in a management VRF to ``kind="mgmt"``, so
-    that the port translation gives it the target's management port
-    (AOS-S ``oobm``, say).  See the ``_MGMT_VRF_RE`` comment for the
-    matched name forms.
+
+def _is_the_management_port(name: str, vrf_name: str) -> bool:
+    """Whether the port *name* in the VRF *vrf_name* is the device's
+    management port.
+
+    :func:`_parse_interfaces` gives such a port ``kind="mgmt"``, so that
+    the port translation gives it the target's management port (AOS-S
+    ``oobm``, say).  :data:`_MANAGEMENT_PORT` is one in any VRF whose name
+    says management (``_MGMT_VRF_RE``) and in ``Mgmt-intf``, a port of
+    :data:`_OTHER_MANAGEMENT_PORTS` only in a VRF of
+    :data:`_MADE_FOR_MANAGEMENT`.
     """
-    return bool(_MGMT_VRF_RE.match(vrf_name or ""))
+    made = vrf_name.lower() in _MADE_FOR_MANAGEMENT
+    if name.lower() == _MANAGEMENT_PORT:
+        return made or bool(_MGMT_VRF_RE.match(vrf_name))
+    return made and name.lower() in _OTHER_MANAGEMENT_PORTS
 
 
 # ---------------------------------------------------------------------------
@@ -2066,12 +2086,9 @@ def _parse_interfaces(  # noqa: C901
             # says its kind.  Of any other port the VRF says where its
             # traffic is routed and not what it is: up to 0.9.0 a front
             # port in such a VRF was taken for the management port too,
-            # and came out under the target's name for that one.
-            if (
-                current["name"].lower() == _MANAGEMENT_PORT
-                and _is_mgmt_vrf(vrf_name)
-            ):
-                current["kind"] = "mgmt"
+            # and came out under the target's name for that one.  The VRF
+            # stated last is the port's, so a second line takes it back.
+            current["kind"] = "mgmt" if _is_the_management_port(current["name"], vrf_name) else ""
             return
 
         # ── VRRP dispatch (classic single-line per-attribute form) ──

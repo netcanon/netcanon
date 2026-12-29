@@ -1035,7 +1035,7 @@ def _render_static_route(route) -> str:
 #: AOS-CX has its port ``mgmt`` in a VRF of that name; no page was found
 #: that says whether another interface can be in it.
 _MANAGEMENT_VRFS = ManagementVrfs(
-    "AOS-CX", lambda name: name.lower() == "mgmt", open=frozenset({"mgmt"}),
+    "AOS-CX", lambda name: name.lower() == "mgmt", open=frozenset({"mgmt"}), own="mgmt",
 )
 
 

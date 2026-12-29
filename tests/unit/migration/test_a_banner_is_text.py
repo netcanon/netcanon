@@ -1468,7 +1468,10 @@ BEFORE: dict[str, str] = {
     # `ip routing` line, so the gateway is left out and said
     # (codecs/cisco_iosxe_cli/test_a_gateway_a_router_does_not_use.py):
     # was KITCHEN_SINK_BEFORE_ITS_GATEWAY, below.
-    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "acb1bb71346b",
+    # Moved on purpose, by the kind of one port and nothing else: its
+    # ``GigabitEthernet0`` in ``Mgmt-vrf`` is the management port
+    # (test_a_front_port_in_a_management_vrf.py): was "acb1bb71346b".
+    "synthetic/cisco_iosxe_cli/kitchen_sink.txt": "f2940e347868",
     "iosxe/show_run_simple.txt": "b7afff98990f",
     # Moved on purpose, by two rows and nothing else: two of its VLAN
     # interfaces state `ipv6 address use-link-local-only`
@@ -1673,7 +1676,8 @@ def test_the_kitchen_sink_moved_by_its_gateway_alone() -> None:
     neither ``ip routing`` line: its gateway is left out, and one row
     says so.  With the route put back where its line is and that row
     taken out, the tree is the one pinned before: nothing else moved
-    but the view the row of its restricted community names."""
+    but the view the row of its restricted community names, and the
+    kind of its management port."""
     path = "synthetic/cisco_iosxe_cli/kitchen_sink.txt"
     tree = _parse("cisco_iosxe_cli", _read(path))
     gateway = CanonicalStaticRoute(destination="0.0.0.0/0", gateway="10.0.0.1")
@@ -1691,6 +1695,9 @@ def test_the_kitchen_sink_moved_by_its_gateway_alone() -> None:
         said.replace(named, "") for said in tree.dropped_tier3_sections
     ]
     tree.static_routes.insert(0, gateway)
+    (port,) = [i for i in tree.interfaces if i.name == "GigabitEthernet0"]
+    assert (port.vrf, port.kind) == ("Mgmt-vrf", "mgmt")
+    port.kind = ""
     before = tree.model_dump(mode="json", exclude_defaults=True)
     digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
     assert digest == KITCHEN_SINK_BEFORE_ITS_GATEWAY

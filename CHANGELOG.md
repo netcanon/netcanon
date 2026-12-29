@@ -28,6 +28,28 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An IOS-XE management port that is not `GigabitEthernet0/0` gets the
+  target's management port.**  `GigabitEthernet0` (a router's),
+  `FastEthernet0` (a 2960-X's) and `FastEthernet1` (a Catalyst 4500's)
+  were names no one read: in a job onto another vendor the port kept its
+  Cisco name, and the job was `partial` and listed it.  In a VRF that
+  Cisco's software makes for the port (`Mgmt-intf`, `Mgmt-vrf`, `mgmtVrf`)
+  it is now `Management1` on EOS, `mgmt0` on NX-OS, `oobm` on AOS-S and so
+  on.  In any other VRF, and in none, it is as before, since a small
+  router has front ports of these names.  `GigabitEthernet0/0` is the
+  management port in `Mgmt-intf` too; up to 0.9.0 it came out as a front
+  port there.  Where a port has two `vrf forwarding` lines, the last one
+  says what it is.
+- **A management port in a VRF that is not the target's own is said.**
+  NX-OS, OS10 and AOS-CX have a VRF of their own for the management port
+  (`management`, `management` and `mgmt`).  A port that came from
+  `Mgmt-vrf`, or from any other VRF of another name, was written into a
+  VRF of the source's name on them, with the default route beside it, in
+  a job that could be `completed`.  By Cisco's guide NX-OS takes `mgmt0`
+  in `management` alone, so the switch may not have been reachable for
+  management.  The port now has a review line that names the target's own
+  VRF, and the job is `partial`.  ⚠️ Check an output of 0.9.0 or earlier
+  for these three.
 - **A port that is set up both as a switched and as a routed port holds
   the job.**  A port is one or the other.  A config merged or typed by
   hand can state a switchport mode or a VLAN and an address or a VRF on

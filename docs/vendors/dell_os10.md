@@ -657,6 +657,15 @@ distributed-anycast-gateway concept at all:
   in a VRF of another name, and the job is `partial`.  The line names the
   routes that go with it: a route of that VRF is written `management
   route`, which is right only for the management port's.
+- **The management port in a VRF of another name.**  Dell's steps move the
+  port to VRF `management` (`ip vrf management`, then `interface
+  management`; read as a search excerpt).  As a target, a management port
+  that another platform's config has in a VRF of another name
+  (`Mgmt-vrf`, `MGMT`) is written into it with `ip vrf forwarding`, and
+  its routes as that VRF's, under a review line that names `management`;
+  the job is `partial`.  No page was found that says whether OS10 takes
+  the port in a third VRF.  ⚠️ Up to 0.9.0 nothing was said, and the job
+  could be `completed`: check an output of 0.9.0 or earlier.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
 - **`/vlans/vlan/description`** — OS10 carries exactly one human label

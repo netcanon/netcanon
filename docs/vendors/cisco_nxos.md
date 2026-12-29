@@ -995,8 +995,15 @@ translate it again from `show running-config` as the switch prints it.
   config both came out under one name: check an output of 0.9.0 or
   earlier.  As a target, an interface other than `mgmt0` that another
   platform's config has in a VRF `management` is written in it under a
-  review line, and the job is `partial`: no page was found that says
-  whether NX-OS takes it there.
+  review line, and the job is `partial`: Cisco's Nexus 9000 unicast
+  routing guide says that only `mgmt0` can be in that VRF.
+- **`mgmt0` in a VRF of another name.**  By the same guide `mgmt0` can be
+  in no VRF but `management`.  As a target, a management port that
+  another platform's config has in a VRF of another name (`Mgmt-vrf`,
+  `MGMT`) is written into it, with its routes, under a review line that
+  asks you to put both in `management`, and the job is `partial`.
+  ⚠️ Up to 0.9.0 nothing was said, and the job could be `completed`:
+  check an output of 0.9.0 or earlier.
 - **A route whose next hop is in another VRF is left out.**  NX-OS
   writes `vrf <name>` after a route's next hop for "the VRF for the
   next hop, if it is different from the present VRF" (Cisco, Nexus

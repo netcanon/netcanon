@@ -2238,6 +2238,19 @@ def translate_port_names(  # noqa: C901
         memo[name] = name
         return name
 
+    def as_the_management_port(name: str) -> str | None:
+        """What the target calls its management port, for a *name* the
+        classifier does not know and the parser read as the source's
+        (IOS-XE ``GigabitEthernet0`` in ``Mgmt-vrf``).  ``None`` where the
+        parser says no such thing of it or the target has no name for
+        one: the name is then one nobody could read, as before."""
+        if kind_overrides.get(name) != "mgmt":
+            return None
+        out = target_codec.format_port_identity(PortIdentity(kind="mgmt", original=name))
+        if out:
+            memo[name] = applied[name] = out
+        return out or None
+
     def as_its_port_was(name: str, port: str) -> str:
         """*name*, a unit of *port*, which has no name on the target:
         dropped with it, or -- a LAG with no number in its name -- left
@@ -2337,7 +2350,7 @@ def translate_port_names(  # noqa: C901
             return name
         ident = classified(name)
         if ident is None or ident.kind == "unknown":
-            return left_as_it_is(name)
+            return as_the_management_port(name) or left_as_it_is(name)
         # Apply CanonicalInterface.kind override — used when the source
         # vendor's interface-name alone undersells the role (Cisco
         # ``GigabitEthernet0/0`` with ``vrf forwarding Mgmt-vrf`` is

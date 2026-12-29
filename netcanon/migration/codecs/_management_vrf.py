@@ -1,5 +1,5 @@
 """An interface that is not the management port, in the VRF a platform has
-for that port.
+for that port, and the management port in a VRF that is not that one.
 
 Some platforms have a VRF of their own for the management port, under a
 name of its own: ``management`` on NX-OS and Dell OS10, ``mgmt`` on
@@ -9,6 +9,8 @@ VLAN interface or a loopback in it, and the output then puts that
 interface in the target's own.  Whether the target takes it is said where
 a page says it, and said to be unknown where none was found; the line is
 written either way, so that the interface is in the VRF the source gives.
+The same goes for the other half: a Catalyst's management port is in
+``Mgmt-vrf``, and NX-OS takes its own in ``management`` alone.
 
 A name is compared as it is written: a VRF ``Management`` on a platform
 that has a ``management`` is another one until a page says otherwise.
@@ -36,12 +38,19 @@ class ManagementVrfs:
         closed: Its VRFs that take no other interface, each with whose
             word that is.
         open: Its VRFs of which no page read says whether they do.
+        own: The VRF of the port, where the platform has one name for it
+            and may take the port in no other; ``""`` where an operator
+            names it (EOS, IOS XR) or the renderer says it (Junos).
+        alone: With whose word the port can be in no VRF but *own*;
+            ``""`` where no page read says whether it can.
     """
 
     platform: str
     is_the_port: Callable[[str], bool]
     closed: Mapping[str, str] = field(default_factory=dict)
     open: frozenset[str] = frozenset()
+    own: str = ""
+    alone: str = ""
 
     def says(
         self, iface: CanonicalInterface, routes: Sequence[str] = (),
@@ -57,7 +66,9 @@ class ManagementVrfs:
                 (:func:`routes_by_interface`).
         """
         vrf = iface.vrf
-        if (vrf not in self.open and vrf not in self.closed) or self.is_the_port(iface.name):
+        if self.is_the_port(iface.name):
+            return self._of_the_port(iface)
+        if vrf not in self.open and vrf not in self.closed:
             return ""
         why = (
             f"{self.closed[vrf]} no other interface can be in it -- put it"
@@ -72,6 +83,23 @@ class ManagementVrfs:
         return review(
             f"VRF {vrf} is the one {self.platform} has for its management port, and "
             f"{why} in a VRF of another name{moves}",
+            f"interface {iface.name}",
+        )
+
+
+    def _of_the_port(self, iface: CanonicalInterface) -> str:
+        """The same of *iface*, the management port: due where its VRF is
+        not the platform's own."""
+        if not self.own or iface.vrf in ("", self.own):
+            return ""
+        why = (
+            f"{self.alone} takes the port in no other -- put"
+            if self.alone else
+            "no page found says whether it takes the port in this one -- check that, or put"
+        )
+        return review(
+            f"{self.platform} has a VRF of its own for the management port, {self.own}, "
+            f"and {why} the port and any routes of VRF {iface.vrf} there",
             f"interface {iface.name}",
         )
 
