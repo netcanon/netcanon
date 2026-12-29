@@ -152,6 +152,7 @@ from .port_names import (
     takes_vlan_tagging,
 )
 from .snmp_notify import v3_group_lines, v3_host_lines
+from .vlan_names import written_names
 
 logger = logging.getLogger(__name__)
 
@@ -431,11 +432,11 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     #
     # A member of ``family ethernet-switching vlan members`` is a
     # VLAN's name, an id or a range of ids.  The VLANs this output
-    # defines are written by name; build a vid -> name lookup once,
-    # from the one function the ``set vlans`` block below uses too.
-    vlan_name_by_id: dict[int, str] = {}
-    for _v in tree.vlans:
-        vlan_name_by_id[_v.id] = _vlan_key(_v)
+    # defines are written by name, and by the one name the ``set vlans``
+    # block below gives each of them (:mod:`.vlan_names`).
+    vlan_name_by_id, vlans_named_otherwise = written_names(
+        tree.vlans, junos=tree.source_vendor == "juniper_junos",
+    )
 
     # LAG mode lookup so we know whether to emit ``lacp active /
     # passive`` or static (no LACP).  LAG name is the canonical-side
@@ -875,15 +876,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # A VLAN whose interface has a name Junos does not read as one: its
     # addresses are written there, once.
     elsewhere = vlan_interfaces_by_another_name(tree, routed_units)
+    out.extend(vlans_named_otherwise)
     for vlan in tree.vlans:
-        vlan_key = _vlan_key(vlan)
-        if vlan.name and vlan_key != vlan.name:
-            out.append("# review: " + review(
-                f"VLAN {vlan.id} is named {vlan.name!r} in the source; a "
-                f"Junos member list reads that as "
-                f"{'every VLAN' if vlan.name == 'all' else 'VLAN ids'}, "
-                f"so it is {vlan_key} here"
-            ))
+        vlan_key = vlan_name_by_id[vlan.id]
         out.append(
             f"set vlans {_quote_if_needed(vlan_key)} vlan-id {vlan.id}"
         )
@@ -2183,34 +2178,6 @@ _VLAN_IDS = frozenset(range(1, 4095))
 #: is the width up to which a list is read as a specific statement
 #: (and its VLANs made), so every such list is written as before.
 _LONGEST_RUN_BY_NAME = TRUNK_ALLOWED_SPECIFICITY_BOUND
-
-
-def _reads_as_other_ids(name: str, vid: int) -> bool:
-    """``50`` and ``200-330`` as the name of some other VLAN: what
-    a member list takes for an id and for a range of ids.  A VLAN
-    named by its own number (NX-OS ``vlan 409`` / ``name 409``) is
-    not such a name: the member ``409`` is that VLAN either way.
-    (``str.isdigit``, as the parser reads them, and no pattern.)"""
-    low, dash, high = name.partition("-")
-    if not low.isdigit() or (dash and not high.isdigit()):
-        return False
-    return bool(dash) or int(low) != vid
-
-
-def _vlan_key(vlan: Any) -> str:
-    """The name the output gives a VLAN: its own, or ``VLAN-<id>``.
-
-    ``VLAN-<id>`` for a VLAN with no name, and for a name a member
-    list would read as something else.  ``all`` there is every
-    VLAN (and Junos does not take it as a VLAN's name); another
-    VLAN's number, or a range of numbers, is an id or a range of
-    ids.  A trunk that allows the one VLAN named ``all`` was
-    written as a trunk of every VLAN.
-    """
-    name = vlan.name
-    if not name or name == "all" or _reads_as_other_ids(name, vlan.id):
-        return f"VLAN-{vlan.id}"
-    return name
 
 
 def _runs_of_ids(ids: list[int]) -> list[tuple[int, int]]:

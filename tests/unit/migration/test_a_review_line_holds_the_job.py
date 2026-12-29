@@ -1499,7 +1499,17 @@ def _an_account_in_a_role_its_config_defines(codec: str) -> Callable[[], Canonic
     return lambda: get_codec(codec).parse(_ROLE_FORMS[codec][0])
 
 
+def _vlans_of_one_name() -> CanonicalIntent:
+    """More names of two VLANs each than the Junos output has a line for,
+    and a VLAN named as the one a Junos switch makes itself."""
+    return CanonicalIntent(hostname="s1", vlans=[
+        CanonicalVlan(id=20, name="default"),
+        *(CanonicalVlan(id=vid, name=f"n{vid // 2}") for vid in range(100, 504)),
+    ])
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
+    "VLANs of one name": _vlans_of_one_name,
     "VLAN interfaces under other names": _vlan_interfaces_under_other_names,
     "each kind": _each_kind,
     "a VLAN alone": _a_vlan_alone,

@@ -1016,6 +1016,18 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   `VLAN-<id>`, with a `# review:` line saying so: in a member list
   those names read as every VLAN, or as VLAN ids.  A VLAN named by
   its own number keeps its name.
+- **VLANs that share a name are written as `VLAN-<id>`**, each of them.
+  Junos keeps a VLAN by its name, so a second `set vlans staff vlan-id`
+  line would change the first VLAN's id and take its ports along.  The
+  same goes for a VLAN named like the number of another (`VLAN-21` for
+  VLAN 20), and for one other than VLAN 1 that another platform names
+  `default`: a Junos switch has a VLAN of that name itself, with id 1
+  (Juniper's feature page on the default VLAN, read as a search
+  excerpt).  A `# review:` line names the VLANs and the job is
+  `partial`; set the names you want by hand.  ⚠️ Up to 0.9.0 both VLANs
+  were written under the one name, so a port of the first was a port of
+  the second, and the job could say `completed`: translate such a config
+  again.
 - **A static route whose next hop is an interface**
   (`next-hop et-0/0/24.0`) follows that interface when a translation
   between two Junos configs renames it, and is removed with it when

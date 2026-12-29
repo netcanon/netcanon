@@ -28,6 +28,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Two VLANs with one name are two VLANs in a Junos output.**  Junos
+  keeps a VLAN by its name.  Two VLANs both named `staff` were written as
+  `set vlans staff vlan-id 20` and `set vlans staff vlan-id 21`, which is
+  VLAN 21 alone: a port of VLAN 20 was a port of VLAN 21, and the job
+  could say `completed`.  So was VLAN 20 named `VLAN-21` beside a VLAN 21
+  with no name, and a VLAN other than 1 named `default` gave the switch's
+  own VLAN another id.  Each such VLAN is now named by its number
+  (`VLAN-20`) in every line that refers to it, a comment line in the
+  output says which VLANs shared a name, and the job is `partial`.  Up to
+  0.9.0 the names were written as the source has them: if two VLANs of
+  your config share a name, translate it again.
+
 - **A routed port is in no VLAN, whatever switchport lines are left on
   it.**  A port that says `no switchport` on an IOS-XE, NX-OS, EOS or OS10
   source and still has an access VLAN, a voice VLAN, a trunk line or a
