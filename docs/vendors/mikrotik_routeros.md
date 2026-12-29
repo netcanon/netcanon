@@ -1080,7 +1080,11 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   vendor every VLAN interface of a RouterOS output is on ONE parent
   the renderer chooses: the config's one port with an address or an
   allowed list, or a `bridge1` it adds where there is not exactly
-  one.
+  one, or where that one port has an address and carries no VLAN: no
+  allowed list, no sub-interface, no VLAN interface that names it.
+  ⚠️ Up to 0.9.0 the VLANs of a switch with one routed port and no
+  trunk were written on that port, in a job that could be
+  `completed`: translate such a config again.
 - **A VLAN's `comment=` is its label.**  RouterOS names a VLAN after
   its `/interface vlan` (`vlan10`, `clustervlan100`), and the parser
   reads the `comment=` as the description of the VLAN and of the

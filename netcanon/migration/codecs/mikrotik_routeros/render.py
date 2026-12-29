@@ -1521,10 +1521,12 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
     children, or return None when no clear anchor exists.
 
     Rationale: when the source config is a router-on-stick (single
-    physical / LAG port carrying the LAN IP and all VLAN tags —
-    e.g. OPNsense ``ixl0`` carrying VLAN 10/11/20/100/150 plus the
-    LAN IP), the MikroTik render should bind the VLAN children to
+    physical / LAG port carrying the LAN IP and all VLAN tags),
+    the MikroTik render should bind the VLAN children to
     that port's renamed target name and skip the ``bridge1`` synth.
+    (A VLAN interface whose config states its parent, as OPNsense's
+    ``ixl0`` with VLAN 10/11/20/100/150, is written on that one
+    and does not ask here.)
     When the source is a many-port switching topology (Cisco c9300
     with 24 trunk ports) there's no single anchor and we fall back
     to bridge1.
@@ -1544,7 +1546,14 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
          one port that lists the VLANs, a vPC peer link makes two
          candidates of a switch that has one anchor.)
       3. Returning the unique candidate's ``name`` if and only if
-         exactly ONE candidate exists.
+         exactly ONE candidate exists, and the config puts a VLAN
+         on it: a trunk list, a routed sub-interface, or a VLAN
+         interface that states it as its parent.  A port that has
+         an address and names no VLAN is the parent of none: it is
+         the one routed port of a switch (an uplink, a management
+         port), and the VLANs written on it were tagged on a wire
+         the source sends no tag on.  They go on ``bridge1``, as
+         with several candidates.
 
     The narrow "exactly one" rule avoids over-engineering for the
     multi-parent case (some VLANs on port A, some on port B) —
@@ -1596,8 +1605,16 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
             candidates.append(iface.name)
     if not a_trunk_names_a_vlan:
         candidates.extend(of_every_vlan)
-    if len(candidates) == 1:
-        return candidates[0]
+    if len(candidates) != 1:
+        return None
+    (name,) = candidates
+    if any(
+        (iface.name == name and iface.trunk_allowed_vlans)
+        or iface.vlan_parent == name
+        or (iface.dot1q_vlan is not None and _port_of_unit(iface.name) == name)
+        for iface in tree.interfaces
+    ):
+        return name
     return None
 
 

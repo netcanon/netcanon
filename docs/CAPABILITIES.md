@@ -5000,8 +5000,9 @@ matter; the matrix is honest about both.
     the output marks which device was untagged at the source.  On
     `mikrotik_routeros` every VLAN device of an output from a vendor
     other than RouterOS or FortiOS is on ONE parent -- the config's one port with an address
-    or an allowed list, or `bridge1` where there is not exactly one --
-    whether or not that port carries the VLAN.  (From RouterOS or
+    or an allowed list, or `bridge1` where there is not exactly one,
+    or where that port has an address and carries no VLAN at all --
+    whether or not that port carries this VLAN.  (From RouterOS or
     FortiOS, a VLAN device is written on the parent its config
     states.)
   * **A Junos output is ELS grammar** (`interface-mode trunk`,

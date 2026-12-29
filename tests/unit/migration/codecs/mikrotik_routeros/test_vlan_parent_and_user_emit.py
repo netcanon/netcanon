@@ -74,16 +74,17 @@ pytestmark = pytest.mark.unit
 
 
 def test_vlans_with_explicit_parent_dont_synthesize_bridge():
-    """Single non-VLAN/non-bridge/non-LAG interface with an L3 IP =
-    the VLAN parent.  Output binds VLANs to that interface and
-    emits NO ``/interface bridge add`` line.  Mirrors the OPNsense
-    supergate smoke-test shape after rename: ``ixl0`` becomes
-    ``sfp-sfpplus1`` carrying the LAN IP, with five VLANs alongside.
+    """Single non-VLAN/non-bridge/non-LAG interface with an L3 IP and
+    the VLANs on it = the VLAN parent.  Output binds VLANs to that
+    interface and emits NO ``/interface bridge add`` line.  Mirrors
+    the OPNsense supergate smoke-test shape after rename: ``ixl0``
+    becomes ``sfp-sfpplus1`` carrying the LAN IP and five VLANs.
     """
     intent = CanonicalIntent(
         interfaces=[
             CanonicalInterface(
                 name="sfp-sfpplus1",
+                trunk_allowed_vlans=[10, 11, 20, 100, 150],
                 ipv4_addresses=[
                     CanonicalIPv4Address(
                         ip="192.168.88.2", prefix_length=24,
@@ -114,6 +115,35 @@ def test_vlans_with_explicit_parent_dont_synthesize_bridge():
         ), f"VLAN {vid} did not bind to sfp-sfpplus1:\n{out}"
     # No phantom bridge-bound VLANs.
     assert "interface=bridge1" not in out
+
+
+def test_one_routed_port_with_no_vlan_on_it_is_not_the_parent():
+    """The one port with an address carries no VLAN: no allowed list, no
+    sub-interface, no VLAN interface that names it.  The VLANs were
+    written on it all the same, tagged where the source sends no tag.
+    """
+    intent = CanonicalIntent(
+        interfaces=[
+            CanonicalInterface(
+                name="sfp-sfpplus1",
+                ipv4_addresses=[
+                    CanonicalIPv4Address(
+                        ip="192.168.88.2", prefix_length=24,
+                    ),
+                ],
+            ),
+        ],
+        vlans=[
+            CanonicalVlan(id=10, name="USER VLAN"),
+            CanonicalVlan(id=11, name="MGMT VLAN"),
+        ],
+    )
+
+    out = render_intent(intent)
+
+    assert "add name=bridge1" in out
+    assert out.count("interface=bridge1 name=vlan") == 2
+    assert "interface=sfp-sfpplus1 name=vlan" not in out
 
 
 def test_vlans_without_explicit_parent_still_synthesize_bridge():
@@ -154,6 +184,7 @@ def test_vlans_with_explicit_parent_lan_ip_and_vlans_share_parent():
             CanonicalInterface(
                 name="sfp-sfpplus1",
                 description="LAN",
+                trunk_allowed_vlans=[10, 11],
                 ipv4_addresses=[
                     CanonicalIPv4Address(
                         ip="192.168.88.2", prefix_length=24,
@@ -258,6 +289,7 @@ def test_loopback_excluded_from_parent_candidates():
         interfaces=[
             CanonicalInterface(
                 name="sfp-sfpplus1",
+                trunk_allowed_vlans=[10],
                 ipv4_addresses=[
                     CanonicalIPv4Address(
                         ip="192.168.88.2", prefix_length=24,
