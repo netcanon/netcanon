@@ -19,8 +19,9 @@ By HPE's pages, read as search excerpts:
   its address from advertisements is not written beside any address.
 
 The output is for no one release, so it keeps to the smallest of these
-limits: the first VLAN interface that asks has the client, and a review
-line on each other says which has it.  A config from AOS-CX itself is
+limits: the first VLAN interface that asks and is not shut down has the
+client, the first of all where each is, and a review line on each other
+says which has it.  A config from AOS-CX itself is
 written as it was, since its switch takes what it printed; only a DHCP
 client beside a static address has a review line there too.
 
@@ -99,9 +100,11 @@ def client_lines(
         carriers: The names of the ports that have sub-interfaces.
         own: Whether the config is from AOS-CX, whose limits it then keeps.
     """
-    asks_v4, static_v4, members = set(), set(), set()
+    asks_v4, static_v4, members, shut = set(), set(), set(), set()
     for iface in ticked(interfaces):
         name = iface.name.lower()
+        if not iface.enabled:
+            shut.add(name)
         if iface.dhcp_client and _is_a_vlan(name):
             asks_v4.add(name)
         if iface.ipv4_addresses:
@@ -111,7 +114,18 @@ def client_lines(
     static_v6 = static_ipv6_by_name(interfaces)
     lines: dict[int, list[str]] = {}
     # The VLAN interface that has each of the two DHCP clients.
-    holder: dict[str, str] = {}
+    asking: dict[str, list[str]] = {"ip dhcp": [], "ipv6 dhcp": []}
+    for iface in ticked(interfaces):
+        name = iface.name.lower()
+        if name in asks_v4 and name not in static_v4:
+            asking["ip dhcp"].append(iface.name)
+        if (
+            iface.dhcp_client_v6 == "dhcp6" and _is_a_vlan(name)
+            and not has_a_global_ipv6(static_v6.get(name, []))
+            and not _why_the_port_takes_none(iface, name in members, iface.name in carriers)
+        ):
+            asking["ipv6 dhcp"].append(iface.name)
+    holder = {form: _first_in_service(names, shut) for form, names in asking.items()}
     autoconfigured = 0
 
     for place, iface in enumerate(ticked(interfaces)):
@@ -121,10 +135,9 @@ def client_lines(
             asks_v4.discard(name)
             if name in static_v4:
                 found.append(_said(iface, client_beside_an_address("ip dhcp")))
-            elif not own and "ip dhcp" in holder:
-                found.append(_said(iface, _has_it_already("ip dhcp", holder["ip dhcp"])))
+            elif not own and name != holder["ip dhcp"].lower():
+                found.append(_said(iface, _another_has_it("ip dhcp", holder["ip dhcp"])))
             else:
-                holder["ip dhcp"] = iface.name
                 found.append("    ip dhcp")
         client = iface.dhcp_client_v6
         if client in _IPV6_FORMS and "ipv6" not in left_out(iface):
@@ -143,10 +156,9 @@ def client_lines(
                 autoconfigured += 1
                 past = autoconfigured > _AUTOCONFIGURED and not own
                 found.append(_said(iface, _PAST_THE_LIMIT) if past else f"    {form}")
-            elif not own and form in holder:
-                found.append(_said(iface, _has_it_already(form, holder[form])))
+            elif not own and name != holder[form].lower():
+                found.append(_said(iface, _another_has_it(form, holder[form])))
             else:
-                holder[form] = iface.name
                 # A link-local address the interface states is one.
                 found += [f"    {form}"] if stated else [_LINK_LOCAL, f"    {form}"]
         if found:
@@ -166,9 +178,17 @@ def _why_the_port_takes_none(iface: CanonicalInterface, member: bool, carrier: b
     return ""
 
 
-def _has_it_already(form: str, holder: str) -> str:
+def _first_in_service(names: Sequence[str], shut: Collection[str]) -> str:
+    """The first of *names* that is not in *shut*, which holds names in lower
+    case, or the first of all where each is: a client on an interface that
+    is shut down asks for nothing."""
+    up = (name for name in ticked(names) if name.lower() not in shut)
+    return next(up, "".join(names[:1]))
+
+
+def _another_has_it(form: str, holder: str) -> str:
     """The words of the review line of a VLAN interface that is a DHCP
-    client, where *holder* is one already."""
+    client on the source, where *holder* is the one in the output."""
     family, takes = (
         ("an address", "AOS-CX 10.13 takes a DHCP client on one VLAN at a time, 10.17 on several")
         if form == "ip dhcp" else

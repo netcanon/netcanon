@@ -28,6 +28,15 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX port whose address is not read holds the job.**  `ip dhcp`
+  under a port, a LAG or a loopback, and an `ip static` that is not the
+  management port's one address, are not translated.  Up to 0.9.0 a row
+  said so in jobs that said `completed`; now the job is `partial`.
+  An `ip dhcp` that a later `no ip dhcp` takes back has no row.
+- **On AOS-CX a VLAN interface that is shut down does not have the DHCP
+  client before one that is up.**  The output has `ip dhcp` and
+  `ipv6 dhcp` on one VLAN each, and that is now the first interface that
+  is not shut down.
 - **A VLAN the source has out of service is not in service in the output
   without a word.**  `state suspend` (EOS, IOS-XE, NX-OS) and `shutdown`
   (AOS-CX, IOS-XE, NX-OS) under a `vlan` line, and `shutdown vlan <id>`

@@ -114,7 +114,8 @@ class TestEachForm:
     def test_an_ip_static_not_read_is_said(self, line: str) -> None:
         text = f"interface mgmt\n    no shutdown\n    {line}\n"
         assert _rows(text) == [
-            "interface ip static: the `ip static` address of 1 interface(s) (mgmt) is not read",
+            "interface ip static: the `ip static` address of 1 interface(s) (mgmt) is not read; "
+            "the job is partial for this",
         ]
         assert _iface(text, "mgmt").ipv4_addresses == []
 
@@ -124,7 +125,8 @@ class TestEachForm:
             "    ip static 198.51.100.11/24\n"
         )
         assert _rows(text) == [
-            "interface ip static: the `ip static` address of 1 interface(s) (mgmt) is not read",
+            "interface ip static: the `ip static` address of 1 interface(s) (mgmt) is not read; "
+            "the job is partial for this",
         ]
         assert [a.ip for a in _iface(text, "mgmt").ipv4_addresses] == ["198.51.100.10"]
 
@@ -132,7 +134,7 @@ class TestEachForm:
         text = "interface 1/1/1\n    routing\n    ip dhcp\n"
         assert _rows(text) == [
             "interface ip dhcp: the DHCP client (`ip dhcp`) of 1 interface(s) (1/1/1) "
-            "is not read",
+            "is not read; the job is partial for this",
         ]
         assert _iface(text, "1/1/1").dhcp_client is False
 
@@ -144,7 +146,8 @@ class TestEachForm:
     def test_an_ip_static_of_another_interface_is_said(self) -> None:
         text = "interface 1/1/1\n    routing\n    ip static 198.51.100.10/24\n"
         assert _rows(text) == [
-            "interface ip static: the `ip static` address of 1 interface(s) (1/1/1) is not read",
+            "interface ip static: the `ip static` address of 1 interface(s) (1/1/1) is not read; "
+            "the job is partial for this",
         ]
         assert _iface(text, "1/1/1").ipv4_addresses == []
 

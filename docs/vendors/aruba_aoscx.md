@@ -65,8 +65,11 @@ and the symmetric-IRB L3 VNI of a VRF.
   default gateway of 1 interface(s) (mgmt) is not read`), as one
   names an `ip static` of any other form.  Its `ip dhcp` is read as
   the port's DHCP client, as a VLAN interface's is; under another
-  interface `ip dhcp` is a row.  Onto AOS-CX the management port is written `ip dhcp` if it
-  takes its address from DHCP, and otherwise its first IPv4 address
+  interface `ip dhcp` is a row.  The rows of `ip dhcp` and `ip static`
+  hold the job `partial`, since the interface has no address in the
+  output (⚠️ up to 0.9.0 the job could say `completed`).  Onto AOS-CX the
+  management port is written `ip dhcp` if it takes its address from DHCP,
+  and otherwise its first IPv4 address
   as `ip static`, from any vendor; any other address is a `!`
   comment line with `review:`, and the job is `partial`.  ⚠️ Up to
   0.8.2 the address, the gateway and `ip dhcp` were dropped with
@@ -450,8 +453,9 @@ came out shut.
   page, give the limits the output keeps to:
   - `ip dhcp` on one VLAN at a time (10.13; 10.17 takes several) and
     `ipv6 dhcp` on one (10.15 and 10.16): the first VLAN interface of the
-    output has it, and a `! review:` line on each other names the one
-    that has.  The two are counted apart.
+    output that is not shut down has it (the first of all, if each is),
+    and a `! review:` line on each other names the one that has.  The two
+    are counted apart.
   - `ipv6 dhcp` wants a link-local address: `ipv6 address link-local` is
     written ahead of it, unless the interface states one of its own.
   - at most 15 addresses from `ipv6 address autoconfig` (10.10): each
@@ -463,7 +467,10 @@ came out shut.
   - a port that is switched, in a LAG or has sub-interfaces has a
     `! review:` line in place of the client.
 
-  Each such line holds the job `partial`.  A config from AOS-CX itself
+  Each such line holds the job `partial`.  **Check a client on an
+  interface that is in a VRF:** it is written below `vrf attach` with no
+  `! review:` line, and no page found says whether the switch takes the
+  two together.  A config from AOS-CX itself
   keeps every client its switch printed, but for a DHCP client beside a
   static address, which has the line there too.  **Check VLAN 1 on a 6000, 6100
   or 4100i:** `ip dhcp` is on there by default, so by the one-VLAN limit

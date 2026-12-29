@@ -123,6 +123,62 @@ def test_the_first_vlan_of_the_output_has_the_client(client: str, form: str, rel
     assert job.status.value == "completed", job.warnings
 
 
+_DOWN = " shutdown\n"
+
+
+@pytest.mark.parametrize(("client", "form"), [(_V4, "ip dhcp"), (_DHCP, "ipv6 dhcp")])
+def test_an_interface_that_is_shut_down_goes_last(client: str, form: str) -> None:
+    """Its client asks for nothing, and one that is up would have none."""
+    job = _job(("Vlan10", _DOWN + client), ("Vlan20", client), ("Vlan30", client))
+    assert form in _stanzas(job.rendered, "vlan 20")[0]
+    for name in ("vlan 10", "vlan 30"):
+        (lines,) = _stanzas(job.rendered, name)
+        assert len(lines) == 2 and _is_said(lines[1], form, "vlan 20 has it here"), lines
+    assert job.status.value == "partial"
+    # Where each is shut down the first has it, as where each is up.
+    job = _job(("Vlan10", _DOWN + client), ("Vlan20", _DOWN + client))
+    assert _stanzas(job.rendered, "vlan 10")[0][0] == "shutdown"
+    assert form in _stanzas(job.rendered, "vlan 10")[0]
+    assert _is_said(_stanzas(job.rendered, "vlan 20")[0][1], form, "vlan 10 has it here")
+
+
+@pytest.mark.parametrize(("client", "static", "form"), [
+    (_V4, _STATIC_V4, "ip dhcp"), (_DHCP, _STATIC_V6, "ipv6 dhcp"),
+])
+def test_one_with_an_address_takes_no_place(client: str, static: str, form: str) -> None:
+    """It is written without the client, so it is not the one that has it."""
+    job = _job(("Vlan10", client + static), ("Vlan20", _DOWN + client), ("Vlan30", _DOWN + client))
+    assert form in _stanzas(job.rendered, "vlan 20")[0]
+    assert _is_said(_stanzas(job.rendered, "vlan 30")[0][1], form, "vlan 20 has it here")
+
+
+@pytest.mark.parametrize(("name", "lines"), [
+    # A port has no `ipv6 dhcp`, and neither has a VLAN interface that is
+    # written as a switched port.
+    ("GigabitEthernet1/0/5", _ROUTED + _DHCP),
+    ("Vlan10", " switchport mode access\n" + _DHCP),
+])
+def test_one_that_is_written_no_client_takes_no_place(name: str, lines: str) -> None:
+    job = _job((name, lines), ("Vlan20", _DOWN + _DHCP))
+    assert _stanzas(job.rendered, "vlan 20") == [["shutdown", *_DHCPV6_LINES]]
+
+
+@pytest.mark.parametrize(("client", "form"), [(_V4, "ip dhcp"), (_DHCP, "ipv6 dhcp")])
+def test_a_name_in_capitals_is_the_same_interface(client: str, form: str) -> None:
+    text = f"hostname sw\nvlan 10,20\n!\ninterface Vlan10\n shutdown\n{client}!\ninterface Vlan20\n{client}!\nend\n"
+    job = run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec("aruba_aoscx"), text,
+        port_rename_map={"Vlan10": "VLAN 10", "Vlan20": "VLAN 20"},
+    )
+    assert form in _stanzas(job.rendered, "VLAN 20")[0]
+    assert _is_said(_stanzas(job.rendered, "VLAN 10")[0][1], form, "VLAN 20 has it here")
+
+
+def test_a_client_in_the_stanza_that_is_not_shut_is_shut_all_the_same() -> None:
+    job = _job(("Vlan10", _DOWN), ("Vlan10", _V4), ("Vlan20", _V4))
+    assert "ip dhcp" in _stanzas(job.rendered, "vlan 20")[0]
+
+
 def test_the_two_families_are_counted_apart() -> None:
     job = _job(("Vlan10", _V4), ("Vlan20", _DHCP), ("GigabitEthernet1/0/5", _ROUTED + _AUTO))
     assert _stanzas(job.rendered, "vlan 10") == [["no shutdown", "ip dhcp"]]
@@ -292,6 +348,32 @@ def test_a_port_keeps_its_row(line: str) -> None:
     tree = get_codec("aruba_aoscx").parse(text)
     named = [row for row in tree.dropped_tier3_sections if "(1/1/5) is not read" in row]
     assert len(named) == (line == "ip dhcp") and not _the(tree, "1/1/5").dhcp_client
+
+
+@pytest.mark.parametrize("target", ["aruba_aoscx", "arista_eos", "juniper_junos"])
+@pytest.mark.parametrize(("header", "line"), [
+    ("interface 1/1/5", "ip dhcp"),
+    ("interface lag 5", "ip dhcp"),
+    ("interface loopback 5", "ip dhcp"),
+    ("interface 1/1/5", "ip static 198.51.100.10/24"),
+])
+def test_an_address_not_read_holds_the_job(header: str, line: str, target: str) -> None:
+    """The switch gives the interface an address, and the output does not."""
+    def job(*lines: str):
+        body = "".join(f"    {each}\n" for each in lines)
+        return run_plan_with_checked_names(
+            get_codec("aruba_aoscx"), get_codec(target), f"hostname sw\n{header}\n{body}",
+            port_rename_map={},
+        )
+    assert job("no shutdown").status.value == "completed"
+    held = job("no shutdown", line)
+    assert held.status.value == "partial"
+    assert [row.endswith("the job is partial for this") for row in held.dropped_tier3_sections] == [True]
+    if line == "ip dhcp":
+        # The later statement holds, in either order and in another stanza.
+        assert job(line, "no ip dhcp").status.value == "completed"
+        assert job(line, "exit\n" + header, "no ip dhcp").status.value == "completed"
+        assert job("no ip dhcp", line).status.value == "partial"
 
 
 def test_the_management_port_is_read_and_written_as_before() -> None:

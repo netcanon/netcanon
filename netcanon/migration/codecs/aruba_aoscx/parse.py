@@ -115,6 +115,7 @@ from ..._bonds import HASH_NOT_READ
 from ..._tier3_detection import (
     is_an_aoscx_section_line,
     left_out_rows,
+    row_that_holds_the_job,
     unread_top_level_rows,
 )
 from ..._user_secrets import classify_hash
@@ -525,6 +526,9 @@ _NOT_READ: dict[str, str] = {
     # stanza (netcanon.migration._bonds).
     "hash": HASH_NOT_READ,
 }
+#: The kinds whose row holds the job ``partial``: the interface has no
+#: address in the output where the switch gives it one.
+_LEAVES_NO_ADDRESS = frozenset({"ip static", "ip dhcp"})
 #: How many interfaces a row names; the rest are counted.
 _NAMED_IN_A_ROW = 3
 
@@ -1636,6 +1640,7 @@ def _on_what_no_reader_takes(
     elif client := _IP_DHCP_RE.match(line):
         if client.group(1) or current["name"].lower().startswith(("mgmt", "vlan")):
             current["dhcp_client"] = not client.group(1)
+            not_read.get("ip dhcp", {}).pop(current["name"], None)
             return True
         kind = "ip dhcp"
     elif _LAG_HASH_RE.match(line):
@@ -2971,7 +2976,7 @@ def _not_read_rows(not_read: dict[str, dict[str, None]]) -> list[str]:
     :func:`_parse_interfaces` found and no reader takes: one a kind,
     naming the first few interfaces and counting them all, never a
     value.  Each is in force on the switch, so the row is a section,
-    not a statement left out."""
+    not a statement left out, and one for an address holds the job."""
     rows = []
     for kind, text in _NOT_READ.items():
         names = list(not_read.get(kind, ()))
@@ -2980,7 +2985,8 @@ def _not_read_rows(not_read: dict[str, dict[str, None]]) -> list[str]:
         shown = ", ".join(names[:_NAMED_IN_A_ROW])
         if len(names) > _NAMED_IN_A_ROW:
             shown += ", ..."
-        rows.append(f"interface {kind}: " + text.format(count=len(names), names=shown))
+        row = f"interface {kind}: " + text.format(count=len(names), names=shown)
+        rows.append(row_that_holds_the_job(row) if kind in _LEAVES_NO_ADDRESS else row)
     return rows
 
 
