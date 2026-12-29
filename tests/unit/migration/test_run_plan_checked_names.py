@@ -2716,7 +2716,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # from (0, 0, 12, 0, 0, 0, 0): NX-OS writes each of those groups in
     # its vrrpv3 form, under no review line, so the two jobs are
     # `partial` for their names alone (+2 a hardware port dropped).
-    "dell_os10": (0, 0, 14, 0, 0, 0, 0),
+    # And from (0, 0, 14, 0, 0, 0, 0): the management port of five inputs
+    # takes an IPv6 address from a router's advertisements, which is read
+    # now.  AOS-S is not written it, and the row that says so holds those
+    # jobs onto AOS-S before a name is checked (-5 a hardware port
+    # dropped).
+    "dell_os10": (0, 0, 9, 0, 0, 0, 0),
     # From (0, 0, 0, 0, 0, 11): AOS-S writes a DHCP pool, and
     # `/dhcp-servers/pool` is supported there.  Onto AOS-S the job of
     # a capture with one pool had been `partial` for that path alone;
@@ -3062,8 +3067,10 @@ class TestEveryCommittedCapture:
         # IOS-XE CLI jobs held by a port that borrows its address.
         # And from [43, 0, 36, 2, 23, 13, 0] and 117: -4 at index 0 and -1
         # at index 5, five jobs held by a client the target does not write.
-        assert by_reason == [39, 0, 36, 2, 23, 12, 0]
-        assert sum(by_reason) == 112
+        # And from [39, 0, 36, 2, 23, 12, 0] and 112: -5 at index 2, five
+        # OS10 jobs held the same way, now that their IPv6 client is read.
+        assert by_reason == [39, 0, 31, 2, 23, 12, 0]
+        assert sum(by_reason) == 107
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

@@ -376,7 +376,7 @@ class DellOS10Codec(CodecBase):
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
                     "OS10 spells this `ipv6 address autoconfig` / `ipv6 "
-                    "address dhcp`; the codec neither reads nor writes them. "
+                    "address dhcp`; the codec reads both and writes neither. "
                     "The interface is written without, a row of the job "
                     "names it, and the job is `partial`."
                 ),

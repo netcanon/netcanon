@@ -1390,7 +1390,9 @@ BEFORE: dict[str, str] = {
     # `stacking` stanzas are listed among the sections not translated
     # (TestArubaAOSSStack): were "a4e275c2c670" and "fa27e0f87457".
     "real/aruba_aoss/hpe_community_5406rzl2_kb1515.cfg": "d7586dbd6f65",
-    "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "518a294b351d",
+    # And again, by the DHCPv6 client of its VLAN 1 and nothing else
+    # (test_an_ipv6_client_is_read.py): was "518a294b351d".
+    "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "c7564d47ad82",
     "synthetic/aruba_aoss/kitchen_sink.cfg": "ff31e3d3fd46",
     "aruba_aoss/show_run_simple.txt": "3f86d912a75c",
     "real/cisco_iosxe/batfish_cisco_aaa.txt": "efa50219e6d1",
@@ -1522,7 +1524,10 @@ BEFORE: dict[str, str] = {
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "aba515878b67",
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "d90df897bc10".
-    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "19f0382e5a58",
+    # And again, by the IPv6 address its management port takes from a
+    # router's advertisements and nothing else
+    # (test_an_ipv6_client_is_read.py): was "19f0382e5a58".
+    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "f51e9f919098",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "34857fa6db7b".  And
@@ -1532,7 +1537,10 @@ BEFORE: dict[str, str] = {
     # again, by one row and nothing else: its indented lines under a `!`,
     # which no reader takes, are said
     # (codecs/dell_os10/test_lines_in_no_stanza.py): was "c94b20e9e87f".
-    "real/dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg": "92979ed39e91",
+    # And again, by the IPv6 address its management port takes from a
+    # router's advertisements and nothing else
+    # (test_an_ipv6_client_is_read.py): was "92979ed39e91".
+    "real/dell_os10/dellgeos_S5212F-TOR1-Advanced.cfg": "f057d7240eec",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "621b35863c2d".  And
@@ -1541,7 +1549,10 @@ BEFORE: dict[str, str] = {
     # again, by one row and nothing else: its indented lines under a `!`,
     # which no reader takes, are said
     # (codecs/dell_os10/test_lines_in_no_stanza.py): was "4715570ab1e7".
-    "real/dell_os10/dellgeos_S5212F-TOR1-Universal.cfg": "19b05f580c47",
+    # And again, by the IPv6 address its management port takes from a
+    # router's advertisements and nothing else
+    # (test_an_ipv6_client_is_read.py): was "19b05f580c47".
+    "real/dell_os10/dellgeos_S5212F-TOR1-Universal.cfg": "3d811240fa8e",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "a115f3940371".  And
@@ -1550,7 +1561,10 @@ BEFORE: dict[str, str] = {
     # again, by one row and nothing else: its indented lines under a `!`,
     # which no reader takes, are said
     # (codecs/dell_os10/test_lines_in_no_stanza.py): was "476261bfdd89".
-    "real/dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg": "51f2d030f97f",
+    # And again, by the IPv6 address its management port takes from a
+    # router's advertisements and nothing else
+    # (test_an_ipv6_client_is_read.py): was "51f2d030f97f".
+    "real/dell_os10/dellgeos_S5212F-TOR2-Advanced.cfg": "870b39cef2e0",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "c6abd209a7bc".  And
@@ -1559,7 +1573,10 @@ BEFORE: dict[str, str] = {
     # again, by one row and nothing else: its indented lines under a `!`,
     # which no reader takes, are said
     # (codecs/dell_os10/test_lines_in_no_stanza.py): was "635f162610d4".
-    "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "a4fd2c1033f5",
+    # And again, by the IPv6 address its management port takes from a
+    # router's advertisements and nothing else
+    # (test_an_ipv6_client_is_read.py): was "a4fd2c1033f5".
+    "real/dell_os10/dellgeos_S5212F-TOR2-Universal.cfg": "b32130e1c342",
     # Moved on purpose, by its two SNMPv3 users and nothing else: each is
     # in a group the config does not declare, which grants it no access,
     # and the tree says so (`group_access` "none",

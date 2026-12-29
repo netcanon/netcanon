@@ -1010,10 +1010,19 @@ class TestRoundTrip:
         that the canonical representation STABILISES after one
         round-trip; otherwise the codec is lossy in a way that compounds,
         or non-deterministic in render.
+
+        The IPv6 address the management port of the device's own dump
+        takes from a router's advertisements is read and not written,
+        which the codec declares and a row of the job says.
         """
         first = codec.parse(raw)
         rendered = codec.render(first)
         second = codec.parse(rendered)
+        lost = [i for i in first.interfaces if i.dhcp_client_v6]
+        assert [i.name for i in lost] == (["mgmt1/1/1"] if raw is _DEVICE_DUMP else [])
+        for iface in lost:
+            assert "ipv6" in codec.clients_left_out(iface)
+            iface.dhcp_client_v6 = ""
         assert _compare(first) == _compare(second)
 
     def test_render_output_reparses_without_raising(self, codec):

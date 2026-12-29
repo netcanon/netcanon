@@ -158,6 +158,17 @@ timestamp if your timezone matters for an audit.
   VLAN with `ip address dhcp-bootp` in an AOS-S output you have, whose
   interface is shut down on the source.
 
+- **An IPv6 address from the network is read from five more platforms.**
+  Up to 0.9.0 the parsers of OS10 and AOS-S (`ipv6 address dhcp`,
+  `ipv6 address autoconfig`), NX-OS and IOS XR (`ipv6 address dhcp`) and
+  AOS-CX (`ipv6 address autoconfig`) did not read the line, nor did the
+  IOS XR parser read `ipv4 address dhcp`: the interface came out with no
+  address, in jobs that could say `completed`.  It is an IPv6 client on a
+  target that has one now, and has a row on the others.  An interface
+  that states both is translated as the DHCP client, and a row that holds
+  the job `partial` names the other.  Look at the management ports and
+  the VLANs of an output you have from these platforms.
+
 - **A DHCP pool of a Junos config is on the interface that serves it.**
   A `dhcp-local-server` group can bind many interfaces.  Up to 0.9.0 its
   last one was taken, whatever its address, so a pool could come out on

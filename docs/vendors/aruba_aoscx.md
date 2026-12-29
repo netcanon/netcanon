@@ -433,9 +433,11 @@ came out shut.
   timezone`, `spanning-tree`) is discarded on parse; a synthesised banner is emitted on render.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes an IPv4 DHCP client on the management port only
-  (`ip dhcp`), and no IPv6 one: another interface is written without
-  one, a row of the job names it, and the job is `partial`.  ⚠️ Up to
-  0.9.0 no row did, and the job could say `completed`.
+  (`ip dhcp`).  It reads an IPv6 address made from a router's
+  advertisements (`ipv6 address autoconfig`) and writes none.  Another
+  interface is written without one, a row of the job names it, and the
+  job is `partial`.  ⚠️ Up to 0.9.0 no row did, the IPv6 line was not
+  read, and the job could say `completed`.
 
 ## What we don't do
 

@@ -184,6 +184,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
+from .._ipv6_clients import Ipv6Clients
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from .._unnumbered import Unnumbered
 from ..base import ParseError
@@ -314,6 +315,13 @@ _IPV6_MTU_RE = re.compile(r"^\s+ipv6\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 _IPV4_RE = re.compile(
     r"^\s+ipv4\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)",
     re.IGNORECASE,
+)
+#: ``ipv4 address dhcp``: a management port takes its IPv4 address from
+#: a DHCP server (``CanonicalInterface.dhcp_client``; Cisco's IOS XR
+#: guides, read as search excerpts).  Up to 0.9.0 it was not read, and
+#: nothing said so.  ``ipv6 address dhcp`` is :mod:`.._ipv6_clients`'s.
+_IPV4_DHCP_RE = re.compile(
+    r"^[^\S\n]+(no[^\S\n]+)?ipv4[^\S\n]+address[^\S\n]+dhcp(?!\S)", re.IGNORECASE,
 )
 #: ``ipv6 address 2001:db8::1/64`` — CIDR form.  What is after it is
 #: read by its words (:func:`_on_an_address_line`): up to 0.9.0 an
@@ -1268,11 +1276,14 @@ def parse_intent(raw: str) -> CanonicalIntent:
     unread_ends: dict[str, dict[str, None]] = {}
     borrowed = Unnumbered()
     after = _address_words()
-    intent.interfaces = _parse_interfaces(raw, unread_ends, borrowed, after)
+    clients = Ipv6Clients()
+    intent.interfaces = _parse_interfaces(raw, unread_ends, borrowed, after, clients)
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
     intent.dropped_tier3_sections.extend(borrowed.rows())
     borrowed.stay_routed(intent.interfaces)
     intent.dropped_tier3_sections.extend(after.rows())
+    clients.into(intent.interfaces)
+    intent.dropped_tier3_sections.extend(clients.rows())
 
     # VRF declarations (top-level ``vrf <name>`` stanzas: description +
     # route-target import/export).  The route-distinguisher lives in the
@@ -1525,6 +1536,7 @@ def _parse_interfaces(
     unread_ends: dict[str, dict[str, None]] | None = None,
     borrowed: Unnumbered | None = None,
     after: AddressWords | None = None,
+    clients: Ipv6Clients | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from IOS-XR config text.
 
@@ -1552,6 +1564,9 @@ def _parse_interfaces(
         after: Given the words behind each address, for the rows the
             caller makes of them
             (:class:`.._address_words.AddressWords`).
+        clients: Given each interface that takes an IPv6 address from
+            the network, which the caller puts on the records
+            (:class:`.._ipv6_clients.Ipv6Clients`).
 
     Returns:
         The interfaces, in the order of their stanzas.
@@ -1591,7 +1606,13 @@ def _parse_interfaces(
             except ValueError:
                 pass
             return
-        if _on_an_address_line(line, current, after):
+        dhcp = _IPV4_DHCP_RE.match(line)
+        if dhcp:
+            current["dhcp_client"] = not dhcp.group(1)
+            return
+        if _on_an_address_line(line, current, after) or (
+            clients is not None and clients.line(current["name"], line)
+        ):
             return
         bm = _BUNDLE_ID_RE.match(line)
         if bm:
@@ -1684,6 +1705,7 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
             )
             for a in raw.get("ipv6", [])
         ],
+        dhcp_client=raw.get("dhcp_client", False),
         vrf=raw.get("vrf", ""),
         lag_member_of=raw.get("lag_member_of"),
         dot1q_vlan=raw.get("dot1q_vlan"),  # GAP 7: routed-subif 802.1Q tag

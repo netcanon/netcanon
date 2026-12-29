@@ -1835,6 +1835,14 @@ the policy locally:
   pool to `pooled(port, address)`; `stay_routed(interfaces, ports)` keeps
   a port routed whose only address was left out.
 
+* **`netcanon/migration/codecs/_ipv6_clients.py`** -- an IPv6 address
+  an interface takes from the network (`ipv6 address dhcp`, `ipv6
+  address autoconfig`), for the AOS-CX, AOS-S, NX-OS, OS10 and IOS XR
+  parsers.  A parser hands each line of an interface to
+  `Ipv6Clients().line(port, line)`, and `into(interfaces)` puts what it
+  read on the records; `rows()` names each interface that states both,
+  of which the tree holds one.
+
 * **`netcanon/migration/codecs/_lost_statements.py`** -- what a source
   states and the tree does not hold, where a target may still write it:
   Junos to Junos, an applied configuration group is written back with

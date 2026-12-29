@@ -113,11 +113,12 @@ they carry real password hashes), not inferred from another vendor:
   :func:`_synthesize_vlans_from_svis` plus the shared switchport
   projection are the ONLY sources of ``intent.vlans``.
 
-* ``ipv6 address autoconfig`` (×10) and ``no ip address`` / ``no ip
-  address dhcp`` are negations and stateless-autoconfig markers, not
+* ``no ip address`` / ``no ip address dhcp`` are negations, not
   addresses.  The address regexes require a literal ``/<prefix>`` so
   none of them match.  ``ip address dhcp`` is the interface's DHCP
-  client (``dhcp_client``).
+  client (``dhcp_client``), ``ipv6 address autoconfig`` (×10) and
+  ``ipv6 address dhcp`` its IPv6 one (``dhcp_client_v6``,
+  :mod:`.._ipv6_clients`).
 
 * **A sub-interface's tag is read where the text states one.**  Dell's
   OS10 user guides document no sub-interface (the interface types they
@@ -193,6 +194,7 @@ from .._helpers import (
 )
 from .._hsrp import Unread, group_number
 from .._input_shape import detect_input_shape
+from .._ipv6_clients import Ipv6Clients
 from .._made_addresses import MadeAddresses, stay_routed
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
@@ -282,7 +284,7 @@ _IP_DHCP_RE = re.compile(
     r"^[^\S\n]+ip[^\S\n]+address[^\S\n]+dhcp[^\S\n]*$", re.IGNORECASE,
 )
 #: ``ipv6 address 2001:db8::1/64``.  The mandatory ``/<len>`` excludes
-#: ``ipv6 address autoconfig``.
+#: ``ipv6 address autoconfig``, which :mod:`.._ipv6_clients` reads.
 _IPV6_CIDR_RE = re.compile(
     r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
     re.IGNORECASE,
@@ -1815,10 +1817,12 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
         statements of their VRRP groups that are not read, and for each
         group with a ``shutdown`` indented under it, which is left out
         (:func:`_on_vrrp_line`), and for each IPv6 address the switch
-        makes itself (:mod:`.._made_addresses`).
+        makes itself (:mod:`.._made_addresses`), and each interface with
+        two IPv6 clients (:mod:`.._ipv6_clients`).
     """
     vrrp_unread = Unread("vrrp")
     made = MadeAddresses()
+    clients = Ipv6Clients()
     # ``("disabled-vrrp", path)`` for each group that is left out.
     vrrp_left_out: list[tuple[str, tuple[str, ...]]] = []
     # What each interface states about its trunk, by the name its
@@ -1836,7 +1840,8 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
     def _on_line(line: str, current: dict) -> None:
         if _on_vrrp_line(current, line, vrrp_unread):
             return
-        if _on_tag_line(current, line) or made.line(current["name"], line):
+        name = current["name"]
+        if _on_tag_line(current, line) or made.line(name, line) or clients.line(name, line):
             return
 
         dm = _DESC_RE.match(line)
@@ -1959,7 +1964,10 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
                 _VENDOR, iface.trunk_allowed_vlans, iface.trunk_native_vlan,
             )
     stay_routed(interfaces, made.ports())
-    return interfaces, vrrp_unread.rows() + left_out_rows(vrrp_left_out) + made.rows()
+    clients.into(interfaces)
+    return interfaces, [
+        *vrrp_unread.rows(), *left_out_rows(vrrp_left_out), *made.rows(), *clients.rows(),
+    ]
 
 
 def _build_canonical_interface(raw: dict) -> CanonicalInterface:

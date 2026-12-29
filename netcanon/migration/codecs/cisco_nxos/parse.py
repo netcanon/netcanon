@@ -120,6 +120,7 @@ from .._helpers import (
 )
 from .._hsrp import Groups, Unread, group_number
 from .._input_shape import detect_input_shape
+from .._ipv6_clients import Ipv6Clients
 from .._scanner import (
     Body,
     ends_anywhere,
@@ -1275,9 +1276,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
     borrowed = Unnumbered()
     after = _address_words()
+    clients = Ipv6Clients()
     intent.interfaces = _parse_interfaces(
         raw, hsrp_unread, unread_tunnel, modes, vrrp_read=vrrp_read,
-        borrowed=borrowed, after=after,
+        borrowed=borrowed, after=after, clients=clients,
     )
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_read.rows())
@@ -1286,6 +1288,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(borrowed.rows())
     borrowed.stay_routed(intent.interfaces)
     intent.dropped_tier3_sections.extend(after.rows())
+    clients.into(intent.interfaces)
+    intent.dropped_tier3_sections.extend(clients.rows())
 
     intent.vlans = _parse_vlans(raw)
     # Derive VLAN records from ``interface Vlan<N>`` SVIs that had no
@@ -1801,6 +1805,7 @@ def _parse_interfaces(  # noqa: C901
     vrrp_read: _vrrp.Read | None = None,
     borrowed: Unnumbered | None = None,
     after: AddressWords | None = None,
+    clients: Ipv6Clients | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from NX-OS config text.
 
@@ -1917,7 +1922,9 @@ def _parse_interfaces(  # noqa: C901
             current["dhcp_client"] = True
             return
 
-        if _on_an_address_line(line, current, after):
+        if _on_an_address_line(line, current, after) or (
+            clients is not None and clients.line(current["name"], line)
+        ):
             return
 
         vm = _VRF_MEMBER_RE.match(line)

@@ -134,6 +134,7 @@ from .._helpers import (
     community_access,
 )
 from .._input_shape import detect_input_shape
+from .._ipv6_clients import Ipv6Clients
 from .._made_addresses import MadeAddresses
 from .._scanner import Body, ends_anywhere, without_text_bodies
 from .._snmp_reach import (
@@ -654,10 +655,9 @@ _IP_ADDR_MASK_RE = re.compile(
 #: read, and no interface was made, in a job that said nothing.
 _IP_ADDR_DHCP_RE = re.compile(r"^ip[ \t]+address[ \t]+dhcp-bootp$", re.IGNORECASE)
 # GAP-EVPN-3: AOS-S `ipv6 address <addr>/<prefix>`.
-# Real-capture corpus also carries `ipv6 address dhcp full`
-# (stateless DHCPv6) which has no static address and is parse-
-# and-ignore — the regex below intentionally requires a colon-
-# hex address with a prefix length to drop the dhcp form.
+# `ipv6 address dhcp full` and `ipv6 address autoconfig` state no
+# address: a VLAN's are read by _ipv6_clients, and the regex below
+# requires a colon-hex address with a prefix length.
 _IPV6_ADDR_RE = re.compile(
     r"^ipv6\s+address\s+([0-9A-Fa-f:]+)/(\d+)(?:\s+(link-local))?\s*$",
     re.IGNORECASE,
@@ -1536,6 +1536,7 @@ def _parse_vlan_stanza(
     vrrp_body: _VrrpBody | None = None,
     clients: set[int] | None = None,
     made: MadeAddresses | None = None,
+    v6_clients: Ipv6Clients | None = None,
 ) -> tuple[
     CanonicalVlan, list[CanonicalVRRPGroup], list[CanonicalIPv6Address], int
 ]:
@@ -1567,6 +1568,9 @@ def _parse_vlan_stanza(
             dhcp-bootp`` line (the VLAN's interface is a DHCP client).
         made: Given each IPv6 address the switch makes itself
             (:class:`.._made_addresses.MadeAddresses`).
+        v6_clients: Given the VLAN's interface if it takes an IPv6
+            address from the network
+            (:class:`.._ipv6_clients.Ipv6Clients`).
     """
     vlan = CanonicalVlan(id=vlan_id)
     # ``no untagged`` takes a port out of everything stated above it.
@@ -1651,15 +1655,16 @@ def _parse_vlan_stanza(
         # let the caller attach it to the synthesised ``Vlan<N>``
         # CanonicalInterface (the canonical SVI home).  Previously the
         # line was skipped outright → a SILENT, UNDECLARED drop on both
-        # the aoss round-trip and any cross-vendor render.  ``ipv6
-        # address dhcp full`` has no static address and doesn't match
-        # the regex, so it still falls through.
+        # the aoss round-trip and any cross-vendor render.
         v6 = _an_ipv6_address(stripped)
         if v6 is not None:
             svi_ipv6.append(v6)
             i += 1
             continue
         if made is not None and made.line(f"Vlan{vlan_id}", stripped):
+            i += 1
+            continue
+        if v6_clients is not None and v6_clients.line(f"Vlan{vlan_id}", stripped):
             i += 1
             continue
 
@@ -3141,6 +3146,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The VLANs whose interface is a DHCP client (``ip address
     # dhcp-bootp``).
     dhcp_clients: set[int] = set()
+    v6_clients = Ipv6Clients()
     made = MadeAddresses()
     # Whether the switch runs VRRP, read before the VLANs' groups are
     # decided, and what the VRRP groups' bodies state that the tree does
@@ -3576,7 +3582,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             vlan_id = int(vm.group(1))
             vlan, vrrp_groups, svi_ipv6, next_i = _parse_vlan_stanza(
                 lines, i + 1, vlan_id, dhcp_vlans=dhcp.vlans, vrrp_body=vrrp_body,
-                clients=dhcp_clients, made=made,
+                clients=dhcp_clients, made=made, v6_clients=v6_clients,
             )
             # Aruba AOS-S VLAN reassignment semantic: when a port
             # is added to a later VLAN's ``untagged`` list, it is
@@ -3617,13 +3623,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # Render path is robust to either input shape.
             # A VLAN whose interface is a DHCP client is given one too.
             client = vlan_id in dhcp_clients
-            if vlan.ipv4_addresses or vrrp_groups or svi_ipv6 or client:
+            v6_client = v6_clients.of(f"Vlan{vlan_id}")
+            if vlan.ipv4_addresses or vrrp_groups or svi_ipv6 or client or v6_client:
                 intent.interfaces.append(CanonicalInterface(
                     name=f"Vlan{vlan_id}",
                     description=vlan.name,
                     enabled=True,
                     interface_type="ianaift:l3ipvlan",
                     dhcp_client=client,
+                    dhcp_client_v6=v6_client,
                     ipv4_addresses=list(vlan.ipv4_addresses),
                     ipv6_addresses=list(svi_ipv6),
                     vrrp_groups=list(vrrp_groups),
@@ -3814,9 +3822,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if says_nothing(intent.snmp):
             intent.snmp = None
     defaults_left_out = _one_default(intent, gateways, routing)
+    # A VLAN met again may take its IPv6 client back.
+    v6_clients.into(intent.interfaces)
     intent.dropped_tier3_sections = [
         *memberships.rows(),
         *made.rows(),
+        *v6_clients.rows(),
         *plane_read.zone_rows,
         *left_out_rows(
             [

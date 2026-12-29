@@ -555,9 +555,11 @@ distributed-anycast-gateway concept at all:
 - **`/interfaces/interface/tunnel-type`** — the port survives as an
   `interface <name>` stanza; its encapsulation does not.
 - **`dhcp-client-v6`** — OS10 spells this `ipv6 address autoconfig`
-  or `ipv6 address dhcp`; the codec neither reads nor writes them.  The
+  or `ipv6 address dhcp`; the codec reads both and writes neither.  The
   interface is written without, a row of the job names it, and the job
-  is `partial`; a port with no other address is written `no
+  is `partial`.  An interface that states both is read as the DHCP
+  client, and a row names the other.  ⚠️ Up to 0.9.0 neither was read,
+  and nothing said so.  A port with no other address is written `no
   switchport` (up to 0.9.0 a switched port).  The IPv4 client, `ip
   address dhcp`, is read and written (Dell's OS10 guide gives it in
   INTERFACE mode, from 10.3.0E), and a routed port that is one is

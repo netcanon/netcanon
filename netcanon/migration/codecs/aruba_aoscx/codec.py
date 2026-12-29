@@ -150,9 +150,9 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/dhcp-client",),
     ),
     (
-        "The codec reads and writes no interface that takes its IPv6 "
-        "address from the network (DHCPv6, a router's advertisements): it "
-        "is written without, a row of the job names it, and the job is "
+        "The codec reads an interface that takes its IPv6 address from "
+        "the network (`ipv6 address autoconfig`) and writes none: it is "
+        "written without, a row of the job names it, and the job is "
         "`partial`.",
         ("/interfaces/interface/dhcp-client-v6",),
     ),

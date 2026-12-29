@@ -588,10 +588,11 @@ class ArubaAOSSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
-                    "The codec writes no interface that takes its IPv6 "
-                    "address from the network (DHCPv6, a router's "
-                    "advertisements): it is written without, a row of the "
-                    "job names it, and the job is `partial`."
+                    "The codec reads a VLAN that takes its IPv6 address "
+                    "from the network (`ipv6 address dhcp full`, `ipv6 "
+                    "address autoconfig`) and writes none: the interface is "
+                    "written without, a row of the job names it, and the "
+                    "job is `partial`."
                 ),
                 severity="warn",
             ),

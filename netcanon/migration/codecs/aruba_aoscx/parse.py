@@ -155,6 +155,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
+from .._ipv6_clients import Ipv6Clients
 from .._made_addresses import MadeAddresses, stay_routed
 from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
 from .._snmp_reach import ANSWERED_IN_V3_ONLY
@@ -1292,11 +1293,14 @@ def parse_intent(raw: str) -> CanonicalIntent:
     vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
     after = _address_words()
     made = MadeAddresses()
-    intent.interfaces = _parse_interfaces(raw, not_read, vrrp, after, made)
+    clients = Ipv6Clients()
+    intent.interfaces = _parse_interfaces(raw, not_read, vrrp, after, made, clients)
     stay_routed(intent.interfaces, made.ports())
+    clients.into(intent.interfaces)
     intent.dropped_tier3_sections.extend(_not_read_rows(not_read))
     intent.dropped_tier3_sections.extend(after.rows())
     intent.dropped_tier3_sections.extend(made.rows())
+    intent.dropped_tier3_sections.extend(clients.rows())
     intent.dropped_tier3_sections.extend(vrrp.rows())
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp.left_out, rest="disabled-vrrp"),
@@ -1907,7 +1911,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
 def _parse_interfaces(
     raw: str, not_read: dict[str, dict[str, None]] | None = None,
     vrrp: _VrrpRead | None = None, after: AddressWords | None = None,
-    made: MadeAddresses | None = None,
+    made: MadeAddresses | None = None, clients: Ipv6Clients | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from AOS-CX config text.
 
@@ -1941,6 +1945,9 @@ def _parse_interfaces(
             (:class:`.._address_words.AddressWords`).
         made: Given each IPv6 address the switch makes itself
             (:class:`.._made_addresses.MadeAddresses`).
+        clients: Given each interface that takes an IPv6 address from
+            the network, which the caller puts on the records
+            (:class:`.._ipv6_clients.Ipv6Clients`).
 
     Returns:
         The interfaces, in the order their stanzas open.
@@ -1950,6 +1957,8 @@ def _parse_interfaces(
         after = _address_words()
     if made is None:
         made = MadeAddresses()
+    if clients is None:
+        clients = Ipv6Clients()
     if vrrp is None:
         vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
     # The MAC every active gateway of the switch is written with.
@@ -2000,7 +2009,10 @@ def _parse_interfaces(
                 pass
             return
 
-        if made.line(current["name"], line) or _on_an_address_line(line, current, after):
+        if (
+            made.line(current["name"], line) or clients.line(current["name"], line)
+            or _on_an_address_line(line, current, after)
+        ):
             return
 
         vm = _VRF_ATTACH_RE.match(line)
