@@ -28,6 +28,10 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A sanitised Dell OS10 config keeps the VRF name `management`.**  It is
+  the platform's own name, not one an operator chose.  Up to 0.9.0 it
+  became `vrf-1`, and each `management route` line became an `ip route vrf
+  vrf-1` line, a route of a VRF an operator made.
 - **A Junos management port is read in `mgmt_junos` where the config puts
   it there.**  `set system management-instance` moves `fxp0` or `em0` to a
   routing instance of its own, and its static routes are stated in that
