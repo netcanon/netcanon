@@ -1515,10 +1515,14 @@ def _aoss_trunk_lines_of_many_ports(count: int) -> str:
 
 def _eos_bgp_vlans(count: int) -> str:
     """``vlan N`` under ``router bgp``, looked up among the VLANs
-    and the MAC-VRFs made so far."""
+    and the MAC-VRFs made so far.  *count* VLANs, each of its own
+    number (a ``vlan`` line met again is the VLAN there is), and
+    each of them four times under ``router bgp``: met once, looking
+    through a list is too small a share of the time to be told."""
+    vlans = range(2, min(count, 4000) + 2)
     return _config(
-        "hostname sw", "!", *(line for _ in range(count) for line in ("vlan 2", "!")),
-        "router bgp 65001", *("   vlan 3" for _ in range(count)), "!",
+        "hostname sw", "!", *(line for vid in vlans for line in (f"vlan {vid}", "!")),
+        "router bgp 65001", *(f"   vlan {vid}" for _ in range(4) for vid in vlans), "!",
     )
 
 
@@ -1706,7 +1710,7 @@ STANZAS: dict[str, tuple[str, int, Callable[[int], str]]] = {
     "aruba_aoss: trunk lines of one LAG, many ports a line": (
         "aruba_aoss", 160, _aoss_trunk_lines_of_many_ports,
     ),
-    "arista_eos: a VLAN under router bgp, again and again": ("arista_eos", 4000, _eos_bgp_vlans),
+    "arista_eos: a VLAN under router bgp, again and again": ("arista_eos", 1000, _eos_bgp_vlans),
     "arista_eos: VRFs and then VLANs under router bgp": ("arista_eos", 4000, _eos_bgp_vrfs_then_vlans),
     "arista_eos: Vxlan stanzas that set a UDP port": ("arista_eos", 1500, _eos_vxlan_stanzas_with_a_port),
     "juniper_junos: the VNIs of one VLAN": ("juniper_junos", 4000, _junos_vnis),
@@ -1767,7 +1771,9 @@ class TestParseFitsTheNumberOfItsStanzas:
         name, small, make = STANZAS[title]
         tree = get_codec(name).parse(make(3))
         assert tree is not None
-        slow = _grows_faster_than_its_input(get_codec(name).parse, make, small)
+        slow = _grows_faster_than_its_input(
+            get_codec(name).parse, make, small, largest=NO_LARGER_THAN.get(title),
+        )
         assert not slow, f"{title}: {slow}"
 
     def test_each_text_is_read_and_makes_what_it_says(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -2410,12 +2416,13 @@ ONE_RECORD: dict[str, tuple[str, int, Callable[[int], str], Callable[[Any], int]
 }
 
 
-#: Texts whose list stops growing: a port is in at most 4,094 VLANs,
-#: so past that many stanzas the text grows and the list does not, and
+#: Texts whose list stops growing: there are 4,094 VLANs, and a port
+#: is in no more, so past that many stanzas the list does not grow, and
 #: a third size would clear a reader that costs the square of the
 #: list.  Two steep readings are the verdict for these.
 NO_LARGER_THAN: dict[str, int] = {
     "aruba_aoss: a switch of ports tagged in every VLAN": 4000,
+    "arista_eos: a VLAN under router bgp, again and again": 4000,
 }
 
 
@@ -2441,7 +2448,7 @@ class TestParseFitsTheLinesOfOneRecord:
         assert not slow, f"{title}: {slow}"
 
     def test_each_text_makes_what_it_says(self) -> None:
-        assert set(NO_LARGER_THAN) <= set(ONE_RECORD)
+        assert set(NO_LARGER_THAN) <= set(ONE_RECORD) | set(STANZAS)
         for title, (name, _small, make, made) in ONE_RECORD.items():
             assert made(get_codec(name).parse(make(40))) >= 40, title
 
