@@ -180,7 +180,8 @@ def _has_renderable_body(iface: Any) -> bool:
     no MTU override, no L2 config.  These add noise to the AOS-S
     output without conveying any operator-actionable state.
 
-    "Body" here = description, ipv4/ipv6 addresses, MTU non-default,
+    "Body" here = description, ipv4/ipv6 addresses, an IPv4 DHCP client
+    (which the stanza says is not written), MTU non-default,
     explicitly disabled, switchport mode set, voice/access/trunk
     VLAN bindings, or LAG membership.  ``enabled=True`` alone (the
     default) is NOT body — it's the implicit admin-up state.
@@ -190,7 +191,7 @@ def _has_renderable_body(iface: Any) -> bool:
     """
     if iface.description:
         return True
-    if iface.ipv4_addresses or iface.ipv6_addresses:
+    if iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
         return True
     if iface.mtu is not None:
         return True
@@ -666,15 +667,18 @@ def _trunks_of_no_vlan(
 
 
 def _routed_in_no_vlan(tree: CanonicalIntent, on_vlan_1: set[str]) -> set[str]:
-    """The ports the source says are routed (``no switchport``), by name
-    (one spelling each), that no line of the output's VLANs names and
-    that are in no trunk group: the source has them in no VLAN, and
-    AOS-S has no form for that (:func:`_trunks_of_no_vlan`).
+    """The ports the source says are routed (``no switchport``, or an
+    IPv6 client and no other address), by name (one spelling each), that
+    no line of the output's VLANs names and that are in no trunk group:
+    the source has them in no VLAN, and AOS-S has no form for that
+    (:func:`_trunks_of_no_vlan`).
 
     Not one with an address, whose own review line says that it has to
     go into a VLAN and that the port is to be untagged in it.
     """
-    said = said_routed(tree.interfaces, _is_a_port_of_the_device)
+    said = said_routed(
+        tree.interfaces, _is_a_port_of_the_device, by_an_ipv6_client=True,
+    )
     if not said:
         return set()
     named = on_vlan_1 | {
@@ -684,8 +688,7 @@ def _routed_in_no_vlan(tree: CanonicalIntent, on_vlan_1: set[str]) -> set[str]:
     return {
         one_spelling(iface.name) for iface in tree.interfaces
         if iface.name.lower() in said and not (
-            iface.ipv4_addresses or iface.ipv6_addresses
-            or iface.dhcp_client or iface.dhcp_client_v6
+            iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client
         )
     } - named
 
@@ -1467,8 +1470,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # configuration has in VLAN 1, which the parser reads back.
         # Up to 0.8.2 it was not written, and the VLAN came out with
         # no address.  A VLAN takes one or the other: beside a static
-        # address it is said instead.
-        if svi_iface is not None and svi_iface.dhcp_client:
+        # address it is said instead, also for the interface the
+        # address was taken from (``irb.10``).
+        if any(i is not None and i.dhcp_client for i in (svi_iface, taken_from)):
             if addrs:
                 lines.append("   ; review: " + review(
                     _DHCP_BESIDE_AN_ADDRESS, f"vlan {vlan.id}",

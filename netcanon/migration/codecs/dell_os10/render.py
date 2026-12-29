@@ -958,13 +958,15 @@ def _render_switchport_lines(
     elif a_mode_not_written("dell_os10", iface.switchport_mode):
         out.append(" ! review: " + mode_not_written_review("OS10", iface))
     elif (
-        iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client
+        iface.ipv4_addresses or iface.ipv6_addresses
+        or iface.dhcp_client or iface.dhcp_client_v6
         or iface.name.lower() in said
     ):
         # Routed physical / LAG port — OS10 defaults switched ports to
         # L2, so the routed intent must be stated explicitly.  A DHCP
-        # client is routed as well, and so is a port with no address
-        # that the source says is.
+        # client is routed as well, IPv6 included, which is not
+        # written, and so is a port with no address that the source
+        # says is.
         out.append(" no switchport")
     return out
 

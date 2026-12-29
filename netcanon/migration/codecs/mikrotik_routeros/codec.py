@@ -597,10 +597,11 @@ class MikroTikRouterOSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
-                    "RouterOS exposes IPv6 DHCPv6 client config under "
-                    "the separate /ipv6 dhcp-client section rather than "
-                    "an interface-attribute, so dhcp_client_v6 does not "
-                    "round-trip through MikroTik's interface stanzas."
+                    "RouterOS states a DHCPv6 client under /ipv6 "
+                    "dhcp-client, which the codec neither reads nor writes. "
+                    "An interface that takes its IPv6 address from the "
+                    "network is written without, a row of the job names it, "
+                    "and the job is `partial`."
                 ),
                 severity="warn",
             ),
@@ -853,6 +854,11 @@ class MikroTikRouterOSCodec(CodecBase):
             *intent.dropped_tier3_sections,
         ]))
         return intent
+
+    def clients_left_out(self, iface: Any) -> tuple[str, ...]:
+        """No IPv6 client is written; an IPv4 one is, or a comment line says
+        why not."""
+        return ("ipv6",)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

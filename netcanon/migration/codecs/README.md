@@ -1844,6 +1844,13 @@ the policy locally:
   into rows for the lines the target did not write
   (`CodecBase.statements_of_the_groups`).
 
+* **`netcanon/migration/codecs/_lost_clients.py`** -- an interface that
+  takes its address from the network (`dhcp_client`, `dhcp_client_v6`)
+  on a target that does not write that.  A codec says which of the two
+  families its render neither writes nor says itself
+  (`CodecBase.clients_left_out`), and the pipeline makes one row an
+  interface, which holds the job, after every map.
+
 * **`netcanon/migration/codecs/_address_words.py`** -- the words after
   an interface's address (`ipv6 address 2001:db8::1/64 tag 10`), for
   the NX-OS, IOS XR and AOS-CX parsers.  A parser hands the rest of the

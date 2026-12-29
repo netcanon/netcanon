@@ -3203,6 +3203,16 @@ def a_few_named(names: Sequence[str]) -> str:
     return f"{shown} and {rest} more" if rest > 0 else shown
 
 
+#: How many characters of a name a row shows.
+_NAME_SHOWN = 40
+
+
+def shown_name(name: str) -> str:
+    """*name* as a row shows it: its first characters, on one line."""
+    name = " ".join(name.split()) or "with no name"
+    return name if len(name) <= _NAME_SHOWN else name[: _NAME_SHOWN - 1] + "…"
+
+
 #: The modes of a port the tree holds
 #: (``CanonicalInterface.switchport_mode``): access and trunk, a Q-in-Q
 #: port (``dot1q-tunnel``, whose access VLAN is its outer VLAN) and a

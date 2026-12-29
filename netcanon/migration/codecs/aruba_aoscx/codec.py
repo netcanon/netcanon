@@ -145,12 +145,15 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "The codec reads and writes a DHCP client on the management port "
         "only (`ip dhcp` under `interface mgmt`): another interface is "
-        "written without one.",
+        "written without one, a row of the job names it, and the job is "
+        "`partial`.",
         ("/interfaces/interface/dhcp-client",),
     ),
     (
-        "The codec reads and writes no IPv6 DHCP client: the interface is "
-        "written without one.",
+        "The codec reads and writes no interface that takes its IPv6 "
+        "address from the network (DHCPv6, a router's advertisements): it "
+        "is written without, a row of the job names it, and the job is "
+        "`partial`.",
         ("/interfaces/interface/dhcp-client-v6",),
     ),
 )
@@ -879,6 +882,11 @@ class ArubaAOSCXCodec(CodecBase):
             *intent.dropped_tier3_sections,
         ]))
         return intent
+
+    def clients_left_out(self, iface: Any) -> tuple[str, ...]:
+        """The output has a client on the management port only, for IPv4
+        (`ip dhcp`)."""
+        return ("ipv6",) if _port_names.classify_port_name(iface.name).kind == "mgmt" else ("ipv4", "ipv6")
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

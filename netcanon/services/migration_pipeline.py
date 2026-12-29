@@ -184,6 +184,7 @@ from ..migration._tier3_detection import (
 from ..migration._user_secrets import weak_hash_warnings
 from ..migration._vlan_labels import vlan_labels_as_names
 from ..migration._vlan_parents import vlan_parents_lost
+from ..migration.codecs._lost_clients import rows_of_clients_left_out
 from ..migration.codecs._lost_statements import rows_of_what_is_lost
 from ..migration.codecs.base import CodecBase, ParseError, RenderError
 from ..migration.limits import LimitExceeded
@@ -479,6 +480,12 @@ def run_plan(
         # target does not write their lines back.
         job.dropped_tier3_sections.extend(
             rows_of_what_is_lost(tree, lambda settled: target.statements_of_the_groups(settled))
+        )
+        # An interface that takes its address from the network has none
+        # where the target writes no client for it.  A tree that is not
+        # the canonical one has no interfaces to ask about.
+        job.dropped_tier3_sections.extend(
+            rows_of_clients_left_out(getattr(tree, "interfaces", ()), target.clients_left_out)
         )
 
         # Stage 4 — validate

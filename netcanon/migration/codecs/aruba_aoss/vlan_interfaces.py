@@ -269,8 +269,11 @@ def _by_its_label(
 
 def _holds_something(iface: CanonicalInterface) -> bool:
     """Whether *iface* holds what a VLAN's stanza writes of it: an
-    address or a VRRP group."""
-    return bool(iface.ipv4_addresses or iface.ipv6_addresses or iface.vrrp_groups)
+    address, a VRRP group, or that it takes its IPv4 address from DHCP."""
+    return bool(
+        iface.ipv4_addresses or iface.ipv6_addresses or iface.vrrp_groups
+        or iface.dhcp_client
+    )
 
 
 def _port_of(iface: CanonicalInterface) -> str:
@@ -497,9 +500,10 @@ def _units_with_no_tag(
 ) -> tuple[list[_Decision], set[str]]:
     """Each interface of *tree* that is a unit of a port or a LAG of
     AOS-S and has no 802.1Q tag, of those :func:`_decide` did not decide
-    (*taken*, by index): those that hold an address, a VRRP group, a
-    description or an MTU, refused, as decisions; and the names of all
-    of them, in lower case.  AOS-S has no form for a unit of a port."""
+    (*taken*, by index): those that hold an address, a DHCP client, a
+    VRRP group, a description or an MTU, refused, as decisions; and the
+    names of all of them, in lower case.  AOS-S has no form for a unit of
+    a port."""
     refused: list[_Decision] = []
     names: set[str] = set()
     for index, iface in enumerate(ticked(tree.interfaces)):
@@ -509,7 +513,10 @@ def _units_with_no_tag(
         if unit is None or classify_port_name(unit[0]).kind not in _PORT_KINDS:
             continue
         names.add(iface.name.lower())
-        if _holds_something(iface) or iface.description or iface.mtu is not None:
+        if (
+            _holds_something(iface)
+            or iface.description or iface.mtu is not None
+        ):
             refused.append((index, None, (
                 f"is a unit of {unit[0]} with no 802.1Q tag read for it, and "
                 f"AOS-S writes a unit of a port only as the VLAN of its tag"

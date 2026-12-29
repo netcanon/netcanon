@@ -682,10 +682,12 @@ on its VLAN's record, where those parsers put it).
 What AOS-S cannot be given so is left out under a `; review:` line
 where its stanza would be and a warning of the job:
 
-- **One that is shut down** and holds an address or a VRRP group.  An
+- **One that is shut down** and holds an address or a VRRP group, or
+  takes its IPv4 address from DHCP.  An
   AOS-S VLAN cannot be disabled, and written, the address would be up
   on the switch -- as it was up to 0.7.7, from every grammar, since
-  the parsers put the address on the VLAN.  Its VLAN's stanza is still
+  the parsers put the address on the VLAN, and a DHCP client up to
+  0.9.0.  Its VLAN's stanza is still
   written, with its ports and without that address; a pool it served
   and a route out of it each have a review line of their own.  The
   review line holds the job `partial`, from every source codec (a test
@@ -799,9 +801,11 @@ surface.
   a VLAN's, or beside a static address, is not written, and a review
   line in the stanza says so, which holds the job.  Up to 0.8.2 the
   line was neither read nor written, and nothing said so.
-- **`/interfaces/interface/dhcp-client-v6`** — AOS-S has no DHCPv6 or
-  SLAAC client on a routed interface: the interface is written
-  without one.
+- **`/interfaces/interface/dhcp-client-v6`** — the codec writes no
+  interface that takes its IPv6 address from the network (DHCPv6, a
+  router's advertisements): it is written without, a row of the job
+  names it, and the job is `partial`.  A port with no other address is
+  said to stay in the default VLAN, as any routed port is.
 - **`/interfaces/interface/config/type`** — AOS-S declares no
   interface type; it is taken from the name's shape (a bare number is
   a port, `Trk` a LAG, `Vlan` a VLAN interface, `loopback<N>` a

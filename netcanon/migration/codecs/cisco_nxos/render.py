@@ -973,9 +973,13 @@ def _render_switchport_lines(
             out.append(f"  switchport access vlan {iface.access_vlan}")
     elif a_mode_not_written("cisco_nxos", iface.switchport_mode):
         out.append("  ! review: " + mode_not_written_review("NX-OS", iface))
-    elif iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
+    elif (
+        iface.ipv4_addresses or iface.ipv6_addresses
+        or iface.dhcp_client or iface.dhcp_client_v6
+    ):
         # Routed physical / LAG port — state the L3 intent explicitly.
-        # A DHCP client is routed as well.
+        # A DHCP client is routed as well, and so is a port with an IPv6
+        # client, which is not written: up to 0.9.0 it came out switched.
         out.append("  no switchport")
         return out
     elif units and iface.name.lower() in (

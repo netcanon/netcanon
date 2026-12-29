@@ -52,6 +52,7 @@ class PortsOfUnits:
 
 def said_routed(
     interfaces: list[CanonicalInterface], is_a_port: Callable[[str], bool],
+    *, by_an_ipv6_client: bool = False,
 ) -> frozenset[str]:
     """The ports of *interfaces* the source says are routed (``no
     switchport``), in lower case: they are in no VLAN.
@@ -64,10 +65,15 @@ def said_routed(
         interfaces: The interfaces of the output.
         is_a_port: Whether a name is a port or a port channel of the
             target.
+        by_an_ipv6_client: Whether a port that takes an IPv6 address
+            from the network is one of them.  An interface with an
+            address is routed, and this is for a target that writes no
+            such client, whose output has nothing else that says so.
     """
     said = {
         iface.name.lower() for iface in interfaces
-        if iface._no_switchport and is_a_port(iface.name)
+        if (iface._no_switchport or (by_an_ipv6_client and iface.dhcp_client_v6))
+        and is_a_port(iface.name)
     }
     if not said:
         return frozenset()

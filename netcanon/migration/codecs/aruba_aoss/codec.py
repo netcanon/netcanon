@@ -59,6 +59,7 @@ from .parse import (
     without_banner_bodies,
 )
 from .render import (
+    _LOOPBACK_NAME_RE,
     _format_port_list,
     loopback_warnings,
     management_warnings,
@@ -587,9 +588,10 @@ class ArubaAOSSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
-                    "AOS-S has no native IPv6 DHCPv6 / SLAAC client "
-                    "configuration on routed interfaces — the canonical "
-                    "dhcp_client_v6 field drops on render to AOS-S."
+                    "The codec writes no interface that takes its IPv6 "
+                    "address from the network (DHCPv6, a router's "
+                    "advertisements): it is written without, a row of the "
+                    "job names it, and the job is `partial`."
                 ),
                 severity="warn",
             ),
@@ -841,6 +843,11 @@ class ArubaAOSSCodec(CodecBase):
             *intent.dropped_tier3_sections,
         ]
         return intent
+
+    def clients_left_out(self, iface: Any) -> tuple[str, ...]:
+        """No IPv6 client is written.  An IPv4 one is, or a comment line says
+        why not, on any interface but a loopback."""
+        return ("ipv4", "ipv6") if _LOOPBACK_NAME_RE.fullmatch(iface.name) else ("ipv6",)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

@@ -88,12 +88,9 @@ from ...canonical.intent import CanonicalDHCPPool, CanonicalIntent, CanonicalInt
 from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from ...limits import tick, ticked
 from .._dhcp_pools import Handed, OwnAddresses, as_int, as_text, hosts, what_it_hands_out
-from .._helpers import a_few_named
+from .._helpers import a_few_named, shown_name
 from .._lost_statements import Loss
 from .port_names import logical_unit
-
-#: How many characters of a pool's name a row shows.
-_NAME_SHOWN = 40
 
 #: The head of a row for a pool, and the words of its exclusions, by
 #: whether the pool is of the older ``system services dhcp`` form.
@@ -379,12 +376,6 @@ def pool_reading(
         tuple((as_text(low), as_text(high)) for low, high in left if (low, high) != kept),
         unread_range=unread_range, unread=unread,
     )
-
-
-def shown_name(name: str) -> str:
-    """*name* as a row shows it: its first characters, on one line."""
-    name = " ".join(name.split()) or "with no name"
-    return name if len(name) <= _NAME_SHOWN else name[: _NAME_SHOWN - 1] + "…"
 
 
 def pool_rows(unread_ranges: Sequence[str], no_addresses: Sequence[str]) -> list[str]:

@@ -114,8 +114,9 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/dhcp-client",),
     ),
     (
-        "The codec writes no IPv6 DHCP client: the interface is written "
-        "without one.",
+        "The codec writes no interface that takes its IPv6 address from "
+        "the network (DHCPv6, a router's advertisements): it is written "
+        "without, a row of the job names it, and the job is `partial`.",
         ("/interfaces/interface/dhcp-client-v6",),
     ),
     (
@@ -921,6 +922,11 @@ class CiscoNXOSCodec(CodecBase):
             *intent.dropped_tier3_sections,
         ]))
         return intent
+
+    def clients_left_out(self, iface: Any) -> tuple[str, ...]:
+        """No IPv6 client is written; an IPv4 one is, or a comment line says
+        why not."""
+        return ("ipv6",)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

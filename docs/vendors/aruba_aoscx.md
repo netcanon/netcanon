@@ -434,7 +434,8 @@ came out shut.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes an IPv4 DHCP client on the management port only
   (`ip dhcp`), and no IPv6 one: another interface is written without
-  one (severity `warn`: the job says so and stays `completed`).
+  one, a row of the job names it, and the job is `partial`.  ⚠️ Up to
+  0.9.0 no row did, and the job could say `completed`.
 
 ## What we don't do
 

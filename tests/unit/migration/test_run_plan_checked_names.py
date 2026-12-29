@@ -2506,7 +2506,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # interface is a comment line that holds the job, so the 7050SX3's
     # job, whose VTEP source `Loopback1` Junos has no name for, is
     # `partial` before a name is checked (-1 several).
-    "arista_eos": (0, 0, 4, 0, 0, 1, 0),
+    # And from (0, 0, 4, 0, 0, 1): IOS-XR's output has no DHCP client, and
+    # the one input with a client is `partial` for the row that names it
+    # before a name is checked (-1 several).
+    "arista_eos": (0, 0, 4, 0, 0, 0, 0),
     # From (0, 0, 6, 0, 0, 0): onto Junos the global table has one
     # loopback, unit 0 of lo0.  The two arch3 leafs have `loopback 0`
     # and `loopback 1` there; `loopback 1` was written `lo1`, an
@@ -2805,7 +2808,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # written as 9214 under a review line, and the job of the QFX10002
     # input, one of whose split ports states 9216, is
     # `partial` for that before a name is checked (-1 several).
-    "juniper_junos": (4, 0, 7, 0, 0, 4, 0),
+    # And from (4, 0, 7, 0, 0, 4, 0): the AOS-CX output leaves out a client
+    # of a port, and the one job that lists a shared name beside it is
+    # `partial` for the row before a name is checked (-1 a name shared
+    # with a hardware port).
+    "juniper_junos": (3, 0, 7, 0, 0, 4, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -2907,7 +2914,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (5, 0, 0, 0, 0, 0, 0): EOS has no DHCPv6 client, and the
     # same config's WAN port is one: onto EOS it is a review line now,
     # which holds the job before a name is checked (-1).
-    "opnsense": (4, 0, 0, 0, 0, 0, 0),
+    # And from (4, 0, 0, 0, 0, 0, 0): onto AOS-CX, OS10 and RouterOS a row
+    # names the DHCPv6 client of the same config's WAN port, and holds
+    # the job before a name is checked (-3).
+    "opnsense": (1, 0, 0, 0, 0, 0, 0),
     # From (17, 0, 0, 0, 0, 0): EOS counts a port from 1, and `eth0`
     # is written `Ethernet1` there, as `eth1` is: two ports on one name
     # (+9).  Onto AOS-CX and OS10 the same pair is on one name, in jobs
@@ -3050,8 +3060,10 @@ class TestEveryCommittedCapture:
         # account they had left out, and are held by their names alone.
         # And from [43, 0, 36, 2, 23, 16, 0] and 120: -3 at index 5, the
         # IOS-XE CLI jobs held by a port that borrows its address.
-        assert by_reason == [43, 0, 36, 2, 23, 13, 0]
-        assert sum(by_reason) == 117
+        # And from [43, 0, 36, 2, 23, 13, 0] and 117: -4 at index 0 and -1
+        # at index 5, five jobs held by a client the target does not write.
+        assert by_reason == [39, 0, 36, 2, 23, 12, 0]
+        assert sum(by_reason) == 112
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

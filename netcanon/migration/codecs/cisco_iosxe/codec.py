@@ -305,7 +305,8 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "The OpenConfig render writes an interface's name, description, "
         "enabled, type and addresses only: its VRF binding, DHCP client "
         "and LAG membership are dropped, as its switchport and 802.1Q "
-        "fields are.",
+        "fields are.  A row of the job names an interface whose DHCP client "
+        "is dropped, and the job is `partial`.",
         (
             "/interfaces/interface/config/vrf",
             "/interfaces/interface/dhcp-client",
@@ -1179,6 +1180,10 @@ class CiscoIOSXECodec(CodecBase):
     # -----------------------------------------------------------------
     # Render
     # -----------------------------------------------------------------
+
+    def clients_left_out(self, iface: Any) -> tuple[str, ...]:
+        """No client is written."""
+        return ("ipv4", "ipv6")
 
     def render(self, tree: dict[str, Any] | CanonicalIntent) -> str:
         """Render *tree* as OpenConfig NETCONF XML.

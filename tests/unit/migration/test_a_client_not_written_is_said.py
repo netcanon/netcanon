@@ -1,0 +1,407 @@
+"""An address an interface takes from the network is written on the target,
+or the job says that it is not.
+
+An interface with a DHCP client, or whose IPv6 address comes from a
+router's advertisements, has no address without it.  Up to 0.9.0 the
+AOS-CX, NX-OS, OS10, IOS XR, RouterOS, AOS-S and OpenConfig outputs left
+an IPv6 client out, and three of them an IPv4 one too, and the job could
+say ``completed``: the validation report listed the path as lossy, and
+nothing named the interface.  A port whose only address was such a client
+came out switched on NX-OS and OS10.
+
+Held here: each client on each kind of interface, onto every public
+codec, looked for in the text of the output by a reader of the test's own;
+the rows, typed; and the port that stays routed.  The check is handed a
+target that says nothing, and fails.
+"""
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from netcanon.migration.canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalIPv4Address,
+)
+from netcanon.migration.codecs._lost_clients import rows_of_clients_left_out
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
+from netcanon.services.migration_pipeline import run_plan_with_checked_names
+
+pytestmark = pytest.mark.unit
+
+_BY_HAND = ", which is not translated: set it on the target by hand; the job is partial for this"
+_BOTH_BY_HAND = (
+    ", neither of which is translated: set them on the target by hand; the job is partial for this"
+)
+_V4 = "an IPv4 address from a DHCP server"
+_V6 = {
+    "dhcp6": "an IPv6 address from a DHCP server",
+    "slaac": "an IPv6 address from a router's advertisements",
+    "track6": "an IPv6 address from the prefix another interface is given",
+}
+
+#: What an output writes for a client, by the platform's grammar.
+_WRITTEN = {
+    "ipv4": re.compile(
+        r"ip address dhcp|^\s*ip dhcp$|address dhcp;?$|/ip dhcp-client|set mode dhcp"
+        r"|family inet dhcp|<ipaddr>dhcp<", re.MULTILINE,
+    ),
+    "ipv6": re.compile(
+        r"ipv6 address (?:dhcp|autoconfig|auto-config)|address dhcpv6|^\s*autoconf\b"
+        r"|set ip6-mode dhcp|set autoconf enable|dhcpv6-client|<ipaddrv6>\w+<", re.MULTILINE,
+    ),
+}
+#: What a comment line says of one that is not written.
+_SAID = re.compile(r"DHCP server|dhcp_client_v6=|DHCPv6 server")
+
+_PORTS = {"a port": "GigabitEthernet1/0/5", "the management port": "GigabitEthernet0/0", "a VLAN": "Vlan20"}
+
+_CONFIG = """hostname sw
+!
+vlan 20
+!
+interface {name}
+{lines}!
+interface GigabitEthernet1/0/8
+ no switchport
+ ip address 192.0.2.1 255.255.255.0
+!
+end
+"""
+
+
+def _job(target: str, name: str, lines: str, source: str = "cisco_iosxe_cli"):
+    text = _CONFIG.format(name=name, lines=lines) if source == "cisco_iosxe_cli" else lines
+    return run_plan_with_checked_names(
+        get_codec(source), get_codec(target), text, port_rename_map={},
+    )
+
+
+def _rows(job) -> list[str]:
+    return [row for row in job.dropped_tier3_sections if row.endswith((_BY_HAND, _BOTH_BY_HAND))]
+
+
+def _answered(job, family: str) -> str | None:
+    """How the job answers for a client of *family*, or ``None``."""
+    if _WRITTEN[family].search(job.rendered):
+        return "written"
+    if any(_SAID.search(line) for line in job.warnings):
+        return "comment"
+    word = "IPv4" if family == "ipv4" else "IPv6"
+    if any(f"an {word} address" in row for row in _rows(job)):
+        return "row"
+    if job.port_drops or "Vlan20" in str(job.unresolved_ports):
+        return "the interface is dropped"
+    return None
+
+
+_LINES = {
+    ("ipv4", "dhcp"): " ip address dhcp\n",
+    ("ipv6", "dhcp6"): " ipv6 address dhcp\n",
+    ("ipv6", "slaac"): " ipv6 address autoconfig\n",
+}
+
+
+@pytest.mark.parametrize("target", list_public_codecs())
+def test_every_client_is_written_or_said(target: str) -> None:
+    for kind, name in _PORTS.items():
+        for (family, client), line in _LINES.items():
+            routed = " no switchport\n" if kind == "a port" else ""
+            job = _job(target, name, routed + line)
+            answer = _answered(job, family)
+            assert answer, f"{client} on {kind}: {job.rendered}"
+            if answer != "written":
+                assert job.status.value == "partial", (kind, client)
+            if answer == "written":
+                assert not _rows(job), (kind, client)
+
+
+def test_the_check_fails_for_a_target_that_says_nothing(monkeypatch) -> None:
+    target = get_codec("cisco_nxos")
+    monkeypatch.setattr(type(target), "clients_left_out", lambda self, iface: ())
+    job = _job("cisco_nxos", _PORTS["a VLAN"], _LINES["ipv6", "slaac"])
+    assert _answered(job, "ipv6") is None
+    assert job.status.value == "completed"
+
+
+@pytest.mark.parametrize(("target", "name", "families"), [
+    ("aruba_aoscx", "1/1/5", (_V4, _V6["dhcp6"])),
+    ("aruba_aoss", "1/5", (_V6["dhcp6"],)),
+    ("cisco_nxos", "Ethernet1/0/5", (_V6["dhcp6"],)),
+    ("dell_os10", "ethernet1/1/5", (_V6["dhcp6"],)),
+    ("mikrotik_routeros", "ether5", (_V6["dhcp6"],)),
+    ("cisco_iosxr", "GigabitEthernet0/1/0/5", (_V4, _V6["dhcp6"])),
+    ("cisco_iosxe", "GigabitEthernet1/0/5", (_V4, _V6["dhcp6"])),
+])
+def test_one_row_for_an_interface(target: str, name: str, families: tuple[str, ...]) -> None:
+    job = _job(target, _PORTS["a port"], " no switchport\n ip address dhcp\n ipv6 address dhcp\n")
+    by_hand = _BY_HAND if len(families) == 1 else _BOTH_BY_HAND
+    assert _rows(job) == [f"interface {name}: takes {' and '.join(families)}{by_hand}"]
+
+
+def test_a_client_beside_an_address_has_a_row() -> None:
+    lines = " no switchport\n ip address 198.51.100.1 255.255.255.0\n"
+    assert _job("cisco_nxos", _PORTS["a port"], lines).status.value == "completed"
+    job = _job("cisco_nxos", _PORTS["a port"], lines + " ipv6 address autoconfig\n")
+    assert _rows(job) == [f"interface Ethernet1/0/5: takes {_V6['slaac']}{_BY_HAND}"]
+    assert job.status.value == "partial"
+    assert "ip address 198.51.100.1/24" in job.rendered
+
+
+_MGMT = """hostname sw
+vrf definition Mgmt-vrf
+!
+interface GigabitEthernet0/0
+ vrf forwarding Mgmt-vrf
+{mgmt}!
+interface GigabitEthernet1/0/5
+ no switchport
+{front}!
+end
+"""
+_MGMT_PORT, _FRONT_PORT = "GigabitEthernet0/0", "GigabitEthernet1/0/5"
+_BOTH = " ip address dhcp\n ipv6 address autoconfig\n"
+
+
+def _stanza(rendered: str, name: str) -> str:
+    return re.split(r"^(?:interface|line|!)", rendered.split(f"interface {name}\n", 1)[1], flags=re.MULTILINE)[0]
+
+
+@pytest.mark.parametrize(("target", "mgmt", "front", "client"), [
+    ("cisco_nxos", "mgmt0", "Ethernet1/5", "ip address dhcp"),
+    ("dell_os10", "mgmt1/1/1", "ethernet1/1/5", "ip address dhcp"),
+    ("aruba_aoscx", "mgmt", "1/1/5", "ip dhcp"),
+])
+def test_the_management_port_is_the_targets(target: str, mgmt: str, front: str, client: str) -> None:
+    """The row and ``no switchport`` go by the port a client is written
+    on, whichever port of the source had it."""
+    v6_alone = f"takes {_V6['slaac']}{_BY_HAND}"
+    both = f"takes {_V4} and {_V6['slaac']}{_BOTH_BY_HAND}"
+    to_front = {_MGMT_PORT: front, _FRONT_PORT: None}
+    to_mgmt = {_FRONT_PORT: mgmt, _MGMT_PORT: None}
+    for text, port_map, name in (
+        (_MGMT.format(mgmt=_BOTH, front=""), {}, mgmt),
+        (_MGMT.format(mgmt=_BOTH, front=""), to_front, front),
+        (_MGMT.format(mgmt="", front=_BOTH), to_mgmt, mgmt),
+    ):
+        job = run_plan_with_checked_names(
+            get_codec("cisco_iosxe_cli"), get_codec(target), text, port_rename_map=port_map,
+        )
+        stanza = _stanza(job.rendered, name)
+        is_written = target != "aruba_aoscx" or name == mgmt
+        assert (client in stanza) is is_written, job.rendered
+        assert _rows(job) == [f"interface {name}: {v6_alone if is_written else both}"]
+        assert ("no switchport" in stanza) is (name == front and target != "aruba_aoscx"), stanza
+        assert job.status.value == "partial"
+
+
+_TWO_VLANS = """hostname sw
+!
+vlan 10
+!
+vlan 20
+!
+interface Vlan10
+{ten}!
+interface Vlan20
+{twenty}!
+end
+"""
+
+
+def _mapped(target: str, ten: str, twenty: str, vlan_map: dict[int, int | None]):
+    return run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec(target), _TWO_VLANS.format(ten=ten, twenty=twenty),
+        port_rename_map={}, vlan_rename_map=vlan_map,
+    )
+
+
+@pytest.mark.parametrize("target", ["aruba_aoscx", "aruba_aoss", "cisco_nxos", "dell_os10"])
+def test_two_vlans_made_one(target: str) -> None:
+    fixed, fixed_v6 = " ip address 192.0.2.1 255.255.255.0\n", " ipv6 address 2001:db8::1/64\n"
+    client, client_v6 = " ip address dhcp\n", " ipv6 address autoconfig\n"
+
+    # IPv4: the merge keeps the address of VLAN 20 and its own row names
+    # the one it lost.
+    job = _mapped(target, client, fixed, {10: 20})
+    assert "192.0.2.1/24" in job.rendered and not _WRITTEN["ipv4"].search(job.rendered)
+    assert not _rows(job)
+    assert sum("its address from DHCP" in row for row in job.dropped_tier3_sections) == 1
+    assert job.status.value == "partial"
+
+    job = _mapped(target, fixed, client, {10: 20})
+    assert "192.0.2.1" not in job.rendered
+    assert sum("its IPv4 addresses" in row for row in job.dropped_tier3_sections) == 1
+    assert len(_rows(job)) == (0 if _WRITTEN["ipv4"].search(job.rendered) else 1)
+
+    # IPv6: an interface can have both, so the merge keeps the two, and
+    # the client is the one the target is not written.
+    for ten, twenty in ((client_v6, fixed_v6), (fixed_v6, client_v6)):
+        job = _mapped(target, ten, twenty, {10: 20})
+        assert "2001:db8::1/64" in job.rendered
+        assert len(_rows(job)) == 1 and _V6["slaac"] in _rows(job)[0]
+        assert "20: takes" in _rows(job)[0]
+
+
+@pytest.mark.parametrize("target", ["aruba_aoscx", "aruba_aoss", "cisco_nxos", "dell_os10"])
+def test_a_vlan_the_operator_drops_has_no_row(target: str) -> None:
+    assert len(_rows(_mapped(target, " ipv6 address autoconfig\n", "", {}))) == 1
+    job = _mapped(target, " ipv6 address autoconfig\n", "", {10: None})
+    assert not _rows(job) and job.status.value == "completed"
+
+
+def test_aoss_says_each_family_once() -> None:
+    job = _job("aruba_aoss", _PORTS["a port"], " no switchport\n" + _BOTH)
+    assert job.rendered.count("the source takes an address for this interface from a DHCP server") == 1
+    assert _rows(job) == [f"interface 1/5: takes {_V6['slaac']}{_BY_HAND}"]
+
+
+@pytest.mark.parametrize("target", ["cisco_iosxe_cli", "fortigate_cli", "opnsense", "vyos"])
+def test_a_target_that_writes_both_has_no_row(target: str) -> None:
+    text = (
+        "hostname sw\n!\ninterface GigabitEthernet1/0/5\n no switchport\n"
+        " ip address dhcp\n ipv6 address dhcp\n!\nend\n"
+    )
+    job = run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec(target), text, port_rename_map={},
+    )
+    read = [i for i in get_codec(target).parse(job.rendered).interfaces if i.dhcp_client]
+    assert [i.dhcp_client_v6 for i in read] == ["dhcp6"], job.rendered
+    assert not _rows(job)
+    assert job.status.value == "completed", (job.warnings, job.dropped_tier3_sections)
+
+
+def test_the_kinds_of_ipv6_client_and_the_most_rows() -> None:
+    def rows(*interfaces: CanonicalInterface) -> list[str]:
+        return rows_of_clients_left_out(interfaces, lambda iface: ("ipv4", "ipv6"))
+
+    assert rows(CanonicalInterface(name="em1", dhcp_client_v6="track6")) == [
+        f"interface em1: takes {_V6['track6']}{_BY_HAND}"
+    ]
+    # A value this module does not know is not shown.
+    assert rows(CanonicalInterface(name="em1", dhcp_client_v6="secret")) == [
+        f"interface em1: takes an IPv6 address from the network{_BY_HAND}"
+    ]
+    # Two records of one name are one interface.
+    assert rows(
+        CanonicalInterface(name="em1", dhcp_client=True),
+        CanonicalInterface(name="em1", dhcp_client_v6="slaac"),
+        CanonicalInterface(name="em2"),
+    ) == [f"interface em1: takes {_V4} and {_V6['slaac']}{_BOTH_BY_HAND}"]
+    # A name is one line of a few characters.
+    assert rows(CanonicalInterface(name="a \t'b' " + "c" * 60, dhcp_client=True)) == [
+        f"interface a 'b' {'c' * 33}…: takes {_V4}{_BY_HAND}"
+    ]
+    many = rows(*(CanonicalInterface(name=f"em{n}", dhcp_client=True) for n in range(203)))
+    assert len(many) == 201
+    assert many[-1] == (
+        "interface ...: 3 more interfaces that take an address from the network; not listed; "
+        "the job is partial for this"
+    )
+
+
+_JUNOS = "set system host-name sw\nset interfaces ge-0/0/5 unit 0 family inet6 dhcpv6-client client-type {}\n"
+
+
+@pytest.mark.parametrize("client", ["stateful", "autoconfig"])
+@pytest.mark.parametrize(("target", "port"), [("cisco_nxos", "Ethernet0/0/5"), ("dell_os10", "ethernet1/1/5")])
+def test_a_port_with_only_an_ipv6_client_is_routed(client: str, target: str, port: str) -> None:
+    job = _job(target, "", _JUNOS.format(client), source="juniper_junos")
+    stanza = job.rendered.split(f"interface {port}\n", 1)[1].split("interface ", 1)[0]
+    assert "no switchport" in stanza, job.rendered
+    assert job.status.value == "partial"
+
+
+def test_on_aoss_such_a_port_is_said_to_be_in_the_default_vlan() -> None:
+    job = _job("aruba_aoss", "", _JUNOS.format("autoconfig"), source="juniper_junos")
+    assert job.rendered.count("the source says that this port is routed, in no VLAN") == 1
+    assert len(_rows(job)) == 1
+
+
+class _Gives:
+    """A source codec whose parse gives *tree*."""
+
+    def __init__(self, tree: CanonicalIntent) -> None:
+        self._codec = get_codec("juniper_junos")
+        self._tree = tree
+
+    def __getattr__(self, name: str):
+        return getattr(self._codec, name)
+
+    def parse(self, raw: str) -> CanonicalIntent:
+        return self._tree.model_copy(deep=True)
+
+
+@pytest.mark.parametrize(("iface", "vlan"), [
+    (CanonicalInterface(name="irb.20", dhcp_client=True), False),
+    (CanonicalInterface(name="ge-0/0/7.20", dhcp_client=True), False),
+    (CanonicalInterface(
+        name="irb.20", dhcp_client=True,
+        ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.1", prefix_length=24)],
+    ), True),
+], ids=["a name AOS-S has not", "a unit with no tag", "beside an address taken from it"])
+def test_aoss_leaves_no_client_out_in_silence(iface: CanonicalInterface, vlan: bool) -> None:
+    tree = CanonicalIntent(hostname="sw", source_vendor="juniper_junos", interfaces=[iface])
+    if vlan:
+        tree.vlans = [{"id": 20, "name": "V20"}]
+        tree = CanonicalIntent.model_validate(tree.model_dump())
+    job = run_plan_with_checked_names(
+        _Gives(tree), get_codec("aruba_aoss"), "x", port_rename_map={},
+    )
+    assert "dhcp-bootp" in job.rendered or "not written" in job.rendered, job.rendered
+    assert "review: " in job.rendered and job.status.value == "partial"
+
+
+#: What AOS-S says of a VLAN interface that is down and holds something.
+_DOWN = "is disabled, and an AOS-S VLAN cannot be; not written"
+
+
+@pytest.mark.parametrize("unit", ["irb", "vlan"])
+@pytest.mark.parametrize("beside", ["", "description uplink", "vlans"])
+def test_a_junos_vlan_unit_no_vlan_names_keeps_its_client_on_aoss(
+    unit: str, beside: str,
+) -> None:
+    """The VLAN of such a unit is made for a static address, and up to
+    0.9.0 was not for a client: the output held nothing of it."""
+    text = f"set system host-name sw\nset interfaces {unit} unit 21 family inet dhcp\n"
+    if beside == "vlans":
+        text += "set vlans V30 vlan-id 30\n"
+    elif beside:
+        text += f"set interfaces {unit} unit 21 {beside}\n"
+    job = run_plan_with_checked_names(
+        get_codec("juniper_junos"), get_codec("aruba_aoss"), text, port_rename_map={},
+    )
+    assert "vlan 21\n   ip address dhcp-bootp\n   exit\n" in job.rendered, job.rendered
+    assert job.status.value == "completed", (job.warnings, job.dropped_tier3_sections)
+
+
+_DOWN_SOURCES = {
+    "irb.21": ("juniper_junos", (
+        "set system host-name sw\nset interfaces irb unit 21 disable\n"
+        "set interfaces irb unit 21 family inet dhcp\n"
+    )),
+    "vlan.21": ("juniper_junos", (
+        "set system host-name sw\nset interfaces vlan unit 21 disable\n"
+        "set interfaces vlan unit 21 family inet dhcp\n"
+    )),
+    "Vlan21": ("cisco_iosxe_cli", (
+        "hostname sw\n!\ninterface Vlan21\n ip address dhcp\n shutdown\n!\nend\n"
+    )),
+}
+
+
+@pytest.mark.parametrize("name", _DOWN_SOURCES)
+def test_a_vlan_interface_that_is_down_is_no_client_on_aoss(name: str) -> None:
+    """Up to 0.9.0 IOS-XE's was written as a client that is up, and the
+    two of Junos were lost with no word.  One with a static address was
+    refused already."""
+    source, text = _DOWN_SOURCES[name]
+    job = run_plan_with_checked_names(
+        get_codec(source), get_codec("aruba_aoss"), text, port_rename_map={},
+    )
+    assert "dhcp-bootp" not in job.rendered, job.rendered
+    assert job.warnings == [f"interface {name} {_DOWN}"]
+    assert f"; review: interface {name} {_DOWN}" in job.rendered
+    assert job.status.value == "partial"

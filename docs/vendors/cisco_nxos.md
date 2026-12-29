@@ -497,7 +497,11 @@ identical IPv6-anycast deferral).
   not read the line: an interface that took its address by DHCP came
   out with none.
 - **`/interfaces/interface/dhcp-client-v6`** — the codec writes no
-  IPv6 DHCP client: the interface is written without one.
+  IPv6 DHCP client, nor an address made from a router's
+  advertisements: the interface is written without one, a row of the
+  job names it, and the job is `partial`.  A port with no other address
+  is written `no switchport`.  ⚠️ Up to 0.9.0 it came out as a switched
+  port, and the job could say `completed`.
 - **`/interfaces/interface/config/{ip-mtu-beside-mtu,ipv6-mtu-beside-mtu}`**
   — NX-OS has one MTU for the payload and the IP packet of either
   family.  An IP or IPv6 MTU the source states apart from its MTU

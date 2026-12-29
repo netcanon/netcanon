@@ -376,8 +376,9 @@ class DellOS10Codec(CodecBase):
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
                     "OS10 spells this `ipv6 address autoconfig` / `ipv6 "
-                    "address dhcp`; Phase 1/2 consume the marker but model no "
-                    "canonical value for it, so it is dropped on render."
+                    "address dhcp`; the codec neither reads nor writes them. "
+                    "The interface is written without, a row of the job "
+                    "names it, and the job is `partial`."
                 ),
                 severity="warn",
             ),
@@ -851,6 +852,11 @@ class DellOS10Codec(CodecBase):
             *intent.dropped_tier3_sections,
         ]))
         return intent
+
+    def clients_left_out(self, iface: Any) -> tuple[str, ...]:
+        """No IPv6 client is written; an IPv4 one is, or a comment line says
+        why not."""
+        return ("ipv6",)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

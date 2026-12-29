@@ -132,6 +132,32 @@ timestamp if your timezone matters for an audit.
   job is `partial`.  Look for a pool with two `network` lines in a Junos
   output you have.
 
+- **An interface that takes its address from the network is written, or
+  the job says that it is not.**  Up to 0.9.0 the AOS-CX, AOS-S, NX-OS,
+  OS10, IOS XR, RouterOS and IOS-XE NETCONF outputs left out an address
+  from a DHCPv6 server or a router's advertisements, and AOS-CX (off the
+  management port), IOS XR and the NETCONF form an IPv4 DHCP client too,
+  and the job could say `completed`.  A row names each such interface
+  now, and the job is `partial`.  A port with nothing but an IPv6 client
+  is written `no switchport` on NX-OS and OS10, where it came out as a
+  switched port, and is said to stay in the default VLAN on AOS-S.  The
+  AOS-S output also lost an IPv4 client with no word where the interface
+  has a name AOS-S does not have, where the client stands beside an
+  address the VLAN took from that interface, and on a sub-interface with
+  no VLAN tag: a comment line says each now.  A Junos `irb.21` or
+  `vlan.21` that no VLAN names is written as VLAN 21 with its IPv4 client
+  there, where nothing of it was in the output.  Look at the interfaces
+  with a DHCP client in an output you have for these platforms.
+
+- **A VLAN interface that is shut down is no live DHCP client on AOS-S.**
+  An AOS-S VLAN cannot be disabled.  Up to 0.9.0 a VLAN interface that is
+  shut down on the source and takes its IPv4 address from DHCP was
+  written as `ip address dhcp-bootp`, so the output brought it up, in
+  jobs that could say `completed`.  It is left out under a comment line
+  now, as one with an address is, and the job is `partial`.  Look for a
+  VLAN with `ip address dhcp-bootp` in an AOS-S output you have, whose
+  interface is shut down on the source.
+
 - **A DHCP pool of a Junos config is on the interface that serves it.**
   A `dhcp-local-server` group can bind many interfaces.  Up to 0.9.0 its
   last one was taken, whatever its address, so a pool could come out on

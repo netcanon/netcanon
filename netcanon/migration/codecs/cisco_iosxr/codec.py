@@ -161,7 +161,8 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "The codec reads and writes no DHCP client, IPv4 or IPv6: the "
-        "interface is written without one.",
+        "interface is written without one, a row of the job names it, and "
+        "the job is `partial`.",
         (
             "/interfaces/interface/dhcp-client",
             "/interfaces/interface/dhcp-client-v6",
@@ -790,6 +791,10 @@ class CiscoIOSXRCodec(CodecBase):
             *intent.dropped_tier3_sections,
         ]))
         return intent
+
+    def clients_left_out(self, iface: Any) -> tuple[str, ...]:
+        """No client is written."""
+        return ("ipv4", "ipv6")
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

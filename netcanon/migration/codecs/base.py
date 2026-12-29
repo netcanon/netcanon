@@ -81,6 +81,7 @@ from ..limits import census, metered
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from ..canonical.intent import CanonicalInterface
     from ..canonical.port_names import LoopbackToPlace, PortIdentity
 
 
@@ -837,6 +838,22 @@ class CodecBase(ABC):
 
         Returns:
             The default has none: the target writes no group.
+        """
+        return ()
+
+    def clients_left_out(self, iface: CanonicalInterface) -> Collection[str]:
+        """The families (``"ipv4"``, ``"ipv6"``) in which *iface* may take
+        its address from the network, by a DHCP client or from a router's
+        advertisements, and :meth:`render` neither writes a client nor says
+        that it does not.  The pipeline makes a row of each interface that
+        loses one (:mod:`._lost_clients`).
+
+        Args:
+            iface: An interface of the tree to render.
+
+        Returns:
+            The default has none: the target writes both, or names in a
+            comment line the one it does not write.
         """
         return ()
 

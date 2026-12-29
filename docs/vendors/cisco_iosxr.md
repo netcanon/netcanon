@@ -222,7 +222,9 @@ translatable with caveats:
   from Junos the job could stay `completed`.
 - **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
   reads and writes no DHCP client, IPv4 or IPv6: the interface is
-  written without one.
+  written without one, a row of the job names it, and the job is
+  `partial`.  ⚠️ Up to 0.9.0 no row did, and the job could say
+  `completed`.
 
 Every lossy path is severity `warn`: the job lists it, and the path
 alone leaves the job `completed` (a comment line, or a port name left

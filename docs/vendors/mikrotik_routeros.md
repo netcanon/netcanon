@@ -341,7 +341,9 @@ export's hostname and users were in no output.
   has those defaults: it takes its default route (distance 1), its DNS
   and its NTP servers from the server.  A client on a GRE or IPIP
   tunnel is a `# review:` line, since the client is for "any
-  Ethernet-like interface" (MikroTik, "DHCP Client").  ⚠️ Up to 0.8.2
+  Ethernet-like interface" (MikroTik, "DHCP Client").  An IPv6 one
+  (`/ipv6 dhcp-client`) is neither read nor written: a row of the job
+  names the interface, and the job is `partial`.  ⚠️ Up to 0.8.2
   the menu was neither read nor written: a router's WAN port came out
   with no address, and a client of another vendor was lost, which the
   job's report said as a warning
