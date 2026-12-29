@@ -103,6 +103,7 @@ from .._helpers import (
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
 )
+from .._layer_two_ports import ports_in_no_vrf
 from .._management_vrf import ManagementVrfs
 from .._vlan_service import SHUTDOWN, ServiceForms
 from .dhcp_clients import client_lines
@@ -248,6 +249,8 @@ def render_intent(tree: CanonicalIntent) -> str:
             "domain", "dns_servers", "ntp_servers", "static_routes[].gateway",
         ),
     )
+    # A port of an instance that is no VRF is in none.
+    tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 

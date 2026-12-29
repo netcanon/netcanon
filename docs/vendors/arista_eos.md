@@ -187,7 +187,8 @@ captures of one are welcome (see
   Translate a config that calls a VLAN after its VRF again.  Onto EOS,
   a Junos `mac-vrf` that no VLAN is called after is a `! review:`
   line: EOS states its route distinguisher and route targets under
-  each VLAN
+  each VLAN.  Its switched ports are in no VRF; a VRF of its name is
+  declared only where a port of it has an address
 - Tunnel interfaces — `tunnel mode`, and the two ends in the forms
   Arista's AVD writes after it: `tunnel source interface <name>` or
   `tunnel source <address>`, then `tunnel destination <address>`.

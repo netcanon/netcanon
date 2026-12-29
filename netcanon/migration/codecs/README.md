@@ -1961,6 +1961,14 @@ the policy locally:
   For every other target the pipeline adds a row for each such VLAN, and
   the job is `partial`.
 
+* **`netcanon/migration/codecs/_layer_two_ports.py`** -- the ports of a
+  routing instance that is no VRF (a Junos `mac-vrf`, a virtual switch),
+  for a target that states a port's VRF on the port.
+  `ports_in_no_vrf(tree, said)` gives the tree to render, each such port
+  in no VRF, and one `review:` line more for each instance.  A port with
+  an address keeps the instance.  Call it where the renderer starts, so
+  that every reader of `iface.vrf` after it sees the same.
+
 * **`netcanon/migration/codecs/_management_vrf.py`** -- an interface
   that is not the management port, in the VRF a platform has for that
   port (NX-OS and OS10 `management`, AOS-CX `mgmt`, IOS-XE `Mgmt-vrf` and

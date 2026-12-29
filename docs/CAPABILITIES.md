@@ -2632,7 +2632,23 @@ in rendered output find every such site.
   the instance's RD or route-targets, as IOS-XE CLI, IOS XR, NX-OS
   and EOS do), and the job is `partial`.  AOS-CX leaves the RD and
   route-targets out and says that instead.  ⚠️ Up to 0.8.2 no line
-  said so on the first five.
+  said so on the first five.  EOS writes a MAC-VRF as a VRF only where
+  a port with an address is in it, without its RD and route-targets.
+
+  The ports of such an instance are switched, so none gets the line
+  that puts a port in a VRF
+  ([`_layer_two_ports.py`](../netcanon/migration/codecs/_layer_two_ports.py)).
+  A line at the head of the output names them:
+
+      ! routing instance R -- review: Ethernet5 is in it on the source;
+      it is of type mac-vrf, not a VRF, and a line that puts a port in a
+      VRF would be wrong for it: none is written
+
+  (on one line), and the job is `partial`.  A port of the instance that
+  has an address, or a client that is given one, keeps the VRF: without
+  it the address would be in the global table.  ⚠️ Up to 0.9.0 each
+  port had the VRF line beside its access VLAN; on EOS the output did
+  not have that VRF, and the job could be `completed`.
 
 ### C1. A value of several lines (a job warning)
 

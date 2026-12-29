@@ -156,6 +156,7 @@ from .._helpers import (
     written_as_a_vrf_said,
     written_as_another_protocol,
 )
+from .._layer_two_ports import ports_in_no_vrf
 from .._management_vrf import ManagementVrfs, routes_by_interface
 from .._routed_ports import said_routed
 from . import parse as _parse
@@ -270,6 +271,8 @@ def render_intent(tree: CanonicalIntent) -> str:
             "snmp.contact",
         ),
     )
+    # A port of an instance that is no VRF is in none.
+    tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
     lines: list[str] = []
 
     # ── Banner ──

@@ -28,6 +28,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A switched port of a Junos MAC-VRF or virtual switch is put in no
+  VRF.**  Junos lists the ports of such an instance under it, as it lists
+  a VRF's, and the seven targets that state a port's VRF on the port (EOS,
+  AOS-CX, IOS-XE CLI, IOS XR, NX-OS, OS10, VyOS) wrote that line for them,
+  beside the port's access VLAN.  Up to 0.9.0 EOS put the port in a VRF
+  the output did not have, in a job that could be `completed`.  The line
+  is not written any more; a comment line and a warning name the ports,
+  and the job is `partial`.  A port of such an instance that has an
+  address keeps the VRF, or the address would be in the global table, and
+  EOS now declares that VRF.  The instance itself is written as before.
 - **An IOS-XE management port that is not `GigabitEthernet0/0` gets the
   target's management port.**  `GigabitEthernet0` (a router's),
   `FastEthernet0` (a 2960-X's) and `FastEthernet1` (a Catalyst 4500's)

@@ -1467,6 +1467,14 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   neither has a switched port in a layer-2 instance (`mac-vrf`,
   `virtual-switch`), which is no VRF.  ⚠️ Up to 0.9.0 such a job said `completed` onto EOS, IOS-XE, NX-OS, OS10 and
   Junos.
+- **A switched port of a `mac-vrf` or a `virtual-switch` is in no VRF on
+  the target.**  Such an instance is no routing table.  The targets that
+  state a port's VRF on the port (EOS, AOS-CX, IOS-XE CLI, IOS XR, NX-OS,
+  OS10, VyOS) write no such line for it; one `review:` line an instance
+  names its ports, and the job is `partial`.  A port of the instance that
+  has an address keeps the VRF, or its address would be in the global
+  table.  ⚠️ Up to 0.9.0 each port had the line: look for one in a config
+  translated before.
 - **A routed port with no address is in no VLAN on the target.**  A
   port (a channel of one, as `xe-0/0/6:2`, too), an `ae` bundle or a
   `reth` whose unit 0 has `family inet` or `family inet6`, and neither

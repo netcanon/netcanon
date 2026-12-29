@@ -79,6 +79,7 @@ from .._helpers import (
     v3_trap_user_why,
     written_as_a_vrf_said,
 )
+from .._layer_two_ports import ports_in_no_vrf
 from .snmp_targets import target_lines
 
 logger = logging.getLogger(__name__)
@@ -144,6 +145,8 @@ def render_intent(tree: CanonicalIntent) -> str:
             "interfaces[].description", "snmp.location", "snmp.contact",
         ),
     )
+    # A port of an instance that is no VRF is in none.
+    tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
     interfaces, clients_said = _an_address_or_a_client(tree)
     lines: list[str] = [_review(said) for said in [*one_value_said, *clients_said]]
 

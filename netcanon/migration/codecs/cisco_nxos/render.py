@@ -103,6 +103,7 @@ from .._helpers import (
     written_as_another_protocol,
 )
 from .._hsrp import V1_GROUP_MAX
+from .._layer_two_ports import ports_in_no_vrf
 from .._management_vrf import ManagementVrfs
 from .._routed_ports import (
     PortsOfUnits,
@@ -293,6 +294,8 @@ def render_intent(tree: CanonicalIntent) -> str:
         ),
         unread_text=("snmp.contact",),
     )
+    # A port of an instance that is no VRF is in none.
+    tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 

@@ -98,6 +98,7 @@ from .._helpers import (
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
 )
+from .._layer_two_ports import ports_in_no_vrf
 from .._routed_ports import on_a_switched_port, ports_of_units
 from .._vlan_service import SUSPEND, ServiceForms
 from ..base import RenderError
@@ -660,6 +661,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         addresses=ADDRESSES,
         unread_text=("snmp.location",),
     )
+    # A port of an instance that is no VRF is in none.
+    tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
 
     # Inverse SVI fold: materialise ``interface Vlan<N>`` stanzas for
     # VLANs that carry L3 (``ipv4_addresses``) but have no sibling
@@ -1019,14 +1022,21 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     #     under router-bgp / vrf <name>.  GAP-EVPN-1 mac-vrf
     #     entries are NOT L3 VRFs and skip this block — they're
     #     emitted purely under router-bgp / vlan <vid>.
+    #     One that a port with an address is in is declared all the
+    #     same: EOS puts no port in a VRF it does not have.
+    in_a_vrf = {iface.vrf for iface in tree.interfaces if iface.vrf}
     l3_vrfs = [
         ri for ri in tree.routing_instances
-        if ri.instance_type != "mac-vrf"
+        if ri.instance_type != "mac-vrf" or ri.name in in_a_vrf
     ]
     if l3_vrfs:
         for ri in l3_vrfs:
             # A Junos virtual switch is no L3 VRF either, and is said.
-            said = written_as_a_vrf_said(ri, f"vrf instance {ri.name}", with_targets=True)
+            # Under router-bgp a MAC-VRF gets no rd and no route-target.
+            said = written_as_a_vrf_said(
+                ri, f"vrf instance {ri.name}",
+                with_targets=ri.instance_type != "mac-vrf",
+            )
             if said:
                 out.append(f"! review: {said}")
             out.append(f"vrf instance {ri.name}")

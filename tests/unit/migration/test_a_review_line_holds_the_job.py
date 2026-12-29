@@ -1528,7 +1528,19 @@ def _a_vlan_out_of_service() -> CanonicalIntent:
     return tree
 
 
+def _a_switched_port_of_a_mac_vrf() -> CanonicalIntent:
+    return CanonicalIntent(
+        hostname="s1", source_vendor="juniper_junos",
+        interfaces=[CanonicalInterface(
+            name="ge-0/0/5", vrf="FABRIC", switchport_mode="access", access_vlan=20,
+        )],
+        vlans=[CanonicalVlan(id=20, name="V20")],
+        routing_instances=[CanonicalRoutingInstance(name="FABRIC", instance_type="mac-vrf")],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
+    "a switched port of a MAC-VRF": _a_switched_port_of_a_mac_vrf,
     "a VLAN out of service": _a_vlan_out_of_service,
     "an IOS XR management port with both": _an_iosxr_management_port_with_both,
     "VLANs of one name": _vlans_of_one_name,

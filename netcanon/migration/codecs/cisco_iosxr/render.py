@@ -71,6 +71,7 @@ from .._helpers import (
     vrf_on_its_first_record,
     written_as_a_vrf_said,
 )
+from .._layer_two_ports import ports_in_no_vrf
 from . import port_names as _port_names
 from .dhcp_clients import NO_CLIENT, ClientLines, client_lines
 from .snmp import snmp_lines
@@ -157,6 +158,8 @@ def render_intent(tree: CanonicalIntent) -> str:
         # page found shows a contact of more than one word.
         unread_text=("routing_instances[].description", "snmp.contact"),
     )
+    # A port of an instance that is no VRF is in none.
+    tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
     hostname = tree.hostname or "Router"
     lines: list[str] = []
 

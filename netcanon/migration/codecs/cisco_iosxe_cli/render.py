@@ -138,6 +138,7 @@ from .._helpers import (
     written_as_a_vrf_said,
 )
 from .._hsrp import V1_GROUP_MAX
+from .._layer_two_ports import ports_in_no_vrf
 from .._management_vrf import ManagementVrfs
 from .._vlan_service import SHUTDOWN, SUSPEND, ServiceForms
 from ..base import RenderError
@@ -300,6 +301,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                "static_routes[].description"),
         addresses=ADDRESSES,
     )
+    # A port of an instance that is no VRF is in none.
+    tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
 
     # A trunk that carries no VLAN untagged and whose list holds VLAN 1
     # is said so by the form Cisco documents for it on the Catalyst 9300
