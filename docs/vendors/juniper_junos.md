@@ -1185,7 +1185,8 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   is written in the default instance, under a `# review:` line:
   Junos moves it to an instance of its own, `mgmt_junos`, by `set
   system management-instance`, and takes it in no other.  Move the
-  static routes of that VRF to `mgmt_junos` too.
+  static routes of that VRF to `mgmt_junos` too.  The VRF is an
+  instance of the output only where it holds more than the port.
   ⚠️ Up to 0.8.2 every VRF was written `instance-type vrf`, and an
   interface of a VRF the config does not define had no line in any
   instance: its addresses were in the global table, in jobs that

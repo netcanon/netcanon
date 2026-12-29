@@ -124,6 +124,7 @@ from ...canonical.transforms import (
 )
 from ...limits import charge, ticked
 from .._helpers import (
+    L3_INSTANCE_TYPES,
     V3_NO_ACCESS,
     a_few_named,
     a_mode_not_written,
@@ -1398,6 +1399,7 @@ def _instances(
     already, and what the config does not say of it is not said.
     """
     declared = {ri.name for ri in tree.routing_instances}
+    empty = set() if as_the_source else _left_empty_by_the_management_port(tree)
     used = dict.fromkeys(
         iface.vrf for iface in tree.interfaces
         if _bound_to_an_instance(iface, as_the_source)
@@ -1405,12 +1407,30 @@ def _instances(
     if not as_the_source:
         used.update(dict.fromkeys(r.vrf for r in tree.static_routes if r.vrf))
     return [
-        *tree.routing_instances,
+        *(ri for ri in tree.routing_instances if ri.name not in empty),
         *(
             CanonicalRoutingInstance(name=name)
             for name in used if name not in declared
         ),
     ]
+
+
+def _left_empty_by_the_management_port(tree: CanonicalIntent) -> set[str]:
+    """The VRFs of another platform whose instance would hold nothing: the
+    management port is all there is in each, and Junos takes that port in
+    no instance an operator writes (:func:`_bound_to_an_instance`)."""
+    ports = {i.vrf for i in tree.interfaces if i.vrf and is_in_the_management_instance(i.name)}
+    if not ports:
+        return ports
+    held = {i.vrf for i in tree.interfaces if not is_in_the_management_instance(i.name)}
+    held.update(r.vrf for r in tree.static_routes)
+    held.update(r.vrf for r in tree.evpn_type5_routes)
+    held.update(
+        ri.name for ri in tree.routing_instances
+        if ri.instance_type not in L3_INSTANCE_TYPES or ri.description
+        or ri.route_distinguisher or ri.rt_imports or ri.rt_exports or ri.l3_vni is not None
+    )
+    return ports - held
 
 
 def _instance_type(ri: CanonicalRoutingInstance, as_the_source: bool) -> str:

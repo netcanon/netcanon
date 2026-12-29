@@ -39,6 +39,11 @@ timestamp if your timezone matters for an audit.
   its default route is `default-gateway` there.  A sanitised NX-OS config
   keeps the name `management`, which is the platform's; it was replaced by
   `vrf-1`, a VRF the switch does not take the port in.
+- **A Junos output has no empty instance for a management port's VRF.**
+  Junos takes its management port in no instance an operator writes, so
+  the port is written in the default one, under a line that says so.  Up
+  to 0.9.0 the VRF the port was in on the source came out as a routing
+  instance all the same, with nothing in it.
 - **An OS10 port that is put in a VRF from the VRF's side is said.**  By
   Dell's steps `interface management` under `ip vrf management` puts the
   management port in that VRF.  The line is not read; up to 0.9.0 nothing

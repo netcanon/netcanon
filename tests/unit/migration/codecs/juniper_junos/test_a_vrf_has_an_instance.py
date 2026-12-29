@@ -28,9 +28,16 @@ from __future__ import annotations
 
 import functools
 import re
+from typing import Any
 
 import pytest
 
+from netcanon.migration.canonical.intent import (
+    CanonicalEvpnType5Route,
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalRoutingInstance,
+)
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -381,12 +388,51 @@ class TestTheType:
         assert "stub kept" not in job.rendered
         assert job.status == MigrationJobStatus.partial
 
-    def test_a_vrf_that_only_a_management_port_is_in_is_no_instance(self) -> None:
+    @pytest.mark.parametrize("ahead, line", [
+        ("", "  vrf member management\n"), ("vrf context management\n", "  vrf member management\n"), ("", ""),
+    ])
+    def test_a_vrf_that_only_a_management_port_is_in_is_no_instance(self, ahead: str, line: str) -> None:
+        job = _job("cisco_nxos", f"hostname n1\n{ahead}interface mgmt0\n{line}  ip address 192.0.2.2/24\n")
+        assert _Output(job.rendered).instances == {}
+        assert "is in VRF management on the source" in job.rendered
+        assert job.status == MigrationJobStatus.partial
+
+    def test_an_instance_a_junos_config_states_is_kept(self) -> None:
         text = (
-            "hostname n1\n"
+            "set interfaces fxp0 unit 0 family inet address 192.0.2.2/24\n"
+            "set routing-instances OOB instance-type virtual-router\n"
+            "set routing-instances OOB interface fxp0.0\n"
+        )
+        out = _Output(_job(TARGET, text).rendered)
+        assert out.types("OOB") == ["virtual-router"]
+        assert out.members("OOB") == {"fxp0.0"}
+
+    @pytest.mark.parametrize("more", [
+        "vrf context management\n  description core\n",
+        "vrf context management\n  rd 65000:1\n",
+        "vrf context management\n  vni 5001\n",
+        "vrf context management\n  address-family ipv4 unicast\n    route-target import 65000:1\n",
+        "vrf context management\n  address-family ipv4 unicast\n    route-target export 65000:1\n",
+        "vrf context management\n  ip route 0.0.0.0/0 192.0.2.1\n",
+        "interface Ethernet1/1\n  no switchport\n  vrf member management\n  ip address 198.51.100.1/24\n",
+    ])
+    def test_a_vrf_that_holds_more_is_an_instance(self, more: str) -> None:
+        text = (
+            f"hostname n1\n{more}"
             "interface mgmt0\n  vrf member management\n  ip address 192.0.2.2/24\n"
         )
-        assert _Output(_job("cisco_nxos", text).rendered).instances == {}
+        assert set(_Output(_job("cisco_nxos", text).rendered).instances) == {"management"}
+
+    @pytest.mark.parametrize("more", [
+        {"routing_instances": [CanonicalRoutingInstance(name="M", instance_type="mac-vrf")]},
+        {"evpn_type5_routes": [CanonicalEvpnType5Route(vrf="M", prefix="198.51.100.0/24")]},
+    ])
+    def test_a_vrf_of_another_kind_is_an_instance(self, more: dict[str, Any]) -> None:
+        tree = CanonicalIntent(
+            source_vendor="cisco_nxos", interfaces=[CanonicalInterface(name="em0", vrf="M")],
+            **{"routing_instances": [CanonicalRoutingInstance(name="M")], **more},
+        )
+        assert set(_Output(get_codec(TARGET).render(tree)).instances) == {"M"}
 
     def test_the_output_parses_and_renders_again_as_it_is(self) -> None:
         codec = get_codec(TARGET)
