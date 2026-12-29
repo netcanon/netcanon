@@ -33,6 +33,10 @@ from ._ipv6_clients import Ipv6Clients
 from ._made_addresses import MadeAddresses, stay_routed
 from ._unnumbered import Unnumbered
 
+#: The lines that turn IPv6 on and state no address: the device makes the
+#: link-local one.  The second is AOS-CX's.
+_TURNS_IPV6_ON = ("ipv6 enable", "ipv6 address link-local")
+
 
 class AddressLines:
     """The address statements of one config's interfaces.
@@ -49,8 +53,8 @@ class AddressLines:
         self._made = MadeAddresses()
         self._clients = Ipv6Clients()
         self._words = AddressWords(numbered, alone)
-        # The ports with an ``ipv6 enable`` line.
-        self._enabled: dict[str, None] = {}
+        # The ports with a line that only turns IPv6 on, and the line.
+        self._enabled: dict[str, str] = {}
 
     def line(self, port: str, line: str) -> bool:
         """Read *line* of the stanza of *port*, indented or not, before
@@ -61,11 +65,13 @@ class AddressLines:
             address for, or took one back.
         """
         words = line.lower().split(None, 3)
-        if words == ["ipv6", "enable"]:
-            self._enabled[port] = None
-            return True
-        if words == ["no", "ipv6", "enable"]:
-            self._enabled.pop(port, None)
+        taken_back = words[:1] == ["no"]
+        statement = " ".join(words[1:] if taken_back else words)
+        if statement in _TURNS_IPV6_ON:
+            if not taken_back:
+                self._enabled[port] = statement
+            elif self._enabled.get(port) == statement:
+                del self._enabled[port]
             return True
         return (
             self._made.line(port, line)
@@ -80,6 +86,11 @@ class AddressLines:
         """Read what is stated after an address, and return whether every
         word of it is known (:meth:`._address_words.AddressWords.read`)."""
         return self._words.read(port, address, tail, held=held, kept=kept)
+
+    def dhcpv6_client(self, port: str, *, taken_back: bool = False) -> None:
+        """*port* is a DHCPv6 client, by a line of a platform's own, or is
+        one no longer."""
+        self._clients.states(port, "dhcp6", taken_back=taken_back)
 
     def client(self, port: str) -> str:
         """The IPv6 client *port* is by what was read so far, or an empty
@@ -99,7 +110,7 @@ class AddressLines:
             iface.name for iface in ticked(interfaces) if iface.dhcp_client_v6
         )
         for port in self._enabled_alone(interfaces):
-            self._made.link_local(port, "ipv6 enable")
+            self._made.link_local(port, self._enabled[port])
         stay_routed(interfaces, {*self._borrowed.ports(), *self._made.ports()})
         return [
             *self._borrowed.rows(), *self._made.rows(), *self._words.rows(),
@@ -107,7 +118,7 @@ class AddressLines:
         ]
 
     def _enabled_alone(self, interfaces: Iterable[CanonicalInterface]) -> list[str]:
-        """The ports whose ``ipv6 enable`` is all they state of IPv6: with
+        """The ports for which turning IPv6 on is all they state of it: with
         no address and no client in the tree, and no IPv6 statement that
         has a row of its own."""
         if not self._enabled:

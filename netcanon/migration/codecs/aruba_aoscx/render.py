@@ -86,6 +86,7 @@ from .._helpers import (
     V3_NO_ACCESS,
     _coalesce_vlan_ids,
     a_mode_not_written,
+    client_on_its_first_record,
     ip_mtu_written,
     mode_not_written_review,
     mtu_that_fits,
@@ -102,6 +103,7 @@ from .._helpers import (
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
 )
+from .dhcp_clients import client_lines
 from .management_plane import DEFAULT_VRF, management_lines
 from .snmp_trap_hosts import trap_host_lines
 
@@ -320,7 +322,11 @@ def render_intent(tree: CanonicalIntent) -> str:
     # The switch prints ``vrf attach`` ahead of the address; no page read
     # says what the line does to an address that is there already.
     two_vrfs = two_vrfs_by_name(interfaces)
-    for iface in vrf_on_its_first_record(_sort_interfaces(interfaces)):
+    ordered = client_on_its_first_record(
+        vrf_on_its_first_record(_sort_interfaces(interfaces)),
+    )
+    clients = client_lines(ordered, carriers, own=tree.source_vendor == "aruba_aoscx")
+    for place, iface in enumerate(ordered):
         # A unit of two tags has no form here; under its outer tag
         # alone it would take another VLAN's frames.
         two_tags = two_tags_left_out(iface, "a sub-interface of one tag")
@@ -329,7 +335,7 @@ def render_intent(tree: CanonicalIntent) -> str:
             continue
         lines.extend(_render_interface(
             iface, lag_mode_by_name, tree.anycast_gateway_mac, stated, carriers,
-            two_vrfs.pop(iface.name.lower(), ()),
+            two_vrfs.pop(iface.name.lower(), ()), clients.get(place, ()),
         ))
 
     # ── VTEP (interface vxlan 1) — Phase 4 VXLAN-EVPN ──
@@ -1021,6 +1027,7 @@ def _render_interface(
     stated: frozenset[str] = frozenset(),
     carriers: frozenset[str] = frozenset(),
     two_vrfs: Sequence[str] = (),
+    clients: Sequence[str] = (),
 ) -> list[str]:
     """Render one interface stanza.  *stated*: the interfaces that have a
     native VLAN in some record (:func:`.._helpers.native_vlan_stated`).
@@ -1028,6 +1035,8 @@ def _render_interface(
     (``ports_with_sub_interfaces``), which are written with no address
     (:func:`_carrier_review`).  *two_vrfs*: the VRFs its records state,
     where they are more than one (:func:`.._helpers.two_vrfs_lines`).
+    *clients*: the lines of the address it takes from the network
+    (:func:`.dhcp_clients.client_lines`).
 
     Switchport handling is kind-aware: only physical / LAG ports, and a
     name the classifier cannot read that holds no address, take the
@@ -1147,6 +1156,7 @@ def _render_interface(
             block.append("    ! review: " + review(
                 _switched_port_review(iface), f"interface {iface.name}",
             ))
+        block.extend(clients)
     else:
         # ── L3 (routed) — vrf bind precedes the address ──
         # A sub-interface's tag first, as in HPE's example
@@ -1163,6 +1173,7 @@ def _render_interface(
         )
         if ip_mtu is not None:
             block.append(f"    ip mtu {mtu_that_fits('aruba_aoscx', ip_mtu)}")
+        block.extend(clients)
         if iface.name in carriers and (iface.ipv4_addresses or iface.ipv6_addresses):
             block.append(f"    ! {_carrier_review(iface)}")
         elif _port_names.classify_port_name(iface.name).kind == "mgmt":

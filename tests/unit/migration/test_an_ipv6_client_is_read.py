@@ -181,7 +181,9 @@ def test_of_two_clients_the_dhcp_one_is_read_and_the_other_said(source: str, lin
 
 @pytest.mark.parametrize("source", list(_CONFIGS))
 def test_a_target_that_writes_neither_names_each_once(source: str) -> None:
-    rows = _rows(_job(source, "aruba_aoscx", _DHCP, _AUTO))
+    # The management port of IOS XR is AOS-CX's too, which has no IPv6 client.
+    target = "aruba_aoscx" if source == "cisco_iosxr" else "cisco_iosxe"
+    rows = _rows(_job(source, target, _DHCP, _AUTO))
     assert sorted(row.partition(": ")[2] for row in rows) == [
         "a second IPv6 address, from a router's advertisements, is not translated: set it on "
         "the target by hand; the job is partial for this",

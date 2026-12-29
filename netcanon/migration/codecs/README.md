@@ -1828,7 +1828,8 @@ the policy locally:
   config is read, `finish(interfaces)`, which puts the clients on the
   records, keeps the ports routed, and gives every row.  A port with
   `ipv6 enable` and neither an IPv6 address nor a client has a row that
-  holds the job `partial`.
+  holds the job `partial`.  AOS-CX's DHCPv6 client is a line of its own
+  (`ipv6 dhcp`): its parser reads it and calls `dhcpv6_client(port)`.
 
 * **`netcanon/migration/codecs/_unnumbered.py`** -- a port that takes
   its address from another interface (`ip unnumbered Loopback0`), for

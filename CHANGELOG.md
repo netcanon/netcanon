@@ -28,6 +28,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX output has the DHCP and IPv6 clients of its VLAN
+  interfaces.**  `ip dhcp` and `ipv6 dhcp` are written on a VLAN
+  interface, and `ipv6 address autoconfig` on a VLAN interface and on a
+  routed port.  Up to 0.9.0 AOS-CX had a client on the management port
+  only, and nothing named the others.  By HPE's guides AOS-CX 10.13 takes
+  one VLAN at a time for `ip dhcp`, 10.16 one for `ipv6 dhcp`, and 10.10
+  at most 15 addresses from `autoconfig`: the first VLAN interface of the
+  output has the client, and a comment line on each other says which has
+  it.  Beside a static address the client is not written: a comment line
+  asks you to choose one.  Each comment line holds the job `partial`.  A
+  config from AOS-CX itself keeps the clients its switch has, however
+  many.  From an AOS-CX source
+  `ip dhcp` and `ipv6 dhcp` of a VLAN interface are read now; up to 0.9.0
+  a row named the first, and nothing the second.  An interface whose only
+  IPv6 line is `ipv6 address link-local`, with no address behind it, has a
+  row now that holds the job.
 - **Two VLANs with one name are two VLANs in a Junos output.**  Junos
   keeps a VLAN by its name.  Two VLANs both named `staff` were written as
   `set vlans staff vlan-id 20` and `set vlans staff vlan-id 21`, which is
@@ -171,9 +187,10 @@ timestamp if your timezone matters for an audit.
   OS10, IOS XR, RouterOS and IOS-XE NETCONF outputs left out an address
   from a DHCPv6 server or a router's advertisements, and AOS-CX (off the
   management port), IOS XR and the NETCONF form an IPv4 DHCP client too,
-  and the job could say `completed`.  OS10 and AOS-S are written the
-  IPv6 client now (the next entry); elsewhere a row names each such
-  interface, and the job is `partial`.  A port with nothing but an IPv6 client
+  and the job could say `completed`.  AOS-CX, AOS-S, NX-OS and OS10
+  are written the clients they have a line for now (entries of their
+  own); elsewhere a row names each such interface, and the job is
+  `partial`.  A port with nothing but an IPv6 client
   is written `no switchport` on NX-OS and OS10, where it came out as a
   switched port, and is said to stay in the default VLAN on AOS-S.  The
   AOS-S output also lost an IPv4 client with no word where the interface

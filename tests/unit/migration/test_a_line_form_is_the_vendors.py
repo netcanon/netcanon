@@ -477,6 +477,13 @@ DOCUMENTED: dict[str, dict[str, str]] = {
         """,
         "AOS-CX 10.14 IP Services Guide, ipv6 address link-local (ipv-add-lin-loc-10)": """
             interface {<v>|vlan <v>} > ipv6 address link-local <p>
+            interface vlan <v> > ipv6 address link-local
+        """,
+        "AOS-CX 10.10 guide, ipv6 address autoconfig (search excerpts)": """
+            interface {<v>|vlan <v>} > ipv6 address autoconfig
+        """,
+        "AOS-CX 10.13 ip dhcp, 10.15 and 10.16 IP Services Guides, ipv6 dhcp (search excerpts)": """
+            interface vlan <v> > {ip|ipv6} dhcp
         """,
         "AOS-CX 10.13 Link Aggregation Guide": """
             interface lag <v> > ip address <p>

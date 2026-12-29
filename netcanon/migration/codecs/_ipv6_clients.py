@@ -11,7 +11,8 @@ the later of two lines took the place of the earlier.
 
 The forms, by the vendors' pages, read as search excerpts: both on OS10,
 ``dhcp full [rapid-commit]`` and ``autoconfig`` on AOS-S, ``dhcp`` on
-NX-OS and on a management port of IOS XR, ``autoconfig`` on AOS-CX, both
+NX-OS and on a management port of IOS XR, ``autoconfig`` on AOS-CX (whose
+DHCPv6 client is a line of its own, ``ipv6 dhcp``), both
 on IOS-XE, and ``auto-config`` on EOS.  Every word is read on all seven:
 a line nobody reads is worse than a client the platform does not
 document.  What is after the word (``full``, ``rapid-commit``) is about
@@ -69,16 +70,20 @@ class Ipv6Clients:
         client = _CLIENTS.get(words[2].lower())
         if client is None:
             return False
-        stated = self._stated.setdefault(port, set())
-        if taken_back:
-            stated.discard(client)
-        else:
-            stated.add(client)
+        self.states(port, client, taken_back=taken_back)
         if client == "slaac":
             self._default_route.pop(port, None)
             if not taken_back and [word.lower() for word in words[3:4]] == ["default"]:
                 self._default_route[port] = None
         return True
+
+    def states(self, port: str, client: str, *, taken_back: bool = False) -> None:
+        """*port* states *client*, a ``dhcp_client_v6``, or takes it back."""
+        stated = self._stated.setdefault(port, set())
+        if taken_back:
+            stated.discard(client)
+        else:
+            stated.add(client)
 
     def of(self, port: str) -> str:
         """The ``dhcp_client_v6`` of *port*: empty where it states none."""

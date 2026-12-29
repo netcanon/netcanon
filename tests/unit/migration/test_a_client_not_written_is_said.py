@@ -49,7 +49,7 @@ _WRITTEN = {
         r"|family inet dhcp|<ipaddr>dhcp<", re.MULTILINE,
     ),
     "ipv6": re.compile(
-        r"ipv6 address (?:dhcp|autoconfig|auto-config)|address dhcpv6|^\s*autoconf\b"
+        r"ipv6 address (?:dhcp|autoconfig|auto-config)|^\s*ipv6 dhcp$|address dhcpv6|^\s*autoconf\b"
         r"|set ip6-mode dhcp|set autoconf enable|dhcpv6-client|<ipaddrv6>\w+<", re.MULTILINE,
     ),
 }
@@ -188,6 +188,10 @@ def test_the_management_port_is_the_targets(target: str, mgmt: str, front: str, 
         )
         stanza = _stanza(job.rendered, name)
         is_written = target != "aruba_aoscx" or name == mgmt
+        if not is_written:
+            # An AOS-CX port takes the address made from advertisements
+            # and no DHCP client.
+            both = f"takes {_V4}{_BY_HAND}"
         assert (client in stanza) is is_written, job.rendered
         assert ("no switchport" in stanza) is (name == front and target != "aruba_aoscx"), stanza
         if target == "dell_os10":
@@ -204,7 +208,7 @@ def test_the_management_port_is_the_targets(target: str, mgmt: str, front: str, 
 #: What each output says beside a client it writes, or in its place.
 _HOST_MODE = "sets the interface to host mode"
 _CHOOSE_ONE = "is not written beside it -- choose one"
-_WRITES_V6 = {"aruba_aoss", "dell_os10"}
+_WRITES_V6 = {"aruba_aoscx", "aruba_aoss", "dell_os10"}
 #: The lines of the client in an NX-OS stanza, in the order Cisco's guide
 #: has them.
 _NXOS_CLIENT = "  ipv6 address use-link-local-only\n  ipv6 address dhcp\n"
@@ -429,8 +433,7 @@ def test_two_vlans_made_one(target: str) -> None:
         if target in _WRITES_V6:
             assert not _rows(job)
             assert job.rendered.count(_CHOOSE_ONE) == 1
-            assert "\n ipv6 address autoconfig" not in job.rendered
-            assert "\n   ipv6 address autoconfig" not in job.rendered
+            assert not re.search(r"^\s*ipv6 address autoconfig", job.rendered, re.MULTILINE)
             continue
         assert len(_rows(job)) == 1 and _V6["slaac"] in _rows(job)[0]
         assert "20: takes" in _rows(job)[0]

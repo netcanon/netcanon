@@ -481,9 +481,12 @@ _IP_STATIC_RE = re.compile(r"^[^\S\n]+ip[^\S\n]+static\b", re.IGNORECASE)
 #: port's address, once.
 #: ``ip dhcp``: under ``interface mgmt`` the port takes its address
 #: from DHCP (four committed inputs, and HPE's hardening guide for
-#: AOS-CX 10.x, beside ``ip static``).  Under another interface it
-#: is a row.
-_IP_DHCP_RE = re.compile(r"^[^\S\n]+ip[^\S\n]+dhcp[^\S\n]*$", re.IGNORECASE)
+#: AOS-CX 10.x, beside ``ip static``), and so does a VLAN interface
+#: (HPE's IP Services Guide).  Under another interface it is a row.
+_IP_DHCP_RE = re.compile(r"^[^\S\n]+(no[^\S\n]+)?ip[^\S\n]+dhcp[^\S\n]*$", re.IGNORECASE)
+#: ``ipv6 dhcp``: the DHCPv6 client of a VLAN interface (the same guide,
+#: 10.15 and 10.16).
+_IPV6_DHCP_RE = re.compile(r"^[^\S\n]+(no[^\S\n]+)?ipv6[^\S\n]+dhcp[^\S\n]*$", re.IGNORECASE)
 #: ``hash <headers>`` in an ``interface lag`` stanza: which headers the
 #: LAG hashes on, which the tree has no field for (a row).
 _LAG_HASH_RE = re.compile(r"^[^\S\n]+hash[^\S\n]+\S", re.IGNORECASE)
@@ -1630,9 +1633,9 @@ def _on_what_no_reader_takes(
         if _read_the_management_address(current, line):
             return True
         kind = "ip static"
-    elif _IP_DHCP_RE.match(line):
-        if current["name"].lower() == "mgmt":
-            current["dhcp_client"] = True
+    elif client := _IP_DHCP_RE.match(line):
+        if client.group(1) or current["name"].lower().startswith(("mgmt", "vlan")):
+            current["dhcp_client"] = not client.group(1)
             return True
         kind = "ip dhcp"
     elif _LAG_HASH_RE.match(line):
@@ -1858,7 +1861,8 @@ def _address_lines() -> AddressLines:
 
 def _on_an_address_line(line: str, current: dict, stated: AddressLines) -> bool:
     """Read *line* as the interface's IPv4 or IPv6 address, and give
-    *stated* the words behind it (:meth:`.._address_lines.AddressLines.read`).
+    *stated* the words behind it (:meth:`.._address_lines.AddressLines.read`),
+    or as its DHCPv6 client.
 
     An IPv6 address with a word that is not known is left out: the word
     can say that the address is not the one that is written.
@@ -1884,6 +1888,10 @@ def _on_an_address_line(line: str, current: dict, stated: AddressLines) -> bool:
         current["ipv6"].append({
             "ip": own.group(1), "prefix_length": int(own.group(2)), "scope": "link-local",
         })
+        return True
+    client = _IPV6_DHCP_RE.match(line)
+    if client:
+        stated.dhcpv6_client(current["name"], taken_back=client.group(1) is not None)
         return True
     m = _IPV6_CIDR_RE.match(line)
     if m is None:
@@ -1926,8 +1934,8 @@ def _parse_interfaces(
             what no reader takes, by kind (a key of ``_NOT_READ``):
             a VRRP group, an IPv6 active gateway, the management
             port's gateway, an ``ip static`` that is not the
-            management port's address, an ``ip dhcp`` that is not
-            the management port's.  The lines of a ``vrrp``
+            management port's address, an ``ip dhcp`` of neither
+            it nor a VLAN interface.  The lines of a ``vrrp``
             block are the group's, and are not read as the
             interface's.
         vrrp: Given each interface's VRRP groups to make, and

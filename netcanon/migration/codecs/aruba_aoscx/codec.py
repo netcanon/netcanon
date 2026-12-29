@@ -75,6 +75,7 @@ from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
 from . import port_names as _port_names
+from .dhcp_clients import left_out
 from .parse import parse_intent, without_banner_bodies
 from .render import refuses_snmpv3_user as _refuses_snmpv3_user
 from .render import render_intent
@@ -144,16 +145,18 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
         "The codec reads and writes a DHCP client on the management port "
-        "only (`ip dhcp` under `interface mgmt`): another interface is "
-        "written without one, a row of the job names it, and the job is "
+        "and on a VLAN interface (`ip dhcp`): another interface is written "
+        "without one, and so is each VLAN interface after the first, since "
+        "AOS-CX 10.13 takes one at a time; the job names it and is "
         "`partial`.",
         ("/interfaces/interface/dhcp-client",),
     ),
     (
-        "The codec reads an interface that takes its IPv6 address from "
-        "the network (`ipv6 address autoconfig`) and writes none: it is "
-        "written without, a row of the job names it, and the job is "
-        "`partial`.",
+        "The codec reads and writes an IPv6 address made from a router's "
+        "advertisements on a port and a VLAN interface (`ipv6 address "
+        "autoconfig`, at most 15 of them) and a DHCPv6 client on one VLAN "
+        "interface (`ipv6 dhcp`): any other is left out, the job names it "
+        "and is `partial`.",
         ("/interfaces/interface/dhcp-client-v6",),
     ),
 )
@@ -884,9 +887,8 @@ class ArubaAOSCXCodec(CodecBase):
         return intent
 
     def clients_left_out(self, iface: Any) -> tuple[str, ...]:
-        """The output has a client on the management port only, for IPv4
-        (`ip dhcp`)."""
-        return ("ipv6",) if _port_names.classify_port_name(iface.name).kind == "mgmt" else ("ipv4", "ipv6")
+        """By the kind of the interface (:func:`.dhcp_clients.left_out`)."""
+        return left_out(iface)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)
