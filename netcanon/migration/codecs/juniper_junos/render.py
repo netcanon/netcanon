@@ -144,7 +144,12 @@ from .._helpers import (
 from .._management_vrf import ManagementVrfs
 from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
-from .management_instance import MANAGEMENT_INSTANCE, is_put_there_by_the_statement
+from .management_instance import (
+    MANAGEMENT_INSTANCE,
+    STATEMENT,
+    is_put_there_by_the_statement,
+    may_be_put_there,
+)
 from .pools_in_groups import settle, statements_written
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
@@ -234,12 +239,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append(f"set system syslog host {syslog} any any")
 
     # The one line that puts the management port in its instance; none
-    # names the port there (:mod:`.management_instance`).
+    # names the port there (:mod:`.management_instance`).  Written back for
+    # a port it may move too, unless an applied group has it.
     in_its_instance = same_platform(tree.source_vendor, "juniper_junos") and any(
         is_put_there_by_the_statement(iface) for iface in tree.interfaces
     )
-    if in_its_instance:
-        out.append("set system management-instance")
+    if in_its_instance or (
+        any(may_be_put_there(iface) for iface in tree.interfaces)
+        and STATEMENT not in statements_of_the_groups(tree)
+    ):
+        out.append(f"set {' '.join(STATEMENT)}")
 
     # --- login users ---
     defined = frozenset(tree.roles_defined)

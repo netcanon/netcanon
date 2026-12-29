@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from netcanon.migration.codecs.registry import get_codec
+from netcanon.migration.codecs.juniper_junos.port_names import may_be_in_the_management_instance
+from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
 from netcanon.tools.sanitize import sanitize_text
@@ -212,7 +213,8 @@ class TestTheRows:
         assert "puts em0 there" in row
 
     @pytest.mark.parametrize("lines", [
-        "", "set interfaces fxp0 description spare\n", _ADDRESS.replace("fxp0", "me0"),
+        "", "set interfaces fxp0 description spare\n", "set interfaces me0 description spare\n",
+        _ADDRESS.replace("fxp0", "em1"), _ADDRESS.replace("fxp0", "me1"),
         _ROUTE, _ADDRESS + "set routing-instances OOB interface fxp0.0\n",
     ])
     def test_a_statement_that_puts_no_port_there_is_said(self, lines: str) -> None:
@@ -220,6 +222,110 @@ class TestTheRows:
             "system management-instance: puts no port in mgmt_junos here (no em0 or fxp0 with "
             "an address or a route, or another instance names it); not translated"
         ]
+
+
+_NO_MANAGEMENT_PORT = {"cisco_iosxe", "cisco_iosxe_cli", "mikrotik_routeros", "vyos"}
+_UNKNOWN = (
+    "system management-instance: whether it puts {} in mgmt_junos is not known here, and the output "
+    "follows the port's own lines, which name no instance; check on the device which table the port "
+    "and its default route are in; the job is partial for this"
+)
+
+
+class TestAPortItMayMove:
+    """``me0`` and ``vme``: no page of Juniper's that was read says whether
+    the statement moves them."""
+
+    @pytest.mark.parametrize(("name", "asked"), [
+        ("me0", True), ("me0.0", True), ("vme", True), ("vme.0", True), ("VME", True),
+        ("me0.1", False), ("me1", False), ("em0", False), ("fxp0", False), ("vme0", False), ("ge-0/0/0", False),
+    ])
+    def test_which_ports_it_is_asked_of(self, name: str, asked: bool) -> None:
+        assert may_be_in_the_management_instance(name) is asked
+
+    @pytest.mark.parametrize("target", sorted(set(list_public_codecs()) - {JUNOS}))
+    @pytest.mark.parametrize("name", ["me0", "vme"])
+    @pytest.mark.parametrize("routes", ["", _ROUTE])
+    def test_the_row_holds_the_job(self, name: str, routes: str, target: str) -> None:
+        lines = _HEAD + _ADDRESS.replace("fxp0", name) + routes
+        job = _job(lines + _STATEMENT, target)
+        assert job.status.value == "partial"
+        assert _rows(_job(lines, target)) == []
+        if target in _NO_MANAGEMENT_PORT:
+            # Left out, and listed as such: it is in no table.
+            assert _rows(job) == []
+            assert job.unresolved_ports == [name]
+        else:
+            assert _rows(job) == [_UNKNOWN.format(name)]
+
+    @pytest.mark.parametrize("name", ["me0", "vme"])
+    def test_the_same_config_without_the_statement_is_completed(self, name: str) -> None:
+        lines = _HEAD + _ADDRESS.replace("fxp0", name)
+        assert _job(lines, "arista_eos").status.value == "completed"
+        assert _job(lines + _STATEMENT, "arista_eos").status.value == "partial"
+
+    @pytest.mark.parametrize("lines", [
+        "set interfaces me0 unit 0 family inet dhcp\n",
+        "set interfaces me0 unit 0 family inet6 address 2001:db8::5/64\n",
+        "set interfaces me0 description oob\n" + _ROUTE,
+    ])
+    def test_a_client_an_ipv6_address_or_a_route_there_counts(self, lines: str) -> None:
+        assert _rows(_job(_HEAD + _STATEMENT + lines, "arista_eos")) == [_UNKNOWN.format("me0")]
+
+    def test_the_two_are_in_one_row(self) -> None:
+        lines = _ADDRESS.replace("fxp0", "me0") + _ADDRESS.replace("fxp0", "vme")
+        (row,) = _rows(_job(_HEAD + _STATEMENT + lines, "arista_eos"))
+        assert row == _UNKNOWN.format("me0, vme")
+
+    def test_beside_a_port_it_moves(self) -> None:
+        job = _job(_ALL + _ADDRESS.replace("fxp0", "me0").replace("2.5", "3.5"), "cisco_iosxr")
+        assert _rows(job) == [_UNKNOWN.format("me0")]
+
+    def test_the_row_has_the_name_of_the_source(self) -> None:
+        job = run_plan_with_checked_names(
+            get_codec(JUNOS), get_codec("arista_eos"),
+            _HEAD + _STATEMENT + _ADDRESS.replace("fxp0", "me0"), port_rename_map={"me0": "Ethernet9"},
+        )
+        assert _rows(job) == [_UNKNOWN.format("me0")]
+
+    def test_an_entry_that_leaves_the_port_out_settles_it(self) -> None:
+        job = run_plan_with_checked_names(
+            get_codec(JUNOS), get_codec("arista_eos"),
+            _HEAD + _STATEMENT + _ADDRESS.replace("fxp0", "me0"), port_rename_map={"me0": None},
+        )
+        assert _rows(job) == []
+        assert job.status.value == "completed"
+
+    @pytest.mark.parametrize("statement, written", [
+        (_STATEMENT, ["set system management-instance"]),
+        ("", []),
+        (_STATEMENT + "deactivate system management-instance\n", []),
+        ("set groups G system management-instance\n", []),
+        # Its group's body is written back, and has it.
+        ("set groups G system management-instance\nset apply-groups G\n",
+         ["set groups G system management-instance"]),
+    ])
+    @pytest.mark.parametrize("name", ["me0", "vme"])
+    def test_onto_junos_it_is_written_back_once(
+        self, name: str, statement: str, written: list[str],
+    ) -> None:
+        job = _job(_HEAD + statement + _ADDRESS.replace("fxp0", name) + _ROUTE, JUNOS)
+        found = [line for line in job.rendered.splitlines() if line.endswith("management-instance")]
+        assert found == written
+        assert not [row for row in _rows(job) if "not known here" in row]
+        assert job.status.value == "completed"
+
+    def test_a_port_in_an_instance_by_a_line_is_not_in_question(self) -> None:
+        lines = _ADDRESS.replace("fxp0", "me0") + (
+            "set routing-instances OOB instance-type virtual-router\n"
+            "set routing-instances OOB interface me0.0\n"
+        )
+        (row,) = _rows(_job(_HEAD + _STATEMENT + lines, "arista_eos"))
+        assert row.startswith("system management-instance: puts no port in mgmt_junos here")
+
+    def test_the_sanitiser_keeps_the_statement(self) -> None:
+        given = sanitize_text(_HEAD + _STATEMENT + _ADDRESS.replace("fxp0", "me0"), JUNOS)
+        assert given.sanitized_text.count("set system management-instance\n") == 1
 
 
 class TestTheSanitiser:

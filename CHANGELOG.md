@@ -28,6 +28,23 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **`vme`, the management interface of a Junos Virtual Chassis, is read as
+  a management port.**  Up to 0.9.0 the port translator did not know the
+  name, so every other platform's output had an interface called `vme`, and
+  the job was `partial` until the operator gave it an entry.  It is the
+  target's management port now, as `me0` is: `Management1` on EOS, `mgmt0`
+  on NX-OS, `mgmt` on AOS-CX, `mgmt1/1/1` on OS10, `oobm` on AOS-S.  Where
+  a target has no name for such a port (IOS-XE, RouterOS, VyOS) it is left
+  out and listed in `unresolved_ports`, and the job stays `partial`.  A
+  config with `vme` and `me0` lists the two as sharing one name: on the
+  switch they are one port.  Junos onto Junos keeps `vme` as it was.
+- **Junos: `system management-instance` with `me0` or `vme` holds the job.**
+  Juniper's pages name `fxp0` and `em0` for the statement and say nothing
+  of these two.  Up to 0.9.0 a row said that the statement moves no port,
+  in a job that could be `completed` with the default route in a VRF no
+  port was in.  A row now names the port and asks to check its table and
+  its default route, and the job is `partial`.  Onto Junos the statement
+  is written back, where it was left out.
 - **RouterOS: a port is the parent of the VLANs it carries, and of no
   other.**  A VLAN interface of a RouterOS output needs a parent, and where
   one port of the config had an address or an allowed list, that port was

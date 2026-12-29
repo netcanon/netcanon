@@ -1209,6 +1209,12 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   was only a row: every other platform's output had the port in the table
   of the front ports and its routes in a VRF no interface was in, in jobs
   that could be `completed`.  Translate such a config again.
+  `me0` and `vme` are management ports too, and none of Juniper's pages
+  read for this says whether the statement moves them: they stay in the
+  table their own lines give them, and on another platform a row names
+  the port, asks you to check on the device which table the port and its
+  default route are in, and holds the job `partial`.  Onto Junos the
+  statement is written back.
 - **Another interface in `mgmt_junos`.**  By Juniper's guide that
   instance takes `em0` and `fxp0` alone (read as a search excerpt).  An
   interface that another platform's config has in a VRF of that name is
@@ -1246,9 +1252,16 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   why.  An entry decides it: `lo0` for the loopback of the global
   table (and `null` for the one that had the place), or another unit
   (`{"Loopback1": "lo0.1"}`), which Junos takes only in a routing
-  instance — put the unit in one yourself.  Names the port
-  translator does not read — `vme`, the
-  units of `st0`, a channelized `xe-0/0/6:2`, and a bare `irb` or
+  instance — put the unit in one yourself.  `vme`, the management
+  interface of a Virtual Chassis (or of one EX or QFX switch), is
+  read as the management port, as `me0`, `em0` and `fxp0` are:
+  `Management1` on EOS, `mgmt0` on NX-OS.  A target with no name
+  for such a port drops it and lists it in `unresolved_ports`, and
+  a config that has `vme` and `me0` too lists both as two names on
+  one port: Junos reaches `vme` through that very port, so say with
+  an entry which of the two to keep.  Names the port translator
+  does not read — the units of `st0`, a channelized
+  `xe-0/0/6:2`, and a bare `irb` or
   `st0` that a line configures — are left as they are on the
   target, and such a job lists them in `untranslated_ports` until
   each has an entry.  An interface is a name some line configures:

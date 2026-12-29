@@ -2829,7 +2829,13 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # holds the job, so the job onto IOS-XE CLI of the input with `set
     # access radius-server` is `partial` for that before a name is checked
     # (-1 several).
-    "juniper_junos": (2, 0, 7, 0, 0, 3, 0),
+    # And from (2, 0, 7, 0, 0, 3, 0): `vme` is read as a management port, so
+    # it is no name left as the source has it.  The Virtual Chassis input
+    # listed it beside its shared names; onto EOS (hardware ports) and NX-OS
+    # (its two LAGs) the shared names are what is left (-2 several, +1 in
+    # each of the first two columns).  Onto IOS-XE CLI it is a port dropped
+    # now, still beside a shared name.
+    "juniper_junos": (3, 1, 7, 0, 0, 1, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -3091,7 +3097,9 @@ class TestEveryCommittedCapture:
         # of a Junos config onto OS10, held for its management port's VRF.
         # And from [39, 0, 31, 2, 23, 13, 0] and 108: -1 at index 5, the job
         # of a Junos config onto IOS-XE CLI, held for its RADIUS servers.
-        assert by_reason == [39, 0, 31, 2, 23, 12, 0]
+        # And from [39, 0, 31, 2, 23, 12, 0], with the sum as it was: a
+        # Junos `vme` is no name left as the source has it (its row above).
+        assert by_reason == [40, 1, 31, 2, 23, 10, 0]
         assert sum(by_reason) == 107
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 

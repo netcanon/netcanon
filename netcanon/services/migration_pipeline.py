@@ -190,6 +190,7 @@ from ..migration.codecs._lost_clients import rows_of_clients_left_out
 from ..migration.codecs._lost_statements import rows_of_what_is_lost
 from ..migration.codecs._vlan_service import rows_of_vlans_left_in_service
 from ..migration.codecs.base import CodecBase, ParseError, RenderError
+from ..migration.codecs.juniper_junos.management_instance import rows_of_ports_it_may_move
 from ..migration.limits import LimitExceeded
 from ..models.migration import (
     MigrationJob,
@@ -494,6 +495,11 @@ def run_plan(
         job.dropped_tier3_sections.extend(
             rows_of_clients_left_out(getattr(tree, "interfaces", ()), target.clients_left_out)
         )
+        # A management port of Junos that a statement may move to another
+        # routing table, and it is not known whether it does.
+        job.dropped_tier3_sections.extend(rows_of_ports_it_may_move(
+            getattr(tree, "interfaces", ()), getattr(tree, "source_vendor", ""), target.name,
+        ))
         # A port that states a switched port and a routed one is written
         # as both.  After every map: one that drops the port settles it.
         in_both_layers = rows_of_ports_in_both_layers(

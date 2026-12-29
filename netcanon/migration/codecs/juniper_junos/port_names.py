@@ -16,6 +16,8 @@ Recognised port-name forms::
     fe-0/0/0                  — FE (legacy M-series)
     me0 / me0.0               — management (SRX/MX)
     fxp0                      — management (legacy)
+    vme / vme.0               — management (a Virtual Chassis of EX or
+                                QFX switches, or one such switch)
     lo0 / lo0.<N>             — the loopback, and its unit N, which is
                                 the loopback of a routing instance
     ae0 / ae0.0               — aggregated Ethernet (LAG)
@@ -23,7 +25,8 @@ Recognised port-name forms::
 
 Strategy:
     v1 focuses on the common ``<media>-<fpc>/<pic>/<port>[.unit]``
-    form.  Management variants (em0, me0, fxp0) route to kind=``mgmt``.
+    form.  Management variants (em0, me0, fxp0, vme) route to
+    kind=``mgmt``.
     ``ae<N>`` → kind=``lag``.  ``lo0`` → kind=``loopback``.
     ``irb.<N>`` → kind=``svi`` with the trailing integer as index.
 
@@ -85,10 +88,15 @@ _STD_RE = re.compile(
     re.IGNORECASE,
 )
 
-#: Management/embedded: ``em0``, ``me0``, ``fxp0`` (with optional
-#: ``.unit`` suffix).
+#: Management/embedded: ``em0``, ``me0``, ``fxp0``, ``vme`` (with optional
+#: ``.unit`` suffix).  ``vme`` has no number and is port 0: it "is used when
+#: the device is part of a Virtual Chassis (VC), and is accessed via the
+#: ``me0`` port" (an EX; ``em0`` on a QFX), and one can use it "on a stand
+#: alone switch" (Junos, *Management Ethernet Interfaces Overview*).  So a
+#: config with ``vme`` and ``me0`` has two names for one port, and the
+#: translator lists them as two on one name.
 _MGMT_RE = re.compile(
-    r"^(?P<prefix>em|me|fxp)(?P<n>\d+)(?:\.(?P<unit>\d+))?$",
+    r"^(?:(?P<prefix>em|me|fxp)(?P<n>\d+)|vme)(?:\.(?P<unit>\d+))?$",
     re.IGNORECASE,
 )
 
@@ -172,6 +180,19 @@ def is_in_the_management_instance(name: str) -> bool:
     page was found to speak of.
     """
     return _MANAGEMENT_INSTANCE_RE.fullmatch(name) is not None
+
+
+#: The management ports no page says it of.
+_MAYBE_IN_THE_INSTANCE_RE = re.compile(r"(?:me0|vme)(?:\.0)?", re.IGNORECASE)
+
+
+def may_be_in_the_management_instance(name: str) -> bool:
+    """Whether the port *name* is a management port of Junos of which it is
+    not known whether ``set system management-instance`` moves it: ``me0``
+    of an EX, and ``vme``, which is reached through ``me0`` or ``em0``.
+    UNVERIFIED: Juniper's pages that were read name ``em0`` and ``fxp0``
+    for the statement and do not speak of these two."""
+    return _MAYBE_IN_THE_INSTANCE_RE.fullmatch(name) is not None
 
 
 def logical_unit(name: str) -> str:
@@ -329,7 +350,7 @@ def classify_port_name(name: str) -> PortIdentity:
     if m:
         return PortIdentity(
             kind="mgmt",
-            port=int(m.group("n")),
+            port=int(m.group("n") or 0),
             name_speed_hint="gig",
             original=name,
         )

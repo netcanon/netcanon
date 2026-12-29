@@ -515,6 +515,13 @@ class CanonicalInterface(BaseModel):
     #: Only the renderers of those two read it, for that port.
     #: A note for the renderers, in no answer of the API.
     _named_global: bool = PrivateAttr(default=False)
+    #: The name the source gives this port, where a statement of it may
+    #: move the port to another routing table and it is not known whether
+    #: it does (Junos ``me0`` and ``vme`` under ``system
+    #: management-instance``); empty otherwise.  The pipeline makes a row
+    #: of it (:mod:`netcanon.migration.codecs.juniper_junos.management_instance`).
+    #: A note for the pipeline, in no answer of the API.
+    _maybe_in_management_instance: str = PrivateAttr(default="")
 
     def model_post_init(self, context: Any, /) -> None:
         charge("interfaces", 1, self.__dict__.get("name", ""))

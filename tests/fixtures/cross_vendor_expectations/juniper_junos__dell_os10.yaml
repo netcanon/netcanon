@@ -168,10 +168,10 @@ per_field_expectation:
       interfaces come back as `other`.  On 7 cells the check counts this
       against `interfaces[].description` (STRUCTURAL_ONLY); on the other 4 it
       is this key's own drift.  With port names translated, as every API
-      endpoint does (an absent port map is read as an empty one), all but 9
-      come back with their type.  The 9 are names the translator could not
+      endpoint does (an absent port map is read as an empty one), all but 7
+      come back with their type.  The 7 are names the translator could not
       read, which the job lists: two `st0` units, four channelised `xe-`
-      names, two `vme` and one `irb`.
+      names and one `irb`.
     references: [junos-os10-surface]
 
   interfaces[].ipv4_addresses:
