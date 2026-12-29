@@ -1425,7 +1425,10 @@ BEFORE: dict[str, str] = {
     # version vrrp v3`, is IOS-XE's version 2
     # (test_vrrp_version_not_stated.py): was "a815181890bd".
     "real/cisco_iosxe/batfish_iosxe_basic_vrrp.txt": "19ce0d2f60bb",
-    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "ad597c60a42b",
+    # Moved on purpose, by the kind of one port and nothing else: a front
+    # port in a management VRF is not the management port
+    # (test_a_front_port_in_a_management_vrf.py): was "ad597c60a42b".
+    "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": "d1112f19adc8",
     # The IOSv capture whose every line is at column 0 was here: the
     # IOS-XE CLI parser refuses it, and it is kept under ``refused/``
     # (``test_a_flat_text_is_refused.py``).
@@ -1701,6 +1704,17 @@ def _take_out_borrowed_address_rows(tree: CanonicalIntent) -> int:
     return len(rows) - len(tree.dropped_tier3_sections)
 
 
+LEAF = "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt"
+
+
+def _mark_the_leafs_front_port(tree: CanonicalIntent) -> None:
+    """Mark ``Ethernet1/3``, a front port in VRF ``management``, as the
+    management port, as the parser did up to 0.9.0."""
+    (port,) = [i for i in tree.interfaces if i.name == "Ethernet1/3"]
+    assert (port.vrf, port.kind) == ("management", "")
+    port.kind = "mgmt"
+
+
 #: By input that has an ``unnumbered`` line: its codec, how many of its
 #: ports have one, and its pin before each was a row.
 BEFORE_THE_BORROWED_ADDRESS_ROWS = {
@@ -1716,6 +1730,8 @@ def test_an_input_moved_by_its_borrowed_address_rows_alone(path: str) -> None:
     codec, ports, pinned = BEFORE_THE_BORROWED_ADDRESS_ROWS[path]
     tree = _parse(codec, _read(path))
     assert _take_out_borrowed_address_rows(tree) == ports
+    if path == LEAF:
+        _mark_the_leafs_front_port(tree)
     before = tree.model_dump(mode="json", exclude_defaults=True)
     digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
     assert digest == pinned
@@ -1729,12 +1745,12 @@ def test_the_leaf_moved_by_the_vlan_of_its_l3_vni_alone() -> None:
     """``vlan configuration 200`` / ``member vni 100200`` is the VLAN the
     L3 VNI of VRF ``cml_demo`` is on, and was in no record.  With that
     record taken out the tree is the one pinned before."""
-    path = "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt"
-    tree = _parse("cisco_iosxe_cli", _read(path))
+    tree = _parse("cisco_iosxe_cli", _read(LEAF))
     (record,) = [v for v in tree.vxlan_vnis if v.vni == 100200]
     assert record.vlan_id == 200
     tree.vxlan_vnis.remove(record)
     assert _take_out_borrowed_address_rows(tree) == 3
+    _mark_the_leafs_front_port(tree)
     before = tree.model_dump(mode="json", exclude_defaults=True)
     digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
     assert digest == LEAF_BEFORE_ITS_L3_VNI

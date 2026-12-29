@@ -1926,6 +1926,20 @@ the policy locally:
   `says(field, value)` for a line below, `close()` where the stanza ends,
   and adds `rows()` to the Tier-3 rows.  Each VLAN is one record.
 
+* **`netcanon/migration/codecs/_management_vrf.py`** -- an interface
+  that is not the management port, in the VRF a platform has for that
+  port (NX-OS and OS10 `management`, AOS-CX `mgmt`, IOS-XE `Mgmt-vrf` and
+  `Mgmt-intf`, Junos `mgmt_junos`).  A renderer keeps one
+  `ManagementVrfs`: `closed` holds each VRF that a page of the vendor
+  says takes no other interface, with whose word that is, and `open`
+  each of which no page says.  `says(iface, routes)` is the text of the
+  review line, which goes ahead of the VRF's own and not where the source
+  is the same platform.  `routes_by_interface` finds the static routes
+  each interface carries, for a target that writes that VRF's routes in
+  a form of their own (OS10).  A parser marks a port as the management
+  port (`kind="mgmt"`) for its VRF only where the port's own name does not say
+  it: a Catalyst's `GigabitEthernet0/0`, and no other.
+
 * **`netcanon/migration/codecs/_dhcp_pools.py`** -- what a DHCP pool
   of the tree hands out, for a target whose pool has to state its
   range.  A pool that states no range hands out every host of its

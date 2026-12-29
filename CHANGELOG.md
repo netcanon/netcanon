@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A front port in a management VRF stays a front port.**  Up to 0.9.0
+  any port of an NX-OS or IOS-XE config in a VRF called `management` or
+  `mgmt` (on IOS-XE `Mgmt-vrf` too) was taken for the management port and
+  came out as one: `Ethernet1/1` as `Management1` on EOS, `oobm` on
+  AOS-S.  Where the config had the management port as well, two ports
+  were written under one name, or one of them was left out.  If you
+  have such an output from 0.9.0 or earlier, check the interfaces of
+  that VRF.  The management port is now `mgmt0` on NX-OS, and on a
+  Catalyst `GigabitEthernet0/0` in such a VRF.  With the front port under
+  a name of its own, a job can now name it beside another front port
+  that has the same name on the target.
+- **An interface that lands in the target's own management VRF is
+  said.**  Dell OS10 and NX-OS have a VRF `management`, AOS-CX `mgmt`,
+  IOS-XE `Mgmt-vrf` or `Mgmt-intf` and Junos `mgmt_junos`.  A front port,
+  a VLAN interface or a loopback that another platform's config has in a
+  VRF of that name is written there under a comment line, and the job is
+  `partial`.  The line says whether the vendor allows no other interface
+  there, or that no page was found that settles it; on OS10 it also names
+  the routes to move with the interface.
 - **An IOS XR output has the DHCP clients of a management port and of a
   `BVI`.**  `ipv4 address dhcp` and `ipv6 address dhcp` are written on
   the two kinds of interface where Cisco's guide for IOS XR 26.1.x allows

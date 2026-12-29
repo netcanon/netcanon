@@ -635,6 +635,13 @@ distributed-anycast-gateway concept at all:
   another port).  Up to 0.9.0 the line stood where the source had it.
   Where the stanzas do not agree on the VRF, no line is written, a
   review line asks you to choose one, and the job is `partial`.
+- **Another interface in VRF `management`.**  By Dell's guide only
+  management interfaces can be in it (read as a search excerpt).  An
+  interface that another platform's config has in a VRF `management` is
+  written in it all the same, under a review line that asks you to put it
+  in a VRF of another name, and the job is `partial`.  The line names the
+  routes that go with it: a route of that VRF is written `management
+  route`, which is right only for the management port's.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
 - **`/vlans/vlan/description`** — OS10 carries exactly one human label

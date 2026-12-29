@@ -808,14 +808,19 @@ _MGMT_VRF_RE = re.compile(
 )
 
 
+#: The port a Catalyst has for its management, whose name reads as any
+#: front port's: only the VRF it is in says which it is.
+_MANAGEMENT_PORT = "gigabitethernet0/0"
+
+
 def _is_mgmt_vrf(vrf_name: str) -> bool:
     """Return True when *vrf_name* matches the management-VRF heuristic.
 
-    Used by :func:`_parse_interfaces` to promote interfaces bound to a
-    management VRF from ``kind="physical"`` to ``kind="mgmt"`` so the
-    cross-vendor port-rename mesh cascades the role to every target's
-    existing kind=mgmt handling (Aruba ``oobm`` block, etc).  See the
-    ``_MGMT_VRF_RE`` comment for the matched name forms.
+    Used by :func:`_parse_interfaces` to promote the port
+    :data:`_MANAGEMENT_PORT` in a management VRF to ``kind="mgmt"``, so
+    that the port translation gives it the target's management port
+    (AOS-S ``oobm``, say).  See the ``_MGMT_VRF_RE`` comment for the
+    matched name forms.
     """
     return bool(_MGMT_VRF_RE.match(vrf_name or ""))
 
@@ -2047,29 +2052,18 @@ def _parse_interfaces(  # noqa: C901
         if vfm:
             vrf_name = vfm.group(1)
             current["vrf"] = vrf_name
-            # Mgmt-vrf cascade: when the interface's VRF name matches
-            # the management heuristic AND the interface name doesn't
-            # already classify as a more-specific kind (loopback, SVI,
-            # LAG, tunnel — those win because the name encodes a
-            # stronger signal than VRF context), promote the canonical
-            # kind to "mgmt".  This signals to the cross-vendor port-
-            # rename mesh that the interface is the device's OOBM
-            # port, so every target's existing kind=mgmt handling
-            # (Aruba ``oobm`` block, etc.) fires automatically — even
-            # though Cisco's ``GigabitEthernet0/0`` name alone would
-            # classify as kind="physical".  See translator-plans.txt
-            # / user_smoke_findings issue 8 for the cross-target
-            # cascade discussion.
-            if not current["kind"] and _is_mgmt_vrf(vrf_name):
-                # Only promote when the name's classification is the
-                # generic "physical" kind; loopback / SVI / LAG /
-                # tunnel names take precedence (e.g. a Loopback0
-                # placed in Mgmt-vrf is still semantically a loopback
-                # for cross-vendor purposes).
-                from . import port_names as _port_names
-                ident = _port_names.classify_port_name(current["name"])
-                if ident.kind == "physical":
-                    current["kind"] = "mgmt"
+            # A Catalyst's management port is ``GigabitEthernet0/0``, a
+            # name that reads as a front port's (kind ``physical``), and
+            # the management VRF it is in tells it apart, so the parser
+            # says its kind.  Of any other port the VRF says where its
+            # traffic is routed and not what it is: up to 0.9.0 a front
+            # port in such a VRF was taken for the management port too,
+            # and came out under the target's name for that one.
+            if (
+                current["name"].lower() == _MANAGEMENT_PORT
+                and _is_mgmt_vrf(vrf_name)
+            ):
+                current["kind"] = "mgmt"
             return
 
         # ── VRRP dispatch (classic single-line per-attribute form) ──

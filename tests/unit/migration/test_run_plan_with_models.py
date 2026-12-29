@@ -4144,10 +4144,10 @@ end
 class TestANameTheTranslatorDropsOnItsOwn:
     def test_it_does_not_take_a_paired_port_with_it(self) -> None:
         """``TenGigabitEthernet1/0/5`` is not a port of the declared
-        C9300-48P and is in the management VRF; IOS-XE has no form for
-        a management port, so the translator drops it.  The pairing put
-        ``GigabitEthernet1/0/5`` ON that name.  The drop used to be
-        applied by name after the renames, and took both."""
+        C9300-48P and nobody decided its name, and the pairing put
+        ``GigabitEthernet1/0/5`` ON that name, so it is dropped.  The
+        drop used to be applied by name after the renames, and took
+        both."""
         ios = get_codec("cisco_iosxe_cli")
         job = run_plan_with_models(
             ios, ios, _IOS_AUTODROP,
@@ -4596,18 +4596,18 @@ class TestWhatElseADroppedPortTakes:
 # Smaller rules
 # ---------------------------------------------------------------------------
 
-_IOS_TWO_MGMT = """hostname sw
+_EOS_TWO_MGMT = """hostname sw
 !
-interface GigabitEthernet0/1
- vrf forwarding Mgmt-vrf
- ip address 192.0.2.11 255.255.255.0
+interface Management2
+   vrf MGMT
+   ip address 192.0.2.11/24
 !
-interface GigabitEthernet0/0
- vrf forwarding Mgmt-vrf
- ip address 192.0.2.10 255.255.255.0
+interface Management1
+   vrf MGMT
+   ip address 192.0.2.10/24
 !
-interface GigabitEthernet1/0/1
- description user
+interface Ethernet1
+   description user
 !
 end
 """
@@ -4639,14 +4639,14 @@ end
 class TestSmallerRules:
     def test_the_declared_devices_own_port_keeps_a_name_nobody_decided(self) -> None:
         """Two management ports, both ``oobm`` by name shape.  The one
-        the config writes first is not a port of the declared C9300;
+        the config writes first is not a port of the declared 7050SX;
         the device's own port keeps the name all the same."""
         job = run_plan_with_models(
-            get_codec("cisco_iosxe_cli"), AOSS, _IOS_TWO_MGMT,
-            _profile("cisco_iosxe/C9300-48P"), TARGET_2930M_48G,
+            get_codec("arista_eos"), AOSS, _EOS_TWO_MGMT,
+            _profile("arista_eos/DCS-7050SX-64"), TARGET_2930M_48G,
         )
-        assert job.port_renames["GigabitEthernet0/0"] == "oobm"
-        assert job.port_mapping_plan.displaced == ["GigabitEthernet0/1"]
+        assert job.port_renames["Management1"] == "oobm"
+        assert job.port_mapping_plan.displaced == ["Management2"]
         assert "192.0.2.10" in job.rendered and "192.0.2.11" not in job.rendered
 
     def test_only_the_targets_own_form_for_a_management_port_is_exempt(self) -> None:

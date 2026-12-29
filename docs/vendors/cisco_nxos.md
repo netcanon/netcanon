@@ -967,6 +967,15 @@ translate it again from `show running-config` as the switch prints it.
   in, and the switch lost the addresses of the ones before).  Where the
   stanzas do not agree on the VRF, no line is written, a review line
   asks you to choose one, and the job is `partial`.
+- **A front port in VRF `management` is a front port.**  The management
+  port is `mgmt0`, by its name; `Ethernet1/1` with `vrf member
+  management` keeps a front port's name on every target.  ⚠️ Up to 0.9.0
+  it was taken for the management port, and with `mgmt0` in the same
+  config both came out under one name: check an output of 0.9.0 or
+  earlier.  As a target, an interface other than `mgmt0` that another
+  platform's config has in a VRF `management` is written in it under a
+  review line, and the job is `partial`: no page was found that says
+  whether NX-OS takes it there.
 - **A route whose next hop is in another VRF is left out.**  NX-OS
   writes `vrf <name>` after a route's next hop for "the VRF for the
   next hop, if it is different from the present VRF" (Cisco, Nexus

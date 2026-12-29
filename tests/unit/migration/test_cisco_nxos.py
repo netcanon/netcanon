@@ -183,10 +183,9 @@ class TestParse:
         assert mgmt.vrf == "management"
         assert codec.classify_port_name("mgmt0").kind == "mgmt"
 
-    def test_physical_port_in_management_vrf_promoted_to_mgmt(self, codec):
-        """A physically-named port bound to the management VRF is the
-        OOBM port — kind is promoted to ``mgmt`` (name alone classifies
-        physical)."""
+    def test_a_front_port_in_the_management_vrf_is_a_front_port(self, codec):
+        """A Nexus's management port is ``mgmt0``, by its name.  A front
+        port bound to VRF ``management`` is one of the front ports."""
         raw = (
             "!Command: show running-config\n"
             "hostname R1\n"
@@ -197,7 +196,10 @@ class TestParse:
         )
         intent = codec.parse(raw)
         eth = next(i for i in intent.interfaces if i.name == "Ethernet1/48")
-        assert eth.kind == "mgmt"
+        assert (eth.vrf, eth.kind) == ("management", ""), (
+            "marked as the management port, Ethernet1/48 is written under "
+            "the target's name for that one, and shares it with mgmt0"
+        )
 
     def test_vlans_comma_range_and_names(self, codec, kitchen_sink):
         intent = codec.parse(kitchen_sink)

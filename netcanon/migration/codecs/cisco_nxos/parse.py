@@ -673,12 +673,6 @@ _TYPE_HINTS: tuple[tuple[str, str], ...] = (
     ("mgmt", "ianaift:ethernetCsmacd"),
 )
 
-#: A VRF whose name matches this heuristic is the device's management
-#: (OOBM) VRF.  NX-OS convention is the literal ``management`` VRF;
-#: ``mgmt`` / ``management`` are accepted case-insensitively.
-_MGMT_VRF_RE = re.compile(r"^(?:management|mgmt)$", re.IGNORECASE)
-
-
 #: The name of an NX-OS tunnel interface: ``Tunnel`` and its number.
 #: A tunnel that states no mode line is GRE only under such a name: a
 #: name that only begins with the letters (``tunnel-te1``) is no tunnel
@@ -693,11 +687,6 @@ def _infer_type(iface_name: str) -> str:
         if lower.startswith(prefix):
             return iftype
     return "ianaift:other"
-
-
-def _is_mgmt_vrf(vrf_name: str) -> bool:
-    """Return True when *vrf_name* is the NX-OS management VRF."""
-    return bool(_MGMT_VRF_RE.match(vrf_name or ""))
 
 
 # ---------------------------------------------------------------------------
@@ -1806,10 +1795,9 @@ def _parse_interfaces(  # noqa: C901
     Per interface: description, enabled (shutdown / no shutdown), mtu,
     IPv4 (CIDR), IPv6 (CIDR + scope), VRF membership (``vrf member``),
     and (Phase 2) L2 switchport state (mode / access-vlan / trunk-allowed
-    / trunk-native) + LAG membership (``channel-group``).  The
-    management-VRF heuristic promotes a physical-named port bound to the
-    ``management`` VRF to ``kind="mgmt"`` (mgmt0 already classifies mgmt
-    by name).  ``interface nve1`` is intercepted as a VXLAN config
+    / trunk-native) + LAG membership (``channel-group``).  A port in the
+    ``management`` VRF is the port its name says it is: the management
+    port is ``mgmt0``.  ``interface nve1`` is intercepted as a VXLAN config
     container and not materialised here (see ``_open``).
 
     Args:
@@ -2041,16 +2029,6 @@ def _build_canonical_interface(raw: dict) -> CanonicalInterface:
     name = raw["name"]
     vrf = raw.get("vrf", "")
     kind = raw.get("kind", "")
-
-    # Management-VRF cascade: a physical-named port bound to the
-    # ``management`` VRF is semantically the OOBM port.  mgmt0 already
-    # classifies as kind="mgmt" by name, so only promote when the name
-    # alone would classify as "physical".  Mirrors iosxe_cli.
-    if not kind and _is_mgmt_vrf(vrf):
-        from . import port_names as _port_names
-        ident = _port_names.classify_port_name(name)
-        if ident.kind == "physical":
-            kind = "mgmt"
 
     # HSRP groups (Phase 2c) -> CanonicalVRRPGroup(mode="hsrp"), sorted by
     # group id for deterministic ordering (the round-trip invariant does

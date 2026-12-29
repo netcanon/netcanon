@@ -103,6 +103,7 @@ from .._helpers import (
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
 )
+from .._management_vrf import ManagementVrfs
 from .dhcp_clients import client_lines
 from .management_plane import DEFAULT_VRF, management_lines
 from .snmp_trap_hosts import trap_host_lines
@@ -325,7 +326,8 @@ def render_intent(tree: CanonicalIntent) -> str:
     ordered = client_on_its_first_record(
         vrf_on_its_first_record(_sort_interfaces(interfaces)),
     )
-    clients = client_lines(ordered, carriers, own=tree.source_vendor == "aruba_aoscx")
+    own = tree.source_vendor == "aruba_aoscx"
+    clients = client_lines(ordered, carriers, own=own)
     for place, iface in enumerate(ordered):
         # A unit of two tags has no form here; under its outer tag
         # alone it would take another VLAN's frames.
@@ -335,7 +337,7 @@ def render_intent(tree: CanonicalIntent) -> str:
             continue
         lines.extend(_render_interface(
             iface, lag_mode_by_name, tree.anycast_gateway_mac, stated, carriers,
-            two_vrfs.pop(iface.name.lower(), ()), clients.get(place, ()),
+            two_vrfs.pop(iface.name.lower(), ()), clients.get(place, ()), own,
         ))
 
     # ── VTEP (interface vxlan 1) — Phase 4 VXLAN-EVPN ──
@@ -1020,6 +1022,13 @@ def _render_static_route(route) -> str:
     return out
 
 
+#: AOS-CX has its port ``mgmt`` in a VRF of that name; no page was found
+#: that says whether another interface can be in it.
+_MANAGEMENT_VRFS = ManagementVrfs(
+    "AOS-CX", lambda name: name.lower() == "mgmt", open=frozenset({"mgmt"}),
+)
+
+
 def _render_interface(
     iface,
     lag_mode_by_name: dict,
@@ -1028,6 +1037,7 @@ def _render_interface(
     carriers: frozenset[str] = frozenset(),
     two_vrfs: Sequence[str] = (),
     clients: Sequence[str] = (),
+    own: bool = False,
 ) -> list[str]:
     """Render one interface stanza.  *stated*: the interfaces that have a
     native VLAN in some record (:func:`.._helpers.native_vlan_stated`).
@@ -1036,7 +1046,9 @@ def _render_interface(
     (:func:`_carrier_review`).  *two_vrfs*: the VRFs its records state,
     where they are more than one (:func:`.._helpers.two_vrfs_lines`).
     *clients*: the lines of the address it takes from the network
-    (:func:`.dhcp_clients.client_lines`).
+    (:func:`.dhcp_clients.client_lines`).  *own*: whether the source is
+    an AOS-CX switch, which has the interface in that VRF already
+    (:data:`_MANAGEMENT_VRFS`).
 
     Switchport handling is kind-aware: only physical / LAG ports, and a
     name the classifier cannot read that holds no address, take the
@@ -1164,6 +1176,9 @@ def _render_interface(
         if iface.dot1q_vlan is not None and _port_names.is_a_sub_interface(iface.name):
             block.append(f"    encapsulation dot1q {iface.dot1q_vlan}")
         if iface.vrf:
+            managed = "" if own else _MANAGEMENT_VRFS.says(iface)
+            if managed:
+                block.append(f"    ! review: {managed}")
             block.append(f"    vrf attach {iface.vrf}")
         # The IP MTU is a setting of its own on AOS-CX, 1500 unless
         # a line says otherwise, so a raised ``mtu`` is written with

@@ -140,6 +140,7 @@ from .._helpers import (
     v3_trap_user_not_written,
     vtep_source_address_of,
 )
+from .._management_vrf import ManagementVrfs
 from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
 from .pools_in_groups import settle, statements_written
@@ -982,9 +983,17 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # MPLS or EVPN statement a ``virtual-router``
     # (:func:`_instance_type`).
     ifaces_by_vrf: dict[str, list[str]] = {}
+    managed: set[str] = set()
     for iface in tree.interfaces:
         if _bound_to_an_instance(iface, as_the_source):
             ifaces_by_vrf.setdefault(iface.vrf, []).append(iface.name)
+            # Two records of one interface are one line.
+            if not as_the_source and iface.name not in managed:
+                managed.add(iface.name)
+                said = _MANAGEMENT_VRFS.says(iface)
+                # The lines stand together ahead of the instances, so each
+                # names its interface.
+                out.extend([f"# interface {iface.name} -- review: {said}"] if said else [])
         elif iface.vrf:
             out.append("# review: " + review(
                 f"interface {iface.name} is in VRF {iface.vrf} on the source, "
@@ -1350,6 +1359,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+#: "supports only the em0 and fxp0 interfaces" (Juniper, *Management
+#: Interface in a Dedicated Instance*, on ``mgmt_junos``; read as a search
+#: excerpt).
+_MANAGEMENT_VRFS = ManagementVrfs(
+    "Junos", is_in_the_management_instance,
+    closed={"mgmt_junos": "by Juniper's guide"},
+)
 
 
 def _bound_to_an_instance(iface: CanonicalInterface, as_the_source: bool) -> bool:

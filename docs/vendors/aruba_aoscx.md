@@ -858,6 +858,11 @@ translate it again from `show running-config` as the switch prints it.
   had it.
   Where the stanzas do not agree on the VRF, no line is written, a
   review line asks you to choose one, and the job is `partial`.
+- **Another interface in VRF `mgmt`.**  AOS-CX has its port `mgmt` in a
+  VRF of that name.  An interface that another platform's config has in
+  a VRF `mgmt` is written with `vrf attach mgmt` under a review line, and
+  the job is `partial`: no page was found that says whether the switch
+  takes it there.
 - **A static route's VRF and distance come after its next hop.**
   HPE's form is `ip route <destination> <next hop> [distance <n>]
   [vrf <name>]`; with no VRF the route is the default VRF's, and

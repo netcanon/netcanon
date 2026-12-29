@@ -36,7 +36,7 @@ from collections.abc import Collection, Iterable
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
 from ..._one_value import left_out, one_value_tree, splits
-from ..._roles import own_role, role_defined_line
+from ..._roles import own_role, role_defined_line, same_platform
 from ..._said import review, review_line
 from ..._time_zones import clock_timezone_lines
 from ..._user_secrets import (
@@ -56,6 +56,7 @@ from ..._usm_keys import (
 from ..._vrrp_keys import why_not_written
 from ...canonical.intent import (
     CanonicalIntent,
+    CanonicalInterface,
     CanonicalRoutingInstance,
     CanonicalVRRPGroup,
 )
@@ -102,6 +103,7 @@ from .._helpers import (
     written_as_another_protocol,
 )
 from .._hsrp import V1_GROUP_MAX
+from .._management_vrf import ManagementVrfs
 from .._routed_ports import (
     PortsOfUnits,
     on_a_switched_port,
@@ -402,6 +404,7 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.append("")
 
     # ── Interfaces (NX-OS sort order) ──
+    own = same_platform(tree.source_vendor, "cisco_nxos")
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     # A trunk may be given the review line where the output does not
     # say the line for every trunk, and no record of its interface
@@ -431,7 +434,7 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.extend(_render_interface(
             iface, lag_mode_by_name, not tag_every_native and iface.name not in stated,
             dhcp_room=iface.name not in no_room, vrrp_version=vrrp_version,
-            units=units,
+            units=units, managed=() if own else _in_the_management_vrf(iface),
             ahead=[
                 *two_vrfs_lines(
                     iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf member", "  ",
@@ -944,6 +947,21 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
     return block
 
 
+#: NX-OS has ``mgmt0`` in its VRF ``management``; no page was found that
+#: says whether another interface can be in it.
+_MANAGEMENT_VRFS = ManagementVrfs(
+    "NX-OS", lambda name: _port_names.classify_port_name(name).kind == "mgmt",
+    open=frozenset({"management"}),
+)
+
+
+def _in_the_management_vrf(iface: CanonicalInterface) -> list[str]:
+    """The review line of an interface that is in the management port's
+    VRF and is not that port (:data:`_MANAGEMENT_VRFS`)."""
+    said = _MANAGEMENT_VRFS.says(iface)
+    return [f"  ! review: {said}"] if said else []
+
+
 def _is_a_port(name: str) -> bool:
     """Whether *name* is an NX-OS port or port channel, which a config
     says is routed: not a sub-interface, ``mgmt0`` or a loopback."""
@@ -1047,14 +1065,16 @@ def _render_switchport_lines(
 def _render_interface(
     iface, lag_mode_by_name: dict, may_review: bool = False, dhcp_room: bool = True,
     vrrp_version: int = 2, units: PortsOfUnits | None = None,
-    ahead: Iterable[str] = (),
+    ahead: Iterable[str] = (), managed: Iterable[str] = (),
 ) -> list[str]:
     """Render one interface stanza (*may_review* and *units*, the ports
     that sub-interfaces stand on: see :func:`_render_switchport_lines`;
     *dhcp_room*: see :func:`_dhcp_client_lines`; *vrrp_version*: the
     VRRP version the switch is written to,
     :func:`_switch_vrrp_version`; *ahead*: the lines ahead of its
-    addresses, :func:`_two_vrfs_lines` and :func:`_ipv6_client_lines`).
+    addresses, :func:`_two_vrfs_lines` and :func:`_ipv6_client_lines`;
+    *managed*: the line ahead of its VRF where that is the management
+    port's, :func:`_in_the_management_vrf`).
 
     Switchport handling is kind-aware: only physical / LAG ports take
     ``switchport`` config.  A routed physical/LAG port (no switchport
@@ -1081,6 +1101,7 @@ def _render_interface(
     block.extend(_render_switchport_lines(iface, may_review, units))
     block.extend(on_a_switched_port(iface, units, indent="  "))
 
+    block.extend(managed)
     if iface.vrf:
         block.append(f"  vrf member {iface.vrf}")
     # GAP 7: routed sub-interface 802.1Q tag (lowercase dot1q on NX-OS).

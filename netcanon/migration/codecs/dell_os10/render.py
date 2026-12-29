@@ -104,7 +104,7 @@ from collections.abc import Sequence
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
 from ..._one_value import left_out, one_value_tree, splits
-from ..._roles import own_role, role_defined_line
+from ..._roles import own_role, role_defined_line, same_platform
 from ..._said import review, review_line
 from ..._time_zones import offset_form
 from ..._user_secrets import (
@@ -156,6 +156,7 @@ from .._helpers import (
     written_as_a_vrf_said,
     written_as_another_protocol,
 )
+from .._management_vrf import ManagementVrfs, routes_by_interface
 from .._routed_ports import said_routed
 from . import parse as _parse
 from . import port_names as _port_names
@@ -330,6 +331,11 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.append("!")
 
     # ── Interfaces ──
+    own = same_platform(tree.source_vendor, "dell_os10")
+    routes_there = routes_by_interface(
+        to_render, filter(_is_a_management_route, tree.static_routes),
+        _MANAGEMENT_VRFS.is_the_port,
+    )
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     untagged_stated = _untagged_stated(tree.interfaces)
     said = said_routed(to_render, _is_a_port)
@@ -348,6 +354,9 @@ def render_intent(tree: CanonicalIntent) -> str:
             os10_source=tree.source_vendor == "dell_os10",
             client_beside=client_beside.get(iface.name.lower()),
             two_vrfs=two_vrfs.pop(iface.name.lower(), ()),
+            managed="" if own else _MANAGEMENT_VRFS.says(
+                iface, routes_there.get(iface.name, ()),
+            ),
         ))
         lines.append("!")
 
@@ -1081,6 +1090,7 @@ def _render_interface(
     os10_source: bool = False,
     client_beside: CanonicalInterface | None = None,
     two_vrfs: Sequence[str] = (),
+    managed: str = "",
 ) -> list[str]:
     """Render one interface stanza (*said*: see
     :func:`_render_switchport_lines`; *os10_source* and *client_beside*: see
@@ -1090,6 +1100,8 @@ def _render_interface(
     OS10 refuses to move an interface that has an address (Dell says so
     of the management VRF).  *two_vrfs*: the VRFs its records state,
     where they are more than one (:func:`.._helpers.two_vrfs_lines`).
+    *managed*: what the review line ahead of its VRF says where that is
+    the management port's (:data:`_MANAGEMENT_VRFS`).
     *untagged_stated*
     is :func:`_render_switchport_lines`' argument of that name.
     *vlan_name* is the name of the VLAN of an SVI whose description
@@ -1141,6 +1153,8 @@ def _render_interface(
         )
         block.append(f" mtu {stated}")
     block.extend(two_vrfs_lines(iface.name, two_vrfs, "ip vrf forwarding", " "))
+    if managed:
+        block.append(f" ! review: {managed}")
     if iface.vrf:
         block.append(f" ip vrf forwarding {iface.vrf}")
     for addr in iface.ipv4_addresses:
@@ -1262,6 +1276,23 @@ def _route_interface_words(name: str) -> str:
     return f"{match.group(1)} {match.group(2)}" if match else name
 
 
+#: "You can assign only management interfaces to the management VRF
+#: instance" (Dell, *SmartFabric OS10 User Guide*, on the management VRF;
+#: read as a search excerpt: Dell's site refused the page itself).
+_MANAGEMENT_VRFS = ManagementVrfs(
+    "Dell OS10", lambda name: _port_names.classify_port_name(name).kind == "mgmt",
+    closed={"management": "by Dell's guide"},
+)
+
+
+def _is_a_management_route(route) -> bool:
+    """Whether *route* is written ``management route``."""
+    return (
+        route.vrf == "management" and ":" not in (route.destination or "")
+        and not route.discards
+    )
+
+
 def _render_static_route(route) -> str:
     """Render one static route.
 
@@ -1286,7 +1317,7 @@ def _render_static_route(route) -> str:
     route vrf management``.
     """
     is_v6 = ":" in (route.destination or "")
-    if route.vrf == "management" and not is_v6 and not route.discards:
+    if _is_a_management_route(route):
         # The `management route` grammar carries no administrative
         # distance.  A same-vendor tree can never have one here (OS10
         # emits none, so the parser reads none), and inventing syntax to

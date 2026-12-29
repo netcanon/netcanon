@@ -1505,10 +1505,19 @@ translate it again from `show running-config` as the device prints it.
 - **No `terminal length 0`.**  Netcanon uses `--More--`
   space-injection for paging.  This is a hard rule (see
   [`../../AGENTS.md`](../../AGENTS.md)) — don't try to bypass.
-- **Mgmt-vrf interface** (`GigabitEthernet0/0` with
-  `vrf forwarding Mgmt-vrf`) gets `kind=mgmt` override automatically
-  by the parser, so cross-vendor rename can cascade to Aruba `oobm`
-  / Junos management VRF.
+- **A Catalyst's management port is `GigabitEthernet0/0` in a
+  management VRF** (`Mgmt-vrf`, `management`, `mgmt` and their
+  spellings), and comes out as the target's management port (AOS-S
+  `oobm`, EOS `Management1`).  Any other port in such a VRF is a front
+  port that is routed there, and keeps a front port's name.  ⚠️ Up to
+  0.9.0 it was taken for the management port as well: check the
+  interfaces of that VRF in an output of 0.9.0 or earlier.
+- **Another interface in `Mgmt-vrf` or `Mgmt-intf`.**  As a target
+  (CLI codec), an interface that another platform's config has in a VRF
+  of that name is written in it, under a review line, and the job is
+  `partial`.  Cisco's guide to the Catalyst 8400 says that no other
+  interface can join `Mgmt-intf` (read as a search excerpt); no page was
+  found that says whether one can be in a switch's `Mgmt-vrf`.
 - **Declaring a Catalyst as the source or target device** — the
   Catalyst 9300 is a model family: a stack of up to eight switches,
   each with the network module in its bay (or none).  The

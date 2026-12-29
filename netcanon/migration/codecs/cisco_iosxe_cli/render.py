@@ -138,6 +138,7 @@ from .._helpers import (
     written_as_a_vrf_said,
 )
 from .._hsrp import V1_GROUP_MAX
+from .._management_vrf import ManagementVrfs
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .routed_ports import routed_lines
@@ -205,6 +206,21 @@ def snmpv3_protocols_lacked(user: Any) -> list[str]:
     ):
         lacked.append(f"{priv} encryption with SHA-2")
     return lacked
+
+
+#: "no other interfaces can join this VRF" (Cisco, *Cisco Catalyst 8400
+#: Series Edge Platforms Software Configuration Guide*, "Using the
+#: Management Ethernet Interface", on ``Mgmt-intf``; read as a search
+#: excerpt: the page came with no text).  No page was found that says it
+#: of a Catalyst switch's ``Mgmt-vrf``, or that another interface can.
+_MANAGEMENT_VRFS = ManagementVrfs(
+    "IOS-XE",
+    lambda name: name.lower() in {
+        "gigabitethernet0/0", "gigabitethernet0", "fastethernet0", "fastethernet1",
+    },
+    closed={"Mgmt-intf": "by Cisco's guide to the Catalyst 8400"},
+    open=frozenset({"Mgmt-vrf"}),
+)
 
 
 def _vrf_address_families(tree: Any) -> dict[str, set[str]]:
@@ -561,6 +577,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # VPNs", read as a search excerpt), those of an earlier stanza too, so
     # it is in the first stanza of a name that is not a switched port's.
     two_vrfs = two_vrfs_by_name(interfaces)
+    own = same_platform(tree.source_vendor, "cisco_iosxe_cli")
     ordered_ifaces = vrf_on_its_first_record(sorted(interfaces, key=_iface_sort_key))
 
     # Empty-stub elision (mirrors Junos commit `0fdf7e9`, finding #8
@@ -608,6 +625,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf forwarding", " ", clears=True,
         ))
         if iface.vrf:
+            managed = "" if own else _MANAGEMENT_VRFS.says(iface)
+            if managed:
+                body.append(f" ! review: {managed}")
             body.append(f" vrf forwarding {iface.vrf}")
         # IPv4 addresses — Cisco needs dotted-decimal masks.  IOS-XE
         # only accepts ONE primary ``ip address`` per interface; every

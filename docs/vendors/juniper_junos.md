@@ -1191,6 +1191,12 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   instance: its addresses were in the global table, in jobs that
   said `completed` with nothing to say of it.  Translate such a
   config again.
+- **Another interface in `mgmt_junos`.**  By Juniper's guide that
+  instance takes `em0` and `fxp0` alone (read as a search excerpt).  An
+  interface that another platform's config has in a VRF of that name is
+  written in it, a `# interface <name> -- review:` line ahead of the
+  instances asks you to put it in a VRF of another name, and the job is
+  `partial`.
 - **A VRF with several route targets needs policies on Junos.**
   Juniper's syntax for `vrf-target` is one community, one `import` and
   one `export` (`vrf-target { community; auto; import community; export
