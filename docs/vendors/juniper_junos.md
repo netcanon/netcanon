@@ -1027,7 +1027,12 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   `partial`; set the names you want by hand.  ⚠️ Up to 0.9.0 both VLANs
   were written under the one name, so a port of the first was a port of
   the second, and the job could say `completed`: translate such a config
-  again.
+  again.  VLAN 1 is written under the source's name for it
+  (`DEFAULT_VLAN` from AOS-S) or as `VLAN-1`, beside the `default` the
+  switch has with the same id.  Whether Junos takes two VLANs of one id
+  in one switch is in no page of Juniper's we found: if a commit is
+  refused for it, give the switch's own VLAN another id or none, or take
+  the line for VLAN 1 out.
 - **A static route whose next hop is an interface**
   (`next-hop et-0/0/24.0`) follows that interface when a translation
   between two Junos configs renames it, and is removed with it when

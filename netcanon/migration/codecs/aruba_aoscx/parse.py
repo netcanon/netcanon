@@ -157,6 +157,7 @@ from .._helpers import (
 from .._input_shape import detect_input_shape
 from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
 from .._snmp_reach import ANSWERED_IN_V3_ONLY
+from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from ..base import ParseError
 from . import port_names as _port_names
 from .management_plane import DEFAULT_VRF, read_management_plane
@@ -631,8 +632,8 @@ _VRF_NOT_READ = (
     "`rd` and `route-target ... evpn`); not translated"
 )
 
-#: ``vlan <id>`` — AOS-CX declares one VLAN id per line (no comma / range
-#: list in ``show running-config``).
+#: ``vlan <id>``, a stanza of one VLAN.  A line of several is
+#: :data:`.._vlan_stanzas.VLAN_LIST_RE`'s.
 _VLAN_TOP_RE = re.compile(r"^vlan\s+(\d+)\s*$", re.IGNORECASE)
 #: A VLAN id in ASCII digits, no more of them than an id is read from:
 #: an id of the switch's is 1 to 4094, and a longer run (or a digit of
@@ -859,7 +860,7 @@ FLAT_TEXT_MESSAGE = (
 #: is none of them, no ``!``, no comment, no ``exit`` and no ``end``
 #: has its body at the left margin
 #: (:func:`.._scanner.first_flat_stanza`).
-_STANZA_HEADERS = (_IFACE_RE, _VLAN_TOP_RE, _VRF_DECL_RE)
+_STANZA_HEADERS = (_IFACE_RE, _VLAN_TOP_RE, VLAN_LIST_RE, _VRF_DECL_RE)
 
 
 def _ends_at_the_end_of_a_line(delimiter: str) -> Callable[[str, int], bool]:
@@ -1053,6 +1054,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _ROUTER_VRRP_RE.match,
     _VRF_DECL_RE.match,
     _vlan_declared,
+    VLAN_LIST_RE.match,
     _ROUTE_LINE_RE.match,
     _SNMPV3_USER_RE.match,
     _SNMP_COMMUNITY_RE.match,
@@ -1298,7 +1300,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
         left_out_rows(vrrp.left_out, rest="disabled-vrrp"),
     )
 
-    intent.vlans = _parse_vlans(raw)
+    vlans = _parse_vlans(raw)
+    intent.vlans = vlans.vlans
+    intent.dropped_tier3_sections.extend(vlans.rows())
     # Derive VLAN records from ``interface vlan <N>`` SVIs with no matching
     # top-level ``vlan`` stanza (mirrors cisco_nxos) so VLAN-centric
     # downstream codecs don't silently drop the SVI's L3 config.
@@ -2693,47 +2697,34 @@ def _parse_snmp(
     return snmp, rows
 
 
-def _parse_vlans(raw: str) -> list[CanonicalVlan]:
+def _parse_vlans(raw: str) -> VlanStanzas:
     """Extract VLAN definitions from AOS-CX config text.
 
-    AOS-CX declares one VLAN id per line (``vlan 101``) optionally
-    followed by indented ``name`` / ``description`` sub-commands.  De-
+    A ``vlan 101`` line, or one of several VLANs (``vlan 2-4,6``),
+    optionally followed by indented ``name`` / ``description``
+    sub-commands, which are said of each VLAN the line names.  De-
     duplicated by id, preserving first-seen order.
     """
-    vlans_by_id: dict[int, CanonicalVlan] = {}
-    order: list[int] = []
-
-    def _touch(vid: int) -> CanonicalVlan:
-        v = vlans_by_id.get(vid)
-        if v is None:
-            v = CanonicalVlan(id=vid, name="")
-            vlans_by_id[vid] = v
-            order.append(vid)
-        return v
-
-    current_id: int | None = None
+    vlans = VlanStanzas()
     for line in ticked(raw.splitlines()):
+        if vlans.opens_several(line):
+            continue
         if _VLAN_TOP_RE.match(line):
             vid = _vlan_declared(line)
-            if vid is not None:
-                _touch(vid)
-            current_id = vid
+            vlans.open(*(() if vid is None else (vid,)))
             continue
-
-        if current_id is not None:
+        if vlans.is_open:
             nm = _VLAN_NAME_RE.match(line)
-            if nm:
-                _touch(current_id).name = nm.group(1).strip()
-                continue
             dm = _VLAN_DESC_RE.match(line)
-            if dm:
-                _touch(current_id).description = dm.group(1).strip()
-                continue
+            if nm:
+                vlans.says("name", nm.group(1).strip())
+            elif dm:
+                vlans.says("description", dm.group(1).strip())
             # Any non-indented line closes the stanza.
-            if line and not line[0].isspace():
-                current_id = None
-
-    return [vlans_by_id[vid] for vid in order]
+            elif line and not line[0].isspace():
+                vlans.close()
+    vlans.close()
+    return vlans
 
 
 def _synthesize_vlans_from_svis(intent: CanonicalIntent) -> None:

@@ -39,7 +39,19 @@ timestamp if your timezone matters for an audit.
   output says which VLANs shared a name, and the job is `partial`.  Up to
   0.9.0 the names were written as the source has them: if two VLANs of
   your config share a name, translate it again.
-
+- **A `vlan` line that names several VLANs declares each of them.**
+  `vlan 20-22,30` and the lines below it hold for four VLANs.  An EOS or
+  AOS-CX config was read with none of the four, an IOS-XE one with the
+  first alone, and an NX-OS one with all of them and without the name that
+  stands below the line; the VLANs that a port or an address did not name
+  were in no output, and the job could say `completed`.  All are read now,
+  with what is said below the line, and a later `vlan 21` says something
+  of VLAN 21 alone.  A part of such a list that names no VLAN (`4095`, a
+  range that runs backwards) has a row and the job is `partial`.  A VLAN
+  an EOS or IOS-XE config names on two lines is one VLAN, and an NX-OS line of
+  one id no switch has (`vlan 5000`) fails the parse with or without a
+  name below it, as on EOS and IOS-XE.  Up to 0.9.0 it was as above: if a
+  config has a line of several VLANs, translate it again.
 - **A routed port is in no VLAN, whatever switchport lines are left on
   it.**  A port that says `no switchport` on an IOS-XE, NX-OS, EOS or OS10
   source and still has an access VLAN, a voice VLAN, a trunk line or a

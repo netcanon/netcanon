@@ -199,7 +199,8 @@ def _read_by_hand(words: list[str]) -> bool:
     if words[:2] == ["vrf", "context"]:
         return len(words) == 3
     if words[0] == "vlan":
-        return len(words) == 2 and re.fullmatch(r"[\d,-]+", words[1]) is not None
+        rest = "".join(words[1:])
+        return (len(words) == 2 and rest.isdigit()) or re.match(r"[0-9]+[,-]", rest) is not None
     if words[0] == "feature":
         return " ".join(words[1:]) in FEATURES_READ
     if words[:2] == ["ip", "name-server"]:

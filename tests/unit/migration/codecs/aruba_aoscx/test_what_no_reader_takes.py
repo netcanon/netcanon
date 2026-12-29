@@ -117,7 +117,8 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
     * ``interface <name> ...``: every header is a record, a LAG, the
       VTEP, or a row of its own.
     * ``vrf <name>``, alone on its line.
-    * ``vlan <id>``, one id the switch has (1-4094), alone on its line.
+    * ``vlan <id>``, one id the switch has (1-4094), alone on its line,
+      and ``vlan <list>``.
     * ``ip route ...`` and ``ipv6 route ...``: a route, or counted in a
       row of the routes that are not held.
     * ``snmpv3 user <name> auth <algorithm> auth-pass <kind> <value>
@@ -147,7 +148,7 @@ def _read_by_hand(words: list[str], domain_listed: bool = False) -> bool:
     if words[0] == "vrf":
         return len(words) == 2
     if words[0] == "vlan":
-        return (
+        return re.match(r"[0-9]+[,-]", "".join(words[1:])) is not None or (
             len(words) == 2
             and re.fullmatch(r"[0-9]{1,10}", words[1]) is not None
             and 1 <= int(words[1]) <= 4094
@@ -514,7 +515,7 @@ def test_what_the_parser_reads_is_still_read() -> None:
     assert tree.hostname == "leaf1"
     assert [(u.name, u.role) for u in tree.local_users] == [("admin", "administrators")]
     assert [r.name for r in tree.routing_instances] == ["red"]
-    assert [v.id for v in tree.vlans] == [10]
+    assert [v.id for v in tree.vlans] == [10, 20]
     assert tree.snmp is not None
     assert [c.community for c in tree.snmp.communities] == ["fakeCommunityA", "fakeCommunityB"]
     assert (tree.snmp.location, tree.snmp.contact) == ("lab", "noc")

@@ -77,7 +77,6 @@ from ...canonical.intent import (
     CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
     CanonicalStaticRoute,
-    CanonicalVlan,
     CanonicalVRRPGroup,
     CanonicalVxlan,
 )
@@ -122,6 +121,7 @@ from .._snmp_reach import (
     may_be_off_rows,
     says_nothing,
 )
+from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from ..base import ParseError
 from . import port_names as _port_names
 from .dhcp_pools import IP_DHCP_POOL_RE, SERVER_HEADER_RE, pools_of, read_dhcp
@@ -591,6 +591,8 @@ def _vrrp_versions_settled(interfaces: list[CanonicalInterface]) -> None:
 
 
 # VLAN stanza: ``vlan <id>`` optionally followed by ``   name <name>``.
+# A header of several, ``vlan 20-22,30``, is :data:`.._vlan_stanzas.
+# VLAN_LIST_RE`'s.
 _VLAN_HEADER_RE = re.compile(r"^vlan\s+(\d+)\s*$")
 
 
@@ -625,7 +627,7 @@ _ROUTE_TARGET_RE = re.compile(
 #: is none of them, no ``!``, no comment, no ``exit`` and no ``end`` has
 #: its body at the left margin (:func:`.._scanner.first_flat_stanza`).
 _STANZA_HEADERS = (
-    _INTERFACE_HEADER_RE, _VLAN_HEADER_RE, _VRF_INSTANCE_RE,
+    _INTERFACE_HEADER_RE, _VLAN_HEADER_RE, VLAN_LIST_RE, _VRF_INSTANCE_RE,
     _DHCP_POOL_HEADER_RE, _DHCP_SERVER_HEADER_RE, _ROUTER_BGP_RE,
 )
 
@@ -865,6 +867,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _RADIUS_SERVER_RE.match,
     _VRF_INSTANCE_RE.match,
     _VLAN_HEADER_RE.match,
+    VLAN_LIST_RE.match,
     _DHCP_SERVER_HEADER_RE.match,
     _DHCP_POOL_HEADER_RE.match,
 )
@@ -1650,7 +1653,8 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     }
 
     current_iface: CanonicalInterface | None = None
-    current_vlan: CanonicalVlan | None = None
+    vlans = VlanStanzas()
+    intent.vlans = vlans.vlans
 
     lines = raw.splitlines()
     for raw_line in ticked(lines):
@@ -1673,7 +1677,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
                 continue
             # End-of-stanza delimiter.  Close whichever is open.
             current_iface = None
-            current_vlan = None
+            vlans.close()
             continue
 
         # Header matches only at column 0 (no leading whitespace)
@@ -1698,7 +1702,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
                     sentinel = CanonicalInterface(name=name, enabled=True)
                     sentinel.interface_type = _infer_iface_type(name)
                     current_iface = sentinel
-                    current_vlan = None
+                    vlans.close()
                     continue
                 iface = iface_by_name.get(name)
                 if iface is None:
@@ -1709,13 +1713,13 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
                     iface_by_name[name] = iface
                     intent.interfaces.append(iface)
                 current_iface = iface
-                current_vlan = None
+                vlans.close()
                 continue
             if vlan_m:
-                vid = int(vlan_m.group(1))
-                vlan = CanonicalVlan(id=vid, name="")
-                intent.vlans.append(vlan)
-                current_vlan = vlan
+                vlans.open(int(vlan_m.group(1)))
+                current_iface = None
+                continue
+            if vlans.opens_several(line):
                 current_iface = None
                 continue
             # Any other top-level stanza closes context.  The
@@ -1723,7 +1727,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
             # (``ip route`` etc.) are ignored here — they were
             # picked up by the earlier regex pass.
             current_iface = None
-            current_vlan = None
+            vlans.close()
             continue
 
         # Indented = sub-command of the currently-open stanza.
@@ -1738,8 +1742,10 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
                 vxlan_state, once, trunks, varp, unread_ends, vrrp_said,
                 modes,
             )
-        elif current_vlan is not None and stripped.startswith("name "):
-            current_vlan.name = stripped.split(None, 1)[1].strip()
+        elif vlans.is_open and stripped.startswith("name "):
+            vlans.says("name", stripped.split(None, 1)[1].strip())
+    vlans.close()
+    intent.dropped_tier3_sections.extend(vlans.rows())
 
     # A trunk with no allowed line carries what the platform's trunk
     # carries by default -- every VLAN on EOS -- and the list says so.

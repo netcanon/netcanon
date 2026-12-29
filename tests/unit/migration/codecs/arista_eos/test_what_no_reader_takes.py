@@ -125,7 +125,8 @@ def _read_by_hand(words: list[str]) -> bool:
     one that begins as :data:`READ_BY_HAND` has it, or one of the forms
     the parser reads of a command whose other forms it does not.
 
-    * ``vlan <id>``: one VLAN; a range or a list is not read.
+    * ``vlan <id>`` and ``vlan <list>``, with nothing after it but
+      more of the list.
     * ``ip name-server [vrf <name>] <server>``: one server a line.
     * ``logging ...``: a line that names an address, a syslog server.
     * ``snmp-server community <name> ...``: every line with a string
@@ -139,7 +140,8 @@ def _read_by_hand(words: list[str]) -> bool:
     if (" ".join(words) + " ").startswith(READ_BY_HAND):
         return True
     if words[0] == "vlan":
-        return len(words) == 2 and words[1].isdigit()
+        rest = "".join(words[1:])
+        return (len(words) == 2 and rest.isdigit()) or bool(re.match(r"[0-9]+[,-]", rest))
     if words[:2] == ["ip", "name-server"]:
         rest = words[4:] if words[2:3] == ["vrf"] else words[2:]
         return len(rest) == 1
@@ -194,7 +196,7 @@ CONFIG = (
     "vlan 10\n"
     "   name users\n"
     "!\n"  # 20
-    "vlan 20-30\n"
+    "vlan 20 vni 10020\n"
     "!\n"
     "vrf instance blue\n"
     "!\n"

@@ -164,7 +164,12 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   as IP-in-IP, a tunnel with no mode line had no kind, and the
   settings were left out with nothing said.
 - VLANs — ID, name, tagged/untagged port lists, SVI L3 (via
-  VLAN-centric projection from the `switchport` per-interface form)
+  VLAN-centric projection from the `switchport` per-interface form).
+  A line of several (`vlan 20-22,30`) is each of them, with the name
+  below it; a later `vlan 21` says something of VLAN 21 alone, and a part
+  of the list that names no VLAN has a row and the job is `partial`.
+  ⚠️ Up to 0.9.0 the CLI codec read the first VLAN of such a line and
+  not the others, and the job could say `completed`
 - Static routes
 - LAGs (`Port-channel<N>` reconciled with cross-vendor names like
   `ae<N>` / `trk<N>`); `Port-channel<N>.<M>` is a sub-interface of

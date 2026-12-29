@@ -128,6 +128,7 @@ from .._scanner import (
     without_text_bodies,
 )
 from .._snmp_reach import may_be_off_rows
+from .._vlan_stanzas import VlanStanzas
 from .._vtep import Vtep
 from ..base import ParseError
 from .dhcp_pools import Pools, a_top_line, pools_of, read_pool_line, read_top
@@ -512,6 +513,8 @@ _CLOCK_TIMEZONE_RE = re.compile(
 _CLOCK_SUMMER_TIME_RE = re.compile(
     r"^clock[^\S\n]+summer-time(?=[^\S\n]|$)", re.MULTILINE,
 )
+#: A stanza of one VLAN; a header of several (``vlan 20-22,30``) is
+#: asked for first (:data:`.._vlan_stanzas.VLAN_LIST_RE`).
 _VLAN_RE = re.compile(r"^vlan\s+(\d+)", re.IGNORECASE)
 _VLAN_NAME_RE = re.compile(r"^\s+name\s+(.+)", re.IGNORECASE)
 
@@ -1249,7 +1252,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_gateways_by_their_mac(intent, own_macs))
 
     # VLANs (top-level `vlan N / name X` stanzas)
-    intent.vlans = _parse_vlans(raw)
+    vlans = _parse_vlans(raw)
+    intent.vlans = vlans.vlans
+    intent.dropped_tier3_sections.extend(vlans.rows())
 
     # Synthesize VLAN records for any `interface Vlan<N>` SVIs that
     # didn't have a matching top-level stanza.  Without this, VLAN-
@@ -2965,39 +2970,27 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
     )
 
 
-def _parse_vlans(raw: str) -> list[CanonicalVlan]:
-    """Extract VLAN definitions from IOS config text.
+def _parse_vlans(raw: str) -> VlanStanzas:
+    """Read the VLANs an IOS config text declares.
 
-    Looks for ``vlan <id>`` stanzas followed by indented ``name``
-    sub-commands.
+    Looks for ``vlan <id>`` and ``vlan <list>`` stanzas followed by
+    indented ``name`` sub-commands.  A VLAN met twice is one record.
     """
-    lines = raw.splitlines()
-    vlans: list[CanonicalVlan] = []
-    current_id: int | None = None
-    current_name: str = ""
-
-    for line in ticked(lines):
+    vlans = VlanStanzas()
+    for line in ticked(raw.splitlines()):
+        if vlans.opens_several(line):
+            continue
         vm = _VLAN_RE.match(line)
         if vm:
-            if current_id is not None:
-                vlans.append(CanonicalVlan(id=current_id, name=current_name))
-            current_id = int(vm.group(1))
-            current_name = ""
+            vlans.open(int(vm.group(1)))
             continue
-
-        if current_id is not None:
+        if vlans.is_open:
             nm = _VLAN_NAME_RE.match(line)
             if nm:
-                current_name = nm.group(1).strip()
-                continue
-            if line.startswith("!") or (line and not line[0].isspace()):
-                vlans.append(CanonicalVlan(id=current_id, name=current_name))
-                current_id = None
-                current_name = ""
-
-    if current_id is not None:
-        vlans.append(CanonicalVlan(id=current_id, name=current_name))
-
+                vlans.says("name", nm.group(1).strip())
+            elif line and not line[0].isspace():
+                vlans.close()
+    vlans.close()
     return vlans
 
 

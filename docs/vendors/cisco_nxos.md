@@ -82,7 +82,11 @@ IPv4 Distributed Anycast Gateway.
   port-channel, in a job that said `completed`
 - VLANs — ID, name, tagged/untagged port lists (VLAN-centric
   projection from the per-interface `switchport` form), and an
-  address held on the VLAN record (see Common gotchas)
+  address held on the VLAN record (see Common gotchas).  A name below a
+  line of several (`vlan 20-22,30`) is each one's, and a part of the
+  list that names no VLAN has a row and the job is `partial`.  ⚠️ Up to
+  0.9.0 such a name was read as nothing, and the job could say
+  `completed`
 - Static routes — default VRF **and** per-VRF (`ip route` under
   `vrf context <name>`); a `vrf <name>` after a route's next hop
   names the next hop's VRF, and such a route is left out and counted

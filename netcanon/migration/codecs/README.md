@@ -1916,6 +1916,15 @@ the policy locally:
   `not read` goes on the record (`_replication_unknown`), and `rows()`
   is the Tier-3 row for the lines with no reading.
 
+* **`netcanon/migration/codecs/_vlan_stanzas.py`** -- the `vlan`
+  stanzas of a config where one header may open several (`vlan
+  20-22,30`: EOS, IOS-XE CLI, NX-OS, AOS-CX).  `VLAN_LIST_RE` is such a
+  header; it goes in the parser's `_STANZA_HEADERS` and among its
+  top-level readers.  A parser keeps a `VlanStanzas()`: it asks
+  `opens_several(line)` first, `open(vid)` for its own header of one,
+  `says(field, value)` for a line below, `close()` where the stanza ends,
+  and adds `rows()` to the Tier-3 rows.  Each VLAN is one record.
+
 * **`netcanon/migration/codecs/_dhcp_pools.py`** -- what a DHCP pool
   of the tree hands out, for a target whose pool has to state its
   range.  A pool that states no range hands out every host of its

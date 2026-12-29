@@ -128,6 +128,7 @@ from .._scanner import (
     without_text_bodies,
 )
 from .._snmp_reach import agent_off, says_nothing, users_left_out
+from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from .._vtep import Replication, Vtep
 from ..base import ParseError
 from . import vrrp as _vrrp
@@ -637,8 +638,8 @@ _NVE_ANY_MEMBER_RE = re.compile(r"^\s+member\s+vni\s", re.IGNORECASE)
 _NVE_PEER_IP_RE = re.compile(
     r"^\s+peer-ip\s+(\d+\.\d+\.\d+\.\d+)\s*$", re.IGNORECASE,
 )
-#: ``vlan 1,10,2000`` / ``vlan 10-20`` — comma + range list (unique to
-#: NX-OS / Arista in this codebase).
+#: ``vlan 10``, and what of ``vlan 1,10,2000`` / ``vlan 10-20``
+#: :data:`.._vlan_stanzas.VLAN_LIST_RE`, asked first, does not take.
 _VLAN_TOP_RE = re.compile(r"^vlan\s+([\d,\-]+)\s*$", re.IGNORECASE)
 _VLAN_NAME_RE = re.compile(r"^\s+name\s+(.+)", re.IGNORECASE)
 #: ``ip route 0.0.0.0/0 10.0.0.2 [<pref>]`` — top-level (default VRF)
@@ -754,7 +755,7 @@ FLAT_TEXT_MESSAGE = (
 #: is none of them, no ``!``, no comment, no ``exit`` and no ``end``
 #: has its body at the left margin
 #: (:func:`.._scanner.first_flat_stanza`).
-_STANZA_HEADERS = (_IFACE_RE, _VLAN_TOP_RE, _VRF_CONTEXT_RE)
+_STANZA_HEADERS = (_IFACE_RE, _VLAN_TOP_RE, VLAN_LIST_RE, _VRF_CONTEXT_RE)
 
 
 def _is_the_jobs_end(text: str, number: int) -> bool:
@@ -985,6 +986,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _CLOCK_TIMEZONE_RE.match,
     _VRF_CONTEXT_RE.match,
     _VLAN_TOP_RE.match,
+    VLAN_LIST_RE.match,
     tags_every_native_vlan,
     _name_servers_of,
     _NTP_SERVER_RE.match,
@@ -1283,7 +1285,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
     intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
 
-    intent.vlans = _parse_vlans(raw)
+    vlans = _parse_vlans(raw)
+    intent.vlans = vlans.vlans
+    intent.dropped_tier3_sections.extend(vlans.rows())
     # Derive VLAN records from ``interface Vlan<N>`` SVIs that had no
     # matching top-level ``vlan`` stanza — same fix as iosxe_cli to
     # avoid silently dropping the SVI's L3 config on VLAN-centric
@@ -2278,54 +2282,37 @@ def _parse_lags(raw: str) -> list[CanonicalLAG]:
     return lags
 
 
-def _parse_vlans(raw: str) -> list[CanonicalVlan]:
+def _parse_vlans(raw: str) -> VlanStanzas:
     """Extract VLAN definitions from NX-OS config text.
 
     NX-OS declares VLANs two ways, often both in one config:
 
-    1. A bare id-list line: ``vlan 1,10,2000`` / ``vlan 10-20`` (declares
-       the VLANs exist; no per-VLAN body).
+    1. An id-list line: ``vlan 1,10,2000`` / ``vlan 10-20``.
     2. A single-id stanza with a name: ``vlan 10 / name PROD``.
 
     Both feed the same :class:`CanonicalVlan` set, de-duplicated by id.
-    A named single-id stanza wins the ``name`` for its id.
+    What stands below either line is said of every VLAN it names, and a
+    later stanza of one of them says something of that one.
     """
-    vlans_by_id: dict[int, CanonicalVlan] = {}
-    order: list[int] = []
-
-    def _touch(vid: int) -> CanonicalVlan:
-        v = vlans_by_id.get(vid)
-        if v is None:
-            v = CanonicalVlan(id=vid, name="")
-            vlans_by_id[vid] = v
-            order.append(vid)
-        return v
-
-    lines = raw.splitlines()
-    current_id: int | None = None
-
-    for line in ticked(lines):
+    vlans = VlanStanzas()
+    for line in ticked(raw.splitlines()):
+        if vlans.opens_several(line):
+            continue
         tm = _VLAN_TOP_RE.match(line)
         if tm:
-            ids = _parse_vlan_list(tm.group(1))
-            for vid in ids:
-                if 1 <= vid <= 4094:
-                    _touch(vid)
-            # A single-id ``vlan N`` line opens a stanza whose indented
-            # ``name`` sub-command (if any) applies to N.
-            current_id = ids[0] if len(ids) == 1 else None
+            # An id no switch has fails the parse, as it does on EOS and
+            # IOS-XE: the record refuses it.
+            vlans.open(*_parse_vlan_list(tm.group(1)))
             continue
-
-        if current_id is not None:
+        if vlans.is_open:
             nm = _VLAN_NAME_RE.match(line)
             if nm:
-                _touch(current_id).name = nm.group(1).strip()
-                continue
+                vlans.says("name", nm.group(1).strip())
             # Any non-indented line closes the stanza.
-            if line and not line[0].isspace():
-                current_id = None
-
-    return [vlans_by_id[vid] for vid in order]
+            elif line and not line[0].isspace():
+                vlans.close()
+    vlans.close()
+    return vlans
 
 
 def _synthesize_vlans_from_svis(intent: CanonicalIntent) -> None:

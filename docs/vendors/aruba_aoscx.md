@@ -75,7 +75,12 @@ and the symmetric-IRB L3 VNI of a VRF.
 - L2 switchport — access / trunk mode, access-VLAN, trunk allowed-VLAN
   list, trunk native VLAN, `lag` membership
 - VLANs — ID, name, description, tagged/untagged port lists, and an
-  address held on the VLAN record (see Common gotchas)
+  address held on the VLAN record (see Common gotchas).  A line of
+  several (`vlan 20-22,30`) is each of them, with the name and the
+  description below it; a later `vlan 21` says something of VLAN 21
+  alone, and a part of the list that names no VLAN has a row and the job
+  is `partial`.  ⚠️ Up to 0.9.0 such a line declared no VLAN, and the job
+  could say `completed`
 - Static routes — of the global table and of a VRF (`ip route
   <destination> <next hop> [distance <n>] [vrf <name>]`, and `ipv6
   route`; see Common gotchas).  ⚠️ Up to 0.7.7 a route of a VRF was
@@ -507,8 +512,8 @@ AOS-CX takes a syslog server's host name right after it.  That
 includes the forms of a command the parser
 reads only in one form or only once: an `ntp server` line with a
 tail HPE does not list, an `ip dns` line of another VRF's domain or
-of a host, a `vlan` line of a list, a range
-or an id no switch has (`vlan 10,20`, `vlan 5000`), a `vrf` line with
+of a host, a `vlan` line of
+an id no switch has (`vlan 5000`), a `vrf` line with
 more than a name, an `snmpv3 user` line with no `auth`, a `user` line
 with no `password`, a second `hostname`,
 `system-location` or `system-contact` line, and a second line of a

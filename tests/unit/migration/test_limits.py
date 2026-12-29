@@ -458,6 +458,7 @@ class TestTheWordsOfARefusal:
 #: codec -> stanzas whose few bytes ask for more ids than ``TINY`` allows.
 WIDE: dict[str, list[str]] = {
     "cisco_iosxe_cli": [
+        "vlan 1-4094\n!\n",
         "interface Gi1/0/{n}\n switchport mode trunk\n switchport trunk allowed vlan 2-4000\n!\n",
         "interface Gi1/0/{n}\n switchport mode trunk\n switchport trunk allowed vlan all\n!\n",
         "interface Gi1/0/{n}\n switchport mode trunk\n switchport trunk allowed vlan except 7\n!\n",
@@ -473,6 +474,7 @@ WIDE: dict[str, list[str]] = {
         "interface Ethernet1/{n}\n  switchport\n  switchport mode trunk\n",
     ],
     "arista_eos": [
+        "vlan 1-4094\n!\n",
         "interface Ethernet{n}\n   switchport mode trunk\n   switchport trunk allowed vlan 2-4000\n!\n",
         "interface Ethernet{n}\n   switchport mode trunk\n   switchport trunk allowed vlan all\n!\n",
         "interface Ethernet{n}\n   switchport mode trunk\n!\n",
@@ -481,6 +483,7 @@ WIDE: dict[str, list[str]] = {
         "interface ethernet1/1/{n}\n switchport mode trunk\n switchport trunk allowed vlan 2-4000\n!\n",
     ],
     "aruba_aoscx": [
+        "vlan 1-4094\n",
         "interface 1/1/{n}\n    no routing\n    vlan trunk native 1\n    vlan trunk allowed 2-4000\n",
         "interface 1/1/{n}\n    no routing\n    vlan trunk native 1\n    vlan trunk allowed all\n",
         "interface 1/1/{n}\n    no routing\n    vlan trunk native 1\n",

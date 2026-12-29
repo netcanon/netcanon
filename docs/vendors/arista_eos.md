@@ -42,7 +42,11 @@ captures of one are welcome (see
   (Arista's user manual): a larger size, the 9216 of an NX-OS port say,
   is written as 9214 under a `! review:` line that names the source's,
   and the job is `partial`.  ⚠️ Up to 0.8.2 it was written as it stood
-- VLANs — ID, name, tagged/untagged member lists
+- VLANs — ID, name, tagged/untagged member lists.  A line of several
+  (`vlan 20-22,30`) is each of them, with the name below it; a later
+  `vlan 21` says something of VLAN 21 alone, and a part of the list that
+  names no VLAN has a row and the job is `partial`.  ⚠️ Up to 0.9.0 such
+  a line declared no VLAN, and the job could say `completed`
 - Static routes
 - LAGs (`Port-Channel<N>` reconciled with cross-vendor `ae<N>` /
   `Po<N>` / `trk<N>`)
@@ -507,8 +511,8 @@ word, and the word after it where that says which command it is
 (`router bgp`, `ip prefix-list`, `spanning-tree mode`, `logging
 buffered`, `management api`), never a value; one row a kind, however
 many lines it has.  That includes the forms of a command the parser
-reads only in one form: a `vlan` line that is a range or a list
-(`vlan 20-30`; one VLAN a line is read), an `ip name-server` line of
+reads only in one form: a `vlan` line that says more than its VLANs
+(`vlan 10 vni 10010`), an `ip name-server` line of
 more than one server, a `logging` line that names no address, an
 `snmp-server community` line that names a view or an ACL (counted
 in a row of its own, never quoted), and a `username` line that says anything
