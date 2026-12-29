@@ -832,6 +832,9 @@ DOCUMENTED: dict[str, dict[str, str]] = {
         "not advertise-interval), and the fast-interval statement (pages read, December 2026)": """
             set interfaces {<v>|irb} unit <v> family inet address <p> vrrp-group <v> fast-interval <v>
         """,
+        "EVPN guide, the instance-type and mac-vrf statements, and a validated design's leaf configuration": """
+            set routing-instances <v> instance-type mac-vrf
+        """,
         "Routing policy guide, static route selection": """
             set routing-options static route <p> discard
             set routing-options static route <p> preference <v>
