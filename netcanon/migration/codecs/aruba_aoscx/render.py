@@ -252,6 +252,9 @@ def render_intent(tree: CanonicalIntent) -> str:
     )
     # A port of an instance that is no VRF is in none.
     tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
+    # A management port in a VRF the source names on no line is where its
+    # platform keeps it, as ``mgmt`` is here; one the source names stays.
+    tree, _ = _MANAGEMENT_VRFS.moved(tree)
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 

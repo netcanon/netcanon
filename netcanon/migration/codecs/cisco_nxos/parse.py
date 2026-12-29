@@ -121,6 +121,7 @@ from .._helpers import (
 )
 from .._hsrp import Groups, Unread, group_number
 from .._input_shape import detect_input_shape
+from .._management_vrf import give_the_port_its_vrf
 from .._one_interface import members_as_recorded, one_interface, rows_of_headers
 from .._scanner import (
     Body,
@@ -198,6 +199,15 @@ _NTP_SERVER_RE = re.compile(
 #: page establishes which VRF a bare ``logging server`` uses, and
 #: reports of ``management`` on some platforms are not Cisco's.
 _VRF_WORDS = frozenset({"use-vrf", "vrf"})
+#: The management port, and the VRF it is read in where the config states
+#: none.  "The mgmt 0 interface cannot be assigned to another VRF", and
+#: NX-OS "creates the default and management VRFs by default" (Cisco, *Nexus
+#: 9000 Series NX-OS Unicast Routing Configuration Guide*, 9.x, "Configuring
+#: Layer 3 Virtualization").  That a port with no ``vrf member`` line is in
+#: it is INFERRED from the two: the page does not say it.  Every committed
+#: input with the port has the line.
+_MANAGEMENT_PORT = "mgmt0"
+_MANAGEMENT_VRF = "management"
 _DEFAULT_VRF = "default"
 #: Syslog destinations — NX-OS spells them ``logging server <ip> [severity]
 #: [port N] [use-vrf X]``, but ``logging`` also fronts non-destination
@@ -1296,6 +1306,11 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # VRF is left out of both, and a row says how many.
     _top_routes, _top_elsewhere = _parse_static_routes(raw)
     intent.static_routes = _top_routes + _vrf_static_routes
+    # The management port is in VRF ``management`` with no line that says
+    # so too (:data:`_MANAGEMENT_VRF`).
+    for port in ticked(intent.interfaces):
+        if port.name.lower() == _MANAGEMENT_PORT:
+            give_the_port_its_vrf(intent, port, _MANAGEMENT_VRF)
     intent.dropped_tier3_sections.extend(next_hop_elsewhere_rows(
         "ip route", _top_elsewhere + _vrf_elsewhere,
         "ip route <prefix> <next hop> vrf <name>",

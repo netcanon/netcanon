@@ -20,14 +20,10 @@ import re
 from collections.abc import Sequence
 
 from ..._said import review_line
-from ...canonical.intent import (
-    CanonicalIntent,
-    CanonicalInterface,
-    CanonicalRoutingInstance,
-    CanonicalStaticRoute,
-)
+from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalStaticRoute
 from ...limits import ticked
 from .._helpers import a_few_named
+from .._management_vrf import give_the_port_its_vrf
 from .management_plane import DEFAULT_VRF
 
 __all__ = [
@@ -75,37 +71,17 @@ def read_the_gateway(name: str, line: str, gateways: dict[int, str]) -> bool:
     return gateways.setdefault(address.version, str(address)) == str(address)
 
 
-def _states_an_address(port: CanonicalInterface) -> bool:
-    """Whether *port* has an address, or takes one from the network."""
-    return bool(
-        port.ipv4_addresses or port.ipv6_addresses
-        or port.dhcp_client or port.dhcp_client_v6
-    )
-
-
 def give_the_management_vrf(intent: CanonicalIntent, gateways: dict[int, str]) -> None:
     """Put the management port of *intent* in the VRF ``mgmt``, unless it
-    states another, and *gateways* in its VRF as default routes.
-
-    A port that states no address, where nothing is routed in ``mgmt``, is
-    left in no VRF: the config says nothing of the VRF then, and neither
-    does an output.
+    states another (:func:`.._management_vrf.give_the_port_its_vrf`), and
+    *gateways* in its VRF as default routes.
     """
     port = next(
         (i for i in ticked(intent.interfaces) if is_the_management_port(i.name)), None,
     )
     if port is None:
         return
-    if not port.vrf:
-        if not (
-            gateways or _states_an_address(port)
-            or any(r.vrf == MANAGEMENT_VRF for r in ticked(intent.static_routes))
-        ):
-            return
-        port.vrf = MANAGEMENT_VRF
-        port._vrf_unstated = True
-        if all(ri.name != MANAGEMENT_VRF for ri in ticked(intent.routing_instances)):
-            intent.routing_instances.append(CanonicalRoutingInstance(name=MANAGEMENT_VRF))
+    give_the_port_its_vrf(intent, port, MANAGEMENT_VRF, routed=bool(gateways))
     vrf = "" if port.vrf == DEFAULT_VRF else port.vrf
     for family, gateway in sorted(gateways.items()):
         destination = _DEFAULT_ROUTE[family]

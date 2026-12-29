@@ -657,6 +657,12 @@ distributed-anycast-gateway concept at all:
   in a VRF of another name, and the job is `partial`.  The line names the
   routes that go with it: a route of that VRF is written `management
   route`, which is right only for the management port's.
+- **The management port's own VRF is not read.**  By Dell's steps
+  `interface management` under `ip vrf management` puts the port in that
+  VRF (read as a search excerpt).  The line is not translated: the output
+  has the port in no VRF, a row says so (`ip vrf interface: ...`), and the
+  job is `partial`.  Put the port in its VRF on the target.  ⚠️ Up to 0.9.0
+  nothing was said: check an output of 0.9.0 or earlier.
 - **The management port in a VRF of another name.**  Dell's steps move the
   port to VRF `management` (`ip vrf management`, then `interface
   management`; read as a search excerpt).  As a target, a management port

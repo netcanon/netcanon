@@ -1987,7 +1987,8 @@ the policy locally:
   config shows how the platform writes the port in that VRF, and its
   routes.  A port with no address, in a VRF with no route, moves with
   nothing said.  Where the port is in the platform's own VRF with no line
-  that says so, the parser puts it there (`aruba_aoscx/management_vrf.py`),
+  that says so, the parser puts it there (`give_the_port_its_vrf`; AOS-CX
+  and NX-OS),
   notes that no line says it (`_vrf_unstated`), so that a move is not told,
   and the renderer leaves the lines out again.  A parser marks a port as the management
   port (`kind="mgmt"`) for its VRF only where the port's own name does not say

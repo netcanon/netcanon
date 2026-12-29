@@ -151,6 +151,7 @@ from ..._tier3_detection import (
     in_no_stanza_row,
     is_a_dellos10_section_line,
     left_out_rows,
+    row_that_holds_the_job,
     unread_top_level_rows,
 )
 from ..._time_zones import offset_zone, unread_zone_row, zone_name
@@ -1426,6 +1427,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     ))
     intent.source_version = _extract_version(raw)
     intent.routing_instances = _parse_routing_instances(raw)
+    intent.dropped_tier3_sections += _rows_of_ports_under_a_vrf(raw)
     intent.interfaces, vrrp_rows = _parse_interfaces(raw)
     vrrp_rows += _vrrp_version_held(raw, intent.interfaces)
     intent.dropped_tier3_sections.extend(rows_of_headers(
@@ -1561,6 +1563,31 @@ def _parse_routing_instances(raw: str) -> list[CanonicalRoutingInstance]:
         seen.add(name)
         instances.append(CanonicalRoutingInstance(name=name))
     return instances
+
+
+def _rows_of_ports_under_a_vrf(raw: str) -> list[str]:
+    """The row for the ``interface`` lines under ``ip vrf <name>``, or none.
+
+    By Dell's steps ``interface management`` there puts the management port
+    in VRF ``management`` (read as a search excerpt; no page or config found
+    shows the line as the switch prints it).  It is not read, so an output
+    has the port, and its address, in one routing table with the front
+    ports: the row holds the job.
+    """
+    count = 0
+    in_a_vrf = False
+    for line in ticked(raw.splitlines()):
+        if line[:1].isspace():
+            count += in_a_vrf and [w.lower() for w in line.split(None, 1)[:1]] == ["interface"]
+        elif line:
+            in_a_vrf = _VRF_DECL_RE.match(line) is not None
+    if not count:
+        return []
+    return [row_that_holds_the_job(
+        f"ip vrf interface: {count} line(s) that put an interface in a VRF from "
+        "the VRF's side (`interface management` under `ip vrf management`) are "
+        "not read -- check which VRF the interface is in in the output",
+    )]
 
 
 def _is_tag_statement(statement: str) -> bool:

@@ -997,6 +997,15 @@ translate it again from `show running-config` as the switch prints it.
   platform's config has in a VRF `management` is written in it under a
   review line, and the job is `partial`: Cisco's Nexus 9000 unicast
   routing guide says that only `mgmt0` can be in that VRF.
+- **`mgmt0` with no VRF line.**  A device prints `vrf member management`
+  on the port; a config written by hand may leave it out.  A port with an
+  address, or with a route in that VRF, is then read as in `management`.
+  **This is inferred** from two sentences of the same guide (`mgmt0`
+  cannot be assigned to another VRF, and NX-OS creates the VRF by
+  default); it does not say where a port with no line is.  A port with
+  neither is read as in no VRF.  ⚠️ Up to 0.9.0 such a port was in one
+  routing table with the front ports in the output: check an output of
+  0.9.0 or earlier.
 - **`mgmt0` in a VRF of another name.**  By the same guide `mgmt0` can be
   in no VRF but `management`.  As a target, a management port that
   another platform's config has in a VRF of another name (`Mgmt-vrf`,

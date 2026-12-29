@@ -25,10 +25,15 @@ from dataclasses import dataclass, field
 from typing import TypeVar
 
 from .._said import review
-from ..canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalStaticRoute
+from ..canonical.intent import (
+    CanonicalIntent,
+    CanonicalInterface,
+    CanonicalRoutingInstance,
+    CanonicalStaticRoute,
+)
 from ._helpers import L3_INSTANCE_TYPES, a_few_named, ticked
 
-__all__ = ["ManagementVrfs", "routes_by_interface"]
+__all__ = ["ManagementVrfs", "give_the_port_its_vrf", "routes_by_interface"]
 
 _InAVrf = TypeVar("_InAVrf", CanonicalInterface, CanonicalStaticRoute)
 
@@ -49,7 +54,9 @@ class ManagementVrfs:
         alone: With whose word the port can be in no VRF but *own*;
             ``""`` where no page read says whether it can.
         moves: Whether pages show how the port and its routes are written
-            in *own*, so that a renderer may move them there.
+            in *own*, so that a renderer may move them there from a VRF
+            the source names.  From one it names on no line they move
+            either way (:meth:`moved`).
     """
 
     platform: str
@@ -82,7 +89,9 @@ class ManagementVrfs:
             keeps the port, as *own* is here.
         """
         ports = [i for i in ticked(tree.interfaces) if self.is_the_port(i.name)]
-        if not self.moves or len(ports) != 1 or ports[0].vrf in ("", self.own):
+        if len(ports) != 1 or ports[0].vrf in ("", self.own):
+            return tree, ""
+        if not (self.moves or ports[0]._vrf_unstated):
             return tree, ""
         port, old = ports[0], ports[0].vrf
         if self._is_shared(tree, port):
@@ -108,11 +117,7 @@ class ManagementVrfs:
     def _is_idle(tree: CanonicalIntent, port: CanonicalInterface) -> bool:
         """Whether *port* states no address, and nothing is routed in its
         VRF: which VRF the output has it in then changes nothing."""
-        return not (
-            port.ipv4_addresses or port.ipv6_addresses
-            or port.dhcp_client or port.dhcp_client_v6
-            or any(route.vrf == port.vrf for route in ticked(tree.static_routes))
-        )
+        return not (_states_an_address(port) or _is_routed_in(tree, port.vrf))
 
     def _is_shared(self, tree: CanonicalIntent, port: CanonicalInterface) -> bool:
         """Whether the VRF of *port* holds more than the port and its
@@ -205,6 +210,47 @@ class ManagementVrfs:
             f"and {why} the port and any routes of VRF {iface.vrf} there",
             f"interface {iface.name}",
         )
+
+
+def _states_an_address(port: CanonicalInterface) -> bool:
+    """Whether *port* has an address, or takes one from the network."""
+    return bool(
+        port.ipv4_addresses or port.ipv6_addresses
+        or port.dhcp_client or port.dhcp_client_v6
+    )
+
+
+def _is_routed_in(tree: CanonicalIntent, vrf: str) -> bool:
+    """Whether *tree* has a static route in *vrf*."""
+    return any(route.vrf == vrf for route in ticked(tree.static_routes))
+
+
+def give_the_port_its_vrf(
+    intent: CanonicalIntent, port: CanonicalInterface, vrf: str, *, routed: bool = False,
+) -> None:
+    """Put *port*, the management port of the config *intent* is parsed
+    from, in *vrf*, which its platform has it in with no line that says so.
+
+    A VRF the config states on the port wins.  A port that states no
+    address, where nothing is routed in *vrf*, is left in none: the config
+    says nothing of the VRF then, and neither does an output.  A port in
+    *vrf*, by a line or by this, has the VRF's record too, since a platform
+    declares its own nowhere and most targets need it declared.
+
+    Args:
+        intent: The tree of the config, with its interfaces, routes and
+            routing instances.  Changed.
+        port: One of its interfaces.
+        vrf: The platform's own VRF for the port.
+        routed: Whether the port has a gateway the tree does not hold yet.
+    """
+    if not port.vrf:
+        if not (routed or _states_an_address(port) or _is_routed_in(intent, vrf)):
+            return
+        port.vrf = vrf
+        port._vrf_unstated = True
+    if port.vrf == vrf and all(ri.name != vrf for ri in ticked(intent.routing_instances)):
+        intent.routing_instances.append(CanonicalRoutingInstance(name=vrf))
 
 
 def routes_by_interface(

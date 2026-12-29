@@ -915,6 +915,10 @@ translate it again from `show running-config` as the switch prints it.
   a VRF `mgmt` is written with `vrf attach mgmt` under a review line, and
   the job is `partial`: no page was found that says whether the switch
   takes it there.
+- **A management port in a VRF no line names.**  NX-OS keeps `mgmt0` in
+  its VRF `management` whether or not the config says so.  Where it does
+  not, the port and the routes of that VRF are written as in AOS-CX's own
+  `mgmt`, with no line said.
 - **The port `mgmt` in a VRF of another name.**  As a target, a management
   port that another platform's config has in a VRF of another name
   (`Mgmt-vrf`, NX-OS's `management`) is written with `vrf attach` of that

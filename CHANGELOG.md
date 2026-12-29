@@ -28,6 +28,22 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An NX-OS management port with no VRF line is read in VRF
+  `management`.**  Cisco's guide says that `mgmt0` cannot be assigned to
+  another VRF.  Up to 0.9.0 a config that states no `vrf member` on the
+  port had it in one routing table with the front ports on every other
+  platform with VRFs.  An EOS output now has `vrf instance management` and
+  the port in it, and so has any other platform's in its own words, also
+  where the config names the VRF on the port and has no `vrf context` for
+  it.  Onto AOS-CX a port with no line is in the switch's own `mgmt`, and
+  its default route is `default-gateway` there.  A sanitised NX-OS config
+  keeps the name `management`, which is the platform's; it was replaced by
+  `vrf-1`, a VRF the switch does not take the port in.
+- **An OS10 port that is put in a VRF from the VRF's side is said.**  By
+  Dell's steps `interface management` under `ip vrf management` puts the
+  management port in that VRF.  The line is not read; up to 0.9.0 nothing
+  said so, and the job could be `completed` with the port in the table of
+  the front ports.  A row says it now, and the job is `partial`.
 - **An AOS-CX management port is read in its own VRF, with its
   gateway.**  AOS-CX prints `interface mgmt` with no VRF line and its
   gateway as `default-gateway` under the port.  Up to 0.9.0 the port was

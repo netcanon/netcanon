@@ -1228,9 +1228,10 @@ def _embedded_public_ipv4(
 
 
 #: The VRFs a platform names itself, by codec, where its parser puts the
-#: name in the tree and no line of the config states it.
+#: name in the tree with no line of the config that states it.
 _VRFS_OF_THE_PLATFORM: dict[str, frozenset[str]] = {
     "aruba_aoscx": frozenset({"mgmt"}),
+    "cisco_nxos": frozenset({"management"}),
 }
 
 
@@ -1606,7 +1607,7 @@ class _SubstitutionTable:
 
         A name the platform gives is not the operator's, and stays
         (:data:`_VRFS_OF_THE_PLATFORM`): under another, the management
-        port of an AOS-CX switch would be in a VRF it is not in.
+        port of an AOS-CX or NX-OS switch would be in a VRF it is not in.
         """
         if name in self._vrfs_kept:
             return name
