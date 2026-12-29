@@ -38,6 +38,9 @@ timestamp if your timezone matters for an audit.
   and the job is `partial`.  A port of such an instance that has an
   address keeps the VRF, or the address would be in the global table, and
   EOS now declares that VRF.  The instance itself is written as before.
+  EOS has no place for the route distinguisher and the route targets of a
+  MAC-VRF that no VLAN is called after; a comment line said so, and the
+  job now lists it as unsupported too.
 - **An IOS-XE management port that is not `GigabitEthernet0/0` gets the
   target's management port.**  `GigabitEthernet0` (a router's),
   `FastEthernet0` (a 2960-X's) and `FastEthernet1` (a Catalyst 4500's)

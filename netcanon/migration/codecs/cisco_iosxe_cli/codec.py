@@ -131,6 +131,12 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "other VRRP group is version 3 too, which has no authentication.",
         ("/interfaces/interface/vrrp-groups/group/virtual-ipv6s",),
     ),
+    (
+        "A MAC-VRF is written as a VRF of its name, with the MAC-VRF's route "
+        "distinguisher and route targets: a VRF the source does not have.  A "
+        "`! review:` line says so.",
+        ("/routing-instances/instance/mac-vrf-of-no-vlan",),
+    ),
 )
 
 

@@ -146,6 +146,12 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "uses its protocol's own.",
         ("/interfaces/interface/vrrp-groups/group/virtual-mac",),
     ),
+    (
+        "A MAC-VRF is written as a VRF of its name, with the MAC-VRF's route "
+        "distinguisher and route targets: a VRF the source does not have.  A "
+        "`! review:` line says so.",
+        ("/routing-instances/instance/mac-vrf-of-no-vlan",),
+    ),
 )
 
 

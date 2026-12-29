@@ -104,6 +104,9 @@ from netcanon.migration._disabled_accounts import (  # noqa: E402
 )
 
 # Side-effect imports register every codec with the registry.
+from netcanon.migration._routing_instances import (  # noqa: E402
+    mac_vrfs_of_no_vlan,
+)
 from netcanon.migration.canonical.intent import (  # noqa: E402
     CanonicalIntent,
     CanonicalRoutingInstance,
@@ -1519,6 +1522,13 @@ def process_cell(
     carriers = ports_with_sub_interfaces(pristine_source)
     if carriers:
         cell["sub_interface_ports"] = sorted(carriers)
+    # The source's MAC-VRFs that no VLAN is called after, whose route
+    # distinguisher and route targets EOS has no place for
+    # (/routing-instances/instance/mac-vrf-of-no-vlan).  A name is one
+    # record's, whatever its type (_routing_instances).
+    no_vlan = mac_vrfs_of_no_vlan(pristine_source)
+    if no_vlan:
+        cell["mac_vrfs_of_no_vlan"] = sorted(no_vlan)
     cell["summary"] = _summary_counts(field_disposition)
     cell["duration_ms"] = int((time.perf_counter() - t0) * 1000)
     return cell

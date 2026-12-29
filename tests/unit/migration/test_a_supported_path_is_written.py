@@ -230,6 +230,13 @@ def vrf_full(at):
         description="zzvrfdesc", l3_vni=50077)])
 
 
+@_probe("/routing-instances/instance/mac-vrf-of-no-vlan")
+def mac_vrf_of_no_vlan(at):
+    return _tree(at, interfaces=[_routed(at)], routing_instances=[_ri(
+        instance_type="mac-vrf", route_distinguisher="65000:77",
+        rt_imports=["65000:78"], rt_exports=["65000:79"])])
+
+
 @_probe(f"{_I}/dhcp-client")
 def dhcp(at):
     return _tree(at, interfaces=[_routed(at, dhcp_client=True, ipv4_addresses=[])])

@@ -511,6 +511,17 @@ class AristaEOSCodec(CodecBase):
                 ),
             ),
             UnsupportedPath(
+                path="/routing-instances/instance/mac-vrf-of-no-vlan",
+                reason=(
+                    "EOS states the route distinguisher and the route "
+                    "targets of a MAC-VRF under `vlan <id>` of `router "
+                    "bgp`.  Where no VLAN of the config is called after the "
+                    "MAC-VRF (Junos names one as it likes, and one can hold "
+                    "several VLANs), the three are not written, and a "
+                    "`! review:` line names the MAC-VRF."
+                ),
+            ),
+            UnsupportedPath(
                 path="/interfaces/interface/voice-vlan",
                 reason=(
                     "This codec does not model EOS per-port voice VLAN "

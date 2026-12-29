@@ -306,7 +306,10 @@ def _maximal_intent() -> CanonicalIntent:
         routing_instances=[CanonicalRoutingInstance(
             name="TENANT", instance_type="vrf",
             route_distinguisher="65000:1", rt_imports=["65000:1"],
-            rt_exports=["65000:1"], description="t", l3_vni=50010)],
+            rt_exports=["65000:1"], description="t", l3_vni=50010),
+            # /routing-instances/instance/mac-vrf-of-no-vlan.
+            CanonicalRoutingInstance(
+                name="L2", instance_type="mac-vrf", route_distinguisher="65000:2")],
     )
 
 

@@ -185,6 +185,12 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/routing-instances/instance/rt-exports",
         ),
     ),
+    (
+        "A MAC-VRF is written as a VRF of its name, without its route "
+        "distinguisher and route targets.  A `review:` line says that the "
+        "source has no such VRF.",
+        ("/routing-instances/instance/mac-vrf-of-no-vlan",),
+    ),
 )
 
 

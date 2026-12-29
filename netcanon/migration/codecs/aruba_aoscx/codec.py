@@ -159,6 +159,13 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         "and is `partial`.",
         ("/interfaces/interface/dhcp-client-v6",),
     ),
+    (
+        "A MAC-VRF is written as a VRF of its name.  Its route "
+        "distinguisher and route targets are an EVPN instance's, which "
+        "AOS-CX states under `evpn` / `vlan`: they are left out, and a "
+        "`! review:` line says so.",
+        ("/routing-instances/instance/mac-vrf-of-no-vlan",),
+    ),
 )
 
 

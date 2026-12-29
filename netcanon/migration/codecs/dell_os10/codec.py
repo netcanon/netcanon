@@ -440,6 +440,15 @@ class DellOS10Codec(CodecBase):
                 severity="warn",
             ),
             LossyPath(
+                path="/routing-instances/instance/mac-vrf-of-no-vlan",
+                reason=(
+                    "A MAC-VRF is written as an `ip vrf` of its name, without "
+                    "its route distinguisher and route targets.  A `! review:` "
+                    "line says that the source has no such VRF."
+                ),
+                severity="warn",
+            ),
+            LossyPath(
                 path="/routing-instances/instance/l3-vni",
                 reason=(
                     "OS10 binds an L3VNI through the `virtual-network` "

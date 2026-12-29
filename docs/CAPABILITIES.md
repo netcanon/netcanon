@@ -2634,6 +2634,11 @@ in rendered output find every such site.
   route-targets out and says that instead.  ⚠️ Up to 0.8.2 no line
   said so on the first five.  EOS writes a MAC-VRF as a VRF only where
   a port with an address is in it, without its RD and route-targets.
+  Of a MAC-VRF no VLAN of the config is called after, EOS has no place
+  for the three, and its matrix says so
+  (`/routing-instances/instance/mac-vrf-of-no-vlan`, unsupported).  The
+  other platforms declare the path as well: lossy where the MAC-VRF is
+  written as a VRF, unsupported where no VRF is written.
 
   The ports of such an instance are switched, so none gets the line
   that puts a port in a VRF

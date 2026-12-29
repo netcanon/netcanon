@@ -483,6 +483,11 @@ Canonical mapping:
   description is read and not written: the `vrf instance <name>`
   stanza is written without its `description` line (severity
   `warn`).
+- **`/routing-instances/instance/mac-vrf-of-no-vlan`** (unsupported) —
+  the route distinguisher and the route targets of a MAC-VRF that no
+  VLAN of the config is called after.  EOS states them under
+  `vlan <id>` of `router bgp`; a `! review:` line there names the
+  MAC-VRF, and the job is `partial`.  Add them under each of its VLANs.
 
 ## What we don't do
 

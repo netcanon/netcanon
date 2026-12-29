@@ -37,6 +37,13 @@ classifies the (actual, expected) tuple into one of:
                               ``/interfaces/interface/address-beside-sub-interfaces``
                               unsupported (or ``EXPECTED_LOSSY``, lossy):
                               :func:`_drift_is_on_sub_interface_ports`.
+                              And when every record that lost its route
+                              distinguisher or route targets is a MAC-VRF
+                              no VLAN of the source is called after, onto
+                              a target whose matrix declares
+                              ``/routing-instances/instance/mac-vrf-of-no-vlan``
+                              unsupported:
+                              :func:`_drift_is_on_mac_vrfs_of_no_vlan`.
 * ``METHODOLOGY_ISSUE_under``— preserved against {lossy/unsupported/N-A}
                               expectation (codec doing more than docs claim,
                               OR Phase 1 false-positive: source had no
@@ -811,6 +818,49 @@ def _drift_is_on_sub_interface_ports(
 
 
 # ---------------------------------------------------------------------------
+# Capability-aware reclassification: the targets of a MAC-VRF of no VLAN
+# ---------------------------------------------------------------------------
+#
+# EOS states the route distinguisher and the route targets of a MAC-VRF under
+# ``vlan <id>``.  For one no VLAN of the source is called after it writes
+# none of the three, under a review line that names it.  The per-pair YAML
+# says ``good`` for the three fields, which holds for a VRF, and cannot say
+# "good EXCEPT for such a MAC-VRF".  Which those are is the mesh's record of
+# the SOURCE tree (the cell's ``mac_vrfs_of_no_vlan``), made by the rule the
+# walker reads (``mac_vrfs_of_no_vlan`` in ``_routing_instances.py``).  Only
+# ``unsupported`` is asked for: a target that declares the path lossy writes
+# the MAC-VRF as a VRF, and what it does with the three its YAML says.
+_MAC_VRF_OF_NO_VLAN = "/routing-instances/instance/mac-vrf-of-no-vlan"
+
+_FIELDS_OF_AN_EVPN_INSTANCE = (
+    "routing_instances[].route_distinguisher",
+    "routing_instances[].rt_imports",
+    "routing_instances[].rt_exports",
+)
+
+
+def _drift_is_on_mac_vrfs_of_no_vlan(
+    drift_detail: dict[str, Any], names: frozenset[str],
+) -> bool:
+    """True iff every per-record drift in *drift_detail* is that of an
+    instance of *names* whose whole value the target dropped.
+
+    The test is that of :func:`_drift_is_on_sub_interface_ports`, on
+    records of another list: a VRF that lost its targets, alone or beside
+    such a MAC-VRF, a value that changed or was kept in part, and a drift
+    with no per-record slice each make this ``False``.
+
+    Args:
+        drift_detail: The sub-field's drift detail.
+        names: The source's MAC-VRFs that no VLAN is called after.
+
+    Returns:
+        Whether the drift is confined to them.
+    """
+    return _drift_is_on_sub_interface_ports(drift_detail, names)
+
+
+# ---------------------------------------------------------------------------
 # Sub-field actual-disposition extraction
 # ---------------------------------------------------------------------------
 
@@ -1250,6 +1300,10 @@ def reconcile_cell(
         p for p in (cell.get("sub_interface_ports") or ())
         if isinstance(p, str)
     )
+    mac_vrfs = frozenset(
+        n for n in (cell.get("mac_vrfs_of_no_vlan") or ())
+        if isinstance(n, str)
+    )
     field_variances: dict[str, Any] = {}
     counts: Counter[str] = Counter()
     severity_counts: Counter[str] = Counter()
@@ -1389,6 +1443,29 @@ def reconcile_cell(
                     f"is a sub-interface of; target {tgt!r} declares "
                     f"{_ADDRESS_BESIDE_SUB_INTERFACES} {beside_decl}"
                 )
+
+        # Capability-aware reclassification: the route distinguisher and
+        # route targets of a MAC-VRF no VLAN is called after (the mesh's
+        # ``mac_vrfs_of_no_vlan``), each gone whole, onto a target whose
+        # matrix declares them unsupported.  A record of a VRF among them
+        # leaves the CODEC_BUG as it was.
+        if (
+            variance == VAR_CODEC_BUG
+            and yaml_field_key in _FIELDS_OF_AN_EVPN_INSTANCE
+            and isinstance(drift_detail, dict)
+            and _drift_is_on_mac_vrfs_of_no_vlan(drift_detail, mac_vrfs)
+            and _target_path_declaration(tgt, _MAC_VRF_OF_NO_VLAN)
+            == "unsupported"
+        ):
+            variance = VAR_EXPECTED_UNSUPPORTED
+            severity = "ok"
+            drift_detail = dict(drift_detail)
+            drift_detail["reclassified_from"] = VAR_CODEC_BUG
+            drift_detail["reclassified_reason"] = (
+                f"drift confined to MAC-VRFs no VLAN of the source is called "
+                f"after; target {tgt!r} declares {_MAC_VRF_OF_NO_VLAN} "
+                f"unsupported"
+            )
 
         record: dict[str, Any] = {
             "actual": actual,

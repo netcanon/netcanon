@@ -122,6 +122,7 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
             "/routing-instances/instance/route-distinguisher",
             "/routing-instances/instance/rt-imports",
             "/routing-instances/instance/rt-exports",
+            "/routing-instances/instance/mac-vrf-of-no-vlan",
             "/routing-instances/instance/l3-vni",
             "/interfaces/interface/config/vrf",
         ),

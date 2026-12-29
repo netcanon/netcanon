@@ -87,6 +87,26 @@ def vlan_instances(tree: Any) -> list[tuple[int, Any]]:
     return found
 
 
+def mac_vrfs_of_no_vlan(tree: Any) -> list[str]:
+    """The names of the MAC-VRFs of *tree* that state a route
+    distinguisher or a route target and that no VLAN is called after
+    (:func:`vlan_of_an_instance`).
+
+    EOS states the three under ``vlan <id>`` and has no place for those
+    of such an instance.  The walker, the EOS matrix and the cross-mesh
+    table read which instances those are here.
+    """
+    stating = [
+        record.name for record in ticked(tree.routing_instances)
+        if record.instance_type == "mac-vrf"
+        and (record.route_distinguisher or record.rt_imports or record.rt_exports)
+    ]
+    if not stating:
+        return []
+    vlan_by_name = {vlan.name: vlan.id for vlan in ticked(tree.vlans) if vlan.name}
+    return [name for name in stating if vlan_of_an_instance(name, vlan_by_name) is None]
+
+
 def name_vlan_instances(tree: Any, of_vlan: Mapping[int, Any]) -> None:
     """Give the EVPN instance of each VLAN of *of_vlan* its name: the
     VLAN's, or ``VLAN<id>`` where the VLAN has none, where another VLAN

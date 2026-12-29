@@ -19,6 +19,7 @@ from collections.abc import Iterable
 
 from .._logins import ALLOWED_FROM, ALLOWED_FROM_SEVERAL, REMOTE_LOGIN
 from .._roles import ADMIN, LEVEL_BETWEEN
+from .._routing_instances import mac_vrfs_of_no_vlan
 from .._snmp_clients import paths_of as client_list_paths
 from .intent import CanonicalDHCPPool, CanonicalIntent
 from .transforms import ports_with_sub_interfaces
@@ -464,6 +465,10 @@ def _walk_canonical(intent: CanonicalIntent) -> Iterable[str]:  # noqa: C901
         yield "/vxlan-vnis/vlan-id"
     for _ in intent.evpn_type5_routes:
         yield "/evpn-type5-routes/route"
+    # The rd and the route targets of a MAC-VRF no VLAN is called after,
+    # which EOS has no place for.
+    for _ in mac_vrfs_of_no_vlan(intent):
+        yield "/routing-instances/instance/mac-vrf-of-no-vlan"
     for inst in intent.routing_instances:
         yield "/routing-instances/instance"
         yield "/routing-instances/instance/name"
