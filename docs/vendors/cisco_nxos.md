@@ -496,13 +496,24 @@ identical IPv6-anycast deferral).
   job.  ⚠️ Up to 0.8.2 the codec wrote no client and the parser did
   not read the line: an interface that took its address by DHCP came
   out with none.
-- **`/interfaces/interface/dhcp-client-v6`** — the codec reads `ipv6
-  address dhcp` and writes no IPv6 DHCP client, nor an address made
-  from a router's advertisements: the interface is written without one,
-  a row of the job names it, and the job is `partial`.  A port with no
-  other address is written `no switchport`.  ⚠️ Up to 0.9.0 it came out
-  as a switched port, the line was not read, and the job could say
-  `completed`.
+- **`/interfaces/interface/dhcp-client-v6`** — a DHCPv6 client is
+  written where an IPv4 one is, on a physical port (`no switchport`
+  first), mgmt0 or a VLAN interface, ten on a switch at most, and read
+  back: `ipv6 address use-link-local-only` and then `ipv6 address dhcp`,
+  ahead of every address of the stanza.  Cisco's guide wants the first
+  line before the second, and says that static addresses are cleared
+  where the client is not the first (Nexus 9000 NX-OS Interfaces
+  Configuration Guide, 7.x and 10.7(x), read as search excerpts and not
+  on the page).  So beside a static IPv6 address, a link-local one too,
+  the client is not written, and a review line asks you to choose one.
+  On another kind of interface and past the tenth a review line says
+  why it is not written.  No NX-OS form was found for an address made
+  from a router's advertisements or from a delegated prefix: a row of
+  the job names the interface.  Each of these makes the job `partial`.
+  The guide also says that a switch takes no DHCP relay beside a DHCP
+  client.  ⚠️ Up to 0.9.0 the line was not read and no client was
+  written; such a port came out as a switched one, and the job could
+  say `completed`.
 - **`/interfaces/interface/config/{ip-mtu-beside-mtu,ipv6-mtu-beside-mtu}`**
   — NX-OS has one MTU for the payload and the IP packet of either
   family.  An IP or IPv6 MTU the source states apart from its MTU
@@ -867,7 +878,8 @@ translate it again from `show running-config` as the switch prints it.
   on the target by hand. An ordinary address beside it is translated.
   `ipv6 address use-link-local-only`, which turns IPv6 on with the
   link-local address the switch makes, has a row as well and holds the
-  job the same way: turn IPv6 on there by hand. (Forms: Nexus 9000
+  job the same way: turn IPv6 on there by hand. Ahead of `ipv6 address
+  dhcp` it has none: the client turns IPv6 on. (Forms: Nexus 9000
   command reference, 9.3(x), "I Commands", read as a search excerpt and
   not on the page.) ⚠️ Up to 0.9.0 nothing said it, in jobs that could
   say `completed`.
@@ -939,6 +951,14 @@ translate it again from `show running-config` as the switch prints it.
   virtual gateway is not written.  Release 0.7.7 and earlier wrote
   nothing for such an address, and the job's validation report
   listed it as lossy.
+- **An interface whose stanzas state two VRFs is written in none.**
+  NX-OS clears the addresses of an interface when `vrf member` is
+  entered, so the line is in the first stanza of an interface, ahead of
+  every address (a stanza with a switchport mode, whose port refuses
+  the line, is passed over; up to 0.9.0 it stood in the stanza the source had it
+  in, and the switch lost the addresses of the ones before).  Where the
+  stanzas do not agree on the VRF, no line is written, a review line
+  asks you to choose one, and the job is `partial`.
 - **A route whose next hop is in another VRF is left out.**  NX-OS
   writes `vrf <name>` after a route's next hop for "the VRF for the
   next hop, if it is different from the present VRF" (Cisco, Nexus

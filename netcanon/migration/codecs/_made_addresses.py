@@ -123,6 +123,18 @@ class MadeAddresses:
         *statement*."""
         self._ports.setdefault(port, {})[statement] = _LINK_LOCAL
 
+    def beside_a_client(self, ports: Iterable[str]) -> None:
+        """Each of *ports* takes an address from the network as well, which
+        turns IPv6 on by itself: that it runs on the link-local address the
+        device makes is nothing to say of it (NX-OS wants the line ahead
+        of ``ipv6 address dhcp``)."""
+        for port in ports:
+            stated = self._ports.get(port, {})
+            for statement in [text for text, said in stated.items() if said == _LINK_LOCAL]:
+                del stated[statement]
+            if not stated:
+                self._ports.pop(port, None)
+
     def made(self, port: str, prefix: str, word: str) -> None:
         """*port* states *prefix* (``2001:db8::/64``) for an address the
         device makes, which *word* says (``eui-64=yes``)."""

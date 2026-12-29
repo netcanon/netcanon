@@ -657,6 +657,10 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             interface {<v>|vlan<v>} > ipv6 link-local <v>
             interface vlan<v> > ipv6 address <p>
         """,
+        "Nexus 9000 Interfaces guide 7.x and 10.7(x), DHCP client (search excerpts)": """
+            interface <v> > ipv6 address use-link-local-only
+            interface {<v>|vlan<v>} > ipv6 address dhcp
+        """,
         "Nexus 9000 configuration guides, VXLAN": """
             interface nve<v> > member vni <v> > ingress-replication protocol static
             interface nve<v> > member vni <v> > ingress-replication protocol static > peer-ip <v>

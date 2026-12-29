@@ -21,6 +21,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from bisect import bisect_left
+from collections import Counter
 from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
 from itertools import compress, islice
 from operator import eq, ne
@@ -1581,6 +1582,84 @@ def ipv6_client_by_name(interfaces: Iterable[CanonicalInterface]) -> dict[str, s
         if iface.dhcp_client_v6:
             found.setdefault(iface.name.lower(), iface.dhcp_client_v6)
     return found
+
+
+def _first_routed_records(records: Iterable[CanonicalInterface]) -> dict[str, int]:
+    """The place of the first record of each name, in lower case, that is
+    in no switchport mode: a switched port takes no address and no VRF.
+    Where another is in one, it is the first after the last of those,
+    since a port that is made a switched one keeps nothing of either; a
+    name that has none after them has its first, and one whose every
+    record is in a mode is not there."""
+    found: dict[str, int] = {}
+    switched_since: set[str] = set()
+    for place, iface in enumerate(records):
+        name = iface.name.lower()
+        if iface.switchport_mode is not None:
+            switched_since.add(name)
+        elif name not in found or name in switched_since:
+            found[name] = place
+            switched_since.discard(name)
+    return found
+
+
+def client_on_its_first_record(
+    interfaces: Iterable[CanonicalInterface],
+) -> list[CanonicalInterface]:
+    """*interfaces* with the IPv6 client of each name on the first of its
+    records that is not a switched port's, and on no other.  A config can
+    hold one interface's stanza more than once
+    (:func:`static_ipv6_by_name`), and a target that wants the client's
+    lines ahead of every address writes them in the first stanza that can
+    hold one.  An interface that is switched in every stanza has them in
+    the first."""
+    records = list(interfaces)
+    clients, places = ipv6_client_by_name(records), _first_routed_records(records)
+    for place, iface in enumerate(records):
+        name = iface.name.lower()
+        client = clients.get(name, "") if places.setdefault(name, place) == place else ""
+        if iface.dhcp_client_v6 != client:
+            records[place] = iface.model_copy(update={"dhcp_client_v6": client})
+    return records
+
+
+def vrfs_by_name(interfaces: Iterable[CanonicalInterface]) -> dict[str, list[str]]:
+    """The VRFs the records of each interface state, by its name in lower
+    case, each once; an interface in none is not there."""
+    found: dict[str, dict[str, None]] = {}
+    for iface in ticked(interfaces):
+        if iface.vrf:
+            found.setdefault(iface.name.lower(), {})[iface.vrf] = None
+    return {name: list(vrfs) for name, vrfs in found.items()}
+
+
+def vrf_on_its_first_record(
+    interfaces: Iterable[CanonicalInterface],
+) -> list[CanonicalInterface]:
+    """*interfaces* with the VRF of each name on the first of its records
+    that is not a switched port's, and on no other, for a target that
+    clears the addresses of an interface whose VRF is set after them.  An
+    interface that is switched in every record is as it was, and one whose
+    records state two VRFs (:func:`vrfs_by_name`) has none here: the
+    target says so.
+
+    Where a name has more than one record, the one with the VRF is noted
+    as routed, as ``no switchport`` is by a parser: a port takes no VRF
+    before that.
+    """
+    records = list(interfaces)
+    vrfs, places = vrfs_by_name(records), _first_routed_records(records)
+    count = Counter(iface.name.lower() for iface in records)
+    for place, iface in enumerate(records):
+        name = iface.name.lower()
+        stated = vrfs.get(name, ())
+        if not stated or count[name] == 1 or (name not in places and len(stated) == 1):
+            continue
+        vrf = stated[0] if len(stated) == 1 and places[name] == place else ""
+        records[place] = iface.model_copy(update={"vrf": vrf})
+        if vrf:
+            records[place]._no_switchport = True
+    return records
 
 
 def has_a_global_ipv6(addresses: Iterable[CanonicalIPv6Address]) -> bool:

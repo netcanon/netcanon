@@ -95,6 +95,9 @@ class AddressLines:
             The rows of ``dropped_tier3_sections`` for the rest.
         """
         self._clients.into(interfaces)
+        self._made.beside_a_client(
+            iface.name for iface in ticked(interfaces) if iface.dhcp_client_v6
+        )
         for port in self._enabled_alone(interfaces):
             self._made.link_local(port, "ipv6 enable")
         stay_routed(interfaces, {*self._borrowed.ports(), *self._made.ports()})

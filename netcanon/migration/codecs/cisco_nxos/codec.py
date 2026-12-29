@@ -114,9 +114,14 @@ _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
         ("/interfaces/interface/dhcp-client",),
     ),
     (
-        "The codec reads an interface that takes its IPv6 address from "
-        "the network (`ipv6 address dhcp`) and writes none: it is written "
-        "without, a row of the job names it, and the job is `partial`.",
+        "NX-OS takes a DHCPv6 client (`ipv6 address use-link-local-only`, "
+        "then `ipv6 address dhcp`) where it takes an IPv4 one, ten on a "
+        "switch at most: a client there is written and read back.  Beside "
+        "a static IPv6 address, on another kind of interface, and past the "
+        "tenth it is not, and a review line in the stanza says so.  An "
+        "address made from a router's advertisements or from a delegated "
+        "prefix has no form, and a row of the job names the interface.  "
+        "Each makes the job `partial`.",
         ("/interfaces/interface/dhcp-client-v6",),
     ),
     (
@@ -924,9 +929,10 @@ class CiscoNXOSCodec(CodecBase):
         return intent
 
     def clients_left_out(self, iface: Any) -> tuple[str, ...]:
-        """No IPv6 client is written; an IPv4 one is, or a comment line says
-        why not."""
-        return ("ipv6",)
+        """An IPv6 client NX-OS has no line for: an address from a router's
+        advertisements or from a delegated prefix.  Any other is written,
+        or a comment line says why not."""
+        return () if iface.dhcp_client_v6 == "dhcp6" else ("ipv6",)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

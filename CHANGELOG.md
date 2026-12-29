@@ -168,6 +168,25 @@ timestamp if your timezone matters for an audit.
   the switch has the port up, in jobs that could say `completed`.  A
   comment line in the stanza says it now, and the job is `partial`.
 
+- **An NX-OS output has an interface's VRF ahead of its addresses.**  A
+  config can state the addresses in one stanza of an interface and the
+  VRF in a later one.  NX-OS clears the addresses of an interface that
+  is put into a VRF, so the switch ended without them, in jobs that
+  could say `completed`.  The VRF is in the first stanza now that is not
+  a switched port's.  Where two stanzas state different VRFs none is
+  written: a comment line asks you to choose, and holds the job
+  `partial`.
+
+- **An NX-OS output has the DHCPv6 client of an interface.**  `ipv6
+  address dhcp`, after the line NX-OS wants ahead of it (`ipv6 address
+  use-link-local-only`), on a physical port, `mgmt0` or a VLAN
+  interface.  Up to 0.9.0 it was in no output, and nothing said so.
+  Beside a static IPv6 address, a link-local one too, the client is not
+  written, since the switch clears such an address when it is turned on:
+  a comment line asks you to choose one.  Nor is it written on another
+  kind of interface, or past the tenth, the most a switch takes, and a
+  comment line says so.  Each holds the job `partial`.
+
 - **An AOS-S VLAN has the IPv6 addresses of each stanza of its
   interface.**  Where a config has the stanza of a VLAN interface more
   than once, the AOS-S output had the IPv6 addresses of the last one

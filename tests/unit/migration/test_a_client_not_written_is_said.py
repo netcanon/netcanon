@@ -128,7 +128,6 @@ def test_the_check_fails_for_a_target_that_says_nothing(monkeypatch) -> None:
 
 @pytest.mark.parametrize(("target", "name", "families"), [
     ("aruba_aoscx", "1/1/5", (_V4, _V6["dhcp6"])),
-    ("cisco_nxos", "Ethernet1/0/5", (_V6["dhcp6"],)),
     ("mikrotik_routeros", "ether5", (_V6["dhcp6"],)),
     ("cisco_iosxr", "GigabitEthernet0/1/0/5", (_V4, _V6["dhcp6"])),
     ("cisco_iosxe", "GigabitEthernet1/0/5", (_V4, _V6["dhcp6"])),
@@ -206,6 +205,182 @@ def test_the_management_port_is_the_targets(target: str, mgmt: str, front: str, 
 _HOST_MODE = "sets the interface to host mode"
 _CHOOSE_ONE = "is not written beside it -- choose one"
 _WRITES_V6 = {"aruba_aoss", "dell_os10"}
+#: The lines of the client in an NX-OS stanza, in the order Cisco's guide
+#: has them.
+_NXOS_CLIENT = "  ipv6 address use-link-local-only\n  ipv6 address dhcp\n"
+
+
+def test_nxos_has_the_client_of_a_port_and_a_vlan() -> None:
+    v4 = " ip address 198.51.100.1 255.255.255.0\n"
+    for kind, routed in (("a VLAN", ""), ("a port", " no switchport\n")):
+        job = _job("cisco_nxos", _PORTS[kind], f"{routed}{v4} ipv6 address dhcp\n")
+        # Ahead of every address: the switch clears the static ones it
+        # already has when the client is turned on after them.
+        assert f"{_NXOS_CLIENT}  ip address 198.51.100.1/24\n" in job.rendered
+        assert job.status.value == "completed" and not _rows(job), job.warnings
+        back = get_codec("cisco_nxos").parse(job.rendered)
+        name = "Vlan20" if kind == "a VLAN" else "Ethernet1/0/5"
+        assert [i.dhcp_client_v6 for i in back.interfaces if i.name == name] == ["dhcp6"]
+        assert not [row for row in back.dropped_tier3_sections if "ipv6" in row]
+
+
+@pytest.mark.parametrize("beside", ["global", "link-local"])
+@pytest.mark.parametrize("stanzas", ["one", "address first", "client first"])
+def test_nxos_has_no_client_beside_an_ipv6_address(beside: str, stanzas: str) -> None:
+    """A link-local address counts, unlike on OS10 and AOS-S, and is not to
+    be made alike: the client's own first line says that the switch makes
+    that address (``use-link-local-only``), and the client clears a static
+    one."""
+    static = {"global": _STATIC, "link-local": _LOCAL}[beside]
+    client = " ipv6 address dhcp\n"
+    again = "!\ninterface Vlan20\n"
+    lines = {
+        "one": static + client,
+        "address first": static + again + client,
+        "client first": client + again + static,
+    }[stanzas]
+    job = _job("cisco_nxos", "Vlan20", lines)
+    assert job.rendered.count(_CHOOSE_ONE) == 1, job.rendered
+    assert "use-link-local-only" not in job.rendered
+    assert not re.search(r"^\s*ipv6 address dhcp", job.rendered, re.MULTILINE)
+    written = {"global": "  ipv6 address 2001:db8::1/64\n", "link-local": "  ipv6 link-local fe80::1\n"}
+    assert job.rendered.count(written[beside]) == 1
+    assert job.status.value == "partial" and not _rows(job)
+
+
+def test_nxos_has_the_client_ahead_of_an_address_of_another_stanza() -> None:
+    v4 = " ip address 198.51.100.1 255.255.255.0\n"
+    job = _job("cisco_nxos", "Vlan20", f"{v4}!\ninterface Vlan20\n ipv6 address dhcp\n")
+    assert job.rendered.count("ipv6 address dhcp") == 1
+    assert f"{_NXOS_CLIENT}  ip address 198.51.100.1/24\n" in job.rendered
+
+
+_VRF, _SECOND = " vrf forwarding RED\n", "!\ninterface GigabitEthernet1/0/5\n"
+_ADDRESS = " ip address 198.51.100.1 255.255.255.0\n"
+
+
+@pytest.mark.parametrize(("first", "second", "written"), [
+    (" description a\n", f"{_VRF} ipv6 address dhcp\n", _NXOS_CLIENT),
+    (" no switchport\n ipv6 address dhcp\n", _VRF, _NXOS_CLIENT),
+    (f" no switchport\n{_ADDRESS}", _VRF, "  ip address 198.51.100.1/24\n"),
+    # Nothing in the first stanza says that the port is routed.
+    (" description a\n", _VRF + _ADDRESS, ""),
+    (f" no switchport\n{_ADDRESS}", f"{_VRF} ipv6 address dhcp\n", _NXOS_CLIENT + "  ip address 198.51.100.1/24\n"),
+])
+def test_nxos_has_the_vrf_ahead_of_every_address(first: str, second: str, written: str) -> None:
+    """``vrf member`` clears what the interface has by then, so it is in
+    the first stanza, on a port that is routed there, and in no later one."""
+    job = _job("cisco_nxos", "GigabitEthernet1/0/5", first + _SECOND + second)
+    assert job.rendered.count("vrf member RED") == 1
+    assert f"  no switchport\n  vrf member RED\n{written}" in job.rendered, job.rendered
+    assert not _rows(job) and not [said for said in job.warnings if "VRF" in said]
+
+
+@pytest.mark.parametrize("ahead", ["", f" description a\n{_SECOND}"])
+@pytest.mark.parametrize("switched", [
+    " switchport mode access\n switchport access vlan 20\n",
+    " switchport mode trunk\n switchport trunk allowed vlan 20\n",
+])
+@pytest.mark.parametrize(("lines", "written"), [
+    (_ADDRESS, "  ip address 198.51.100.1/24\n"),
+    (" ipv6 address dhcp\n", _NXOS_CLIENT),
+    ("", ""),
+])
+def test_nxos_has_no_vrf_on_a_switched_stanza(ahead: str, switched: str, lines: str, written: str) -> None:
+    """A switched port refuses ``vrf member``, and a port that is made one
+    keeps no VRF: it is in the first stanza after that."""
+    job = _job("cisco_nxos", "GigabitEthernet1/0/5", ahead + switched + _SECOND + _VRF + lines)
+    assert job.rendered.count("vrf member RED") == 1
+    last = job.rendered.rindex("interface Ethernet1/0/5\n")
+    assert f"  no switchport\n  vrf member RED\n{written}" in job.rendered[last:], job.rendered
+
+
+def test_nxos_has_the_vrf_ahead_of_the_addresses_after_a_switched_stanza() -> None:
+    lines = f" switchport mode access\n{_SECOND}{_ADDRESS}{_SECOND}{_VRF}"
+    job = _job("cisco_nxos", "GigabitEthernet1/0/5", lines)
+    assert job.rendered.count("vrf member RED") == 1
+    assert "  no switchport\n  vrf member RED\n  ip address 198.51.100.1/24\n" in job.rendered
+
+
+def test_nxos_leaves_a_port_that_is_switched_in_every_stanza_as_it_was() -> None:
+    switched = " switchport mode access\n switchport access vlan 20\n"
+    lines = f"{switched}{_SECOND}{switched}{_VRF} ipv6 address dhcp\n"
+    job = _job("cisco_nxos", "GigabitEthernet1/0/5", lines)
+    assert job.rendered.count("vrf member RED") == 1
+    assert job.rendered.count(_NXOS_CLIENT) == 1
+
+
+@pytest.mark.parametrize("client", ["", " ipv6 address dhcp\n"])
+def test_nxos_picks_none_of_two_vrfs(client: str) -> None:
+    other = _VRF.replace("RED", "BLUE")
+    lines = f" no switchport\n{_VRF}{_ADDRESS}{_SECOND}{other}{client}"
+    job = _job("cisco_nxos", "GigabitEthernet1/0/5", lines)
+    assert "vrf member" not in job.rendered.replace("no `vrf member`", "")
+    assert job.rendered.count("more than one VRF for this interface (RED, BLUE)") == 1
+    assert "  ip address 198.51.100.1/24\n" in job.rendered
+    assert [said for said in job.warnings if "more than one VRF" in said]
+    assert job.status.value == "partial"
+
+
+def test_nxos_has_no_client_on_another_kind_of_interface() -> None:
+    for name, routed in (
+        ("Port-channel5", " no switchport\n"), ("GigabitEthernet1/0/5.20", " encapsulation dot1Q 20\n"),
+    ):
+        job = _job("cisco_nxos", name, f"{routed} ipv6 address dhcp\n")
+        assert job.rendered.count("so `ipv6 address dhcp` is not written here") == 1, job.rendered
+        assert not re.search(r"^\s*ipv6 address", job.rendered, re.MULTILINE)
+        assert job.status.value == "partial" and not _rows(job)
+
+
+def test_nxos_has_ten_ipv6_clients_beside_ten_ipv4_ones() -> None:
+    def job_of(count: int):
+        lines = " no switchport\n ip address dhcp\n ipv6 address dhcp\n"
+        return _job("cisco_nxos", "GigabitEthernet1/0/1", lines + "".join(
+            f"!\ninterface GigabitEthernet1/0/{n}\n{lines}" for n in range(2, count + 1)
+        ))
+
+    ten = job_of(10)
+    assert ten.rendered.count(_NXOS_CLIENT) == ten.rendered.count("\n  ip address dhcp\n") == 10
+    assert ten.status.value == "completed"
+    eleven = job_of(11)
+    assert eleven.rendered.count(_NXOS_CLIENT) == 10
+    assert eleven.rendered.count("takes at most 10 IPv6 DHCP clients") == 1
+    last = eleven.rendered.split("interface Ethernet1/0/11\n", 1)[1]
+    assert "takes at most 10 IPv6 DHCP clients" in last and "ipv6 address dhcp\n" not in last
+    assert eleven.status.value == "partial"
+
+
+def test_nxos_counts_no_client_it_does_not_write() -> None:
+    """Neither one beside a static address nor one on a port-channel takes
+    a place of the ten, though its stanza stands ahead of the last port's."""
+    ports = [f"Ethernet{n}" for n in range(1, 10)] + ["Port-Channel5", "Management1"]
+    text = f"hostname sw\n!\nvlan 20\n!\ninterface Vlan20\n{_STATIC} ipv6 address dhcp\n!\n" + "".join(
+        f"interface {name}\n" + " no switchport\n" * (name[0] != "M") + " ipv6 address dhcp\n!\n" for name in ports
+    ) + "end\n"
+    job = _job("cisco_nxos", "", text, source="arista_eos")
+    order = [job.rendered.index(f"interface {name}\n") for name in ("Vlan20", "port-channel5", "mgmt0")]
+    assert order == sorted(order)
+    assert job.rendered.count(_NXOS_CLIENT) == 10, job.rendered
+    assert _NXOS_CLIENT in job.rendered[order[2]:]
+    assert "takes at most 10 IPv6 DHCP clients" not in job.rendered
+
+
+def test_nxos_has_the_client_of_a_second_record_in_the_first_stanza() -> None:
+    """The FortiOS parser puts a client on the record of its own ``edit``."""
+    text = (
+        'config system interface\nedit "port1"\nset ip 198.51.100.1 255.255.255.0\nnext\n'
+        f'edit "port1"\n{_FORTIOS_CLIENT}next\nend\n'
+    )
+    job = _job("cisco_nxos", "", text, source="fortigate_cli")
+    assert job.rendered.count("ipv6 address dhcp") == 1, job.rendered
+    assert f"{_NXOS_CLIENT}  ip address 198.51.100.1/24\n" in job.rendered
+
+
+def test_nxos_has_the_client_of_the_management_port() -> None:
+    text = "hostname sw\n!\ninterface Management1\n ipv6 address dhcp\n!\nend\n"
+    job = _job("cisco_nxos", "", text, source="arista_eos")
+    assert f"interface mgmt0\n  no shutdown\n{_NXOS_CLIENT}" in job.rendered, job.rendered
+    assert not _rows(job)
 
 _TWO_VLANS = """hostname sw
 !
@@ -323,7 +498,7 @@ _FORTIOS_STATIC = "config ipv6\nset ip6-address 2001:db8::1/64\nend\n"
 _FORTIOS_VLAN = 'set interface "port1"\nset vlanid 20\n'
 
 
-@pytest.mark.parametrize("target", ["aruba_aoss", "dell_os10"])
+@pytest.mark.parametrize("target", ["aruba_aoss", "cisco_nxos", "dell_os10"])
 @pytest.mark.parametrize("name", ["port1", "users"])
 @pytest.mark.parametrize(("first", "second"), [
     (_FORTIOS_CLIENT, _FORTIOS_STATIC), (_FORTIOS_STATIC, _FORTIOS_CLIENT),
@@ -507,7 +682,7 @@ def test_a_port_with_only_an_ipv6_client_is_routed(client: str, target: str, por
     job = _job(target, "", _JUNOS.format(client), source="juniper_junos")
     stanza = job.rendered.split(f"interface {port}\n", 1)[1].split("interface ", 1)[0]
     assert "no switchport" in stanza, job.rendered
-    is_whole = target == "dell_os10" and client == "stateful"
+    is_whole = client == "stateful"
     assert job.status.value == ("completed" if is_whole else "partial")
 
 

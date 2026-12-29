@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Collection, Iterable, Sequence
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
@@ -62,9 +63,12 @@ from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _coalesce_vlan_ids,
     _is_link_local_v6,
+    a_few_named,
     a_mode_not_written,
     client_beside_an_address,
+    client_on_its_first_record,
     every_native_vlan_tagged,
+    ipv6_client_beside_an_address,
     is_a_host_name,
     is_a_numbered_tunnel,
     its_list_is_a_trunks,
@@ -80,6 +84,7 @@ from .._helpers import (
     replication_of_an_l3_vni,
     same_vendor_version,
     second_host_line_doubted,
+    static_ipv6_by_name,
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     tunnel_written_as_gre,
@@ -89,6 +94,8 @@ from .._helpers import (
     v3_trap_host_words,
     v3_trap_user_not_written,
     vni_vlan_not_stated,
+    vrf_on_its_first_record,
+    vrfs_by_name,
     vtep_source_address_of,
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
@@ -150,6 +157,28 @@ _DHCP_PAST_THE_LIMIT_REVIEW = (
     "the source takes an address for this interface from a DHCP "
     "server; a Nexus 9000 takes at most 10 IPv4 DHCP clients, and 10 "
     "are written above, so `ip address dhcp` is not written here"
+)
+
+#: The lines of an IPv6 DHCP client.  The same guide (7.x and 10.7(x),
+#: "Configuring a DHCP Client on an Interface"): "you must configure with
+#: the ipv6 address use-link-local-only command before the ipv6 address
+#: dhcp command"; and "the dynamic configuration has to be the first
+#: config", or the static addresses are cleared, so the two stand ahead
+#: of every address of the stanza.
+_IPV6_CLIENT_LINES = ("  ipv6 address use-link-local-only", "  ipv6 address dhcp")
+
+#: As :data:`_DHCP_ON_THIS_INTERFACE_REVIEW` and
+#: :data:`_DHCP_PAST_THE_LIMIT_REVIEW`, for IPv6.
+_DHCPV6_ON_THIS_INTERFACE_REVIEW = (
+    "the source takes an IPv6 address for this interface from a DHCP "
+    "server; NX-OS takes a DHCP client only on a physical Ethernet "
+    "port, mgmt0 or a VLAN interface, so `ipv6 address dhcp` is not "
+    "written here"
+)
+_DHCPV6_PAST_THE_LIMIT_REVIEW = (
+    "the source takes an IPv6 address for this interface from a DHCP "
+    "server; a Nexus 9000 takes at most 10 IPv6 DHCP clients, and 10 "
+    "are written above, so `ipv6 address dhcp` is not written here"
 )
 
 #: Canonical algorithm token -> NX-OS ``password <type>`` digit.  Keys mirror
@@ -378,12 +407,19 @@ def render_intent(tree: CanonicalIntent) -> str:
     # say the line for every trunk, and no record of its interface
     # has a native VLAN.
     stated = native_vlan_stated(tree.interfaces)
+    interfaces = [*tree.interfaces, *synth_svis]
+    # ``vrf member`` clears the addresses the interface has by then, those
+    # of an earlier stanza too, so it is in the first stanza of a name
+    # that is not a switched port's.
+    two_vrfs = {name: vrfs for name, vrfs in vrfs_by_name(interfaces).items() if len(vrfs) > 1}
     units = with_members(ports_of_units(
-        [*tree.interfaces, *synth_svis], _is_a_port,
+        vrf_on_its_first_record(_sort_interfaces_nxos(interfaces)), _is_a_port,
         is_written=lambda unit: unit.dot1q_inner_vlan is None,
     ), _is_a_port)
-    ordered = _sort_interfaces_nxos(units.interfaces)
+    ordered = client_on_its_first_record(_sort_interfaces_nxos(units.interfaces))
     no_room = _dhcp_clients_past_the_limit(ordered)
+    static_v6 = static_ipv6_by_name(ordered)
+    no_room_v6 = _ipv6_clients_past_the_limit(ordered, static_v6)
     vrrp_version = _switch_vrrp_version(ordered)
     for iface in ordered:
         # A unit of two tags has no form here; under its outer tag
@@ -396,6 +432,12 @@ def render_intent(tree: CanonicalIntent) -> str:
             iface, lag_mode_by_name, not tag_every_native and iface.name not in stated,
             dhcp_room=iface.name not in no_room, vrrp_version=vrrp_version,
             units=units,
+            ahead=[
+                *_two_vrfs_lines(iface.name, two_vrfs.pop(iface.name.lower(), ())),
+                *_ipv6_client_lines(
+                    iface, iface.name.lower() in static_v6, iface.name not in no_room_v6,
+                ),
+            ],
         ))
 
     # ── VTEP (interface nve1) — Phase 4 VXLAN-EVPN ──
@@ -976,10 +1018,12 @@ def _render_switchport_lines(
     elif (
         iface.ipv4_addresses or iface.ipv6_addresses
         or iface.dhcp_client or iface.dhcp_client_v6
+        or (iface.vrf and iface._no_switchport)
     ):
         # Routed physical / LAG port — state the L3 intent explicitly.
         # A DHCP client is routed as well, and so is a port with an IPv6
-        # client, which is not written: up to 0.9.0 it came out switched.
+        # client: up to 0.9.0 it came out switched.  And so is the stanza
+        # that has the VRF of a port another stanza has as switched.
         out.append("  no switchport")
         return out
     elif units and iface.name.lower() in (
@@ -1000,12 +1044,14 @@ def _render_switchport_lines(
 def _render_interface(
     iface, lag_mode_by_name: dict, may_review: bool = False, dhcp_room: bool = True,
     vrrp_version: int = 2, units: PortsOfUnits | None = None,
+    ahead: Iterable[str] = (),
 ) -> list[str]:
     """Render one interface stanza (*may_review* and *units*, the ports
     that sub-interfaces stand on: see :func:`_render_switchport_lines`;
     *dhcp_room*: see :func:`_dhcp_client_lines`; *vrrp_version*: the
     VRRP version the switch is written to,
-    :func:`_switch_vrrp_version`).
+    :func:`_switch_vrrp_version`; *ahead*: the lines ahead of its
+    addresses, :func:`_two_vrfs_lines` and :func:`_ipv6_client_lines`).
 
     Switchport handling is kind-aware: only physical / LAG ports take
     ``switchport`` config.  A routed physical/LAG port (no switchport
@@ -1037,6 +1083,7 @@ def _render_interface(
     # GAP 7: routed sub-interface 802.1Q tag (lowercase dot1q on NX-OS).
     if iface.dot1q_vlan is not None:
         block.append(f"  encapsulation dot1q {iface.dot1q_vlan}")
+    block.extend(ahead)
     for addr in iface.ipv4_addresses:
         line = f"  ip address {addr.ip}/{addr.prefix_length}"
         if addr.is_secondary:
@@ -1161,6 +1208,17 @@ def _dhcp_clients_past_the_limit(interfaces: list) -> set[str]:
     return set(written[_DHCP_CLIENTS_A_SWITCH_TAKES:])
 
 
+def _ipv6_clients_past_the_limit(interfaces: list, static_v6: Collection[str]) -> set[str]:
+    """The same for ``ipv6 address dhcp``; *static_v6* holds the names, in
+    lower case, of the interfaces that state an IPv6 address."""
+    written = [
+        i.name for i in interfaces
+        if i.dhcp_client_v6 == "dhcp6" and i.name.lower() not in static_v6
+        and _takes_a_dhcp_client(i)
+    ]
+    return set(written[_DHCP_CLIENTS_A_SWITCH_TAKES:])
+
+
 def _tunnel_mode_lines(iface) -> list[str]:
     """A tunnel's mode line, or the review line that stands for it.
 
@@ -1210,6 +1268,39 @@ def _dhcp_client_lines(iface, room: bool) -> list[str]:
         text = _DHCP_PAST_THE_LIMIT_REVIEW
     else:
         return ["  ip address dhcp"]
+    return ["  ! review: " + review(text, f"interface {iface.name}")]
+
+
+def _two_vrfs_lines(name: str, vrfs: Sequence[str]) -> list[str]:
+    """The review line of an interface whose stanzas state more than one
+    VRF: which of them holds is not asked, and none is written."""
+    if not vrfs:
+        return []
+    return ["  ! review: " + review(
+        f"the source states more than one VRF for this interface ({a_few_named(vrfs)}); "
+        "no `vrf member` is written, so it is in the default VRF here -- choose one, and "
+        "enter it ahead of the addresses, which it clears",
+        f"interface {name}",
+    )]
+
+
+def _ipv6_client_lines(iface, beside: bool, room: bool) -> list[str]:
+    """The lines of the DHCPv6 client *iface* is, or the review line that
+    says why they are not written, as :func:`_dhcp_client_lines` does for
+    IPv4.  *beside* is whether the interface states an IPv6 address; a
+    link-local one counts, since the client's own first line says that the
+    switch makes that address.  A client NX-OS has no line for is the
+    pipeline's to say (``CiscoNXOSCodec.clients_left_out``)."""
+    if iface.dhcp_client_v6 != "dhcp6":
+        return []
+    if beside:
+        text = ipv6_client_beside_an_address("dhcp6", "ipv6 address dhcp")
+    elif not _takes_a_dhcp_client(iface):
+        text = _DHCPV6_ON_THIS_INTERFACE_REVIEW
+    elif not room:
+        text = _DHCPV6_PAST_THE_LIMIT_REVIEW
+    else:
+        return list(_IPV6_CLIENT_LINES)
     return ["  ! review: " + review(text, f"interface {iface.name}")]
 
 

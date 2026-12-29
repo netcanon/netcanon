@@ -475,6 +475,22 @@ def _ipv6_clients() -> CanonicalIntent:
     )
 
 
+def _an_interface_in_two_vrfs() -> CanonicalIntent:
+    """A VLAN interface whose two stanzas state a VRF each: NX-OS is
+    written none of them."""
+    return CanonicalIntent(
+        hostname="s61",
+        interfaces=[
+            CanonicalInterface(
+                name="Vlan20", interface_type="l3ipvlan", vrf="RED",
+                ipv4_addresses=[CanonicalIPv4Address(ip="198.51.100.1", prefix_length=24)],
+            ),
+            CanonicalInterface(name="Vlan20", interface_type="l3ipvlan", vrf="BLUE"),
+        ],
+        vlans=[CanonicalVlan(id=20, name="twenty")],
+    )
+
+
 def _a_sub_interface_of_a_switched_port() -> CanonicalIntent:
     """A trunk that has a routed sub-interface as well, as Junos can
     state of one port: a port of EOS and of NX-OS is one of the two."""
@@ -1493,6 +1509,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "trap hosts of their own": _trap_hosts_of_their_own,
     "a switched port with an address": _a_switched_port_with_an_address,
     "IPv6 clients": _ipv6_clients,
+    "an interface in two VRFs": _an_interface_in_two_vrfs,
     "ports in modes a target writes no line for": (
         _ports_in_modes_a_target_writes_no_line_for
     ),

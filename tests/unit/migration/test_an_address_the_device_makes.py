@@ -230,6 +230,20 @@ class TestLinkLocalOnly:
         assert job.status.value == "partial"
         assert re.search(r"^\s+no switchport$", job.rendered, re.M)
 
+    def test_ahead_of_a_client_it_has_no_row(self) -> None:
+        """NX-OS wants the line there, and the client turns IPv6 on."""
+        both = ["  ipv6 address use-link-local-only\n", "  ipv6 address dhcp\n"]
+        for lines in (both, both[::-1]):
+            job = _job("cisco_nxos", self.TEXT.format("".join(lines)))
+            assert not [row for row in job.dropped_tier3_sections if "use-link-local-only" in row]
+            [iface] = [i for i in get_codec("cisco_nxos").parse(self.TEXT.format("".join(lines))).interfaces
+                       if i.name == "Ethernet1/1"]
+            assert iface.dhcp_client_v6 == "dhcp6"
+        # The row of an address the switch makes from a prefix stays.
+        job = _job("cisco_nxos", self.TEXT.format("".join([*both, "  ipv6 address 2001:db8:7::/64 eui64\n"])))
+        (row,) = [row for row in job.dropped_tier3_sections if "interface Ethernet1/1: ipv6" in row]
+        assert "2001:db8:7::/64" in row
+
     def test_the_port_without_it_holds_nothing(self) -> None:
         job = _job("cisco_nxos", self.TEXT.format("  ipv6 address 2001:db8:7::1/64\n"))
         assert job.status.value == "completed"
