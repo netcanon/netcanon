@@ -110,8 +110,9 @@ each a row that is the node's path (``service ssh``), never a name or
 a value under it.  The lines in no node this parser knows are counted
 in one row that shows none of their text.  Up to 0.8.2 the second
 kind was dropped with nothing said.  What a node a reader takes holds
-that the reader does not take (``system login radius``, a setting of
-an ``interfaces ethernet`` node) is not reached by those rows.
+that the reader does not take (a setting of an ``interfaces ethernet``
+node) is not reached by those rows; the RADIUS and TACACS+ servers of
+``system login`` have rows of their own (:mod:`.login_servers`).
 
 A static route is read at the top of the config (the global table)
 and under ``vrf name <X>`` (a route of VRF X: VyOS, "VRF", ``set
@@ -191,6 +192,7 @@ from .._made_addresses import MadeAddresses, stay_routed
 from .._snmp_reach import answered_in_part
 from ..base import ParseError
 from .bridges import VyosBridges
+from .login_servers import LoginServers
 from .snmp_targets import ROW as _V3_TARGET_ROW
 from .snmp_targets import V3TrapTargets
 from .tunnels import Tunnels
@@ -257,7 +259,8 @@ _ROOTS = frozenset({
 #: The nodes in the top two levels that a reader of :func:`parse_intent`
 #: takes, as their two words: no row of :func:`unread_node_rows` is
 #: given for one.  What such a node holds that its reader does not take
-#: is not reached by those rows (``system login radius``, a setting of
+#: is not reached by those rows (its RADIUS and TACACS+ servers have
+#: rows of their own, :mod:`.login_servers`; not a setting of
 #: an ``interfaces ethernet`` node that is not read).
 _READ_PATHS = frozenset({
     ("system", "host-name"),
@@ -1156,6 +1159,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
 
     uses = FiltersInUse()
     bridges = VyosBridges()
+    login_servers = LoginServers()
     made = MadeAddresses()
 
     def _use(key: str, value: str) -> None:
@@ -1269,6 +1273,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                         f"interfaces {stack[1][0]} {stack[1][1]}",
                         f"vif {node[1]}",
                     )] = None
+            login_servers.node(stack)
             # A node in a tunnel (``parameters``, ``ip``): nothing in it
             # is read, and the tunnel's row says so.
             if (
@@ -1686,6 +1691,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             _touch_user(stack[2][1])["hash"] = value
             continue
 
+        login_servers.node(stack, key)
         # ``system login user X disable`` locks the account: "Disable
         # (lock) account.  User will not be able to log in" (VyOS,
         # Login/User Management:
@@ -2166,6 +2172,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *bridges.rows(),
         *made.rows(),
         *vif_s_rows,
+        *login_servers.rows(),
         *left_out_rows(routes_left_out, rest="disabled-route"),
         *next_hop_elsewhere_rows(
             "protocols static", routes_elsewhere,

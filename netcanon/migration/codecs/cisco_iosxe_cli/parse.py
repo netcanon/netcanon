@@ -129,12 +129,13 @@ from .._scanner import (
     scan_stanzas,
     without_text_bodies,
 )
+from .._server_groups import rows_of_server_groups
 from .._snmp_reach import may_be_off_rows
 from .._vlan_stanzas import VlanStanzas
 from .._vtep import Vtep
 from ..base import ParseError
 from .dhcp_pools import Pools, a_top_line, pools_of, read_pool_line, read_top
-from .radius_groups import servers_by_table
+from .radius_groups import rows_of_servers_not_read, servers_by_table
 
 logger = logging.getLogger(__name__)
 
@@ -1326,10 +1327,13 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # RADIUS servers (Tier 2).  Handles both modern named-server
     # syntax and legacy `radius-server host` one-liner.  A server that
     # only a group of a VRF asks is in no output, and is said.
-    intent.radius_servers, radius_rows = servers_by_table(
-        raw, _parse_radius_servers(raw),
-    )
+    radius_servers = _parse_radius_servers(raw)
+    intent.radius_servers, radius_rows = servers_by_table(raw, radius_servers)
     intent.dropped_tier3_sections.extend(radius_rows)
+    intent.dropped_tier3_sections.extend(
+        rows_of_servers_not_read(raw, (name for name, _server in radius_servers)),
+    )
+    intent.dropped_tier3_sections.extend(rows_of_server_groups(raw, a_vrf_is_said=True))
 
     # LAGs (Tier 2) — both the `interface Port-channelN` declaration
     # and the per-member `channel-group N mode M` lines contribute.

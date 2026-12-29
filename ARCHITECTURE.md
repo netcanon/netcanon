@@ -1523,6 +1523,21 @@ and their renderers read the note for that port alone.  Held by
 which compares each output with that of the config without the name, and
 `test_a_management_port_stated_in_the_global_table.py` beside it.
 
+**A login server that is not in the output holds the job**
+(`netcanon/migration/_login_servers.py`).  A RADIUS, TACACS+ or LDAP
+server decides who can log in, and the tree has a place for a RADIUS
+server alone, which not every parser fills.  The parsers say what they do
+not read in rows; after the parse `run_plan` hands the rows to
+`login_servers_row`, which adds one that holds the job where a row of its
+table is among them.  The table lists the rows whole, and
+`tests/unit/migration/test_a_login_server_not_in_the_output.py` makes each
+by a parse of a typed config, so a parser that words its row otherwise
+fails there.  A row that holds the job already is not said again, and a
+section that defines no server is told apart by its parser, in a private
+note on the tree.  Groups of servers are read by
+`netcanon/migration/codecs/_server_groups.py` for the platforms that have
+them.
+
 **The first address of an interface is its primary one**
 (`netcanon/migration/_primary_address.py`).  Six platforms keep one
 primary IPv4 address an interface and mark the others `secondary`; a

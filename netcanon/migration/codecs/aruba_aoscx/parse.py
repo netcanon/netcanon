@@ -162,6 +162,7 @@ from .._helpers import (
 from .._input_shape import detect_input_shape
 from .._one_interface import one_interface, rows_of_headers
 from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
+from .._server_groups import rows_of_server_groups
 from .._snmp_reach import ANSWERED_IN_V3_ONLY
 from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from ..base import ParseError
@@ -1389,6 +1390,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.vlans = [v for v in intent.vlans if v.id in legitimate_vlan_ids]
 
     intent.dropped_tier3_sections.extend(top_level)
+    intent.dropped_tier3_sections.extend(rows_of_server_groups(raw))
 
     logger.debug(
         "aruba_aoscx parsed: hostname=%r ifaces=%d vlans=%d routes=%d "

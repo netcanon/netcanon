@@ -889,6 +889,12 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   VRF, with its key.  ⚠️ Up to 0.9.0 the VRF was read past: the server
   was written in the global table on every target that takes one, and
   nothing said so.
+- **A login server that is not in the output makes the job `partial`.**
+  `tacacs-server host`, a `radius-server host` named by an IPv6 address
+  or a host name, a TACACS+ group, and a RADIUS group that names a server
+  the config does not define are not translated; the rows name them, and
+  one further row, `login servers: ...`, holds the job.  `management
+  ldap` is a plain row.  ⚠️ Up to 0.9.0 the job could be `completed`.
 - **A trunk's allowed list means what it says.**  A trunk with no
   `switchport trunk allowed vlan` line is read as a trunk of EVERY
   VLAN — the EOS default, which EOS states by the absence of the

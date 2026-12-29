@@ -114,6 +114,7 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._scanner import LINE_END_MESSAGE, first_flat_stanza, scan_stanzas
+from .._server_groups import rows_of_server_groups
 from .._snmp_reach import (
     ANSWERED_IN_ANOTHER_VRF,
     LISTED_WITH_THE_AGENT,
@@ -1499,6 +1500,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         left_out_rows(pools_left_out, rest="disabled"),
     )
     intent.dropped_tier3_sections.extend(top_level)
+    intent.dropped_tier3_sections.extend(rows_of_server_groups(raw))
 
     # SVI fold: ``interface Vlan<N> / ip address ...`` lines carry
     # the Layer-3 surface for VLAN <N>.  VLAN-centric renderers

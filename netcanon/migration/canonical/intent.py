@@ -1797,6 +1797,12 @@ class CanonicalIntent(BaseModel):
     #: (:mod:`netcanon.migration.codecs._lost_statements`).  A note for the
     #: pipeline, in no answer of the API.
     _lost_unless_in_a_group: list[Any] = PrivateAttr(default_factory=list)
+    #: The rows of the parser for a kind of login server whose section
+    #: is in the text and defines none (FortiOS prints an empty ``config
+    #: user ldap``): such a row holds no job
+    #: (:mod:`netcanon.migration._login_servers`).  A note for the
+    #: pipeline, in no answer of the API.
+    _of_no_login_server: list[str] = PrivateAttr(default_factory=list)
     #: What the port translator left out of the output for a name
     #: another interface has there, as ``(place, why)``: a comment line
     #: each of the output says, and a warning of the job

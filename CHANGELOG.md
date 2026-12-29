@@ -28,6 +28,30 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A login server that is not in the output holds the job.**  A RADIUS,
+  TACACS+ or LDAP server decides who can log in to a device.  Up to 0.9.0
+  one that no output has was a plain row at most, in a job that could be
+  `completed`.  Such a job is `partial` now, also for a config translated
+  before, and one further row names the statements: `tacacs-server host`
+  and `tacacs server`; `radius-server host` on AOS-CX, IOS XR, NX-OS and
+  OS10, whose RADIUS servers are not read; `set system radius-server`,
+  `set system tacplus-server` and `set access radius-server` on Junos;
+  `config user ldap` and `config user tacacs+` on FortiOS; an OPNsense
+  server of type LDAP, with a one-time code or without; and `system login
+  radius` and `system login tacacs` on VyOS, which had no row at all.  A
+  RADIUS server the output has holds nothing.  Neither does a section with
+  no server in it, a line that sets a key or a time-out for all servers, or
+  a VyOS server of `disable`, which has a row of its own.
+  An IOS-XE `radius server <name>` with an IPv6 address, or with none, was
+  in no output and no row: a row names it and says which.  A
+  `radius-server host` with an IPv6 address, or on EOS a host name, is not
+  read either.  Both hold the job.
+  A group of servers (`aaa group server`, `aaa server-group radius` on
+  AOS-S) keeps its plain row where the output has all its servers.  One
+  that has a server of its own (`server-private`), that names a server the
+  config does not define, or that is of TACACS+ is named in a row with the
+  names of its servers, and holds the job.  No row shows an address or a
+  key.
 - **A port or a route in the VRF `default` is in the global table.**
   Arista EOS, AOS-CX, IOS XR, NX-OS, Dell OS10 and VyOS call the global
   table by that name, and a config may write it: `vrf member default` on

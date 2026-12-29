@@ -1140,6 +1140,7 @@ class TestRowsForStatementsLeftOut:
         "unpolled": "disabled", "disabled-user": "disabled", "disabled-gateway": "disabled",
         "snmpv3-off": "disabled", "disabled-address": "disabled", "disabled-vrrp": "disabled",
         "disabled-client": "disabled", "disabled-radius": "disabled",
+        "disabled-tacacs": "disabled",
         "vrrp-off": "disabled", "vrrp-ipv4-off": "disabled", "snmp-off": "disabled",
         "profile-off": "disabled", "disabled-vxlan": "disabled",
         "routing-gateway": "disabled", "gateway-default": "disabled",
@@ -1153,7 +1154,7 @@ class TestRowsForStatementsLeftOut:
         assert self._KINDS == [
             "delete", "disabled", "disabled-address", "disabled-client",
             "disabled-gateway", "disabled-radius", "disabled-route",
-            "disabled-subnet", "disabled-user", "disabled-user-part",
+            "disabled-subnet", "disabled-tacacs", "disabled-user", "disabled-user-part",
             "disabled-vrrp", "disabled-vxlan",
             "distance-255", "gateway-default", "host-default", "inactive",
             "incomplete", "preconfigure", "profile-off", "routed-port", "router-gateway",

@@ -187,6 +187,7 @@ from .._helpers import (
 from .._input_shape import detect_input_shape
 from .._one_interface import members_as_recorded, one_interface, rows_of_headers
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
+from .._server_groups import rows_of_server_groups
 from ..base import ParseError
 from . import port_names as _port_names
 from . import snmp as _snmp
@@ -1312,6 +1313,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(snmp_rows)
 
     intent.dropped_tier3_sections.extend(top_level)
+    intent.dropped_tier3_sections.extend(rows_of_server_groups(raw))
 
     logger.debug(
         "cisco_iosxr parsed: hostname=%r ifaces=%d vrfs=%d vlans=%d "

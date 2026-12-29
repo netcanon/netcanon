@@ -1049,7 +1049,12 @@ parser left out, or ports it cannot name, are a fourth.  `job.error`
 **"The target left out N record(s)"**, the target left a record out
 of the output, or wrote it otherwise, for a reason of its own: see
 [that section](#the-job-says-the-target-left-out-n-records).  If it
-says **"The output does not hold every interface, or every interface's
+says **"The source asks login servers (RADIUS, TACACS+ or LDAP) that the output
+does not have"**, the row that begins `login servers:` names the
+statements: set the servers up on the target by hand, with their keys,
+before you rely on them to log in, and keep a local account that works.
+No map settles it.  If it says
+**"The output does not hold every interface, or every interface's
 addresses, as the source has them"**, the rows of the "Detected in source but not
 translated" banner that end `the job is partial for this` name the
 interfaces and say why: a FortiOS or RouterOS interface in a VRF is

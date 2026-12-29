@@ -136,6 +136,7 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._scanner import Body, ends_anywhere, without_text_bodies
+from .._server_groups import rows_of_server_groups
 from .._snmp_reach import (
     ANSWERED_IN_V3_ONLY,
     LISTED_WITH_THE_AGENT,
@@ -2874,7 +2875,7 @@ _COMMAND_WORDS = frozenset({
     "module", "ntp", "oobm", "openflow", "password",
     "power-over-ethernet", "primary-vlan", "qos", "radius-server",
     "router", "snmp-server", "snmpv3", "sntp", "spanning-tree",
-    "stacking", "telnet-server", "tftp", "time", "timesync", "trunk",
+    "stacking", "tacacs-server", "telnet-server", "tftp", "time", "timesync", "trunk",
     "vlan", "vsf", "web-management",
 })
 
@@ -2890,7 +2891,8 @@ _COMMAND_WORDS = frozenset({
 _FAMILIES = frozenset({
     "aaa", "activate", "cwmp", "device-profile", "dhcp", "dhcp-snooping",
     "ip", "ipv6", "lldp", "qos", "radius-server", "router",
-    "snmp-server", "snmpv3", "spanning-tree", "tftp", "web-management",
+    "snmp-server", "snmpv3", "spanning-tree", "tacacs-server", "tftp",
+    "web-management",
 })
 
 
@@ -3810,6 +3812,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             _rows_for_what_no_reader_takes(lines, unread),
             _SAID_OF_MANAGERS | (_MAY_LIMIT_SNMP if intent.snmp is not None else {}),
         ),
+        *rows_of_server_groups("\n".join(lines)),
     ]
 
     # LAG-member linkage post-pass.  The inline linking at the

@@ -2273,6 +2273,21 @@ _SERVER_BLOCKS: dict[str, Literal["radius", "ldap", "tacacs+"]] = {
 }
 
 
+def _sections_of_no_server(blocks: list[_ConfigBlock]) -> list[str]:
+    """The rows of the blocks of :data:`_SERVER_BLOCKS` in which no entry
+    states a server.  FortiOS prints the block of a feature nobody set up
+    (``show full-configuration``), and a server not set as ``''``; its row
+    then stands for no server."""
+    asks: dict[str, bool] = {}
+    for block in ticked(blocks):
+        if block.config_path in _SERVER_BLOCKS:
+            asks[block.config_path] = asks.get(block.config_path, False) or any(
+                word for edit in ticked(block.edits)
+                for word in edit.settings.get("server", ())
+            )
+    return [f"config {path}" for path, any_server in asks.items() if not any_server]
+
+
 def _kinds_of_remote_logins(
     blocks: list[_ConfigBlock], intent: CanonicalIntent,
 ) -> None:
@@ -2591,6 +2606,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     _hardware_switch_members(blocks, intent)
     intent.roles_defined = _profiles_defined(blocks)
     _kinds_of_remote_logins(blocks, intent)
+    intent._of_no_login_server = _sections_of_no_server(blocks)
     _a_vlan_on_a_port_is_a_sub_interface(blocks, intent)
     _a_vlan_on_a_vlan_is_two_tags(blocks, intent)
     # Read after every block: a pool of ``dns-service local`` or

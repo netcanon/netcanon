@@ -1753,8 +1753,9 @@ and true of the same sentence — they are not in the output:
   lines are counted as they were written.  A bridge in force with a
   port or an address has a row of its own beside its node's, which
   names them and makes the job `partial`.  What a node the parser
-  reads holds that its reader does not take (`system login radius`, a
-  setting of an `interfaces ethernet` node) has no row of this kind.
+  reads holds that its reader does not take (a setting of an `interfaces
+  ethernet` node) has no row of this kind; a RADIUS or TACACS+ server
+  under `system login` has one of its own.
   Until 2026-12-03 only the detector's nodes had a row: every other
   node was in no output and no row, and a line in no node was dropped
   with nothing said.
@@ -1892,6 +1893,8 @@ and true of the same sentence — they are not in the output:
   LDAP + TOTP, TOTP, a voucher server or the local database.  The row
   names the type and never the host, a bind password or a secret; a
   type OPNsense may add later is "a type this parser does not read".
+  LDAP, with TOTP or without, makes the job `partial` (`login servers:
+  ...`, above).
 * **`<dhcpd><zone>: no <zone> in <interfaces>, so its DHCP pool has
   no interface`** (OPNsense) — a DHCP pool keyed by a zone no
   device is assigned to.  It has no interface to be on, and is
@@ -1985,6 +1988,35 @@ and true of the same sentence — they are not in the output:
   show.  On IOS-XE a server asked in the global table as well is
   written there, and the row says that its use in the VRF is not
   translated.
+* **`login servers: the output does not have every server that says who
+  can log in (<statements>) ...`** — a RADIUS, TACACS+ or LDAP server
+  that is not in the output, and the job is `partial`.  One row a job,
+  which names the rows it stands for: `tacacs-server host`, `tacacs
+  server`, `radius-server host` (AOS-CX, IOS XR, NX-OS and OS10; on EOS,
+  AOS-S and IOS-XE only a server named by an IPv6 address or a host name),
+  `set system radius-server`, `set system tacplus-server` and `set access
+  radius-server` (Junos), `config user ldap` and `config user tacacs+`
+  (FortiOS, where the section has a server), `<system><authserver>` of
+  type `ldap` or `ldap-totp` (OPNsense), and `system login radius server`
+  and `system login tacacs server` (VyOS).  Set the servers up on the
+  target by hand, with their keys, which no row shows.  A server the
+  output has gives no such row.  Not among them: `config user saml`, a
+  log-in through a web page; a line that names no server (`tacacs-server
+  key`); a server the source holds disabled, which has a row of its own;
+  and the servers in a Junos `access profile` or `system accounting` and
+  `management ldap` on EOS, whose rows are plain.  An LDAP server of
+  IOS-XE or NX-OS is only counted among the lines the parser does not
+  know.
+* **`aaa group server radius: <group> (...)`**, **`aaa group server
+  tacacs+: <group> (...)`** and, on AOS-S, **`aaa server-group radius:
+  <group> (...)`** — a group with a server the output does not have: one
+  of its own (`server-private`), one the config does not define, or any
+  of TACACS+.  The row names the group and its servers, and counts those
+  that go by an address.  A group whose servers are all in the output has
+  the plain row `aaa group` alone.
+* **`radius server: <name> (its address is not IPv4)`** and **`(it states
+  no address)`** (IOS-XE) — a `radius server` stanza that is not
+  translated for that reason.
 * **`<path>: <what the value is not> -- the time zone is not
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,

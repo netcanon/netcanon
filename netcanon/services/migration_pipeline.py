@@ -165,6 +165,7 @@ from typing import Any
 
 from ..logging_config import keep_exception_messages_out
 from ..migration._disabled_accounts import without_disabled_accounts
+from ..migration._login_servers import login_servers_row
 from ..migration._one_line import (
     one_line_each,
     said,
@@ -505,6 +506,11 @@ def run_plan(
         if not getattr(target, "writes_vlans_out_of_service", False):
             left_in_service = rows_of_vlans_left_in_service(getattr(tree, "vlans", ()))
             job.dropped_tier3_sections.extend(left_in_service)
+        # A server that says who can log in and is in no output.
+        login_servers = login_servers_row(
+            job.dropped_tier3_sections, getattr(tree, "_of_no_login_server", ()),
+        )
+        job.dropped_tier3_sections.extend(login_servers)
 
         # Stage 4 — validate
         job.status = MigrationJobStatus.validating
@@ -667,7 +673,9 @@ def run_plan(
                 "job's warnings name each place."
             )
             _hold(job, message)
-        held = sum(map(holds_the_job, job.dropped_tier3_sections)) - len(left_in_service) - len(in_both_layers)
+        held = sum(map(holds_the_job, job.dropped_tier3_sections)) - sum(
+            map(len, (left_in_service, in_both_layers, login_servers))
+        )
         if held:
             # Ports or addresses a parser left out, or addresses that are
             # written where the source does not have them: the tree has
@@ -687,6 +695,11 @@ def run_plan(
             _hold(job, (
                 "The source sets a port up both as a switched and as a routed port; "
                 f"{len(in_both_layers)} row(s) of what was not translated name each."
+            ))
+        if login_servers:
+            _hold(job, (
+                "The source asks login servers (RADIUS, TACACS+ or LDAP) that the "
+                "output does not have; a row of what was not translated names the statements."
             ))
 
     job.completed_at = datetime.now(UTC)

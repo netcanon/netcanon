@@ -1203,7 +1203,9 @@ translate it again from `show running-config` as the switch prints it.
   kind), not an L3 interface.
 - **Some management services don't carry.**  DHCP / RADIUS are
   render-dropped on an NX-OS target, and a time zone that is not one
-  offset all year is a comment line — re-apply them on the device.
+  offset all year is a comment line — re-apply them on the device.  A
+  `radius-server host` or a `tacacs-server host` in an NX-OS source makes
+  the job `partial`: no output has the server, and it says who can log in.
   The validation panel flags each.  (DNS / NTP / syslog / domain now
   round-trip — promotion #4.)
 - **`feature` lines are regenerated.**  The renderer derives `feature

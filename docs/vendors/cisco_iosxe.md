@@ -1425,6 +1425,17 @@ translate it again from `show running-config` as the device prints it.
   from a summary of Cisco's command reference, not from its words.  ⚠️
   Up to 0.9.0 such a server was written in the global table on every
   target that takes one, and the only row was `aaa group`.
+- **A login server that is not in the output makes the job `partial`**
+  (CLI codec).  `tacacs server`, `tacacs-server host`, a `radius server`
+  whose address is IPv6 or that states none, and a `radius-server host`
+  named by an IPv6 address or a host name are not translated.  A group
+  that has a server of its own (`server-private`), that names a server
+  the config does not define, or that is of TACACS+ is named in a row
+  with the names of its servers.  One further row, `login servers: ...`,
+  holds the job.  A RADIUS group whose servers are all in the output
+  keeps the row `aaa group` alone.  An `ldap server` is only
+  counted among the lines the parser does not know.  ⚠️ Up to 0.9.0 the job could be `completed`, and a `radius server` with no
+  IPv4 address had no row.
 - **A VRF is written with the address families it uses** (CLI
   codec, as a target).  An address on an interface bound to a VRF
   "requires that the address family corresponding to the address

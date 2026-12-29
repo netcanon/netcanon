@@ -411,7 +411,9 @@ printed.
   isomorphic target is NX-OS `vpc`, which netcanon does not model
   either.  Arista's MLAG is the same story — see
   [`arista_eos.md`](arista_eos.md).
-- DHCP pools and `radius-server`, a row for each kind; and a time
+- DHCP pools and `radius-server`, a row for each kind (a
+  `radius-server host` or `tacacs-server host` also makes the job
+  `partial`, since no output has the server); and a time
   zone OS10 states as an offset that no name of the tz database is
   (above).
 - An `ip name-server`, `ntp server` or `logging server` line with a

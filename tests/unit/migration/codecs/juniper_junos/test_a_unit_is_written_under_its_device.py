@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 from netcanon.definitions import LIBRARY_DIR
+from netcanon.migration._tier3_detection import holds_the_job
 from netcanon.migration.codecs.juniper_junos.render import _split_subiface_name
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.migration.device_models import inventory_from_profile
@@ -89,7 +90,11 @@ def _junos():
 def test_a_captures_units_are_written_under_their_device(capture: str) -> None:
     raw = (REAL / capture).read_text(encoding="utf-8")
     job = run_plan(_junos(), _junos(), raw)
-    assert job.status.value == "completed", job.error
+    # The one with `set access radius-server` lines is held for those
+    # servers, which no output has, and for nothing else.
+    held = [row.partition(": ")[0] for row in job.dropped_tier3_sections if holds_the_job(row)]
+    assert held == (["login servers"] if "set access radius-server" in raw else [])
+    assert job.status.value == ("partial" if held else "completed"), job.error
     out = job.rendered or ""
     assert _DOTTED.findall(out) == []
     lines = set(out.splitlines())

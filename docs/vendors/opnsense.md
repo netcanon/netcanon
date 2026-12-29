@@ -457,7 +457,8 @@ XML element mapping:
   `<system><authserver>: a server of type ldap, not translated`, which
   names the type and never the host, a bind password or a secret.  A
   type the parser does not know is "a server of a type this parser does
-  not read".
+  not read".  A server of type LDAP, with TOTP or without, makes the job
+  `partial`: it says who can log in, and no output has it.
 - **Proxy ARP and Other virtual IPs** — an address the firewall answers
   ARP for, or routes, and that no interface holds: a row that names the
   mode.  An IP alias is carried (below).

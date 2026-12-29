@@ -683,7 +683,11 @@ Every lossy path is severity `warn`.
 - **RADIUS** — `set system radius-server` is not read (a row, `set
   system radius-server`), and no RADIUS server is written onto Junos:
   the matrix declares its host and its secret unsupported, so the
-  job's validation report lists a server the source has.
+  job's validation report lists a server the source has.  `set system
+  radius-server`, `set access radius-server` and `set system
+  tacplus-server` in a source make the job `partial`, since the servers
+  that say who can log in are in no output.  The servers inside a `set
+  access profile` and under `set system accounting` are plain rows.
 - **Voice VLAN** — `set switch-options voip` is a row, and a voice
   VLAN from another platform is not written.
 - **A tunnel's source as an interface**

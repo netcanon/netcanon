@@ -1178,7 +1178,9 @@ lines it has.  That includes the forms of a command the parser reads
 only in one form or only once: an SNMP host or a RADIUS server named
 by an IPv6 address, an `snmpv3 user` line of a form the parser does
 not read, a `vlan` line of a list, and a `password` line that sets no account
-(`password minimum-length`).  A `no logging`
+(`password minimum-length`).  A RADIUS server that is not read, and
+any `tacacs-server host`, also makes the job `partial`: no output has
+the server, and it says who can log in.  A `no logging`
 line's row is those two words: what follows `logging` is a server.
 A line that begins with a word AOS-S configurations are not seen to
 begin with is counted in one row that shows none of its text; the

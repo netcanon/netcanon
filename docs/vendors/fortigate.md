@@ -437,7 +437,10 @@ firewall translation is your primary need, see
   community record was made for such hosts -- one whose hosts may
   query the device with that name, `query-v1-status` and
   `query-v2c-status` being `enable` by default.
-- RADIUS servers — `config user radius` with shared secret
+- RADIUS servers — `config user radius` with shared secret.  An LDAP or
+  TACACS+ server (`config user ldap`, `config user tacacs+`) is not
+  translated and makes the job `partial`, since it says who can log in; a
+  section with no server in it does not
 - DHCP servers — `config system dhcp server`, read as the server
   hands addresses out: every `config ip-range` less every `config
   exclude-range`, as the runs that leaves (ranges that meet or

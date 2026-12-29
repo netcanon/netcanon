@@ -1413,7 +1413,10 @@ BEFORE: dict[str, str] = {
     "real/aruba_aoss/user_contrib_2930m_wc1611.cfg": "c7564d47ad82",
     "synthetic/aruba_aoss/kitchen_sink.cfg": "ff31e3d3fd46",
     "aruba_aoss/show_run_simple.txt": "3f86d912a75c",
-    "real/cisco_iosxe/batfish_cisco_aaa.txt": "efa50219e6d1",
+    # Moved on purpose, by one row and nothing else: its TACACS+ groups
+    # and the servers they name (codecs/_server_groups.py): was
+    # "efa50219e6d1".
+    "real/cisco_iosxe/batfish_cisco_aaa.txt": "4ecf0c513f74",
     # Moved on purpose, by its tunnels' ends and a row and nothing
     # else: `tunnel source` and `tunnel destination` are read, and its
     # `tunnel source dynamic` is listed among the sections not

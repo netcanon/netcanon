@@ -26,9 +26,11 @@ from itertools import pairwise
 from ..._tier3_detection import row_that_holds_the_job
 from ...canonical.intent import CanonicalRADIUSServer
 from ...limits import ticked
-from .._helpers import server_elsewhere_rows
+from .._helpers import a_few_named, server_elsewhere_rows, shown_name
 
 _GROUP_RE = re.compile(r"^aaa\s+group\s+server\s+radius\s+(\S+)", re.IGNORECASE)
+_SERVER_RE = re.compile(r"^radius\s+server\s+(\S+)", re.IGNORECASE)
+_ADDRESS_RE = re.compile(r"^\s+address\s+\S", re.IGNORECASE)
 _BY_NAME_RE = re.compile(r"^\s+server\s+name\s+(\S+)", re.IGNORECASE)
 _BY_ADDRESS_RE = re.compile(r"^\s+server\s+(\S+)", re.IGNORECASE)
 _PRIVATE_RE = re.compile(r"^\s+server-private\s+(\S+)", re.IGNORECASE)
@@ -81,6 +83,34 @@ def _groups(raw: str) -> tuple[list[_Group], bool]:
         elif vrf := _VRF_RE.match(line):
             current.vrf = vrf.group(1)
     return list(groups.values()), every
+
+
+def rows_of_servers_not_read(raw: str, names: Iterable[str]) -> list[str]:
+    """The row for each ``radius server`` of *raw* that is not in *names*,
+    those the parser read: one whose ``address`` is not IPv4 (``address
+    ipv6``), which it does not take, or that has none.  Up to 0.9.0 nothing
+    said that the output has no such server.  The pipeline holds the job for
+    it (:mod:`netcanon.migration._login_servers`).
+    """
+    read = set(names)
+    #: By name, whether the server states an address.
+    lost: dict[str, bool] = {}
+    current = ""
+    for line in ticked(raw.splitlines()):
+        if header := _SERVER_RE.match(line):
+            current = "" if header.group(1) in read else header.group(1)
+            if current:
+                lost.setdefault(current, False)
+        elif line[:1].strip():
+            current = ""
+        elif current and _ADDRESS_RE.match(line):
+            lost[current] = True
+    said = [
+        f"{a_few_named(some)} ({why})"
+        for stated, why in ((True, "its address is not IPv4"), (False, "it states no address"))
+        if (some := [shown_name(name) for name, has_one in lost.items() if has_one is stated])
+    ]
+    return [f"radius server: {', '.join(said)}; not translated"] if said else []
 
 
 def servers_by_table(

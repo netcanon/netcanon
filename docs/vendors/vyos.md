@@ -481,8 +481,11 @@ Deliberately deferred to [Tier
   top whose word no VyOS configuration is seen to begin with) is
   counted in one row that shows none of its text; for a `set` form,
   by the lines as they were written.  What a node the parser reads
-  holds that its reader does not take (`system login radius`, a
-  setting of an `interfaces ethernet` node) has no row of this kind.
+  holds that its reader does not take (a setting of an `interfaces
+  ethernet` node) has no row of this kind.  A RADIUS or TACACS+ server
+  under `system login` has one of its own (`system login radius server`)
+  and makes the job `partial`; one of `disable` is said as a statement
+  not in force.  ⚠️ Up to 0.9.0 neither had a row.
   Up to 0.8.2 each of these was dropped with nothing said.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § B, "A node's path".
 

@@ -258,7 +258,9 @@ is visible, not silent):
   (VLANs are dot1q sub-interfaces); switchport mode / access-VLAN /
   trunk allowed-list / native VLAN / voice-VLAN all drop on render
 - **Management plane** — DHCP server pools, RADIUS servers
-  (host + secret).  (DNS / NTP / syslog servers now round-trip —
+  (host + secret).  A `radius-server host`, a `tacacs-server host` or a
+  group with a server of its own in a source makes the job `partial`: no
+  output has the server, and it says who can log in.  (DNS / NTP / syslog servers now round-trip —
   promotion #13 — and so does the time zone.)
 - **SNMPv3** — no SNMPv3 user is read or written, so neither is a
   host sent SNMPv3 notifications (a row of the parse; a comment line

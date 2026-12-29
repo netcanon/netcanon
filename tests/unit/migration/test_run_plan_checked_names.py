@@ -2825,7 +2825,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # its own for that port, the job of the input with that line is
     # `partial` for the comment on it before a name is checked (-1 a name
     # shared with a hardware port).
-    "juniper_junos": (2, 0, 7, 0, 0, 4, 0),
+    # And from (2, 0, 7, 0, 0, 4, 0): a login server that no output has
+    # holds the job, so the job onto IOS-XE CLI of the input with `set
+    # access radius-server` is `partial` for that before a name is checked
+    # (-1 several).
+    "juniper_junos": (2, 0, 7, 0, 0, 3, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -3085,8 +3089,10 @@ class TestEveryCommittedCapture:
         # of an EOS config onto IOS-XR, which is written the client.
         # And from [40, 0, 31, 2, 23, 13, 0] and 109: -1 at index 0, the job
         # of a Junos config onto OS10, held for its management port's VRF.
-        assert by_reason == [39, 0, 31, 2, 23, 13, 0]
-        assert sum(by_reason) == 108
+        # And from [39, 0, 31, 2, 23, 13, 0] and 108: -1 at index 5, the job
+        # of a Junos config onto IOS-XE CLI, held for its RADIUS servers.
+        assert by_reason == [39, 0, 31, 2, 23, 12, 0]
+        assert sum(by_reason) == 107
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

@@ -1976,6 +1976,17 @@ the policy locally:
   For every other target the pipeline adds a row for each such VLAN, and
   the job is `partial`.
 
+* **`netcanon/migration/_login_servers.py`** and
+  **`netcanon/migration/codecs/_server_groups.py`** -- the RADIUS, TACACS+
+  and LDAP servers no output has.  A parser gives a server it does not
+  read a row, as for any section; the row goes in `LOGIN_SERVER_ROWS` (or
+  how it begins in `LOGIN_ROW_HEADS`) with a typed config in
+  `tests/unit/migration/test_a_login_server_not_in_the_output.py`, and the
+  pipeline holds the job for it.  Leave out of the table a row that can
+  stand for no server.  A codec whose platform has `aaa group server`
+  stanzas adds `rows_of_server_groups(raw)`, given the text with its
+  banners emptied.
+
 * **`with_each_vrf_declared(tree, by_itself, two_tags=...)`**
   (`netcanon/migration/_routing_instances.py`) -- a record for each VRF
   that a port, a static route or a type-5 route names and no record

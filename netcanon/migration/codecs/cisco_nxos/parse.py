@@ -130,6 +130,7 @@ from .._scanner import (
     scan_stanzas,
     without_text_bodies,
 )
+from .._server_groups import rows_of_server_groups
 from .._snmp_reach import agent_off, says_nothing, users_left_out
 from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from .._vtep import Replication, Vtep
@@ -1358,6 +1359,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.vlans = [v for v in intent.vlans if v.id in legitimate_vlan_ids]
 
     intent.dropped_tier3_sections.extend(top_level)
+    intent.dropped_tier3_sections.extend(rows_of_server_groups(raw))
 
     # The VTEP's source interface sends from its first address: the
     # address a target that states one (AOS-CX, VyOS) writes.

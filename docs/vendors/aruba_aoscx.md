@@ -555,7 +555,9 @@ word, and the word after it where that says which command it is
 (`vsx`, `evpn`, `ip dns`, `ip prefix-list`, `ssh server`,
 `spanning-tree priority`, `tacacs-server host`),
 never a value; one row a kind, however
-many lines it has.  A `logging` line's row is the word alone, since
+many lines it has.  A RADIUS or TACACS+ server (`radius-server host`,
+`tacacs-server host`, `aaa group server`) also makes the job `partial`:
+no output has it, and it says who can log in.  A `logging` line's row is the word alone, since
 AOS-CX takes a syslog server's host name right after it.  That
 includes the forms of a command the parser
 reads only in one form or only once: an `ntp server` line with a
