@@ -220,12 +220,25 @@ translatable with caveats:
   its VRF.  Under a VLAN map it gives both numbers (`VLAN 40 (20 in
   the source)`).  ⚠️ Up to 0.8.2 there was no line of either kind, and
   from Junos the job could stay `completed`.
-- **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — the codec
-  reads a DHCP client (`ipv4 address dhcp`, `ipv6 address dhcp`, which
-  Cisco gives for a management port) and writes none: the interface is
-  written without one, a row of the job names it, and the job is
-  `partial`.  ⚠️ Up to 0.9.0 no row did, the lines were not read, and
-  the job could say `completed`.
+- **`/interfaces/interface/{dhcp-client,dhcp-client-v6}`** — a DHCP
+  client (`ipv4 address dhcp`, `ipv6 address dhcp`) is read on every
+  interface and written on a management port and on a `BVI`: Cisco's
+  guide for the NCS 540 (IOS XR 26.1.x) says "DHCPv4 or DHCPv6 client can
+  be enabled only on management and BVI interfaces."  It does not say
+  since which release, and its guide for IOS XR 4.3 (XR 12000) names
+  management interfaces alone: if your release refuses the line on a
+  `BVI`, set the address by hand.  Any other interface is written without
+  its client, and a row of the job names it; so is an IPv6 address made
+  from a router's advertisements, which has no form here.  The first
+  guide has "Either DHCPv4, DHCPv6, static IPv4, or static IPv6" on an
+  interface, and the one for the NCS 1020 (24.3) shows both clients on
+  one port.  So the first is taken for each family by itself, and not for
+  a link-local address, of which neither says anything: beside a static
+  address the client is left out under a `! review:` line ahead of the
+  stanza that asks you to choose one.  Each of these holds
+  the job `partial`.  ⚠️ Up to 0.9.0 no output had a client, the lines
+  were not read, no row named the interface, and the job could say
+  `completed`.
 
 Every lossy path is severity `warn`: the job lists it, and the path
 alone leaves the job `completed` (a comment line, or a port name left

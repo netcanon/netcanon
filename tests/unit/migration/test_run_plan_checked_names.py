@@ -2509,7 +2509,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (0, 0, 4, 0, 0, 1): IOS-XR's output has no DHCP client, and
     # the one input with a client is `partial` for the row that names it
     # before a name is checked (-1 several).
-    "arista_eos": (0, 0, 4, 0, 0, 0, 0),
+    # And back, from (0, 0, 4, 0, 0, 0): IOS-XR's output has the client of
+    # its management port, so that input's job is held by its names alone:
+    # the lanes and the `Vlan1` IOS-XR has no name for (+1 several).
+    "arista_eos": (0, 0, 4, 0, 0, 1, 0),
     # From (0, 0, 6, 0, 0, 0): onto Junos the global table has one
     # loopback, unit 0 of lo0.  The two arch3 leafs have `loopback 0`
     # and `loopback 1` there; `loopback 1` was written `lo1`, an
@@ -3073,8 +3076,10 @@ class TestEveryCommittedCapture:
         # OS10 jobs held the same way, now that their IPv6 client is read.
         # And from [39, 0, 31, 2, 23, 12, 0] and 107: +1 at index 0, the
         # job of an OPNsense config onto OS10, which is written the client.
-        assert by_reason == [40, 0, 31, 2, 23, 12, 0]
-        assert sum(by_reason) == 108
+        # And from [40, 0, 31, 2, 23, 12, 0] and 108: +1 at index 5, the job
+        # of an EOS config onto IOS-XR, which is written the client.
+        assert by_reason == [40, 0, 31, 2, 23, 13, 0]
+        assert sum(by_reason) == 109
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

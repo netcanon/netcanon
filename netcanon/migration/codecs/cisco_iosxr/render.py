@@ -72,6 +72,7 @@ from .._helpers import (
     written_as_a_vrf_said,
 )
 from . import port_names as _port_names
+from .dhcp_clients import NO_CLIENT, ClientLines, client_lines
 from .snmp import snmp_lines
 
 #: Canonical algorithm token -> the IOS-XR keyword + type that consumes it.
@@ -199,14 +200,18 @@ def render_intent(tree: CanonicalIntent) -> str:
     # ── Interfaces (XR show-output-ish order) ──
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     two_vrfs = two_vrfs_by_name(tree.interfaces)
-    for iface in vrf_on_its_first_record(
+    ordered = vrf_on_its_first_record(
         _sort_interfaces_iosxr(tree.interfaces), switches=False,
-    ):
+    )
+    clients = client_lines(ordered)
+    for place, iface in enumerate(ordered):
         # Ahead of the stanza: a ``!`` inside it ends the mode it is in.
         lines.extend(two_vrfs_lines(
             iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf", "",
         ))
-        lines.extend(_render_interface(iface, lag_mode_by_name, tree.source_vendor))
+        lines.extend(_render_interface(
+            iface, lag_mode_by_name, tree.source_vendor, clients.get(place, NO_CLIENT),
+        ))
     lines.extend(_vlan_address_reviews(tree))
 
     # ── Static routes (default VRF + per-VRF) ──
@@ -491,7 +496,9 @@ def _stated_mtu(iface) -> int:
     return mtu_written("cisco_iosxr", iface.mtu, tags=tags)
 
 
-def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list[str]:
+def _render_interface(
+    iface, lag_mode_by_name: dict, source_vendor: str, clients: ClientLines = NO_CLIENT,
+) -> list[str]:
     """Render one ``interface <name>`` stanza (``!``-terminated).
 
     IPv4 emits the dotted-mask form (``ipv4 address X Y``); IPv6 emits
@@ -515,6 +522,8 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
         lag_mode_by_name: Each bundle's mode, by its name.
         source_vendor: The tree's ``source_vendor``, for whether a
             tunnel of no kind is said (:func:`_tunnel_lines`).
+        clients: The lines of the addresses it takes from a DHCP server
+            (:func:`.dhcp_clients.client_lines`).
 
     Returns:
         The stanza's lines, its review lines first.
@@ -529,6 +538,7 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
             [*iface.ipv4_addresses, *iface.ipv6_addresses], f"interface {iface.name}",
         )
     ]
+    said += clients.said
     block = [*said, f"interface {iface.name}"]
     if iface.description:
         block.append(f" description {iface.description}")
@@ -552,6 +562,7 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
             if iface.dot1q_inner_vlan is not None else ""
         )
         block.append(f" encapsulation dot1q {iface.dot1q_vlan}{second}")
+    block.extend(clients.ipv4)
     for addr in iface.ipv4_addresses:
         line = f" ipv4 address {addr.ip} {_prefix_to_mask(addr.prefix_length, vendor='cisco_iosxr')}"
         if addr.is_secondary:
@@ -560,6 +571,7 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
     ip_mtu = ip_mtu_written("cisco_iosxr", iface)
     if ip_mtu is not None:
         block.append(f" ipv4 mtu {ip_mtu}")
+    block.extend(clients.ipv6)
     # A link-local address is said to be one on IOS XR, and has no prefix
     # length (Cisco's ASR 9000 command reference).  Up to 0.8.2 it was
     # written as a global one.

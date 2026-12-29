@@ -74,6 +74,7 @@ from .._input_shape import detect_input_shape
 from ..base import CodecBase
 from ..registry import register
 from . import port_names as _port_names
+from .dhcp_clients import left_out
 from .parse import parse_intent, without_banner_bodies
 from .render import render_intent
 
@@ -160,9 +161,12 @@ _NOT_RENDERED: tuple[tuple[str, tuple[str, ...]], ...] = (
 #: test_a_supported_path_is_written.py`` holds the matrix to the render.
 _DROPPED: tuple[tuple[str, tuple[str, ...]], ...] = (
     (
-        "The codec reads a DHCP client (`ipv4 address dhcp`, `ipv6 "
-        "address dhcp`) and writes none: the interface is written without "
-        "one, a row of the job names it, and the job is `partial`.",
+        "A DHCP client (`ipv4 address dhcp`, `ipv6 address dhcp`) is "
+        "read on every interface and written on a management port and on "
+        "a `BVI`, the two kinds Cisco gives it for: another interface is "
+        "written without one, and a row of the job names it.  Beside a static "
+        "address of its family the client is left out under a review "
+        "line.  Each holds the job `partial`.",
         (
             "/interfaces/interface/dhcp-client",
             "/interfaces/interface/dhcp-client-v6",
@@ -793,8 +797,9 @@ class CiscoIOSXRCodec(CodecBase):
         return intent
 
     def clients_left_out(self, iface: Any) -> tuple[str, ...]:
-        """No client is written."""
-        return ("ipv4", "ipv6")
+        """A DHCP client is written on a management port
+        (:func:`.dhcp_clients.left_out`)."""
+        return left_out(iface)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

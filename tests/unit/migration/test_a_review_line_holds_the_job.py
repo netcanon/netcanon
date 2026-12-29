@@ -1075,6 +1075,19 @@ def _dhcp_clients_a_target_writes_no_line_for() -> CanonicalIntent:
     )
 
 
+def _an_iosxr_management_port_with_both() -> CanonicalIntent:
+    """A DHCP client of each family beside a static address on the
+    management port of IOS XR, which takes one of the two."""
+    return CanonicalIntent(
+        hostname="s61",
+        interfaces=[CanonicalInterface(
+            name="MgmtEth0/RP0/CPU0/0", dhcp_client=True, dhcp_client_v6="dhcp6",
+            ipv4_addresses=[_address("192.0.2.50", 24)],
+            ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:50::1", prefix_length=64)],
+        )],
+    )
+
+
 def _vrrp_groups_eos_cannot_write_whole() -> CanonicalIntent:
     """VRRP groups with what no EOS statement takes: a number past 255;
     a priority of 255, a description past 80 characters, an interval
@@ -1509,6 +1522,7 @@ def _vlans_of_one_name() -> CanonicalIntent:
 
 
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
+    "an IOS XR management port with both": _an_iosxr_management_port_with_both,
     "VLANs of one name": _vlans_of_one_name,
     "VLAN interfaces under other names": _vlan_interfaces_under_other_names,
     "each kind": _each_kind,

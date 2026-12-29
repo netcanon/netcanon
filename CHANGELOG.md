@@ -28,6 +28,14 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An IOS XR output has the DHCP clients of a management port and of a
+  `BVI`.**  `ipv4 address dhcp` and `ipv6 address dhcp` are written on
+  the two kinds of interface where Cisco's guide for IOS XR 26.1.x allows
+  a client; up to 0.9.0 no output had one, and nothing named the
+  interface.  Beside a static address of the same family the client is
+  not written: a comment line asks you to choose one, and the job is
+  `partial`.  A client on any other interface, and an IPv6 address made
+  from a router's advertisements, has a row, and the job is `partial`.
 - **An AOS-CX output has the DHCP and IPv6 clients of its VLAN
   interfaces.**  `ip dhcp` and `ipv6 dhcp` are written on a VLAN
   interface, and `ipv6 address autoconfig` on a VLAN interface and on a
@@ -187,9 +195,9 @@ timestamp if your timezone matters for an audit.
   OS10, IOS XR, RouterOS and IOS-XE NETCONF outputs left out an address
   from a DHCPv6 server or a router's advertisements, and AOS-CX (off the
   management port), IOS XR and the NETCONF form an IPv4 DHCP client too,
-  and the job could say `completed`.  AOS-CX, AOS-S, NX-OS and OS10
-  are written the clients they have a line for now (entries of their
-  own); elsewhere a row names each such interface, and the job is
+  and the job could say `completed`.  AOS-CX, AOS-S, IOS XR,
+  NX-OS and OS10 are written the clients they have a line for now
+  (entries of their own); elsewhere a row names each such interface, and the job is
   `partial`.  A port with nothing but an IPv6 client
   is written `no switchport` on NX-OS and OS10, where it came out as a
   switched port, and is said to stay in the default VLAN on AOS-S.  The

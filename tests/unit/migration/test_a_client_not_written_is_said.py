@@ -170,6 +170,7 @@ def _stanza(rendered: str, name: str) -> str:
     ("cisco_nxos", "mgmt0", "Ethernet1/5", "ip address dhcp"),
     ("dell_os10", "mgmt1/1/1", "ethernet1/1/5", "ip address dhcp"),
     ("aruba_aoscx", "mgmt", "1/1/5", "ip dhcp"),
+    ("cisco_iosxr", "MgmtEth0/RP0/CPU0/0", "GigabitEthernet0/0/0/5", "ipv4 address dhcp"),
 ])
 def test_the_management_port_is_the_targets(target: str, mgmt: str, front: str, client: str) -> None:
     """The row, OS10's line on host mode and ``no switchport`` go by the
@@ -187,13 +188,13 @@ def test_the_management_port_is_the_targets(target: str, mgmt: str, front: str, 
             get_codec("cisco_iosxe_cli"), get_codec(target), text, port_rename_map=port_map,
         )
         stanza = _stanza(job.rendered, name)
-        is_written = target != "aruba_aoscx" or name == mgmt
-        if not is_written:
+        is_written = name == mgmt or target not in ("aruba_aoscx", "cisco_iosxr")
+        if target == "aruba_aoscx" and not is_written:
             # An AOS-CX port takes the address made from advertisements
             # and no DHCP client.
             both = f"takes {_V4}{_BY_HAND}"
         assert (client in stanza) is is_written, job.rendered
-        assert ("no switchport" in stanza) is (name == front and target != "aruba_aoscx"), stanza
+        assert ("no switchport" in stanza) is (name == front and is_written), stanza
         if target == "dell_os10":
             # The management port forwards nothing, so host mode takes
             # nothing from it.
