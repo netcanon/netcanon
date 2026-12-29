@@ -39,6 +39,9 @@ Surface (Phase 1 = Tier-1; Phase 2 adds the L2 + LAG + users surface):
   ``interface lag 1.201``) → a :class:`CanonicalInterface` whose
   ``dot1q_vlan`` is the tag its ``encapsulation dot1q <VLAN-ID>``
   states, read whole (:func:`_tag_read`).
+* the management port (``interface mgmt``) is in a VRF ``mgmt`` that no
+  line states, and its ``default-gateway`` is that VRF's default route;
+  both are inferred (:mod:`.management_vrf` says from what).
 * ``user <name> group <group> password <ciphertext|plaintext> <value>``
   (Phase 2) → :class:`CanonicalLocalUser` (``group`` → role;
   administrators → priv 15, else 1; the keyword, not the value's shape,
@@ -164,6 +167,7 @@ from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from ..base import ParseError
 from . import port_names as _port_names
 from .management_plane import DEFAULT_VRF, read_management_plane
+from .management_vrf import give_the_management_vrf, read_the_gateway
 
 logger = logging.getLogger(__name__)
 
@@ -470,9 +474,8 @@ _ACTIVE_GW_V6_IP_RE = re.compile(
     r"^[^\S\n]+active-gateway[^\S\n]+ipv6[^\S\n]+(\S+)[^\S\n]*$",
     re.IGNORECASE,
 )
-#: The management port's gateway (``interface mgmt``: ``default-gateway
-#: <address>``), the default route of the ``mgmt`` VRF, which the tree
-#: does not hold as such.
+#: A ``default-gateway`` line.  The management port's is read as the
+#: default route of its VRF (:mod:`.management_vrf`); any other is a row.
 _MGMT_GATEWAY_RE = re.compile(r"^[^\S\n]+default-gateway\b", re.IGNORECASE)
 #: An ``ip static`` line, read only in the form below; any other is a
 #: row.
@@ -529,8 +532,9 @@ _NOT_READ: dict[str, str] = {
     "hash": HASH_NOT_READ,
 }
 #: The kinds whose row holds the job ``partial``: the interface has no
-#: address in the output where the switch gives it one.
-_LEAVES_NO_ADDRESS = frozenset({"ip static", "ip dhcp"})
+#: address, or no way out of its network, in the output where the switch
+#: gives it one.
+_LEAVES_NO_ADDRESS = frozenset({"ip static", "ip dhcp", "default-gateway"})
 #: How many interfaces a row names; the rest are counted.
 _NAMED_IN_A_ROW = 3
 
@@ -1301,7 +1305,8 @@ def parse_intent(raw: str) -> CanonicalIntent:
     not_read: dict[str, dict[str, None]] = {}
     vrrp = _VrrpRead(_ROUTER_VRRP_RE.search(raw) is not None)
     stated = _address_lines()
-    intent.interfaces = _parse_interfaces(raw, not_read, vrrp, stated)
+    gateways: dict[int, str] = {}
+    intent.interfaces = _parse_interfaces(raw, not_read, vrrp, stated, gateways)
     intent.dropped_tier3_sections.extend(_not_read_rows(not_read))
     intent.dropped_tier3_sections.extend(rows_of_headers(
         raw, _IFACE_RE.match, _iface_name, intent.interfaces,
@@ -1353,6 +1358,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
     intent.dropped_tier3_sections.extend(vtep_rows)
     _give_l3_vnis(intent, l3_by_vrf)
+    # After every VRF and route the config states: the VRF of the
+    # management port, which it does not, and the port's gateway.
+    give_the_management_vrf(intent, gateways)
     # The VTEP's ``source ip`` is an address: the interface whose first
     # address it is is the source a target that names one writes.
     vtep_source_by_its_address(intent)
@@ -1577,6 +1585,8 @@ def _new_iface_scratch(name: str) -> dict:
         "ipv4": [],
         "ipv6": [],
         "vrf": "",
+        # The management port's ``default-gateway``, by its family.
+        "gateways": {},
         "switchport_mode": None,
         "access_vlan": None,
         "trunk_native": None,
@@ -1641,6 +1651,8 @@ def _on_what_no_reader_takes(
         current["vrrp_block"] = None
         kind = "vrrp"
     elif _MGMT_GATEWAY_RE.match(line):
+        if read_the_gateway(current["name"], line, current["gateways"]):
+            return True
         kind = "default-gateway"
     elif _IP_STATIC_RE.match(line):
         if _read_the_management_address(current, line):
@@ -1929,6 +1941,7 @@ def _on_an_address_line(line: str, current: dict, stated: AddressLines) -> bool:
 def _parse_interfaces(
     raw: str, not_read: dict[str, dict[str, None]] | None = None,
     vrrp: _VrrpRead | None = None, stated: AddressLines | None = None,
+    gateways: dict[int, str] | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from AOS-CX config text.
 
@@ -1946,8 +1959,9 @@ def _parse_interfaces(
         raw: The config text.
         not_read: Filled, where given, with the interfaces that state
             what no reader takes, by kind (a key of ``_NOT_READ``):
-            a VRRP group, an IPv6 active gateway, the management
-            port's gateway, an ``ip static`` that is not the
+            a VRRP group, an IPv6 active gateway, a
+            ``default-gateway`` that is not the management
+            port's, an ``ip static`` that is not the
             management port's address, an ``ip dhcp`` of neither
             it nor a VLAN interface.  The lines of a ``vrrp``
             block are the group's, and are not read as the
@@ -1961,6 +1975,8 @@ def _parse_interfaces(
             beside those of the tree, and the words behind each address,
             for the records and the rows
             (:class:`.._address_lines.AddressLines`).
+        gateways: Filled, where given, with the management port's
+            gateway, by its family (:func:`.management_vrf.read_the_gateway`).
 
     Returns:
         The interfaces, in the order their stanzas open.
@@ -2111,7 +2127,7 @@ def _parse_interfaces(
         is_header=_IFACE_RE.match,
         open_scratch=_open,
         on_line=_first_what_no_reader_takes(_on_line, noted),
-        build=_building(trunks, noted, vrrp),
+        build=_building(trunks, noted, vrrp, {} if gateways is None else gateways),
         is_terminator=lambda line: bool(line) and not line[0].isspace(),
         one_of=lambda m: one_interface(_iface_name(m)),
         place=("vrrp_depth", "vrrp_block"),
@@ -2180,18 +2196,20 @@ def _on_a_gateway_line(
 
 def _building(
     trunks: TrunksByName, noted: dict[str, dict[str, None]],
-    vrrp: _VrrpRead,
+    vrrp: _VrrpRead, gateways: dict[int, str],
 ) -> Callable[[dict], CanonicalInterface]:
     """The build step of :func:`_parse_interfaces`: the interface of
     a stanza's scratch, its trunk kept by *trunks*, an IPv4 active
     gateway that no address of it takes (:func:`_gateways_of_v4`) and
     its IPv6 active gateway where no address of it holds the gateway
     (:func:`_gateway_of_v6`) noted in *noted*, a tunnel noted there
-    (:func:`_is_a_tunnel`), and its VRRP groups made by *vrrp*."""
+    (:func:`_is_a_tunnel`), its VRRP groups made by *vrrp*, and the
+    management port's gateways put into *gateways*."""
 
     def build(scratch: dict) -> CanonicalInterface:
         iface = _build_canonical_interface(scratch)
         iface.vrrp_groups = vrrp.groups(scratch)
+        gateways.update(scratch["gateways"])
         if _is_a_tunnel(scratch["name"]):
             noted.setdefault("tunnel", {})[scratch["name"]] = None
         placed = sum(1 for a in iface.ipv4_addresses if a.virtual_gateway_address)

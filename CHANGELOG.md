@@ -28,6 +28,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An AOS-CX management port is read in its own VRF, with its
+  gateway.**  AOS-CX prints `interface mgmt` with no VRF line and its
+  gateway as `default-gateway` under the port.  Up to 0.9.0 the port was
+  read as in no VRF, so every other platform's output had it in one
+  routing table with the front ports, and the gateway was left out under a
+  row that did not hold the job.  The port is now read as in VRF `mgmt`
+  and the gateway, IPv4 or IPv6, as that VRF's default route.  That VRF is
+  inferred, not stated by a page found; the vendor page says from what.
+  Onto AOS-CX the VRF has no line of its own, the default route is
+  `default-gateway`, and any other route of the VRF gets a review line and
+  makes the job `partial`.  Onto NX-OS the port and its route go in VRF
+  `management` with no line that says so, since the config names no VRF;
+  nor does a management port with no address, in a VRF with no route, get
+  one any more.  Onto AOS-S, a VRF of any source that holds the port that
+  lands on `oobm` and nothing else no longer makes the job `partial`: the
+  switch keeps that port apart by itself.  The sanitiser keeps the VRF
+  name `mgmt` of an AOS-CX config, which is the switch's own, and still
+  renames every other.
 - **Onto NX-OS the management port goes in VRF `management`.**  By Cisco's
   guide `mgmt0` can be in no other.  Up to 0.9.0 a port that came from
   `Mgmt-vrf`, `MGMT` or a VRF of any other name was written in a VRF of

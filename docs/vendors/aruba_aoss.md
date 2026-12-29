@@ -893,7 +893,9 @@ Declared `unsupported`, so a job onto AOS-S that holds one is
   instance type) -- AOS-S has no VRF.  None is written; an
   interface in one is written without it (the OOBM port aside, see
   `config/vrf` above), and a route in one is left out under a `;
-  review:` line.
+  review:` line.  A VRF that holds the port that lands on `oobm` and
+  nothing else (no route, no other interface, no field but its name)
+  is not listed: the switch keeps that port apart with no VRF.
 - **VXLAN** (`/vxlan-vnis/vni` and every field of a VNI) and **EVPN
   Type-5 routes**.
 - **An interface's IP or IPv6 MTU** (`config/ip-mtu`, `ipv6-mtu`, and

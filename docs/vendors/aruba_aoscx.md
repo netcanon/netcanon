@@ -59,15 +59,18 @@ and the symmetric-IRB L3 VNI of a VRF.
   `vlan101`.  The management port's
   address (`ip static <address>/<length>` under `interface mgmt`,
   the form the switch prints and HPE's hardening guide for AOS-CX
-  10.x gives) is read as the port's address.  Its gateway
-  (`default-gateway`) is not read, and a row of
-  `dropped_tier3_sections` names it (`interface default-gateway: the
-  default gateway of 1 interface(s) (mgmt) is not read`), as one
-  names an `ip static` of any other form.  Its `ip dhcp` is read as
+  10.x gives) is read as the port's address.  The port is read as in a
+  VRF `mgmt`, and its `default-gateway` (IPv4 or IPv6) as the default
+  route of that VRF; see "The management port's VRF is not in the
+  config" below.  A `default-gateway` of any other form, or under another
+  interface, is a row of `dropped_tier3_sections` (`interface
+  default-gateway: ...`), as an `ip static` of any other form is.  Its
+  `ip dhcp` is read as
   the port's DHCP client, as a VLAN interface's is; under another
-  interface `ip dhcp` is a row.  The rows of `ip dhcp` and `ip static`
-  hold the job `partial`, since the interface has no address in the
-  output (⚠️ up to 0.9.0 the job could say `completed`).  Onto AOS-CX the
+  interface `ip dhcp` is a row.  The rows of `ip dhcp`, `ip static` and
+  `default-gateway` hold the job `partial`, since the interface has no
+  address, or no gateway, in the output (⚠️ up to 0.9.0 the job could say
+  `completed`).  Onto AOS-CX the
   management port is written `ip dhcp` if it takes its address from DHCP,
   and otherwise its first IPv4 address
   as `ip static`, from any vendor; any other address is a `!`
@@ -886,6 +889,27 @@ translate it again from `show running-config` as the switch prints it.
   Where interfaces that a port map gives one name are in two VRFs, no
   line is written, a review line asks you to choose one, and the job is
   `partial`.
+- **The management port's VRF is not in the config.**  AOS-CX prints
+  `interface mgmt` with no `vrf attach`, no `vrf mgmt` for it, and its
+  gateway as `default-gateway <address>` under the port.  Netcanon reads
+  the port as in a VRF `mgmt` and the gateway as that VRF's default
+  route.  **This is inferred**; no HPE page found says it in so many
+  words.  It rests on the printed form in every config tried, on the
+  services that name the VRF with nothing that declares it (`ntp vrf
+  mgmt`, `ssh server vrf mgmt`), and on HPE's text for Central, which
+  gives the gateway as the Management VRF's route.  A `vrf attach` that a
+  config states on the port wins over it, and a port with no address and
+  no gateway is read as in no VRF.  Onto NX-OS the port is written in
+  `management`, with a review line where the config names the port's VRF
+  and with none where it does not, and onto any other platform that has VRFs in a VRF `mgmt`.
+  Onto AOS-CX a port `mgmt` in VRF `mgmt` is written with no
+  VRF line, and the VRF's default route as `default-gateway`, for a port
+  with a static address.  Any other route of the VRF is written `ip route
+  ... vrf mgmt` under a review line, and the job is `partial`: no page
+  found shows such a route on the switch.  ⚠️ Up to 0.9.0 the port was
+  read as in no VRF, so its output shared a routing table with the front
+  ports, and the gateway was left out under a row that did not hold the
+  job: check an output of 0.9.0 or earlier.
 - **Another interface in VRF `mgmt`.**  AOS-CX has its port `mgmt` in a
   VRF of that name.  An interface that another platform's config has in
   a VRF `mgmt` is written with `vrf attach mgmt` under a review line, and
@@ -908,7 +932,8 @@ translate it again from `show running-config` as the switch prints it.
   1 to 255, and the 6200 takes no distance.  A source's management
   VRF keeps its name: a route of NX-OS's `management` is written
   into a VRF of that name, not into the switch's own `mgmt`, and
-  `mgmt` is written as it stands onto every target.  `name`, `tag`,
+  `mgmt` is written as it stands onto every target but NX-OS, whose
+  management port can be in `management` alone.  `name`, `tag`,
   `track` and `bfd` are read past: a tracked route is translated as
   a route that is always installed.  ⚠️ Up to 0.7.7 a distance was
   written as a bare number after the next hop, a form no AOS-CX

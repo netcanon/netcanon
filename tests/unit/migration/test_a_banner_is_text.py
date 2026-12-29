@@ -1353,13 +1353,28 @@ def _digest(codec: str, path: str) -> str:
 #: list, the rest of each tree as it was
 #: (``test_a_filter_in_use_is_named.py``).
 BEFORE: dict[str, str] = {
-    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "23e2e2282c7e",
-    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "9157d50dcde4",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "e36df4fc80e6",
-    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "83a3592c2bbd",
+    # Moved on purpose, by its management port's VRF and gateway and nothing
+    # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
+    # "23e2e2282c7e".
+    "real/aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg": "9407eff81029",
+    # Moved on purpose, by its management port's VRF and gateway and nothing
+    # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
+    # "9157d50dcde4".
+    "real/aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg": "108a38e432a2",
+    # Moved on purpose, by its management port's VRF and gateway and nothing
+    # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
+    # "e36df4fc80e6".
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg": "d15cddf12b7e",
+    # Moved on purpose, by its management port's VRF and gateway and nothing
+    # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
+    # "83a3592c2bbd".
+    "real/aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg": "df01167041ed",
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "c6c0276349ce".
-    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "f6725d7b622c",
+    # And again, by its management port's VRF and gateway and nothing
+    # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
+    # "f6725d7b622c".
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "d9fadee5cdbe",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
     # And again, by one row and nothing else: its `snmp-server vrf
@@ -1368,7 +1383,10 @@ BEFORE: dict[str, str] = {
     # was "40f4fe449bdd".
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "371c26e1121e".
-    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "e00a103a5d4f",
+    # And again, by its management port's VRF and gateway and nothing
+    # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
+    # "e00a103a5d4f".
+    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "5cbfbd5de6d1",
     "synthetic/aruba_aoscx/kitchen_sink.cfg": "788b562a1a59",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read

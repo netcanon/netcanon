@@ -944,6 +944,23 @@ class CodecBase(ABC):
         ]
         return said
 
+    def keeps_apart(self, port_name: str) -> bool:
+        """Whether the platform keeps the port named *port_name* apart from
+        the ports it forwards between by itself, with no VRF stated for it.
+
+        The validation then does not count a VRF that holds that one port
+        and nothing else as lost
+        (:func:`netcanon.migration._routing_instances.without_vrfs_kept_apart`).
+        The default is False.
+
+        Args:
+            port_name: A port's name on this platform.
+
+        Returns:
+            True for the management port of such a platform.
+        """
+        return False
+
     def aggregate_written_for(self, lag_name: str) -> bool:
         """Whether :meth:`render` writes the member ports of the LAG
         named *lag_name* into an aggregate.

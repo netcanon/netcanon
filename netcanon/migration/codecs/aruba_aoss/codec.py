@@ -898,6 +898,10 @@ class ArubaAOSSCodec(CodecBase):
             *self.credential_warnings(tree, "AOS-S"),
         ]
 
+    def keeps_apart(self, port_name: str) -> bool:
+        """HPE has ``oobm`` as a management plane apart from the data plane."""
+        return port_name == "oobm"
+
     def refuses_snmpv3_user(self, user: Any, source_vendor: str) -> bool:
         """The question the renderer asks of an SNMPv3 user
         (:func:`.render.refuses_snmpv3_user`)."""

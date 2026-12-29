@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from ..migration._routing_instances import without_vrfs_kept_apart
 from ..migration.codecs.base import CodecBase
 from ..models.diff import CompatibilityReport
 from ..models.migration import (
@@ -103,6 +104,10 @@ def validate_against(
     * Any remaining ``lossy`` path → severity ``warn``.
     * Otherwise → severity ``ok``.
 
+    A VRF that holds the management port alone is not counted against a
+    target that keeps that port apart by itself
+    (:meth:`~netcanon.migration.codecs.base.CodecBase.keeps_apart`).
+
     ``reasons`` is populated with one-liners the UI can show verbatim
     in the banner (same shape as ``CompatibilityReport.reasons`` in
     :mod:`netcanon.models.diff`).
@@ -117,7 +122,8 @@ def validate_against(
             for legacy callers that still pass flat ``dict[str, str]``.
     """
     supported, lossy, unsupported = classify_tree(
-        tree, target.capabilities, source=source
+        without_vrfs_kept_apart(tree, target),
+        target.capabilities, source=source,
     )
     reasons: list[str] = []
 

@@ -502,6 +502,12 @@ class CanonicalInterface(BaseModel):
     #: IOS-XE with the lines it has: a router takes no ``no switchport``.
     #: A note for the renderers, in no answer of the API.
     _routed_by_its_address: bool = PrivateAttr(default=False)
+    #: Whether ``vrf`` is where the source's platform keeps its management
+    #: port, and no line of the config names it (AOS-CX ``mgmt``).  A
+    #: renderer that writes the port in its own platform's VRF then has
+    #: nothing to say of the name.
+    #: A note for the renderers, in no answer of the API.
+    _vrf_unstated: bool = PrivateAttr(default=False)
 
     def model_post_init(self, context: Any, /) -> None:
         charge("interfaces", 1, self.__dict__.get("name", ""))

@@ -102,7 +102,8 @@ Field-typed rules (counter-per-session):
   ``CanonicalEvpnType5Route.vrf``) → ``vrf-N`` — a VRF name can encode
   customer / tenant identity (``Tenant_A``); cross-reference-stable so the
   routing-instance definition and every ``vrf <name>`` reference rename
-  together (same risk class as a VLAN name)
+  together (same risk class as a VLAN name).  AOS-CX's own ``mgmt`` is no
+  operator's name and stays
 * ``CanonicalIntent.dropped_tier3_sections``, ``raw_sections`` and
   ``group_content`` (with the ``apply_groups`` that name the groups)
   → stripped entirely: each holds text as it was written, which may
@@ -336,7 +337,7 @@ def sanitize_intent(  # noqa: C901
         With ``in_place``, ``sanitized_intent`` is ``intent``.
     """
     sanitized = intent if in_place else intent.model_copy(deep=True)
-    table = _SubstitutionTable()
+    table = _SubstitutionTable(_VRFS_OF_THE_PLATFORM.get(sanitized.source_vendor, frozenset()))
     subs: list[Substitution] = []
 
     # ---- top-level scalars ----
@@ -405,12 +406,13 @@ def sanitize_intent(  # noqa: C901
 
         if iface.vrf:
             new_vrf = table.redact_vrf_name(iface.vrf)
-            subs.append(Substitution(
-                category="vrf-name",
-                field=f"interfaces[{i}].vrf",
-                original=iface.vrf,
-                redacted=new_vrf,
-            ))
+            if new_vrf != iface.vrf:
+                subs.append(Substitution(
+                    category="vrf-name",
+                    field=f"interfaces[{i}].vrf",
+                    original=iface.vrf,
+                    redacted=new_vrf,
+                ))
             iface.vrf = new_vrf
 
         # A tunnel's two ends.  The source interface is a port name and
@@ -989,12 +991,13 @@ def sanitize_intent(  # noqa: C901
             route.description = "description redacted"
         if route.vrf:
             new_vrf = table.redact_vrf_name(route.vrf)
-            subs.append(Substitution(
-                category="vrf-name",
-                field=f"static_routes[{i}].vrf",
-                original=route.vrf,
-                redacted=new_vrf,
-            ))
+            if new_vrf != route.vrf:
+                subs.append(Substitution(
+                    category="vrf-name",
+                    field=f"static_routes[{i}].vrf",
+                    original=route.vrf,
+                    redacted=new_vrf,
+                ))
             route.vrf = new_vrf
 
     # ---- Tier-3 carry-through — strip entirely ----
@@ -1122,12 +1125,13 @@ def sanitize_intent(  # noqa: C901
     for i, r5 in enumerate(sanitized.evpn_type5_routes):
         if r5.vrf:
             new_vrf = table.redact_vrf_name(r5.vrf)
-            subs.append(Substitution(
-                category="vrf-name",
-                field=f"evpn_type5_routes[{i}].vrf",
-                original=r5.vrf,
-                redacted=new_vrf,
-            ))
+            if new_vrf != r5.vrf:
+                subs.append(Substitution(
+                    category="vrf-name",
+                    field=f"evpn_type5_routes[{i}].vrf",
+                    original=r5.vrf,
+                    redacted=new_vrf,
+                ))
             r5.vrf = new_vrf
         r5.rt_imports = _redact_route_target_list(
             r5.rt_imports, f"evpn_type5_routes[{i}].rt_imports", table, subs
@@ -1223,15 +1227,27 @@ def _embedded_public_ipv4(
     return None
 
 
+#: The VRFs a platform names itself, by codec, where its parser puts the
+#: name in the tree and no line of the config states it.
+_VRFS_OF_THE_PLATFORM: dict[str, frozenset[str]] = {
+    "aruba_aoscx": frozenset({"mgmt"}),
+}
+
+
 class _SubstitutionTable:
     """Per-session redaction table.
 
     Same input value → same output across the whole config so
     cross-references survive (a hostname referenced in 5 places gets
     the same redacted value all 5 times).
+
+    Args:
+        vrfs_kept: The VRF names that are the platform's, not the
+            operator's, and stay as they are.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, vrfs_kept: frozenset[str] = frozenset()) -> None:
+        self._vrfs_kept = vrfs_kept
         self._hostnames: dict[str, str] = {}
         self._domains: dict[str, str] = {}
         self._ipv4: dict[str, str] = {}
@@ -1587,7 +1603,13 @@ class _SubstitutionTable:
         the rename MUST be cross-reference-stable: same input -> same
         ``vrf-N`` placeholder everywhere, or the round-trip breaks (a renamed
         ``ip route vrf <name>`` would dangle off its definition).
+
+        A name the platform gives is not the operator's, and stays
+        (:data:`_VRFS_OF_THE_PLATFORM`): under another, the management
+        port of an AOS-CX switch would be in a VRF it is not in.
         """
+        if name in self._vrfs_kept:
+            return name
         if name not in self._vrf_names:
             self._vrf_names[name] = f"vrf-{len(self._vrf_names) + 1}"
         return self._vrf_names[name]

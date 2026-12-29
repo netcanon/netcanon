@@ -76,7 +76,10 @@ class ManagementVrfs:
 
         Returns:
             The tree to render from here on, and the VRF the port was in,
-            ``""`` where nothing moved.
+            ``""`` where nothing moved, or where nothing is to be said of
+            it: the port states no address, and its VRF has no route, or
+            the source names the VRF on no line, being where its platform
+            keeps the port, as *own* is here.
         """
         ports = [i for i in ticked(tree.interfaces) if self.is_the_port(i.name)]
         if not self.moves or len(ports) != 1 or ports[0].vrf in ("", self.own):
@@ -99,7 +102,17 @@ class ManagementVrfs:
                 if instance.name == old else instance
                 for instance in ticked(tree.routing_instances)
             ],
-        }), old
+        }), "" if port._vrf_unstated or self._is_idle(tree, port) else old
+
+    @staticmethod
+    def _is_idle(tree: CanonicalIntent, port: CanonicalInterface) -> bool:
+        """Whether *port* states no address, and nothing is routed in its
+        VRF: which VRF the output has it in then changes nothing."""
+        return not (
+            port.ipv4_addresses or port.ipv6_addresses
+            or port.dhcp_client or port.dhcp_client_v6
+            or any(route.vrf == port.vrf for route in ticked(tree.static_routes))
+        )
 
     def _is_shared(self, tree: CanonicalIntent, port: CanonicalInterface) -> bool:
         """Whether the VRF of *port* holds more than the port and its

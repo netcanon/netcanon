@@ -108,6 +108,7 @@ from .._management_vrf import ManagementVrfs
 from .._vlan_service import SHUTDOWN, ServiceForms
 from .dhcp_clients import client_lines
 from .management_plane import DEFAULT_VRF, management_lines
+from .management_vrf import MANAGEMENT_VRF, ManagementRoutes, is_the_management_port
 from .snmp_trap_hosts import trap_host_lines
 
 #: Synthesised AOS-CX release stamped into the ``!Version`` banner when the
@@ -293,8 +294,13 @@ def render_intent(tree: CanonicalIntent) -> str:
     # Emit in tree order (= source order on a same-vendor round-trip).
     # The round-trip invariant does NOT normalise routing_instances
     # ordering, so re-sorting here would register as canonical drift.
+    # The management port's own is not declared (:mod:`.management_vrf`).
+    own = tree.source_vendor == "aruba_aoscx"
+    management = ManagementRoutes(tree, own)
     for ri in tree.routing_instances:
-        lines.extend(_render_vrf(ri))
+        stanza = _render_vrf(ri)
+        if management.declares(stanza):
+            lines.extend(stanza)
 
     # ── VLANs (one stanza per id, sorted) ──
     lines.extend(
@@ -309,8 +315,10 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.extend(f"    {line}" for line in _SERVICE.lines(vlan, tree.source_vendor))
 
     # ── Static routes ──
+    lines.extend(f"! {said}" for said in management.said)
     for route in tree.static_routes:
-        lines.append(_render_static_route(route))
+        if not management.is_a_gateway(route):
+            lines.append(_render_static_route(route))
 
     # ── Interfaces (AOS-CX show-output order) ──
     # An address the tree holds on a VLAN record (a Junos ``irb`` unit
@@ -339,8 +347,8 @@ def render_intent(tree: CanonicalIntent) -> str:
     ordered = client_on_its_first_record(
         vrf_on_its_first_record(_sort_interfaces(interfaces)),
     )
-    own = tree.source_vendor == "aruba_aoscx"
     clients = client_lines(ordered, carriers, own=own)
+    gateways = management.gateways
     for place, iface in enumerate(ordered):
         # A unit of two tags has no form here; under its outer tag
         # alone it would take another VLAN's frames.
@@ -352,6 +360,10 @@ def render_intent(tree: CanonicalIntent) -> str:
             iface, lag_mode_by_name, tree.anycast_gateway_mac, stated, carriers,
             two_vrfs.pop(iface.name.lower(), ()), clients.get(place, ()), own,
         ))
+        if is_the_management_port(iface.name):
+            # In its first stanza: a port map can give two ports the name.
+            lines.extend(gateways)
+            gateways = []
 
     # ── VTEP (interface vxlan 1) — Phase 4 VXLAN-EVPN ──
     lines.extend(_render_vxlan(tree))
@@ -1038,7 +1050,7 @@ def _render_static_route(route) -> str:
 #: AOS-CX has its port ``mgmt`` in a VRF of that name; no page was found
 #: that says whether another interface can be in it.
 _MANAGEMENT_VRFS = ManagementVrfs(
-    "AOS-CX", lambda name: name.lower() == "mgmt", open=frozenset({"mgmt"}), own="mgmt",
+    "AOS-CX", is_the_management_port, open=frozenset({MANAGEMENT_VRF}), own=MANAGEMENT_VRF,
 )
 
 
@@ -1188,7 +1200,10 @@ def _render_interface(
         # (``interface 1/1/1.201``, ``encapsulation dot1q 10``).
         if iface.dot1q_vlan is not None and _port_names.is_a_sub_interface(iface.name):
             block.append(f"    encapsulation dot1q {iface.dot1q_vlan}")
-        if iface.vrf:
+        if iface.vrf and not (
+            iface.vrf == MANAGEMENT_VRF and is_the_management_port(iface.name)
+        ):
+            # (The management port is in its own VRF with no line.)
             managed = "" if own else _MANAGEMENT_VRFS.says(iface)
             if managed:
                 block.append(f"    ! review: {managed}")

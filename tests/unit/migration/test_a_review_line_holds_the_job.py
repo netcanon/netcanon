@@ -1539,7 +1539,24 @@ def _a_switched_port_of_a_mac_vrf() -> CanonicalIntent:
     )
 
 
+def _a_management_vrf_of_two_routes() -> CanonicalIntent:
+    # AOS-CX has one route for its management port, ``default-gateway``.
+    return CanonicalIntent(
+        hostname="h1",
+        interfaces=[CanonicalInterface(
+            name="mgmt", vrf="mgmt",
+            ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.5", prefix_length=24)],
+        )],
+        routing_instances=[CanonicalRoutingInstance(name="mgmt")],
+        static_routes=[
+            CanonicalStaticRoute(destination="0.0.0.0/0", gateway="192.0.2.1", vrf="mgmt"),
+            CanonicalStaticRoute(destination="198.51.100.0/24", gateway="192.0.2.9", vrf="mgmt"),
+        ],
+    )
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
+    "a management VRF of two routes": _a_management_vrf_of_two_routes,
     "a switched port of a MAC-VRF": _a_switched_port_of_a_mac_vrf,
     "a VLAN out of service": _a_vlan_out_of_service,
     "an IOS XR management port with both": _an_iosxr_management_port_with_both,

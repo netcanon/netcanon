@@ -7,7 +7,8 @@ block is read now, ``test_a_vrrp_group_is_read.py``, and a ``vrrp``
 line of another form is the row read here), the IPv6
 active gateway (``active-gateway ipv6 <vip>`` and its ``mac`` line), and
 the management port's gateway (``default-gateway`` under ``interface
-mgmt``).  Each was lost with nothing said, AOS-CX to AOS-CX included,
+mgmt``; read now, ``test_the_management_vrf.py``, and one that is no
+address of a router is the row read here).  Each was lost with nothing said, AOS-CX to AOS-CX included,
 and two of them are in the committed inputs.  And a ``vrrp`` block's
 own ``shutdown`` was read as the interface's.  (The management port's
 address, ``ip static``, is read: ``test_the_management_address.py``;
@@ -97,11 +98,11 @@ class TestEachForm:
             "interface mgmt\n"
             "    no shutdown\n"
             "    ip static 198.51.100.10/24\n"
-            "    default-gateway 198.51.100.1\n"
+            "    default-gateway gw1\n"
         )
         assert _rows(text) == [
             "interface default-gateway: the default gateway of 1 interface(s) "
-            "(mgmt) is not read",
+            "(mgmt) is not read; the job is partial for this",
         ]
         assert [a.ip for a in _iface(text, "mgmt").ipv4_addresses] == ["198.51.100.10"]
 
@@ -154,7 +155,7 @@ class TestEachForm:
     def test_no_row_is_a_left_out_row(self) -> None:
         # Each is in force on the switch: a section not translated, not
         # a statement the device holds and does not run.
-        text = _VRRP + "interface mgmt\n    default-gateway 198.51.100.1\n"
+        text = _VRRP + "interface mgmt\n    default-gateway gw1\n"
         rows = _rows(text)
         assert len(rows) == 2
         assert not any(is_left_out_row(r) for r in rows)
@@ -225,8 +226,9 @@ def _a_vrrp_line_not_a_block(text: str) -> bool:
 # This module's own reading of the text: an indented line of each form.
 _FORMS: dict[str, Callable[[str], object]] = {
     "interface vrrp: ": _a_vrrp_line_not_a_block,
+    # A gateway that is an address is read: only another word is a row.
     "interface default-gateway: ": re.compile(
-        r"^[ \t]+default-gateway[ \t]", re.MULTILINE,
+        r"^[ \t]+default-gateway[ \t]+(?![0-9.]+[ \t]*$)", re.MULTILINE,
     ).search,
     # A tunnel's stanza (``test_a_tunnel_is_said.py``).
     "interface tunnel: ": re.compile(r"^interface[ \t]+tunnel[ \t]+\d", re.MULTILINE).search,
@@ -250,12 +252,11 @@ def test_each_committed_input_says_what_it_holds(path: Path) -> None:
     assert not any(r.startswith("interface ip static: ") for r in rows)
 
 
-def test_the_committed_inputs_hold_one_of_the_forms() -> None:
-    # Pinned so that the walk above is known to see a form at all.
-    seen = {
-        prefix
-        for path in _INPUTS
-        for prefix, form in _FORMS.items()
-        if form(path.read_text(encoding="utf-8", errors="replace"))
-    }
-    assert seen == {"interface default-gateway: "}
+@pytest.mark.parametrize("text, prefix", [
+    ("    vrrp 300 address-family ipv4\n", "interface vrrp: "),
+    ("    default-gateway gw1\n", "interface default-gateway: "),
+    ("interface tunnel 1\n", "interface tunnel: "),
+])
+def test_the_walk_sees_each_form(text: str, prefix: str) -> None:
+    # No committed input holds one that is not read, so each is typed.
+    assert [name for name, form in _FORMS.items() if form(text)] == [prefix]

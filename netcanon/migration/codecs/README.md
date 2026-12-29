@@ -1985,7 +1985,11 @@ the policy locally:
   nothing moves where that VRF holds anything else or the source has one
   of the platform's name beside it.  Set `moves` only where a page or a
   config shows how the platform writes the port in that VRF, and its
-  routes.  A parser marks a port as the management
+  routes.  A port with no address, in a VRF with no route, moves with
+  nothing said.  Where the port is in the platform's own VRF with no line
+  that says so, the parser puts it there (`aruba_aoscx/management_vrf.py`),
+  notes that no line says it (`_vrf_unstated`), so that a move is not told,
+  and the renderer leaves the lines out again.  A parser marks a port as the management
   port (`kind="mgmt"`) for its VRF only where the port's own name does not say
   it: a Catalyst's `GigabitEthernet0/0`, and no other.
 

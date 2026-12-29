@@ -40,9 +40,12 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .limits import ticked
+
+if TYPE_CHECKING:
+    from .codecs.base import CodecBase
 
 #: The name of a VLAN's EVPN instance that is not called after its VLAN:
 #: the VLAN's id.  Zeros before it keep it from a VRF or a VLAN that is
@@ -105,6 +108,38 @@ def mac_vrfs_of_no_vlan(tree: Any) -> list[str]:
         return []
     vlan_by_name = {vlan.name: vlan.id for vlan in ticked(tree.vlans) if vlan.name}
     return [name for name in stating if vlan_of_an_instance(name, vlan_by_name) is None]
+
+
+def without_vrfs_kept_apart(tree: Any, target: CodecBase) -> Any:
+    """*tree* without the record of a VRF that is the management port's
+    alone, for a platform that keeps that port apart by itself.
+
+    Nothing is lost with such a record: what the VRF does for the port, the
+    platform does with none.  Whatever else the VRF holds is lost, and the
+    record is then left: a route, another interface, a type-5 route, or any
+    field of its own beside its name.
+
+    Args:
+        tree: The tree a job is validated on.  It is not changed.
+        target: The codec that renders it, which says which port its
+            platform keeps apart (``keeps_apart``).
+
+    Returns:
+        *tree* itself where there is no such record.
+    """
+    if not getattr(tree, "routing_instances", None):
+        return tree
+    holds_more = {i.vrf for i in ticked(tree.interfaces) if not target.keeps_apart(i.name)}
+    holds_more.update(route.vrf for route in ticked(tree.static_routes))
+    holds_more.update(route.vrf for route in ticked(tree.evpn_type5_routes))
+    alone = {i.vrf for i in ticked(tree.interfaces)} - holds_more
+    kept = [
+        record for record in ticked(tree.routing_instances)
+        if record.name not in alone or record != type(record)(name=record.name)
+    ]
+    if len(kept) == len(tree.routing_instances):
+        return tree
+    return tree.model_copy(update={"routing_instances": kept})
 
 
 def name_vlan_instances(tree: Any, of_vlan: Mapping[int, Any]) -> None:

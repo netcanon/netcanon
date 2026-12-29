@@ -1737,7 +1737,7 @@ class TestLegacyProfilesAsDevices:
         assert "AppGigabitEthernet1/0/1" not in job.port_renames
         assert job.port_renames["TenGigabitEthernet1/0/1"] == "1/1"
         assert job.status == MigrationJobStatus.partial
-        assert job.error.startswith("Render completed but")
+        assert job.error.startswith("The target left out ")
         assert "Port mapping is incomplete:" in job.error
         assert "AppGigabitEthernet1/0/1" in plan.unresolved_ports
 

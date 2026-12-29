@@ -22,6 +22,8 @@ from netcanon.migration.canonical.intent import (
     CanonicalEvpnType5Route,
     CanonicalIntent,
     CanonicalInterface,
+    CanonicalIPv4Address,
+    CanonicalIPv6Address,
     CanonicalRoutingInstance,
     CanonicalStaticRoute,
 )
@@ -242,7 +244,7 @@ def test_the_ports_of_two_members_of_a_stack_stay() -> None:
 
 def _tree(**more: list) -> CanonicalIntent:
     made: dict = {
-        "interfaces": [CanonicalInterface(name="mgmt0", vrf="MGMT")],
+        "interfaces": [CanonicalInterface(name="mgmt0", vrf="MGMT", dhcp_client=True)],
         "routing_instances": [CanonicalRoutingInstance(name="MGMT")],
     }
     for name, records in more.items():
@@ -266,6 +268,36 @@ def test_a_tree_that_holds_more_stays(more: dict[str, list]) -> None:
     tree = _tree(**more)
     given, moved_from = NXOS.moved(tree)
     assert moved_from == "" and given is tree
+
+
+@pytest.mark.parametrize("states, said", [
+    ({}, ""),
+    ({"dhcp_client": True}, "MGMT"),
+    ({"dhcp_client_v6": "slaac"}, "MGMT"),
+    ({"ipv4_addresses": [CanonicalIPv4Address(ip=ADDRESS, prefix_length=24)]}, "MGMT"),
+    ({"ipv6_addresses": [CanonicalIPv6Address(ip="2001:db8::5", prefix_length=64)]}, "MGMT"),
+])
+def test_an_idle_port_moves_with_nothing_said(states: dict, said: str) -> None:
+    tree = CanonicalIntent(
+        source_vendor="arista_eos",
+        interfaces=[CanonicalInterface(name="mgmt0", vrf="MGMT", **states)],
+        routing_instances=[CanonicalRoutingInstance(name="MGMT")],
+    )
+    given, moved_from = NXOS.moved(tree)
+    assert (given.interfaces[0].vrf, moved_from) == ("management", said)
+
+
+@pytest.mark.parametrize("vrf, said", [("MGMT", "MGMT"), ("OTHER", "")])
+def test_a_route_of_its_vrf_is_enough_to_say_it(vrf: str, said: str) -> None:
+    tree = CanonicalIntent(
+        source_vendor="arista_eos",
+        interfaces=[CanonicalInterface(name="mgmt0", vrf="MGMT")],
+        routing_instances=[CanonicalRoutingInstance(name="MGMT")],
+        static_routes=[CanonicalStaticRoute(
+            destination="0.0.0.0/0", gateway="192.0.2.1", vrf=vrf,
+        )],
+    )
+    assert NXOS.moved(tree)[1] == said
 
 
 @pytest.mark.parametrize("vrf", ["", "management"])
