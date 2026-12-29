@@ -41,7 +41,7 @@ from typing import Any
 from ...canonical.intent import CanonicalDHCPPool, CanonicalIntent
 from ...limits import ticked
 from .._helpers import a_few_named
-from .dhcp_pools import own_addresses_of, shown_name, unread_statements
+from .dhcp_pools import own_addresses_of, pool_names, shown_name, unread_statements
 from .group_wildcards import MOST_PATTERNS, is_wildcard, read_pattern
 from .parse import apply_access, apply_system_services_dhcp, pool_of_entry, unit_0_as_held
 from .port_names import logical_unit
@@ -61,8 +61,11 @@ class Settled:
     """Where each DHCP pool of an output is written.
 
     Attributes:
-        in_groups: The places in ``tree.dhcp_servers`` of the pools the
-            groups give, which are not written outside.
+        names: The name of each pool written outside the groups, by its
+            place in ``tree.dhcp_servers`` (:func:`.dhcp_pools.pool_names`).
+            The others are the groups'.
+        bound: The logical interfaces of the pools the groups give, each
+            bound to a server group in one of them.
         bodies: The lines of each group, less those of the pools that
             are written outside and of the server groups left with no
             interface.
@@ -71,7 +74,8 @@ class Settled:
         groups: The groups they were in, as a sentence shows them.
     """
 
-    in_groups: set[int] = field(default_factory=set)
+    names: dict[int, str] = field(default_factory=dict)
+    bound: set[str] = field(default_factory=set)
     bodies: dict[str, list[list[str]]] = field(default_factory=dict)
     gone: int = 0
     lost: int = 0
@@ -137,20 +141,21 @@ def settle(
 
     Args:
         tree: The tree to render.  It is not changed.
-        name_of: The name a pool has outside of a group, from the pool
-            and its place in ``tree.dhcp_servers``.
+        name_of: The name a pool has outside of a group after its
+            interface, from the pool and its place in
+            ``tree.dhcp_servers``.
     """
     bodies = {g: tree.group_content[g] for g in tree.apply_groups if tree.group_content.get(g)}
     settled = Settled(bodies=bodies)
     if not bodies:
+        settled.names = pool_names(tree.dhcp_servers, name_of, dict(enumerate(tree.dhcp_servers)))
         return settled
     given, binds = _given(bodies, tree.apply_groups)
     own = own_addresses_of(tree)
     records = {i.name for i in ticked(tree.interfaces)}
     bound = {unit_0_as_held(name, records) for name in binds.values()}
-    outside: dict[str, _Outside] = {}
+    places: list[int] = []
     served_outside: set[str] = set()
-    served_in_groups: set[str] = set()
     for place, pool in enumerate(ticked(tree.dhcp_servers)):
         entry = given.get(pool._name)
         binding = unit_0_as_held(binds.get(pool._name, ""), records)
@@ -160,12 +165,17 @@ def settle(
         same_interface = pool.interface == binding or (not binding and pool.interface in bound)
         served = logical_unit(pool.interface) if pool.interface else ""
         if entry is not None and same_interface and _alike(pool, pool_of_entry(entry, own)):
-            settled.in_groups.add(place)
-            served_in_groups.add(served)
+            settled.bound.add(served)
             continue
-        outside[pool._name] = _Outside(pool, name_of(pool, place), unread_statements(entry or {}))
+        places.append(place)
         served_outside.add(served)
-    _take_out(settled, outside, served_outside - served_in_groups - {""})
+    written = {tree.dhcp_servers[place]._name for place in ticked(places)}
+    settled.names = pool_names(tree.dhcp_servers, name_of, places, given.keys() - written)
+    outside = {
+        pool._name: _Outside(pool, settled.names[place], unread_statements(given.get(pool._name) or {}))
+        for place, pool in ((place, tree.dhcp_servers[place]) for place in ticked(places))
+    }
+    _take_out(settled, outside, served_outside - settled.bound - {""})
     return settled
 
 

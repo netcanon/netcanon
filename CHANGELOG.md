@@ -117,6 +117,20 @@ timestamp if your timezone matters for an audit.
   output says so and the job is `partial`.  A dropped VLAN takes the
   whole pool out of the group, also where the pool's network stands
   outside it.
+- **Two DHCP pools on one interface are two pools of a Junos output.**
+  An interface with a second address and a pool for each network, from
+  IOS-XE, EOS, AOS-S, RouterOS or FortiOS, came out as one pool up to
+  0.9.0: both had one name (`pool_irb_101`), and the second network was
+  written over the first's, in jobs that could say `completed`.  Each
+  pool has its own name now, and the interface is in one server group.
+  Juniper's guide configures a server on an interface's primary address
+  only, so a comment line names a pool of another of its networks as one
+  that may not be served, and the job is `partial`.  Junos takes one pool
+  of a network, so pools of one network on one interface are written as
+  one, with the addresses of all and the options of the first; where the
+  others' options differ, a comment line names what is left out, and the
+  job is `partial`.  Look for a pool with two `network` lines in a Junos
+  output you have.
 
 ## [0.9.0] - 2026-12-28
 

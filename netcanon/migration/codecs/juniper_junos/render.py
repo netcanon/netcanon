@@ -3235,18 +3235,19 @@ def _dhcp_pools(tree: CanonicalIntent) -> tuple[list[str], list[str]]:
     """The lines of the tree's DHCP pools, and the job's warnings for
     them (:func:`.dhcp_pools.render_pools`).  A pool the groups of the
     output give is not among them (:mod:`.pools_in_groups`)."""
+    settled = settle(tree, _dhcp_pool_name)
     return render_pools(
-        tree.dhcp_servers, pool_interfaces(tree), _dhcp_pool_name,
+        tree.dhcp_servers, pool_interfaces(tree), settled.names,
         _quote_if_needed, _quote_always,
-        given_elsewhere=settle(tree, _dhcp_pool_name).in_groups,
+        bound_elsewhere=settled.bound,
         own_platform=same_platform(tree.source_vendor, "juniper_junos"),
     )
 
 
 def dhcp_pool_warnings(tree: CanonicalIntent) -> list[str]:
     """One warning for each review line the output has for a DHCP
-    pool: one that states one end of its range, or that can be given
-    no address."""
+    pool: one that states one end of its range, that can be given no
+    address, or that may not be served."""
     return _dhcp_pools(tree)[1]
 
 
@@ -3277,6 +3278,9 @@ def _dhcp_pool_name(pool: Any, idx: int) -> str:
     The same name is used for BOTH the ``address-assignment pool``
     body AND the ``dhcp-local-server group`` binding so parse can
     re-link them via equal-name on a same-vendor round-trip.
+
+    Two pools on one interface have one name here;
+    :func:`.dhcp_pools.pool_names` gives each its own.
     """
     if pool.interface:
         sanitised = _DHCP_NAME_SAFE_RE.sub("_", pool.interface)

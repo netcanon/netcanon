@@ -207,7 +207,14 @@ from .._made_addresses import MadeAddresses
 from .._snmp_reach import agent_off, rows_with
 from ..base import ParseError
 from .bridge_domains import BridgeDomains
-from .dhcp_pools import Reading, exclusion_rows, own_addresses_of, pool_reading, pool_rows
+from .dhcp_pools import (
+    Reading,
+    exclusion_rows,
+    note_what_is_not_of_the_primary,
+    own_addresses_of,
+    pool_reading,
+    pool_rows,
+)
 from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
 from .interface_ranges import RangeRows, give_switching, members_of_ranges, read_switching
 from .port_names import (
@@ -1788,6 +1795,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         pool.interface = iface_val
         pool._name = pool_key
         intent.dhcp_servers.append(pool)
+    note_what_is_not_of_the_primary(intent)
 
     logger.debug(
         "juniper_junos parsed: hostname=%r ifaces=%d vlans=%d "

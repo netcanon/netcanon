@@ -81,7 +81,7 @@ from __future__ import annotations
 import functools
 import ipaddress
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from ...canonical.intent import CanonicalDHCPPool, CanonicalIntent, CanonicalInterface
@@ -457,6 +457,79 @@ def _how(pool: CanonicalDHCPPool, own: OwnAddresses) -> Handed | str | None:
     return what_it_hands_out(pool, own)
 
 
+def pool_names(
+    pools: Sequence[CanonicalDHCPPool], name_of: Callable[[CanonicalDHCPPool, int], str],
+    places: Iterable[int], taken: Iterable[str] = (),
+) -> dict[int, str]:
+    """The name each pool of *pools* at *places* is written with, by its
+    place: no two alike, and none of *taken*.
+
+    A pool is named after its interface, so two pools on one interface
+    would have one name, and the second one's network would be written
+    over the first's.  The first on an interface has the name as it is;
+    each other has a number after it that gives a name no pool has (the
+    second on ``ae0`` is not ``pool_ae0_2`` where ``ae0.2`` has a pool).
+
+    Args:
+        pools: The tree's pools.
+        name_of: The name after the interface, from the pool and its
+            place in *pools*.
+        places: The places of the pools written outside the groups.
+        taken: The names of the pools the groups of the output give.
+    """
+    used = set(taken)
+    names: dict[int, str] = {}
+    again: list[tuple[int, str]] = []
+    for place in ticked(places):
+        name = name_of(pools[place], place)
+        if name in used:
+            again.append((place, name))
+            continue
+        used.add(name)
+        names[place] = name
+    numbers: dict[str, int] = {}
+    for place, name in ticked(again):
+        number = numbers.get(name, 2)
+        while f"{name}_{number}" in used:
+            tick()
+            number += 1
+        numbers[name] = number + 1
+        names[place] = f"{name}_{number}"
+        used.add(names[place])
+    return names
+
+
+def _not_of_the_primary(
+    interface: str, network: str, networks: Mapping[str, Sequence[ipaddress.IPv4Network]],
+) -> ipaddress.IPv4Network | None:
+    """The network of the primary address of *interface* (the tree's
+    first), where *network*, a pool's on it, is another one."""
+    held = networks.get(interface, ())
+    own = _as_network(network)
+    return held[0] if own is not None and held and not own.overlaps(held[0]) else None
+
+
+def _as_network(network: str) -> ipaddress.IPv4Network | None:
+    """*network* as one, or ``None`` where it is none."""
+    try:
+        return ipaddress.IPv4Network(network, strict=False) if network else None
+    except ValueError:
+        return None
+
+
+def note_what_is_not_of_the_primary(tree: CanonicalIntent) -> None:
+    """Note on each pool of *tree*, as a Junos config states it, whether
+    it is of another network than its interface's primary address.  The
+    output of such a config has what the config had, and nothing is said
+    of it; a pool that a map brings onto another's interface is a pool
+    the source did not have there."""
+    if not tree.dhcp_servers:
+        return
+    networks = _networks_by_name(pool_interfaces(tree))
+    for pool in ticked(tree.dhcp_servers):
+        pool._beside_the_primary = _not_of_the_primary(pool.interface, pool.network, networks) is not None
+
+
 def _networks_by_name(interfaces: Sequence[CanonicalInterface]) -> dict[str, list[ipaddress.IPv4Network]]:
     """The IPv4 networks of the addresses of each interface of the
     output, by the interface's name."""
@@ -509,9 +582,9 @@ def _one_end(label: str, handed: Handed, lines: list[str], warnings: list[str]) 
 
 def render_pools(
     pools: Sequence[CanonicalDHCPPool], interfaces: Sequence[CanonicalInterface],
-    name_of: Callable[[CanonicalDHCPPool, int], str],
+    names: Mapping[int, str],
     quote: Callable[[str], str], quote_always: Callable[[str], str],
-    *, own_platform: bool = False, given_elsewhere: Collection[int] = (),
+    *, own_platform: bool = False, bound_elsewhere: Collection[str] = (),
 ) -> tuple[list[str], list[str]]:
     """The lines of a Junos output for *pools*, and the job's warnings.
 
@@ -519,27 +592,39 @@ def render_pools(
         pools: The tree's pools.
         interfaces: Every interface the output holds an address on
             (:func:`pool_interfaces`).
-        name_of: The name of a pool and of its group, from the pool and
-            its place in *pools*.
+        names: The name of each pool written here, by its place in
+            *pools* (:func:`pool_names`).  A pool with no name is one
+            another part of the output gives.
         quote: How the renderer writes a name that may need quotes.
         quote_always: How it writes free text.
         own_platform: Whether the tree was read from a Junos config, whose
             pool with no network is written as it stands.
-        given_elsewhere: The places in *pools* of those another part of
-            the output gives, which are not written here.
+        bound_elsewhere: The logical interfaces another part of the
+            output binds a server group to.
 
     Returns:
         The lines, and one warning for each review line among them.
     """
     own = OwnAddresses(interfaces)
     networks = _networks_by_name(interfaces)
-    lines: list[str] = []
     warnings: list[str] = []
+    bound = set(bound_elsewhere)
+    written: list[_Written] = []
+    # By interface and network: Juniper's page on address-assignment
+    # pools says two pools with one network prefix cannot be created.
+    first_of: dict[tuple[str, ipaddress.IPv4Network], _Written] = {}
     for idx, pool in enumerate(ticked(pools)):
-        if idx in given_elsewhere:
+        if idx not in names:
+            # A group of the source gives it, on another interface than
+            # the source had it on if a VLAN map merged the two.
+            head: list[str] = []
+            _said_beside_the_primary(pool, shown_name(pool._name), pool.network, networks, head, warnings)
+            written.append(_Written(head))
             continue
         label = _label(pool)
         how = _how(pool, own)
+        lines: list[str] = []
+        written.append(_Written(lines))
         if isinstance(how, str):
             lines.append(
                 f"# review: a DHCP pool of the source ({label}) is not written: {how}, "
@@ -577,37 +662,163 @@ def render_pools(
                 "output says so.",
             )
         start, end = (pool.start_ip, pool.end_ip) if how is None else _one_end(label, how, lines, warnings)
-        name = name_of(pool, idx)
-        path = f"set access address-assignment pool {quote(name)} family inet"
-        if network:
-            lines.append(f"{path} network {network}")
-        if start:
-            lines.append(f"{path} range r1 low {start}")
-        if end:
-            lines.append(f"{path} range r1 high {end}")
-        # The other runs the pool hands out, each a range of its own.
-        for number, run in enumerate(ticked(pool.more_ranges), start=2):
-            if run.start_ip:
-                lines.append(f"{path} range r{number} low {run.start_ip}")
-            if run.end_ip:
-                lines.append(f"{path} range r{number} high {run.end_ip}")
-        if pool.gateway:
-            lines.append(f"{path} dhcp-attributes router {pool.gateway}")
-        for dns in pool.dns_servers:
-            lines.append(f"{path} dhcp-attributes name-server {dns}")
-        # Junos's default lease is a day; the value is written all the
-        # same, so that a tree's lease reads back as it stands.
-        if pool.lease_time:
-            lines.append(f"{path} dhcp-attributes maximum-lease-time {pool.lease_time}")
-        if pool.domain_name:
-            lines.append(f"{path} dhcp-attributes domain-name {quote_always(pool.domain_name)}")
+        one = _Written(lines, pool, names[idx], network, [(start, end)])
+        one.runs += [(run.start_ip, run.end_ip) for run in ticked(pool.more_ranges)]
+        net = _as_network(network)
+        if net is not None and (first := first_of.setdefault((pool.interface, net), one)) is not one:
+            first.others.append(one)
+            continue
+        written[-1] = one
+    lines = []
+    for one in ticked(written):
+        lines += one.head
+        if one.pool is None:
+            continue
+        if one.others:
+            _one_pool_of_several(one, lines, warnings)
+        _pool_lines(one, networks, quote, quote_always, lines, warnings)
         # A group binds at least one interface (a group with none is a
         # commit error), so a pool that names none has no group.  The
         # binding names a logical interface, unit 0 of a device the tree
         # names (up to 0.8.2 the device was written bare, ``ge-0/0/1``).
-        if pool.interface:
-            lines.append(
-                "set system services dhcp-local-server group "
-                f"{quote(name)} interface {logical_unit(pool.interface)}",
-            )
+        # An interface is in one group only (Juniper: "you cannot specify
+        # the same interface in more than one group"); a second pool on
+        # it has none, since Junos picks a pool by its network.
+        unit = logical_unit(one.pool.interface) if one.pool.interface else ""
+        if unit and unit not in bound:
+            bound.add(unit)
+            lines.append(f"set system services dhcp-local-server group {quote(one.name)} interface {unit}")
     return lines, warnings
+
+
+@dataclass
+class _Written:
+    """A pool as an output writes it.
+
+    Attributes:
+        head: The review lines above it.
+        pool: The pool, or ``None`` where only the review lines of one
+            are written.
+        name: The name it is written with.
+        network: Its network, worked out where the source states none.
+        runs: The two ends of each run it hands out, each ``""`` where it
+            is not stated; one run with neither end is every address of
+            the network.
+        others: The other pools of this network on this interface.
+    """
+
+    head: list[str]
+    pool: CanonicalDHCPPool | None = None
+    name: str = ""
+    network: str = ""
+    runs: list[tuple[str, str]] = field(default_factory=list)
+    others: list[_Written] = field(default_factory=list)
+
+
+def _one_pool_of_several(one: _Written, lines: list[str], warnings: list[str]) -> None:
+    """Make *one* the pool of its network with the addresses of
+    ``one.others`` too.  Its options are its own: where another's differ,
+    a review line names what is left out, and a warning holds the job."""
+    runs = list(one.runs)
+    for other in ticked(one.others):
+        lines += other.head
+        runs += other.runs
+    if ("", "") in runs:
+        # A pool with no range hands out the whole network.
+        one.runs = [("", "")]
+    else:
+        spans, odd = [], []
+        for low, high in ticked(runs):
+            ends = as_int(low), as_int(high)
+            if ends[0] is None or ends[1] is None or ends[0] > ends[1]:
+                odd.append((low, high))
+            else:
+                spans.append((ends[0], ends[1]))
+        merged = _merged(spans)
+        # The largest first, as the parser holds a pool's runs.
+        merged.sort(key=lambda span: span[0] - span[1])
+        merged[1:] = sorted(merged[1:])
+        one.runs = [*((as_text(low), as_text(high)) for low, high in merged), *dict.fromkeys(odd)]
+    kept = _options(one.pool)
+    left_out: dict[str, None] = {}
+    kinds: dict[str, None] = {}
+    for other in ticked(one.others):
+        for kind, value in _options(other.pool).items():
+            if value != kept[kind]:
+                kinds.setdefault(kind)
+                left_out.setdefault(f"{kind} {value}" if value else f"no {kind}")
+    if not kinds:
+        return
+    label = _label(one.pool)
+    lines.append(
+        f"# review: the source has {len(one.others) + 1} DHCP pools of {one.network} ({label}), and "
+        "Junos takes one pool of a network: they are written as one, with the addresses of all and "
+        f"the options of the first; left out of the others: {a_few_named(list(left_out))}",
+    )
+    warnings.append(
+        f"Junos DHCP pool {label}: the source has {len(one.others) + 1} pools of {one.network}, "
+        f"written as one; they differ in {', '.join(kinds)}, and the first one's are written; a "
+        "review line in the output says so.",
+    )
+
+
+def _options(pool: CanonicalDHCPPool) -> dict[str, str]:
+    """What *pool* tells its clients, by the word Junos has for each."""
+    return {
+        "router": pool.gateway,
+        "name-server": " ".join(pool.dns_servers),
+        "maximum-lease-time": str(pool.lease_time or ""),
+        "domain-name": pool.domain_name,
+    }
+
+
+def _said_beside_the_primary(
+    pool: CanonicalDHCPPool, name: str, network: str,
+    networks: Mapping[str, Sequence[ipaddress.IPv4Network]],
+    lines: list[str], warnings: list[str],
+) -> None:
+    """A review line and a warning for a pool, *name* in the output, of
+    another *network* than its interface's primary address; none where a
+    Junos config has the pool there itself."""
+    primary = None if pool._beside_the_primary else _not_of_the_primary(pool.interface, network, networks)
+    if primary is None:
+        return
+    lines.append(
+        f"# review: the DHCP pool {name}, {network}, may not be served: the primary address "
+        f"of {pool.interface} is in {primary}, and Juniper's DHCP guide configures a server "
+        "on an interface's primary address only",
+    )
+    warnings.append(
+        f"Junos DHCP pool {name}, {network}: it may not be served: it is not of the network "
+        f"of the primary address of {pool.interface}; a review line in the output says so.",
+    )
+
+
+def _pool_lines(
+    one: _Written, networks: Mapping[str, Sequence[ipaddress.IPv4Network]],
+    quote: Callable[[str], str], quote_always: Callable[[str], str],
+    lines: list[str], warnings: list[str],
+) -> None:
+    """The lines of the pool *one*, under a review line where Junos may
+    not serve it."""
+    pool = one.pool
+    _said_beside_the_primary(pool, one.name, one.network, networks, lines, warnings)
+    path = f"set access address-assignment pool {quote(one.name)} family inet"
+    if one.network:
+        lines.append(f"{path} network {one.network}")
+    # Each run the pool hands out is a range of its own.
+    for number, (low, high) in enumerate(ticked(one.runs), start=1):
+        if low:
+            lines.append(f"{path} range r{number} low {low}")
+        if high:
+            lines.append(f"{path} range r{number} high {high}")
+    if pool.gateway:
+        lines.append(f"{path} dhcp-attributes router {pool.gateway}")
+    for dns in pool.dns_servers:
+        lines.append(f"{path} dhcp-attributes name-server {dns}")
+    # Junos's default lease is a day; the value is written all the
+    # same, so that a tree's lease reads back as it stands.
+    if pool.lease_time:
+        lines.append(f"{path} dhcp-attributes maximum-lease-time {pool.lease_time}")
+    if pool.domain_name:
+        lines.append(f"{path} dhcp-attributes domain-name {quote_always(pool.domain_name)}")

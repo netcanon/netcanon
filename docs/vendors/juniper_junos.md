@@ -293,7 +293,26 @@ output is the EX / QFX form: a bundle's members are written under
   to write (no network and not both ends of a range, a range outside
   its network, no address left) is a `# review:` line in place of its
   lines, with no group.  Each review line is a warning of the job
-  too.  As a source, a pool is read as every run it hands out: its
+  too.  Two pools on one interface, one for each of its addresses, are
+  two pools of the output: the first is named after the interface
+  (`pool_irb_101`), and each other has a number after it that gives a
+  name no other pool has (`pool_irb_101_2`).  The interface is bound
+  once, since Juniper's page on `interface` of the DHCP local server
+  says that the same interface cannot be in more than one group; Junos
+  picks a pool by its network.  Juniper's DHCP guide configures a
+  server on an interface's primary address only, so a pool from another
+  vendor whose network is not the primary address's has a `# review:`
+  line that it may not be served, and the job is `partial`; whether
+  Junos serves it has not been seen.  So has a pool that a VLAN map
+  brings onto another VLAN's interface, from a Junos config too.  Two
+  pools of ONE network on one interface are one pool of the output,
+  since Juniper's page on address-assignment pools says that two with
+  one network prefix cannot be created: it has the addresses of both
+  and the options (router, name servers, lease, domain) of the first,
+  and where the second's differ a `# review:` line names what is left
+  out and holds the job.  ⚠️ Up to 0.9.0 the two had one
+  name, so the second pool's network was written over the first's, in
+  a job that could say `completed`.  As a source, a pool is read as every run it hands out: its
   ranges (ranges that meet or overlap are one run) or, with none, its
   network.  What it excludes (`excluded-address`, `excluded-range`,
   and the older form's `exclude-address`) is taken out of that, with

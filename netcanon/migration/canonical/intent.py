@@ -642,6 +642,11 @@ class CanonicalDHCPPool(BaseModel):
     #: pools_in_groups`).  ``""`` for a pool of any other platform.
     #: A note for that renderer, in no answer of the API.
     _name: str = PrivateAttr(default="")
+    #: Whether a Junos config itself has the pool on an interface whose
+    #: primary address is in another network
+    #: (:func:`~netcanon.migration.codecs.juniper_junos.dhcp_pools.
+    #: note_what_is_not_of_the_primary`).  A note likewise.
+    _beside_the_primary: bool = PrivateAttr(default=False)
 
 
 class CanonicalSNMPv3User(BaseModel):
