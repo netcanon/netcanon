@@ -1413,6 +1413,15 @@ translate it again from `show running-config` as the device prints it.
   the port is in no VLAN, and EOS, NX-OS, OS10 and AOS-S outputs say
   so.  ⚠️ Up to 0.8.2 the line was not read, and the port came out in
   the default VLAN of a switch.
+- **Switchport lines on a port that says `no switchport`** (CLI codec) —
+  the port is routed and in no VLAN: its access VLAN, voice VLAN, trunk
+  lines and mode are not in the output, and a row names the port
+  (`disabled: interface <name> switchport`), whichever line comes first
+  and in whichever stanza of the port.  A `switchport` alone after it
+  makes the port switched again, with those lines (that the device keeps
+  them over the two is an inference, not a page of Cisco's).  A member of
+  a port channel keeps its lines.  ⚠️ Up to 0.9.0 the lines won, and the
+  port was in the VLAN on the target.
 - **`no switchport` in an output** (CLI codec) — a Catalyst's ports are
   switched until the config says `no switchport`, and an address or a
   sub-interface needs a routed port; a router's ports are routed and do

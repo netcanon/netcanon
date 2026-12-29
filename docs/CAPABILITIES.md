@@ -1485,6 +1485,9 @@ listed as `shutdown: interface vxlan <N>`; none of its VNIs is in
 the output.  A VyOS `interfaces vxlan` device that states
 `disable` is listed as `disabled: interfaces vxlan <name>`, and
 neither its VNI nor its `vlan-to-vni` map is in the output.  The
+switchport lines left on a port that says `no switchport` (IOS-XE,
+NX-OS, EOS, OS10), which is routed and in no VLAN, are listed as
+`disabled: interface <name> switchport`, one row a port.  The
 banner counts only the sections,
 says in a sentence of its own what the other rows are, and is
 headed "Statements the source held and did not run" when it holds

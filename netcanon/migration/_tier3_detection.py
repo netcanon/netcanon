@@ -1346,6 +1346,11 @@ _LEFT_OUT: dict[str, tuple[str, str]] = {
         "a profile that is not in force (no `state enabled`), which the "
         "source applies to no interface; not translated",
     ),
+    "routed-port": (
+        "disabled: ",
+        "the switchport lines of a port that says `no switchport`: a routed "
+        "port is in no VLAN, so the source does not act on them; not translated",
+    ),
 }
 
 #: A word of a path that names a secret.  What follows it is the
@@ -1460,7 +1465,10 @@ def left_out_row(kind: str, path: Sequence[str]) -> str:
             no ``ipv4 enable`` under ``router vrrp``) or
             ``"profile-off"`` (an NX-OS ``port-profile`` that an
             interface inherits and that is not ``state enabled``; the
-            path is ``port-profile <name>``).
+            path is ``port-profile <name>``) or
+            ``"routed-port"`` (the switchport lines left on a port
+            that says ``no switchport``, on IOS-XE, NX-OS, EOS and
+            OS10; the path is ``interface <name> switchport``).
         path: The words of the statement's path, outermost first.
 
     Returns:

@@ -655,7 +655,11 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   no VLAN there, and has the line as well.  So has a Junos port whose
   unit 0 has `family inet` or `inet6` and no address.  Of two lines of one port,
   `no switchport` and `switchport`, the last one counts; `default
-  interface <name>` is not read.
+  interface <name>` is not read.  Switchport lines left on
+  a port that says `no switchport` (an access VLAN, a trunk line, a mode)
+  are not acted on and not in the output, and a row names the port
+  (`disabled: interface <name> switchport`).  ⚠️ Up to 0.9.0 they won,
+  and the port was in the VLAN on the target.
   ⚠️ Up to 0.8.2 only an Ethernet port with an IPv4 address or a DHCP
   client had it: the address of a port channel, a port's only IPv6
   address and every sub-interface of a port with no address did

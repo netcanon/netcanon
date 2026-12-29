@@ -613,14 +613,23 @@ def _read_switchport(text: str, codec: str) -> dict[str, Port]:
     tagged.  A stanza that is in the text twice is one interface: its
     lines are applied in the order they are met.  A trunk whose
     native VLAN is sent tagged (:func:`says_tagged`) carries none
-    untagged, the one it states included."""
+    untagged, the one it states included.  And a port that says ``no
+    switchport``, with no ``switchport`` alone after it, is in no VLAN
+    whatever its other lines say, unless it is a member of a port
+    channel (OS10 prints the line on every one)."""
     every_tagged, own_tagged = says_tagged(text, codec)
+    routed: dict[str, bool] = {}
+    members: set[str] = set()
     stated: dict[str, tuple[Any, Any, Any, Any, bool]] = {}
     for name, body in _stanzas(text, "interface "):
         mode, access, native, allowed, taken_back = stated.get(name, (None, None, None, None, False))
         for line in body:
             if line in ("switchport mode trunk", "switchport mode access"):
                 mode = line.rsplit(" ", 1)[1]
+            elif line in ("no switchport", "switchport"):
+                routed[name] = line != "switchport"
+            elif line.startswith("channel-group "):
+                members.add(name)
             elif m := re.fullmatch(r"switchport access vlan (\d+)", line):
                 access, taken_back = int(m.group(1)), False
             elif line == "no switchport access vlan":
@@ -637,6 +646,8 @@ def _read_switchport(text: str, codec: str) -> dict[str, Port]:
         stated[name] = (mode, access, native, allowed, taken_back)
     out: dict[str, Port] = {}
     for name, (mode, access, native, allowed, taken_back) in stated.items():
+        if routed.get(name) and name not in members:
+            continue
         if mode is None and access is not None:
             mode = "access"            # EOS, NX-OS and OS10 print no mode line for one
         default = _default_native(codec)
@@ -3402,6 +3413,15 @@ class TestTheCheckItself:
         # ... and in a second stanza of the interface, as OS10 applies it.
         twice = read_text(bare + " switchport access vlan 10\ninterface X\n no switchport access vlan\n", "dell_os10")
         assert twice["X"] == Port(None, None, frozenset())
+        # A routed port is in no VLAN, on each of the four; `switchport`
+        # alone takes it back, and a member of a port channel stays.
+        for codec in ("cisco_iosxe_cli", "arista_eos", "cisco_nxos", "dell_os10"):
+            port = "interface X\n switchport mode access\n switchport access vlan 10\n"
+            assert read_text(port, codec)["X"].untagged == 10
+            assert "X" not in read_text(port + " no switchport\n", codec)
+            assert "X" not in read_text("interface X\n no switchport\n" + port, codec)
+            assert read_text(port + " no switchport\n switchport\n", codec)["X"].untagged == 10
+            assert read_text(port + " no switchport\n channel-group 1 mode active\n", codec)["X"].untagged == 10
         # AOS-S: the last `untagged` stands, and `no untagged` takes it back.
         aoss = read_text(
             "vlan 1\n   untagged 1-3\n   exit\nvlan 10\n   untagged 2\n   tagged 1\n   no untagged 3\n   exit\n"

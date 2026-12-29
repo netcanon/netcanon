@@ -1427,7 +1427,14 @@ class TestTheRenderersCountFirst:
                 f"interface Gi1/0/{n}\n switchport mode access\n switchport trunk allowed vlan {ids}\n!\n"
                 for n, ids in enumerate(("all", "10,20", "none"))
             )),
-            # A routed port is written no list by EOS, and none counted.
+            # A port the output writes as routed for its address is
+            # written no list by EOS, and none counted; one that says
+            # `no switchport` has none in the tree (up to 0.9.0 it kept
+            # its list, and an IOS-XE output wrote it).
+            ("addressed", "arista_eos", (
+                "hostname T\ninterface Ethernet9\n"
+                "   ip address 10.0.0.1/24\n   switchport trunk allowed vlan 30\n!\n"
+            )),
             ("routed", "arista_eos", (
                 "hostname T\ninterface Ethernet9\n   no switchport\n"
                 "   ip address 10.0.0.1/24\n   switchport trunk allowed vlan 30\n!\n"
@@ -1456,7 +1463,8 @@ class TestTheRenderersCountFirst:
         assert words["every"] == [] and words["none"] == ["none"] * 5
         assert words["not a trunk"] == ["all", "10,20"]
         assert words["runs"] == ["2,4,6-9,11,12,100-4000"] * 3
-        assert words["routed"] == ([] if target == "arista_eos" else ["30"])
+        assert words["addressed"] == ([] if target == "arista_eos" else ["30"])
+        assert words["routed"] == []
 
     @pytest.mark.parametrize("target", sorted(_ID_LINE))
     def test_wide_lists_are_refused_before_a_character(self, target: str) -> None:

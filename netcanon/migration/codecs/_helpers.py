@@ -2199,6 +2199,15 @@ class TrunksByName:
     trunk carries no VLAN untagged, which is what ``None`` says, and
     the tree has no field for the id of a native VLAN sent tagged.
 
+    And a port that says it is ROUTED (``no switchport``,
+    :meth:`layer_line`) is given none of this.  Its access VLAN, its
+    trunk lines, its voice VLAN and its mode are taken off every
+    record of it: the port is in no VLAN, whatever switchport lines
+    are left on it, and wherever the line stands among them.  Only a
+    ``switchport`` alone, met after it, makes the port switched again,
+    with the lines it has.  Up to 0.9.0 the lines won, and a routed
+    port was in a VLAN on the target.
+
     What this makes from few bytes is counted before it is made, as
     VLAN ids (:func:`...limits.charge`).  The platform's list is
     4,094 ids for a trunk whose stanza is two lines
@@ -2319,19 +2328,42 @@ class TrunksByName:
         self._routed[key] = words[0] == "no"
         return True
 
-    def _settle_routed(self) -> None:
+    def _settle_routed(self) -> tuple[set[str], list[str]]:
         """Note on each record of a port that says it is routed that it
-        does.  Not where a record of the interface has a switchport
-        mode, which the output keeps, and not on a member of a LAG:
-        OS10 prints ``no switchport`` on each of them, whatever the
-        LAG is, so there the line does not say "in no VLAN"."""
-        others = {
+        does, and take from it what its switchport lines state: a
+        routed port is in no VLAN, whatever such lines are left on it
+        (the class docstring).  Not on a member of a LAG: OS10 prints
+        ``no switchport`` on each of them, whatever the LAG is, so
+        there the line does not say "in no VLAN".
+
+        Returns:
+            The keys of the routed ports, and the names of those that
+            had such lines, each once, in the order of the config.
+        """
+        members = {
             key for iface, key, _own, _allowed, _from in self._made
-            if iface.switchport_mode is not None or iface.lag_member_of
+            if iface.lag_member_of
         } | self._member_of.keys()
-        for iface, key, _own, _allowed, _from in self._made:
-            if self._routed.get(key) and key not in others:
-                iface._no_switchport = True
+        routed = {key for key, says in self._routed.items() if says} - members
+        kept_lines: dict[str, None] = {}
+        for iface, key, in_its_stanza, _allowed, _from in self._made:
+            if key not in routed:
+                continue
+            iface._no_switchport = True
+            if (
+                in_its_stanza
+                or iface.switchport_mode is not None
+                or iface.access_vlan is not None
+                or iface.trunk_native_vlan is not None
+                or iface.voice_vlan is not None
+            ):
+                kept_lines[iface.name] = None
+            iface.switchport_mode = None
+            iface.access_vlan = None
+            iface.trunk_native_vlan = None
+            iface.trunk_allowed_vlans = []
+            iface.voice_vlan = None
+        return routed, list(kept_lines)
 
     def member_line(self, key: str, lag_key: str) -> None:
         """Interface *key* is a member of the LAG whose key is
@@ -2457,7 +2489,7 @@ class TrunksByName:
         self._in_this_stanza.discard(key)
         return iface
 
-    def settle(self) -> None:
+    def settle(self) -> list[str]:
         """Give each record handed to :meth:`made` the allowed list of
         its interface, and then -- a trunk whose interface says it is
         one -- its native VLAN where the interface states none (the
@@ -2471,12 +2503,21 @@ class TrunksByName:
         copy for the record of a stanza that is met again -- is
         counted before it is made.
 
+        Returns:
+            The names of the routed ports whose switchport lines were
+            set aside, for the rows the parser makes of them
+            (:func:`rows_of_kept_switchport_lines`).
+
         Raises:
             LimitExceeded: The lists pass the limit on VLAN ids.
         """
         handed: set[int] = set()
         lag_lists = self._lag_lists()
+        # Ahead of the lists: a routed port is owed none.
+        routed, kept_lines = self._settle_routed()
         for iface, key, in_its_stanza, allowed, from_nothing in self._made:
+            if key in routed:
+                continue
             if (
                 iface.switchport_mode is None
                 and (in_its_stanza or iface.trunk_native_vlan is not None)
@@ -2546,7 +2587,7 @@ class TrunksByName:
                 iface.trunk_native_vlan = unstated_native_vlan(
                     self._codec, allowed,
                 )
-        self._settle_routed()
+        return kept_lines
 
 
 def _digits_of(ordered: list[int]) -> int:
@@ -3531,6 +3572,16 @@ class ModesNotHeld:
         self._written_as = written_as
         self._codec = codec
         self._mode: dict[str, str] = {}
+        self._routed: list[str] = []
+
+    def routed(self, ports: Sequence[str]) -> None:
+        """*ports* are routed, and their switchport lines were set
+        aside (:meth:`TrunksByName.settle`): the mode of one is not
+        said to be lost, since the port does not act on it, and
+        :meth:`rows` names the ports instead."""
+        for port in ports:
+            self._mode.pop(port, None)
+        self._routed.extend(ports)
 
     def held(self, port: str) -> None:
         """A mode line of *port* states a mode the tree holds."""
@@ -3551,9 +3602,11 @@ class ModesNotHeld:
             self.not_held(port, mode)
 
     def rows(self) -> list[str]:
-        """The row, if a port is in a mode the tree does not hold."""
+        """The row, if a port is in a mode the tree does not hold,
+        and those of the routed ports that keep switchport lines."""
+        kept_lines = rows_of_kept_switchport_lines(self._routed)
         if not self._mode:
-            return []
+            return kept_lines
         named = [f"{port} {mode}" for port, mode in self._mode.items()]
         modes = switchport_modes(self._codec)
         held = [mode for mode in _MODES_THE_TREE_HOLDS if mode in modes]
@@ -3561,8 +3614,20 @@ class ModesNotHeld:
             f"switchport mode: {len(named)} port(s) ({a_few_named(named)}) "
             "in a mode the tree does not hold (it holds "
             f"{', '.join(held[:-1])} and {held[-1]}): the mode is not "
-            f"translated; {self._written_as}"
+            f"translated; {self._written_as}",
+            *kept_lines,
         ]
+
+
+def rows_of_kept_switchport_lines(ports: Iterable[str]) -> list[str]:
+    """The rows of ``dropped_tier3_sections`` for *ports*, each a
+    routed port that keeps switchport lines (:meth:`TrunksByName.settle`):
+    one row a port, however many lines, naming no VLAN of theirs.  The
+    source does not act on the lines, so no row holds the job."""
+    return left_out_rows(
+        (("routed-port", ("interface", port, "switchport")) for port in ports),
+        rest="routed-port",
+    )
 
 
 #: The kind of left-out row (``_tier3_detection.left_out_rows``) for

@@ -901,7 +901,11 @@ translate it again from `show running-config` as the switch prints it.
   no VLAN there, and has the line in the output.  So has a Junos port
   whose unit 0 has `family inet` or `inet6` and no address.  Of two lines of one
   port, `no switchport` and `switchport`, the last one counts; `default
-  interface <name>` is not read.  Cisco has the members of a port
+  interface <name>` is not read.  Switchport lines left on
+  a port that says `no switchport` (an access VLAN, a trunk line, a mode)
+  are not acted on and not in the output, and a row names the port
+  (`disabled: interface <name> switchport`).  ⚠️ Up to 0.9.0 they won,
+  and the port was in the VLAN on the target.  Cisco has the members of a port
   channel all in Layer 2 or all in Layer 3, and puts `no switchport`
   on a Layer 3 member ahead of `channel-group` (Nexus 9000 Interfaces
   Configuration Guide, 7.x, "Configuring Port Channels", read as a

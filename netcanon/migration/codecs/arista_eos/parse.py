@@ -1750,10 +1750,11 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     # and keeps the list its lines state.  And a trunk that states no
     # native VLAN has the platform's, VLAN 1, where its list holds it:
     # given after the list, and before the ports are put on the VLANs'
-    # member lists.
+    # member lists.  A routed port (``no switchport``) is given
+    # neither, and its switchport lines are set aside and said.
     for iface in iface_by_name.values():
         trunks.made(iface.name, iface)
-    trunks.settle()
+    modes.routed(trunks.settle())
     intent.dropped_tier3_sections.extend(
         _bind_virtual_router_addresses(iface_by_name, varp)
     )

@@ -2135,8 +2135,12 @@ def _parse_interfaces(  # noqa: C901
     # And a trunk that states no native VLAN has the platform's, VLAN
     # 1, where its list holds it: given after the list, and before
     # the ports are put on the VLANs' member lists.  A port in
-    # another mode is given none, whatever trunk lines it keeps.
-    trunks.settle()
+    # another mode is given none, whatever trunk lines it keeps.  Nor
+    # is a routed port (``no switchport``), whose switchport lines are
+    # set aside and said.
+    kept_lines = trunks.settle()
+    if modes is not None:
+        modes.routed(kept_lines)
     return interfaces
 
 

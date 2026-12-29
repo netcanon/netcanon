@@ -622,7 +622,11 @@ distributed-anycast-gateway concept at all:
   an address or with none: such a port is in no VLAN.  Up to 0.8.2 one
   with no address was written without it, on EOS and NX-OS as well.
   A Junos port whose unit 0 has `family inet` or `inet6` and no address
-  has the line too.
+  has the line too.  Switchport lines left on
+  a port that says `no switchport` (an access VLAN, a trunk line, a mode)
+  are not acted on and not in the output, and a row names the port
+  (`disabled: interface <name> switchport`).  ⚠️ Up to 0.9.0 they won,
+  and the port was in the VLAN on the target.
 - **An interface whose stanzas state two VRFs is written in none.**
   `ip vrf forwarding` is in the first stanza of an interface that is not a
   switched port's, ahead of every address, as in Dell's steps: OS10

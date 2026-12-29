@@ -28,6 +28,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A routed port is in no VLAN, whatever switchport lines are left on
+  it.**  A port that says `no switchport` on an IOS-XE, NX-OS, EOS or OS10
+  source and still has an access VLAN, a voice VLAN, a trunk line or a
+  mode line was read as a switched port: it was put into the VLAN, and an
+  output for Junos had it as a member, in a job that said `completed`.
+  `no switchport` decides now, wherever it stands among those lines and in
+  whichever stanza of the port; only a `switchport` alone after it makes
+  the port switched again.  The lines are not in the output, and a row
+  names the port.  If a config you translated has such a port, translate
+  it again: up to 0.9.0 its output may put the port in a VLAN.
 - **A warning says "dropped" where the interface is dropped.**  For an
   interface or a loopback the target has no form for, the job's warning
   ended "left verbatim" or "drop or carry as raw_section", over an output

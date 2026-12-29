@@ -187,6 +187,7 @@ from .._helpers import (
     keyword_stanza_rows,
     mtu_read,
     one_interface_named,
+    rows_of_kept_switchport_lines,
     spaced_port_name,
     trunk_list_read,
     v3_groups_of,
@@ -1932,8 +1933,10 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
     # A trunk with no allowed line carries what the platform's trunk
     # carries by default: on OS10 its untagged (access) VLAN and no
     # tagged VLAN, which is the empty list.  A port that is not a
-    # trunk and states no list has none to keep.
-    trunks.settle()
+    # trunk and states no list has none to keep.  Nor has a routed
+    # port (``no switchport``), whose switchport lines are set aside
+    # and said.
+    kept_lines = trunks.settle()
     # The allowed line names the tagged VLANs; the list of the tree
     # is what the trunk carries, so the access VLAN goes into it.
     for iface in interfaces:
@@ -1942,6 +1945,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
                 _VENDOR, iface.trunk_allowed_vlans, iface.trunk_native_vlan,
             )
     return interfaces, [
+        *rows_of_kept_switchport_lines(kept_lines),
         *vrrp_unread.rows(), *left_out_rows(vrrp_left_out), *stated.finish(interfaces),
     ]
 

@@ -1932,8 +1932,8 @@ def _parse_interfaces(  # noqa: C901
 
         # ── L2 switchport (Phase 2) ──
         if trunks.layer_line(current["trunk_key"], line):
-            # Routed port — leave switchport_mode None; the record is
-            # noted once the config has been read.
+            # Routed port: the record is noted, and what its switchport
+            # lines state is taken off it, once the config has been read.
             return
         sm = _SWITCHPORT_MODE_RE.match(line)
         if sm:
@@ -2018,8 +2018,11 @@ def _parse_interfaces(  # noqa: C901
     # 1, where its list holds it: given after the list, and before
     # the ports are put on the VLANs' member lists.  A port with trunk
     # lines and no ``switchport mode trunk`` is no trunk, and is given
-    # neither.
-    trunks.settle()
+    # neither.  Nor is a routed port (``no switchport``), whose
+    # switchport lines are set aside and said.
+    kept_lines = trunks.settle()
+    if modes is not None:
+        modes.routed(kept_lines)
     return interfaces
 
 

@@ -133,8 +133,10 @@ class TestTheLineMetLast:
         (_LINE, "switchport mode access"),
         ("switchport mode access", _LINE),
     ])
-    def test_a_switchport_mode_stands(self, source, lines):
-        assert _noted(source, _spare(source, *lines)) == [False]
+    def test_a_switchport_mode_does_not_take_it_back(self, source, lines):
+        """Only a ``switchport`` alone does.  Up to 0.9.0 the mode
+        stood, and the port came out in the VLAN of its access line."""
+        assert _noted(source, _spare(source, *lines)) == [True]
 
 
 @pytest.mark.parametrize("target", _TARGETS)
