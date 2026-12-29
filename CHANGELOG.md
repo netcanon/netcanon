@@ -28,6 +28,20 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A Junos management port is read in `mgmt_junos` where the config puts
+  it there.**  `set system management-instance` moves `fxp0` or `em0` to a
+  routing instance of its own, and its static routes are stated in that
+  instance.  Up to 0.9.0 the statement was not read: every other
+  platform's output had the port in the table of the front ports, and its
+  default route in a VRF no interface was in, in jobs that could be
+  `completed`.  The port is in the VRF of its routes now; onto AOS-CX and
+  NX-OS both are in the switch's own VRF for that port, and onto Junos the
+  statement is written back.  A config with routes in `mgmt_junos` and no
+  such statement is read as before, and a row says that the port and the
+  routes are in two tables.  No `instance-type vrf` is written for
+  `mgmt_junos` where the config states no type.  A sanitised Junos config
+  keeps the name `mgmt_junos`, which is the platform's.  Translate such a
+  config again.
 - **An NX-OS management port with no VRF line is read in VRF
   `management`.**  Cisco's guide says that `mgmt0` cannot be assigned to
   another VRF.  Up to 0.9.0 a config that states no `vrf member` on the

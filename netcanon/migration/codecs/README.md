@@ -127,6 +127,9 @@ netcanon/migration/codecs/<vendor>/
 ├── pools_in_groups.py  # (juniper_junos) which DHCP pools the lines of
 │                       # an output's groups give, so that each is
 │                       # written once
+├── management_instance.py  # (juniper_junos) the routing instance the
+│                       # management port is in by one statement of the
+│                       # system, with no line that names the port
 ├── systems.py          # (juniper_junos) the logical systems and the
 │                       # tenants of a config, which are routers of
 │                       # their own and are not read: which interfaces
@@ -1987,8 +1990,8 @@ the policy locally:
   config shows how the platform writes the port in that VRF, and its
   routes.  A port with no address, in a VRF with no route, moves with
   nothing said.  Where the port is in the platform's own VRF with no line
-  that says so, the parser puts it there (`give_the_port_its_vrf`; AOS-CX
-  and NX-OS),
+  that says so, the parser puts it there (`give_the_port_its_vrf`; AOS-CX,
+  NX-OS, and Junos where the config has the statement that does it),
   notes that no line says it (`_vrf_unstated`), so that a move is not told,
   and the renderer leaves the lines out again.  A parser marks a port as the management
   port (`kind="mgmt"`) for its VRF only where the port's own name does not say

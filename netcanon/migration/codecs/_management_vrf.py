@@ -33,7 +33,7 @@ from ..canonical.intent import (
 )
 from ._helpers import L3_INSTANCE_TYPES, a_few_named, ticked
 
-__all__ = ["ManagementVrfs", "give_the_port_its_vrf", "routes_by_interface"]
+__all__ = ["ManagementVrfs", "give_the_port_its_vrf", "routes_by_interface", "states_an_address"]
 
 _InAVrf = TypeVar("_InAVrf", CanonicalInterface, CanonicalStaticRoute)
 
@@ -117,7 +117,7 @@ class ManagementVrfs:
     def _is_idle(tree: CanonicalIntent, port: CanonicalInterface) -> bool:
         """Whether *port* states no address, and nothing is routed in its
         VRF: which VRF the output has it in then changes nothing."""
-        return not (_states_an_address(port) or _is_routed_in(tree, port.vrf))
+        return not (states_an_address(port) or _is_routed_in(tree, port.vrf))
 
     def _is_shared(self, tree: CanonicalIntent, port: CanonicalInterface) -> bool:
         """Whether the VRF of *port* holds more than the port and its
@@ -212,7 +212,7 @@ class ManagementVrfs:
         )
 
 
-def _states_an_address(port: CanonicalInterface) -> bool:
+def states_an_address(port: CanonicalInterface) -> bool:
     """Whether *port* has an address, or takes one from the network."""
     return bool(
         port.ipv4_addresses or port.ipv6_addresses
@@ -245,7 +245,7 @@ def give_the_port_its_vrf(
         routed: Whether the port has a gateway the tree does not hold yet.
     """
     if not port.vrf:
-        if not (routed or _states_an_address(port) or _is_routed_in(intent, vrf)):
+        if not (routed or states_an_address(port) or _is_routed_in(intent, vrf)):
             return
         port.vrf = vrf
         port._vrf_unstated = True

@@ -220,6 +220,7 @@ from .dhcp_pools import (
 )
 from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
 from .interface_ranges import RangeRows, give_switching, members_of_ranges, read_switching
+from .management_instance import put_the_port_there
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
     classify_port_name,
@@ -1836,6 +1837,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         (group_at[gname], ("unapplied", ("groups", gname))) for gname in ticked(unapplied)
     )
     out_of_force.sort(key=lambda entry: entry[0])
+    management_rows = put_the_port_there(intent, found.management_instance)
     intent.dropped_tier3_sections = [
         *left_out_rows(statement for _number, statement in out_of_force),
         *unread_tags,
@@ -1861,6 +1863,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         *exclusion_rows(none_left, unread_exclusions),
         *_static_routes_not_held_rows(found.routes_not_held),
         *_routes_of_other_tables_row(found.routes_of_other_tables),
+        *management_rows,
         *server_rows,
         *found.communities.rows("snmp community"),
         *v3_rows,
@@ -3064,6 +3067,9 @@ class _Found:
         self.zone_unread = False
         # ``system processes snmp disable``: the SNMP process is off.
         self.snmp_off = False
+        # ``system management-instance``: the management port is in a
+        # routing instance of its own (:mod:`.management_instance`).
+        self.management_instance = False
         # The statements that make SNMPv3 trap hosts; read after the
         # last line, when every user's group is known
         # (:class:`~.snmp_notify.V3Notifications`).
@@ -3130,6 +3136,7 @@ _READ: frozenset[tuple[str, ...]] = frozenset({
     ("routing-instances", _A_NAME, "protocols", "evpn", "ip-prefix-routes", "vni"),
     ("system", "host-name"), ("system", "time-zone"),
     ("system", "domain-name"), ("system", "name-server"),
+    ("system", "management-instance"),
     ("system", "services", "dhcp-local-server"), ("system", "services", "dhcp"),
     ("system", "ntp", "server"),
     ("system", "syslog", "host"), ("system", "syslog", "routing-instance"),
@@ -3416,6 +3423,9 @@ def _apply_system(
         # "Disabling SNMP on a QFX Series" (Juniper, Junos 13.2): the
         # SNMP process does not run, whatever ``snmp`` states.
         found.snmp_off = True
+        return
+    if tokens == ["management-instance"]:
+        found.management_instance = True
         return
     if tokens[0] == "time-zone" and len(tokens) >= 2:
         # ``set system time-zone <name>``: a name of the tz database, or

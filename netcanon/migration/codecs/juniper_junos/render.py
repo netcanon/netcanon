@@ -144,6 +144,7 @@ from .._helpers import (
 from .._management_vrf import ManagementVrfs
 from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
+from .management_instance import MANAGEMENT_INSTANCE, is_put_there_by_the_statement
 from .pools_in_groups import settle, statements_written
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
@@ -231,6 +232,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append(f"set system ntp server {ntp}")
     for syslog in tree.syslog_servers:
         out.append(f"set system syslog host {syslog} any any")
+
+    # The one line that puts the management port in its instance; none
+    # names the port there (:mod:`.management_instance`).
+    in_its_instance = same_platform(tree.source_vendor, "juniper_junos") and any(
+        is_put_there_by_the_statement(iface) for iface in tree.interfaces
+    )
+    if in_its_instance:
+        out.append("set system management-instance")
 
     # --- login users ---
     defined = frozenset(tree.roles_defined)
@@ -995,7 +1004,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 # The lines stand together ahead of the instances, so each
                 # names its interface.
                 out.extend([f"# interface {iface.name} -- review: {said}"] if said else [])
-        elif iface.vrf:
+        elif iface.vrf and not as_the_source:
             out.append("# review: " + review(
                 f"interface {iface.name} is in VRF {iface.vrf} on the source, "
                 "and Junos takes its management port in no routing instance but "
@@ -1006,10 +1015,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             ))
     for ri in _instances(tree, as_the_source):
         instance_type = _instance_type(ri, as_the_source)
-        out.append(
-            f"set routing-instances {_quote_if_needed(ri.name)} "
-            f"instance-type {instance_type}"
-        )
+        # Junos makes the management port's instance itself, and the
+        # tree's ``vrf`` is no type the config stated for it.
+        if not (
+            ri.name == MANAGEMENT_INSTANCE and instance_type == "vrf" and not _is_in_a_vpn(ri)
+        ):
+            out.append(
+                f"set routing-instances {_quote_if_needed(ri.name)} "
+                f"instance-type {instance_type}"
+            )
         if instance_type == "vrf" and not as_the_source:
             out.extend(_what_a_vrf_lacks(ri))
         if ri.description:
@@ -1367,18 +1381,20 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 #: excerpt).
 _MANAGEMENT_VRFS = ManagementVrfs(
     "Junos", is_in_the_management_instance,
-    closed={"mgmt_junos": "by Juniper's guide"},
+    closed={MANAGEMENT_INSTANCE: "by Juniper's guide"},
 )
 
 
 def _bound_to_an_instance(iface: CanonicalInterface, as_the_source: bool) -> bool:
     """Whether *iface* is written as an interface of its VRF's
     instance: one in no VRF is not, nor a management port of another
-    platform's VRF (:func:`.port_names.is_in_the_management_instance`).
+    platform's VRF (:func:`.port_names.is_in_the_management_instance`),
+    nor one of a Junos config that is in its own by a statement of the
+    system (:mod:`.management_instance`).
     """
-    return bool(iface.vrf) and (
-        as_the_source or not is_in_the_management_instance(iface.name)
-    )
+    if as_the_source:
+        return bool(iface.vrf) and not is_put_there_by_the_statement(iface)
+    return bool(iface.vrf) and not is_in_the_management_instance(iface.name)
 
 
 def _instances(
@@ -1452,11 +1468,15 @@ def _instance_type(ri: CanonicalRoutingInstance, as_the_source: bool) -> str:
     """
     if as_the_source or ri.instance_type != "vrf":
         return ri.instance_type
-    in_a_vpn = (
+    return "vrf" if _is_in_a_vpn(ri) else "virtual-router"
+
+
+def _is_in_a_vpn(ri: CanonicalRoutingInstance) -> bool:
+    """Whether *ri* states anything of an MPLS or EVPN VPN."""
+    return bool(
         ri.route_distinguisher or ri.rt_imports or ri.rt_exports
         or ri.l3_vni is not None
     )
-    return "vrf" if in_a_vpn else "virtual-router"
 
 
 def _what_a_vrf_lacks(ri: CanonicalRoutingInstance) -> list[str]:

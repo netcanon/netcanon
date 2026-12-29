@@ -1232,6 +1232,7 @@ def _embedded_public_ipv4(
 _VRFS_OF_THE_PLATFORM: dict[str, frozenset[str]] = {
     "aruba_aoscx": frozenset({"mgmt"}),
     "cisco_nxos": frozenset({"management"}),
+    "juniper_junos": frozenset({"mgmt_junos"}),
 }
 
 
@@ -1607,7 +1608,8 @@ class _SubstitutionTable:
 
         A name the platform gives is not the operator's, and stays
         (:data:`_VRFS_OF_THE_PLATFORM`): under another, the management
-        port of an AOS-CX or NX-OS switch would be in a VRF it is not in.
+        port of an AOS-CX, NX-OS or Junos device would be in a VRF it is
+        not in.
         """
         if name in self._vrfs_kept:
             return name

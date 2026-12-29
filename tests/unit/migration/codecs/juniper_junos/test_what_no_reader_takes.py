@@ -117,6 +117,7 @@ READ = frozenset({
     ("system", "time-zone"),
     ("system", "domain-name"),
     ("system", "name-server"),
+    ("system", "management-instance"),
     ("system", "services", "dhcp-local-server"),
     ("system", "services", "dhcp"),
     ("system", "ntp", "server"),
@@ -462,6 +463,7 @@ A_LINE_EACH_READER_TAKES: dict[tuple[str, ...], tuple[str, str]] = {
     ("system", "time-zone"): ("set system time-zone Europe/Berlin", "timezone"),
     ("system", "domain-name"): ("set system domain-name example.org", "domain"),
     ("system", "name-server"): ("set system name-server 192.0.2.53", "dns_servers"),
+    ("system", "management-instance"): ("set system management-instance", "interfaces"),
     ("system", "services", "dhcp-local-server"): (
         "set system services dhcp-local-server group fakeDhcp interface ge-0/0/0.0", "dhcp_servers",
     ),
@@ -516,9 +518,11 @@ A_LINE_EACH_READER_TAKES: dict[tuple[str, ...], tuple[str, str]] = {
 #: What a statement of a level needs beside it to be read onto: a VNI
 #: for the VXLAN switch options, a VLAN with its routed unit's address
 #: for what a VLAN states, an instance with a route for what an
-#: instance states, a VRRP group for the version of every group.  Said
+#: instance states, a management port's address for the statement that
+#: puts it in its instance, a VRRP group for the version of every group.  Said
 #: with BASE for that level.
 _BESIDE: dict[str, tuple[str, ...]] = {
+    "system": ("set interfaces fxp0 unit 0 family inet address 198.51.100.200/25",),
     "protocols": (
         "set interfaces ge-0/0/0 unit 0 family inet address 192.0.2.2/24 "
         "vrrp-group 1 virtual-address 192.0.2.1",
@@ -539,7 +543,7 @@ _BESIDE: dict[str, tuple[str, ...]] = {
 
 #: How many distinct rows of this kind the committed Junos inputs give
 #: together.  It moves when a path is read, or an input is added.
-COMMITTED_LEVEL_ROWS = 102
+COMMITTED_LEVEL_ROWS = 101
 
 
 def _under_a_name(words: list[str]) -> list[str]:

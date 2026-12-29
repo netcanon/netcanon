@@ -2820,7 +2820,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # of a port, and the one job that lists a shared name beside it is
     # `partial` for the row before a name is checked (-1 a name shared
     # with a hardware port).
-    "juniper_junos": (3, 0, 7, 0, 0, 4, 0),
+    # And from (3, 0, 7, 0, 0, 4, 0): `set system management-instance` puts
+    # the management port in `mgmt_junos`, and onto OS10, which has a VRF of
+    # its own for that port, the job of the input with that line is
+    # `partial` for the comment on it before a name is checked (-1 a name
+    # shared with a hardware port).
+    "juniper_junos": (2, 0, 7, 0, 0, 4, 0),
     # From (0, 0, 0, 0, 21, 7): a RouterOS line broken anywhere and
     # continued is read whole, so the CRS310 capture's ports are
     # called by the names the operator gave them (`Desktop`,
@@ -3078,8 +3083,10 @@ class TestEveryCommittedCapture:
         # job of an OPNsense config onto OS10, which is written the client.
         # And from [40, 0, 31, 2, 23, 12, 0] and 108: +1 at index 5, the job
         # of an EOS config onto IOS-XR, which is written the client.
-        assert by_reason == [40, 0, 31, 2, 23, 13, 0]
-        assert sum(by_reason) == 109
+        # And from [40, 0, 31, 2, 23, 13, 0] and 109: -1 at index 0, the job
+        # of a Junos config onto OS10, held for its management port's VRF.
+        assert by_reason == [39, 0, 31, 2, 23, 13, 0]
+        assert sum(by_reason) == 108
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

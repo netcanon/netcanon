@@ -1192,6 +1192,19 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   instance: its addresses were in the global table, in jobs that
   said `completed` with nothing to say of it.  Translate such a
   config again.
+- **The management port's own instance, from Junos.**  Where a config
+  has `set system management-instance`, `fxp0` and `em0` are read in the
+  VRF `mgmt_junos`, with the static routes the config states there; onto
+  Junos the statement is written back.  That the port's addresses are in
+  the instance is inferred: Juniper's pages (read as search excerpts) say
+  the statement confines the port to it and that it takes those two ports
+  alone, and no line of a config names the port there.  Without the
+  statement the port is read in the global table, and where `mgmt_junos`
+  has static routes all the same, a row says that the port and they are
+  in two tables, as the config has them.  ⚠️ Up to 0.9.0 the statement
+  was only a row: every other platform's output had the port in the table
+  of the front ports and its routes in a VRF no interface was in, in jobs
+  that could be `completed`.  Translate such a config again.
 - **Another interface in `mgmt_junos`.**  By Juniper's guide that
   instance takes `em0` and `fxp0` alone (read as a search excerpt).  An
   interface that another platform's config has in a VRF of that name is
