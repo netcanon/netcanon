@@ -2667,6 +2667,14 @@ in rendered output find every such site.
   port had the VRF line beside its access VLAN; on EOS the output did
   not have that VRF, and the job could be `completed`.
 
+  A VRF that a port or a static route of the source names and no line of
+  it declares (a part of a config, the management VRF of a Dell OS10
+  route) is declared by name in the output of every target that states a
+  port's VRF on the port, and as an instance on Junos.  ⚠️ Up to 0.9.0
+  only IOS-XE CLI and Junos did so.  Its route distinguisher, its route
+  targets and its description are not known, so compare it with the
+  source device.  A config onto its own platform gains no such line.
+
 ### C1. A value of several lines (a job warning)
 
 No target is given a value of more than one line, whatever the field.

@@ -31,17 +31,25 @@ route distinguisher and the route targets of both: the VRF was in no
 output, and nothing said so.  :func:`name_vlan_instances` gives the
 names and :func:`vlan_of_an_instance` reads the VLAN back from one.
 
-Guarded by ``tests/unit/migration/test_a_vrf_stated_twice.py`` and
-``test_a_vrf_and_a_vlan_of_one_name.py``.
+A VRF can have no record at all: a part of a config has the port or the
+route and not the definition, and OS10 states a route of its management
+VRF with no line that makes the VRF.  :func:`with_each_vrf_declared`
+gives the tree one before a render, so that the output of another
+platform makes the VRF it puts a port or a route in.
+
+Guarded by ``tests/unit/migration/test_a_vrf_stated_twice.py``,
+``test_a_vrf_and_a_vlan_of_one_name.py`` and
+``test_a_vrf_in_use_is_declared.py``.
 """
 
 from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any
 
+from .canonical.intent import CanonicalRoutingInstance
 from .limits import ticked
 
 if TYPE_CHECKING:
@@ -140,6 +148,56 @@ def without_vrfs_kept_apart(tree: Any, target: CodecBase) -> Any:
     if len(kept) == len(tree.routing_instances):
         return tree
     return tree.model_copy(update={"routing_instances": kept})
+
+
+def vrfs_with_no_record(
+    tree: Any, by_itself: Collection[str] = (), *, two_tags: bool = True,
+) -> list[str]:
+    """The VRFs that a port, a static route or a type-5 route of *tree*
+    names and no record declares, in the order they are first named.
+
+    Args:
+        tree: The tree to read.  It is not changed.
+        by_itself: The VRFs the target has with no line that makes them.
+            ``default``, by which each of them calls its global table, is
+            always one.
+        two_tags: Whether the target writes a sub-interface of two 802.1Q
+            tags.  A VRF that only a port left out of the output is in is
+            not used there.
+    """
+    declared = {instance.name for instance in ticked(tree.routing_instances)}
+    declared.update(by_itself)
+    named = dict.fromkeys(
+        record.vrf
+        for records in (tree.interfaces, tree.static_routes, tree.evpn_type5_routes)
+        for record in ticked(records)
+        if record.vrf and record.vrf.lower() != "default"
+        and (two_tags or getattr(record, "dot1q_inner_vlan", None) is None)
+    )
+    return [name for name in named if name not in declared]
+
+
+def with_each_vrf_declared(
+    tree: Any, by_itself: Collection[str] = (), *, two_tags: bool = True,
+) -> Any:
+    """*tree* with a record, after its own, for each VRF that has none
+    (:func:`vrfs_with_no_record`): the renderer then declares it as it
+    does any other.
+
+    For a config of another platform.  Every example of the vendors makes
+    the VRF first (EOS, IOS XR, NX-OS, OS10, AOS-CX), and no page found
+    says what a device does with a port or a route of a VRF it does not
+    have; a VRF declared once too often is one with nothing in it.  Up to
+    0.9.0 only the IOS-XE CLI and Junos outputs declared it.  A config of
+    the platform itself is left as it states it, so a renderer does not
+    ask for one.
+    """
+    names = vrfs_with_no_record(tree, by_itself, two_tags=two_tags)
+    if not names:
+        return tree
+    return tree.model_copy(update={"routing_instances": [
+        *tree.routing_instances, *(CanonicalRoutingInstance(name=name) for name in names),
+    ]})
 
 
 def name_vlan_instances(tree: Any, of_vlan: Mapping[int, Any]) -> None:

@@ -105,6 +105,7 @@ from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role, role_defined_line, same_platform
+from ..._routing_instances import with_each_vrf_declared
 from ..._said import review, review_line
 from ..._time_zones import offset_form
 from ..._user_secrets import (
@@ -273,6 +274,10 @@ def render_intent(tree: CanonicalIntent) -> str:
     )
     # A port of an instance that is no VRF is in none.
     tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
+    # A VRF the source uses and does not declare is declared; `management`
+    # too, which Dell's guide makes with `ip vrf management`.
+    if not same_platform(tree.source_vendor, "dell_os10"):
+        tree = with_each_vrf_declared(tree)
     lines: list[str] = []
 
     # ── Banner ──

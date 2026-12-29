@@ -37,6 +37,7 @@ from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role, role_defined_line, same_platform
+from ..._routing_instances import with_each_vrf_declared
 from ..._said import review, review_line
 from ..._time_zones import clock_timezone_lines
 from ..._user_secrets import (
@@ -299,6 +300,10 @@ def render_intent(tree: CanonicalIntent) -> str:
     # The management port goes in NX-OS's own VRF for it.
     own = same_platform(tree.source_vendor, "cisco_nxos")
     tree, moved_from = (tree, "") if own else _MANAGEMENT_VRFS.moved(tree)
+    # A VRF the source uses and does not declare is declared, but for the
+    # one NX-OS has for its management port.
+    if not own:
+        tree = with_each_vrf_declared(tree, ("management",), two_tags=False)
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 
@@ -411,11 +416,10 @@ def render_intent(tree: CanonicalIntent) -> str:
         for ri in tree.routing_instances:
             lines.extend(_render_vrf_context(ri, routes_by_vrf.get(ri.name, [])))
             rendered_vrfs.add(ri.name)
-        # Defensive: a per-VRF static route whose VRF has no routing-
-        # instance record (e.g. a cisco_iosxe_cli source where ``ip route
-        # vrf X`` never declared a ``vrf definition X``) still needs a
-        # ``vrf context`` wrapper so the route is valid NX-OS and
-        # re-parses with vrf=<name>.
+        # A static route of a VRF that has no record stands in a ``vrf
+        # context`` of its own: NX-OS states it nowhere else.  Of another
+        # platform that is ``management`` alone, every other VRF having
+        # its record by now; of an NX-OS config, any.
         for vrf_name, routes in routes_by_vrf.items():
             if vrf_name not in rendered_vrfs:
                 lines.extend(_render_vrf_context(

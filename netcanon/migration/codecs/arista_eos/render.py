@@ -47,7 +47,7 @@ from ..._radius_secrets import (
     format_review_comment as format_radius_review_comment,
 )
 from ..._roles import role_defined_line, same_platform
-from ..._routing_instances import vlan_of_an_instance
+from ..._routing_instances import vlan_of_an_instance, with_each_vrf_declared
 from ..._said import review
 from ..._user_secrets import (
     classify_hash,
@@ -663,6 +663,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     )
     # A port of an instance that is no VRF is in none.
     tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
+    # A VRF the source uses and does not declare is declared.
+    if not same_platform(tree.source_vendor, "arista_eos"):
+        tree = with_each_vrf_declared(tree)
 
     # Inverse SVI fold: materialise ``interface Vlan<N>`` stanzas for
     # VLANs that carry L3 (``ipv4_addresses``) but have no sibling

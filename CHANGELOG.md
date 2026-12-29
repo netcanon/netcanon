@@ -28,6 +28,18 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A VRF the output uses is declared in the output.**  A part of a config
+  can have a port or a static route in a VRF and not the VRF's own stanza,
+  and Dell OS10 states a route of its management VRF with no line that
+  makes the VRF.  Up to 0.9.0 the EOS, IOS XR, OS10 and AOS-CX outputs then
+  put the port or the route in a VRF they did not make, and the NX-OS and
+  VyOS outputs the port, in jobs that could be `completed`.  Every
+  vendor's example makes the VRF first; what a device does without it was
+  not found on a page.  Each of the six declares it now, by name alone, as
+  the IOS-XE CLI and Junos outputs did.  A VRF the target has by itself
+  for its management port (`mgmt` on AOS-CX, `management` on NX-OS) is not
+  declared, nor is one that only a port left out of the output is in, and
+  a config translated onto its own platform is written as it was.
 - **A RADIUS server reached in a VRF is not written in the global
   table.**  EOS states the VRF on the server's line (`radius-server host
   <address> vrf <name>`), IOS-XE in the group that names the server (`ip

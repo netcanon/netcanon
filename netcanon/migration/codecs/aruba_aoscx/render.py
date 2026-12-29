@@ -60,6 +60,7 @@ from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
 from ..._one_value import left_out, one_value_tree, splits
 from ..._roles import own_role, role_defined_line
+from ..._routing_instances import with_each_vrf_declared
 from ..._said import review, review_line
 from ..._time_zones import aoscx_written
 from ..._user_secrets import (
@@ -255,6 +256,10 @@ def render_intent(tree: CanonicalIntent) -> str:
     # A management port in a VRF the source names on no line is where its
     # platform keeps it, as ``mgmt`` is here; one the source names stays.
     tree, _ = _MANAGEMENT_VRFS.moved(tree)
+    # A VRF the source uses and does not declare is declared, but for the
+    # one AOS-CX has for its management port.
+    if tree.source_vendor != "aruba_aoscx":
+        tree = with_each_vrf_declared(tree, (MANAGEMENT_VRF,), two_tags=False)
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 

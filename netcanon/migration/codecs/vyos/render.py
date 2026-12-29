@@ -49,12 +49,14 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
+from collections.abc import Iterable
 
 from ..._bonds import bond_word
 from ..._comments import comment
 from ..._logins import format_remote_login_comment
 from ..._one_value import breaks_its_quotes, left_out, one_value_tree, splits
 from ..._roles import below_admin, format_below_admin_comment, same_platform
+from ..._routing_instances import vrfs_with_no_record
 from ..._said import review, review_line
 from ..._user_secrets import (
     classify_hash,
@@ -191,7 +193,12 @@ def render_intent(tree: CanonicalIntent) -> str:
 
     # ``vrf { name <X> { protocols { static ... } table <N> } }`` —
     # the last top-level node (alphabetical), emitted after ``system``.
-    lines.extend(_render_vrf(tree.routing_instances, tree.static_routes))
+    # A VRF the source uses and does not declare is declared.
+    in_use = (
+        () if same_platform(tree.source_vendor, "vyos")
+        else vrfs_with_no_record(tree, two_tags=False)
+    )
+    lines.extend(_render_vrf(tree.routing_instances, tree.static_routes, in_use))
 
     # Trailer — every config.boot ends with the component-version stamp.
     lines.append("// Warning: Do not remove the following line.")
@@ -1456,7 +1463,9 @@ def _render_trap_targets(snmp) -> list[str]:
     return out
 
 
-def _render_vrf(instances: list, routes: list = ()) -> list[str]:
+def _render_vrf(
+    instances: list, routes: list = (), in_use: Iterable[str] = (),
+) -> list[str]:
     """Render the top-level ``vrf { }`` block.
 
     Each routing-instance emits ``name <X> { protocols { static { ...
@@ -1469,23 +1478,24 @@ def _render_vrf(instances: list, routes: list = ()) -> list[str]:
     round-trip does not normalise ``routing_instances`` order, and the
     synthesised id must be reproducible).
 
-    A VRF a route names and no instance declares (a VRF the source
-    platform has without a line for it: OS10 ``management``, AOS-CX
-    ``mgmt``) is written after the declared ones, so that the route
-    has a VRF to be in and the declared VRFs keep the table ids they
-    had.
+    A VRF a route or a port names and no instance declares (a VRF the
+    source platform has without a line for it, as OS10 ``management``,
+    or a part of a config) is written after the declared ones, so that
+    the route or the port has a VRF to be in and the declared VRFs keep
+    the table ids they had.
 
     Args:
         instances: The tree's routing instances.
         routes: The tree's static routes; those of a VRF are written
             in its block.
+        in_use: The VRFs that are used and not declared.
     """
     declared = sorted({ri.name for ri in instances if ri.name})
     by_vrf: dict[str, list] = {}
     for route in routes:
         if route.vrf:
             by_vrf.setdefault(route.vrf, []).append(route)
-    named = sorted(set(by_vrf) - set(declared))
+    named = sorted({*by_vrf, *in_use} - set(declared))
     if not declared and not named:
         return []
     by_name = {ri.name: ri for ri in instances if ri.name}

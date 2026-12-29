@@ -1964,6 +1964,16 @@ the policy locally:
   For every other target the pipeline adds a row for each such VLAN, and
   the job is `partial`.
 
+* **`with_each_vrf_declared(tree, by_itself, two_tags=...)`**
+  (`netcanon/migration/_routing_instances.py`) -- a record for each VRF
+  that a port, a static route or a type-5 route names and no record
+  declares, so that the renderer writes its stanza as it writes any
+  other.  Call it after `ports_in_no_vrf` and after `ManagementVrfs.moved`,
+  and only where the source is another platform.  `by_itself` names the
+  VRFs the target has without a line; `two_tags=False` is for a target
+  that leaves a sub-interface of two 802.1Q tags out.  VyOS asks
+  `vrfs_with_no_record` instead, since it numbers the declared VRFs first.
+
 * **`netcanon/migration/codecs/_layer_two_ports.py`** -- the ports of a
   routing instance that is no VRF (a Junos `mac-vrf`, a virtual switch),
   for a target that states a port's VRF on the port.
