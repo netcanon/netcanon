@@ -376,6 +376,22 @@ def _tags(target_name: str, out, iface, rendered: str) -> set[int]:
     return tags
 
 
+def _status_with_no_tag(source_name: str, job, vlans: str) -> MigrationJobStatus:
+    """The status of *job*, whose renderer was handed units with no tag.
+
+    The IOS XR parser makes a VLAN of each tag as well.  With no unit on
+    its tag such a VLAN is one the output puts on a port, and a row that
+    names the port and *vlans* holds the job; the other sources' trees
+    have none."""
+    of_a_parent = [row for row in job.dropped_tier3_sections if row.startswith("vlan parents: ")]
+    if source_name != "cisco_iosxr":
+        assert not of_a_parent
+        return MigrationJobStatus.completed
+    (row,) = of_a_parent
+    assert row.startswith(f"vlan parents: {vlans} on "), row
+    return MigrationJobStatus.partial
+
+
 class TestASubInterfaceOnEveryPair:
     """Every pair that can be made of the source grammars above and
     the public targets -- not every pair of codecs: AOS-S, AOS-CX,
@@ -491,7 +507,8 @@ class TestASubInterfaceOnEveryPair:
         """Handed the FortiOS renderer that wrote the number in a
         unit's name for its tag -- the defect FortiOS's reading is
         for -- the reading finds no tag where the two differ, and the
-        job says ``completed``: the check above fails."""
+        job says ``completed``: the check above fails.  (From IOS XR it
+        is ``partial``: :func:`_status_with_no_tag`.)"""
         import copy
 
         from netcanon.migration.codecs.fortigate_cli import codec as fgt_codec
@@ -523,7 +540,7 @@ class TestASubInterfaceOnEveryPair:
         ]
         assert lost == expected
         if expected:
-            assert job.status == MigrationJobStatus.completed
+            assert job.status == _status_with_no_tag(source_name, job, "VLAN 300")
 
     @pytest.mark.parametrize("source_name", sorted(_UNITS))
     def test_opnsense_is_read_for_the_device_it_wrote(
@@ -532,7 +549,8 @@ class TestASubInterfaceOnEveryPair:
         """Handed the OPNsense renderer that wrote a sub-interface's
         zone and no VLAN device -- the defect OPNsense's reading is
         for -- the reading finds no tag on any unit, and the job says
-        ``completed``: the check above fails."""
+        ``completed``: the check above fails.  (From IOS XR it is
+        ``partial``: :func:`_status_with_no_tag`.)"""
         import copy
 
         from netcanon.migration.codecs.opnsense import codec as opn_codec
@@ -556,7 +574,7 @@ class TestASubInterfaceOnEveryPair:
             not in _tags("opnsense", out, _holders(out, ip)[0], job.rendered)
         ]
         assert lost == [ip for _, ip in _UNIT_ADDRESSES]
-        assert job.status == MigrationJobStatus.completed
+        assert job.status == _status_with_no_tag(source_name, job, "VLANs 55, 300")
 
     @pytest.mark.parametrize("defect", ["under_its_own_name", "on_no_port"])
     @pytest.mark.parametrize(

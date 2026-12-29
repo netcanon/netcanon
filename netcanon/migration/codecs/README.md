@@ -1465,7 +1465,20 @@ the policy locally:
   port that names it, then a trunk of every VLAN.  The parent of a
   VLAN's device on a target that hangs each VLAN on one port
   (`opnsense`, `fortigate_cli`).  Ask it once a render: a walk of the
-  ports for each VLAN grows with their product.
+  ports for each VLAN grows with their product.  `trunks_in_order`
+  beside it is the walk itself, each trunk once with its LAG's name.
+
+* **`netcanon/migration/codecs/_chosen_parents.py`** -- the port such a
+  renderer took for a VLAN whose parent the source does not state.
+  `ChosenParents(intent)` once a render, `put(vid, parent)` for each
+  such VLAN where it is written (never for a parent the source states,
+  or one the interface's own name gives), `settle()` when all are
+  written.  The job gets one row for the VLANs the source does not tag
+  on that port, which holds it `partial`, and one for those that other
+  ports carry as well.  `settle` returns the words of the first, for a
+  comment where the format is known to take one.  The rows reach the
+  job through `say_in_a_row` (`netcanon/migration/_said.py`), which
+  `run_plan` collects.
 
 * **`netcanon/migration/codecs/_helpers.py::anycast_said(addresses, where)`**
   — the comment text for each address that is its own anycast

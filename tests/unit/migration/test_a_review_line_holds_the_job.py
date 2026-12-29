@@ -155,6 +155,9 @@ _SAID_ELSEWHERE = (
     # A name two source names share.
     "collides — kept first occurrence",
     "duplicate dropped -- review source names for unique mapping",
+    # A port FortiOS puts VLANs on that the source does not tag them on: a
+    # row of the job names the port and the VLANs.
+    "choose the port that goes to the switch",
     # A RouterOS tunnel written with no destination: one the tree
     # states that the line cannot hold is a review line of its own.
     "tunnel endpoint placeholder",

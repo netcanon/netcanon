@@ -5002,6 +5002,14 @@ matter; the matrix is honest about both.
     states no native VLAN: it is such a trunk's untagged VLAN by
     its platform's default, and reaches these three as a tagged
     VLAN 1 device.
+  * **`fortigate_cli` and `opnsense` hang each VLAN on one port, and
+    say where that port is a guess.**  A VLAN from a platform that
+    states no parent is on a LAG or a port that carries it.  Where
+    the port taken does not have it tagged in the source, one row
+    (`vlan parents:`) names the port and its VLANs and the job is
+    `partial`; where the source tags it on several ports, one row
+    names the one taken and the others.  ⚠️ Up to 0.9.0 neither was
+    said.
     Their matrices declare the native VLAN unsupported; nothing in
     the output marks which device was untagged at the source.  On
     `mikrotik_routeros` every VLAN device of an output from a vendor

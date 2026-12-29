@@ -174,7 +174,7 @@ from ..migration._one_line import (
     text_only_each,
 )
 from ..migration._roles import with_admins_only_where_the_role_is_one
-from ..migration._said import said_while_rendering
+from ..migration._said import rows_while_rendering, said_while_rendering
 from ..migration._snmp_clients import restricted_communities_said
 from ..migration._tier3_detection import (
     holds_the_job,
@@ -547,9 +547,11 @@ def run_plan(
         # target does not read as one value, a VRRP group of another
         # protocol, a trunk it has no word for: each review line it
         # writes for a loss is said as it is made.
-        with said_while_rendering() as rewritten:
+        # The rows are the parents it took for VLANs (`codecs._chosen_parents`).
+        with said_while_rendering() as rewritten, rows_while_rendering() as parents_taken:
             job.rendered = target.render(tree)
         job.warnings.extend(rewritten)
+        job.dropped_tier3_sections.extend(parents_taken)
         target_said = [*target_said, *rewritten]
         # And each account the output carries with an MD5 crypt
         # password: a weak hash, to be reset on the device.  Read from
@@ -681,7 +683,7 @@ def run_plan(
             _hold(job, message)
         held = sum(map(holds_the_job, job.dropped_tier3_sections)) - sum(
             map(len, (left_in_service, in_both_layers, login_servers))
-        )
+        ) - (guessed := sum(map(holds_the_job, parents_taken)))
         if held:
             # Ports or addresses a parser left out, or addresses that are
             # written where the source does not have them: the tree has
@@ -701,6 +703,11 @@ def run_plan(
             _hold(job, (
                 "The source sets a port up both as a switched and as a routed port; "
                 f"{len(in_both_layers)} row(s) of what was not translated name each."
+            ))
+        if guessed:
+            _hold(job, (
+                "The output has VLANs on a port the source does not tag them on; "
+                "a row of what was not translated names the port and the VLANs."
             ))
         if login_servers:
             _hold(job, (

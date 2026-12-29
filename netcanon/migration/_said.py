@@ -55,6 +55,10 @@ from ._one_line import as_one_line
 #: (:func:`said_while_rendering`); ``None`` elsewhere.
 _SAID: ContextVar[list[str] | None] = ContextVar("review_lines_said", default=None)
 
+#: The rows of the render at work (:func:`rows_while_rendering`), where a
+#: job is rendering; ``None`` elsewhere.
+_ROWS: ContextVar[list[str] | None] = ContextVar("rows_of_the_render", default=None)
+
 
 @contextmanager
 def said_while_rendering() -> Iterator[list[str]]:
@@ -94,6 +98,32 @@ def review(why: str, where: str = "") -> str:
     if said is not None:
         said.append(f"Review: {where} -- {why}." if where else f"Review: {why}.")
     return why
+
+
+@contextmanager
+def rows_while_rendering() -> Iterator[list[str]]:
+    """The rows (``MigrationJob.dropped_tier3_sections``) a renderer has for
+    the job while the block runs (:func:`say_in_a_row`).
+
+    For what the renderer alone decides and one row says of the whole
+    output, where a review line for each place would say it many times.
+
+    Yields:
+        The list the rows are added to, in the order they are made.
+    """
+    rows: list[str] = []
+    token = _ROWS.set(rows)
+    try:
+        yield rows
+    finally:
+        _ROWS.reset(token)
+
+
+def say_in_a_row(row: str) -> None:
+    """Add *row* to the job that is rendering; outside a job, nothing."""
+    rows = _ROWS.get()
+    if rows is not None:
+        rows.append(row)
 
 
 def with_what_was_left_out(

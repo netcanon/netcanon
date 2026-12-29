@@ -328,6 +328,17 @@ XML element mapping:
   its `<descr>` the sub-interface's description, and there is no
   VLAN record (`/vlans/vlan/id` and `/vlans/vlan/description` are
   lossy).  ⚠️ Up to 0.7.7 every device was read back as a VLAN.
+- **A port chosen for a VLAN is said in a row.**  Where the source does
+  not tag the VLAN on the port the output has it on (no port carries
+  it, another one does, or the port has it as its access VLAN,
+  untagged), one row, `vlan parents:`, names the port and its VLANs,
+  and the job is `partial`: choose the port that goes to the switch and
+  change the `<if>` of those `<vlan>` elements.  Where the source tags
+  a VLAN on several ports, a second row names the one taken and the
+  others, and holds nothing.  The output has no comment for either.
+  ⚠️ Up to 0.9.0 nothing said it: a config with one routed port and its
+  VLANs on no trunk had each VLAN on that port in a job that could say
+  `completed`.
 - **A VLAN's address with no interface of its own gets a zone.**
   Junos folds the address of an `irb` unit a VLAN binds with
   `l3-interface` onto the VLAN.  As a target, OPNsense writes a VLAN

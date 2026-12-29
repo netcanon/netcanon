@@ -28,6 +28,17 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **FortiOS and OPNsense: a VLAN on a port the source does not tag it on
+  holds the job.**  Both hang each VLAN on one port, and another
+  platform's config states no such port, so the renderer takes one.  Up to
+  0.9.0 nothing said so: a config with one routed port and its VLANs on no
+  trunk had each of them tagged on that port, in a job that could say
+  `completed`.  One row, `vlan parents:`, names the port and its VLANs now
+  and makes the job `partial`, also where another port carries the VLAN or
+  the port has it as its access VLAN; the FortiOS output has one
+  `# review:` line with the same words.  Where the source tags a VLAN on
+  several ports, a second row names the one taken and the others, and holds
+  nothing.  The port that is taken is the same as before.
 - **RouterOS 6: the default route is in the output.**  RouterOS 6 prints a
   default route with no destination (`/ip route add distance=1
   gateway=192.0.2.1`).  Up to 0.9.0 a route line with no `dst-address=` was

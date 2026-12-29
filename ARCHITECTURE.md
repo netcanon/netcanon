@@ -1239,6 +1239,18 @@ listed (`unresolved_ports`), and is not said twice.  The flag is held
 to what each renderer's output gives back to its own parser by
 `tests/unit/migration/test_a_vlan_parent_lost_is_said.py`.
 
+The other way round, onto FortiOS and OPNsense, a VLAN of a platform
+that states no parent needs one, and the renderer takes it
+(`netcanon/migration/codecs/_chosen_parents.py`).  Only the renderer
+knows which port it took, so it keeps them while it writes and makes the
+job's rows itself, through a collector the pipeline opens around the
+render (`rows_while_rendering` in `netcanon/migration/_said.py`): a second
+reading of the tree would have to choose the port again.  One row names
+the VLANs the source does not tag on that port and holds the job; one
+names those that other ports carry as well.  Guarded by
+`tests/unit/migration/test_a_guessed_vlan_parent_is_said.py`, which reads
+the port from the output.
+
 **A VLAN's label as its name** (`netcanon/migration/_vlan_labels.py`).
 OPNsense and RouterOS have no name for a VLAN of its own: the tree
 names it after its interface (`vlan0.10`, `vlan10`) and holds the

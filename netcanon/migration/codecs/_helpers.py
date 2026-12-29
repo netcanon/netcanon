@@ -1275,16 +1275,31 @@ def vlan_carriers(intent: CanonicalIntent) -> dict[int, str]:
     # Only the ids that will be asked about: a trunk that allows every
     # VLAN lists 4,094, and the tree declares a handful.
     wanted = {vlan.id for vlan in intent.vlans}
+    carriers = trunks_in_order(intent)
+    parent: dict[int, str] = {}
+    # Two rounds over that one order: the trunks that name their
+    # VLANs, then the trunks of every VLAN.  Within a round a LAG is
+    # still found before a plain interface.
+    for every in (False, True):
+        for name, iface, is_every in carriers:
+            if is_every is not every:
+                continue
+            for vid in wanted.intersection(iface.trunk_allowed_vlans):
+                parent.setdefault(vid, name)
+    return parent
+
+
+def trunks_in_order(intent: CanonicalIntent) -> list[tuple[str, Any, bool]]:
+    """Each interface of *intent* that allows a VLAN, once, with the name
+    of what it is a VLAN's parent as (its LAG, for a LAG's own interface
+    and its members) and whether its list is every VLAN: the LAGs first,
+    in their order, then the plain interfaces in theirs."""
     named: dict[str, list[Any]] = {}
     for iface in intent.interfaces:
         named.setdefault(iface.name, []).append(iface)
     lag_members: set[str] = set()
     for lag in intent.lags:
         lag_members.update(lag.members)
-    # Each interface that allows something, once, with what it is the
-    # parent as (a LAG for the LAG's own interface and its members) and
-    # whether its list is every VLAN: LAGs first, in their order, then
-    # the plain interfaces in theirs.
     carriers: list[tuple[str, Any, bool]] = []
     for lag in intent.lags:
         for name in (lag.name, *lag.members):
@@ -1300,17 +1315,7 @@ def vlan_carriers(intent: CanonicalIntent) -> dict[int, str]:
             carriers.append(
                 (iface.name, iface, is_every_vlan(iface.trunk_allowed_vlans))
             )
-    parent: dict[int, str] = {}
-    # Two rounds over that one order: the trunks that name their
-    # VLANs, then the trunks of every VLAN.  Within a round a LAG is
-    # still found before a plain interface.
-    for every in (False, True):
-        for name, iface, is_every in carriers:
-            if is_every is not every:
-                continue
-            for vid in wanted.intersection(iface.trunk_allowed_vlans):
-                parent.setdefault(vid, name)
-    return parent
+    return carriers
 
 
 def vlan_ids_by_name(vlans: Iterable[CanonicalVlan]) -> dict[str, int]:

@@ -105,7 +105,9 @@ def _has(job: MigrationJob, address: str) -> bool:
 
 
 def _rows(job: MigrationJob) -> list[str]:
-    return [row for row in job.dropped_tier3_sections if row.startswith("vlan ")]
+    """The rows of the VLAN map (``vlan 20->30: ...``).  FortiOS and
+    OPNsense have one of their own for the port a VLAN was put on."""
+    return [row for row in job.dropped_tier3_sections if re.match(r"vlan \d", row)]
 
 
 @pytest.mark.parametrize("target", _TARGETS)

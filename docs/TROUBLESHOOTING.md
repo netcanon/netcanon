@@ -2225,6 +2225,14 @@ it.  For example:
   ["review: a value of it holds white space or a quote"](#review-a-value-of-it-holds-white-space-or-a-quote)
   and after it say what each means.
 
+* `vlan parents: VLANs 20, 30 on port1 -- the source does not tag them
+  there; choose the port that goes to the switch` (a row, onto FortiOS
+  and OPNsense): each of them hangs a VLAN on one port, and the source
+  has these on no trunk, on another port, or untagged.  Change the
+  parent of those VLANs in the output (`set interface`, `<if>`).  The
+  row that ends `check that it is the port that goes to the switch`
+  names the other ports that carry the VLAN, and does not hold the job.
+
 Do on the device what each warning says was not done.  A `review:`
 line that writes what the source had -- asking for a check on the
 device, or saying what its own form refuses when the record is edited

@@ -2512,7 +2512,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And back, from (0, 0, 4, 0, 0, 0): IOS-XR's output has the client of
     # its management port, so that input's job is held by its names alone:
     # the lanes and the `Vlan1` IOS-XR has no name for (+1 several).
-    "arista_eos": (0, 0, 4, 0, 0, 1, 0),
+    # And from (0, 0, 4, 0, 0, 1): the 7060CX-32S's `Vlan1` is on no trunk,
+    # and onto OPNsense its job is `partial` for the row that names the
+    # port the VLAN was put on before a name is checked (-1 a hardware
+    # port dropped).
+    "arista_eos": (0, 0, 3, 0, 0, 1, 0),
     # From (0, 0, 6, 0, 0, 0): onto Junos the global table has one
     # loopback, unit 0 of lo0.  The two arch3 leafs have `loopback 0`
     # and `loopback 1` there; `loopback 1` was written `lo1`, an
@@ -2896,7 +2900,11 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (0, 0, 0, 0, 5, 6): IOS XR reads and writes the time
     # zone now, and onto it the same job passes the validation report
     # and lists its names (+1 several).
-    "mikrotik_routeros": (0, 0, 0, 0, 5, 7, 0),
+    # And from (0, 0, 0, 0, 5, 7): onto FortiOS and OPNsense one export's
+    # VLANs are on a port its config does not tag them on, and the two
+    # jobs are `partial` for the row that names it before a name is
+    # checked (-2 several).
+    "mikrotik_routeros": (0, 0, 0, 0, 5, 5, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -3099,8 +3107,11 @@ class TestEveryCommittedCapture:
         # of a Junos config onto IOS-XE CLI, held for its RADIUS servers.
         # And from [39, 0, 31, 2, 23, 12, 0], with the sum as it was: a
         # Junos `vme` is no name left as the source has it (its row above).
-        assert by_reason == [40, 1, 31, 2, 23, 10, 0]
-        assert sum(by_reason) == 107
+        # And from [40, 1, 31, 2, 23, 10, 0] and 107: -1 at index 2 and -2
+        # at index 5, three jobs onto FortiOS and OPNsense held for a VLAN
+        # on a port the source does not tag it on.
+        assert by_reason == [40, 1, 30, 2, 23, 8, 0]
+        assert sum(by_reason) == 104
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

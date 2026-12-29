@@ -60,6 +60,7 @@ from ..._user_secrets import (
 )
 from ...canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalSNMP
 from ...canonical.transforms import with_vlan_interfaces
+from .._chosen_parents import ChosenParents
 from .._helpers import (
     anycast_said,
     client_beside_an_address,
@@ -452,6 +453,10 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
         vlans_el = ET.SubElement(root, "vlans")
         parent_default = _vlan_parent_default(intent)
         carriers = vlan_carriers(intent)
+        # The parents taken here, which the job's rows name.  No comment
+        # in the output: it is not established that OPNsense's import
+        # takes one here.
+        chosen = ChosenParents(intent)
         written: set[tuple[str, int]] = set()
         # Each device's parent, and what the output says of it; for a
         # unit of two tags, the port of its outer tag.
@@ -564,6 +569,8 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
                     "review: " + review(said, f"interface {record.name}"),
                 )))
             first = first_on.setdefault((parent, device.tag), record.name)
+            if record.dot1q_vlan is None and not record.vlan_parent:
+                chosen.put(device.tag, parent)
             if first != record.name:
                 vlan_el.append(ET.Comment(_comment_text("review: " + review(
                     f"VLAN {device.tag} is on {parent} already ({first}); "
@@ -602,6 +609,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             )
             first_on.setdefault((parent_if, vlan.id), f"{parent_if}_vlan{vlan.id}")
             written.add((parent_if, vlan.id))
+            chosen.put(vlan.id, parent_if)
         # A unit of two tags after every device of one tag, which it
         # can ride on.
         for device in counted(sorted(
@@ -609,6 +617,7 @@ def render_canonical(intent: CanonicalIntent) -> str:  # noqa: C901
             key=lambda device: device.record.dot1q_inner_vlan is not None,
         ), vlans_el, 2):
             write_device(device)
+        chosen.settle()
 
     # DHCP pools (Tier 2).  OPNsense keys DHCP config by interface
     # zone.  A pool's ``interface`` holds a port name -- this

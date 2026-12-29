@@ -99,6 +99,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
 )
 from ...canonical.transforms import is_every_vlan
+from .._chosen_parents import ChosenParents
 from .._helpers import (
     TRAP_ONLY_RECORD,
     V3_NO_ACCESS,
@@ -1313,6 +1314,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append("config system interface")
         for c in collision_comments:
             out.append(f"    {c}")
+        # The parents taken here for VLANs whose parent the source does
+        # not state: the job's rows name them, and a line here a guess.
+        chosen = ChosenParents(tree)
+        head = len(out)
         labels = vlan_labels(tree)
         # The VLAN interface written first on each (parent, VLAN id):
         # a FortiGate takes a VLAN id once on an interface (Fortinet,
@@ -1441,6 +1446,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                         carriers.get(vid) if vid is not None else None,
                         parents=vlan_parent_index,
                     )
+                    # ``port1.10`` on ``port1`` is where its name says.
+                    if (
+                        parent and vid is not None and not stated
+                        and iface.name.split(".", 1)[0] != parent
+                    ):
+                        chosen.put(vid, parent)
                 if two_tags and not parent:
                     # Nothing in this output to write either tag on: as
                     # a VLAN interface of its inner tag alone it would be
@@ -1600,6 +1611,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 out.append(
                     f'        set interface "{_esc(child["parent"])}"'
                 )
+                chosen.put(child["vlanid"], child["parent"])
             else:
                 out.append(_no_parent_line(child["vlanid"], child["name"]))
             if child["addresses"]:
@@ -1615,6 +1627,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     )
                 ]
             out.append("    next")
+        guess = chosen.settle()
+        if guess:
+            out.insert(head, f"    # review: {guess}")
         out.append("end")
 
     # --- system snmp (Tier 2) ---

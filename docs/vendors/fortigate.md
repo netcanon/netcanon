@@ -159,7 +159,16 @@ firewall translation is your primary need, see
   chooses: a port with a private address before a trunk, never a
   loopback or a tunnel, and a management port only where the
   output has no other; where it has none, the block says so in a
-  `# review:` line.  ⚠️ Up to 0.7.7 a loopback with a private
+  `# review:` line.  A parent the source does not tag the VLAN on (no
+  port carries it, another one does, or the port has it as its access
+  VLAN, untagged) is said: one row of the job, `vlan parents:`, and
+  one `# review:` line at the head of `config system interface` name
+  the port and its VLANs, and the job is `partial` -- choose the port
+  that goes to the switch and change their `set interface`.  Where the
+  source tags a VLAN on several ports, a second row names the one
+  taken and the others, and holds nothing.  ⚠️ Up to 0.9.0 nothing
+  said either, and such a job could say `completed`.
+  ⚠️ Up to 0.7.7 a loopback with a private
   address was chosen before every trunk, and a switch's management
   port before its trunks, so every VLAN of a fabric switch was
   written `set interface "loopback0"` or `set interface "mgmt1"`;
