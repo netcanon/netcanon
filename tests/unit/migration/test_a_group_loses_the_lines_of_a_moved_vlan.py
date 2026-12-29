@@ -115,7 +115,14 @@ def _hold_the_count_to_the_lines(text: str, job) -> None:
         if line not in after:
             group = line.split()[2]
             missing[group] = missing.get(group, 0) + 1
-    assert _said(job, "named") == missing
+    said = _said(job, "named")
+    # A pool written outside the group takes its lines out of it, which
+    # is a warning of its own.
+    for warning in job.warnings:
+        match = re.match(r"Junos DHCP pools: (\d+) line\(s\) of the apply-group\(s\) `(\S+)` for", warning)
+        if match:
+            said[match[2]] = said.get(match[2], 0) + int(match[1])
+    assert said == missing
 
 
 def _lines_of_g(job) -> list[str]:
@@ -222,10 +229,16 @@ def test_a_pool_goes_with_its_interface_from_another_group() -> None:
     assert "set groups H system ports console log-out-on-disconnect" in job.rendered.splitlines()
 
 
-def test_a_pool_stands_where_its_vlan_is_renumbered() -> None:
+def test_a_pool_goes_with_the_interface_that_was_renumbered() -> None:
+    """The pool is on irb.40 now, which the group cannot say, so it is
+    written outside the group, and in the group it would be a second pool
+    of one network."""
     base = _BASE + "set interfaces irb unit 20 description text\n"
     job = _job([*_POOL, "system services dhcp-local-server group g interface irb.20"], {20: 40}, base)
-    assert _lines_of_g(job) == _POOL
+    assert _lines_of_g(job) == []
+    assert "set access address-assignment pool pool_irb_40 family inet network 198.51.100.0/24" in (
+        job.rendered.splitlines()
+    )
     assert "irb.40" in job.rendered and "irb.20" not in job.rendered
 
 

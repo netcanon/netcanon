@@ -478,6 +478,7 @@ def translate_vlan_ids(  # noqa: C901
     # Pass 2 — update every VLAN-referring field on interfaces.
     # ------------------------------------------------------------------
     names_before = {iface.name for iface in intent.interfaces}
+    pools_before = {pool._name for pool in intent.dhcp_servers}
     routes_before = {(r.vrf, r.destination) for r in intent.static_routes}
     # The tag each sub-interface had, where the map gives it another.
     old_tags: dict[int, int] = {}
@@ -718,6 +719,7 @@ def translate_vlan_ids(  # noqa: C901
         routes=routes_before - {(r.vrf, r.destination) for r in intent.static_routes},
         networks={n for taken in went for n in taken.lost_dhcp_pools}
         - {pool.network for pool in intent.dhcp_servers},
+        pools=pools_before - {pool._name for pool in intent.dhcp_servers},
     ))
 
     logger.debug(

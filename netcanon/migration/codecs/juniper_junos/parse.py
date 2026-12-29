@@ -143,7 +143,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import re
-from collections.abc import Container, Iterable, Iterator, Sequence
+from collections.abc import Callable, Container, Iterable, Iterator, Mapping, Sequence
 from itertools import chain
 from typing import Any
 
@@ -178,6 +178,7 @@ from ...canonical.intent import (
 )
 from ...canonical.port_names import HARDWARE_PORT_KINDS, rewrite_port_names
 from ...limits import LimitExceeded, charge, tick, ticked
+from .._dhcp_pools import OwnAddresses
 from .._helpers import (
     RESTRICTED,
     TRAP_PORT,
@@ -206,7 +207,7 @@ from .._made_addresses import MadeAddresses
 from .._snmp_reach import agent_off, rows_with
 from ..base import ParseError
 from .bridge_domains import BridgeDomains
-from .dhcp_pools import exclusion_rows, own_addresses_of, pool_reading, pool_rows
+from .dhcp_pools import Reading, exclusion_rows, own_addresses_of, pool_reading, pool_rows
 from .group_wildcards import COPIES_BELOW, DEEPEST, GroupWildcards, Levels
 from .interface_ranges import RangeRows, give_switching, members_of_ranges, read_switching
 from .port_names import (
@@ -1640,7 +1641,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # unit back.  Up to 0.8.2 the tree held ``lo0.0``, a name no
     # interface record has.
     if pending_si:
-        pending_si = _unit_0_as_held(pending_si, {i.name for i in intent.interfaces})
+        pending_si = unit_0_as_held(pending_si, {i.name for i in intent.interfaces})
     if intent.vxlan_vnis and (pending_si or pending_up != 4789):
         for rec in intent.vxlan_vnis:
             if pending_si and not rec.source_interface:
@@ -1750,10 +1751,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
         # A pool's ranges are read by name; the tree holds every run of
         # them, less what the pool excludes
         # (``dhcp_pools.pool_reading``), and rows say what is not read.
-        reading = pool_reading(
-            entry.get("ranges", {}), entry.get("network", ""),
-            entry.get("excluded_addresses", {}), entry.get("excluded_ranges", {}), own,
-        )
+        reading = _reading_of(entry, own)
         start_ip, end_ip = reading.start_ip, reading.end_ip
         legacy = pool_key.startswith("_legacy:")
         name = pool_key[len("_legacy:"):] if legacy else pool_key
@@ -1785,21 +1783,10 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
             # does for a routing instance's ``interface lo0.0``.  Up to
             # 0.8.2 the pool was on ``ge-0/0/1.0``, a name no record
             # has, and another vendor's output served it nowhere.
-            iface_val = _unit_0_as_held(iface_val, records)
-        pool = CanonicalDHCPPool(
-            network=entry.get("network", ""),
-            start_ip=start_ip,
-            end_ip=end_ip,
-            gateway=entry.get("gateway", ""),
-            dns_servers=list(entry.get("dns_servers", [])),
-            domain_name=entry.get("domain_name", ""),
-            interface=iface_val,
-            more_ranges=[CanonicalDHCPRange(start_ip=low, end_ip=high) for low, high in reading.more],
-        )
-        # Preserve the model's lease_time default (86400) when the
-        # source didn't declare one explicitly.
-        if "lease_time" in entry:
-            pool.lease_time = entry["lease_time"]
+            iface_val = unit_0_as_held(iface_val, records)
+        pool = pool_of_entry(entry, own, reading)
+        pool.interface = iface_val
+        pool._name = pool_key
         intent.dhcp_servers.append(pool)
 
     logger.debug(
@@ -1982,7 +1969,7 @@ _WORD_BREAK_RE = re.compile(r"[ \t\r\n'\"\\]")
 _QUOTED_BREAK_RE = re.compile(r'["\\]')
 
 
-def _unit_0_as_held(name: str, records: Container[str]) -> str:
+def unit_0_as_held(name: str, records: Container[str]) -> str:
     """The tree's name for the logical interface *name* a statement
     refers to: unit 0 of a device is the device's own record
     (``lo0.0`` -> ``lo0``, ``ge-0/0/1.0`` -> ``ge-0/0/1``), as the
@@ -3385,7 +3372,7 @@ def _dispatch_set(
     elif head == "access":
         # Cluster E.1-B: ``set access address-assignment pool <P>
         # family inet ...`` (modern form DHCP server pool grammar).
-        _apply_access(tokens[1:], dhcp_pool_state, found)
+        apply_access(tokens[1:], dhcp_pool_state, found)
     elif head == "interfaces":
         _apply_interfaces(
             tokens[1:], iface_state, range_state, lag_state, irb_state, found,
@@ -3461,7 +3448,7 @@ def _apply_system(
         and len(tokens) >= 2
         and tokens[1] in ("dhcp-local-server", "dhcp")
     ):
-        _apply_system_services_dhcp(
+        apply_system_services_dhcp(
             tokens[1:], dhcp_pool_state, dhcp_group_iface, found,
         )
         return
@@ -5566,7 +5553,47 @@ def _apply_switch_options(tokens: list[str], intent: CanonicalIntent) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _apply_access(
+def _reading_of(entry: Mapping[str, Any], own: Callable[[], OwnAddresses]) -> Reading:
+    """The addresses the pool *entry* hands out, *entry* being what
+    :func:`apply_access` or :func:`apply_system_services_dhcp` has
+    read of it and *own* the device's own addresses."""
+    return pool_reading(
+        entry.get("ranges", {}), entry.get("network", ""),
+        entry.get("excluded_addresses", {}), entry.get("excluded_ranges", {}), own,
+    )
+
+
+def pool_of_entry(
+    entry: Mapping[str, Any], own: Callable[[], OwnAddresses], reading: Reading | None = None,
+) -> CanonicalDHCPPool:
+    """The tree's record of the pool *entry*, on no interface.
+
+    Args:
+        entry: What the parser has read of the pool.
+        own: The device's own addresses.
+        reading: The addresses it hands out, where they are read already.
+
+    Returns:
+        The record; the lease of a pool that states none is the
+        model's default.
+    """
+    if reading is None:
+        reading = _reading_of(entry, own)
+    pool = CanonicalDHCPPool(
+        network=entry.get("network", ""),
+        start_ip=reading.start_ip,
+        end_ip=reading.end_ip,
+        gateway=entry.get("gateway", ""),
+        dns_servers=list(entry.get("dns_servers", [])),
+        domain_name=entry.get("domain_name", ""),
+        more_ranges=[CanonicalDHCPRange(start_ip=low, end_ip=high) for low, high in reading.more],
+    )
+    if "lease_time" in entry:
+        pool.lease_time = entry["lease_time"]
+    return pool
+
+
+def apply_access(
     tokens: list[str],
     dhcp_pool_state: dict[str, dict[str, Any]] | None,
     found: _Found | None = None,
@@ -5665,7 +5692,7 @@ def _apply_access(
     # parse-and-ignore -- Tier 3.
 
 
-def _apply_system_services_dhcp(
+def apply_system_services_dhcp(
     tokens: list[str],
     dhcp_pool_state: dict[str, dict[str, Any]] | None,
     dhcp_group_iface: dict[str, str] | None,

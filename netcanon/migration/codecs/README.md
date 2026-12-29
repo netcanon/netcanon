@@ -122,6 +122,9 @@ netcanon/migration/codecs/<vendor>/
 │                       # shut: only the state is taken, by a name the
 │                       # port has or has had, and a line that does not
 │                       # say which port it shuts is counted for a row
+├── pools_in_groups.py  # (juniper_junos) which DHCP pools the lines of
+│                       # an output's groups give, so that each is
+│                       # written once
 ├── systems.py          # (juniper_junos) the logical systems and the
 │                       # tenants of a config, which are routers of
 │                       # their own and are not read: which interfaces

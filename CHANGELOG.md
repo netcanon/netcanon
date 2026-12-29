@@ -103,6 +103,20 @@ timestamp if your timezone matters for an audit.
   as a switch port, in the default VLAN.  It has `no switchport` now, and
   onto IOS-XE from the other four it is in the comment line that lists
   such ports.
+- **A DHCP pool that a Junos `apply-groups` group states is written
+  once, from Junos to Junos.**  Up to 0.9.0 it was written in its group
+  and again outside it, under a name made from its interface
+  (`pool_irb_101`), for one network, in jobs that said `completed`.
+  Juniper's page on address-assignment pools says that two such pools
+  cannot be created; what a device does with that output has not been
+  seen.  The pool stands in its group now, where the group gives the
+  very pool the config has.  Where anything differs, it is written
+  outside only, and a warning says that the group's lines for it are
+  left out.  Where one of those lines states what is then in no output
+  (an option that is not read, another router), a comment line in the
+  output says so and the job is `partial`.  A dropped VLAN takes the
+  whole pool out of the group, also where the pool's network stands
+  outside it.
 
 ## [0.9.0] - 2026-12-28
 

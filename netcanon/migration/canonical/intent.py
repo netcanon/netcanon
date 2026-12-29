@@ -636,6 +636,12 @@ class CanonicalDHCPPool(BaseModel):
     lease_time: int = 86400
     domain_name: str = ""
     more_ranges: list[CanonicalDHCPRange] = Field(default_factory=list)
+    #: The name a Junos config gives the pool, by which the renderer
+    #: finds it in the lines of a configuration group that it writes
+    #: back (:mod:`~netcanon.migration.codecs.juniper_junos.
+    #: pools_in_groups`).  ``""`` for a pool of any other platform.
+    #: A note for that renderer, in no answer of the API.
+    _name: str = PrivateAttr(default="")
 
 
 class CanonicalSNMPv3User(BaseModel):

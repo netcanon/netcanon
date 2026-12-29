@@ -74,7 +74,12 @@ from ..base import CodecBase
 from ..registry import register
 from . import port_names as _port_names
 from .parse import _looks_like_blockform, drop_session_lines, read_intent
-from .render import dhcp_pool_warnings, render_intent, vrrp_placement_warnings
+from .render import (
+    dhcp_pool_notices,
+    dhcp_pool_warnings,
+    render_intent,
+    vrrp_placement_warnings,
+)
 from .render import refuses_snmpv3_user as _refuses_snmpv3_user
 from .render import takes_password as _takes_password
 
@@ -666,6 +671,14 @@ class JunosCodec(CodecBase):
             warnings += dhcp_pool_warnings(tree)
             warnings += vrrp_placement_warnings(tree)
         return warnings
+
+    def notices(self, tree: Any) -> list[str]:
+        """A sentence for the lines of the apply-groups that are not
+        written because their DHCP pool is written outside the group
+        (:mod:`.pools_in_groups`) and that lose nothing by it."""
+        if not isinstance(tree, CanonicalIntent):
+            return []
+        return [*super().notices(tree), *dhcp_pool_notices(tree)]
 
     def takes_password(self, hashed: str) -> bool:
         """The question the renderer asks of a password

@@ -1436,6 +1436,19 @@ def _vlan_interfaces_under_other_names() -> CanonicalIntent:
     )
 
 
+def _a_pool_its_group_states_more_of() -> CanonicalIntent:
+    """A Junos group states a DHCP pool and an option of it that is not
+    read; the config states the pool's router outside the group, so the
+    pool is written there and the group's lines for it go."""
+    pool = "access address-assignment pool P family inet"
+    return get_codec("juniper_junos").parse(
+        f"set groups G {pool} network 192.0.2.0/24\n"
+        f"set groups G {pool} dhcp-attributes boot-file pxe.0\n"
+        "set apply-groups G\n"
+        f"set {pool} dhcp-attributes router 192.0.2.1\n",
+    )
+
+
 def _an_account_in_a_role_its_config_defines(codec: str) -> Callable[[], CanonicalIntent]:
     """The tree of a config of *codec* that defines the role of its
     account: onto its own platform the account names a role no output
@@ -1515,6 +1528,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a link-local address of another length": _a_link_local_address_of_another_length,
     "a LAG under its source's name": _a_lag_under_its_sources_name,
     "more LAGs than AOS-S has trunks": _more_lags_than_aos_s_has_trunks,
+    "a pool its group states more of": _a_pool_its_group_states_more_of,
     "an address on a Catalyst that routes on VLANs only": (
         _an_address_on_a_catalyst_that_routes_on_vlans_only
     ),

@@ -1362,7 +1362,23 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   a static route or a DHCP pool that went with that.  A line that names
   others beside it (`members 10-30`) stays for the others.  A condition
   of a filter or a policy stays as it is, since the term matches more
-  without it.  A warning counts both kinds for each group.  When migrating TO Junos from a non-Junos source,
+  without it.  A warning counts both kinds for each group.
+  A DHCP pool is written once.  Where the lines of the groups give the
+  very pool the config has (its name, network, ranges, options and
+  interface), it stands in its group only.  Where anything differs (an
+  option stated outside the group, a renumbered VLAN), it is written
+  outside, under a name made from its interface, the groups' lines for
+  it are left out and a warning counts them.  Where one of them states
+  what is then in no output (an option that is not read, another
+  router), a comment line in the output says so and the job is
+  `partial`.  A group for every pool (`pool <*>`) keeps the options that
+  the pools outside have with the same value, and those that are not
+  read.  ⚠️ Up to 0.9.0 it was
+  written in both places, under two names, and Juniper's page on
+  address-assignment pools says that two pools with one network prefix
+  cannot be created.  What a device does with such an output has not
+  been seen.
+  When migrating TO Junos from a non-Junos source,
   configs come out flat (no apply-groups inheritance).
 - **Renaming or dropping the bare `irb` in the rename modal does
   nothing to its units.**  Where a line configures the IRB device

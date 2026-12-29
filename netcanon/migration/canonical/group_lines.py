@@ -90,6 +90,8 @@ class _Moved:
         self.routes = routes
         self.networks = networks
         self.pools: set[str] = set()
+        # The DHCP server groups that bind an interface that stands.
+        self.serving: set[str] = set()
 
     def what_is_left(self, value: str) -> list[str]:
         """*value*, an id or a run of ids, without the moved ones."""
@@ -135,6 +137,9 @@ def _pool_of(line: list[str]) -> tuple[str, int] | None:
     return None
 
 
+_SERVER_GROUP = ["system", "services", "dhcp-local-server", "group"]
+
+
 def _of_a_gone_object(line: list[str], moved: _Moved) -> bool:
     """Whether *line* is under the name of a VLAN, an interface, a static
     route or a DHCP pool that is gone or is called something else."""
@@ -148,6 +153,11 @@ def _of_a_gone_object(line: list[str], moved: _Moved) -> bool:
             return True
     pool = _pool_of(line)
     if pool is not None and (pool[0] in moved.pools or pool[0] in moved.networks):
+        return True
+    # The server group of a pool that is gone, by its name: one with no
+    # interface is a commit error.  One that serves another interface
+    # still stands.
+    if line[:4] == _SERVER_GROUP and line[4:5] and line[4] in moved.pools - moved.serving:
         return True
     return any(
         line[i:i + 2] == ["static", "route"]
@@ -235,6 +245,7 @@ _GROUPS_NAMED = 20
 def take_out_lines_of_moved_vlans(
     intent: CanonicalIntent, *, ids: Collection[int], names: set[str],
     interfaces: set[str], routes: set[tuple[str, str]], networks: set[str],
+    pools: set[str],
 ) -> list[str]:
     """Take out of each kept group the lines that name a VLAN a map moved.
 
@@ -253,6 +264,8 @@ def take_out_lines_of_moved_vlans(
             routing instance and destination.  One destination can be in two
             tables, and the lines of the other stand.
         networks: The networks no DHCP pool of the tree has any more.
+        pools: The names, in the source, of the DHCP pools that are gone.
+            The group need not state a pool's network: another place can.
 
     Returns:
         The sentences for the job's warnings: how many lines of which
@@ -261,6 +274,7 @@ def take_out_lines_of_moved_vlans(
     if not ids or not intent.group_content:
         return []
     moved = _Moved(ids, set(names), interfaces, routes, networks)
+    moved.pools |= pools
     still_named = {vlan.name for vlan in intent.vlans}
     for body in intent.group_content.values():
         for line in ticked(body):
@@ -271,6 +285,11 @@ def take_out_lines_of_moved_vlans(
                 and line[1] not in still_named
             ):
                 moved.names.add(line[1])
+            if (
+                line[:4] == _SERVER_GROUP and line[5:6] == ["interface"] and len(line) > 6
+                and interfaces.isdisjoint(line[6:])
+            ):
+                moved.serving.add(line[4])
             pool = _pool_of(line)
             if pool is not None and any(
                 before == "network" and word in networks

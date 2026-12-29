@@ -80,7 +80,7 @@ from __future__ import annotations
 
 import functools
 import ipaddress
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -259,6 +259,31 @@ def excluded_spans(
         else:
             spans.append((low, high))
     return _merged(spans), unread
+
+
+def unread_statements(entry: Mapping[str, Any]) -> frozenset[tuple[str, str]]:
+    """Which ranges and exclusions of a pool cannot be read, each by its
+    keyword and its name (an address, for ``excluded-address``): one by
+    one what :func:`one_range` and :func:`excluded_spans` say of all.
+
+    Args:
+        entry: What the parser has read of the pool's lines.
+    """
+    ranges = entry.get("ranges", {})
+    edge = _edge(entry.get("network", ""))
+    unread = {
+        ("range", name) for name, ends in ticked(ranges.items())
+        if len(ranges) > 1 and _runs({name: ends}, edge)[1]
+    }
+    unread |= {
+        ("excluded-address", address) for address in ticked(entry.get("excluded_addresses", ()))
+        if excluded_spans((address,), {})[1]
+    }
+    unread |= {
+        ("excluded-range", name) for name, ends in ticked(entry.get("excluded_ranges", {}).items())
+        if excluded_spans((), {name: ends})[1]
+    }
+    return frozenset(unread)
 
 
 @dataclass(frozen=True)
@@ -486,7 +511,7 @@ def render_pools(
     pools: Sequence[CanonicalDHCPPool], interfaces: Sequence[CanonicalInterface],
     name_of: Callable[[CanonicalDHCPPool, int], str],
     quote: Callable[[str], str], quote_always: Callable[[str], str],
-    *, own_platform: bool = False,
+    *, own_platform: bool = False, given_elsewhere: Collection[int] = (),
 ) -> tuple[list[str], list[str]]:
     """The lines of a Junos output for *pools*, and the job's warnings.
 
@@ -500,6 +525,8 @@ def render_pools(
         quote_always: How it writes free text.
         own_platform: Whether the tree was read from a Junos config, whose
             pool with no network is written as it stands.
+        given_elsewhere: The places in *pools* of those another part of
+            the output gives, which are not written here.
 
     Returns:
         The lines, and one warning for each review line among them.
@@ -509,6 +536,8 @@ def render_pools(
     lines: list[str] = []
     warnings: list[str] = []
     for idx, pool in enumerate(ticked(pools)):
+        if idx in given_elsewhere:
+            continue
         label = _label(pool)
         how = _how(pool, own)
         if isinstance(how, str):

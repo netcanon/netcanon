@@ -142,6 +142,7 @@ from .._helpers import (
 )
 from ..base import RenderError
 from .dhcp_pools import pool_interfaces, render_pools
+from .pools_in_groups import settle
 from .port_names import (
     TAGGING_STATEMENT_TAGS,
     is_in_the_management_instance,
@@ -1292,7 +1293,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     # But for a line that applies a group below the top which this
     # output does not define: its body was not kept, and the job
     # names the level it was applied at.
-    bodies = {g: tree.group_content[g] for g in tree.apply_groups if tree.group_content.get(g)}
+    # Nor a line of a DHCP pool that is written above, outside the group
+    # (:mod:`.pools_in_groups`).
+    settled = settle(tree, _dhcp_pool_name)
+    bodies = settled.bodies
+    if settled.lost:
+        out.append("# review: " + review(settled.said()))
     if bodies:
         without_groups(bodies)
         for gname in tree.apply_groups:
@@ -3227,10 +3233,12 @@ def _vnis_by_vlan(tree: CanonicalIntent) -> tuple[dict[int, int], list[str]]:
 
 def _dhcp_pools(tree: CanonicalIntent) -> tuple[list[str], list[str]]:
     """The lines of the tree's DHCP pools, and the job's warnings for
-    them (:func:`.dhcp_pools.render_pools`)."""
+    them (:func:`.dhcp_pools.render_pools`).  A pool the groups of the
+    output give is not among them (:mod:`.pools_in_groups`)."""
     return render_pools(
         tree.dhcp_servers, pool_interfaces(tree), _dhcp_pool_name,
         _quote_if_needed, _quote_always,
+        given_elsewhere=settle(tree, _dhcp_pool_name).in_groups,
         own_platform=same_platform(tree.source_vendor, "juniper_junos"),
     )
 
@@ -3240,6 +3248,15 @@ def dhcp_pool_warnings(tree: CanonicalIntent) -> list[str]:
     pool: one that states one end of its range, or that can be given
     no address."""
     return _dhcp_pools(tree)[1]
+
+
+def dhcp_pool_notices(tree: CanonicalIntent) -> list[str]:
+    """What the job says of the groups' lines that are not written, their
+    pool being written outside the group (:mod:`.pools_in_groups`).  Where
+    one of them states what is in no output, a review line says it and
+    holds the job."""
+    settled = settle(tree, _dhcp_pool_name)
+    return [f"Junos DHCP pools: {settled.said()}"] if settled.gone and not settled.lost else []
 
 
 def _dhcp_pool_name(pool: Any, idx: int) -> str:
