@@ -354,7 +354,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifted on 2 of 4 committed cells that populate it, preserved on 2.
-      Every route of the global table survives, 3 on two cells, with its
+      Each of the three routes of the global table survives, with its
       administrative distance (one of 200, written `distance 200` and read
       back).  A route of a VRF does not: aruba_aoss declares
       `/routing/static-route/vrf` unsupported (AOS-S has no VRF), and the

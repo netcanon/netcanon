@@ -340,8 +340,8 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Destination, next-hop and route preference survive, on all 4 cells that
-      carry a route: the kitchen sink's route with a distance of 200 is
+      Preserved on all 4 cells that populate it.  Destination, next-hop and
+      route preference survive: the kitchen sink's route with a distance of 200 is
       written `route <dest> next-hop <gw>` and `route <dest> preference 200`
       and reads back at 200, and the CANU default route (no distance stated
       on either side) round-trips unchanged.  Up to 0.7.7 the Junos render

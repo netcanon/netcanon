@@ -366,7 +366,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifted on 2 of 4 committed cells that populate it, preserved on 2.
-      Every route of the main table survives, 3 on two cells, with
+      Each of the three routes of the main table survives, with
       destination, gateway and metric identical (the metric-200 backup route
       on the kitchen-sink cell included).  A route of a VRF does not:
       mikrotik_routeros declares `/routing/static-route/vrf` unsupported, and

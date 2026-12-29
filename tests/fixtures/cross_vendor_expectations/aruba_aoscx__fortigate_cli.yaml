@@ -395,7 +395,7 @@ per_field_expectation:
     disposition: lossy
     reason: >
       Drifted on 2 of 4 committed cells that populate it, preserved on 2.
-      Every route of the global table survives, 3 on two cells, including a
+      Each of the three routes of the global table survives, including a
       non-default metric (`10.99.0.0/16` at metric 200 on the kitchen sink).
       A route of a VRF does not: fortigate_cli declares
       `/routing/static-route/vrf` unsupported, and the `default-gateway` of
