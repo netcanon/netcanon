@@ -296,6 +296,9 @@ def render_intent(tree: CanonicalIntent) -> str:
     )
     # A port of an instance that is no VRF is in none.
     tree, one_value_said = ports_in_no_vrf(tree, one_value_said)
+    # The management port goes in NX-OS's own VRF for it.
+    own = same_platform(tree.source_vendor, "cisco_nxos")
+    tree, moved_from = (tree, "") if own else _MANAGEMENT_VRFS.moved(tree)
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 
@@ -422,7 +425,6 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.append("")
 
     # ── Interfaces (NX-OS sort order) ──
-    own = same_platform(tree.source_vendor, "cisco_nxos")
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     # A trunk may be given the review line where the output does not
     # say the line for every trunk, and no record of its interface
@@ -452,7 +454,7 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.extend(_render_interface(
             iface, lag_mode_by_name, not tag_every_native and iface.name not in stated,
             dhcp_room=iface.name not in no_room, vrrp_version=vrrp_version,
-            units=units, managed=() if own else _in_the_management_vrf(iface),
+            units=units, managed=() if own else _in_the_management_vrf(iface, moved_from),
             ahead=[
                 *two_vrfs_lines(
                     iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf member", "  ",
@@ -971,14 +973,15 @@ def _render_nve(tree: CanonicalIntent) -> list[str]:
 _MANAGEMENT_VRFS = ManagementVrfs(
     "NX-OS", lambda name: _port_names.classify_port_name(name).kind == "mgmt",
     closed={"management": "by Cisco's guide"}, own="management", alone="by Cisco's guide",
+    moves=True,
 )
 
 
-def _in_the_management_vrf(iface: CanonicalInterface) -> list[str]:
+def _in_the_management_vrf(iface: CanonicalInterface, moved_from: str) -> list[str]:
     """The review line of an interface that is in the management port's
-    VRF and is not that port, or that is the port and is in another
-    (:data:`_MANAGEMENT_VRFS`)."""
-    said = _MANAGEMENT_VRFS.says(iface)
+    VRF and is not that port, or that is the port and is in another, or
+    was in the source (*moved_from*; :data:`_MANAGEMENT_VRFS`)."""
+    said = _MANAGEMENT_VRFS.says(iface, moved_from=moved_from)
     return [f"  ! review: {said}"] if said else []
 
 

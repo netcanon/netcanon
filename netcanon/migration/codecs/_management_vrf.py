@@ -10,7 +10,9 @@ interface in the target's own.  Whether the target takes it is said where
 a page says it, and said to be unknown where none was found; the line is
 written either way, so that the interface is in the VRF the source gives.
 The same goes for the other half: a Catalyst's management port is in
-``Mgmt-vrf``, and NX-OS takes its own in ``management`` alone.
+``Mgmt-vrf``, and NX-OS takes its own in ``management`` alone.  Where the
+port is all there is in its VRF, and pages show how the target writes its
+own, the port and its routes are moved there (:meth:`ManagementVrfs.moved`).
 
 A name is compared as it is written: a VRF ``Management`` on a platform
 that has a ``management`` is another one until a page says otherwise.
@@ -20,12 +22,15 @@ from __future__ import annotations
 import ipaddress
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import TypeVar
 
 from .._said import review
-from ..canonical.intent import CanonicalInterface, CanonicalStaticRoute
-from ._helpers import a_few_named, ticked
+from ..canonical.intent import CanonicalIntent, CanonicalInterface, CanonicalStaticRoute
+from ._helpers import L3_INSTANCE_TYPES, a_few_named, ticked
 
 __all__ = ["ManagementVrfs", "routes_by_interface"]
+
+_InAVrf = TypeVar("_InAVrf", CanonicalInterface, CanonicalStaticRoute)
 
 
 @dataclass(frozen=True)
@@ -43,6 +48,8 @@ class ManagementVrfs:
             names it (EOS, IOS XR) or the renderer says it (Junos).
         alone: With whose word the port can be in no VRF but *own*;
             ``""`` where no page read says whether it can.
+        moves: Whether pages show how the port and its routes are written
+            in *own*, so that a renderer may move them there.
     """
 
     platform: str
@@ -51,9 +58,83 @@ class ManagementVrfs:
     open: frozenset[str] = frozenset()
     own: str = ""
     alone: str = ""
+    moves: bool = False
+
+    def moved(self, tree: CanonicalIntent) -> tuple[CanonicalIntent, str]:
+        """*tree* with the management port, and the static routes of its
+        VRF, in the platform's own VRF for that port.
+
+        Nothing moves, and the line of :meth:`says` stays, unless the
+        port is all there is in its VRF: no other interface, no RD,
+        route-target, L3 VNI or type-5 route, and no route that joins it
+        to another VRF through an interface.  Nor where the source has a
+        VRF of the platform's own name beside it, declared or not, in any
+        letter case: the two would be one.
+
+        Args:
+            tree: The tree to render.  It is not changed.
+
+        Returns:
+            The tree to render from here on, and the VRF the port was in,
+            ``""`` where nothing moved.
+        """
+        ports = [i for i in ticked(tree.interfaces) if self.is_the_port(i.name)]
+        if not self.moves or len(ports) != 1 or ports[0].vrf in ("", self.own):
+            return tree, ""
+        port, old = ports[0], ports[0].vrf
+        if self._is_shared(tree, port):
+            return tree, ""
+
+        def there(records: Iterable[_InAVrf]) -> list[_InAVrf]:
+            return [
+                record.model_copy(update={"vrf": self.own}) if record.vrf == old else record
+                for record in ticked(records)
+            ]
+
+        return tree.model_copy(update={
+            "interfaces": there(tree.interfaces),
+            "static_routes": there(tree.static_routes),
+            "routing_instances": [
+                instance.model_copy(update={"name": self.own})
+                if instance.name == old else instance
+                for instance in ticked(tree.routing_instances)
+            ],
+        }), old
+
+    def _is_shared(self, tree: CanonicalIntent, port: CanonicalInterface) -> bool:
+        """Whether the VRF of *port* holds more than the port and its
+        routes, or cannot be told from another VRF of *tree*."""
+        old = port.vrf
+        names = {old}
+        for iface in ticked(tree.interfaces):
+            if iface.vrf == old and iface is not port:
+                return True
+            names.add(iface.vrf)
+        for instance in ticked(tree.routing_instances):
+            if instance.name == old and (
+                instance.instance_type not in L3_INSTANCE_TYPES
+                or instance.route_distinguisher or instance.rt_imports
+                or instance.rt_exports or instance.l3_vni is not None
+            ):
+                return True
+            names.add(instance.name)
+        for advertised in ticked(tree.evpn_type5_routes):
+            if advertised.vrf == old:
+                return True
+            names.add(advertised.vrf)
+        for route in ticked(tree.static_routes):
+            # Out of the port from another VRF, or out of another
+            # interface from this one.
+            if route.interface and not route.discards and (
+                (route.vrf == old) != self.is_the_port(route.interface)
+            ):
+                return True
+            names.add(route.vrf)
+        alike = {old.lower(), self.own.lower()}
+        return any(name.lower() in alike for name in names - {old})
 
     def says(
-        self, iface: CanonicalInterface, routes: Sequence[str] = (),
+        self, iface: CanonicalInterface, routes: Sequence[str] = (), moved_from: str = "",
     ) -> str:
         """The words of the review line of *iface*, which the output puts
         in its VRF, or ``""`` where none is due.
@@ -64,10 +145,12 @@ class ManagementVrfs:
                 it is put in another VRF, where the output writes them in
                 a form of the management VRF's own
                 (:func:`routes_by_interface`).
+            moved_from: The VRF the source has the management port in,
+                where the output has it in another (:meth:`moved`).
         """
         vrf = iface.vrf
         if self.is_the_port(iface.name):
-            return self._of_the_port(iface)
+            return self._of_the_port(iface, moved_from)
         if vrf not in self.open and vrf not in self.closed:
             return ""
         why = (
@@ -87,9 +170,16 @@ class ManagementVrfs:
         )
 
 
-    def _of_the_port(self, iface: CanonicalInterface) -> str:
+    def _of_the_port(self, iface: CanonicalInterface, moved_from: str) -> str:
         """The same of *iface*, the management port: due where its VRF is
-        not the platform's own."""
+        not the platform's own, or was not in the source."""
+        if moved_from:
+            return review(
+                f"the source has the port in VRF {moved_from}; the port and the static "
+                f"routes of that VRF are written in {self.own}, the VRF {self.platform} "
+                "has for it",
+                f"interface {iface.name}",
+            )
         if not self.own or iface.vrf in ("", self.own):
             return ""
         why = (

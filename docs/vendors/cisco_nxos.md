@@ -1000,8 +1000,18 @@ translate it again from `show running-config` as the switch prints it.
 - **`mgmt0` in a VRF of another name.**  By the same guide `mgmt0` can be
   in no VRF but `management`.  As a target, a management port that
   another platform's config has in a VRF of another name (`Mgmt-vrf`,
-  `MGMT`) is written into it, with its routes, under a review line that
-  asks you to put both in `management`, and the job is `partial`.
+  `MGMT`) is written in `management` with the static routes and the
+  description of its VRF, and no VRF of the old name is written.  A review
+  line on the port names the old VRF, and the job is `partial`.  Nothing
+  moves, and the line asks you to put the port and its routes in
+  `management`, where the source's VRF holds more than that: another
+  interface, a second management port, an RD, a route-target, an L3 VNI
+  or a type-5 route, or a static route that joins it to another VRF
+  through an interface.  The same goes where the source has a VRF
+  `management` beside it, in any letter case, or a second VRF whose name
+  differs in the case alone.  A line that is not translated and names the
+  old VRF (an NTP or a log server) has its row as before: write it for
+  `management`.
   ⚠️ Up to 0.9.0 nothing was said, and the job could be `completed`:
   check an output of 0.9.0 or earlier.
 - **A route whose next hop is in another VRF is left out.**  NX-OS

@@ -28,6 +28,15 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Onto NX-OS the management port goes in VRF `management`.**  By Cisco's
+  guide `mgmt0` can be in no other.  Up to 0.9.0 a port that came from
+  `Mgmt-vrf`, `MGMT` or a VRF of any other name was written in a VRF of
+  that name, with its default route.  Where the port is all there is in
+  its VRF, the port and the VRF's static routes are now written in
+  `management`, under a review line that names the old VRF; the job is
+  `partial`.  Where the VRF holds anything else, or the source has a VRF
+  `management` beside it, nothing moves and the review line asks you to
+  put them there.  OS10 and AOS-CX keep that line in every case.
 - **Two VLANs of one name do not have one name on IOS-XE.**  Cisco's
   command reference says that a VLAN's name has to be unique; other
   platforms let two VLANs have one.  Up to 0.9.0 an IOS-XE CLI output had

@@ -380,13 +380,12 @@ def test_an_interface_that_is_no_port_is_said_too() -> None:
 # The management port in a VRF that is not the target's own
 # ---------------------------------------------------------------------------
 
-_ALONE = "by Cisco's guide takes the port in no other -- put"
 _UNKNOWN = (
     "no page found says whether it takes the port in this one -- check that, or put"
 )
 #: By target, typed by hand: its management port and that port's VRF.
 ITS_VRF = {
-    "cisco_nxos": ("NX-OS", "mgmt0", "management", _ALONE),
+    "cisco_nxos": ("NX-OS", "mgmt0", "management", ""),
     "dell_os10": ("Dell OS10", "mgmt1/1/1", "management", _UNKNOWN),
     "aruba_aoscx": ("AOS-CX", "mgmt", "mgmt", _UNKNOWN),
 }
@@ -417,7 +416,9 @@ def _said_of_the_port(job: MigrationJob) -> list[str]:
     return [line for line in job.rendered.splitlines() if "of its own for the management port" in line]
 
 
-@pytest.mark.parametrize("target", sorted(ITS_VRF))
+#: Onto NX-OS such a port moves to ``management``, with a line of its own:
+#: test_the_management_port_goes_in_its_own_vrf.py.
+@pytest.mark.parametrize("target", sorted(set(ITS_VRF) - {"cisco_nxos"}))
 @pytest.mark.parametrize("source, vrf", [
     ("cisco_iosxe_cli", "Mgmt-vrf"), ("cisco_iosxe_cli", "Mgmt-intf"), ("cisco_nxos", "management"),
     ("cisco_nxos", "BLUE"), ("arista_eos", "MGMT"), ("arista_eos", "mgmt"), ("arista_eos", "management"),

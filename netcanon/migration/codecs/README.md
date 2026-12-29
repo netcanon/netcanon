@@ -1979,7 +1979,13 @@ the policy locally:
   review line, which goes ahead of the VRF's own and not where the source
   is the same platform.  `routes_by_interface` finds the static routes
   each interface carries, for a target that writes that VRF's routes in
-  a form of their own (OS10).  A parser marks a port as the management
+  a form of their own (OS10).  `moved(tree)`, for a platform with `moves`
+  set (NX-OS), gives the tree with the management port and the static
+  routes of its VRF in the platform's own VRF, and the VRF they were in;
+  nothing moves where that VRF holds anything else or the source has one
+  of the platform's name beside it.  Set `moves` only where a page or a
+  config shows how the platform writes the port in that VRF, and its
+  routes.  A parser marks a port as the management
   port (`kind="mgmt"`) for its VRF only where the port's own name does not say
   it: a Catalyst's `GigabitEthernet0/0`, and no other.
 
