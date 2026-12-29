@@ -682,6 +682,34 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   to 0.9.0 the prefix itself was written as the interface's address
   (`2001:db8::/64`), in jobs that could say `completed`: look for such
   an address in an old output.
+- **IPv6 that is on with no address stated is named.**  `ipv6 enable`
+  on an interface with neither an IPv6 address nor an IPv6 client turns
+  IPv6 on with the link-local address the device makes; and `ipv6
+  address <name> <last part>/<length>` takes the first part of the
+  address from a prefix the config gives by its name.  No output has
+  either.  A row of the sections not translated names the interface, and
+  the job is `partial`: turn IPv6 on there, or write the address, by
+  hand.  Beside an address or a client `ipv6 enable` adds nothing and
+  has no row.  `ipv6 address autoconfig default` is read as the client
+  it is; the default route it takes with the address is named in a row
+  that holds the job too: set that route by hand.  (`ipv6 enable`:
+  Arista's EOS manual, 4.37.1F, "IPv6", read as a search excerpt and not
+  on the page.)  ⚠️ Up to 0.9.0 the first two were not read, and nothing
+  said so.
+- **A word after an interface's address that is not known.**  `secondary` and
+  `link-local` are read as they are.  Any
+  other word (`anycast` on an `ipv6 address` line, say) can change what
+  the address is: an IPv6 address with one is left out, an IPv4 address
+  is translated, and the row that names the interface holds the job
+  `partial`.  ⚠️ Up to 0.9.0 the word was dropped and the address
+  written as an ordinary one, on a target where another device may have
+  the same, in jobs that could say
+  `completed`.  Translate a config that has such a line again.
+- **An interface with two IPv6 clients.**  `ipv6 address auto-config`
+  and an `ipv6 address dhcp` line, if a config has one: the tree holds
+  one, the DHCP client is translated, a row names the other, and the job
+  is `partial`.  ⚠️ Up to 0.9.0 the later line was taken and nothing said
+  so.
 - **A VLAN's address with no interface of its own gets one, once.**
   A source can hold a VLAN's address on the VLAN itself: Junos folds
   the address of an `irb` unit that a VLAN binds with `l3-interface`

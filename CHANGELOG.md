@@ -158,6 +158,35 @@ timestamp if your timezone matters for an audit.
   VLAN with `ip address dhcp-bootp` in an AOS-S output you have, whose
   interface is shut down on the source.
 
+- **An address with a word after it that is not known, from IOS-XE, EOS,
+  OS10 and AOS-S, holds the job `partial`.**  A word such as `anycast`
+  can change what an address is.  Up to 0.9.0 an IPv6 address with one was
+  in no output from IOS-XE, OS10 and AOS-S, nor an IPv4 one from the last
+  two, and nothing said so; from EOS the word was dropped and the address
+  written as an ordinary one.  An IPv6 address with such a word is left
+  out now, an IPv4 one is translated, and a row names the interface.
+  Look for an address that a second device holds in an output you have
+  from EOS.
+
+- **IPv6 that is on with no address stated is named, and holds the job
+  `partial`.**  `ipv6 enable` alone on an interface, and an address whose
+  first part is a named prefix (`ipv6 address <name> ::1/64`), were read
+  by nothing up to 0.9.0, from the CLI forms of IOS-XE, EOS, NX-OS, OS10,
+  AOS-S, AOS-CX and IOS XR, in jobs that could say `completed`.  A row
+  names the interface now.  `ipv6 address autoconfig default` is read as
+  the client it is, with a row that holds the job for the default route;
+  up to 0.9.0 only the EOS parser read the line, and none named the
+  route.
+
+- **Two IPv6 clients on one interface of an IOS-XE or EOS config are both
+  accounted for.**  Up to 0.9.0 the later line was taken and the other
+  lost in silence.  The DHCP client is translated now, and a row that
+  holds the job `partial` names the other.
+
+- **A port of an OS10, AOS-S or AOS-CX config that borrows its address is
+  named.**  `ip unnumbered` was read by nothing there up to 0.9.0.  It has
+  a row now, as from the other platforms, and the job is `partial`.
+
 - **An IPv6 address from the network is read from five more platforms.**
   Up to 0.9.0 the parsers of OS10 and AOS-S (`ipv6 address dhcp`,
   `ipv6 address autoconfig`), NX-OS and IOS XR (`ipv6 address dhcp`) and

@@ -164,7 +164,7 @@ from ...canonical.intent import (
     CanonicalVlan,
 )
 from ...limits import tick, ticked
-from .._address_words import AddressWords
+from .._address_lines import AddressLines
 from .._helpers import (
     Tags,
     Uniques,
@@ -184,9 +184,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
-from .._ipv6_clients import Ipv6Clients
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
-from .._unnumbered import Unnumbered
 from ..base import ParseError
 from . import port_names as _port_names
 from . import snmp as _snmp
@@ -1274,16 +1272,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections += zone_rows
 
     unread_ends: dict[str, dict[str, None]] = {}
-    borrowed = Unnumbered()
-    after = _address_words()
-    clients = Ipv6Clients()
-    intent.interfaces = _parse_interfaces(raw, unread_ends, borrowed, after, clients)
+    stated = _address_lines()
+    intent.interfaces = _parse_interfaces(raw, unread_ends, stated)
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
-    intent.dropped_tier3_sections.extend(borrowed.rows())
-    borrowed.stay_routed(intent.interfaces)
-    intent.dropped_tier3_sections.extend(after.rows())
-    clients.into(intent.interfaces)
-    intent.dropped_tier3_sections.extend(clients.rows())
+    intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
 
     # VRF declarations (top-level ``vrf <name>`` stanzas: description +
     # route-target import/export).  The route-distinguisher lives in the
@@ -1472,14 +1464,14 @@ def _in_a_submode(line: str, current: dict) -> bool:
     return width > current["body_indent"]
 
 
-def _address_words() -> AddressWords:
-    """The words IOS XR has after an address that leave it as it is."""
-    return AddressWords(("route-tag", "algorithm"))
+def _address_lines() -> AddressLines:
+    """With the words IOS XR has after an address that leave it as it is."""
+    return AddressLines(("route-tag", "algorithm"))
 
 
-def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
+def _on_an_address_line(line: str, current: dict, stated: AddressLines) -> bool:
     """Read *line* as the interface's IPv4 or IPv6 address, and give
-    *after* the words behind it (:class:`.._address_words.AddressWords`).
+    *stated* the words behind it (:meth:`.._address_lines.AddressLines.read`).
 
     An IPv6 address with a word that is not known is left out: the word
     can say that the address is not the one that is written.
@@ -1490,7 +1482,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
     m = _IPV4_RE.match(line)
     if m:
         tail = line[m.end():]
-        after.read(
+        stated.read(
             current["name"], " ".join(m.group(0).split()), tail,
             held=("secondary",), kept=True,
         )
@@ -1505,7 +1497,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
         return True
     own = _IPV6_LINK_LOCAL_RE.match(line)
     if own:
-        after.read(
+        stated.read(
             current["name"], " ".join(own.group(0).split()), line[own.end():], kept=True,
         )
         current["ipv6"].append(
@@ -1515,7 +1507,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
     m = _IPV6_RE.match(line)
     if m is None:
         return False
-    if after.read(
+    if stated.read(
         current["name"], " ".join(m.group(0).split()), line[m.end():],
         held=("link-local",),
     ):
@@ -1534,9 +1526,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
 def _parse_interfaces(
     raw: str,
     unread_ends: dict[str, dict[str, None]] | None = None,
-    borrowed: Unnumbered | None = None,
-    after: AddressWords | None = None,
-    clients: Ipv6Clients | None = None,
+    stated: AddressLines | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from IOS-XR config text.
 
@@ -1558,25 +1548,19 @@ def _parse_interfaces(
             a line of a form that is not read, for the rows
             (:func:`_unread_tunnel_rows`).  A caller that has none may
             leave it out.
-        borrowed: Given each ``unnumbered`` line, for the row the caller
-            makes of a port that takes its address from another
-            interface (:class:`.._unnumbered.Unnumbered`).
-        after: Given the words behind each address, for the rows the
-            caller makes of them
-            (:class:`.._address_words.AddressWords`).
-        clients: Given each interface that takes an IPv6 address from
-            the network, which the caller puts on the records
-            (:class:`.._ipv6_clients.Ipv6Clients`).
+        stated: Given what each interface states of its addresses
+            beside those of the tree, and the words behind each address,
+            for the records and the rows
+            (:class:`.._address_lines.AddressLines`).
 
     Returns:
         The interfaces, in the order of their stanzas.
     """
-    borrowed = borrowed or Unnumbered()
-    if after is None:
-        after = _address_words()
+    if stated is None:
+        stated = _address_lines()
 
     def _on_line(line: str, current: dict) -> None:
-        if _in_a_submode(line, current) or borrowed.line(current["name"], line):
+        if _in_a_submode(line, current) or stated.line(current["name"], line):
             return
         dm = _DESC_RE.match(line)
         if dm:
@@ -1610,9 +1594,7 @@ def _parse_interfaces(
         if dhcp:
             current["dhcp_client"] = not dhcp.group(1)
             return
-        if _on_an_address_line(line, current, after) or (
-            clients is not None and clients.line(current["name"], line)
-        ):
+        if _on_an_address_line(line, current, stated):
             return
         bm = _BUNDLE_ID_RE.match(line)
         if bm:

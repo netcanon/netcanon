@@ -86,7 +86,7 @@ from ...canonical.intent import (
     CanonicalVxlan,
 )
 from ...limits import ticked
-from .._address_words import AddressWords
+from .._address_lines import AddressLines
 from .._helpers import (
     TRAP_PORT,
     Communities,
@@ -120,7 +120,6 @@ from .._helpers import (
 )
 from .._hsrp import Groups, Unread, group_number
 from .._input_shape import detect_input_shape
-from .._ipv6_clients import Ipv6Clients
 from .._scanner import (
     Body,
     ends_anywhere,
@@ -129,7 +128,6 @@ from .._scanner import (
     without_text_bodies,
 )
 from .._snmp_reach import agent_off, says_nothing, users_left_out
-from .._unnumbered import Unnumbered
 from .._vtep import Replication, Vtep
 from ..base import ParseError
 from . import vrrp as _vrrp
@@ -1274,22 +1272,16 @@ def parse_intent(raw: str) -> CanonicalIntent:
         "the port is written in no mode, and on most targets in no VLAN",
         "cisco_nxos",
     )
-    borrowed = Unnumbered()
-    after = _address_words()
-    clients = Ipv6Clients()
+    stated = _address_lines()
     intent.interfaces = _parse_interfaces(
         raw, hsrp_unread, unread_tunnel, modes, vrrp_read=vrrp_read,
-        borrowed=borrowed, after=after, clients=clients,
+        stated=stated,
     )
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_read.rows())
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
-    intent.dropped_tier3_sections.extend(borrowed.rows())
-    borrowed.stay_routed(intent.interfaces)
-    intent.dropped_tier3_sections.extend(after.rows())
-    clients.into(intent.interfaces)
-    intent.dropped_tier3_sections.extend(clients.rows())
+    intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
 
     intent.vlans = _parse_vlans(raw)
     # Derive VLAN records from ``interface Vlan<N>`` SVIs that had no
@@ -1743,14 +1735,14 @@ def _open_vrrp(
         groups.left_out(prefix + "a group number of both versions", gid)
 
 
-def _address_words() -> AddressWords:
-    """The words NX-OS has after an address that leave it as it is."""
-    return AddressWords(("tag", "route-preference"), ("secondary",))
+def _address_lines() -> AddressLines:
+    """With the words NX-OS has after an address that leave it as it is."""
+    return AddressLines(("tag", "route-preference"), ("secondary",))
 
 
-def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
+def _on_an_address_line(line: str, current: dict, stated: AddressLines) -> bool:
     """Read *line* as the interface's IPv4 or IPv6 address, and give
-    *after* the words behind it (:class:`.._address_words.AddressWords`).
+    *stated* the words behind it (:meth:`.._address_lines.AddressLines.read`).
 
     An IPv6 address with a word that is not known is left out: the word
     can say that the address is not the one that is written.
@@ -1761,7 +1753,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
     m = _IP_CIDR_RE.match(line)
     if m:
         tail = line[m.end():]
-        after.read(
+        stated.read(
             current["name"], " ".join(m.group(0).split()), tail,
             held=("secondary",), kept=True,
         )
@@ -1780,7 +1772,7 @@ def _on_an_address_line(line: str, current: dict, after: AddressWords) -> bool:
     m = _IPV6_CIDR_RE.match(line)
     if m is None:
         return False
-    if after.read(
+    if stated.read(
         current["name"], " ".join(m.group(0).split()), line[m.end():],
         held=("link-local",),
     ):
@@ -1803,9 +1795,7 @@ def _parse_interfaces(  # noqa: C901
     modes: ModesNotHeld | None = None,
     *,
     vrrp_read: _vrrp.Read | None = None,
-    borrowed: Unnumbered | None = None,
-    after: AddressWords | None = None,
-    clients: Ipv6Clients | None = None,
+    stated: AddressLines | None = None,
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from NX-OS config text.
 
@@ -1831,20 +1821,16 @@ def _parse_interfaces(  # noqa: C901
         vrrp_read: Given what each interface's ``vrrp`` and
             ``vrrpv3`` lines did not read, and each group not in
             force, for the rows (:class:`.vrrp.Read`).
-        borrowed: Given each ``unnumbered`` line, for the row the caller
-            makes of a port that takes its address from another
-            interface (:class:`.._unnumbered.Unnumbered`).
-        after: Given the words behind each address, for the rows the
-            caller makes of them
-            (:class:`.._address_words.AddressWords`).
+        stated: Given what each interface states of its addresses
+            beside those of the tree, and the words behind each address,
+            for the records and the rows
+            (:class:`.._address_lines.AddressLines`).
 
     Returns:
         The interfaces, in the order of their stanzas.
     """
-    if borrowed is None:
-        borrowed = Unnumbered()
-    if after is None:
-        after = _address_words()
+    if stated is None:
+        stated = _address_lines()
     if modes is None:
         modes = ModesNotHeld("", "cisco_nxos")
     # What each interface states about its trunk, by the name its
@@ -1883,8 +1869,8 @@ def _parse_interfaces(  # noqa: C901
         if _hsrp_line(line, current):
             return
         # ``vrrp <N>`` and ``vrrpv3 <N> ...`` blocks, the same way.
-        # And a port that takes its address from another interface.
-        if _vrrp_line(line, current) or borrowed.line(current["name"], line):
+        # And what a port states of an address the tree does not hold.
+        if _vrrp_line(line, current) or stated.line(current["name"], line):
             return
 
         dm = _DESC_RE.match(line)
@@ -1922,9 +1908,7 @@ def _parse_interfaces(  # noqa: C901
             current["dhcp_client"] = True
             return
 
-        if _on_an_address_line(line, current, after) or (
-            clients is not None and clients.line(current["name"], line)
-        ):
+        if _on_an_address_line(line, current, stated):
             return
 
         vm = _VRF_MEMBER_RE.match(line)
@@ -1957,12 +1941,12 @@ def _parse_interfaces(  # noqa: C901
             # Another (``fex-fabric``, ``private-vlan``) stays in the
             # tree as its first word, which no renderer writes; the row
             # says it is not translated.
-            stated = line.split(None, 2)[2]
+            mode = line.split(None, 2)[2]
             current["switchport_mode"] = (
-                a_mode_read("cisco_nxos", stated) or sm.group(1).lower()
+                a_mode_read("cisco_nxos", mode) or sm.group(1).lower()
             )
             trunks.mode_line(current["trunk_key"], current["switchport_mode"])
-            modes.mode_line(current["name"], stated)
+            modes.mode_line(current["name"], mode)
             return
         am = _SWITCHPORT_ACCESS_RE.match(line)
         if am:

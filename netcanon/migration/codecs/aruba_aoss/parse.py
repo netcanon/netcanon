@@ -123,6 +123,7 @@ from ...canonical.intent import (
     CanonicalVRRPGroup,
 )
 from ...limits import census, charge, distinct, tick, ticked
+from .._address_lines import AddressLines
 from .._dhcp_pools import as_text
 from .._helpers import (
     Communities,
@@ -134,8 +135,6 @@ from .._helpers import (
     community_access,
 )
 from .._input_shape import detect_input_shape
-from .._ipv6_clients import Ipv6Clients
-from .._made_addresses import MadeAddresses
 from .._scanner import Body, ends_anywhere, without_text_bodies
 from .._snmp_reach import (
     ANSWERED_IN_V3_ONLY,
@@ -641,10 +640,10 @@ _VLAN_NAME_RE = re.compile(r"^name\s+(\S.*)", re.IGNORECASE)
 _UNTAGGED_RE = re.compile(r"^(no\s+)?untagged\s+(.+)$", re.IGNORECASE)
 _TAGGED_RE = re.compile(r"^(no\s+)?tagged\s+(.+)$", re.IGNORECASE)
 _IP_ADDR_CIDR_RE = re.compile(
-    r"^ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)$", re.IGNORECASE,
+    r"^ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?!\S)", re.IGNORECASE,
 )
 _IP_ADDR_MASK_RE = re.compile(
-    r"^ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)$",
+    r"^ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)(?!\S)",
     re.IGNORECASE,
 )
 #: ``ip address dhcp-bootp`` in a ``vlan`` stanza: the VLAN's
@@ -654,20 +653,13 @@ _IP_ADDR_MASK_RE = re.compile(
 #: (``CanonicalInterface.dhcp_client``).  Up to 0.8.2 the line was not
 #: read, and no interface was made, in a job that said nothing.
 _IP_ADDR_DHCP_RE = re.compile(r"^ip[ \t]+address[ \t]+dhcp-bootp$", re.IGNORECASE)
-# GAP-EVPN-3: AOS-S `ipv6 address <addr>/<prefix>`.
-# `ipv6 address dhcp full` and `ipv6 address autoconfig` state no
-# address: a VLAN's are read by _ipv6_clients, and the regex below
-# requires a colon-hex address with a prefix length.
+#: ``ipv6 address <addr>/<prefix>``, or ``ipv6 address fe80::1
+#: link-local`` and a loopback's, which are given with no length.  ``ipv6
+#: address dhcp full`` and ``ipv6 address autoconfig`` state no address
+#: (:mod:`.._ipv6_clients`).  What is after the address is read by its
+#: words (:func:`_on_an_address_line`), as it is for IPv4.
 _IPV6_ADDR_RE = re.compile(
-    r"^ipv6\s+address\s+([0-9A-Fa-f:]+)/(\d+)(?:\s+(link-local))?\s*$",
-    re.IGNORECASE,
-)
-#: ``ipv6 address fe80::1 link-local``: AOS-S states a link-local address
-#: with no prefix length, which is always 64 (HPE's IPv6 guides, 16.04 to
-#: 16.11).  Up to 0.8.2 the line was not read.
-_IPV6_LINK_LOCAL_RE = re.compile(
-    r"^ipv6[ \t]+address[ \t]+([0-9A-Fa-f]+:[0-9A-Fa-f:]*)[ \t]+link-local[ \t]*$",
-    re.IGNORECASE,
+    r"^ipv6[ \t]+address[ \t]+([0-9A-Fa-f]*:[0-9A-Fa-f:.]*)(?:/(\d+))?(?!\S)", re.IGNORECASE,
 )
 _IFACE_NAME_RE = re.compile(r"^name\s+(\S.*)", re.IGNORECASE)
 
@@ -805,12 +797,9 @@ _LOOPBACK_HEADER_RE = re.compile(
 #: prints it so (``ip address 10.1.1.1``).  The mask is
 #: 255.255.255.255.  An IPv6 address on a loopback is given with no
 #: prefix either.  Read only in a loopback's stanza
-#: (:func:`_read_a_host_address`).
+#: (:func:`_on_an_address_line`), after the forms with a mask.
 _IP_ADDR_HOST_RE = re.compile(
-    r"^ip[ \t]+address[ \t]+(\d+\.\d+\.\d+\.\d+)$", re.IGNORECASE,
-)
-_IPV6_ADDR_HOST_RE = re.compile(
-    r"^ipv6[ \t]+address[ \t]+([0-9A-Fa-f]*:[0-9A-Fa-f:.]*)$", re.IGNORECASE,
+    r"^ip[ \t]+address[ \t]+(\d+\.\d+\.\d+\.\d+)(?!\S)", re.IGNORECASE,
 )
 
 #: A line that enters a context the top of the config reads nothing
@@ -1535,8 +1524,7 @@ def _parse_vlan_stanza(
     dhcp_vlans: set[int] | None = None,
     vrrp_body: _VrrpBody | None = None,
     clients: set[int] | None = None,
-    made: MadeAddresses | None = None,
-    v6_clients: Ipv6Clients | None = None,
+    stated: AddressLines | None = None,
 ) -> tuple[
     CanonicalVlan, list[CanonicalVRRPGroup], list[CanonicalIPv6Address], int
 ]:
@@ -1566,12 +1554,12 @@ def _parse_vlan_stanza(
             leaves disabled is then not among the groups returned.
         clients: Given *vlan_id* if the stanza has an ``ip address
             dhcp-bootp`` line (the VLAN's interface is a DHCP client).
-        made: Given each IPv6 address the switch makes itself
-            (:class:`.._made_addresses.MadeAddresses`).
-        v6_clients: Given the VLAN's interface if it takes an IPv6
-            address from the network
-            (:class:`.._ipv6_clients.Ipv6Clients`).
+        stated: Given what the VLAN's interface states of its addresses
+            beside those returned, and the words behind each address
+            (:class:`.._address_lines.AddressLines`).
     """
+    if stated is None:
+        stated = AddressLines()
     vlan = CanonicalVlan(id=vlan_id)
     # ``no untagged`` takes a port out of everything stated above it.
     # How long the list is when such a line is read is kept for the
@@ -1627,44 +1615,18 @@ def _parse_vlan_stanza(
             i += 1
             continue
 
-        ip_cidr = _IP_ADDR_CIDR_RE.match(stripped)
-        if ip_cidr:
-            vlan.ipv4_addresses.append(CanonicalIPv4Address(
-                ip=ip_cidr.group(1),
-                prefix_length=int(ip_cidr.group(2)),
-            ))
-            i += 1
-            continue
-
-        ip_mask = _IP_ADDR_MASK_RE.match(stripped)
-        if ip_mask:
-            vlan.ipv4_addresses.append(CanonicalIPv4Address(
-                ip=ip_mask.group(1),
-                prefix_length=_mask_to_prefix(ip_mask.group(2), vendor="aruba_aoss"),
-            ))
-            i += 1
-            continue
-
         if clients is not None and _IP_ADDR_DHCP_RE.match(stripped):
             clients.add(vlan_id)
             i += 1
             continue
 
-        # (#10) Vlan-context IPv6 SVI address.  CanonicalVlan is
-        # IPv4-only, so — exactly like VRRP below — collect it here and
-        # let the caller attach it to the synthesised ``Vlan<N>``
-        # CanonicalInterface (the canonical SVI home).  Previously the
-        # line was skipped outright → a SILENT, UNDECLARED drop on both
-        # the aoss round-trip and any cross-vendor render.
-        v6 = _an_ipv6_address(stripped)
-        if v6 is not None:
-            svi_ipv6.append(v6)
-            i += 1
-            continue
-        if made is not None and made.line(f"Vlan{vlan_id}", stripped):
-            i += 1
-            continue
-        if v6_clients is not None and v6_clients.line(f"Vlan{vlan_id}", stripped):
+        # (#10) CanonicalVlan is IPv4-only, so -- exactly like VRRP
+        # below -- an IPv6 address is collected here and the caller
+        # attaches it to the synthesised ``Vlan<N>`` CanonicalInterface
+        # (the canonical SVI home).
+        if stated.line(f"Vlan{vlan_id}", stripped) or _on_an_address_line(
+            f"Vlan{vlan_id}", stripped, vlan.ipv4_addresses, svi_ipv6, stated,
+        ):
             i += 1
             continue
 
@@ -1819,49 +1781,67 @@ def _fresh_record(name: str) -> CanonicalInterface:
     return CanonicalInterface(name=name, enabled=True, interface_type=_infer_iface_type(name))
 
 
-def _read_a_host_address(iface: CanonicalInterface, stripped: str) -> bool:
-    """Read *stripped*, a line of a loopback's stanza, into *iface* if it
-    is an address given with no mask (:data:`_IP_ADDR_HOST_RE`): a host
-    address, /32 or /128.  An address with a mask or a prefix is read
-    as it is written, by the lines every interface reads.
+def _on_an_address_line(
+    name: str,
+    stripped: str,
+    ipv4: list[CanonicalIPv4Address],
+    ipv6: list[CanonicalIPv6Address],
+    stated: AddressLines,
+    *,
+    loopback: bool = False,
+) -> bool:
+    """Read *stripped*, a line of the stanza of *name*, as an address
+    into *ipv4* or *ipv6*, and give *stated* the words behind it
+    (:meth:`.._address_lines.AddressLines.read`).
+
+    ``ipv6 address dhcp full`` states no address, and a length past 128
+    is no address of any.  A loopback's address is given with no mask
+    (:data:`_IP_ADDR_HOST_RE`): a host address, /32 or /128.
+
+    An IPv6 address with a word that is not known (``anycast``) is left
+    out: the word can say that the address is not the one that is
+    written.
 
     Returns:
-        Whether the line was such an address.
+        Whether the line is an address.
     """
-    v4 = _IP_ADDR_HOST_RE.match(stripped)
-    if v4:
-        iface.ipv4_addresses.append(CanonicalIPv4Address(ip=v4.group(1), prefix_length=32))
+    for pattern in (_IP_ADDR_CIDR_RE, _IP_ADDR_MASK_RE, _IP_ADDR_HOST_RE if loopback else None):
+        m = pattern.match(stripped) if pattern is not None else None
+        if m is None:
+            continue
+        stated.read(name, " ".join(m.group(0).split()), stripped[m.end():], kept=True)
+        if pattern is _IP_ADDR_CIDR_RE:
+            length = int(m.group(2))
+        elif pattern is _IP_ADDR_MASK_RE:
+            length = _mask_to_prefix(m.group(2), vendor="aruba_aoss")
+        else:
+            length = 32
+        ipv4.append(CanonicalIPv4Address(ip=m.group(1), prefix_length=length))
         return True
-    v6 = _IPV6_ADDR_HOST_RE.match(stripped)
-    if v6:
-        try:
-            iface.ipv6_addresses.append(CanonicalIPv6Address(
-                ip=v6.group(1), prefix_length=128, scope="global",
-            ))
-        except ValueError:
-            pass
-        return True
-    return False
 
-
-def _an_ipv6_address(stripped: str) -> CanonicalIPv6Address | None:
-    """The address of an ``ipv6 address`` line: one with its prefix
-    length, or a link-local one, which has none (:data:`_IPV6_ADDR_RE`,
-    :data:`_IPV6_LINK_LOCAL_RE`).  ``ipv6 address dhcp full`` states no
-    address, and a length past 128 is no address of any."""
-    own = _IPV6_LINK_LOCAL_RE.match(stripped)
-    if own:
-        return CanonicalIPv6Address(ip=own.group(1), prefix_length=64, scope="link-local")
     m = _IPV6_ADDR_RE.match(stripped)
     if m is None:
-        return None
-    try:
-        return CanonicalIPv6Address(
-            ip=m.group(1), prefix_length=int(m.group(2)),
-            scope="link-local" if m.group(3) else "global",
-        )
-    except ValueError:
-        return None
+        return False
+    behind = stripped[m.end():].lower().split()
+    link_local = "link-local" in behind
+    # AOS-S states a link-local address with no length, which is always
+    # 64 (HPE's IPv6 guides, 16.04 to 16.11).
+    if m.group(2) is None and not (link_local or loopback):
+        return False
+    if not stated.read(
+        name, " ".join(m.group(0).split()), " ".join(behind), held=("link-local",),
+    ):
+        return True
+    if m.group(2) is not None:
+        length = int(m.group(2))
+    else:
+        length = 64 if link_local else 128
+    if length <= 128:
+        ipv6.append(CanonicalIPv6Address(
+            ip=m.group(1), prefix_length=length,
+            scope="link-local" if link_local else "global",
+        ))
+    return True
 
 
 def _parse_interface_stanza(
@@ -1871,7 +1851,7 @@ def _parse_interface_stanza(
     into: CanonicalInterface | None = None,
     vlan_lines: list[re.Match[str]] | None = None,
     loopback: bool = False,
-    made: MadeAddresses | None = None,
+    stated: AddressLines | None = None,
 ) -> tuple[CanonicalInterface, int]:
     """Parse an ``interface X`` stanza starting at *start*.
 
@@ -1891,13 +1871,16 @@ def _parse_interface_stanza(
             once the stanza is read (:class:`_Memberships`).  ``None``
             reads them and keeps nothing.
         loopback: The stanza is a loopback's, whose addresses are given
-            with no mask (:func:`_read_a_host_address`).
-        made: Given each IPv6 address the switch makes itself
-            (:class:`.._made_addresses.MadeAddresses`).
+            with no mask (:func:`_on_an_address_line`).
+        stated: Given what the interface states of its addresses beside
+            those of its record, and the words behind each address
+            (:class:`.._address_lines.AddressLines`).
 
     Returns the parsed :class:`CanonicalInterface` and the index of
     the first line AFTER the stanza's ``exit``.
     """
+    if stated is None:
+        stated = AddressLines()
     iface = into if into is not None else _fresh_record(iface_name)
     i = start
     while i < len(lines):
@@ -1937,38 +1920,10 @@ def _parse_interface_stanza(
             i += 1
             continue
 
-        if loopback and _read_a_host_address(iface, stripped):
-            i += 1
-            continue
-
-        ip_cidr = _IP_ADDR_CIDR_RE.match(stripped)
-        if ip_cidr:
-            iface.ipv4_addresses.append(CanonicalIPv4Address(
-                ip=ip_cidr.group(1),
-                prefix_length=int(ip_cidr.group(2)),
-            ))
-            i += 1
-            continue
-
-        ip_mask = _IP_ADDR_MASK_RE.match(stripped)
-        if ip_mask:
-            iface.ipv4_addresses.append(CanonicalIPv4Address(
-                ip=ip_mask.group(1),
-                prefix_length=_mask_to_prefix(ip_mask.group(2), vendor="aruba_aoss"),
-            ))
-            i += 1
-            continue
-
-        # GAP-EVPN-3: IPv6 address.  `ipv6 address dhcp full`
-        # (stateless DHCPv6) states none, and falls through silently —
-        # that's the desired behaviour since there's no static address
-        # to capture.
-        v6 = _an_ipv6_address(stripped)
-        if v6 is not None:
-            iface.ipv6_addresses.append(v6)
-            i += 1
-            continue
-        if made is not None and made.line(iface_name, stripped):
+        if stated.line(iface_name, stripped) or _on_an_address_line(
+            iface_name, stripped, iface.ipv4_addresses, iface.ipv6_addresses, stated,
+            loopback=loopback,
+        ):
             i += 1
             continue
 
@@ -3146,8 +3101,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The VLANs whose interface is a DHCP client (``ip address
     # dhcp-bootp``).
     dhcp_clients: set[int] = set()
-    v6_clients = Ipv6Clients()
-    made = MadeAddresses()
+    stated = AddressLines()
     # Whether the switch runs VRRP, read before the VLANs' groups are
     # decided, and what the VRRP groups' bodies state that the tree does
     # not hold.
@@ -3580,9 +3534,12 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         vm = _VLAN_HEADER_RE.match(stripped_line)
         if vm:
             vlan_id = int(vm.group(1))
+            # What the stanzas before this one of the VLAN stated.
+            was_client = vlan_id in dhcp_clients
+            had_client_v6 = stated.client(f"Vlan{vlan_id}")
             vlan, vrrp_groups, svi_ipv6, next_i = _parse_vlan_stanza(
                 lines, i + 1, vlan_id, dhcp_vlans=dhcp.vlans, vrrp_body=vrrp_body,
-                clients=dhcp_clients, made=made, v6_clients=v6_clients,
+                clients=dhcp_clients, stated=stated,
             )
             # Aruba AOS-S VLAN reassignment semantic: when a port
             # is added to a later VLAN's ``untagged`` list, it is
@@ -3621,17 +3578,23 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             # implies an SVI), we still synthesise the Vlan<N>
             # interface so the groups have somewhere to attach.
             # Render path is robust to either input shape.
-            # A VLAN whose interface is a DHCP client is given one too.
-            client = vlan_id in dhcp_clients
-            v6_client = v6_clients.of(f"Vlan{vlan_id}")
+            # A VLAN whose interface is a DHCP client is given one too,
+            # by the stanza that says so: one of the same VLAN after it
+            # makes no record for a client it does not state.  A record
+            # it makes for an address of its own holds the client all the
+            # same: a renderer reads the two from one record, and writes
+            # neither in silence.  The IPv6 client is put on the records
+            # at the end (``AddressLines.finish``), since a later stanza
+            # may take it back.
+            client = vlan_id in dhcp_clients and not was_client
+            v6_client = stated.client(f"Vlan{vlan_id}") and not had_client_v6
             if vlan.ipv4_addresses or vrrp_groups or svi_ipv6 or client or v6_client:
                 intent.interfaces.append(CanonicalInterface(
                     name=f"Vlan{vlan_id}",
                     description=vlan.name,
                     enabled=True,
                     interface_type="ianaift:l3ipvlan",
-                    dhcp_client=client,
-                    dhcp_client_v6=v6_client,
+                    dhcp_client=vlan_id in dhcp_clients,
                     ipv4_addresses=list(vlan.ipv4_addresses),
                     ipv6_addresses=list(svi_ipv6),
                     vrrp_groups=list(vrrp_groups),
@@ -3706,7 +3669,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             vlan_lines: list[re.Match[str]] = []
             iface, next_i = _parse_interface_stanza(
                 lines, i + 1, iface_name, into=earlier, vlan_lines=vlan_lines,
-                loopback=loopback is not None, made=made,
+                loopback=loopback is not None, stated=stated,
             )
             if several:
                 if iface != _fresh_record(iface_name):
@@ -3822,12 +3785,10 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if says_nothing(intent.snmp):
             intent.snmp = None
     defaults_left_out = _one_default(intent, gateways, routing)
-    # A VLAN met again may take its IPv6 client back.
-    v6_clients.into(intent.interfaces)
+    address_rows = stated.finish(intent.interfaces)
     intent.dropped_tier3_sections = [
         *memberships.rows(),
-        *made.rows(),
-        *v6_clients.rows(),
+        *address_rows,
         *plane_read.zone_rows,
         *left_out_rows(
             [

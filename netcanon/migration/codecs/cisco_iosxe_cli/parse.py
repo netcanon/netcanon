@@ -83,6 +83,7 @@ from ...canonical.intent import (
     CanonicalVxlan,
 )
 from ...limits import ticked
+from .._address_lines import AddressLines
 from .._helpers import (
     VRRP_VERSION_NOT_STATED,
     Communities,
@@ -127,7 +128,6 @@ from .._scanner import (
     without_text_bodies,
 )
 from .._snmp_reach import may_be_off_rows
-from .._unnumbered import Unnumbered
 from .._vtep import Vtep
 from ..base import ParseError
 from .dhcp_pools import Pools, a_top_line, pools_of, read_pool_line, read_top
@@ -145,8 +145,7 @@ logger = logging.getLogger(__name__)
 _IFACE_RE = re.compile(r"^interface\s+(\S+)(?:\s+(\S+))?", re.IGNORECASE)
 _DESC_RE = re.compile(r"^\s+description\s+(.+)", re.IGNORECASE)
 _IP_RE = re.compile(
-    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)"
-    r"(?:\s+(secondary))?",
+    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)(?!\S)",
     re.IGNORECASE,
 )
 #: ``ip address dhcp [client-id <interface>] [hostname <name>]``: the
@@ -159,11 +158,11 @@ _IP_ADDRESS_DHCP_RE = re.compile(
 # GAP-EVPN-3: ``ipv6 address 2001:db8::1/64`` (global) or
 # ``ipv6 address fe80::1 link-local`` (explicit link-local; bare
 # address with no prefix on IOS-XE).  Captures the address-token
-# (with optional /N suffix) and the optional ``link-local`` trailer.
-_IPV6_RE = re.compile(
-    r"^\s+ipv6\s+address\s+(\S+)(?:\s+(link-local))?\s*$",
-    re.IGNORECASE,
-)
+# (with optional /N suffix).  What is after it is read by its words
+# (:func:`_on_an_ipv6_line`), and the lines that state no address
+# (``ipv6 address dhcp``) are read ahead of it
+# (:class:`.._address_lines.AddressLines`).
+_IPV6_RE = re.compile(r"^\s+ipv6\s+address\s+(\S+)", re.IGNORECASE)
 _SHUTDOWN_RE = re.compile(r"^\s+shutdown\s*$", re.IGNORECASE)
 _NO_SHUTDOWN_RE = re.compile(r"^\s+no\s+shutdown\s*$", re.IGNORECASE)
 #: ``mtu 9000``, the payload; ``ip mtu 1440``, the largest IPv4
@@ -172,19 +171,6 @@ _NO_SHUTDOWN_RE = re.compile(r"^\s+no\s+shutdown\s*$", re.IGNORECASE)
 #: (``CanonicalInterface.ipv6_mtu``).
 _MTU_RE = re.compile(r"^\s+(ip\s+|ipv6\s+)?mtu\s+(\d+)\s*$", re.IGNORECASE)
 _MTU_OF = {"ip": "ip_mtu", "ipv6": "ipv6_mtu"}
-# IPv6 dynamic-address keywords.  IOS-XE accepts:
-#   ``ipv6 address dhcp``      — stateful DHCPv6 client
-#   ``ipv6 address autoconfig``— RFC 4862 SLAAC
-# Populates ``CanonicalInterface.dhcp_client_v6`` rather than
-# ``ipv6_addresses`` (no static IP).  See
-# https://www.cisco.com/c/en/us/td/docs/ios-xml/ios/ipv6/configuration/
-# 17-15/ipv6-17-15-book/ip6-stateful-dhcpv6-client.html
-_IPV6_ADDRESS_DHCP_RE = re.compile(
-    r"^\s+ipv6\s+address\s+dhcp\s*$", re.IGNORECASE,
-)
-_IPV6_ADDRESS_AUTOCONFIG_RE = re.compile(
-    r"^\s+ipv6\s+address\s+autoconfig\s*$", re.IGNORECASE,
-)
 # Tunnel mode discriminator.  IOS-XE syntax:
 #   ``tunnel mode gre ip``
 #   ``tunnel mode ipip``
@@ -1226,10 +1212,10 @@ def parse_intent(raw: str) -> CanonicalIntent:
         "cisco_iosxe_cli",
     )
     own_macs: dict[str, tuple[str, bool]] = {}
-    borrowed = Unnumbered()
+    stated = AddressLines()
     intent.interfaces = _parse_interfaces(
         raw, standby_unread, vrrp_unread, unread_tunnel, decremented, vrrp_blocks, modes,
-        own_macs, borrowed,
+        own_macs, stated,
     )
     intent.dropped_tier3_sections.extend(modes.rows())
     intent.dropped_tier3_sections.extend(
@@ -1239,8 +1225,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(standby_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_unread.rows())
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
-    intent.dropped_tier3_sections.extend(borrowed.rows())
-    borrowed.stay_routed(intent.interfaces)
+    intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
     intent.dropped_tier3_sections.extend(vrrp_blocks.rows())
     intent.dropped_tier3_sections.extend(
         left_out_rows(vrrp_blocks.left_out, rest="disabled-vrrp"),
@@ -1736,6 +1721,43 @@ def _member_line(
         vtep.not_read(said)
 
 
+def _on_an_ipv6_line(line: str, current: dict[str, Any], stated: AddressLines) -> bool:
+    """Read *line* as the interface's IPv6 address, and give *stated* the
+    words behind it (:meth:`.._address_lines.AddressLines.read`).
+
+    IOS-XE uses CIDR form natively (``ipv6 address 2001:db8::1/64``) --
+    unlike its dotted-mask IPv4 form.  ``ipv6 address fe80::1
+    link-local`` has no prefix length, and takes the implicit /64.
+
+    The scope is the address's own as well as the keyword's: RFC 4291
+    §2.4 reserves fe80::/10, and carrier configs write ``ipv6 address
+    FE80::.../126`` without the keyword.
+
+    An address with a word that is not known (``anycast``) is left out:
+    the word can say that the address is not the one that is written.
+
+    Returns:
+        Whether it is an ``ipv6 address`` line.
+    """
+    m = _IPV6_RE.match(line)
+    if m is None:
+        return False
+    ip, slash, length = m.group(1).partition("/")
+    tail = line[m.end():]
+    link_local = "link-local" in tail.lower().split() or _is_link_local_v6(ip)
+    if not (length.isdecimal() if slash else link_local):
+        return True
+    if stated.read(
+        current["name"], " ".join(m.group(0).split()), tail, held=("link-local",),
+    ):
+        current["ipv6"].append({
+            "ip": ip,
+            "prefix_length": int(length) if slash else 64,
+            "scope": "link-local" if link_local else "global",
+        })
+    return True
+
+
 def _parse_interfaces(  # noqa: C901
     raw: str,
     standby_unread: Unread | None = None,
@@ -1745,7 +1767,7 @@ def _parse_interfaces(  # noqa: C901
     vrrp_blocks: _VrrpBlocks | None = None,
     modes: ModesNotHeld | None = None,
     own_macs: dict[str, tuple[str, bool]] | None = None,
-    borrowed: Unnumbered | None = None,
+    stated: AddressLines | None = None,
 ) -> list[CanonicalInterface]:
     """Extract interface stanzas from IOS config text.
 
@@ -1774,12 +1796,13 @@ def _parse_interfaces(  # noqa: C901
         own_macs: Given, by interface, the MAC its ``mac-address`` line
             states and whether it has a ``lisp mobility`` line, for
             :func:`_gateways_by_their_mac`.
-        borrowed: Given each ``unnumbered`` line, for the row the caller
-            makes of a port that takes its address from another
-            interface (:class:`.._unnumbered.Unnumbered`).
+        stated: Given what each interface states of its addresses
+            beside those of the tree, and the words behind each address,
+            for the records and the rows
+            (:class:`.._address_lines.AddressLines`).
     """
-    if borrowed is None:
-        borrowed = Unnumbered()
+    if stated is None:
+        stated = AddressLines()
     if unread_tunnel is None:
         unread_tunnel = {}
     if modes is None:
@@ -1832,7 +1855,6 @@ def _parse_interfaces(  # noqa: C901
             "vrf": "",
             "kind": "",
             "dhcp_client": False,
-            "dhcp_client_v6": "",
             "tunnel_type": "",
             # A tunnel's two ends (``_read_tunnel_end``).
             "tunnel_source_address": "",
@@ -1921,11 +1943,16 @@ def _parse_interfaces(  # noqa: C901
             # ``ip address`` branch).  Per Cisco IP Addressing Services
             # Configuration Guide, IOS-XE 17.x — ``ip address ip-address
             # mask [secondary [vrf vrf-name]]``.
+            tail = line[im.end():]
+            stated.read(
+                current["name"], " ".join(im.group(0).split()), tail,
+                held=("secondary",), kept=True,
+            )
             current["ipv4"].append(
                 {
                     "ip": ip_str,
                     "prefix_length": prefix_len,
-                    "is_secondary": im.group(3) is not None,
+                    "is_secondary": "secondary" in tail.lower().split(),
                 },
             )
             return True
@@ -1956,68 +1983,11 @@ def _parse_interfaces(  # noqa: C901
         if _on_ipv4_line(line, current):
             return
 
-        # GAP-EVPN-3: IPv6 address.  IOS-XE uses CIDR form natively
-        # (``ipv6 address 2001:db8::1/64``) — unlike its dotted-mask
-        # IPv4 form.  The ``link-local`` keyword tags an address as
-        # link-local-scope; bare ``ipv6 address fe80::1 link-local``
-        # without a prefix takes the implicit /64 from fe80::/10.
-        #
-        # Wave 10 γ-3: also infer scope from the fe80::/10 prefix when
-        # the ``link-local`` keyword is absent.  RFC 4291 §2.4 reserves
-        # fe80::/10 (covers fe80:: through febf::, i.e. first byte is
-        # 0xfe and second nibble is 8/9/a/b) as the link-local prefix
-        # by IANA; an address in that range is ALWAYS link-local
-        # regardless of vendor keyword decoration.  Without this
-        # inference, cisco_iosxe_cli misclassified raw fe80:: lines
-        # (typical on carrier-router fixtures where the operator
-        # writes ``ipv6 address FE80::.../126`` without the keyword)
-        # as ``global``, causing CODEC_BUG drift against juniper_junos
-        # which infers scope from the prefix.  See Wave 10 γ-3.
-        # IPv6 dynamic-address keywords MUST come before _IPV6_RE,
-        # since the address regex would greedily match the trailing
-        # ``dhcp`` / ``autoconfig`` token as if it were an address
-        # literal.
-        if _IPV6_ADDRESS_DHCP_RE.match(line):
-            current["dhcp_client_v6"] = "dhcp6"
-            return
-        if _IPV6_ADDRESS_AUTOCONFIG_RE.match(line):
-            current["dhcp_client_v6"] = "slaac"
-            return
-
         if _tunnel_line(line, current, unread_tunnel):
             return
-        if borrowed.line(current["name"], line):
-            return
-
-        v6m = _IPV6_RE.match(line)
-        if v6m:
-            addr = v6m.group(1)
-            keyword_scope = v6m.group(2)
-            if "/" in addr:
-                ip_part, prefix_str = addr.split("/", 1)
-                try:
-                    scope = (
-                        "link-local"
-                        if (keyword_scope or _is_link_local_v6(ip_part))
-                        else "global"
-                    )
-                    current["ipv6"].append({
-                        "ip": ip_part,
-                        "prefix_length": int(prefix_str),
-                        "scope": scope,
-                    })
-                except ValueError:
-                    pass
-            elif keyword_scope or _is_link_local_v6(addr):
-                # Bare address without a prefix — implicit /64 from
-                # fe80::/10 (IOS-XE accepts ``ipv6 address fe80::1
-                # link-local`` syntax).  Still link-local even if the
-                # keyword was elided, so long as the prefix infers it.
-                current["ipv6"].append({
-                    "ip": addr,
-                    "prefix_length": 64,
-                    "scope": "link-local",
-                })
+        # The statements with no address of their own come first: the
+        # pattern of an address takes any word (``dhcp``) for one.
+        if stated.line(current["name"], line) or _on_an_ipv6_line(line, current, stated):
             return
 
         if trunks.layer_line(current["trunk_key"], line):
@@ -2032,12 +2002,12 @@ def _parse_interfaces(  # noqa: C901
             # ``dot1q-tunnel``).  Another (``private-vlan``) stays in
             # the tree as its first word, which no renderer writes;
             # the row says it is not translated.
-            stated = line.split(None, 2)[2]
+            mode = line.split(None, 2)[2]
             current["switchport_mode"] = (
-                a_mode_read("cisco_iosxe_cli", stated) or sm.group(1).lower()
+                a_mode_read("cisco_iosxe_cli", mode) or sm.group(1).lower()
             )
             trunks.mode_line(current["trunk_key"], current["switchport_mode"])
-            modes.mode_line(current["name"], stated)
+            modes.mode_line(current["name"], mode)
             return
 
         am = _SWITCHPORT_ACCESS_RE.match(line)
@@ -2974,7 +2944,6 @@ def _build_canonical_interface(raw: dict[str, Any]) -> CanonicalInterface:
         vrf=raw.get("vrf", ""),
         kind=raw.get("kind", ""),
         dhcp_client=raw.get("dhcp_client", False),
-        dhcp_client_v6=raw.get("dhcp_client_v6", ""),
         # A tunnel that states no mode line is GRE, Cisco's default
         # (``_TUNNEL_MODES``), under a name IOS gives a tunnel
         # (:data:`_NUMBERED_TUNNEL_RE`); one that states a mode the tree

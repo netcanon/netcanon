@@ -1816,14 +1816,25 @@ the policy locally:
   a LAG; and `with_members` the members of a routed port channel, for
   NX-OS.
 
+* **`netcanon/migration/codecs/_address_lines.py`** -- what the
+  interfaces of a config state of their addresses beside the ones the
+  tree holds, for the seven parsers whose platform has `ip address` and
+  `ipv6 address` lines (IOS-XE CLI, EOS, NX-OS, OS10, AOS-S, AOS-CX, IOS
+  XR).  It puts the next four modules together, so that a parser of such
+  a platform calls this one and none of them: `AddressLines(numbered,
+  alone)`, with the platform's known words; `line(port, line)` for each
+  line of an interface, ahead of the parser's own patterns; `read(port,
+  address, tail)` for the rest of an address line; and, when the whole
+  config is read, `finish(interfaces)`, which puts the clients on the
+  records, keeps the ports routed, and gives every row.  A port with
+  `ipv6 enable` and neither an IPv6 address nor a client has a row that
+  holds the job `partial`.
+
 * **`netcanon/migration/codecs/_unnumbered.py`** -- a port that takes
   its address from another interface (`ip unnumbered Loopback0`), for
-  the four parsers whose platform has the statement.  A parser hands
-  each line of an interface to `Unnumbered().line(port, line)`, and
+  the module above.  `Unnumbered().line(port, line)` reads the line, and
   `rows()` gives one row of `dropped_tier3_sections` a port, which
   names the interface it borrows from and holds the job `partial`.
-  `line` also takes the next module's lines, and `stay_routed` notes
-  that the ports of both are routed.
 
 * **`netcanon/migration/codecs/_made_addresses.py`** -- an IPv6 address
   the device makes itself (`ipv6 address 2001:db8::/64 eui-64`), for
@@ -1832,14 +1843,14 @@ the policy locally:
   `partial`.  A parser hands each line of an interface to
   `MadeAddresses().line(port, line)`, or what it has read already to
   `made(port, prefix, word)`, and an address whose prefix comes from a
-  pool to `pooled(port, address)`; `stay_routed(interfaces, ports)` keeps
+  pool to `pooled(port, address)`; one with a prefix the config gives by
+  its name is read by `line`; `stay_routed(interfaces, ports)` keeps
   a port routed whose only address was left out.
 
 * **`netcanon/migration/codecs/_ipv6_clients.py`** -- an IPv6 address
   an interface takes from the network (`ipv6 address dhcp`, `ipv6
-  address autoconfig`), for the AOS-CX, AOS-S, NX-OS, OS10 and IOS XR
-  parsers.  A parser hands each line of an interface to
-  `Ipv6Clients().line(port, line)`, and `into(interfaces)` puts what it
+  address autoconfig`), for `_address_lines.py`.
+  `Ipv6Clients().line(port, line)` reads the line, and `into(interfaces)` puts what it
   read on the records; `rows()` names each interface that states both,
   of which the tree holds one.
 
@@ -1861,8 +1872,8 @@ the policy locally:
 
 * **`netcanon/migration/codecs/_address_words.py`** -- the words after
   an interface's address (`ipv6 address 2001:db8::1/64 tag 10`), for
-  the NX-OS, IOS XR and AOS-CX parsers.  A parser hands the rest of the
-  line to `AddressWords(numbered, alone).read(port, address, tail)`: a
+  `_address_lines.py`.  `AddressWords(numbered, alone).read(port,
+  address, tail)` reads the rest of the line: a
   known word leaves the address as it is and is named in a row; with
   one that is not known an IPv6 address is left out, and its row holds
   the job `partial`.  `rows()` gives them.

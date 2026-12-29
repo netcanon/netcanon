@@ -4,7 +4,8 @@ platform that states it as an ``ipv6 address`` line.
 Up to 0.9.0 the AOS-CX, AOS-S, NX-OS, OS10 and IOS XR parsers read
 neither ``ipv6 address dhcp`` nor ``ipv6 address autoconfig``, and the
 IOS XR one not ``ipv4 address dhcp``: the interface came out with no
-address, and nothing said so.
+address, and nothing said so.  The IOS-XE CLI and EOS parsers read both
+IPv6 lines, and of two kept the later one alone.
 
 The expected client is typed beside each line, by the vendors' pages.
 What each target writes of it is read from the text of the output, and
@@ -44,6 +45,14 @@ _CONFIGS = {
         "!\n!Version ArubaOS-CX ML.10.10.1000\nhostname sw\nvlan 20\ninterface vlan20\n{}",
         "vlan20", "    ",
     ),
+    "cisco_iosxe_cli": (
+        "version 17.9\nhostname sw\n!\ninterface Vlan20\n no shutdown\n{}!\nend\n",
+        "Vlan20", " ",
+    ),
+    "arista_eos": (
+        "hostname sw\n!\nvlan 20\n!\ninterface Vlan20\n{}!\nend\n",
+        "Vlan20", "   ",
+    ),
 }
 
 #: The lines, and the client each states.
@@ -56,6 +65,10 @@ _LINES = [
     ("cisco_nxos", "ipv6 address dhcp", "dhcp6"),
     ("cisco_iosxr", "ipv6 address dhcp", "dhcp6"),
     ("aruba_aoscx", "ipv6 address autoconfig", "slaac"),
+    ("cisco_iosxe_cli", "ipv6 address dhcp", "dhcp6"),
+    ("cisco_iosxe_cli", "ipv6 address autoconfig", "slaac"),
+    ("arista_eos", "ipv6 address dhcp", "dhcp6"),
+    ("arista_eos", "ipv6 address auto-config", "slaac"),
 ]
 
 _DHCP, _AUTO = "ipv6 address dhcp", "ipv6 address autoconfig"
@@ -215,6 +228,67 @@ def test_aoss_out_of_band_lines_are_not_a_vlans() -> None:
     assert not any(i.dhcp_client_v6 for i in get_codec("aruba_aoss").parse(raw).interfaces)
 
 
+@pytest.mark.parametrize(("source", "word"), [
+    *((source, "autoconfig") for source in _CONFIGS), ("arista_eos", "auto-config"),
+])
+def test_the_default_route_of_an_autoconfig_line_is_named(source: str, word: str) -> None:
+    """The address is right, and the route is to be set by hand."""
+    line = f"ipv6 address {word} default"
+    assert _interface(source, line).dhcp_client_v6 == "slaac"
+    job = _job(source, "juniper_junos", line)
+    said = [row for row in job.dropped_tier3_sections if "default route" in row]
+    assert said == [
+        f"ipv6 address autoconfig default: {_CONFIGS[source][1]} -- the default route it "
+        "takes from a router's advertisements is not translated: set it on the target by hand; "
+        "the job is partial for this"
+    ]
+    assert job.status.value == "partial"
+    for later in (_AUTO, f"no {_AUTO}"):
+        rows = _job(source, "juniper_junos", line, later).dropped_tier3_sections
+        assert not [row for row in rows if "default route" in row]
+
+
+@pytest.mark.parametrize("line", [_DHCP, _AUTO, "ip address dhcp-bootp"])
+def test_an_aoss_vlan_met_three_times_has_one_record_for_its_client(line: str) -> None:
+    """The second stanza states no address, so it makes no record of the
+    client the first one states; and what the third takes back is gone."""
+    def ifaces(*stanzas: str) -> list[CanonicalInterface]:
+        raw = _config("aruba_aoss", line) + "".join(
+            f"vlan 20\n   {stanza}\n   exit\n" for stanza in stanzas
+        )
+        return [i for i in get_codec("aruba_aoss").parse(raw).interfaces if i.name == "Vlan20"]
+
+    (iface,) = ifaces("untagged 6", "untagged 7")
+    assert iface.dhcp_client or iface.dhcp_client_v6
+    if line.startswith("ipv6"):
+        assert not any(i.dhcp_client_v6 for i in ifaces("untagged 6", f"no {line}"))
+        both = ifaces("ipv6 address 2001:db8:20::1/64", f"no {line}")
+        assert [(len(i.ipv6_addresses), i.dhcp_client_v6) for i in both] == [(0, ""), (1, "")]
+
+
+@pytest.mark.parametrize(("lines", "target"), [
+    ((source, client, address), target)
+    for source, client, address in (
+        ("aruba_aoss", "ip address dhcp-bootp", "ip address 192.0.2.150 255.255.255.0"),
+        ("aruba_aoss", "ipv6 address dhcp full", "ipv6 address 2001:db8::1/64"),
+        ("cisco_iosxe_cli", _DHCP, "ipv6 address 2001:db8::1/64"),
+        ("cisco_nxos", _DHCP, "ipv6 address 2001:db8::1/64"),
+        ("dell_os10", _DHCP, "ipv6 address 2001:db8::1/64"),
+    )
+    for target in ("juniper_junos", "arista_eos")
+])
+def test_a_client_and_an_address_in_two_stanzas_are_not_silent(
+    lines: tuple[str, str, str], target: str,
+) -> None:
+    """The client first and the address in a stanza after it: the target
+    says that the interface has both, as it does of one stanza."""
+    source, client, address = lines
+    raw = _config(source, client) + "\n" + _config(source, address)
+    job = run_plan_with_checked_names(get_codec(source), get_codec(target), raw, port_rename_map={})
+    assert job.status.value == "partial"
+    assert any("review" in line and "DHCP" in line.upper() for line in job.rendered.splitlines())
+
+
 def test_a_stanza_met_twice_and_the_most_rows() -> None:
     clients = Ipv6Clients()
     for number in range(203):
@@ -222,7 +296,7 @@ def test_a_stanza_met_twice_and_the_most_rows() -> None:
         assert clients.line(f"vlan{number}", " ipv6 address autoconfig")
     records = [CanonicalInterface(name="vlan7"), CanonicalInterface(name="vlan7")]
     clients.into(records)
-    assert [iface.dhcp_client_v6 for iface in records] == ["dhcp6", ""]
+    assert [iface.dhcp_client_v6 for iface in records] == ["dhcp6", "dhcp6"]
     rows = clients.rows()
     assert len(rows) == 201
     assert rows[-1].startswith("interface ...: 3 more interfaces with two IPv6 clients; not listed")

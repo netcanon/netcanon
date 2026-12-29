@@ -82,6 +82,7 @@ from ...canonical.intent import (
     CanonicalVxlan,
 )
 from ...limits import charge, ticked
+from .._address_lines import AddressLines
 from .._helpers import (
     VLAN_IDS,
     VRRP_VERSION_NOT_STATED,
@@ -121,7 +122,6 @@ from .._snmp_reach import (
     may_be_off_rows,
     says_nothing,
 )
-from .._unnumbered import Unnumbered
 from ..base import ParseError
 from . import port_names as _port_names
 from .dhcp_pools import IP_DHCP_POOL_RE, SERVER_HEADER_RE, pools_of, read_dhcp
@@ -1619,7 +1619,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
     # the order of the lines does not matter.
     varp: dict[str, list[tuple[str, list[str]]]] = {}
     unread_ends: dict[str, dict[str, None]] = {}
-    borrowed = Unnumbered()
+    stated = AddressLines()
     vrrp_said = _VrrpSaid()
     modes = ModesNotHeld(
         "the port is read without its mode line (on EOS an access "
@@ -1728,7 +1728,10 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
 
         # Indented = sub-command of the currently-open stanza.
         if current_iface is not None:
-            if borrowed.line(current_iface.name, stripped):
+            if (
+                stated.line(current_iface.name, stripped)
+                or _on_an_address_line(current_iface, stripped, stated)
+            ):
                 continue
             _apply_iface_subcommand(
                 current_iface, stripped, lag_members, lag_modes, intent,
@@ -1755,8 +1758,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
         _bind_virtual_router_addresses(iface_by_name, varp)
     )
     intent.dropped_tier3_sections.extend(_unread_end_rows(unread_ends))
-    intent.dropped_tier3_sections.extend(borrowed.rows())
-    borrowed.stay_routed(intent.interfaces)
+    intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, vrrp_said, once)
     )
@@ -2381,6 +2383,78 @@ def _bind_one_gateway(
     return False
 
 
+def _on_an_address_line(
+    iface: CanonicalInterface, line: str, stated: AddressLines,
+) -> bool:
+    """Read *line* as an address of *iface*, and give *stated* the words
+    behind it (:meth:`.._address_lines.AddressLines.read`).
+
+    EOS writes an address with its prefix length (``ip address
+    10.0.0.1/31``, ``ipv6 address 2001:db8::1/64``).  ``ipv6 address
+    fe80::1 link-local`` may have none, and takes the implicit /64.
+    ``ip address dhcp`` is an address from a DHCP server; its IPv6
+    counterparts are read ahead of this one
+    (:class:`.._ipv6_clients.Ipv6Clients`).
+
+    ``ip address virtual X/Y`` (and ``ipv6 address virtual``, EOS 4.30+)
+    is one address that is both: Arista's manual ("VXLAN
+    Configuration", ``ip address virtual``) gives it to the VLAN
+    interface as its primary address and as its virtual one.  So it is
+    held as an NX-OS anycast gateway is, ``ip ==
+    virtual_gateway_address``.  Up to 0.8.2 the record had no address of
+    its own, and a target with no form for the gateway wrote ``ip
+    address /24``.  ``ip address virtual source-nat vrf V address Z`` is
+    another feature (Tier 3), read and left alone.
+
+    An IPv6 address with a word that is not known (``anycast``) is left
+    out: the word can say that the address is not the one that is
+    written.
+
+    Returns:
+        Whether it is an address line.
+    """
+    words = line.split()
+    if len(words) < 3 or words[0] not in ("ip", "ipv6") or words[1] != "address":
+        return False
+    virtual = words[2] == "virtual"
+    at = 3 if virtual else 2
+    if len(words) <= at or (virtual and words[at] == "source-nat"):
+        return True
+    is_ipv6 = words[0] == "ipv6"
+    if not is_ipv6 and not virtual and words[at].lower() == "dhcp":
+        # Up to 0.8.2 it was not read, and the interface came out with
+        # no address in a job that said nothing.
+        iface.dhcp_client = True
+        return True
+    ip, slash, length = words[at].partition("/")
+    behind = [word.lower() for word in words[at + 1:]]
+    link_local = is_ipv6 and not virtual and "link-local" in behind
+    if not (length.isdecimal() if slash else link_local):
+        return True
+    known = stated.read(
+        iface.name, " ".join(words[:at + 1]), " ".join(behind),
+        held=("link-local",) if is_ipv6 and not virtual else ("secondary",),
+        kept=not is_ipv6,
+    )
+    gateway = {"virtual_gateway_address": ip} if virtual else {}
+    try:
+        if not is_ipv6:
+            iface.ipv4_addresses.append(CanonicalIPv4Address(
+                ip=ip, prefix_length=int(length),
+                is_secondary="secondary" in behind, **gateway,
+            ))
+        elif known:
+            iface.ipv6_addresses.append(CanonicalIPv6Address(
+                ip=ip, prefix_length=int(length) if slash else 64,
+                scope="link-local" if link_local else "global",
+                is_secondary=virtual and "secondary" in behind, **gateway,
+            ))
+    except ValueError:
+        if virtual:
+            raise
+    return True
+
+
 def _apply_iface_subcommand(  # noqa: C901
     iface: CanonicalInterface,
     line: str,
@@ -2395,7 +2469,8 @@ def _apply_iface_subcommand(  # noqa: C901
     vrrp_said: _VrrpSaid | None = None,
     modes: ModesNotHeld | None = None,
 ) -> None:
-    """Apply one indented sub-command to *iface*.
+    """Apply one indented sub-command to *iface*, other than its
+    addresses (:func:`_on_an_address_line`).
 
     ``once`` appends a value to a list of one record unless the list
     has it (:class:`.._helpers.Uniques`); the stanza reader hands in
@@ -2456,150 +2531,6 @@ def _apply_iface_subcommand(  # noqa: C901
         if len(desc) >= 2 and desc[0] == desc[-1] and desc[0] in "\"'":
             desc = desc[1:-1]
         iface.description = desc
-        return
-    if line.startswith("ip address virtual "):
-        # VARP virtual IP (Wave C anycast-gateway wire-up).  Three
-        # shapes:
-        #   ``ip address virtual X/Y``                — primary VARP
-        #   ``ip address virtual X/Y secondary``      — secondary VARP
-        #   ``ip address virtual source-nat vrf V address Z``  — Tier 3
-        #
-        # The source-nat sibling is a DISTINCT feature (VARP source-NAT
-        # for VRF-leaked traffic; not anycast-gateway).  Discriminate
-        # on the first token after ``virtual``: if it's ``source-nat``,
-        # parse-and-ignore.  See
-        # ``docs/v0.2.0-planning/02-anycast-gateway/02-per-vendor-grammar.md``
-        # § "Arista EOS edge case 5".
-        rest = line.split(None, 3)[3].strip()
-        tokens = rest.split()
-        if not tokens:
-            return
-        if tokens[0] == "source-nat":
-            # Tier-3 — parse-and-ignore.
-            return
-        addr_token = tokens[0]
-        is_secondary = len(tokens) >= 2 and tokens[1].lower() == "secondary"
-        if "/" in addr_token:
-            ip_str, prefix_str = addr_token.split("/", 1)
-            try:
-                prefix_int = int(prefix_str)
-            except ValueError:
-                return
-            # One address is both: Arista's manual ("VXLAN
-            # Configuration", ``ip address virtual``) gives it to the
-            # VLAN interface as its primary IPv4 address and as its
-            # virtual one.  So it is held as an NX-OS anycast gateway
-            # is, ``ip == virtual_gateway_address``.  Up to 0.8.2 the
-            # record had no address of its own, and a target with no
-            # form for the gateway wrote ``ip address /24``.
-            iface.ipv4_addresses.append(CanonicalIPv4Address(
-                ip=ip_str,
-                prefix_length=prefix_int,
-                is_secondary=is_secondary,
-                virtual_gateway_address=ip_str,
-            ))
-        return
-    if line.startswith("ip address "):
-        # ``ip address 10.0.0.1/31`` — CIDR form only (EOS).
-        # ``ip address 10.0.0.1/31 secondary`` — secondary address.
-        rest = line.split(None, 2)[2].strip()
-        tokens = rest.split()
-        addr = tokens[0]
-        if addr.lower() == "dhcp":
-            # ``ip address dhcp``: the interface takes its address
-            # from a DHCP server (Arista's AVD writes it as the
-            # interface's ``ip address`` line).  Up to 0.8.2 it was
-            # not read, and the interface came out with no address in
-            # a job that said nothing.
-            iface.dhcp_client = True
-            return
-        # Mirror the VARP branch: a ``secondary`` keyword after the
-        # address marks an additional (non-primary) address.  Captured
-        # into ``is_secondary`` (R-13) so the fact survives the round-
-        # trip and cross-vendor hops, instead of being silently dropped.
-        is_secondary = len(tokens) >= 2 and tokens[1].lower() == "secondary"
-        if "/" in addr:
-            ip, prefix = addr.split("/", 1)
-            try:
-                iface.ipv4_addresses.append(CanonicalIPv4Address(
-                    ip=ip,
-                    prefix_length=int(prefix),
-                    is_secondary=is_secondary,
-                ))
-            except ValueError:
-                pass
-        return
-    if line.startswith("ipv6 address virtual "):
-        # IPv6 VARP (EOS 4.30+).  Mirror of the v4 path: the address
-        # is the interface's own and the gateway.
-        rest = line.split(None, 3)[3].strip()
-        tokens = rest.split()
-        if not tokens:
-            return
-        addr_token = tokens[0]
-        is_secondary = len(tokens) >= 2 and tokens[1].lower() == "secondary"
-        if "/" in addr_token:
-            ip_str, prefix_str = addr_token.split("/", 1)
-            try:
-                prefix_int = int(prefix_str)
-            except ValueError:
-                return
-            iface.ipv6_addresses.append(CanonicalIPv6Address(
-                ip=ip_str,
-                prefix_length=prefix_int,
-                scope="global",
-                is_secondary=is_secondary,
-                virtual_gateway_address=ip_str,
-            ))
-        return
-    if line.startswith("ipv6 address "):
-        # GAP-EVPN-3: ``ipv6 address 2001:db8::1/64`` (global) or
-        # ``ipv6 address fe80::1 link-local`` (explicit link-local).
-        # The link-local form is keyword-tagged on EOS and Cisco
-        # IOS-XE; we normalise the canonical ``scope`` enum here.
-        tail = line.split(None, 2)[2].strip()
-        tokens = tail.split()
-        if not tokens:
-            return
-        # IPv6 dynamic-address keywords are detected first; ``ipv6
-        # address dhcp`` and ``ipv6 address auto-config`` populate
-        # ``dhcp_client_v6`` rather than ``ipv6_addresses``.
-        # ``autoconfig`` is IOS-XE's spelling, which this codec wrote up
-        # to 0.8.2.
-        head = tokens[0].lower()
-        if head == "dhcp":
-            iface.dhcp_client_v6 = "dhcp6"
-            return
-        if head in ("auto-config", "autoconfig"):
-            iface.dhcp_client_v6 = "slaac"
-            return
-        addr = tokens[0]
-        scope = "global"
-        if len(tokens) >= 2 and tokens[1].lower() == "link-local":
-            scope = "link-local"
-        if "/" in addr:
-            ip, prefix = addr.split("/", 1)
-            try:
-                iface.ipv6_addresses.append(CanonicalIPv6Address(
-                    ip=ip,
-                    prefix_length=int(prefix),
-                    scope=scope,
-                ))
-            except ValueError:
-                pass
-        elif scope == "link-local":
-            # ``ipv6 address fe80::1 link-local`` (no /N) — EOS
-            # accepts a bare link-local address with implicit /64
-            # in the fe80::/10 block.  Store the literal /64 as
-            # the canonical default.
-            try:
-                iface.ipv6_addresses.append(CanonicalIPv6Address(
-                    ip=addr,
-                    prefix_length=64,
-                    scope="link-local",
-                ))
-            except ValueError:
-                pass
         return
     if line.startswith("mtu "):
         try:

@@ -1450,6 +1450,34 @@ translate it again from `show running-config` as the device prints it.
   translated. (Form: Cisco's IP Addressing Configuration Guide for IOS
   XE, read as a search excerpt and not on the page.) ⚠️ Up to 0.9.0
   nothing said it, in jobs that could say `completed`.
+- **IPv6 that is on with no address stated is named.**  `ipv6 enable`
+  on an interface with neither an IPv6 address nor an IPv6 client turns
+  IPv6 on with the link-local address the device makes; and `ipv6
+  address <name> <last part>/<length>` takes the first part of the
+  address from a prefix the config gives by its name.  No output has
+  either.  A row of the sections not translated names the interface, and
+  the job is `partial`: turn IPv6 on there, or write the address, by
+  hand.  Beside an address or a client `ipv6 enable` adds nothing and
+  has no row.  `ipv6 address autoconfig default` is read as the client
+  it is; the default route it takes with the address is named in a row
+  that holds the job too: set that route by hand.  (CLI codec.  Forms:
+  Cisco's IPv6 command reference and IPv6 Configuration Guide, read as
+  search excerpts and not on the pages.)  ⚠️ Up to 0.9.0 the first two
+  were not read, nor an `autoconfig` line with `default`, and nothing
+  said so.
+- **A word after an interface's address that is not known.**  (CLI codec.)
+  `secondary` and `link-local` are read as they are.  Any
+  other word (`anycast` on an `ipv6 address` line, say) can change what
+  the address is: an IPv6 address with one is left out, an IPv4 address
+  is translated, and the row that names the interface holds the job
+  `partial`.  ⚠️ Up to 0.9.0 an IPv6 address with such a word was in
+  no output and no row, and an IPv4 one was translated with nothing said, in jobs that could say
+  `completed`.  Translate a config that has such a line again.
+- **An interface with two IPv6 clients.**  (CLI codec.)  `ipv6 address
+  dhcp` and `ipv6 address autoconfig` can stand on one interface, and the
+  tree holds one: the DHCP client is translated, a row names the other,
+  and the job is `partial`.  ⚠️ Up to 0.9.0 the later line was taken and
+  nothing said so.
 - **No `terminal length 0`.**  Netcanon uses `--More--`
   space-injection for paging.  This is a hard rule (see
   [`../../AGENTS.md`](../../AGENTS.md)) — don't try to bypass.

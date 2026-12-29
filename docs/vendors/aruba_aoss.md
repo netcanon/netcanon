@@ -1206,6 +1206,34 @@ no row; a banner's lines are text, and have no row.
   translated. (Form: HPE's IPv6 Configuration Guide for AOS-S 16.11,
   read as a search excerpt and not on the page.) ⚠️ Up to 0.9.0 nothing
   said it, in jobs that could say `completed`.
+- **IPv6 that is on with no address stated is named.**  `ipv6 enable`
+  on an interface with neither an IPv6 address nor an IPv6 client turns
+  IPv6 on with the link-local address the device makes; and `ipv6
+  address <name> <last part>/<length>` takes the first part of the
+  address from a prefix the config gives by its name.  No output has
+  either.  A row of the sections not translated names the interface, and
+  the job is `partial`: turn IPv6 on there, or write the address, by
+  hand.  Beside an address or a client `ipv6 enable` adds nothing and
+  has no row.  `ipv6 address autoconfig default` is read as the client
+  it is; the default route it takes with the address is named in a row
+  that holds the job too: set that route by hand.  (`ipv6 enable`: HPE's
+  IPv6 Configuration Guide for ArubaOS-Switch 16.10, read as a search
+  excerpt and not on the page.)  ⚠️ Up to 0.9.0 none of the three was
+  read, and nothing said so.
+- **A word after an interface's address that is not known.**  `link-local` is read
+  as it is.  Any
+  other word (`anycast` on an `ipv6 address` line, say) can change what
+  the address is: an IPv6 address with one is left out, an IPv4 address
+  is translated, and the row that names the interface holds the job
+  `partial`.  ⚠️ Up to 0.9.0 an address with such a word, IPv4 or
+  IPv6, was in no output and no row, in jobs that could say
+  `completed`.  Translate a config that has such a line again.
+- **A port that borrows its address is named, not translated.**  A line
+  `ip unnumbered <type> <number>`, or `ipv6 unnumbered`: the port is in
+  the output without the address, a row names it and the interface it
+  borrows from, and the job is `partial`.  (No page of HPE's was read
+  for the form.)  ⚠️ Up to 0.9.0 the line was not read, and nothing said
+  so.
 - **A host's active-backup bond has no form on AOS-S.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
   `active-backup`, `transmit-load-balance` or `adaptive-load-balance`

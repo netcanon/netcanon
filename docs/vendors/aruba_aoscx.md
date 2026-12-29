@@ -688,6 +688,24 @@ translate it again from `show running-config` as the switch prints it.
   (Form: HPE's `ipv6 address` command page, 10.07, read as a search
   excerpt and not on the page.) ⚠️ Up to 0.9.0 nothing said it, in jobs
   that could say `completed`.
+- **IPv6 that is on with no address stated is named.**  `ipv6 enable`
+  on an interface with neither an IPv6 address nor an IPv6 client turns
+  IPv6 on with the link-local address the device makes; and `ipv6
+  address <name> <last part>/<length>` takes the first part of the
+  address from a prefix the config gives by its name.  No output has
+  either.  A row of the sections not translated names the interface, and
+  the job is `partial`: turn IPv6 on there, or write the address, by
+  hand.  Beside an address or a client `ipv6 enable` adds nothing and
+  has no row.  `ipv6 address autoconfig default` is read as the client
+  it is; the default route it takes with the address is named in a row
+  that holds the job too: set that route by hand.  ⚠️ Up to 0.9.0 none of
+  the three was read, and nothing said so.
+- **A port that borrows its address is named, not translated.**  A line
+  `ip unnumbered <type> <number>`, or `ipv6 unnumbered`: the port is in
+  the output without the address, a row names it and the interface it
+  borrows from, and the job is `partial`.  (No page of HPE's was read
+  for the form.)  ⚠️ Up to 0.9.0 the line was not read, and nothing said
+  so.
 - **A host's active-backup bond has no form on AOS-CX.**  A RouterOS
   `active-backup`, `balance-tlb` or `balance-alb` bond, a VyOS
   `active-backup`, `transmit-load-balance` or `adaptive-load-balance`

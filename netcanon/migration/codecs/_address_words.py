@@ -33,6 +33,17 @@ The words, by the vendors' pages, read as search excerpts:
 * AOS-CX (its ``ipv6 address`` command page): ``eui64`` or ``tag <n>``
   for IPv6.  Its IPv4 page has ``secondary`` alone; a ``tag`` there is
   taken for what it is on the IPv6 line.
+* IOS-XE (IPv6 and IP addressing command references): ``anycast``,
+  ``eui-64`` and ``link-local`` for IPv6; ``secondary`` for IPv4.
+* EOS (its manual's "IPv6"), OS10 and AOS-S (their user and IPv6
+  guides): ``link-local`` for IPv6, with ``eui-64`` on OS10 and AOS-S;
+  ``secondary`` for IPv4 on EOS and OS10.  No page of theirs was found
+  that has ``anycast``.
+
+On the last four no word was found that leaves an address as it is and
+is not in the tree, so any other word is one that is not known.  Up to
+0.9.0 the EOS parser read the address and dropped the word, an
+``anycast`` address among them; the other three did not read the line.
 """
 
 from __future__ import annotations
@@ -51,6 +62,8 @@ def shown(statement: str) -> str:
     address only where it is made of an address's characters, since the
     parsers take any text up to the slash."""
     family, _, rest = statement.partition(" address ")
+    # ``ip address virtual <address>`` (EOS): the word is the platform's.
+    rest = rest.removeprefix("virtual ")
     address = rest.split(None, 1)[0] if rest.split() else ""
     if (
         len(address) <= 49 and (":" in address or "." in address)
@@ -111,6 +124,11 @@ class AddressWords:
                 return False
             self._not_held.setdefault((statement, word), {})[port] = None
         return True
+
+    def left_out(self) -> list[str]:
+        """The ports with an address that is left out for the words after
+        it, which is an IPv6 one."""
+        return [port for (port, _address), kept in self._unknown.items() if not kept]
 
     def rows(self) -> list[str]:
         """One row for each known word, which names a few of its ports,

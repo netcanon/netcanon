@@ -172,6 +172,7 @@ from ...canonical.intent import (
     is_discard_hop,
 )
 from ...limits import charge, distinct, ticked
+from .._address_lines import AddressLines
 from .._helpers import (
     Communities,
     TrunksByName,
@@ -194,8 +195,6 @@ from .._helpers import (
 )
 from .._hsrp import Unread, group_number
 from .._input_shape import detect_input_shape
-from .._ipv6_clients import Ipv6Clients
-from .._made_addresses import MadeAddresses, stay_routed
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
@@ -270,9 +269,10 @@ _SHUTDOWN_RE = re.compile(r"^\s+shutdown\s*$", re.IGNORECASE)
 _NO_SHUTDOWN_RE = re.compile(r"^\s+no\s+shutdown\s*$", re.IGNORECASE)
 _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: ``ip address 10.0.0.122/24`` — CIDR, like NX-OS / Arista.  The leading
-#: ``\s+`` means ``no ip address`` (negation) can never match.
+#: ``\s+`` means ``no ip address`` (negation) can never match.  What is
+#: after the address is read by its words (:func:`_on_an_address_line`).
 _IP_CIDR_RE = re.compile(
-    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?:\s+(secondary))?\s*$",
+    r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)/(\d+)(?!\S)",
     re.IGNORECASE,
 )
 #: ``ip address dhcp``: the interface takes its IPv4 address from a
@@ -285,8 +285,9 @@ _IP_DHCP_RE = re.compile(
 )
 #: ``ipv6 address 2001:db8::1/64``.  The mandatory ``/<len>`` excludes
 #: ``ipv6 address autoconfig``, which :mod:`.._ipv6_clients` reads.
+#: What is after the address is read by its words.
 _IPV6_CIDR_RE = re.compile(
-    r"^\s+ipv6\s+address\s+(\S+?)/(\d+)(?:\s+(link-local))?\s*$",
+    r"^\s+ipv6\s+address\s+([^\s/]+)/(\d+)(?!\S)",
     re.IGNORECASE,
 )
 _VRF_FORWARDING_RE = re.compile(
@@ -1821,8 +1822,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
         two IPv6 clients (:mod:`.._ipv6_clients`).
     """
     vrrp_unread = Unread("vrrp")
-    made = MadeAddresses()
-    clients = Ipv6Clients()
+    stated = AddressLines()
     # ``("disabled-vrrp", path)`` for each group that is left out.
     vrrp_left_out: list[tuple[str, tuple[str, ...]]] = []
     # What each interface states about its trunk, by the name its
@@ -1840,8 +1840,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
     def _on_line(line: str, current: dict) -> None:
         if _on_vrrp_line(current, line, vrrp_unread):
             return
-        name = current["name"]
-        if _on_tag_line(current, line) or made.line(name, line) or clients.line(name, line):
+        if _on_tag_line(current, line) or stated.line(current["name"], line):
             return
 
         dm = _DESC_RE.match(line)
@@ -1868,28 +1867,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
             current["dhcp_client"] = True
             return
 
-        im = _IP_CIDR_RE.match(line)
-        if im:
-            current["ipv4"].append({
-                "ip": im.group(1),
-                "prefix_length": int(im.group(2)),
-                "is_secondary": im.group(3) is not None,
-            })
-            return
-
-        v6m = _IPV6_CIDR_RE.match(line)
-        if v6m:
-            addr = v6m.group(1)
-            scope = (
-                "link-local"
-                if (v6m.group(3) or _is_link_local_v6(addr))
-                else "global"
-            )
-            current["ipv6"].append({
-                "ip": addr,
-                "prefix_length": int(v6m.group(2)),
-                "scope": scope,
-            })
+        if _on_an_address_line(line, current, stated):
             return
 
         vm = _VRF_FORWARDING_RE.match(line)
@@ -1963,11 +1941,48 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
             iface.trunk_allowed_vlans = trunk_list_read(
                 _VENDOR, iface.trunk_allowed_vlans, iface.trunk_native_vlan,
             )
-    stay_routed(interfaces, made.ports())
-    clients.into(interfaces)
     return interfaces, [
-        *vrrp_unread.rows(), *left_out_rows(vrrp_left_out), *made.rows(), *clients.rows(),
+        *vrrp_unread.rows(), *left_out_rows(vrrp_left_out), *stated.finish(interfaces),
     ]
+
+
+def _on_an_address_line(line: str, current: dict, stated: AddressLines) -> bool:
+    """Read *line* as the interface's IPv4 or IPv6 address, and give
+    *stated* the words behind it (:meth:`.._address_lines.AddressLines.read`).
+
+    An IPv6 address with a word that is not known is left out: the word
+    can say that the address is not the one that is written.
+
+    Returns:
+        Whether it is an address line.
+    """
+    m = _IP_CIDR_RE.match(line)
+    if m:
+        tail = line[m.end():]
+        stated.read(
+            current["name"], " ".join(m.group(0).split()), tail,
+            held=("secondary",), kept=True,
+        )
+        current["ipv4"].append({
+            "ip": m.group(1),
+            "prefix_length": int(m.group(2)),
+            "is_secondary": "secondary" in tail.lower().split(),
+        })
+        return True
+    m = _IPV6_CIDR_RE.match(line)
+    if m is None:
+        return False
+    tail = line[m.end():]
+    if stated.read(
+        current["name"], " ".join(m.group(0).split()), tail, held=("link-local",),
+    ):
+        link_local = "link-local" in tail.lower().split() or _is_link_local_v6(m.group(1))
+        current["ipv6"].append({
+            "ip": m.group(1),
+            "prefix_length": int(m.group(2)),
+            "scope": "link-local" if link_local else "global",
+        })
+    return True
 
 
 def _build_canonical_interface(raw: dict) -> CanonicalInterface:

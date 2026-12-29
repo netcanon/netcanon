@@ -21,7 +21,9 @@ nobody reads is worse than a row for it.  The Junos parser reads
 key.
 
 ``ipv6 address use-link-local-only`` (NX-OS) turns IPv6 on with the
-link-local address the device makes, and is named the same way.
+link-local address the device makes, and is named the same way; so is
+``ipv6 enable`` where nothing else gives the interface an IPv6 address
+(:mod:`._address_lines`).
 
 So is an address whose prefix the device takes from a pool: RouterOS
 ``address=::1/64 from-pool=isp``.  The config states the last part, and
@@ -29,6 +31,12 @@ the pool gives the prefix, often one a provider hands out (MikroTik, "IP
 Addressing" and "DHCP", read as search excerpts).  Up to 0.9.0 the last
 part was read as the whole address, and the output had ``::1/64`` on the
 port.
+
+And so is one that names a prefix the config states elsewhere, or a
+provider hands out: IOS-XE ``ipv6 address <prefix-name>
+::1:0:0:0:1/64`` (Cisco's IPv6 command reference, ``ipv6
+general-prefix``, read as a search excerpt).  Up to 0.9.0 no parser read
+it, and nothing said so.
 
 A port whose only address is left out is still a routed port, and the
 output has to say so on a target whose ports are switched until told
@@ -59,6 +67,15 @@ _FROM_A_POOL = (
     "the device takes the prefix of this address from a pool as it runs, so "
     "the address is left out: write an address on the target by hand"
 )
+#: The words a platform itself has ahead of an address, so that they are
+#: no prefix's name: ``ipv6 address virtual <address>`` (EOS) and ``ipv6
+#: address link-local <address>`` (AOS-CX).
+_NO_NAME = frozenset({"virtual", "link-local"})
+
+_FROM_A_NAMED_PREFIX = (
+    "the device makes the address from this and a prefix the config gives "
+    "by its name, so it is left out: write the address on the target by hand"
+)
 
 
 class MadeAddresses:
@@ -84,13 +101,27 @@ class MadeAddresses:
         if len(words) < 3 or [word.lower() for word in words[:2]] != ["ipv6", "address"]:
             return False
         if words[2].lower() == "use-link-local-only":
-            self._ports.setdefault(port, {})["ipv6 address use-link-local-only"] = _LINK_LOCAL
+            self.link_local(port, "ipv6 address use-link-local-only")
+            return True
+        if (
+            len(words) > 3 and ":" in words[3] and "/" in words[3]
+            and not {":", "/"} & set(words[2]) and words[2].lower() not in _NO_NAME
+        ):
+            # The row does not show the prefix's name, which can be any
+            # text.
+            stated = shown(f"ipv6 address {words[3]}")
+            self._ports.setdefault(port, {})[f"{stated} with a named prefix"] = _FROM_A_NAMED_PREFIX
             return True
         word = next((word.lower() for word in words[3:] if word.lower() in EUI_64), None)
         if word is None:
             return False
         self.made(port, words[2], word)
         return True
+
+    def link_local(self, port: str, statement: str) -> None:
+        """*port* runs IPv6 on the link-local address the device makes, by
+        *statement*."""
+        self._ports.setdefault(port, {})[statement] = _LINK_LOCAL
 
     def made(self, port: str, prefix: str, word: str) -> None:
         """*port* states *prefix* (``2001:db8::/64``) for an address the

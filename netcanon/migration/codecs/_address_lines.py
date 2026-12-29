@@ -1,0 +1,119 @@
+"""What the interfaces of one config state of their addresses, beside
+the addresses the tree holds: one reader for the seven parsers whose
+platform states an address as ``ip address`` and ``ipv6 address`` lines
+(IOS-XE CLI, EOS, NX-OS, OS10, AOS-S, AOS-CX and IOS XR).
+
+It puts four readers together, so that a statement is read the same way
+on each platform and named in the same words:
+
+* an address borrowed from another interface (:mod:`._unnumbered`);
+* an address the device makes itself (:mod:`._made_addresses`);
+* an address taken from the network (:mod:`._ipv6_clients`);
+* the words after an address (:mod:`._address_words`).
+
+And ``ipv6 enable``: IPv6 on an interface with the link-local address the
+device makes and no other.  It is said where the interface has neither an
+IPv6 address nor an IPv6 client; beside one of those it adds nothing, as
+they turn IPv6 on themselves (Arista, "IPv6", and Cisco's IPv6 command
+reference, read as search excerpts).  Whether it stands alone is known
+when the whole config has been read (:meth:`AddressLines.finish`).
+
+Public surface:
+    * :class:`AddressLines`
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Iterable
+
+from ..canonical.intent import CanonicalInterface
+from ..limits import ticked
+from ._address_words import AddressWords
+from ._ipv6_clients import Ipv6Clients
+from ._made_addresses import MadeAddresses, stay_routed
+from ._unnumbered import Unnumbered
+
+
+class AddressLines:
+    """The address statements of one config's interfaces.
+
+    Args:
+        numbered: The words of the platform that stand after an address
+            with a number after them and leave it as it is (``tag``).
+        alone: Those that stand alone, leave the address as it is, and
+            are not in the tree.
+    """
+
+    def __init__(self, numbered: Collection[str] = (), alone: Collection[str] = ()) -> None:
+        self._borrowed = Unnumbered()
+        self._made = MadeAddresses()
+        self._clients = Ipv6Clients()
+        self._words = AddressWords(numbered, alone)
+        # The ports with an ``ipv6 enable`` line.
+        self._enabled: dict[str, None] = {}
+
+    def line(self, port: str, line: str) -> bool:
+        """Read *line* of the stanza of *port*, indented or not, before
+        the parser reads it as an address.
+
+        Returns:
+            Whether the line was one of the statements the tree holds no
+            address for, or took one back.
+        """
+        words = line.lower().split(None, 3)
+        if words == ["ipv6", "enable"]:
+            self._enabled[port] = None
+            return True
+        if words == ["no", "ipv6", "enable"]:
+            self._enabled.pop(port, None)
+            return True
+        return (
+            self._made.line(port, line)
+            or self._borrowed.line(port, line)
+            or self._clients.line(port, line)
+        )
+
+    def read(
+        self, port: str, address: str, tail: str, *,
+        held: Collection[str] = (), kept: bool = False,
+    ) -> bool:
+        """Read what is stated after an address, and return whether every
+        word of it is known (:meth:`._address_words.AddressWords.read`)."""
+        return self._words.read(port, address, tail, held=held, kept=kept)
+
+    def client(self, port: str) -> str:
+        """The IPv6 client *port* is by what was read so far, or an empty
+        text (``CanonicalInterface.dhcp_client_v6``)."""
+        return self._clients.of(port)
+
+    def finish(self, interfaces: Collection[CanonicalInterface]) -> list[str]:
+        """Put what was read on the records of *interfaces*, once every
+        stanza has been read: the IPv6 clients, and that a port whose
+        address is not in the tree is routed.
+
+        Returns:
+            The rows of ``dropped_tier3_sections`` for the rest.
+        """
+        self._clients.into(interfaces)
+        for port in self._enabled_alone(interfaces):
+            self._made.link_local(port, "ipv6 enable")
+        stay_routed(interfaces, {*self._borrowed.ports(), *self._made.ports()})
+        return [
+            *self._borrowed.rows(), *self._made.rows(), *self._words.rows(),
+            *self._clients.rows(),
+        ]
+
+    def _enabled_alone(self, interfaces: Iterable[CanonicalInterface]) -> list[str]:
+        """The ports whose ``ipv6 enable`` is all they state of IPv6: with
+        no address and no client in the tree, and no IPv6 statement that
+        has a row of its own."""
+        if not self._enabled:
+            return []
+        stated = {
+            *self._borrowed.ports("IPv6"), *self._made.ports(), *self._words.left_out(),
+        }
+        stated.update(
+            iface.name for iface in ticked(interfaces)
+            if iface.ipv6_addresses or iface.dhcp_client_v6
+        )
+        return [port for port in self._enabled if port not in stated]
