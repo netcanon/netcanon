@@ -99,6 +99,7 @@ exists in the ``cisco_nxos`` render for the same reason.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
@@ -144,11 +145,14 @@ from .._helpers import (
     trunk_list_says,
     trunk_list_written,
     trunk_untagged_vlan,
+    two_vrfs_by_name,
+    two_vrfs_lines,
     v3_group_lines,
     v3_group_not_declared,
     v3_groups_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
+    vrf_on_its_first_record,
     written_as_a_vrf_said,
     written_as_another_protocol,
 )
@@ -317,7 +321,9 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.append("!")
 
     # ── VRRP version ── (device order: before the interfaces)
-    to_render = _interfaces_to_render(tree)
+    to_render = _sort_interfaces(_interfaces_to_render(tree))
+    two_vrfs = two_vrfs_by_name(to_render)
+    to_render = vrf_on_its_first_record(to_render)
     vrrp_version = _switch_vrrp_version(to_render)
     if vrrp_version is not None:
         lines.append(f"vrrp version {vrrp_version}")
@@ -334,13 +340,14 @@ def render_intent(tree: CanonicalIntent) -> str:
         lines.append("! review: " + review(a_vlan_interface_elsewhere(
             vlan_id, name, f"vlan{vlan_id}", "Dell OS10",
         )))
-    for iface in _sort_interfaces(to_render):
+    for iface in to_render:
         lines.extend(_render_interface(
             iface, lag_mode_by_name, untagged_stated,
             vlan_name=name_not_written.get(iface.name, ""),
             vrrp_version=vrrp_version, said=said,
             os10_source=tree.source_vendor == "dell_os10",
             client_beside=client_beside.get(iface.name.lower()),
+            two_vrfs=two_vrfs.pop(iface.name.lower(), ()),
         ))
         lines.append("!")
 
@@ -1034,12 +1041,13 @@ def _render_switchport_lines(
         iface.ipv4_addresses or iface.ipv6_addresses
         or iface.dhcp_client or iface.dhcp_client_v6
         or iface.name.lower() in said
+        or (iface.vrf and iface._no_switchport and _is_a_port(iface.name))
     ):
         # Routed physical / LAG port — OS10 defaults switched ports to
         # L2, so the routed intent must be stated explicitly.  A DHCP
         # client is routed as well, IPv6 included, which is not
         # written, and so is a port with no address that the source
-        # says is.
+        # says is, or the stanza its VRF is put in.
         out.append(" no switchport")
     return out
 
@@ -1072,13 +1080,17 @@ def _render_interface(
     said: frozenset[str] = frozenset(),
     os10_source: bool = False,
     client_beside: CanonicalInterface | None = None,
+    two_vrfs: Sequence[str] = (),
 ) -> list[str]:
     """Render one interface stanza (*said*: see
     :func:`_render_switchport_lines`; *os10_source* and *client_beside*: see
     :func:`_ipv6_client_lines`).
 
-    ``ip vrf forwarding`` precedes ``ip address`` because changing an
-    interface's VRF clears its addresses on commit.  *untagged_stated*
+    ``ip vrf forwarding`` precedes ``ip address``, as in Dell's steps:
+    OS10 refuses to move an interface that has an address (Dell says so
+    of the management VRF).  *two_vrfs*: the VRFs its records state,
+    where they are more than one (:func:`.._helpers.two_vrfs_lines`).
+    *untagged_stated*
     is :func:`_render_switchport_lines`' argument of that name.
     *vlan_name* is the name of the VLAN of an SVI whose description
     OS10 applies is not that name (:func:`_vlan_names_on_svis`): a
@@ -1128,6 +1140,7 @@ def _render_interface(
             else iface.mtu
         )
         block.append(f" mtu {stated}")
+    block.extend(two_vrfs_lines(iface.name, two_vrfs, "ip vrf forwarding", " "))
     if iface.vrf:
         block.append(f" ip vrf forwarding {iface.vrf}")
     for addr in iface.ipv4_addresses:

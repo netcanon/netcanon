@@ -85,12 +85,15 @@ from .._helpers import (
     switchport_trunk_allowed_value,
     switchport_trunk_native_value,
     tunnel_of_no_kind,
+    two_vrfs_by_name,
+    two_vrfs_lines,
     v3_group_lines,
     v3_group_not_declared,
     v3_groups_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
     vni_vlan_not_stated,
+    vrf_on_its_first_record,
     vtep_source_address_of,
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
@@ -296,7 +299,9 @@ def _says_no_switchport(iface: Any, parents: frozenset[str]) -> bool:
     (Arista, EOS User Manual, read as a search excerpt).  So the line
     belongs on every one of them that has an address of either family,
     on one that carries sub-interfaces, and on one the source says is
-    routed (*parents*, in lower case: ``PortsOfUnits.routed``).
+    routed (*parents*, in lower case: ``PortsOfUnits.routed``).  A name
+    that has a stanza of each kind has it where its VRF is put
+    (:func:`.._helpers.vrf_on_its_first_record`).
     Up to 0.8.2 it was written for :func:`_routed` alone: a port
     channel's address and a port's only IPv6 address did nothing.
 
@@ -311,6 +316,7 @@ def _says_no_switchport(iface: Any, parents: frozenset[str]) -> bool:
         iface.ipv4_addresses or iface.ipv6_addresses
         or iface.dhcp_client or iface.dhcp_client_v6
         or (iface.name.lower() in parents and not iface.lag_member_of)
+        or (iface.vrf and iface._no_switchport)
     )
 
 
@@ -1117,8 +1123,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         out.append(f"track {name} interface {tracked} line-protocol")
     if track_objects:
         out.append("!")
+    interfaces = [*tree.interfaces, *synth_svis]
+    # "All forms of the vrf command remove all IP addresses associated
+    # with the configuration mode interface" (Arista, EOS User Manual,
+    # read as a search excerpt), those of an earlier stanza too, so it is
+    # in the first stanza of a name that is not a switched port's.
+    two_vrfs = two_vrfs_by_name(interfaces)
     units = ports_of_units(
-        [*tree.interfaces, *synth_svis], _is_a_port, says_routed=_routed,
+        vrf_on_its_first_record(interfaces), _is_a_port, says_routed=_routed,
     )
     for iface in units.interfaces:
         has_renderable_attr = (
@@ -1148,6 +1160,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         )
         is_referenced = (
             bool(iface.vrf) or iface.name in vlan_member_names
+            or iface.name.lower() in two_vrfs
         )
         if (
             not has_renderable_attr
@@ -1182,6 +1195,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # GAP 6: per-interface VRF membership.  Must emit BEFORE
         # ``ip address`` so EOS correctly binds the IP into the
         # VRF's routing table.
+        out.extend(two_vrfs_lines(
+            iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf", "   ", clears=True,
+        ))
         if iface.vrf:
             out.append(f"   vrf {iface.vrf}")
         if iface.switchport_mode == "access":

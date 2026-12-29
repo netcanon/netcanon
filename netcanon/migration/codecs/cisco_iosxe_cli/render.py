@@ -124,12 +124,15 @@ from .._helpers import (
     trap_only_community,
     trunk_list_says,
     tunnel_written_as_gre,
+    two_vrfs_by_name,
+    two_vrfs_lines,
     v3_group_lines,
     v3_group_not_declared,
     v3_groups_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
     vni_vlan_not_stated,
+    vrf_on_its_first_record,
     vtep_source_address_of,
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
@@ -214,18 +217,21 @@ def _vrf_address_families(tree: Any) -> dict[str, set[str]]:
     and ``vrf forwarding`` names a VRF that has to be defined.  An
     interface is counted for a family when it is given an address of
     it (``ip address dhcp``, ``ipv6 address dhcp`` and ``ipv6
-    address autoconfig`` included), a route by its destination.
+    address autoconfig`` included), a route by its destination.  Its
+    address can be in one record of it and its VRF in another.
     The VRFs are in the order they are first named.
     """
-    uses: dict[str, set[str]] = {}
+    of_name: dict[str, set[str]] = {}
     for iface in tree.interfaces:
-        if not iface.vrf:
-            continue
-        families = uses.setdefault(iface.vrf, set())
+        families = of_name.setdefault(iface.name.lower(), set())
         if iface.ipv4_addresses or iface.dhcp_client:
             families.add("ipv4")
         if iface.ipv6_addresses or iface.dhcp_client_v6 in ("dhcp6", "slaac"):
             families.add("ipv6")
+    uses: dict[str, set[str]] = {}
+    for iface in tree.interfaces:
+        if iface.vrf:
+            uses.setdefault(iface.vrf, set()).update(of_name[iface.name.lower()])
     for route in tree.static_routes:
         if route.vrf:
             uses.setdefault(route.vrf, set()).add(
@@ -549,9 +555,13 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             kind = 4
         return (kind, _natural_port_sort_key(iface.name))
 
-    ordered_ifaces = sorted(
-        [*routed.interfaces, *synth_svis], key=_iface_sort_key
-    )
+    interfaces = [*routed.interfaces, *synth_svis]
+    # ``vrf forwarding`` "removes all IPv4 and IPv6 addresses configured
+    # on that interface" (Cisco, "MPLS VPN VRF CLI for IPv4 and IPv6
+    # VPNs", read as a search excerpt), those of an earlier stanza too, so
+    # it is in the first stanza of a name that is not a switched port's.
+    two_vrfs = two_vrfs_by_name(interfaces)
+    ordered_ifaces = vrf_on_its_first_record(sorted(interfaces, key=_iface_sort_key))
 
     # Empty-stub elision (mirrors Junos commit `0fdf7e9`, finding #8
     # in tests/fixtures/real/user_smoke_findings.md).  Cross-vendor
@@ -594,6 +604,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # Ahead of the VRF and the address: a switched port takes
         # neither.
         body.extend(routed.lines(iface))
+        body.extend(two_vrfs_lines(
+            iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf forwarding", " ", clears=True,
+        ))
         if iface.vrf:
             body.append(f" vrf forwarding {iface.vrf}")
         # IPv4 addresses — Cisco needs dotted-decimal masks.  IOS-XE

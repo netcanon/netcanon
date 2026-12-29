@@ -168,6 +168,18 @@ timestamp if your timezone matters for an audit.
   the switch has the port up, in jobs that could say `completed`.  A
   comment line in the stanza says it now, and the job is `partial`.
 
+- **An IOS-XE or EOS output has an interface's VRF ahead of its
+  addresses.**  As NX-OS does (the next entry), both clear the addresses
+  of an interface that is put into a VRF.  Where a config states the
+  addresses in one stanza of an interface and the VRF in a later one, the
+  device ended without the addresses, in jobs that could say
+  `completed`.  The VRF is in the first stanza now that is not a switched
+  port's, in AOS-CX, IOS XR and OS10 outputs too, where it is the
+  documented order.  An IOS-XE VRF has the address family of an address
+  that another stanza of the interface states.  Where two stanzas state
+  different VRFs none is written: a comment line asks you to choose, and
+  holds the job `partial`.
+
 - **An NX-OS output has an interface's VRF ahead of its addresses.**  A
   config can state the addresses in one stanza of an interface and the
   VRF in a later one.  NX-OS clears the addresses of an interface that

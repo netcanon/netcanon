@@ -623,6 +623,14 @@ distributed-anycast-gateway concept at all:
   with no address was written without it, on EOS and NX-OS as well.
   A Junos port whose unit 0 has `family inet` or `inet6` and no address
   has the line too.
+- **An interface whose stanzas state two VRFs is written in none.**
+  `ip vrf forwarding` is in the first stanza of an interface that is not a
+  switched port's, ahead of every address, as in Dell's steps: OS10
+  refuses to move an interface that has an address, by Dell's page on the
+  management VRF (read as a search excerpt; no page read says it of
+  another port).  Up to 0.9.0 the line stood where the source had it.
+  Where the stanzas do not agree on the VRF, no line is written, a
+  review line asks you to choose one, and the job is `partial`.
 - **`/interfaces/…/ipv6/address/secondary-ip`** — the IPv4 render
   re-emits `secondary`, the IPv6 form does not.
 - **`/vlans/vlan/description`** — OS10 carries exactly one human label

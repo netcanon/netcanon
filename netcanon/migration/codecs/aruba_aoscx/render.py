@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from collections.abc import Sequence
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
@@ -93,7 +94,10 @@ from .._helpers import (
     smaller_mtu_review,
     trunk_list_says,
     two_tags_left_out,
+    two_vrfs_by_name,
+    two_vrfs_lines,
     vni_vlan_not_stated,
+    vrf_on_its_first_record,
     vtep_source_address_of,
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
@@ -312,7 +316,11 @@ def render_intent(tree: CanonicalIntent) -> str:
     # The interfaces another is a sub-interface of, which HPE gives
     # no address of their own: by the validation's rule.
     carriers = ports_with_sub_interfaces(tree)
-    for iface in _sort_interfaces([*tree.interfaces, *synth_svis]):
+    interfaces = [*tree.interfaces, *synth_svis]
+    # The switch prints ``vrf attach`` ahead of the address; no page read
+    # says what the line does to an address that is there already.
+    two_vrfs = two_vrfs_by_name(interfaces)
+    for iface in vrf_on_its_first_record(_sort_interfaces(interfaces)):
         # A unit of two tags has no form here; under its outer tag
         # alone it would take another VLAN's frames.
         two_tags = two_tags_left_out(iface, "a sub-interface of one tag")
@@ -321,6 +329,7 @@ def render_intent(tree: CanonicalIntent) -> str:
             continue
         lines.extend(_render_interface(
             iface, lag_mode_by_name, tree.anycast_gateway_mac, stated, carriers,
+            two_vrfs.pop(iface.name.lower(), ()),
         ))
 
     # ── VTEP (interface vxlan 1) — Phase 4 VXLAN-EVPN ──
@@ -1011,12 +1020,14 @@ def _render_interface(
     anycast_mac: str = "",
     stated: frozenset[str] = frozenset(),
     carriers: frozenset[str] = frozenset(),
+    two_vrfs: Sequence[str] = (),
 ) -> list[str]:
     """Render one interface stanza.  *stated*: the interfaces that have a
     native VLAN in some record (:func:`.._helpers.native_vlan_stated`).
     *carriers*: the interfaces another is a sub-interface of
     (``ports_with_sub_interfaces``), which are written with no address
-    (:func:`_carrier_review`).
+    (:func:`_carrier_review`).  *two_vrfs*: the VRFs its records state,
+    where they are more than one (:func:`.._helpers.two_vrfs_lines`).
 
     Switchport handling is kind-aware: only physical / LAG ports, and a
     name the classifier cannot read that holds no address, take the
@@ -1038,6 +1049,7 @@ def _render_interface(
         block.append("    shutdown")
     if iface.description:
         block.append(f"    description {iface.description}")
+    block.extend(two_vrfs_lines(iface.name, two_vrfs, "vrf attach", "    "))
     kind = _port_names.classify_port_name(iface.name).kind
     # ``mtu`` is a port's: the Ethernet payload its frames carry.  HPE's
     # command reference gives it in the context of a port alone, and

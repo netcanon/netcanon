@@ -698,6 +698,14 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   names no interface: it is not translated, and is listed on the
   migrate banner as a section (up to 0.7.7 it was an interface
   called `range` or `breakout`).
+- **An interface's VRF is ahead of its addresses.**  A config can state
+  the addresses in one stanza of an interface and the VRF in a later one;
+  `vrf <name>` is in the first stanza, the order of Cisco's steps.  The
+  router refuses a change of VRF while an address is there; whether the
+  order counts within one commit is not established.  Up to 0.9.0 the
+  line stood where the source had it.
+  Where the stanzas do not agree on the VRF, no line is written, a
+  review line asks you to choose one, and the job is `partial`.
 - **An NTP or syslog server of a VRF other than `default` is left
   out.**  `server vrf <name> <address>` in the `ntp` block (or `ntp
   server vrf <name> <address>` on one line) and

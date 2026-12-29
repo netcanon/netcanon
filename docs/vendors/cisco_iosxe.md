@@ -1340,6 +1340,16 @@ translate it again from `show running-config` as the device prints it.
   holds no device's routing, and a target is not told to route.  ⚠️ Up
   to 0.8.2 the gateway was read as a route whatever the config stated,
   and a config with both was written two default routes.
+- **An interface's VRF is ahead of its addresses** (CLI codec, as a
+  target).  `vrf forwarding` "removes all IPv4 and IPv6 addresses
+  configured on that interface" (Cisco, "MPLS VPN VRF CLI for IPv4 and
+  IPv6 VPNs", read as a search excerpt).  A config can state the
+  addresses in one stanza of an interface and the VRF in a later one, so
+  the line is in the first stanza that is not a switched port's.  ⚠️ Up
+  to 0.9.0 it stood where the source had it, and the device lost the
+  addresses of the stanzas before.
+  Where the stanzas do not agree on the VRF, no line is written, a
+  review line asks you to choose one, and the job is `partial`.
 - **A route whose next hop is in another VRF is left out** (CLI
   codec).  `global` after a VRF route's next hop says the next hop
   is in the global table (Cisco, IOS IP Routing command reference,
@@ -1368,7 +1378,7 @@ translate it again from `show running-config` as the device prints it.
   codec, as a target).  An address on an interface bound to a VRF
   "requires that the address family corresponding to the address
   type is active for that VRF" (Cisco, "MPLS VPN VRF CLI for IPv4
-  and IPv6 VPNs"), so each `vrf definition` has an `address-family
+  and IPv6 VPNs"), whichever stanza states either, so each `vrf definition` has an `address-family
   ipv4` block where an interface of the VRF has an IPv4 address
   (DHCP included), a route of it is IPv4, route targets are written
   in it, or nothing in it is IPv6, and an `address-family ipv6`

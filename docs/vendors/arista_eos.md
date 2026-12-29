@@ -816,6 +816,16 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   it again: the old output may lack its MAC-VRFs, route
   distinguishers and route targets, or its addresses and
   descriptions.
+- **An interface's VRF is ahead of its addresses.**  "All forms of the
+  vrf command remove all IP addresses associated with the configuration
+  mode interface" (Arista, EOS User Manual, "IPv4", read as a search
+  excerpt).  A config can state the addresses in one stanza of an
+  interface and the VRF in a later one, so the line is in the first
+  stanza that is not a switched port's.  ⚠️ Up to 0.9.0 it stood where
+  the source had it, and the switch lost the addresses of the stanzas
+  before.
+  Where the stanzas do not agree on the VRF, no line is written, a
+  review line asks you to choose one, and the job is `partial`.
 - **A route whose next hop is in another VRF is left out.**  `ip
   route [vrf <name>] <prefix> egress-vrf <name> <next hop>` resolves
   the next hop in the egress VRF (Arista, "Static Inter-VRF Route").

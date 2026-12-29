@@ -820,6 +820,14 @@ translate it again from `show running-config` as the switch prints it.
   warning ([`TROUBLESHOOTING.md`](../TROUBLESHOOTING.md) § "A
   trunk's allowed list is not what I wrote").  The vendors'
   own sentences are in the [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
+- **An interface's VRF is ahead of its addresses.**  A config can state
+  the addresses in one stanza of an interface and the VRF in a later one;
+  `vrf attach` is in the first stanza that is not a switched port's, the
+  order the switch prints.  No page read says what the line does to an
+  address that is there already.  Up to 0.9.0 it stood where the source
+  had it.
+  Where the stanzas do not agree on the VRF, no line is written, a
+  review line asks you to choose one, and the job is `partial`.
 - **A static route's VRF and distance come after its next hop.**
   HPE's form is `ip route <destination> <next hop> [distance <n>]
   [vrf <name>]`; with no VRF the route is the default VRF's, and

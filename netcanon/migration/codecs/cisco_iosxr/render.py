@@ -66,6 +66,9 @@ from .._helpers import (
     mtu_written,
     same_vendor_version,
     tunnel_of_no_kind,
+    two_vrfs_by_name,
+    two_vrfs_lines,
+    vrf_on_its_first_record,
     written_as_a_vrf_said,
 )
 from . import port_names as _port_names
@@ -195,7 +198,14 @@ def render_intent(tree: CanonicalIntent) -> str:
 
     # ── Interfaces (XR show-output-ish order) ──
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
-    for iface in _sort_interfaces_iosxr(tree.interfaces):
+    two_vrfs = two_vrfs_by_name(tree.interfaces)
+    for iface in vrf_on_its_first_record(
+        _sort_interfaces_iosxr(tree.interfaces), switches=False,
+    ):
+        # Ahead of the stanza: a ``!`` inside it ends the mode it is in.
+        lines.extend(two_vrfs_lines(
+            iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf", "",
+        ))
         lines.extend(_render_interface(iface, lag_mode_by_name, tree.source_vendor))
     lines.extend(_vlan_address_reviews(tree))
 
@@ -485,8 +495,10 @@ def _render_interface(iface, lag_mode_by_name: dict, source_vendor: str) -> list
     """Render one ``interface <name>`` stanza (``!``-terminated).
 
     IPv4 emits the dotted-mask form (``ipv4 address X Y``); IPv6 emits
-    CIDR.  ``vrf <name>`` precedes the addresses (changing a VRF wipes the
-    IP on a real box).  A sub-interface (name contains ``.``) re-emits
+    CIDR.  ``vrf <name>`` precedes the addresses, as in Cisco's steps
+    (the router refuses a change of VRF while an address is there), and
+    is in the first stanza of a name
+    (:func:`.._helpers.vrf_on_its_first_record`).  A sub-interface (name contains ``.``) re-emits
     ``encapsulation dot1q <unit>`` when its unit number matches a
     synthesised VLAN id — the near-universal unit==tag convention; a
     sub-interface whose dot1q tag differs from its unit re-emits the unit

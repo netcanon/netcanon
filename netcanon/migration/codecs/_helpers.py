@@ -1584,18 +1584,21 @@ def ipv6_client_by_name(interfaces: Iterable[CanonicalInterface]) -> dict[str, s
     return found
 
 
-def _first_routed_records(records: Iterable[CanonicalInterface]) -> dict[str, int]:
+def _first_routed_records(
+    records: Iterable[CanonicalInterface], *, switches: bool = True,
+) -> dict[str, int]:
     """The place of the first record of each name, in lower case, that is
     in no switchport mode: a switched port takes no address and no VRF.
     Where another is in one, it is the first after the last of those,
     since a port that is made a switched one keeps nothing of either; a
     name that has none after them has its first, and one whose every
-    record is in a mode is not there."""
+    record is in a mode is not there.  Where the target does not switch
+    (*switches* is false), it is the first record of the name."""
     found: dict[str, int] = {}
     switched_since: set[str] = set()
     for place, iface in enumerate(records):
         name = iface.name.lower()
-        if iface.switchport_mode is not None:
+        if switches and iface.switchport_mode is not None:
             switched_since.add(name)
         elif name not in found or name in switched_since:
             found[name] = place
@@ -1634,21 +1637,23 @@ def vrfs_by_name(interfaces: Iterable[CanonicalInterface]) -> dict[str, list[str
 
 
 def vrf_on_its_first_record(
-    interfaces: Iterable[CanonicalInterface],
+    interfaces: Iterable[CanonicalInterface], *, switches: bool = True,
 ) -> list[CanonicalInterface]:
     """*interfaces* with the VRF of each name on the first of its records
     that is not a switched port's, and on no other, for a target that
     clears the addresses of an interface whose VRF is set after them.  An
     interface that is switched in every record is as it was, and one whose
     records state two VRFs (:func:`vrfs_by_name`) has none here: the
-    target says so.
+    target says so.  A target that has no switched ports passes *switches*
+    as false: the source's mode is in no line of its output, so each of
+    its stanzas can hold the VRF.
 
     Where a name has more than one record, the one with the VRF is noted
     as routed, as ``no switchport`` is by a parser: a port takes no VRF
     before that.
     """
     records = list(interfaces)
-    vrfs, places = vrfs_by_name(records), _first_routed_records(records)
+    vrfs, places = vrfs_by_name(records), _first_routed_records(records, switches=switches)
     count = Counter(iface.name.lower() for iface in records)
     for place, iface in enumerate(records):
         name = iface.name.lower()
@@ -1660,6 +1665,36 @@ def vrf_on_its_first_record(
         if vrf:
             records[place]._no_switchport = True
     return records
+
+
+def two_vrfs_by_name(interfaces: Iterable[CanonicalInterface]) -> dict[str, list[str]]:
+    """The interfaces of :func:`vrfs_by_name` whose records state more
+    than one VRF."""
+    return {name: vrfs for name, vrfs in vrfs_by_name(interfaces).items() if len(vrfs) > 1}
+
+
+def two_vrfs_lines(
+    name: str, vrfs: Sequence[str], line: str, before: str, *, clears: bool = False,
+) -> list[str]:
+    """The review line of an interface whose stanzas state more than one
+    VRF: which of them holds is not asked, and none is written.
+
+    Args:
+        name: The interface.
+        vrfs: Its VRFs, or nothing: then there is no line.
+        line: The target's line for a VRF, without its name.
+        before: What the line begins with: its indentation.
+        clears: Whether the vendor says that the line clears the
+            addresses the interface has.
+    """
+    if not vrfs:
+        return []
+    return [f"{before}! review: " + review(
+        f"the source states more than one VRF for this interface ({a_few_named(vrfs)}); "
+        f"no `{line}` is written, so it is in the default VRF here -- choose one, and "
+        f"enter it ahead of the addresses{', which it clears' if clears else ''}",
+        f"interface {name}",
+    )]
 
 
 def has_a_global_ipv6(addresses: Iterable[CanonicalIPv6Address]) -> bool:

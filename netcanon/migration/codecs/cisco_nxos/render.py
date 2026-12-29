@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable
 
 from ..._bonds import ACTIVE_BACKUP, active_backup_review
 from ..._logins import format_remote_login_comment
@@ -63,7 +63,6 @@ from ...canonical.transforms import synthesize_svis_from_vlan_l3
 from .._helpers import (
     _coalesce_vlan_ids,
     _is_link_local_v6,
-    a_few_named,
     a_mode_not_written,
     client_beside_an_address,
     client_on_its_first_record,
@@ -89,13 +88,14 @@ from .._helpers import (
     switchport_trunk_native_value,
     tunnel_written_as_gre,
     two_tags_left_out,
+    two_vrfs_by_name,
+    two_vrfs_lines,
     v3_grant_stated,
     v3_group_not_declared,
     v3_trap_host_words,
     v3_trap_user_not_written,
     vni_vlan_not_stated,
     vrf_on_its_first_record,
-    vrfs_by_name,
     vtep_source_address_of,
     wants_no_untagged_vlan,
     written_as_a_vrf_said,
@@ -411,7 +411,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     # ``vrf member`` clears the addresses the interface has by then, those
     # of an earlier stanza too, so it is in the first stanza of a name
     # that is not a switched port's.
-    two_vrfs = {name: vrfs for name, vrfs in vrfs_by_name(interfaces).items() if len(vrfs) > 1}
+    two_vrfs = two_vrfs_by_name(interfaces)
     units = with_members(ports_of_units(
         vrf_on_its_first_record(_sort_interfaces_nxos(interfaces)), _is_a_port,
         is_written=lambda unit: unit.dot1q_inner_vlan is None,
@@ -433,7 +433,10 @@ def render_intent(tree: CanonicalIntent) -> str:
             dhcp_room=iface.name not in no_room, vrrp_version=vrrp_version,
             units=units,
             ahead=[
-                *_two_vrfs_lines(iface.name, two_vrfs.pop(iface.name.lower(), ())),
+                *two_vrfs_lines(
+                    iface.name, two_vrfs.pop(iface.name.lower(), ()), "vrf member", "  ",
+                    clears=True,
+                ),
                 *_ipv6_client_lines(
                     iface, iface.name.lower() in static_v6, iface.name not in no_room_v6,
                 ),
@@ -1018,7 +1021,7 @@ def _render_switchport_lines(
     elif (
         iface.ipv4_addresses or iface.ipv6_addresses
         or iface.dhcp_client or iface.dhcp_client_v6
-        or (iface.vrf and iface._no_switchport)
+        or (iface.vrf and iface._no_switchport and _is_a_port(iface.name))
     ):
         # Routed physical / LAG port — state the L3 intent explicitly.
         # A DHCP client is routed as well, and so is a port with an IPv6
@@ -1269,19 +1272,6 @@ def _dhcp_client_lines(iface, room: bool) -> list[str]:
     else:
         return ["  ip address dhcp"]
     return ["  ! review: " + review(text, f"interface {iface.name}")]
-
-
-def _two_vrfs_lines(name: str, vrfs: Sequence[str]) -> list[str]:
-    """The review line of an interface whose stanzas state more than one
-    VRF: which of them holds is not asked, and none is written."""
-    if not vrfs:
-        return []
-    return ["  ! review: " + review(
-        f"the source states more than one VRF for this interface ({a_few_named(vrfs)}); "
-        "no `vrf member` is written, so it is in the default VRF here -- choose one, and "
-        "enter it ahead of the addresses, which it clears",
-        f"interface {name}",
-    )]
 
 
 def _ipv6_client_lines(iface, beside: bool, room: bool) -> list[str]:
