@@ -144,6 +144,7 @@ from .._vlan_service import SHUTDOWN, SUSPEND, ServiceForms
 from ..base import RenderError
 from .dhcp_pools import render_pools
 from .routed_ports import routed_lines
+from .vlan_names import names_left_out
 
 #: The line that carries a port's allowed list, up to its first id
 #: (or the word that stands for the list: ``none``, ``all``).
@@ -1033,9 +1034,12 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     out.extend(
         f"! {said}" for said in _SERVICE.left_in(tree.vlans, tree.source_vendor)
     )
+    # One name, one VLAN: a second VLAN of a name is written without it.
+    written_with_no_name, names_said = names_left_out(tree.vlans)
+    out.extend(names_said)
     for vlan in tree.vlans:
         out.append(f"vlan {vlan.id}")
-        if vlan.name:
+        if vlan.name and vlan.id not in written_with_no_name:
             out.append(f" name {vlan.name}")
         out.extend(f" {line}" for line in _SERVICE.lines(vlan, tree.source_vendor))
     if tree.vlans:

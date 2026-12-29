@@ -170,6 +170,19 @@ vendors (or vice versa), use `cisco_iosxe_cli`.
   of the list that names no VLAN has a row and the job is `partial`.
   ⚠️ Up to 0.9.0 the CLI codec read the first VLAN of such a line and
   not the others, and the job could say `completed`
+- One name, one VLAN, in a CLI output — Cisco's command reference (IOS
+  XE 26.x, Catalyst 9200, `vlan`) says that a VLAN's name has to be
+  unique; it does not say what the switch does with a second one.
+  Another platform can give two VLANs one name.  Each VLAN is written;
+  the first keeps the name, and a later one is written with no `name`
+  line, so the switch calls it `VLAN` and its id in four digits.  A
+  `! review:` line gives the VLAN and the name it lost, and the job is
+  `partial`.  A name the switch gives another VLAN by itself is left out
+  the same way: `default` on any VLAN but 1, and `VLAN0021` on VLAN 20
+  where VLAN 21 has no name.  Names that differ in upper and lower case
+  alone are both written, with no line: the page does not say whether
+  they are one name.  ⚠️ Up to 0.9.0 the name was written for each of
+  them, in a job that could be `completed`.
 - A VLAN out of service (CLI codec) — `state suspend` and `shutdown`
   below its `vlan` line, and `shutdown vlan <id>`, which is written below
   the `vlan` line.  They are two settings, and taking one back leaves the

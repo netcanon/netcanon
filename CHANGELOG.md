@@ -28,6 +28,14 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **Two VLANs of one name do not have one name on IOS-XE.**  Cisco's
+  command reference says that a VLAN's name has to be unique; other
+  platforms let two VLANs have one.  Up to 0.9.0 an IOS-XE CLI output had
+  the name twice, in a job that could be `completed`.  Each VLAN is still
+  written; the first keeps the name, a later one has none, so the switch
+  calls it `VLAN` and its id in four digits.  A comment line gives the
+  VLAN and the name it lost, and the job is `partial`.  So it is for a
+  name the switch gives another VLAN by itself, as `default`.
 - **A switched port of a Junos MAC-VRF or virtual switch is put in no
   VRF.**  Junos lists the ports of such an instance under it, as it lists
   a VRF's, and the seven targets that state a port's VRF on the port (EOS,
