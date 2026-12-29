@@ -190,12 +190,12 @@ def test_no_default_trunk_no_vlan_one() -> None:
 
 @pytest.mark.parametrize("order", sorted(BOTH_ORDERS))
 def test_routeros_has_one_parent(order: str) -> None:
-    """RouterOS chooses one port for every VLAN it writes: the trunk
-    that names one."""
+    """RouterOS chooses one port, the trunk that names a VLAN, for the
+    VLANs it carries: 100.  It does not carry VLAN 1 and VLAN 999."""
     first, second = BOTH_ORDERS[order]
     parents, renamed = _parents("mikrotik_routeros", _iosxe((_port(1), first), (_port(2), second)))
     names_it = renamed[_port(1) if first is NAMES_100 else _port(2)]
-    assert set(parents.values()) == {names_it}, (order, parents)
+    assert parents == {1: "bridge1", 100: names_it, 999: "bridge1"}, (order, parents)
 
 
 # ---------------------------------------------------------------------------
@@ -265,7 +265,12 @@ def test_opnsense_no_vlan_is_no_parent() -> None:
 def test_routeros_the_single_anchor(ports: tuple[tuple[int, tuple[str, ...]], ...], anchor: int | None) -> None:
     parents, renamed = _parents("mikrotik_routeros", _iosxe(*((_port(number), lines) for number, lines in ports)))
     expected = "bridge1" if anchor is None else renamed[_port(anchor)]
-    assert set(parents.values()) == {expected}, (ports, parents)
+    assert parents[100] == expected, (ports, parents)
+    # A trunk of every VLAN carries the others, and one that names VLAN
+    # 100 alone does not carry VLAN 999.
+    if (anchor, NAMES_100) in ports:
+        expected = "bridge1"
+    assert {parents[vid] for vid in parents if vid != 100} == {expected}, (ports, parents)
 
 
 def test_routeros_a_routed_port_still_counts() -> None:

@@ -215,14 +215,11 @@ def test_vlans_with_explicit_parent_lan_ip_and_vlans_share_parent():
     assert "bridge1" not in out
 
 
-def test_real_bridge_present_skips_synth_and_isnt_picked_as_parent():
-    """A canonical tree with an explicit bridge interface (same-vendor
-    round-trip case) keeps that bridge as the VLAN parent.  The
-    parent-detection loop EXCLUDES bridge-typed interfaces so we
-    don't accidentally pick the bridge itself as the
-    ``vlan_parent_name`` — the existing same-vendor convention is
-    that VLANs reference the bridge by name and the bridge's
-    ``add name=...`` line survives.
+def test_real_bridge_is_not_picked_as_the_parent():
+    """A bridge of the source's own is not chosen as the parent of a VLAN
+    that states none: the parent-detection loop excludes it.  The VLAN is
+    written on ``bridge1``, which up to 0.9.0 no line of the output
+    declared.
     """
     intent = CanonicalIntent(
         interfaces=[
@@ -235,10 +232,9 @@ def test_real_bridge_present_skips_synth_and_isnt_picked_as_parent():
 
     out = render_intent(intent)
 
-    # The real bridge survives as a parent.
     assert "add name=downstream" in out
-    # No phantom bridge1.
-    assert "add name=bridge1" not in out
+    assert "add interface=bridge1 name=vlan99 vlan-id=99" in out
+    assert out.count("add name=bridge1\n") == 1
 
 
 def test_multiple_l3_candidates_falls_back_to_bridge_synth():

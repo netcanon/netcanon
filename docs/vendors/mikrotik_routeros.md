@@ -1077,14 +1077,16 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   the parent is carried, and a FortiGate VLAN or an OPNsense VLAN
   device comes with its own.  Onto any other vendor it is not — no other codec writes a VLAN interface on a
   parent the config names — and nothing reports it.  From any other
-  vendor every VLAN interface of a RouterOS output is on ONE parent
-  the renderer chooses: the config's one port with an address or an
-  allowed list, or a `bridge1` it adds where there is not exactly
-  one, or where that one port has an address and carries no VLAN: no
-  allowed list, no sub-interface, no VLAN interface that names it.
-  ⚠️ Up to 0.9.0 the VLANs of a switch with one routed port and no
-  trunk were written on that port, in a job that could be
-  `completed`: translate such a config again.
+  vendor the renderer chooses one port: the config's one port with an
+  address or an allowed list.  It is the parent of the VLANs on its
+  allowed list (a trunk with no list, or of every VLAN, carries them
+  all).  Every other VLAN is on a `bridge1` the output adds, and so are
+  all of them where there is not exactly one such port.  The tag of a
+  sub-interface is local to its port and brings no VLAN of the switch
+  there; RouterOS takes a tag on a port once.
+  ⚠️ Up to 0.9.0 every VLAN was written on that port, whether it
+  carried it or not, in a job that could be `completed`: translate a
+  config with one routed port or one trunk of some VLANs again.
 - **A VLAN's `comment=` is its label.**  RouterOS names a VLAN after
   its `/interface vlan` (`vlan10`, `clustervlan100`), and the parser
   reads the `comment=` as the description of the VLAN and of the

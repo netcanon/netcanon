@@ -1,11 +1,13 @@
 """A VLAN interface of a RouterOS output needs a parent, and one is chosen
-where the config names none.  A port that has an address and carries no VLAN
-is not it: every VLAN of a switch was tagged on its one routed port, where
-the switch sends no tag.  What the config puts on the port decides.
+where the config names none.  A port is the parent of the VLANs it carries
+and of no other: every VLAN of a switch was tagged on its one routed port,
+or on its one trunk, where the switch sends no such tag.  What the config
+puts on the port decides, for each VLAN.
 """
 
 from __future__ import annotations
 
+import itertools
 import re
 
 import pytest
@@ -126,8 +128,9 @@ def test_a_trunk_of_a_lag_does_not_make_the_routed_port_one() -> None:
 
 
 @pytest.mark.parametrize("name", [None, "uplink"])
-def test_a_routed_port_with_a_sub_interface_is_the_parent(name: str | None) -> None:
-    """Under the name the output gives it, an operator's own included."""
+def test_a_routed_port_is_the_parent_of_its_sub_interface_alone(name: str | None) -> None:
+    """Under the name the output gives it, an operator's own included.  The
+    port does not carry VLAN 10."""
     text = _ROUTED["juniper_junos"] + (
         "set interfaces ge-0/0/1 vlan-tagging\n"
         "set interfaces ge-0/0/1 unit 54 vlan-id 54\n"
@@ -136,7 +139,7 @@ def test_a_routed_port_with_a_sub_interface_is_the_parent(name: str | None) -> N
     job = _job("juniper_junos", text, **({"ge-0/0/1": name} if name else {}))
     port = job.port_renames["ge-0/0/1"]
     assert name in (None, port)
-    assert _parents(job) == {10: port, 54: port}
+    assert _parents(job) == {10: "bridge1", 54: port}
 
 
 def test_a_sub_interface_of_another_port_does_not_count() -> None:
@@ -150,24 +153,27 @@ def test_a_sub_interface_of_another_port_does_not_count() -> None:
     assert parents[54] not in ("bridge1", _port_of(_job("juniper_junos", text), "192.0.2.1"))
 
 
-@pytest.mark.parametrize(("tag", "parent"), [(54, "ether1"), (None, "bridge1")])
-def test_a_sub_interface_with_no_tag_puts_no_vlan_on_its_port(tag: int | None, parent: str) -> None:
+@pytest.mark.parametrize(("tag", "inner"), [(10, None), (54, None), (None, None), (54, 10)])
+def test_the_tag_of_a_sub_interface_is_no_vlan_of_the_switch(tag: int | None, inner: int | None) -> None:
+    """It is local to its port, VLAN 10's own id included: RouterOS takes one
+    VLAN interface of a tag on a port."""
     tree = CanonicalIntent(
         interfaces=[
             CanonicalInterface(
                 name="ether1", ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.1", prefix_length=24)]
             ),
-            CanonicalInterface(name="ether1.54", dot1q_vlan=tag),
+            CanonicalInterface(name="ether1.54", dot1q_vlan=tag, dot1q_inner_vlan=inner),
         ],
         vlans=[CanonicalVlan(id=10, name="vlan10")],
     )
-    assert _written(render_intent(tree))[10] == parent
+    text = render_intent(tree)
+    assert re.findall(r"interface=(\S+) name=vlan10 ", text) == ["bridge1"], text
 
 
-@pytest.mark.parametrize(("named", "parent"), [("ether1", "ether1"), ("ether2", "bridge1")])
-def test_a_port_a_vlan_interface_names_is_the_parent_of_the_rest(named: str, parent: str) -> None:
-    """VLAN 10's interface states its parent, VLAN 20 has none: the port
-    that VLAN 10 names carries a VLAN, and is chosen as it was."""
+@pytest.mark.parametrize("named", ["ether1", "ether2"])
+def test_a_port_a_vlan_interface_names_is_not_the_parent_of_the_rest(named: str) -> None:
+    """VLAN 10's interface states its parent, VLAN 20 has none, and no line
+    puts VLAN 20 on the port."""
     tree = CanonicalIntent(
         interfaces=[
             CanonicalInterface(
@@ -178,4 +184,131 @@ def test_a_port_a_vlan_interface_names_is_the_parent_of_the_rest(named: str, par
         ],
         vlans=[CanonicalVlan(id=10, name="vlan10"), CanonicalVlan(id=20, name="vlan20")],
     )
-    assert _written(render_intent(tree)) == {10: named, 20: parent}
+    assert _written(render_intent(tree)) == {10: named, 20: "bridge1"}
+
+
+# ---------------------------------------------------------------------------
+# Asked for each VLAN
+# ---------------------------------------------------------------------------
+
+#: Three VLANs with an interface each, and one port.
+_SWITCH = (
+    "hostname H\n!\nvlan 10\n!\nvlan 20\n!\nvlan 30\n!\ninterface GigabitEthernet1/0/1\n{port}!\n"
+    + "".join(
+        f"interface Vlan{vid}\n ip address 10.0.{vid}.1 255.255.255.0\n!\n" for vid in (10, 20, 30)
+    ) + "end\n"
+)
+_TRUNK = " switchport mode trunk\n switchport trunk native vlan 30\n"
+
+
+def test_a_trunk_is_the_parent_of_the_vlans_it_lists() -> None:
+    job = _job("cisco_iosxe_cli", _SWITCH.format(port=_TRUNK + " switchport trunk allowed vlan 20,30\n"))
+    assert _parents(job) == {10: "bridge1", 20: "ether1", 30: "ether1"}
+    assert (job.rendered or "").count("add name=bridge1\n") == 1
+
+
+@pytest.mark.parametrize("listed", ["", " switchport trunk allowed vlan all\n"])
+def test_a_trunk_of_every_vlan_is_the_parent_of_them_all(listed: str) -> None:
+    job = _job("cisco_iosxe_cli", _SWITCH.format(port=_TRUNK + listed))
+    assert _parents(job) == {10: "ether1", 20: "ether1", 30: "ether1"}
+    assert "bridge1" not in (job.rendered or "")
+
+
+def test_the_vlans_of_a_switch_beside_a_sub_interface() -> None:
+    """The port carries its sub-interface's tag 20 and no VLAN of the
+    switch, VLAN 20 included."""
+    port = (
+        " no switchport\n ip address 192.0.2.1 255.255.255.0\n!\n"
+        "interface GigabitEthernet1/0/1.20\n encapsulation dot1Q 20\n"
+        " ip address 203.0.113.1 255.255.255.0\n"
+    )
+    job = _job("cisco_iosxe_cli", _SWITCH.format(port=port))
+    text = job.rendered or ""
+    assert "add interface=ether1 name=ether1.20 vlan-id=20" in text
+    assert re.findall(r"interface=(\S+) name=vlan(\d+) ", text) == [
+        ("bridge1", "10"), ("bridge1", "20"), ("bridge1", "30"),
+    ]
+
+
+@pytest.mark.parametrize("beside", [
+    CanonicalInterface(name="ether1.10", dot1q_vlan=10),
+    CanonicalInterface(name="lan", dot1q_vlan=10, vlan_parent="ether1"),
+    CanonicalInterface(name="vlan10", interface_type="ianaift:l3ipvlan", vlan_parent="ether1"),
+])
+def test_a_tag_is_on_a_port_once(beside: CanonicalInterface) -> None:
+    """The trunk lists VLAN 10 and an interface has the tag on it already."""
+    tree = CanonicalIntent(
+        interfaces=[
+            CanonicalInterface(name="ether1", trunk_allowed_vlans=[10, 20]),
+            beside,
+            CanonicalInterface(name="users", interface_type="ianaift:l3ipvlan"),
+        ],
+        vlans=[CanonicalVlan(id=10, name="users"), CanonicalVlan(id=20, name="vlan20")],
+    )
+    text = render_intent(tree)
+    assert re.findall(r"interface=ether1 name=(\S+) vlan-id=10", text) == [beside.name], text
+    assert re.findall(r"interface=(\S+) name=(?:users|vlan20) ", text) == ["bridge1", "ether1"], text
+
+
+def test_the_same_tag_on_another_port_takes_nothing() -> None:
+    tree = CanonicalIntent(
+        interfaces=[
+            CanonicalInterface(name="ether1", trunk_allowed_vlans=[10]),
+            CanonicalInterface(name="ether2.10", dot1q_vlan=10),
+        ],
+        vlans=[CanonicalVlan(id=10, name="vlan10")],
+    )
+    text = render_intent(tree)
+    assert "add interface=ether1 name=vlan10 vlan-id=10" in text
+    assert "add interface=ether2 name=ether2.10 vlan-id=10" in text
+
+
+def test_it_is_asked_of_the_names_and_vlans_after_the_maps() -> None:
+    """VLAN 20 is renumbered to 21, in the trunk's list with it, and the
+    port and VLAN 10's interface have names of the operator's own."""
+    job = run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec("mikrotik_routeros"),
+        _SWITCH.format(port=_TRUNK + " switchport trunk allowed vlan 20\n"),
+        port_rename_map={"GigabitEthernet1/0/1": "uplink", "Vlan10": "users"},
+        vlan_rename_map={20: 21},
+    )
+    assert _parents(job) == {10: "bridge1", 21: "uplink", 30: "bridge1"}
+    assert "add interface=bridge1 name=users vlan-id=10" in (job.rendered or "")
+
+
+def test_the_order_of_the_ports_does_not_matter() -> None:
+    address = [CanonicalIPv4Address(ip="192.0.2.1", prefix_length=24)]
+    ports = [
+        CanonicalInterface(name="ether1", trunk_allowed_vlans=[10, 20]),
+        CanonicalInterface(name="ether2", trunk_allowed_vlans=list(range(1, 4095))),
+        CanonicalInterface(name="ether1.20", dot1q_vlan=20, ipv4_addresses=address),
+        CanonicalInterface(name="vlan30", interface_type="ianaift:l3ipvlan", vlan_parent="ether1"),
+        CanonicalInterface(name="vlan40", interface_type="ianaift:l3ipvlan"),
+    ]
+    found = {
+        tuple(sorted(re.findall(r"interface=(\S+) name=(\S+) vlan-id", render_intent(CanonicalIntent(
+            interfaces=list(order), vlans=[CanonicalVlan(id=v, name=f"vlan{v}") for v in (10, 20, 30, 40)],
+        )))))
+        for order in itertools.permutations(ports)
+    }
+    assert found == {(
+        ("bridge1", "vlan20"), ("bridge1", "vlan40"), ("ether1", "ether1.20"),
+        ("ether1", "vlan10"), ("ether1", "vlan30"),
+    )}
+
+
+def test_a_bridge1_of_the_source_is_declared_once() -> None:
+    tree = CanonicalIntent(
+        interfaces=[CanonicalInterface(name="bridge1", interface_type="ianaift:bridge", description="lan")],
+        vlans=[CanonicalVlan(id=10, name="vlan10")],
+    )
+    text = render_intent(tree)
+    assert _written(text) == {10: "bridge1"}
+    assert re.findall(r"^add .*name=bridge1$", text, re.MULTILINE) == ['add comment="lan" name=bridge1']
+
+
+def test_an_interface_whose_vlan_is_not_known_needs_no_bridge() -> None:
+    tree = CanonicalIntent(interfaces=[
+        CanonicalInterface(name="users", interface_type="ianaift:l3ipvlan"),
+    ])
+    assert "bridge1" not in render_intent(tree)

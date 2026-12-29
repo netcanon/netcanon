@@ -117,17 +117,15 @@ def test_no_bridge_declaration_when_no_vlan_uses_it():
     assert "add name=bridge1" not in out
 
 
-def test_synthetic_bridge1_skipped_when_real_bridge_present():
-    """If the canonical tree already has bridge interfaces (same-
-    vendor round-trip — RouterOS ``downstream``, ``upstream``, etc.),
-    the synthetic ``bridge1`` declaration must NOT be added.
+@pytest.mark.parametrize("parent, declared", [("downstream", 0), ("", 1)])
+def test_synthetic_bridge1_beside_a_real_bridge(parent: str, declared: int):
+    """Beside bridges of the source's own, ``bridge1`` is declared where a
+    VLAN is written on it, and not otherwise.
 
-    Round-trip stability for real RouterOS captures (which DO carry
-    bridges of their own) depends on this.  Without the suppression,
-    a fixture with bridges named ``downstream`` / ``upstream`` would
-    re-render with an extra phantom ``bridge1``, which the parser
-    would then surface as a fourth bridge interface on the second
-    pass — round-trip diff non-zero."""
+    A VLAN interface that states its parent (every one of a RouterOS
+    config does) is on that bridge, and the output has no phantom
+    ``bridge1``.  A VLAN with no parent is written ``interface=bridge1``,
+    and up to 0.9.0 no line of such an output declared it."""
     intent = CanonicalIntent(
         interfaces=[
             CanonicalInterface(
@@ -135,6 +133,9 @@ def test_synthetic_bridge1_skipped_when_real_bridge_present():
             ),
             CanonicalInterface(
                 name="upstream", interface_type="ianaift:bridge",
+            ),
+            CanonicalInterface(
+                name="vlan99", interface_type="ianaift:l3ipvlan", vlan_parent=parent,
             ),
         ],
         vlans=[CanonicalVlan(id=99, name="vlan99")],
@@ -144,8 +145,8 @@ def test_synthetic_bridge1_skipped_when_real_bridge_present():
 
     assert "add name=downstream" in out
     assert "add name=upstream" in out
-    # No synthetic bridge1 — real bridges already exist.
-    assert "add name=bridge1" not in out
+    assert out.count("add name=bridge1\n") == declared
+    assert f"add interface={parent or 'bridge1'} name=vlan99 vlan-id=99" in out
 
 
 def test_svi_ip_uses_correct_vlan_interface_name():

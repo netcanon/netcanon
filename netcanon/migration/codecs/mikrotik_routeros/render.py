@@ -618,8 +618,10 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     #
     # Same-vendor round-trips with real bridges (``downstream``,
     # ``upstream``, ``br-lan``) keep their parents — synthetic
-    # bridge1 is only added when no other parent exists.  The
-    # round-trip stability guard in
+    # bridge1 is added only where a VLAN is written on it, and
+    # then always, also beside a bridge of the source's own: a
+    # line that names a bridge the output does not have is
+    # refused.  The round-trip stability guard in
     # ``tests/unit/migration/test_real_captures.py`` would catch
     # a phantom ``bridge1`` regression.  Surfaced by the c9300
     # smoke test (issue #4 in
@@ -646,26 +648,30 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         or _is_vlan_name(i.name)
         or i.dot1q_vlan is not None
     ]
-    has_vlan_to_render = bool(tree.vlans) or bool(vlan_ifaces)
     on_a_stated_parent = {
         _vlan_id_for(i, vlan_ids)
         for i in vlan_ifaces if i.vlan_parent and i.dot1q_vlan is None
     }
-    has_vlan_without_a_parent = has_vlan_to_render and not (
-        all(
-            i.vlan_parent
-            or (i.dot1q_vlan is not None and _port_of_unit(i.name))
-            for i in vlan_ifaces
-        )
-        and all(vlan.id in on_a_stated_parent for vlan in tree.vlans)
-    )
-    vlan_parent_iface = (
-        _identify_vlan_parent(tree) if has_vlan_without_a_parent else None
-    )
-    needs_synthetic_bridge1 = (
-        has_vlan_without_a_parent
-        and not bridge_ifaces
-        and vlan_parent_iface is None
+    # The tags of what is written with no parent of its own.  ``None``,
+    # an interface whose VLAN is not known, gets no line (below).
+    with_no_parent = {
+        i.dot1q_vlan if i.dot1q_vlan is not None else _vlan_id_for(i, vlan_ids)
+        for i in vlan_ifaces
+        if not (i.vlan_parent or (i.dot1q_vlan is not None and _port_of_unit(i.name)))
+    }
+    with_no_parent |= {vlan.id for vlan in tree.vlans} - on_a_stated_parent
+    vlan_parent_iface = _identify_vlan_parent(tree) if with_no_parent else None
+    # Asked for each VLAN: the port is the parent of those the config puts
+    # on it, and the others go on ``bridge1``.
+    carried = _vlans_carried_by(tree, vlan_parent_iface)
+
+    def chosen_parent(vid: int | None) -> str:
+        if vlan_parent_iface is not None and vid in carried:
+            return vlan_parent_iface
+        return "bridge1"
+
+    needs_synthetic_bridge1 = any(
+        vid is not None and chosen_parent(vid) == "bridge1" for vid in with_no_parent
     )
     emitted_bridge_names: set[str] = set()
     if bridge_ifaces or loopback_ifaces or needs_synthetic_bridge1:
@@ -711,16 +717,6 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     if lo_notes:
         lines.extend(review for review, _ in lo_notes)
         lines.append("")
-    # The VLAN children below bind to whichever parent we resolved.
-    # Synthetic bridge1 wins only when no source-side parent was
-    # identified; otherwise we use the source-side parent's
-    # (already-renamed) target name verbatim.
-    vlan_parent_name = (
-        vlan_parent_iface
-        if vlan_parent_iface is not None
-        else "bridge1"
-    )
-
     # ----- /interface bonding (Tier 2 LAGs) -----
     if tree.lags:
         # The bond's human-readable comment is carried on the synthetic
@@ -899,7 +895,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             if iface.dot1q_vlan is not None:
                 vid = iface.dot1q_vlan
                 port = iface.vlan_parent or _port_of_unit(iface.name)
-                parent = port or vlan_parent_name
+                parent = port or chosen_parent(vid)
                 if port is None:
                     lines.append("# review: " + review(
                         f"{iface.name} is a routed sub-interface (tag {vid}) "
@@ -923,7 +919,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                     parent, vid = outer, iface.dot1q_inner_vlan
             else:
                 vid = _vlan_id_for(iface, vlan_ids)
-                parent = iface.vlan_parent or vlan_parent_name
+                parent = iface.vlan_parent or chosen_parent(vid)
             if vid is None:
                 # No VLAN interface without an id.  Up to 0.8.2 nothing
                 # said so, and an address was written on a name no line
@@ -987,7 +983,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             label = labels.get(vlan.id, "")
             if label and label != synthetic_name:
                 parts.append(f'comment="{_escape(label)}"')
-            parts.append(f"interface={_quote_if_needed(vlan_parent_name)}")
+            parts.append(f"interface={_quote_if_needed(chosen_parent(vlan.id))}")
             parts.append(f"name={synthetic_name}")
             parts.append(f"vlan-id={vlan.id}")
             lines.append(" ".join(parts))
@@ -1518,7 +1514,9 @@ def render_intent(tree: Any) -> str:  # noqa: C901
 
 def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
     """Find the single canonical interface that should anchor VLAN
-    children, or return None when no clear anchor exists.
+    children, or return None when no clear anchor exists.  It is asked
+    for each VLAN whether the port carries it (:func:`_vlans_carried_by`): the
+    port is the parent of those alone.
 
     Rationale: when the source config is a router-on-stick (single
     physical / LAG port carrying the LAN IP and all VLAN tags),
@@ -1546,14 +1544,12 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
          one port that lists the VLANs, a vPC peer link makes two
          candidates of a switch that has one anchor.)
       3. Returning the unique candidate's ``name`` if and only if
-         exactly ONE candidate exists, and the config puts a VLAN
-         on it: a trunk list, a routed sub-interface, or a VLAN
-         interface that states it as its parent.  A port that has
-         an address and names no VLAN is the parent of none: it is
-         the one routed port of a switch (an uplink, a management
-         port), and the VLANs written on it were tagged on a wire
-         the source sends no tag on.  They go on ``bridge1``, as
-         with several candidates.
+         exactly ONE candidate exists.  A port that has an address
+         and names no VLAN is the parent of none, for it carries
+         none: it is the one routed port of a switch (an uplink, a
+         management port), and the VLANs written on it were tagged
+         on a wire the source sends no tag on.  They go on
+         ``bridge1``, as with several candidates.
 
     The narrow "exactly one" rule avoids over-engineering for the
     multi-parent case (some VLANs on port A, some on port B) —
@@ -1607,15 +1603,31 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
         candidates.extend(of_every_vlan)
     if len(candidates) != 1:
         return None
-    (name,) = candidates
-    if any(
-        (iface.name == name and iface.trunk_allowed_vlans)
-        or iface.vlan_parent == name
-        or (iface.dot1q_vlan is not None and _port_of_unit(iface.name) == name)
-        for iface in tree.interfaces
-    ):
-        return name
-    return None
+    return candidates[0]
+
+
+def _vlans_carried_by(tree: CanonicalIntent, port: str | None) -> set[int]:
+    """The VLANs of the switch that *port* carries, none for no port: its
+    trunk list, without a tag the output has on the port already.
+
+    That is the tag of a routed sub-interface, which is local to its port
+    and no VLAN of the switch, or of a VLAN interface that states the port
+    as its parent.  RouterOS takes one VLAN interface of a tag on a port
+    ("each with a unique VLAN ID, per interface", MikroTik, "VLAN")."""
+    carried: set[int] = set()
+    if port is None:
+        return carried
+    ids = vlan_ids_by_name(tree.vlans)
+    taken: set[int | None] = set()
+    for iface in tree.interfaces:
+        if iface.name == port:
+            carried.update(iface.trunk_allowed_vlans)
+        elif iface.dot1q_vlan is not None:
+            if port == (iface.vlan_parent or _port_of_unit(iface.name)):
+                taken.add(iface.dot1q_vlan)
+        elif iface.vlan_parent == port:
+            taken.add(_vlan_id_for(iface, ids))
+    return carried - taken
 
 
 #: Canonical interface_type values that mean "this is a loopback".

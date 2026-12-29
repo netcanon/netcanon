@@ -28,14 +28,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
-- **RouterOS: a port with an address and no VLAN is the parent of none.**
-  A VLAN interface of a RouterOS output needs a parent, and where one port
-  of the config had an address or an allowed list, that port was taken.  Up
-  to 0.9.0 a switch with one routed port, an uplink or a management port,
-  and its VLANs on no trunk had every VLAN tagged on that port, where the
-  source has none, in a job that could be `completed`.  The VLANs are on
-  `bridge1` now.  A port that carries a VLAN, by its allowed list, a
-  sub-interface or a VLAN interface that names it, is the parent as before.
+- **RouterOS: a port is the parent of the VLANs it carries, and of no
+  other.**  A VLAN interface of a RouterOS output needs a parent, and where
+  one port of the config had an address or an allowed list, that port was
+  taken for all of them.  Up to 0.9.0 a switch with one routed port, an
+  uplink or a management port, and its VLANs on no trunk had every VLAN
+  tagged on that port, and one with a trunk of some VLANs had the others
+  there too, in a job that could be `completed`.  A VLAN is on the port now
+  where the port's allowed list has it, and on `bridge1` otherwise.
+  `bridge1` is defined wherever a VLAN is written on it, also beside a
+  bridge of the source's own.
 - **A login server that is not in the output holds the job.**  A RADIUS,
   TACACS+ or LDAP server decides who can log in to a device.  Up to 0.9.0
   one that no output has was a plain row at most, in a job that could be
