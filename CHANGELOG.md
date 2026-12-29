@@ -137,8 +137,9 @@ timestamp if your timezone matters for an audit.
   OS10, IOS XR, RouterOS and IOS-XE NETCONF outputs left out an address
   from a DHCPv6 server or a router's advertisements, and AOS-CX (off the
   management port), IOS XR and the NETCONF form an IPv4 DHCP client too,
-  and the job could say `completed`.  A row names each such interface
-  now, and the job is `partial`.  A port with nothing but an IPv6 client
+  and the job could say `completed`.  OS10 and AOS-S are written the
+  IPv6 client now (the next entry); elsewhere a row names each such
+  interface, and the job is `partial`.  A port with nothing but an IPv6 client
   is written `no switchport` on NX-OS and OS10, where it came out as a
   switched port, and is said to stay in the default VLAN on AOS-S.  The
   AOS-S output also lost an IPv4 client with no word where the interface
@@ -148,6 +149,22 @@ timestamp if your timezone matters for an audit.
   `vlan.21` that no VLAN names is written as VLAN 21 with its IPv4 client
   there, where nothing of it was in the output.  Look at the interfaces
   with a DHCP client in an output you have for these platforms.
+
+- **OS10 and AOS-S outputs have the IPv6 client of an interface.**  On
+  OS10 it is `ipv6 address dhcp` or `ipv6 address autoconfig`, on AOS-S
+  `ipv6 address dhcp full` or `ipv6 address autoconfig` in a VLAN.
+  Beside a static address that is not link-local the client is not
+  written: a comment line asks you to choose one.  On OS10 `ipv6 address
+  autoconfig` also stops the interface from routing IPv6 (host mode), so
+  coming from another platform it has a comment line, on every port but
+  the management port.  Each comment line holds the job `partial`.  On
+  AOS-S a client on a port, a loopback or `oobm` is not written, and the
+  job says so.
+
+- **An AOS-S VLAN has the IPv6 addresses of each stanza of its
+  interface.**  Where a config has the stanza of a VLAN interface more
+  than once, the AOS-S output had the IPv6 addresses of the last one
+  only, in jobs that could say `completed`.  It has them all now.
 
 - **A VLAN interface that is shut down is no live DHCP client on AOS-S.**
   An AOS-S VLAN cannot be disabled.  Up to 0.9.0 a VLAN interface that is

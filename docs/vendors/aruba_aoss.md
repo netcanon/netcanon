@@ -801,15 +801,21 @@ surface.
   a VLAN's, or beside a static address, is not written, and a review
   line in the stanza says so, which holds the job.  Up to 0.8.2 the
   line was neither read nor written, and nothing said so.
-- **`/interfaces/interface/dhcp-client-v6`** — the codec reads a VLAN
-  that takes its IPv6 address from the network (`ipv6 address dhcp
-  full`, `ipv6 address autoconfig`) and writes none: the interface is
-  written without, a row of the job names it, and the job is
-  `partial`.  A VLAN that states both is read as the DHCP client, and a
-  row names the other.  The lines of an `oobm` context are not read.
-  ⚠️ Up to 0.9.0 neither was read in a VLAN either, and nothing said
-  so.  A port with no other address is
-  said to stay in the default VLAN, as any routed port is.
+- **`/interfaces/interface/dhcp-client-v6`** — a VLAN that takes its
+  IPv6 address from the network (`ipv6 address dhcp full`, `ipv6 address
+  autoconfig`) is read and written.  Beside a static address that is not
+  link-local the client is not written, and a review line asks you to
+  choose one; the same goes for a client on an interface that is not a
+  VLAN's, which AOS-S has no place for.  In `oobm`, on a loopback, and
+  for an address made from the prefix another interface is given
+  (OPNsense `track6`), a row names the interface.  Each holds the job
+  `partial`.  A VLAN that states both forms is read as the DHCP client,
+  and a row names the other.  The lines of an `oobm` context are not
+  read.  (HPE's IPv6 configuration guides for AOS-S 16.08 to 16.11, read
+  as search excerpts and not on the page; none of them shows a client
+  beside a static global address.)  ⚠️ Up to 0.9.0 neither form was read
+  or written, and nothing said so.  A port with no other address is said
+  to stay in the default VLAN, as any routed port is.
 - **`/interfaces/interface/config/type`** — AOS-S declares no
   interface type; it is taken from the name's shape (a bare number is
   a port, `Trk` a LAG, `Vlan` a VLAN interface, `loopback<N>` a

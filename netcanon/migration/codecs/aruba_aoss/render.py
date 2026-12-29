@@ -95,9 +95,13 @@ from .._helpers import (
     a_mode_not_written,
     anycast_said,
     client_beside_an_address,
+    has_a_global_ipv6,
+    ipv6_client_beside_an_address,
+    ipv6_client_by_name,
     link_local_length_reviews,
     mode_not_written_review,
     no_trap_community,
+    static_ipv6_by_name,
 )
 from .._routed_ports import said_routed
 from ..base import RenderError
@@ -191,7 +195,9 @@ def _has_renderable_body(iface: Any) -> bool:
     """
     if iface.description:
         return True
-    if iface.ipv4_addresses or iface.ipv6_addresses or iface.dhcp_client:
+    if iface.ipv4_addresses or iface.ipv6_addresses:
+        return True
+    if iface.dhcp_client or iface.dhcp_client_v6 in IPV6_CLIENT_LINES:
         return True
     if iface.mtu is not None:
         return True
@@ -583,6 +589,41 @@ _DHCP_NOT_IN_A_VLAN = (
     "AOS-S takes one in a VLAN (`ip address dhcp-bootp`) or in oobm, so "
     "it is not written -- put the address in a VLAN"
 )
+
+#: AOS-S's line for each IPv6 client it has one for, by
+#: ``dhcp_client_v6``: both are commands of a VLAN's context (HPE's IPv6
+#: guides for AOS-S 16.08 to 16.11, read as search excerpts).
+IPV6_CLIENT_LINES = {
+    "dhcp6": "ipv6 address dhcp full",
+    "slaac": "ipv6 address autoconfig",
+}
+
+
+def _ipv6_client_lines(iface: Any, vid: int) -> list[str]:
+    """The line of the IPv6 client of *iface* in the stanza of VLAN *vid*,
+    or beside a static global address the review line in its place: HPE's
+    guides show a client beside a link-local address, and none beside a
+    global one.  A client AOS-S has no line for is the pipeline's to say
+    (``ArubaAOSSCodec.clients_left_out``)."""
+    form = IPV6_CLIENT_LINES.get(iface.dhcp_client_v6)
+    if form is None:
+        return []
+    if has_a_global_ipv6(iface.ipv6_addresses):
+        return ["   ; review: " + review(
+            ipv6_client_beside_an_address(iface.dhcp_client_v6, form), f"vlan {vid}",
+        )]
+    return [f"   {form}"]
+
+
+def _ipv6_client_not_in_a_vlan(client: str) -> str:
+    """What the stanza of an interface that is not a VLAN's says of the
+    IPv6 *client* it is."""
+    how = "a DHCP server" if client == "dhcp6" else "a router's advertisements"
+    return (
+        f"the source takes an IPv6 address for this interface from {how}; AOS-S "
+        f"takes one in a VLAN (`{IPV6_CLIENT_LINES[client]}`), so it is not "
+        "written -- put it in a VLAN"
+    )
 
 #: For a name the output takes out of VLAN 1 (:func:`_out_of_vlan_1`):
 #: what the output does, and no more.
@@ -1344,6 +1385,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
     vlan_ifaces_by_name, iface_by_vlan_id = _svi_indexes(tree, prepared.not_a_vlan)
     # The switch's DHCP server, decided before the VLAN stanzas: a
     # VLAN that serves a pool states ``dhcp-server`` in its stanza.
+    static_v6 = static_ipv6_by_name(tree.interfaces)
+    client_v6 = ipv6_client_by_name(tree.interfaces)
     dhcp = _dhcp(tree, vlan_ifaces_by_name, iface_by_vlan_id, prepared.not_a_vlan)
     # Track which interfaces were absorbed so the per-iface emission
     # loop skips them (otherwise we'd emit `interface vlan0.10` after
@@ -1484,8 +1527,15 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         # encoding) interface.  Emit it inside the vlan stanza so the
         # absorbed SVI carries v6 on aoss round-trip AND cross-vendor
         # input (was a silent, undeclared drop).  Mirror the IPv4 lookup:
-        # Vlan<N> first, then any vlan-id-encoding interface.
+        # Vlan<N> first, then any vlan-id-encoding interface.  Where the
+        # source has the interface's stanza more than once each made a
+        # record, and the addresses and the client are those of them all.
         v6_source = svi_iface if svi_iface is not None else id_match
+        if v6_source is not None:
+            v6_source = v6_source.model_copy(update={
+                "ipv6_addresses": static_v6.get(v6_source.name.lower(), []),
+                "dhcp_client_v6": client_v6.get(v6_source.name.lower(), ""),
+            })
         if v6_source is not None and v6_source.ipv6_addresses:
             absorbed_iface_names.add(v6_source.name)
             lines.extend(
@@ -1498,6 +1548,8 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"   ; review: {said}"
                 for said in anycast_said(v6_source.ipv6_addresses, f"vlan {vlan.id}")
             )
+        if v6_source is not None:
+            lines.extend(_ipv6_client_lines(v6_source, vlan.id))
         # The switch's DHCP server serves on this VLAN: after its
         # addresses, as the switch prints it (:mod:`.dhcp_pools`).
         if index in dhcp.serving:
@@ -1752,6 +1804,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
             and not iface.ipv4_addresses
             and not iface.ipv6_addresses
             and not iface.dhcp_client
+            and client_v6.get(iface.name.lower()) not in IPV6_CLIENT_LINES
             and _is_a_port_of_the_device(iface.name)
             and one_spelling(iface.name) in given_back
             and one_spelling(iface.name) not in of_no_vlan | routed_in_none
@@ -1838,6 +1891,14 @@ def render_intent(tree: Any) -> str:  # noqa: C901
         if iface.dhcp_client and not _LOOPBACK_NAME_RE.fullmatch(iface.name):
             lines.append("   ; review: " + review(
                 _DHCP_NOT_IN_A_VLAN, f"interface {_stanza_name(iface.name)}",
+            ))
+        if (
+            client_v6.get(iface.name.lower()) in IPV6_CLIENT_LINES
+            and not _LOOPBACK_NAME_RE.fullmatch(iface.name)
+        ):
+            lines.append("   ; review: " + review(
+                _ipv6_client_not_in_a_vlan(client_v6[iface.name.lower()]),
+                f"interface {_stanza_name(iface.name)}",
             ))
         # A group of an interface that is not a VLAN's has no place:
         # AOS-S configures VRRP in a VLAN context (the vlan stanza

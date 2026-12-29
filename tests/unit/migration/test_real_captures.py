@@ -391,7 +391,7 @@ def test_real_capture_round_trips_stable(
             d.pop("dhcp_servers", None)
         # And for a client of an interface that takes its address from
         # the network, where the codec's own render writes none and
-        # says so in a row (aruba_aoss, dell_os10: an IPv6 one).
+        # says so in a row (cisco_iosxr: both).
         for record, iface in zip(d["interfaces"], intent.interfaces, strict=True):
             left_out = codec.clients_left_out(iface)
             if "ipv4" in left_out:

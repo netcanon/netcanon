@@ -555,11 +555,21 @@ distributed-anycast-gateway concept at all:
 - **`/interfaces/interface/tunnel-type`** — the port survives as an
   `interface <name>` stanza; its encapsulation does not.
 - **`dhcp-client-v6`** — OS10 spells this `ipv6 address autoconfig`
-  or `ipv6 address dhcp`; the codec reads both and writes neither.  The
-  interface is written without, a row of the job names it, and the job
-  is `partial`.  An interface that states both is read as the DHCP
-  client, and a row names the other.  ⚠️ Up to 0.9.0 neither was read,
-  and nothing said so.  A port with no other address is written `no
+  or `ipv6 address dhcp`; the codec reads and writes both.  Beside a
+  static address that is not link-local the client is not written, and
+  a review line asks you to choose one: Dell's guide does not recommend
+  the two on one interface.  By the same guide `ipv6 address autoconfig`
+  puts the interface in host mode, in which it does not route IPv6: from
+  another platform the line has a review line above it, on every
+  interface but the management port and a loopback.  Each review line
+  holds the job `partial`.  An address made from the prefix another
+  interface is given (OPNsense `track6`) has no form here: a row names
+  the interface, and the job is `partial`.  An interface that states
+  both forms is read as the DHCP client, and a row names the other.
+  (Dell's OS10 user guides, 10.5.1 and 10.5.4, "IPv6 addresses", read
+  as search excerpts and not on the page.)  ⚠️ Up to 0.9.0 neither form
+  was read or written, and nothing said so.  A port with no other
+  address is written `no
   switchport` (up to 0.9.0 a switched port).  The IPv4 client, `ip
   address dhcp`, is read and written (Dell's OS10 guide gives it in
   INTERFACE mode, from 10.3.0E), and a routed port that is one is

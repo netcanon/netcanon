@@ -64,7 +64,7 @@ from ..base import CodecBase
 from ..registry import register
 from . import port_names as _port_names
 from .parse import parse_intent, without_banner_bodies
-from .render import lag_channel, render_intent
+from .render import IPV6_CLIENT_LINES, lag_channel, render_intent
 from .render import refuses_snmpv3_user as _refuses_snmpv3_user
 
 
@@ -376,9 +376,13 @@ class DellOS10Codec(CodecBase):
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
                     "OS10 spells this `ipv6 address autoconfig` / `ipv6 "
-                    "address dhcp`; the codec reads both and writes neither. "
-                    "The interface is written without, a row of the job "
-                    "names it, and the job is `partial`."
+                    "address dhcp`, read and written.  Beside a static "
+                    "global address the client is not written and a review "
+                    "line says so; from another platform `autoconfig` has "
+                    "a review line, since it sets the interface to host "
+                    "mode.  An address from a delegated prefix has no form: "
+                    "a row of the job names the interface.  Each makes the "
+                    "job `partial`."
                 ),
                 severity="warn",
             ),
@@ -854,9 +858,10 @@ class DellOS10Codec(CodecBase):
         return intent
 
     def clients_left_out(self, iface: Any) -> tuple[str, ...]:
-        """No IPv6 client is written; an IPv4 one is, or a comment line says
-        why not."""
-        return ("ipv6",)
+        """An IPv6 client OS10 has no line for: an address from the prefix
+        another interface is given, say.  The others, and an IPv4 one, are
+        written, or a comment line says why not."""
+        return () if iface.dhcp_client_v6 in IPV6_CLIENT_LINES else ("ipv6",)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

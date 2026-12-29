@@ -448,6 +448,28 @@ def _a_switched_port_with_an_address() -> CanonicalIntent:
     )
 
 
+def _ipv6_clients() -> CanonicalIntent:
+    """A VLAN interface and a port that take an IPv6 address from the
+    network and state a global one too: OS10 and AOS-S are written the
+    address, and a line that asks for a choice.  And a port that listens
+    to a router alone: on OS10 its line sets the port to host mode."""
+    static = CanonicalIPv6Address(ip="2001:db8:20::1", prefix_length=64)
+    return CanonicalIntent(
+        hostname="s60",
+        interfaces=[
+            CanonicalInterface(
+                name="Vlan20", interface_type="l3ipvlan", dhcp_client_v6="dhcp6",
+                ipv6_addresses=[static],
+            ),
+            CanonicalInterface(
+                name="1/1/7", dhcp_client_v6="slaac", ipv6_addresses=[static],
+            ),
+            CanonicalInterface(name="1/1/8", dhcp_client_v6="slaac"),
+        ],
+        vlans=[CanonicalVlan(id=20, name="twenty")],
+    )
+
+
 def _a_sub_interface_of_a_switched_port() -> CanonicalIntent:
     """A trunk that has a routed sub-interface as well, as Junos can
     state of one port: a port of EOS and of NX-OS is one of the two."""
@@ -1465,6 +1487,7 @@ _TREES: dict[str, Callable[[], CanonicalIntent]] = {
     "a trap host by its name": _a_trap_host_by_its_name,
     "trap hosts of their own": _trap_hosts_of_their_own,
     "a switched port with an address": _a_switched_port_with_an_address,
+    "IPv6 clients": _ipv6_clients,
     "ports in modes a target writes no line for": (
         _ports_in_modes_a_target_writes_no_line_for
     ),

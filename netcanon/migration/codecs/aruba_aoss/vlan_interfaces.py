@@ -269,10 +269,11 @@ def _by_its_label(
 
 def _holds_something(iface: CanonicalInterface) -> bool:
     """Whether *iface* holds what a VLAN's stanza writes of it: an
-    address, a VRRP group, or that it takes its IPv4 address from DHCP."""
+    address, a VRRP group, or that it takes an address from the
+    network."""
     return bool(
         iface.ipv4_addresses or iface.ipv6_addresses or iface.vrrp_groups
-        or iface.dhcp_client
+        or iface.dhcp_client or iface.dhcp_client_v6
     )
 
 

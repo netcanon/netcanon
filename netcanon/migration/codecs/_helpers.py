@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from ..canonical.intent import (
         CanonicalIntent,
         CanonicalInterface,
+        CanonicalIPv6Address,
         CanonicalSNMP,
         CanonicalSNMPCommunity,
         CanonicalSNMPTrapHost,
@@ -1553,6 +1554,38 @@ def ipv6_client_beside_an_address(client: str, form: str) -> str:
         f"as the static one written here; `{form}` is not written beside it "
         f"-- choose one"
     )
+
+
+def static_ipv6_by_name(
+    interfaces: Iterable[CanonicalInterface],
+) -> dict[str, list[CanonicalIPv6Address]]:
+    """The IPv6 addresses each interface that has one states, by its name
+    in lower case, each once.  A config can hold one interface's stanza
+    more than once, and a parser then makes a record of each: an address
+    in one of them is beside the client in another."""
+    found: dict[str, dict[tuple[str, int, str], CanonicalIPv6Address]] = {}
+    for iface in ticked(interfaces):
+        for addr in iface.ipv6_addresses:
+            found.setdefault(iface.name.lower(), {}).setdefault(
+                (addr.ip, addr.prefix_length, addr.scope), addr,
+            )
+    return {name: list(addrs.values()) for name, addrs in found.items()}
+
+
+def ipv6_client_by_name(interfaces: Iterable[CanonicalInterface]) -> dict[str, str]:
+    """The IPv6 client of each interface that is one, by its name in lower
+    case: the client can stand in one stanza of an interface and its
+    address in another (:func:`static_ipv6_by_name`)."""
+    found: dict[str, str] = {}
+    for iface in ticked(interfaces):
+        if iface.dhcp_client_v6:
+            found.setdefault(iface.name.lower(), iface.dhcp_client_v6)
+    return found
+
+
+def has_a_global_ipv6(addresses: Iterable[CanonicalIPv6Address]) -> bool:
+    """Whether one of *addresses* is more than link-local."""
+    return any(addr.scope != "link-local" for addr in addresses)
 
 
 def carries_ipv4(iface: CanonicalInterface) -> bool:

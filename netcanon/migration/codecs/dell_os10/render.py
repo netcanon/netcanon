@@ -122,6 +122,7 @@ from ..._usm_keys import (
 )
 from ...canonical.intent import CanonicalIntent, CanonicalInterface
 from ...canonical.transforms import vlan_interfaces_by_another_name
+from ...limits import ticked
 from .._helpers import (
     EVERY_OBJECT_IN_NUMBERS,
     TRUNK_ALL,
@@ -129,6 +130,8 @@ from .._helpers import (
     a_vlan_interface_elsewhere,
     anycast_said,
     client_beside_an_address,
+    has_a_global_ipv6,
+    ipv6_client_beside_an_address,
     mode_not_written_review,
     mtu_written,
     native_vlan_stated,
@@ -136,6 +139,7 @@ from .._helpers import (
     one_interface_named,
     same_vendor_version,
     second_host_line_doubted,
+    static_ipv6_by_name,
     switchport_trunk_allowed_value,
     trunk_list_says,
     trunk_list_written,
@@ -323,6 +327,7 @@ def render_intent(tree: CanonicalIntent) -> str:
     lag_mode_by_name = {lag.name: lag.mode for lag in tree.lags}
     untagged_stated = _untagged_stated(tree.interfaces)
     said = said_routed(to_render, _is_a_port)
+    client_beside = _ipv6_clients_beside_an_address(to_render)
     _, name_not_written = _vlan_names_on_svis(tree)
     svis = _svis_by_vlan(tree.interfaces)
     for vlan_id, name in vlan_interfaces_by_another_name(tree, svis).items():
@@ -334,6 +339,8 @@ def render_intent(tree: CanonicalIntent) -> str:
             iface, lag_mode_by_name, untagged_stated,
             vlan_name=name_not_written.get(iface.name, ""),
             vrrp_version=vrrp_version, said=said,
+            os10_source=tree.source_vendor == "dell_os10",
+            client_beside=client_beside.get(iface.name.lower()),
         ))
         lines.append("!")
 
@@ -820,6 +827,72 @@ def _sort_interfaces(interfaces: list[CanonicalInterface]):
 #: written, and the client is not.
 _DHCP_BESIDE_AN_ADDRESS_REVIEW = client_beside_an_address("ip address dhcp")
 
+#: OS10's line for each IPv6 client it has one for, by ``dhcp_client_v6``
+#: (Dell's OS10 User Guide 10.5.1 and 10.5.4: both in INTERFACE mode,
+#: the first with no parameters; read as search excerpts).
+IPV6_CLIENT_LINES = {
+    "dhcp6": "ipv6 address dhcp",
+    "slaac": "ipv6 address autoconfig",
+}
+
+#: Written above ``ipv6 address autoconfig`` for another platform's
+#: interface: by Dell's guide the line "sets the interface to Host mode".
+_HOST_MODE_REVIEW = (
+    "`ipv6 address autoconfig` sets the interface to host mode on OS10, "
+    "which the source does not state: if the switch is to route IPv6 "
+    "here, write an address in its place"
+)
+
+
+def _ipv6_clients_beside_an_address(
+    interfaces: list[CanonicalInterface],
+) -> dict[str, CanonicalInterface]:
+    """The record that says it, for each interface that is an IPv6 client
+    and has a static global address too, by its name in lower case.  An
+    interface whose stanza was met twice is two records, and the client
+    can be on one and the address on the other: the first record that is
+    a client says it, once."""
+    static_v6 = static_ipv6_by_name(interfaces)
+    found: dict[str, CanonicalInterface] = {}
+    for iface in ticked(interfaces):
+        name = iface.name.lower()
+        if iface.dhcp_client_v6 in IPV6_CLIENT_LINES and has_a_global_ipv6(static_v6.get(name, ())):
+            found.setdefault(name, iface)
+    return found
+
+
+def _ipv6_client_lines(
+    iface: CanonicalInterface, os10_source: bool,
+    client_beside: CanonicalInterface | None = None,
+) -> list[str]:
+    """The line of the IPv6 client of *iface*, or the review line in its
+    place: beside a static global address the client is not written, which
+    Dell advises against.  A link-local address is no such address.  A
+    client OS10 has no line for is the pipeline's to say
+    (``DellOS10Codec.clients_left_out``).
+
+    Args:
+        iface: The interface, by its OS10 name.
+        os10_source: Whether the config comes from OS10, whose
+            ``autoconfig`` means what it does here.
+        client_beside: The record that says the client is not written
+            (:func:`_ipv6_clients_beside_an_address`), or ``None`` where
+            it is.
+    """
+    form = IPV6_CLIENT_LINES.get(iface.dhcp_client_v6)
+    if form is None:
+        return []
+    where = f"interface {iface.name}"
+    if client_beside is not None:
+        return [" ! review: " + review(
+            ipv6_client_beside_an_address(iface.dhcp_client_v6, form), where,
+        )] if client_beside is iface else []
+    # The management port forwards nothing, in host mode or not.
+    forwards = _port_names.classify_port_name(iface.name).kind not in ("mgmt", "loopback")
+    if iface.dhcp_client_v6 == "slaac" and forwards and not os10_source:
+        return [" ! review: " + review(_HOST_MODE_REVIEW, where), f" {form}"]
+    return [f" {form}"]
+
 
 #: Written above the allowed line of a trunk of every VLAN.
 _EVERY_VLAN_REVIEW = (
@@ -997,9 +1070,12 @@ def _render_interface(
     vlan_name: str = "",
     vrrp_version: int | None = None,
     said: frozenset[str] = frozenset(),
+    os10_source: bool = False,
+    client_beside: CanonicalInterface | None = None,
 ) -> list[str]:
     """Render one interface stanza (*said*: see
-    :func:`_render_switchport_lines`).
+    :func:`_render_switchport_lines`; *os10_source* and *client_beside*: see
+    :func:`_ipv6_client_lines`).
 
     ``ip vrf forwarding`` precedes ``ip address`` because changing an
     interface's VRF clears its addresses on commit.  *untagged_stated*
@@ -1076,6 +1152,7 @@ def _render_interface(
     for addr in iface.ipv6_addresses:
         kind = " link-local" if addr.scope == "link-local" else ""
         block.append(f" ipv6 address {addr.ip}/{addr.prefix_length}{kind}")
+    block.extend(_ipv6_client_lines(iface, os10_source, client_beside))
     # An address that is its own anycast gateway is written as this
     # switch's own, so it is said (:func:`.._helpers.anycast_said`).
     block.extend(

@@ -2922,7 +2922,9 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (4, 0, 0, 0, 0, 0, 0): onto AOS-CX, OS10 and RouterOS a row
     # names the DHCPv6 client of the same config's WAN port, and holds
     # the job before a name is checked (-3).
-    "opnsense": (1, 0, 0, 0, 0, 0, 0),
+    # And from (1, 0, 0, 0, 0, 0, 0): OS10 is written that client, so
+    # onto it the job is held for its names again (+1).
+    "opnsense": (2, 0, 0, 0, 0, 0, 0),
     # From (17, 0, 0, 0, 0, 0): EOS counts a port from 1, and `eth0`
     # is written `Ethernet1` there, as `eth1` is: two ports on one name
     # (+9).  Onto AOS-CX and OS10 the same pair is on one name, in jobs
@@ -3069,8 +3071,10 @@ class TestEveryCommittedCapture:
         # at index 5, five jobs held by a client the target does not write.
         # And from [39, 0, 36, 2, 23, 12, 0] and 112: -5 at index 2, five
         # OS10 jobs held the same way, now that their IPv6 client is read.
-        assert by_reason == [39, 0, 31, 2, 23, 12, 0]
-        assert sum(by_reason) == 107
+        # And from [39, 0, 31, 2, 23, 12, 0] and 107: +1 at index 0, the
+        # job of an OPNsense config onto OS10, which is written the client.
+        assert by_reason == [40, 0, 31, 2, 23, 12, 0]
+        assert sum(by_reason) == 108
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

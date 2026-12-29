@@ -494,6 +494,9 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             vlan <v> > ipv6 address <p>
             vlan <v> > ipv6 address <v> link-local
         """,
+        "AOS-S 16.08 to 16.11 IPv6 Configuration Guides, DHCPv6 and autoconfiguration (search excerpts)": """
+            vlan <v> > ipv6 address autoconfig
+        """,
         "AOS-S 16.10 Multicast and Routing Guide, static routes (cnf-sta-ip-rou)": """
             ip route <p> <v> distance <v>
             ip route <p> blackhole distance <v>
@@ -687,6 +690,10 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             interface {<v>|vlan<v>} > ipv6 address <p> link-local
             interface {<v>|vlan<v>} > vrrp-group <v> > advertise-interval <v>
             interface vlan<v> > ip address dhcp
+        """,
+        "OS10 User Guide 10.5.1 and 10.5.4, IPv6 addresses (search excerpts)": """
+            interface vlan<v> > ipv6 address autoconfig
+            interface {<v>|vlan<v>} > ipv6 address dhcp
         """,
         "OS10 User Guide 10.5.4 and 10.6.0, ip route": """
             ip route <p> <v> <v>

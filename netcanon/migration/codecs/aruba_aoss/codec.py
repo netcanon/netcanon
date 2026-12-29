@@ -60,6 +60,7 @@ from .parse import (
 )
 from .render import (
     _LOOPBACK_NAME_RE,
+    IPV6_CLIENT_LINES,
     _format_port_list,
     loopback_warnings,
     management_warnings,
@@ -588,11 +589,14 @@ class ArubaAOSSCodec(CodecBase):
             LossyPath(
                 path="/interfaces/interface/dhcp-client-v6",
                 reason=(
-                    "The codec reads a VLAN that takes its IPv6 address "
-                    "from the network (`ipv6 address dhcp full`, `ipv6 "
-                    "address autoconfig`) and writes none: the interface is "
-                    "written without, a row of the job names it, and the "
-                    "job is `partial`."
+                    "A VLAN that takes its IPv6 address from the network "
+                    "(`ipv6 address dhcp full`, `ipv6 address autoconfig`) "
+                    "is read and written.  Beside a static global address, "
+                    "and on an interface that is no VLAN, the client is not "
+                    "written and a review line says so.  In `oobm`, on a "
+                    "loopback, and for an address from a delegated prefix a "
+                    "row of the job names the interface.  Each makes the "
+                    "job `partial`."
                 ),
                 severity="warn",
             ),
@@ -846,9 +850,14 @@ class ArubaAOSSCodec(CodecBase):
         return intent
 
     def clients_left_out(self, iface: Any) -> tuple[str, ...]:
-        """No IPv6 client is written.  An IPv4 one is, or a comment line says
-        why not, on any interface but a loopback."""
-        return ("ipv4", "ipv6") if _LOOPBACK_NAME_RE.fullmatch(iface.name) else ("ipv6",)
+        """Both on a loopback, and an IPv6 one in ``oobm``, whose IPv6
+        form no page read shows, or where AOS-S has no line for it: an
+        address from the prefix another interface is given, say.  Any
+        other is written in a VLAN, or a comment line says why not."""
+        if _LOOPBACK_NAME_RE.fullmatch(iface.name):
+            return ("ipv4", "ipv6")
+        written = iface.dhcp_client_v6 in IPV6_CLIENT_LINES and iface.name != "oobm"
+        return () if written else ("ipv6",)
 
     def render(self, tree: Any) -> str:
         return render_intent(tree)

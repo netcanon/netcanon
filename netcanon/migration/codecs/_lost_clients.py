@@ -3,9 +3,9 @@ renderer writes no client for it.
 
 A DHCP client, or an IPv6 address made from a router's advertisements, is
 how an interface gets its address: without it the interface has none.
-Seven renderers write no client of one family or of both, and up to 0.9.0
-most of them said nothing, in jobs that said ``completed``; the
-validation report listed the path as lossy.
+Several renderers write no client of one family or of both, or none on
+some interfaces, and up to 0.9.0 most of them said nothing, in jobs that
+said ``completed``; the validation report listed the path as lossy.
 
 Which clients a target leaves out is its codec's to say
 (:meth:`.base.CodecBase.clients_left_out`): only those its renderer
