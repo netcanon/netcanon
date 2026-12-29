@@ -123,6 +123,13 @@ def test_no_target_leaves_it_out_in_silence(source: str, line: str, client: str,
     if client in {iface.dhcp_client_v6 for iface in back}:
         assert not _rows(job)
         return
+    if (source, target) == ("cisco_iosxr", "aruba_aoss"):
+        # The management port is `oobm`, a stanza the AOS-S parser reads
+        # nothing of, so its text is what shows the client.
+        stanza = job.rendered.split("\noobm\n", 1)[1].split("\n   exit\n", 1)[0]
+        assert "\n   ipv6 address dhcp full" in f"\n{stanza}"
+        assert job.status.value == "completed" and not _rows(job)
+        return
     assert job.status.value == "partial"
     name = _CONFIGS[source][1]
     assert _rows(job) or any(

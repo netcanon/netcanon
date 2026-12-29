@@ -599,9 +599,9 @@ IPV6_CLIENT_LINES = {
 }
 
 
-def _ipv6_client_lines(iface: Any, vid: int) -> list[str]:
-    """The line of the IPv6 client of *iface* in the stanza of VLAN *vid*,
-    or beside a static global address the review line in its place: HPE's
+def _ipv6_client_lines(iface: Any, where: str) -> list[str]:
+    """The line of the IPv6 client of *iface* in the stanza *where*, or
+    beside a static global address the review line in its place: HPE's
     guides show a client beside a link-local address, and none beside a
     global one.  A client AOS-S has no line for is the pipeline's to say
     (``ArubaAOSSCodec.clients_left_out``)."""
@@ -610,7 +610,7 @@ def _ipv6_client_lines(iface: Any, vid: int) -> list[str]:
         return []
     if has_a_global_ipv6(iface.ipv6_addresses):
         return ["   ; review: " + review(
-            ipv6_client_beside_an_address(iface.dhcp_client_v6, form), f"vlan {vid}",
+            ipv6_client_beside_an_address(iface.dhcp_client_v6, form), where,
         )]
     return [f"   {form}"]
 
@@ -624,6 +624,24 @@ def _ipv6_client_not_in_a_vlan(client: str) -> str:
         f"takes one in a VLAN (`{IPV6_CLIENT_LINES[client]}`), so it is not "
         "written -- put it in a VLAN"
     )
+
+#: Said in ``oobm`` where the management port has a static global IPv6
+#: address beside its client: the address is a comment line there.
+_OOBM_CLIENT_AND_AN_ADDRESS = (
+    "the source takes an IPv6 address for the management port from a DHCP "
+    "server and states one as well; neither is written, so the port has no "
+    "IPv6 address here -- choose one and enter it by hand"
+)
+
+#: Said in ``oobm`` for a management port the source has shut down.  An
+#: older HP switch has ``disable`` in the context; no guide or printout
+#: of an AOS-S switch read here shows it, so it is not written.
+_OOBM_SHUT_ON_THE_SOURCE = (
+    "the source has this management port shut down, and here it is in "
+    "service: no line that shuts `oobm` was found in what was read of "
+    "AOS-S -- shut it on the switch if it is to stay so"
+)
+
 
 #: For a name the output takes out of VLAN 1 (:func:`_out_of_vlan_1`):
 #: what the output does, and no more.
@@ -1549,7 +1567,7 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 for said in anycast_said(v6_source.ipv6_addresses, f"vlan {vlan.id}")
             )
         if v6_source is not None:
-            lines.extend(_ipv6_client_lines(v6_source, vlan.id))
+            lines.extend(_ipv6_client_lines(v6_source, f"vlan {vlan.id}"))
         # The switch's DHCP server serves on this VLAN: after its
         # addresses, as the switch prints it (:mod:`.dhcp_pools`).
         if index in dhcp.serving:
@@ -1691,6 +1709,16 @@ def render_intent(tree: Any) -> str:  # noqa: C901
                 f"ipv6 address {v6.ip}/{v6.prefix_length}",
                 "AOS-S oobm IPv6 syntax not auto-emitted",
             ))
+        # The DHCPv6 client is a line a 2930M prints here; ``autoconfig``
+        # is not, and has a row (``ArubaAOSSCodec.clients_left_out``).
+        # A static global address is the comment line above, no address.
+        if oobm_iface.dhcp_client_v6 == "dhcp6":
+            if has_a_global_ipv6(oobm_iface.ipv6_addresses):
+                lines.append("   ; review: " + review(_OOBM_CLIENT_AND_AN_ADDRESS, "oobm"))
+            else:
+                lines.extend(_ipv6_client_lines(oobm_iface, "oobm"))
+        if any(i.name == "oobm" and not i.enabled for i in tree.interfaces):
+            lines.append("   ; review: " + review(_OOBM_SHUT_ON_THE_SOURCE, "oobm"))
         lines.append("   exit")
 
     # Physical / named interfaces.  Skip Vlan<N> stubs that were

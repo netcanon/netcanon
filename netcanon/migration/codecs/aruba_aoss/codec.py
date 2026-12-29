@@ -593,10 +593,11 @@ class ArubaAOSSCodec(CodecBase):
                     "(`ipv6 address dhcp full`, `ipv6 address autoconfig`) "
                     "is read and written.  Beside a static global address, "
                     "and on an interface that is no VLAN, the client is not "
-                    "written and a review line says so.  In `oobm`, on a "
-                    "loopback, and for an address from a delegated prefix a "
-                    "row of the job names the interface.  Each makes the "
-                    "job `partial`."
+                    "written and a review line says so.  `oobm` is written "
+                    "the DHCPv6 client, as a 2930M prints it.  For "
+                    "`autoconfig` in `oobm`, on a loopback, and for an "
+                    "address from a delegated prefix a row of the job names "
+                    "the interface.  Each makes the job `partial`."
                 ),
                 severity="warn",
             ),
@@ -850,13 +851,15 @@ class ArubaAOSSCodec(CodecBase):
         return intent
 
     def clients_left_out(self, iface: Any) -> tuple[str, ...]:
-        """Both on a loopback, and an IPv6 one in ``oobm``, whose IPv6
-        form no page read shows, or where AOS-S has no line for it: an
-        address from the prefix another interface is given, say.  Any
-        other is written in a VLAN, or a comment line says why not."""
+        """Both on a loopback, and an IPv6 one AOS-S has no line for: an
+        address from the prefix another interface is given, say, or
+        ``autoconfig`` in ``oobm``, where a 2930M prints the DHCPv6
+        client and nothing read shows the other.  Any other is written
+        in a VLAN or in ``oobm``, or a comment line says why not."""
         if _LOOPBACK_NAME_RE.fullmatch(iface.name):
             return ("ipv4", "ipv6")
-        written = iface.dhcp_client_v6 in IPV6_CLIENT_LINES and iface.name != "oobm"
+        client = iface.dhcp_client_v6
+        written = client == "dhcp6" if iface.name == "oobm" else client in IPV6_CLIENT_LINES
         return () if written else ("ipv6",)
 
     def render(self, tree: Any) -> str:

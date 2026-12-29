@@ -452,7 +452,9 @@ def _ipv6_clients() -> CanonicalIntent:
     """A VLAN interface and a port that take an IPv6 address from the
     network and state a global one too: OS10 and AOS-S are written the
     address, and a line that asks for a choice.  And a port that listens
-    to a router alone: on OS10 its line sets the port to host mode."""
+    to a router alone: on OS10 its line sets the port to host mode.  And
+    a management port that is shut down, which AOS-S has in service, with
+    a client and an address, neither of which AOS-S is written."""
     static = CanonicalIPv6Address(ip="2001:db8:20::1", prefix_length=64)
     return CanonicalIntent(
         hostname="s60",
@@ -465,6 +467,9 @@ def _ipv6_clients() -> CanonicalIntent:
                 name="1/1/7", dhcp_client_v6="slaac", ipv6_addresses=[static],
             ),
             CanonicalInterface(name="1/1/8", dhcp_client_v6="slaac"),
+            CanonicalInterface(
+                name="oobm", enabled=False, dhcp_client_v6="dhcp6", ipv6_addresses=[static],
+            ),
         ],
         vlans=[CanonicalVlan(id=20, name="twenty")],
     )

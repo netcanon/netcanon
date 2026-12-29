@@ -828,7 +828,10 @@ def _leaves(stripped: str) -> str:
 #: configured "within the OOBM context"; their global forms are ``oobm
 #: ip address`` and ``oobm ip default-gateway``).  None of them ends the
 #: stanza, whatever it looks like: ``interface enable`` enters no
-#: context there.
+#: context there.  No AOS-S page that was read shows ``enable``,
+#: ``disable`` or an ``interface`` line in the context: they are here so
+#: that such a line does not end the stanza, and the renderer writes none
+#: of them.
 _OOBM_WORDS_RE = re.compile(
     r"^(?:ip[ \t]+(?:address|default-gateway)|enable|disable"
     r"|interface[ \t]+(?:enable|disable|speed-duplex))\b",

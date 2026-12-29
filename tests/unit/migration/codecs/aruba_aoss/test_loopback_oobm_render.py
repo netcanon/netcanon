@@ -34,6 +34,8 @@ from netcanon.migration.canonical.intent import (
 )
 from netcanon.migration.codecs.aruba_aoss.accounts import _split_aos_hash
 from netcanon.migration.codecs.aruba_aoss.codec import ArubaAOSSCodec
+from netcanon.migration.codecs.registry import get_codec
+from netcanon.services.migration_pipeline import run_plan_with_checked_names
 
 pytestmark = pytest.mark.unit
 
@@ -119,6 +121,53 @@ def test_render_oobm_ipv6_emits_review_comment() -> None:
     assert "; ipv6 address fc00:192:168:100::62/64" in out
     # No bare `ipv6 address` line that AOS-S would reject.
     assert "\n   ipv6 address fc00:192:168:100::62/64\n" not in out
+
+
+_MANAGEMENT_PORTS = {
+    "cisco_iosxr": (
+        "hostname sw\ninterface MgmtEth0/RP0/CPU0/0\n ipv4 address 192.0.2.5 255.255.255.0\n{}!\nend\n",
+        "", " shutdown\n",
+    ),
+    "arista_eos": (
+        "hostname sw\n!\ninterface Management1\n   ip address 192.0.2.5/24\n{}!\nend\n",
+        "", "   shutdown\n",
+    ),
+    "cisco_nxos": (
+        "hostname sw\ninterface mgmt0\n  vrf member management\n  ip address 192.0.2.5/24\n{}",
+        "", "  shutdown\n",
+    ),
+    "aruba_aoscx": (
+        "hostname sw\ninterface mgmt\n    {}    ip static 192.0.2.5/24\n",
+        "no shutdown\n", "shutdown\n",
+    ),
+    "dell_os10": (
+        "hostname sw\n!\ninterface mgmt1/1/1\n{} ip address 192.0.2.5/24\n!\n",
+        " no shutdown\n", " shutdown\n",
+    ),
+    "juniper_junos": (
+        "set system host-name sw\nset interfaces fxp0 unit 0 family inet address 192.0.2.5/24\n{}",
+        "", "set interfaces fxp0 disable\n",
+    ),
+}
+
+
+@pytest.mark.parametrize("source", _MANAGEMENT_PORTS)
+def test_a_management_port_that_is_shut_is_said_to_be_in_service(source: str) -> None:
+    text, up, down = _MANAGEMENT_PORTS[source]
+
+    def job_of(state: str):
+        return run_plan_with_checked_names(
+            get_codec(source), get_codec("aruba_aoss"), text.format(state), port_rename_map={},
+        )
+
+    in_service, shut = job_of(up), job_of(down)
+    assert "\noobm\n   ip address 192.0.2.5/24\n   exit\n" in in_service.rendered
+    assert in_service.status.value == "completed", in_service.warnings
+    said = [line for line in shut.rendered.splitlines() if "management port shut down" in line]
+    assert len(said) == 1 and said[0].startswith("   ; review: ")
+    assert "\noobm\n   ip address 192.0.2.5/24\n" + said[0] + "\n   exit\n" in shut.rendered
+    assert not any(line.strip() in ("disable", "shutdown") for line in shut.rendered.splitlines())
+    assert shut.status.value == "partial"
 
 
 # ---------------------------------------------------------------------------

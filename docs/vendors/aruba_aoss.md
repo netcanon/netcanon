@@ -783,6 +783,12 @@ surface.
   could say `completed`.  The capability matrix declares the address
   paths supported, for the VLAN interfaces and loopbacks that hold
   one.
+- **A management port that is shut down** — `oobm` is written with the
+  port's addresses and is in service.  An older HP switch takes
+  `disable` in the context; no guide or printout of an AOS-S switch read
+  for this shows it, so it is not written, and a `; review:` line in the
+  stanza asks you to shut the port on the switch if it is to stay so.
+  The job is `partial`.  ⚠️ Up to 0.9.0 nothing said so.
 - **`/interfaces/interface/config/vrf`** — AOS-S has no VRF.  A
   management port of another vendor that lands on `oobm` is written
   in the out-of-band context, which HPE documents as a management
@@ -806,10 +812,11 @@ surface.
   autoconfig`) is read and written.  Beside a static address that is not
   link-local the client is not written, and a review line asks you to
   choose one; the same goes for a client on an interface that is not a
-  VLAN's, which AOS-S has no place for.  In `oobm`, on a loopback, and
-  for an address made from the prefix another interface is given
-  (OPNsense `track6`), a row names the interface.  Each holds the job
-  `partial`.  A VLAN that states both forms is read as the DHCP client,
+  VLAN's, which AOS-S has no place for.  `oobm` is written the DHCPv6
+  client, as a 2930M prints it.  For `autoconfig` in `oobm`, on a
+  loopback, and for an address made from the prefix another interface is
+  given (OPNsense `track6`), a row names the interface.  Each holds the
+  job `partial`.  A VLAN that states both forms is read as the DHCP client,
   and a row names the other.  The lines of an `oobm` context are not
   read.  (HPE's IPv6 configuration guides for AOS-S 16.08 to 16.11, read
   as search excerpts and not on the page; none of them shows a client

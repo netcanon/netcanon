@@ -398,21 +398,48 @@ def test_os10_to_os10_says_nothing_of_host_mode() -> None:
     assert job.status.value == "completed", job.warnings
 
 
-@pytest.mark.parametrize("client", ["dhcp", "autoconfig"])
-def test_aoss_has_a_row_where_no_form_is_known(client: str) -> None:
+def _on_aoss_without_the_front_port(text: str):
+    return run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec("aruba_aoss"), text,
+        port_rename_map={_FRONT_PORT: None},
+    )
+
+
+@pytest.mark.parametrize(("name", "client"), [
+    ("oobm", "autoconfig"), ("loopback3", "autoconfig"), ("loopback3", "dhcp"),
+])
+def test_aoss_has_a_row_where_no_form_is_known(name: str, client: str) -> None:
     line = f" ipv6 address {client}\n"
-    loopback = f"interface Loopback3\n{line}!\nend\n"
-    for text, name in (
-        (_MGMT.format(mgmt=line, front=""), "oobm"),
-        (_MGMT.format(mgmt="", front="").replace("end\n", loopback), "loopback3"),
-    ):
-        job = run_plan_with_checked_names(
-            get_codec("cisco_iosxe_cli"), get_codec("aruba_aoss"), text,
-            port_rename_map={_FRONT_PORT: None},
-        )
-        assert [row.split(": takes an IPv6", 1)[0] for row in _rows(job)] == [f"interface {name}"]
-        assert f"ipv6 address {client}" not in job.rendered
-        assert job.status.value == "partial"
+    text = _MGMT.format(mgmt=line if name == "oobm" else "", front="")
+    if name != "oobm":
+        text = text.replace("end\n", f"interface Loopback3\n{line}!\nend\n")
+    job = _on_aoss_without_the_front_port(text)
+    assert [row.split(": takes an IPv6", 1)[0] for row in _rows(job)] == [f"interface {name}"]
+    assert f"ipv6 address {client}" not in job.rendered
+    assert job.status.value == "partial"
+
+
+def test_aoss_has_the_dhcpv6_client_of_the_management_port() -> None:
+    def job_of(lines: str):
+        text = f"hostname sw\n!\ninterface Management1\n{lines}!\nend\n"
+        return _job("aruba_aoss", "", text, source="arista_eos")
+
+    client = " ipv6 address dhcp\n"
+    job = job_of(client)
+    assert "\noobm\n   ipv6 address dhcp full\n   exit\n" in job.rendered
+    assert not _rows(job)
+    assert job.status.value == "completed", job.warnings
+    beside = job_of(client + _STATIC)
+    assert "\n   ipv6 address dhcp full" not in beside.rendered
+    assert not _rows(beside) and beside.status.value == "partial"
+    # The static address is a comment line in `oobm`, so the line for the
+    # client does not call it written.
+    oobm = beside.rendered.split("\noobm\n", 1)[1].split("\n   exit\n", 1)[0].splitlines()
+    assert all(line.startswith("   ; ") for line in oobm), oobm
+    assert sum("neither is written" in line for line in oobm) == 1
+    assert "written here" not in " ".join([*oobm, *beside.warnings])
+    # A link-local address is no address to choose from.
+    assert "\n   ipv6 address dhcp full\n" in job_of(client + _LOCAL).rendered
 
 
 @pytest.mark.parametrize("target", ["aruba_aoss", "dell_os10"])

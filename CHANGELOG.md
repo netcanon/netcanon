@@ -158,8 +158,15 @@ timestamp if your timezone matters for an audit.
   autoconfig` also stops the interface from routing IPv6 (host mode), so
   coming from another platform it has a comment line, on every port but
   the management port.  Each comment line holds the job `partial`.  On
-  AOS-S a client on a port, a loopback or `oobm` is not written, and the
-  job says so.
+  AOS-S `oobm` has the DHCPv6 client too; a client on a port or a
+  loopback, and `autoconfig` in `oobm`, is not written, and the job says
+  so.
+
+- **A management port that is shut down is said to be in service on
+  AOS-S.**  `oobm` is written with the port's address, and no line that
+  shuts it was found in what was read of AOS-S, so nothing told you that
+  the switch has the port up, in jobs that could say `completed`.  A
+  comment line in the stanza says it now, and the job is `partial`.
 
 - **An AOS-S VLAN has the IPv6 addresses of each stanza of its
   interface.**  Where a config has the stanza of a VLAN interface more
