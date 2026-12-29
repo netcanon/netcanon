@@ -190,6 +190,7 @@ from .._helpers import (
     mtu_read,
     one_interface_named,
     rows_of_kept_switchport_lines,
+    server_elsewhere_rows,
     spaced_port_name,
     trunk_list_read,
     v3_groups_of,
@@ -1082,6 +1083,13 @@ _NTP_SERVER_RE = re.compile(r"^ntp[ \t]+server[ \t]+(\S+)[ \t]*$", re.IGNORECASE
 _LOGGING_SERVER_RE = re.compile(
     r"^logging[ \t]+server[ \t]+(\S+)[ \t]*$", re.IGNORECASE,
 )
+#: ``ntp enable vrf <name>``: the VRF the NTP client is in, and so every
+#: server of it (:func:`_parse_management_plane`).  The line keeps its
+#: row: that the client is on is in no tree.
+_NTP_ENABLE_VRF_RE = re.compile(
+    r"^ntp[ \t]+enable[ \t]+vrf[ \t]+(\S+)[ \t]*$", re.IGNORECASE,
+)
+_DEFAULT_VRF = "default"
 
 
 def an_address(value: str) -> bool:
@@ -2443,8 +2451,14 @@ def _parse_management_plane(raw: str, intent: CanonicalIntent) -> None:
     readers beside it), each server once and in the order its lines
     come.  A printout holds one ``ip domain-name``; of two, the last is
     kept, and which one a switch keeps is not established.  Mutates
-    *intent* in place."""
+    *intent* in place.
+
+    ``ntp enable vrf <name>`` puts the client in a VRF, and the tree has
+    none for a server: read past it, a management VRF's servers were
+    written in the global table on every target.  They are left out, and a
+    row counts them."""
     once = Uniques()
+    ntp_vrf = _DEFAULT_VRF
     for line in ticked(raw.splitlines()):
         if domain := _domain_name_of(line):
             intent.domain = domain
@@ -2455,6 +2469,13 @@ def _parse_management_plane(raw: str, intent: CanonicalIntent) -> None:
             once.add(intent.ntp_servers, server)
         elif server := _logging_server_of(line):
             once.add(intent.syslog_servers, server)
+        elif client := _NTP_ENABLE_VRF_RE.match(line):
+            ntp_vrf = client.group(1)
+    if ntp_vrf.lower() != _DEFAULT_VRF:
+        intent.dropped_tier3_sections += server_elsewhere_rows(
+            "ntp server", len(intent.ntp_servers), "ntp enable vrf <name>",
+        )
+        intent.ntp_servers = []
 
 
 def _synthesize_vlans_from_svis(intent: CanonicalIntent) -> None:

@@ -1105,7 +1105,8 @@ _COMMAND_WORDS = frozenset({
     "aaa", "access-list", "apply", "aruba-central", "banner", "class",
     "clock", "configuration-lockout", "evpn", "hostname", "https-server",
     "interface", "ip", "ipv6", "led", "lldp", "logging", "loop-protect",
-    "nae-script", "ntp", "policy", "profile", "route-map", "router",
+    "nae-script", "ntp", "policy", "profile", "radius-server",
+    "route-map", "router",
     "snmp-server", "snmpv3", "spanning-tree", "ssh", "system",
     "tacacs-server", "user", "vlan", "vrf", "vsf", "vsx",
 })
@@ -1122,7 +1123,8 @@ _COMMAND_WORDS = frozenset({
 _FAMILIES = frozenset({
     "aaa", "access-list", "apply", "banner", "class", "clock",
     "configuration-lockout", "https-server", "ip", "ipv6", "led", "lldp",
-    "loop-protect", "ntp", "router", "snmp-server", "snmpv3",
+    "loop-protect", "ntp", "radius-server", "router", "snmp-server",
+    "snmpv3",
     "spanning-tree", "ssh", "system", "tacacs-server",
 })
 

@@ -1034,8 +1034,8 @@ _COMMAND_WORDS = frozenset({
     "feature", "fex", "flow", "hardware", "hostname", "icam", "interface",
     "ip", "ipv6", "key", "lacp", "license", "line", "lldp", "logging",
     "mac", "monitor", "ntp", "nv", "nxapi", "object-group", "password",
-    "policy-map", "rmon", "role", "route-map", "router", "scheduler",
-    "service", "snmp-server", "spanning-tree", "ssh", "switchname",
+    "policy-map", "radius-server", "rmon", "role", "route-map", "router",
+    "scheduler", "service", "snmp-server", "spanning-tree", "ssh", "switchname",
     "system", "tacacs-server", "track", "username", "userpassphrase",
     "version", "vdc", "vlan", "vpc", "vrf", "xml",
 })
@@ -1050,8 +1050,8 @@ _FAMILIES = frozenset({
     "aaa", "banner", "boot", "cfs", "cli", "clock", "copp", "crypto",
     "errdisable", "fabric", "feature", "flow", "hardware", "icam", "ip",
     "ipv6", "key", "lacp", "license", "line", "lldp", "logging", "mac",
-    "monitor", "ntp", "nv", "nxapi", "object-group", "password", "rmon",
-    "role", "router", "scheduler", "service", "snmp-server",
+    "monitor", "ntp", "nv", "nxapi", "object-group", "password",
+    "radius-server", "rmon", "role", "router", "scheduler", "service", "snmp-server",
     "spanning-tree", "ssh", "system", "tacacs-server", "userpassphrase",
     "vlan", "vpc", "vrf", "xml",
 })

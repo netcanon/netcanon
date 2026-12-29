@@ -134,6 +134,7 @@ from .._vlan_stanzas import VlanStanzas
 from .._vtep import Vtep
 from ..base import ParseError
 from .dhcp_pools import Pools, a_top_line, pools_of, read_pool_line, read_top
+from .radius_groups import servers_by_table
 
 logger = logging.getLogger(__name__)
 
@@ -1323,8 +1324,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
     )
 
     # RADIUS servers (Tier 2).  Handles both modern named-server
-    # syntax and legacy `radius-server host` one-liner.
-    intent.radius_servers = _parse_radius_servers(raw)
+    # syntax and legacy `radius-server host` one-liner.  A server that
+    # only a group of a VRF asks is in no output, and is said.
+    intent.radius_servers, radius_rows = servers_by_table(
+        raw, _parse_radius_servers(raw),
+    )
+    intent.dropped_tier3_sections.extend(radius_rows)
 
     # LAGs (Tier 2) — both the `interface Port-channelN` declaration
     # and the per-member `channel-group N mode M` lines contribute.
@@ -3678,23 +3683,27 @@ def _radius_key(key_type: str, key_val: str) -> str:
     return f"{IOSXE_ENVELOPE}{key_type} {key_val}"
 
 
-def _parse_radius_servers(raw: str) -> list[CanonicalRADIUSServer]:
-    """Extract RADIUS server definitions from IOS CLI text.
+def _parse_radius_servers(raw: str) -> list[tuple[str, CanonicalRADIUSServer]]:
+    """Extract RADIUS server definitions from IOS CLI text, each with the
+    name it is defined under (``""`` for the legacy one-liner, which has
+    none): a group names a server by it (:mod:`.radius_groups`).
 
     Handles both the modern named-stanza form (``radius server NAME`` /
     ``address ipv4 ...`` / ``key ...``) and the legacy one-liner
     (``radius-server host X auth-port N key SECRET``).
     """
-    servers: list[CanonicalRADIUSServer] = []
+    servers: list[tuple[str, CanonicalRADIUSServer]] = []
     current: CanonicalRADIUSServer | None = None
+    name = ""
 
     for line in ticked(raw.splitlines()):
         # Modern header opens a new stanza.
         header = _RADIUS_SERVER_HEADER_RE.match(line)
         if header:
             if current is not None and current.host:
-                servers.append(current)
+                servers.append((name, current))
             current = CanonicalRADIUSServer(host="")
+            name = header.group(1)
             continue
 
         # Legacy single-line form.
@@ -3702,7 +3711,7 @@ def _parse_radius_servers(raw: str) -> list[CanonicalRADIUSServer]:
         if legacy:
             # Flush any in-progress modern stanza before recording legacy.
             if current is not None and current.host:
-                servers.append(current)
+                servers.append((name, current))
                 current = None
             host = legacy.group(1)
             auth_port = int(legacy.group(2) or 1812)
@@ -3710,12 +3719,12 @@ def _parse_radius_servers(raw: str) -> list[CanonicalRADIUSServer]:
             key = _radius_key(
                 legacy.group(4) or "", (legacy.group(5) or "").strip(),
             )
-            servers.append(CanonicalRADIUSServer(
+            servers.append(("", CanonicalRADIUSServer(
                 host=host,
                 auth_port=auth_port,
                 acct_port=acct_port,
                 key=key,
-            ))
+            )))
             continue
 
         if current is None:
@@ -3724,7 +3733,7 @@ def _parse_radius_servers(raw: str) -> list[CanonicalRADIUSServer]:
         # Modern-stanza body.
         if line.startswith("!") or (line and not line[0].isspace()):
             if current.host:
-                servers.append(current)
+                servers.append((name, current))
             current = None
             continue
         am = _RADIUS_ADDRESS_RE.match(line)
@@ -3740,7 +3749,7 @@ def _parse_radius_servers(raw: str) -> list[CanonicalRADIUSServer]:
             current.key = _radius_key(km.group(1) or "", km.group(2).strip())
 
     if current is not None and current.host:
-        servers.append(current)
+        servers.append((name, current))
     return servers
 
 

@@ -419,6 +419,12 @@ printed.
   without its tail would be another statement, so the line is not
   read: it is a row, `ntp server` and the like.  `ntp enable vrf
   <name>` and `ip domain-list` are rows as well.
+- The NTP servers of a client in a VRF.  `ntp enable vrf <name>` puts
+  the NTP client, and with it every `ntp server`, in that VRF; the tree
+  has no form for it.  The servers are left out and a row counts them
+  (`ntp server: <n> server(s) reached in a VRF other than the global
+  table ...`): add each on the target in its VRF.  ⚠️ Up to 0.9.0 they
+  were written in the global table on every target.
 
 Declared `unsupported` as a target, so a job onto OS10 that holds one
 is `partial` and lists it:

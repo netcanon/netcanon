@@ -547,9 +547,9 @@ def test_a_row_shows_no_value() -> None:
     assert "user" in rows
     assert any(row.startswith(COMMUNITY_ROW.format(count=2)) for row in rows), rows
     assert "ntp authentication-key" in rows
-    # ``radius-server`` is no word the committed inputs begin a line
-    # with: its line is counted with the other, and shows nothing.
-    assert MANY_UNKNOWN.format(count=2, first=3) in rows
+    assert "radius-server key" in rows
+    # ``fakeword`` is no command: its line is said by its number alone.
+    assert ONE_UNKNOWN.format(first=11) in rows
     assert "logging" in rows
     assert not [
         row for row in rows

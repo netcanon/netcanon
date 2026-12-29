@@ -1410,6 +1410,21 @@ translate it again from `show running-config` as the device prints it.
   Add each on the target in its VRF.  ⚠️ Up to 0.7.7 the VRF was read
   past, and a management VRF's server was written in the global
   table on every target.
+- **A RADIUS server reached in a VRF is left out, and the job is
+  `partial`** (CLI codec).  IOS-XE states the VRF in the group that
+  names the server: `ip vrf forwarding <name>` under `aaa group server
+  radius <group>` (Cisco, "IOS Per VRF RADIUS Troubleshooting").  The
+  tree has no form for it, and a server in the wrong table changes who
+  can log in.  A server that only such groups name is not translated,
+  and one row counts them (`aaa group server radius: <n> server(s)
+  reached in a VRF other than the global table ...`), a group's own
+  `server-private` servers with them.  One that a group with no VRF
+  names as well, or that an `aaa` line asks with `group radius`, is
+  written for the global table, and a row says that its use in the VRF
+  is not.  That `group radius` asks every server of the config is taken
+  from a summary of Cisco's command reference, not from its words.  ⚠️
+  Up to 0.9.0 such a server was written in the global table on every
+  target that takes one, and the only row was `aaa group`.
 - **A VRF is written with the address families it uses** (CLI
   codec, as a target).  An address on an interface bound to a VRF
   "requires that the address family corresponding to the address

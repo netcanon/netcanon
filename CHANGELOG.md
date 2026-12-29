@@ -28,6 +28,21 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A RADIUS server reached in a VRF is not written in the global
+  table.**  EOS states the VRF on the server's line (`radius-server host
+  <address> vrf <name>`), IOS-XE in the group that names the server (`ip
+  vrf forwarding <name>` under `aaa group server radius`).  Up to 0.9.0
+  both were read past: the server came out in the target's global table,
+  where it is not reached or is another host, in jobs that could be
+  `completed`.  It is left out now, a row counts such servers, and the job
+  is `partial`.  An IOS-XE server that is asked in the global table as well
+  is written, and a row says that its use in the VRF is not.  The NTP
+  servers of a Dell OS10 config with `ntp enable vrf <name>` are left out
+  the same way, with a row that does not hold the job.  A `radius-server`
+  line of an NX-OS or AOS-CX config, which is not read, has a row of its
+  own; it was counted with the lines that begin with no known command.  If
+  you translated such a config, compare the RADIUS and NTP servers of the
+  output with the source.
 - **A sanitised Dell OS10 config keeps the VRF name `management`.**  It is
   the platform's own name, not one an operator chose.  Up to 0.9.0 it
   became `vrf-1`, and each `management route` line became an `ip route vrf

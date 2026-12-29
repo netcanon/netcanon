@@ -875,6 +875,15 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   host: ...`) counts them.  Add each on the target in its VRF.  ⚠️
   Up to 0.7.7 the VRF was read past, and a `MGMT` server was
   written in the global table on every target.
+- **A RADIUS server of a VRF other than `default` is left out, and the
+  job is `partial`.**  `radius-server host <address> vrf <name>` is not
+  translated: the tree has no form for a server's VRF, and a server in
+  the wrong table changes who can log in.  One row counts them
+  (`radius-server host: <n> server(s) reached in a VRF other than the
+  global table ...`) and shows no key.  Add each on the target in its
+  VRF, with its key.  ⚠️ Up to 0.9.0 the VRF was read past: the server
+  was written in the global table on every target that takes one, and
+  nothing said so.
 - **A trunk's allowed list means what it says.**  A trunk with no
   `switchport trunk allowed vlan` line is read as a trunk of EVERY
   VLAN — the EOS default, which EOS states by the absence of the

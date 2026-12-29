@@ -1947,7 +1947,8 @@ and true of the same sentence — they are not in the output:
   `logging:` on IOS XR; `system name-server:`, `system ntp server:`
   and `system syslog host:` on Junos; `/ip dns:` and `/system ntp
   client:` on RouterOS; `service ntp:` or `system ntp:` on VyOS;
-  `ip dns server-address:` and `ntp server:` on AOS-CX) — a
+  `ip dns server-address:` and `ntp server:` on AOS-CX; `ntp
+  server:` on OS10) — a
   DNS, NTP or syslog server the line reaches in another VRF:
   IOS-XE `vrf <name>` (any name: IOS-XE
   refuses `vrf default`), EOS and IOS XR `vrf <name>` other than
@@ -1963,6 +1964,17 @@ and true of the same sentence — they are not in the output:
   server may not be reachable.  Add it on the target in the VRF it
   is in.  An NX-OS `logging server` that names no VRF is read as the
   global table's; which VRF NX-OS uses for it is not established.
+  On OS10 it is every server where `ntp enable vrf <name>` puts the
+  client in a VRF.
+* **`radius-server host: <n> server(s) reached in a VRF other than
+  the global table ...`** (EOS, `vrf <name>` other than `default`) and
+  **`aaa group server radius: ...`** (IOS-XE, a group with `ip vrf
+  forwarding <name>`) — the same for a RADIUS server, and the job is
+  `partial`: a server in the wrong table changes who can log in.  Add
+  it on the target in its VRF, with its key, which the row does not
+  show.  On IOS-XE a server asked in the global table as well is
+  written there, and the row says that its use in the VRF is not
+  translated.
 * **`<path>: <what the value is not> -- the time zone is not
   translated`** (`system time-zone` on Junos and VyOS, `system
   timezone` on OPNsense, `system clock time-zone-name` on RouterOS,

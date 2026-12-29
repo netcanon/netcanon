@@ -2957,12 +2957,14 @@ def vrf_named(words: Sequence[str], keywords: frozenset[str]) -> str | None:
 
 
 def server_elsewhere_rows(head: str, count: int, form: str) -> list[str]:
-    """The row that says how many DNS, NTP or syslog servers are not
-    translated because the line reaches them in a VRF other than the
-    global table.
+    """The row that says how many DNS, NTP, syslog or RADIUS servers are
+    not translated because the line reaches them in a VRF other than the
+    global table.  A RADIUS server decides who can log in: its callers
+    make the row one that holds the job (``row_that_holds_the_job``).
 
     A canonical server (``dns_servers``, ``ntp_servers``,
-    ``syslog_servers``) is an address and nothing else: the tree has
+    ``syslog_servers``; ``radius_servers`` with its ports and key) is an
+    address and no table: the tree has
     no VRF for it, and every renderer writes it in the target's
     global table.  A server the source reaches in another VRF --
     IOS-XE ``vrf <name>``, NX-OS ``use-vrf <name>``, EOS and IOS XR

@@ -53,6 +53,7 @@ import logging
 import re
 import sys
 from collections.abc import Callable
+from contextlib import suppress
 from typing import Any, NamedTuple
 
 from ..._radius_secrets import EOS_ENVELOPE
@@ -60,6 +61,7 @@ from ..._routing_instances import name_vlan_instances
 from ..._tier3_detection import (
     is_an_iosxe_cli_section_line,
     left_out_rows,
+    row_that_holds_the_job,
     unread_top_level_rows,
 )
 from ..._time_zones import unread_zone_row, zone_name
@@ -412,6 +414,49 @@ _RADIUS_ACCT_PORT_RE = re.compile(r"\bacct-port\s+(\d+)")
 _RADIUS_KEY_RE = re.compile(
     r'(?<![\w-])key\s+(?:(\d+[a-z]?)\s+)?(?:"([^"]*)"|(\S+))'
 )
+
+
+def _parse_radius_servers(raw: str, intent: CanonicalIntent) -> None:
+    """Read the ``radius-server host <ip> [vrf <name>] [auth-port N]
+    [acct-port N] [key SECRET]`` lines into *intent*.
+
+    The host is positional; the remaining clauses are read in any order.
+    A server of a VRF other than ``default`` is one the tree has no form
+    for: read past its VRF it was written in the global table on every
+    target, where it is not reached or is another host, and who can log
+    in changes.  It is left out, and the row that counts such servers
+    holds the job.
+    """
+    elsewhere: set[tuple[str, str]] = set()
+    for line in _RADIUS_SERVER_RE.finditer(raw):
+        host = line.group(1)
+        rest = line.group(2) or ""
+        key = ""
+        km = _RADIUS_KEY_RE.search(rest)
+        if km:
+            key = _radius_key(
+                km.group(1) or "",
+                km.group(2) if km.group(2) is not None else km.group(3),
+            )
+            # The secret is no clause of the line, whatever its words.
+            rest = f"{rest[:km.start()]} {rest[km.end():]}"
+        vrf = vrf_named(rest.split(), _VRF_WORDS)
+        if vrf not in (None, _DEFAULT_VRF):
+            elsewhere.add((vrf, host))
+            continue
+        ports = {"auth": 1812, "acct": 1813}
+        for which, pattern in (("auth", _RADIUS_AUTH_PORT_RE), ("acct", _RADIUS_ACCT_PORT_RE)):
+            if stated := pattern.search(rest):
+                with suppress(ValueError):
+                    ports[which] = int(stated.group(1))
+        intent.radius_servers.append(CanonicalRADIUSServer(
+            host=host, key=key, auth_port=ports["auth"], acct_port=ports["acct"],
+        ))
+    intent.dropped_tier3_sections.extend(
+        row_that_holds_the_job(row) for row in server_elsewhere_rows(
+            "radius-server host", len(elsewhere), "radius-server host <address> vrf <name>",
+        )
+    )
 
 
 def _radius_key(key_type: str, key_val: str) -> str:
@@ -1429,38 +1474,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         ))
 
     # --- RADIUS servers (Tier 2) ---
-    # Arista accepts the Cisco-derived one-liner form
-    # ``radius-server host <ip> [auth-port N] [acct-port N]
-    # [key SECRET]``.  Round-trip with the matching render path —
-    # host is positional, remaining clauses are order-tolerant.
-    for rad_m in _RADIUS_SERVER_RE.finditer(raw):
-        host = rad_m.group(1)
-        rest = rad_m.group(2) or ""
-        auth_port = 1812
-        acct_port = 1813
-        key = ""
-        ap = _RADIUS_AUTH_PORT_RE.search(rest)
-        if ap:
-            try:
-                auth_port = int(ap.group(1))
-            except ValueError:
-                pass
-        cp = _RADIUS_ACCT_PORT_RE.search(rest)
-        if cp:
-            try:
-                acct_port = int(cp.group(1))
-            except ValueError:
-                pass
-        km = _RADIUS_KEY_RE.search(rest)
-        if km:
-            key = _radius_key(
-                km.group(1) or "",
-                km.group(2) if km.group(2) is not None else km.group(3),
-            )
-        intent.radius_servers.append(CanonicalRADIUSServer(
-            host=host, key=key,
-            auth_port=auth_port, acct_port=acct_port,
-        ))
+    _parse_radius_servers(raw, intent)
 
     # --- VRF declarations (GAP 6 + #21) — ``vrf instance|definition <name>``
     #     stanzas create CanonicalRoutingInstance records, harvesting the
