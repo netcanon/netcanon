@@ -722,7 +722,7 @@ _TOP_NTP_SERVER_RE = re.compile(
 )
 
 #: The word IOS-XE writes before the VRF a server is reached in.  The
-#: global table has no name there: IOS-XE refuses ``vrf default``
+#: global table has no name there: IOS-XE knows no table ``default``
 #: (``% IP routing table default does not exist``), so a server of
 #: any named VRF is in another table (:func:`_parse_globals`).
 _VRF_WORDS = frozenset({"vrf"})

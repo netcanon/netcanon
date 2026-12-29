@@ -1555,7 +1555,18 @@ def _a_management_vrf_of_two_routes() -> CanonicalIntent:
     )
 
 
+def _a_management_port_stated_in_the_global_table() -> CanonicalIntent:
+    port = CanonicalInterface(
+        name="mgmt0", ipv4_addresses=[CanonicalIPv4Address(ip="192.0.2.5", prefix_length=24)],
+    )
+    port._named_global = True
+    return CanonicalIntent(hostname="h1", interfaces=[port])
+
+
 _TREES: dict[str, Callable[[], CanonicalIntent]] = {
+    "a management port stated in the global table": (
+        _a_management_port_stated_in_the_global_table
+    ),
     "a management VRF of two routes": _a_management_vrf_of_two_routes,
     "a switched port of a MAC-VRF": _a_switched_port_of_a_mac_vrf,
     "a VLAN out of service": _a_vlan_out_of_service,

@@ -1145,6 +1145,18 @@ the policy locally:
   fails for a public codec that is in neither, and needs a text of
   its grammar in that module's `SOURCES`.
 
+* **`netcanon/migration/_global_table.py`** — the VRF name by which a
+  platform calls its global table.  Public API: `GLOBAL_TABLE`,
+  `without_the_name_of_the_global_table(tree, codec_name)`.  A parser
+  gives a port or a route the VRF its line names and calls nothing:
+  `CodecBase.parse` takes the name of the global table off.  A new codec
+  whose platform has such a name adds its row, with the vendor's
+  sentence beside it, and a config with and without the name to `SAME`
+  in `tests/unit/migration/test_the_vrf_default_is_the_global_table.py`;
+  any other is named, with its reason, in `NO_NAME_FOR_IT` there, which
+  fails for a public codec that is in neither.  A reader of servers,
+  which the tree holds no VRF for, decides at its own line.
+
 * **`netcanon/migration/_primary_address.py`** — which IPv4 address of
   an interface, or of a VLAN, is its primary one.  Public API:
   `SAYS_SECONDARY`, `LOWEST_IS_PRIMARY`, `lowest(addresses)`,

@@ -163,6 +163,11 @@ captures of one are welcome (see
   a Cisco type 10 secret that holds a SHA-512 crypt as `secret
   sha512` (up to 0.8.2 such an account was left out), and the job
   warns of each account it writes with an MD5 crypt, a weak hash
+- The VRF `default` is the global table: a port (`vrf default`) or a
+  route (`ip route vrf default ...`) of it is in no VRF in the output.
+  A route distinguisher, route targets or a VNI stated for it are not
+  translated, and a row says so and holds the job `partial`.  ⚠️ Up to
+  0.9.0 it was read as a VRF of its own
 - VRF definitions (`vrf instance ...`), and the route distinguisher
   and route targets of a VRF or an EVPN VLAN under `router bgp`.  The
   two blocks take two statements (Arista, "EVPN and VCS Commands"): a

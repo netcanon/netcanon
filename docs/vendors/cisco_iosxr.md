@@ -34,6 +34,11 @@ banner via `dropped_tier3_sections`, **not** translated.
   <name>`), from every `router static` block of the config (a second
   block, as a config merged by hand has, is the same static
   configuration)
+- The VRF `default` is the global table (Cisco: "You cannot create a
+  VRF named default, but you can reference the default VRF"): a port
+  (`vrf default`) or a route (`router static / vrf default`) of it is
+  in no VRF in the output.  ⚠️ Up to 0.9.0 it was read as a VRF of its
+  own
 
 [Tier 2](../CAPABILITIES.md#tier-2--translatable-with-caveats) —
 translatable with caveats:

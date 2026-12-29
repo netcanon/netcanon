@@ -54,6 +54,7 @@ from pydantic import ValidationError
 from ...models.migration import CapabilityMatrix
 from .._bonds import active_backup_warnings
 from .._disabled_accounts import without_disabled_accounts
+from .._global_table import without_the_name_of_the_global_table
 from .._logins import login_hosts_warnings, remote_login_warnings
 from .._long_numbers import first_long_run, first_long_run_line, parse_refused, render_refused
 from .._one_line import first_control_character, first_line_break
@@ -580,6 +581,11 @@ class CodecBase(ABC):
                     snmp = getattr(tree, "snmp", None)
                     if snmp is not None and hasattr(snmp, "settle_trap_hosts"):
                         snmp.settle_trap_hosts()
+                    # A VRF by whose name the platform calls its global
+                    # table is that table, for a port as for a route
+                    # (`_global_table`): ahead of every step that
+                    # compares what one table holds.
+                    without_the_name_of_the_global_table(tree, codec_name)
                     # A next hop that states no distance, beside one of
                     # its destination that states one, has its own
                     # platform's default: the backup stays the backup

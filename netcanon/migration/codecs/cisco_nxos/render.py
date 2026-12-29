@@ -304,6 +304,10 @@ def render_intent(tree: CanonicalIntent) -> str:
     # one NX-OS has for its management port.
     if not own:
         tree = with_each_vrf_declared(tree, ("management",), two_tags=False)
+    else:
+        # ``mgmt0`` with no VRF line is in ``management``, so the line a
+        # config has on it for the global table is written back.
+        tree = _MANAGEMENT_VRFS.with_the_global_table_named(tree, "cisco_nxos")
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 

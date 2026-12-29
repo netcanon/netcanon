@@ -100,6 +100,15 @@ and the symmetric-IRB L3 VNI of a VRF.
   switch's default route.  Look for one in an old output.  A
   route that discards (`nullroute`) is read and written; one of
   `reject` is left out and said (see Common gotchas).
+- The VRF `default` is the global table: a port of it (`vrf attach
+  default`) is in no VRF in the output, as a route of it was before.
+  An `rd`, route targets or a VNI stated for it are not translated, and
+  a row says so and holds the job `partial`.  The port `mgmt` is in VRF
+  `mgmt` with no line, so one stated in the global table, here or on
+  another platform (`vrf default` on an EOS `Management1`), is written
+  with `vrf attach default`; from another platform a comment line says to
+  check whether AOS-CX takes it.  ⚠️ Up to 0.9.0 the port was in a VRF of
+  its own
 - VRFs — a `vrf <name>` stanza, with its `rd <value>` and its
   `route-target import|export|both <value> evpn` lines, as HPE's
   *AOS-CX 10.06 VXLAN EVPN Guide* prints them (`vrf VRF1` / `rd

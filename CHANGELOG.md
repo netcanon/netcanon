@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A port or a route in the VRF `default` is in the global table.**
+  Arista EOS, AOS-CX, IOS XR, NX-OS, Dell OS10 and VyOS call the global
+  table by that name, and a config may write it: `vrf member default` on
+  an NX-OS port, `ip route vrf default ...` on EOS or OS10.  Up to 0.9.0
+  the name was read as any other VRF.  An IOS-XE output put the port or the
+  route in a VRF of its own, apart from the ports beside it, and a Junos
+  output in a routing instance of a name Junos refuses; a VyOS output could
+  have a VRF of that name, which VyOS refuses.  The jobs could be
+  `completed`.  Such a port or route is written with no VRF now.  A route
+  distinguisher, route targets or a VNI the config states for the VRF
+  `default` have no place in the global table of another output: a row says
+  so and the job is `partial`, onto the same platform too.  The management
+  port of AOS-CX and NX-OS is in a VRF of its own with no line, so there
+  the statement still counts: an AOS-CX output has `vrf attach default` on
+  it, and an NX-OS output says that the routes of the global table do not
+  serve `mgmt0`; from another platform the job is `partial`.  A
+  sanitised config keeps such a port in the global table; it was put in
+  `vrf-1`.  If a config of these platforms names the VRF `default`,
+  translate it again.
 - **A VRF the output uses is declared in the output.**  A part of a config
   can have a port or a static route in a VRF and not the VRF's own stanza,
   and Dell OS10 states a route of its management VRF with no line that

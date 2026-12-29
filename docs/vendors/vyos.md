@@ -204,7 +204,9 @@ translatable with caveats:
   was left out
   ([VyOS, SNMP](https://docs.vyos.io/en/latest/configuration/service/snmp.html)).
 - VRFs — `vrf name <X>` instances + the per-interface binding
-  (`interfaces ethernet ethN { vrf X }`)
+  (`interfaces ethernet ethN { vrf X }`).  `vrf default` on an interface
+  is the global table, and the interface is in no VRF in the output (⚠️
+  up to 0.9.0 it was in a VRF of its own); VyOS makes no VRF of that name
 - VXLAN — `interfaces vxlan vxlanN` netdevs (one VNI per netdev:
   VNI, source, multicast group / flood list, UDP port)
 - Tunnels — `interfaces tunnel tunN` of `encapsulation gre` or

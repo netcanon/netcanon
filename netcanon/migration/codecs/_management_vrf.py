@@ -24,6 +24,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TypeVar
 
+from .._global_table import GLOBAL_TABLE
 from .._said import review
 from ..canonical.intent import (
     CanonicalIntent,
@@ -151,6 +152,33 @@ class ManagementVrfs:
         alike = {old.lower(), self.own.lower()}
         return any(name.lower() in alike for name in names - {old})
 
+    def with_the_global_table_named(
+        self, tree: CanonicalIntent, codec_name: str,
+    ) -> CanonicalIntent:
+        """*tree* with the management port in the VRF by whose name the
+        platform calls its global table, where a line of the source states
+        that table for the port.
+
+        For a platform that has the port in *own* with no line: without
+        the name the output would say the port is there.
+
+        Args:
+            tree: The tree to render.  It is not changed.
+            codec_name: The codec that renders it, for the name.
+        """
+        name = GLOBAL_TABLE[codec_name].name
+        if not any(self._is_named_global(i) for i in ticked(tree.interfaces)):
+            return tree
+        return tree.model_copy(update={"interfaces": [
+            iface.model_copy(update={"vrf": name}) if self._is_named_global(iface) else iface
+            for iface in ticked(tree.interfaces)
+        ]})
+
+    def _is_named_global(self, iface: CanonicalInterface) -> bool:
+        """Whether *iface* is the management port, and its config states
+        the global table for it."""
+        return iface._named_global and not iface.vrf and self.is_the_port(iface.name)
+
     def says(
         self, iface: CanonicalInterface, routes: Sequence[str] = (), moved_from: str = "",
     ) -> str:
@@ -190,12 +218,20 @@ class ManagementVrfs:
 
     def _of_the_port(self, iface: CanonicalInterface, moved_from: str) -> str:
         """The same of *iface*, the management port: due where its VRF is
-        not the platform's own, or was not in the source."""
+        not the platform's own, or was not in the source, a line of which
+        may have the port in the global table."""
         if moved_from:
             return review(
                 f"the source has the port in VRF {moved_from}; the port and the static "
                 f"routes of that VRF are written in {self.own}, the VRF {self.platform} "
                 "has for it",
+                f"interface {iface.name}",
+            )
+        if self.alone and self._is_named_global(iface) and states_an_address(iface):
+            return review(
+                f"the source has the port in the global table; {self.platform} has it in "
+                f"{self.own}, {self.alone} in no other, so the routes of the global table, a "
+                f"default route too, do not serve it -- state its routes in VRF {self.own}",
                 f"interface {iface.name}",
             )
         if not self.own or iface.vrf in ("", self.own):

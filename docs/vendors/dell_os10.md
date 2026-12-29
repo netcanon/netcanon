@@ -47,6 +47,10 @@ mis-parse it into a plausible-looking wrong answer.
 - L2 switchport — access / trunk mode, access VLAN, trunk allowed-VLAN
   list, trunk **native** VLAN, `channel-group` membership
 - VLANs — ID, name, tagged / untagged port lists
+- The VRF `default` is the global table: a port (`ip vrf forwarding
+  default`) or a route (`ip route vrf default …`) of it is in no VRF in
+  the output, and the `ip vrf default` line OS10 prints declares
+  nothing.  ⚠️ Up to 0.9.0 it was read as a VRF of its own
 - Static routes — including per-VRF (`ip route vrf <name> …`).  A
   route out of `interface null 0` (Dell's null interface) is the
   route that discards, read and written in that form at its

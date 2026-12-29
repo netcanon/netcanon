@@ -1941,6 +1941,16 @@ and true of the same sentence — they are not in the output:
   other platforms as a route out an interface called `dhcp`.  Write
   the target's own form by hand (on many platforms the DHCP client
   on the interface installs the route).
+* **`vrf default: the <what> of the default VRF (<where>): that VRF is
+  the global table, for which the tree has none; not translated`** (EOS,
+  AOS-CX, NX-OS) — a route distinguisher, route targets or a VNI
+  the config states for the VRF `default`.  EOS, AOS-CX, IOS XR, NX-OS,
+  OS10 and VyOS call the global table by that name, so a port or a
+  static route in it is written in no VRF; what is stated of the VRF
+  itself has no place there, and the job is `partial`.  A description
+  alone has the row and holds no job.  State the VPN of the global table
+  on the target by hand.  ⚠️ Up to 0.9.0 `default` was a VRF of its own
+  on every target.  The name counts as it is written, in lower case.
 * **`ip name-server: <n> server(s) reached in a VRF other than the
   global table ...`**, **`ntp server: ...`** and **`logging host:
   ...`** (IOS-XE, EOS; `logging server:` on NX-OS; `ntp:` and
@@ -1951,7 +1961,7 @@ and true of the same sentence — they are not in the output:
   server:` on OS10) — a
   DNS, NTP or syslog server the line reaches in another VRF:
   IOS-XE `vrf <name>` (any name: IOS-XE
-  refuses `vrf default`), EOS and IOS XR `vrf <name>` other than
+  knows no table `default`), EOS and IOS XR `vrf <name>` other than
   `default`, NX-OS `use-vrf <name>` other than `default`, Junos
   `routing-instance <name>` on the server or at the `syslog` level,
   RouterOS `<address>@<vrf>` other than `@main`, any server of a

@@ -260,6 +260,9 @@ def render_intent(tree: CanonicalIntent) -> str:
     # one AOS-CX has for its management port.
     if tree.source_vendor != "aruba_aoscx":
         tree = with_each_vrf_declared(tree, (MANAGEMENT_VRF,), two_tags=False)
+    # The port ``mgmt`` with no VRF line is in VRF ``mgmt``, so the
+    # global table a source states for it needs a line.
+    tree = _MANAGEMENT_VRFS.with_the_global_table_named(tree, "aruba_aoscx")
     hostname = tree.hostname or "switch"
     lines: list[str] = []
 

@@ -97,6 +97,17 @@ IPv4 Distributed Anycast Gateway.
   `vrf context <name>`); a `vrf <name>` after a route's next hop
   names the next hop's VRF, and such a route is left out and counted
   (see Common gotchas)
+- The VRF `default` is the global table (Cisco: "All Layer 3 interfaces
+  exist in the default VRF until they are assigned to another VRF"): a
+  port (`vrf member default`) or a route (under `vrf context default`)
+  of it is in no VRF in the output.  An `rd`, route targets or a `vni`
+  stated for it are not translated, and a row says so and holds the job
+  `partial`.  A management port another platform states in the global
+  table (`vrf default` on an EOS `Management1`) is `mgmt0`, which NX-OS
+  has in `management`: a comment line says that the routes of the global
+  table do not serve it there, and the job is `partial`.  With no such
+  line on the source nothing says so yet.  ⚠️ Up to 0.9.0 it was read as a
+  VRF of its own
 - LAGs (`port-channel<N>` reconciled with cross-vendor names like
   `ae<N>` / `Port-channel<N>` / `trk<N>`); `port-channel<N>.<M>` is a
   sub-interface of the LAG, read as an interface and not as a LAG of

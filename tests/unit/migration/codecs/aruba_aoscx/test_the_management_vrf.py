@@ -132,13 +132,14 @@ class TestWhatIsRead:
             ("", "0.0.0.0/0", "192.0.2.1"), ("mgmt", "0.0.0.0/0", "192.0.2.1"),
         ]
 
-    @pytest.mark.parametrize("name, route", [("OOB", "OOB"), ("default", "")])
-    def test_a_stated_vrf_wins(self, name: str, route: str) -> None:
+    @pytest.mark.parametrize("name, vrf", [("OOB", "OOB"), ("default", "")])
+    def test_a_stated_vrf_wins(self, name: str, vrf: str) -> None:
+        # The tree names no VRF for the global table, ``default`` here.
         declared = "" if name == "default" else f"vrf {name}\n"
         tree = _parse(declared + _PORT + f"    vrf attach {name}\n" + _STATIC + _GATEWAY)
-        assert _vrf(tree) == name
+        assert _vrf(tree) == vrf
         assert "mgmt" not in _instances(tree)
-        assert _routes(tree) == [(route, "0.0.0.0/0", "192.0.2.1")]
+        assert _routes(tree) == [(vrf, "0.0.0.0/0", "192.0.2.1")]
 
     def test_a_second_default_route_stands_beside_it(self) -> None:
         tree = _parse(_PORT + _STATIC + _GATEWAY + "ip route 0.0.0.0/0 192.0.2.2 vrf mgmt\n")

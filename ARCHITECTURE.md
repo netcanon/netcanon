@@ -1506,6 +1506,23 @@ held to defaults typed by hand, and every public codec is in it or
 named with its reason, by
 `tests/unit/migration/test_a_route_keeps_its_distance.py`.
 
+**The VRF `default` is the global table where the platform calls it so**
+(`netcanon/migration/_global_table.py`).  A port or a route of the
+global table names no VRF in the tree.  EOS, AOS-CX, IOS XR, NX-OS,
+OS10 and VyOS have a name for that table, and a config may write it;
+carried as any other name it was a VRF of its own on every target.  So
+at the boundary every parse crosses (`CodecBase.parse`), ahead of the
+steps that compare the routes of one table, the name is taken off, for
+the platforms of one table, `GLOBAL_TABLE`, each with what says so.
+What the config states of that VRF itself (a route distinguisher, route
+targets, a VNI) the tree cannot hold: a row says it and the job is
+`partial`.  The port keeps a private note that a line stated it: AOS-CX
+and NX-OS have their management port in a VRF of its own with no line,
+and their renderers read the note for that port alone.  Held by
+`tests/unit/migration/test_the_vrf_default_is_the_global_table.py`,
+which compares each output with that of the config without the name, and
+`test_a_management_port_stated_in_the_global_table.py` beside it.
+
 **The first address of an interface is its primary one**
 (`netcanon/migration/_primary_address.py`).  Six platforms keep one
 primary IPv4 address an interface and mark the others `secondary`; a

@@ -508,6 +508,13 @@ class CanonicalInterface(BaseModel):
     #: nothing to say of the name.
     #: A note for the renderers, in no answer of the API.
     _vrf_unstated: bool = PrivateAttr(default=False)
+    #: Whether a line of the config names the global table for this port
+    #: (``vrf attach default``).  ``vrf`` is empty then, as it is with no
+    #: such line: the two are one for every port but the management port
+    #: of AOS-CX and NX-OS, which with no line is in a VRF of its own.
+    #: Only the renderers of those two read it, for that port.
+    #: A note for the renderers, in no answer of the API.
+    _named_global: bool = PrivateAttr(default=False)
 
     def model_post_init(self, context: Any, /) -> None:
         charge("interfaces", 1, self.__dict__.get("name", ""))
