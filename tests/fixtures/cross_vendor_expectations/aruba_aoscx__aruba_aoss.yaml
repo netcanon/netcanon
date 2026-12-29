@@ -351,29 +351,28 @@ per_field_expectation:
   # -- Routing --------------------------------------------------------------
 
   static_routes:
-    disposition: good
-    note: >
-      Preserved on both cells that populate it (3 routes total).  Destination,
-      gateway and administrative distance all survive — including the one route
-      carrying a non-default metric of 200, written `distance 200` and read
-      back.  (Up to 0.7.7 aruba_aoss declared `/routing/static-route/metric`
-      lossy, though its render writes the distance.)  Two
-      caveats that rest on declarations rather than observations, because no
-      committed route exercises them: `/routing/static-route/description` is
-      declared lossy on BOTH sides, and aruba_aoss declares
-      `/routing/static-route/vrf` unsupported (AOS-S has no VRF) — a route
-      aruba_aoscx reads in a VRF (`ip route ... vrf <name>`) is left out under
-      a `; review:` line, beside the whole-VRF drop recorded under
-      `routing_instances[].name`.
+    disposition: lossy
+    reason: >
+      Drifted on 2 of 4 committed cells that populate it, preserved on 2.
+      Every route of the global table survives, 3 on two cells, with its
+      administrative distance (one of 200, written `distance 200` and read
+      back).  A route of a VRF does not: aruba_aoss declares
+      `/routing/static-route/vrf` unsupported (AOS-S has no VRF), and the
+      `default-gateway` of the management port, a default route of `mgmt` on
+      two cells, is left out under a `; review:` line that holds the job,
+      beside the whole-VRF drop recorded under `routing_instances[].name`.
+      Up to 0.9.0 the AOS-CX parser did not read that line.
+      `/routing/static-route/description` is declared lossy on both sides; no
+      committed route has one.
     references: [aoscx-aoss-surface]
 
   "routing_instances[].name":
     disposition: unsupported
     reason: >
       A total drop, verified against the round trip rather than inferred from the
-      drift shape: on all 3 cells that carry VRFs, both instances are gone from
-      the re-parsed target (measured "all 2 routing_instances dropped" on each,
-      e.g. `CSM` and `keepalive` -> nothing).  aruba_aoss declares
+      drift shape: on all 7 cells that carry VRFs, every instance is gone from
+      the re-parsed target (12 in, 0 out, e.g. `CSM`, `keepalive` and the
+      management port's `mgmt` -> nothing).  aruba_aoss declares
       `/routing-instances/instance` unsupported — "Render emits no
       VRF/routing-instance construct; intent.routing_instances are dropped on
       migration".  Recorded `unsupported` not `lossy` because a vanished record is
@@ -389,7 +388,7 @@ per_field_expectation:
       `/routing-instances/instance/description` unsupported, so the source never
       emits one; and aruba_aoss drops the entire enclosing instance anyway (see
       `routing_instances[].name`).  The key measures as drifted only because the
-      parent record list vanishes on those 3 cells — that is correlated with the
+      parent record list vanishes on those 7 cells — that is correlated with the
       instance drop, not independent evidence of a description-specific loss.
       Two causes, one disposition, and neither is fixable inside the migration.
     references: [aoscx-aoss-surface]

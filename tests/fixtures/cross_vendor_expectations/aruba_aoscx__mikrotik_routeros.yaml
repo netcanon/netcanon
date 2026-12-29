@@ -363,24 +363,25 @@ per_field_expectation:
   # -- Routing --------------------------------------------------------------
 
   static_routes:
-    disposition: good
-    note: >
-      Preserved on both cells that populate it — 3 routes total, with
-      destination, gateway AND metric identical after the round-trip (the
-      metric-200 backup route on the kitchen-sink cell included).  Both
-      matrices declare `/routing/static-route` supported.  One caveat that
-      does not affect this corpus: aruba_aoscx reads a route's VRF
-      (`ip route ... vrf <name>`), and mikrotik_routeros declares
-      `/routing/static-route/vrf` unsupported, so such a route is written
-      into the main table, its VRF lost — no committed cell exercises one.
+    disposition: lossy
+    reason: >
+      Drifted on 2 of 4 committed cells that populate it, preserved on 2.
+      Every route of the main table survives, 3 on two cells, with
+      destination, gateway and metric identical (the metric-200 backup route
+      on the kitchen-sink cell included).  A route of a VRF does not:
+      mikrotik_routeros declares `/routing/static-route/vrf` unsupported, and
+      the `default-gateway` of the management port, a default route of `mgmt`
+      on two cells, is left out under a `# review:` line that holds the job.
+      Up to 0.9.0 the AOS-CX parser did not read that line.
     references: [aoscx-routeros-surface]
 
   "routing_instances[].name":
     disposition: unsupported
     reason: >
-      A total drop, verified by round-trip on all 3 cells that populate VRFs:
-      6 routing instances go in (`CSM`/`keepalive`, `test`/`keepalive`,
-      `RED`/`BLUE`) and 0 come out.  mikrotik_routeros declares
+      A total drop, verified by round-trip on all 7 cells that populate VRFs:
+      12 routing instances go in (`CSM`/`keepalive`, `test`/`keepalive`,
+      `RED`/`BLUE`, and the management port's `mgmt` on six cells) and 0
+      come out.  mikrotik_routeros declares
       `/routing-instances/instance` unsupported outright — its render emits no
       VRF construct at all — and the interface-level `vrf` attribute goes with
       it (interfaces that were in `CSM` or `test` come back with an empty
@@ -395,10 +396,10 @@ per_field_expectation:
     reason: >
       Doubly blocked, and neither side is the weak link alone.  aruba_aoscx
       declares `/routing-instances/instance/description` unsupported so as a
-      source it never emits one (confirmed: all 6 parsed instances carry an
+      source it never emits one (confirmed: all 12 parsed instances carry an
       empty description), and mikrotik_routeros drops the entire parent
       instance anyway.  Recorded `unsupported` rather than `not_applicable`
-      because the parent record is really dropped on 3 of 7 cells, so this key
+      because the parent record is really dropped on all 7 cells, so this key
       does not resolve as an untouched source-side gap.
     references: [aoscx-routeros-surface]
 

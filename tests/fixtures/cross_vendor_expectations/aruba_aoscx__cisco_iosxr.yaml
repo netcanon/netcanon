@@ -353,12 +353,11 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on both cells that populate it — 3 routes in, 3 out,
+      Preserved on all 4 cells that populate it — 5 routes in, 5 out,
       destination and gateway intact.  cisco_iosxr declares
       `/routing/static-route` and `/routing/static-route/vrf` supported and
       renders them under `router static`, a route of a VRF in that VRF's
-      block (aruba_aoscx reads `ip route ... vrf <name>`; no committed cell
-      has one).  Both sides declare `/routing/static-route/description`
+      block (the management port's `default-gateway` on two cells).  Both sides declare `/routing/static-route/description`
       lossy, though no committed cell on this pair sets one.
     references: [aoscx-iosxr-surface]
 
@@ -578,8 +577,8 @@ per_field_expectation:
   "routing_instances[].name":
     disposition: good
     note: >
-      VRF names preserved on all 3 cells that populate them — 6 instances in,
-      6 out — and the renders carry both the top-level `vrf <name>` stanza and
+      VRF names preserved on all 7 cells that populate them — 12 instances in,
+      12 out — and the renders carry both the top-level `vrf <name>` stanza and
       the per-interface `vrf <name>` membership.  This is the pair's strongest
       surface, which is unsurprising: IOS-XR is built around VRFs.
       cisco_iosxr does declare the container `/routing-instances/instance`

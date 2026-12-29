@@ -20,8 +20,8 @@
 # Here the inventory is preserved EXACTLY — 157 interface records in, 157 out
 # across the 7 cells, with name / description / enabled / interface_type
 # identical on all of them.  What is lost instead is every OTHER canonical
-# collection, in full: 30 VLANs, 34 LAGs, 7 local users, 6 VRFs, 4 VXLAN VNIs,
-# 3 static routes, the SNMP object, the hostname and the anycast gateway MAC
+# collection, in full: 30 VLANs, 34 LAGs, 7 local users, 12 VRFs, 4 VXLAN VNIs,
+# 5 static routes, the SNMP object, the hostname and the anycast gateway MAC
 # all arrive as zero records.  Those are recorded `unsupported`, not `lossy`:
 # a vanished record is not lossy (#436), and `lossy` warns while staying
 # compatible, which would badly understate a field that never arrives.
@@ -362,9 +362,10 @@ per_field_expectation:
   static_routes:
     disposition: unsupported
     reason: >
-      3 static routes across the 2 cells that populate them (a default route on
-      the CANU spine, a default plus a metric-200 route on the kitchen sink);
-      0 reach the target.  cisco_iosxe declares `/routing/static-route` AND
+      5 static routes across the 4 cells that populate them (a default route on
+      the CANU spine, a default plus a metric-200 route on the kitchen sink,
+      and the management port's `default-gateway` on two); 0 reach the
+      target.  cisco_iosxe declares `/routing/static-route` AND
       `/routing/static-route/gateway` unsupported — the stub render does not
       walk `intent.static_routes` and emits no
       `<network-instances>/<protocols>` subtree.  Recorded `unsupported`
@@ -376,8 +377,8 @@ per_field_expectation:
   "routing_instances[].name":
     disposition: unsupported
     reason: >
-      All 6 VRFs across the 3 cells that populate them (`CSM`, `keepalive`,
-      `test`, `RED`, `BLUE`) are dropped; the re-parsed target carries zero
+      All 12 VRFs across the 7 cells that populate them (`CSM`, `keepalive`,
+      `test`, `RED`, `BLUE`, and `mgmt` on six) are dropped; the re-parsed target carries zero
       routing instances.  cisco_iosxe declares `/routing-instances/instance`
       unsupported — the Phase 0.5 stub does not walk `intent.routing_instances`
       or emit `<network-instances>`.  The interface-level `vrf` binding is lost
@@ -387,8 +388,8 @@ per_field_expectation:
   "routing_instances[].description":
     disposition: unsupported
     reason: >
-      Drifts on the same 3 cells as `routing_instances[].name`, for the same
-      single reason — the record vanishes.  Said plainly: 0 of the 6 source
+      Drifts on the same 7 cells as `routing_instances[].name`, for the same
+      single reason — the record vanishes.  Said plainly: 0 of the 12 source
       VRFs actually carry a description, so what was measured here is the
       record disappearing, NOT an observed description loss.  Both codecs
       declare `/routing-instances/instance/description` unsupported anyway, so

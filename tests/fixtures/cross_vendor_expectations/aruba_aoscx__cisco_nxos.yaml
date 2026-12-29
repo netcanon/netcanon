@@ -366,8 +366,9 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on both cells that populate it (1 default route on the CANU
-      spine, 2 routes on the kitchen sink), trivially empty on the other 5.
+      Preserved on all 4 cells that populate it (1 default route on the CANU
+      spine, 2 routes on the kitchen sink, and the management port's
+      `default-gateway` on two), trivially empty on the other 3.
       Destination, gateway and metric all round-trip verbatim.  Both matrices
       declare `/routing/static-route/description` lossy, but no committed cell
       names a static route, so that path is a declaration rather than an
@@ -377,8 +378,8 @@ per_field_expectation:
   "routing_instances[].name":
     disposition: good
     note: >
-      VRF names preserved on all 3 cells that populate them (`CSM`/`keepalive`,
-      `test`/`keepalive`, `RED`/`BLUE`), together with the `vrf` instance type.
+      VRF names preserved on all 7 cells that populate them (`CSM`/`keepalive`,
+      `test`/`keepalive`, `RED`/`BLUE`, and `mgmt` on six), together with the `vrf` instance type.
       cisco_nxos declares route-distinguisher and RT-import handling lossy, but
       no committed AOS-CX configuration gives a VRF an `rd` or a route-target,
       so no committed cell carries them into this pair.

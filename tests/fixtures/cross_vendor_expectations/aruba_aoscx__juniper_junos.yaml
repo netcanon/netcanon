@@ -340,7 +340,7 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Destination, next-hop and route preference survive, on both cells that
+      Destination, next-hop and route preference survive, on all 4 cells that
       carry a route: the kitchen sink's route with a distance of 200 is
       written `route <dest> next-hop <gw>` and `route <dest> preference 200`
       and reads back at 200, and the CANU default route (no distance stated
@@ -352,16 +352,17 @@ per_field_expectation:
       `/routing/static-route/interface` unsupported (an interface-only,
       gateway-less route is dropped outright), and no committed cell sets
       either.  A route of a VRF crosses into that routing instance: both
-      sides declare `/routing/static-route/vrf` supported (no committed cell
-      has one).
+      sides declare `/routing/static-route/vrf` supported (the management
+      port's `default-gateway` on two cells).
     references: [aoscx-junos-surface]
 
   "routing_instances[].name":
     disposition: good
     note: >
-      VRF names preserved on all 3 cells that populate them — `CSM` /
+      VRF names preserved on all 7 cells that populate them — `CSM` /
       `keepalive` on the CANU spine, `test` / `keepalive` on the netutils
-      capture, `RED` / `BLUE` in the kitchen sink.  juniper_junos declares
+      capture, `RED` / `BLUE` in the kitchen sink, and the management port's
+      `mgmt` on six cells.  juniper_junos declares
       `/routing-instances/instance` supported; of its children only the
       type is lossy (next entry).
     references: [aoscx-junos-surface]

@@ -340,7 +340,7 @@ per_field_expectation:
   routing_instances:
     disposition: good
     note: >
-      Preserved on 3 of 7 cells; no cell drifts. Both codecs model
+      Preserved on 7 of 7 cells; no cell drifts. Both codecs model
       this surface.
     references: [aoscx-os10-surface]
 
@@ -356,7 +356,7 @@ per_field_expectation:
   routing_instances[].name:
     disposition: good
     note: >
-      Preserved on 3 of 7 cells; no cell drifts. Both codecs model
+      Preserved on 7 of 7 cells; no cell drifts. Both codecs model
       this surface.
     references: [aoscx-os10-surface]
 
@@ -408,7 +408,7 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on 2 of 7 cells; no cell drifts. Both codecs model
+      Preserved on 4 of 7 cells; no cell drifts. Both codecs model
       this surface.
     references: [aoscx-os10-surface]
 

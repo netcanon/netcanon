@@ -407,18 +407,15 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on both cells that populate it — 3 routes in, 3 out, with
+      Preserved on all 4 cells that populate it — 5 routes in, 5 out, with
       destination, next-hop and metric intact (including a distance-200 route
       that survives as VyOS `distance 200`).  Both matrices declare
       `/routing/static-route` supported.
-      Two things that are declared rather than observed, because no committed
-      route exercises either: both codecs declare
-      `/routing/static-route/description` LOSSY, and both declare
-      `/routing/static-route/vrf` supported (AOS-CX reads
-      `ip route ... vrf <name>`, and VyOS writes such a route under
-      `vrf name <X> protocols static`).  Every committed route here is in
-      the global table with an empty description, so neither is measured
-      on this pair.
+      Both codecs declare `/routing/static-route/vrf` supported: the
+      management port's `default-gateway`, a default route of `mgmt` on two
+      cells, is written under `vrf name mgmt protocols static`.  Both declare
+      `/routing/static-route/description` LOSSY; no committed route has one,
+      so that is not measured on this pair.
     references: [aoscx-vyos-surface]
 
   dhcp_servers:
@@ -661,14 +658,14 @@ per_field_expectation:
   "routing_instances[].name":
     disposition: good
     note: >
-      VRF names preserved on all 3 cells that populate them — 6 instance
-      records in, 6 out (`CSM` + `keepalive`, `test` + `keepalive`, and
-      `RED` + `BLUE`), rendered as `vrf { name <X> { table <n> } }`.  The
+      VRF names preserved on all 7 cells that populate them — 12 instance
+      records in, 12 out (`CSM` + `keepalive`, `test` + `keepalive`,
+      `RED` + `BLUE`, and `mgmt` on six cells), rendered as `vrf { name <X> { table <n> } }`.  The
       render re-orders instances
       alphabetically, which the audit does not count as drift.  Both matrices
       declare `/routing-instances/instance/name` supported.
       Measured alongside it and worth recording: the per-interface VRF binding
-      survives too — 10 interfaces across those cells carry a `vrf` value and
+      survives too — 16 interfaces across those cells carry a `vrf` value and
       zero differ after the round-trip, because vyos emits a `vrf <name>` leaf
       inside the interface block.
       Two declared caveats no committed cell exercises: vyos declares
@@ -684,7 +681,7 @@ per_field_expectation:
     note: >
       Source-side gap: aruba_aoscx declares
       `/routing-instances/instance/description` unsupported, so the field is
-      empty on every one of the 6 instance records this corpus produces and
+      empty on every one of the 12 instance records this corpus produces and
       nothing reaches the target.  vyos declares no path for it either way.
       Capture VRF descriptions from the source config by hand if the target
       needs them.

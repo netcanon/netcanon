@@ -326,7 +326,9 @@ per_field_expectation:
     note: >
       Source-side gap: fortigate_cli declares the `/routing-instances/instance`
       anchor unsupported, so FortiGate VDOM multi-tenancy never reaches the
-      canonical model and no cell populates the field.  aruba_aoscx DOES
+      canonical model and no source populates the field.  Where the output has
+      the port `mgmt`, reading it back gives that port AOS-CX's own `mgmt`
+      VRF, a record the source did not have.  aruba_aoscx DOES
       support the bare `vrf <name>` stanza, so VRFs authored on the target
       will stick — worth doing by hand if the FortiGate ran more than one VDOM.
     references: [fgt-aoscx-surface]

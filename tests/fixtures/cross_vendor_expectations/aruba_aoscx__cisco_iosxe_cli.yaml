@@ -366,20 +366,20 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on both cells that populate it (`canu_csm17_spine001_ipv6_vrf`
-      and the synthetic kitchen sink).  Destination, next hop and the
+      Preserved on all 4 cells that populate it.  Destination, next hop and the
       administrative distance all survive — `ip route 10.99.0.0 255.255.0.0
       <next-hop> 200` re-parses to the same record.  Both sides declare
       `/routing/static-route/vrf` supported, so a route of a VRF crosses as
-      `ip route vrf <name> ...` (no committed cell has one), and
+      `ip route vrf <name> ...` (the management port's `default-gateway` on
+      two cells), and
       `/routing/static-route/description` is declared lossy on both sides.
     references: [aoscx-iosxecli-surface]
 
   "routing_instances[].name":
     disposition: good
     note: >
-      VRF names preserved on all 3 cells that populate them (`CSM`,
-      `keepalive`, `test`, `RED`, `BLUE`).  The AOS-CX parser reads a VRF's
+      VRF names preserved on all 7 cells that populate them (`CSM`,
+      `keepalive`, `test`, `RED`, `BLUE`, `mgmt`).  The AOS-CX parser reads a VRF's
       `rd`, its `route-target ... evpn` lines and its L3 VNI, but no committed
       AOS-CX configuration states one, so only the name is exercised here.
     references: [aoscx-iosxecli-surface]

@@ -26,10 +26,10 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | arista_eos/karneliuk_a_eos1_eos4260.txt | OK 21/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
 | arista_eos/ksator_dcs_7150s64_eos4224.txt | WARN 20/21 | WARN 18/21 | WARN 19/21 | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 |
 | arista_eos/lwa_dcs_7060cx_32s_eos42014.txt | OK 21/21 | WARN 19/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 |
-| aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
-| aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg | WARN 16/21 | OK 21/21 | WARN 17/21 | WARN 20/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 18/21 | WARN 16/21 |
-| aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg | WARN 17/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
-| aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg | WARN 17/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg | WARN 16/21 | OK 21/21 | WARN 16/21 | WARN 20/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg | WARN 16/21 | OK 21/21 | WARN 16/21 | WARN 20/21 | WARN 16/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg | WARN 17/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg | WARN 17/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 16/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | WARN 15/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg | WARN 18/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 17/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 16/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 |
 | aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg | WARN 16/21 | OK 21/21 | WARN 15/21 | WARN 18/21 | WARN 15/21 | WARN 15/21 | WARN 16/21 | WARN 15/21 | WARN 16/21 | WARN 14/21 | WARN 16/21 | WARN 16/21 | WARN 15/21 |
 | aruba_aoss/aruba_central_5memberstack_rendered.cfg | WARN 18/21 | WARN 16/21 | OK 21/21 | WARN 20/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 18/21 | WARN 17/21 | WARN 18/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
@@ -85,7 +85,7 @@ Real configs from carriers, Batfish parser tests, and vendor-published examples.
 | dell_os10/dellgeos_S5212F-TOR2-Universal.cfg | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 20/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | OK 21/21 | WARN 19/21 | WARN 18/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 |
 | fortigate/kevinguenay_fgt_70g_branch.conf | WARN 18/21 | WARN 17/21 | WARN 15/21 | WARN 19/21 | WARN 17/21 | WARN 16/21 | WARN 16/21 | WARN 17/21 | OK 21/21 | WARN 18/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
 | fortigate/kevinguenay_fgt_vm_hub.conf | WARN 18/21 | WARN 17/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 |
-| fortigate/user_contrib_fg100e_fos7213.conf | WARN 16/21 | WARN 15/21 | WARN 14/21 | WARN 18/21 | WARN 15/21 | WARN 14/21 | WARN 14/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
+| fortigate/user_contrib_fg100e_fos7213.conf | WARN 16/21 | WARN 14/21 | WARN 14/21 | WARN 18/21 | WARN 15/21 | WARN 14/21 | WARN 14/21 | WARN 15/21 | WARN 20/21 | WARN 17/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | junos/batfish_evpntype5_router1_junos2541.set | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 17/21 | WARN 19/21 | WARN 18/21 | WARN 17/21 | OK 21/21 | WARN 17/21 | WARN 17/21 | WARN 16/21 |
 | junos/batfish_l3vpn_pe1_junos2541.set | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 20/21 | WARN 19/21 | WARN 19/21 | WARN 19/21 | WARN 18/21 | WARN 18/21 | OK 21/21 | WARN 18/21 | WARN 18/21 | WARN 18/21 |
 | junos/buraglio_netlab_junos184.set | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 | OK 21/21 | OK 21/21 | WARN 20/21 | WARN 20/21 | WARN 20/21 |
@@ -938,15 +938,17 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "", "source_address": "", "udp_port": 4789}] | {"vxlan_vnis[0] {'vni': 11, 'vlan_id': 11}": {"source_address": {"source": "192.168.100.1", "target": ""}, "source_interface": {"source": "loopback 1", "target": ""}}} |
 
-### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → aruba_aoss  (WARN 17/21)
+### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → aruba_aoss  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | {"interfaces[2] {'name': '1/1/32'}": {"lag_member_of": {"source": "lag 1", "target": "trk1"}, "mtu": {"source": 9198, "target": null}}, "interfaces[3] {'name': '1/1/49'}": {"mtu": {"source": 9198, ... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "", "tagged_ports": ["lag 1"], "untagg... | {"vlans[1] {'id': 11, 'name': 'VLAN 11'}": {"description": {"source": "Server VLAN", "target": ""}}} |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | [{"name": "trk1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "trk1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
 ### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → cisco_iosxe  (WARN 20/21)
 
@@ -955,9 +957,11 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | hostname | UNSUPPORTED (by design) | Zone1-Rack1-Leaf1a |  | hostname: 'Zone1-Rack1-Leaf1a' → '' |
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | {"interfaces[0] {'name': '1/1/1'}": {"access_vlan": {"source": 11, "target": null}, "switchport_mode": {"source": "access", "target": null}}, "interfaces[2] {'name': '1/1/32'}": {"lag_member_of": {... |
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [] | all 2 vlans dropped |
+| static_routes | UNSUPPORTED (by design) | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | lags | UNSUPPORTED (by design) | [{"name": "lag 1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | [] | all 1 lags dropped |
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
 ### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → cisco_iosxe_cli  (WARN 16/21)
 
@@ -999,16 +1003,18 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
 
-### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → fortigate_cli  (WARN 18/21)
+### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → fortigate_cli  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | count drift: 9 → 11 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [] | all 2 vlans dropped |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → juniper_junos  (WARN 16/21)
+### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -1017,24 +1023,29 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | [{"name": "ae1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "ae1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback", "source_address": "", "udp_port": 4789}] | {"vxlan_vnis[0] {'vni': 11, 'vlan_id': 11}": {"source_address": {"source": "192.168.100.1", "target": ""}, "source_interface": {"source": "loopback 1", "target": "loopback"}}} |
+| routing_instances | DRIFT | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "mgmt", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'mgmt'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
-### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → mikrotik_routeros  (WARN 18/21)
+### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → mikrotik_routeros  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpo... | count drift: 9 → 12 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "vlan11", "description": "VLAN 11", "tagged_ports": [], "untagged_... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "vlan1"}, "tagged_ports": {"source": ["lag 1"], "target": []}}, "vlans[1] {'id': 11, 'name': 'VLAN 11'}": {"description": {"sour... |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → opnsense  (WARN 18/21)
+### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → opnsense  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpo... | count drift: 9 → 11 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [] | all 2 vlans dropped |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
 ### aruba_aoscx/aoscx_dcn_arch3_ebgp_leaf1a.cfg → vyos  (WARN 16/21)
 
@@ -1056,15 +1067,17 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "", "source_address": "", "udp_port": 4789}] | {"vxlan_vnis[0] {'vni': 11, 'vlan_id': 11}": {"source_address": {"source": "192.168.100.1", "target": ""}, "source_interface": {"source": "loopback 1", "target": ""}}} |
 
-### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → aruba_aoss  (WARN 17/21)
+### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → aruba_aoss  (WARN 16/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | {"interfaces[2] {'name': '1/1/32'}": {"lag_member_of": {"source": "lag 1", "target": "trk1"}, "mtu": {"source": 9198, "target": null}}, "interfaces[3] {'name': '1/1/49'}": {"mtu": {"source": 9198, ... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "", "tagged_ports": ["lag 1"], "untagg... | {"vlans[1] {'id': 11, 'name': 'VLAN 11'}": {"description": {"source": "Server VLAN", "target": ""}}} |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | [{"name": "trk1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "trk1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
 ### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → cisco_iosxe  (WARN 20/21)
 
@@ -1073,9 +1086,11 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | hostname | UNSUPPORTED (by design) | Zone1-Rack1-Leaf1a |  | hostname: 'Zone1-Rack1-Leaf1a' → '' |
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | {"interfaces[0] {'name': '1/1/1'}": {"access_vlan": {"source": 11, "target": null}, "switchport_mode": {"source": "access", "target": null}}, "interfaces[2] {'name': '1/1/32'}": {"lag_member_of": {... |
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [] | all 2 vlans dropped |
+| static_routes | UNSUPPORTED (by design) | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | lags | UNSUPPORTED (by design) | [{"name": "lag 1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | [] | all 1 lags dropped |
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
 ### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → cisco_iosxe_cli  (WARN 16/21)
 
@@ -1117,16 +1132,18 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
 
-### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → fortigate_cli  (WARN 18/21)
+### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → fortigate_cli  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | count drift: 9 → 11 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [] | all 2 vlans dropped |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → juniper_junos  (WARN 16/21)
+### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -1135,24 +1152,29 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | [{"name": "ae1", "members": ["1/1/32"], "mode": "active", "balancing": "hash"}] | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "ae1"}}} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | DRIFT | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback", "source_address": "", "udp_port": 4789}] | {"vxlan_vnis[0] {'vni': 11, 'vlan_id': 11}": {"source_address": {"source": "192.168.100.1", "target": ""}, "source_interface": {"source": "loopback 1", "target": "loopback"}}} |
+| routing_instances | DRIFT | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "mgmt", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'mgmt'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 
-### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → mikrotik_routeros  (WARN 18/21)
+### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → mikrotik_routeros  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpo... | count drift: 9 → 12 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "vlan11", "description": "VLAN 11", "tagged_ports": [], "untagged_... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "vlan1"}, "tagged_ports": {"source": ["lag 1"], "target": []}}, "vlans[1] {'id': 11, 'name': 'VLAN 11'}": {"description": {"sour... |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
-### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → opnsense  (WARN 18/21)
+### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → opnsense  (WARN 17/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_add... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpo... | count drift: 9 → 11 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 1"], "untagged_ports": [], "ipv4_addresses": []}, {"id": 11, "name": "VLAN 11", "description": "Server VLAN", "tagged_ports": ["lag 1... | [] | all 2 vlans dropped |
+| static_routes | DRIFT | [{"destination": "0.0.0.0/0", "gateway": "10.10.10.254", "interface": "", "metric": 0, "description": "", "vrf": "mgmt"}] | [] | all 1 static_routes dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 12af1104>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
 | vxlan_vnis | UNSUPPORTED (by design) | [{"vlan_id": 11, "vlan_derived": false, "vni": 11, "mcast_group": "", "flood_list": [], "source_interface": "loopback 1", "source_address": "192.168.100.1", "udp_port": 4789}] | [] | all 1 vxlan_vnis dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 
 ### aruba_aoscx/aoscx_dcn_arch3_ibgp_leaf1a.cfg → vyos  (WARN 16/21)
 
@@ -1182,6 +1204,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["lag 1", "lag 2", "lag 256"], "ipv4_addresses": []}, {"id": 101, "name": "PROD-WEB", "description": "", "tagged_port... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["lag 1", "lag 2", "lag 256"], "ipv4_addresses": []}, {"id": 101, "name": "PROD-WEB", "description": "", "tagged_port... | {"vlans[1] {'id': 101, 'name': 'PROD-WEB'}": {"ipv4_addresses": {"source": [{"ip": "10.12.101.2", "prefix_length": 24, "is_secondary": false, "virtual_gateway_address": "10.12.101.1", "virtual_gate... |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "lag 102", "mem... | [{"name": "trk1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "trk101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "trk102", "member... | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "trk1"}}, "lags[1] {'name': 'lag 101'}": {"name": {"source": "lag 101", "target": "trk101"}}, "lags[2] {'name': 'lag 102'}": {"n... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c8122f16>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg → cisco_iosxe  (WARN 18/21)
@@ -1194,6 +1217,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["lag 1", "lag 2", "lag 256"], "ipv4_addresses": []}, {"id": 101, "name": "PROD-WEB", "description": "", "tagged_port... | [] | all 4 vlans dropped |
 | lags | UNSUPPORTED (by design) | [{"name": "lag 1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "lag 102", "mem... | [] | all 5 lags dropped |
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c8122f16>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg → cisco_iosxe_cli  (WARN 15/21)
@@ -1244,9 +1268,10 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | count drift: 18 → 22 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["lag 1", "lag 2", "lag 256"], "ipv4_addresses": []}, {"id": 101, "name": "PROD-WEB", "description": "", "tagged_port... | [] | all 4 vlans dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c8122f16>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
-### aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg → juniper_junos  (WARN 16/21)
+### aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -1254,6 +1279,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["<bundle of 1/1/1, 1/1/2>", "<bundle of 1/1/3, 1/1/4>", "<bundle of 1/1/31, 1/1/32>"], "ipv4_addresses": []}, {"id":... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 101, "name": "PROD-WEB", "description": "", "tagged_ports": [], "untagged_por... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}, "untagged_ports": {"source": ["<bundle of 1/1/1, 1/1/2>", "<bundle of 1/1/3, 1/1/4>", "<bundle of 1/1/31, 1/1/32>"], ... |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "lag 102", "mem... | [{"name": "ae1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "ae101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "ae102", "members":... | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "ae1"}}, "lags[1] {'name': 'lag 101'}": {"name": {"source": "lag 101", "target": "ae101"}}, "lags[2] {'name': 'lag 102'}": {"nam... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c8122f16>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "mgmt", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'mgmt'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg → mikrotik_routeros  (WARN 17/21)
@@ -1263,6 +1289,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses"... | count drift: 18 → 23 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["lag 1", "lag 2", "lag 256"], "ipv4_addresses": []}, {"id": 101, "name": "PROD-WEB", "description": "", "tagged_port... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 101, "name": "vlan101", "description": "PROD-WEB", "tagged_ports": [], "untagg... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "vlan1"}, "untagged_ports": {"source": ["lag 1", "lag 2", "lag 256"], "target": []}}, "vlans[1] {'id': 101, 'name': 'PROD-WEB'}"... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c8122f16>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg → opnsense  (WARN 17/21)
@@ -1272,6 +1299,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpo... | count drift: 18 → 19 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["lag 1", "lag 2", "lag 256"], "ipv4_addresses": []}, {"id": 101, "name": "PROD-WEB", "description": "", "tagged_port... | [] | all 4 vlans dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden c8122f16>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_1.cfg → vyos  (WARN 16/21)
@@ -1302,6 +1330,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/5", "1/1/6", "1/1/7", "1/1/8", "1/1/9", "1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/16", "... | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/5", "1/1/6", "1/1/7", "1/1/8", "1/1/9", "1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/16", "... | {"vlans[1] {'id': 101, 'name': 'PROD-WEB'}": {"ipv4_addresses": {"source": [{"ip": "10.12.101.3", "prefix_length": 24, "is_secondary": false, "virtual_gateway_address": "10.12.101.1", "virtual_gate... |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "lag 102", "mem... | [{"name": "trk1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "trk101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "trk102", "member... | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "trk1"}}, "lags[1] {'name': 'lag 101'}": {"name": {"source": "lag 101", "target": "trk101"}}, "lags[2] {'name': 'lag 102'}": {"n... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 07ef9556>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg → cisco_iosxe  (WARN 18/21)
@@ -1314,6 +1343,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/5", "1/1/6", "1/1/7", "1/1/8", "1/1/9", "1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/16", "... | [] | all 4 vlans dropped |
 | lags | UNSUPPORTED (by design) | [{"name": "lag 1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "lag 102", "mem... | [] | all 5 lags dropped |
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 07ef9556>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg → cisco_iosxe_cli  (WARN 15/21)
@@ -1364,9 +1394,10 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | count drift: 42 → 46 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/5", "1/1/6", "1/1/7", "1/1/8", "1/1/9", "1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/16", "... | [] | all 4 vlans dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 07ef9556>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
-### aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg → juniper_junos  (WARN 16/21)
+### aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg → juniper_junos  (WARN 15/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -1374,6 +1405,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/16", "1/1/17", "1/1/18", "1/1/19", "1/1/20", "1/1/2... | [{"id": 1, "name": "VLAN-1", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/5", "1/1/6", "1/1/7", "1/1/8", "1/1/9", "1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "VLAN-1"}, "untagged_ports": {"source": ["1/1/10", "1/1/11", "1/1/12", "... and 24 more"], "target": ["1/1/5", "1/1/6", "1/1/7",... |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "lag 102", "mem... | [{"name": "ae1", "members": ["1/1/1", "1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "ae101", "members": ["1/1/29"], "mode": "active", "balancing": "hash"}, {"name": "ae102", "members":... | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "ae1"}}, "lags[1] {'name': 'lag 101'}": {"name": {"source": "lag 101", "target": "ae101"}}, "lags[2] {'name': 'lag 102'}": {"nam... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 07ef9556>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | DRIFT | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [{"name": "mgmt", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | {"routing_instances[0] {'name': 'mgmt'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}} |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg → mikrotik_routeros  (WARN 17/21)
@@ -1383,6 +1415,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses"... | count drift: 42 → 47 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/5", "1/1/6", "1/1/7", "1/1/8", "1/1/9", "1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/16", "... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 101, "name": "vlan101", "description": "PROD-WEB", "tagged_ports": [], "untagg... | {"vlans[0] {'id': 1, 'name': ''}": {"name": {"source": "", "target": "vlan1"}, "untagged_ports": {"source": ["1/1/5", "1/1/6", "1/1/7", "... and 24 more"], "target": []}}, "vlans[1] {'id': 101, 'na... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 07ef9556>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg → opnsense  (WARN 17/21)
@@ -1392,6 +1425,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "RSVDC-ACCESS1-1", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": 9198, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses"... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [], "ipv6_addresses": [], "switchpo... | count drift: 42 → 43 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": [], "untagged_ports": ["1/1/5", "1/1/6", "1/1/7", "1/1/8", "1/1/9", "1/1/10", "1/1/11", "1/1/12", "1/1/13", "1/1/14", "1/1/15", "1/1/16", "... | [] | all 4 vlans dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 07ef9556>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | [] | all 1 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 02:00:0a:01:65:01 |  | anycast_gateway_mac: '02:00:0a:01:65:01' → '' |
 
 ### aruba_aoscx/aoscx_dcn_arch4_core1_2.cfg → vyos  (WARN 16/21)
@@ -1419,7 +1453,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1... | {"interfaces[1] {'name': '1/1/2'}": {"lag_member_of": {"source": "lag 101", "target": "trk101"}, "mtu": {"source": 9198, "target": null}}, "interfaces[2] {'name': '1/1/20'}": {"mtu": {"source": 919... |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 101", "lag 103", "lag 201"], "ipv4_addresses": [{"ip": "192.168.1.2", "prefix_length": 16, "is_seconda... | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 101", "lag 103", "lag 201"], "ipv4_addresses": [{"ip": "192.168.1.2", "prefix_length": 16, "is_seconda... | {"vlans[0] {'id': 1, 'name': ''}": {"ipv4_addresses": {"source": [{"ip": "192.168.1.2", "prefix_length": 16, "is_secondary": false, "virtual_gateway_address": "192.168.1.1", "virtual_gateway_mac": ... |
 | lags | DRIFT | [{"name": "lag 101", "members": ["1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 103", "members": ["1/1/3", "1/1/4"], "mode": "active", "balancing": "hash"}, {"name": "lag 201", "me... | [{"name": "trk1", "members": ["1/1/5", "1/1/6"], "mode": "active", "balancing": "hash"}, {"name": "trk101", "members": ["1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "trk103", "members... | {"lags[0] {'name': 'lag 101'}": {"name": {"source": "lag 101", "target": "trk101"}}, "lags[1] {'name': 'lag 103'}": {"name": {"source": "lag 103", "target": "trk103"}}, "lags[2] {'name': 'lag 201'}... |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → cisco_iosxe  (WARN 19/21)
@@ -1431,7 +1465,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | UNSUPPORTED (by design) | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 101", "lag 103", "lag 201"], "ipv4_addresses": [{"ip": "192.168.1.2", "prefix_length": 16, "is_seconda... | [] | all 8 vlans dropped |
 | static_routes | UNSUPPORTED (by design) | [{"destination": "0.0.0.0/0", "gateway": "10.103.15.185", "interface": "", "metric": 0, "description": "", "vrf": ""}] | [] | all 1 static_routes dropped |
 | lags | UNSUPPORTED (by design) | [{"name": "lag 101", "members": ["1/1/2"], "mode": "active", "balancing": "hash"}, {"name": "lag 103", "members": ["1/1/3", "1/1/4"], "mode": "active", "balancing": "hash"}, {"name": "lag 201", "me... | [] | all 4 lags dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → cisco_iosxe_cli  (WARN 17/21)
@@ -1475,7 +1509,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1... | count drift: 22 → 30 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 101", "lag 103", "lag 201"], "ipv4_addresses": [{"ip": "192.168.1.2", "prefix_length": 16, "is_seconda... | [] | all 8 vlans dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → juniper_junos  (WARN 16/21)
@@ -1494,7 +1528,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.103.15.10", "prefix_len... | count drift: 22 → 31 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 101", "lag 103", "lag 201"], "ipv4_addresses": [{"ip": "192.168.1.2", "prefix_length": 16, "is_seconda... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "vlan10", "description": "SUN", "tagged_ports": [], "untagged_port... | {"vlans[0] {'id': 1, 'name': ''}": {"ipv4_addresses": {"source": [{"ip": "192.168.1.2", "prefix_length": 16, "is_secondary": false, "virtual_gateway_address": "192.168.1.1", "virtual_gateway_mac": ... |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → opnsense  (WARN 18/21)
@@ -1503,7 +1537,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 |---|---|---|---|---|
 | interfaces | DRIFT | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "ianaift:ethernetCsmacd", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.1... | [{"name": "1/1/1", "default_name": "", "description": "", "enabled": true, "interface_type": "", "mtu": null, "ip_mtu": null, "ipv6_mtu": null, "ipv4_addresses": [{"ip": "10.103.15.10", "prefix_len... | count drift: 22 → 25 (interfaces) |
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 101", "lag 103", "lag 201"], "ipv4_addresses": [{"ip": "192.168.1.2", "prefix_length": 16, "is_seconda... | [] | all 8 vlans dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "CSM", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "keepalive", "instance_type": "vrf", "route_dist... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg → vyos  (WARN 17/21)
@@ -1534,7 +1568,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "testuser", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'testuser', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_ki... |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/1"], "mode": "active", "balancing": "hash"}, {"name": "lag 10", "members": ["1/1/10"], "mode": "active", "balancing": "hash"}, {"name": "lag 11", "members": ["1/... | [{"name": "trk1", "members": ["1/1/1"], "mode": "active", "balancing": "hash"}, {"name": "trk10", "members": ["1/1/10"], "mode": "active", "balancing": "hash"}, {"name": "trk11", "members": ["1/1/1... | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "trk1"}}, "lags[1] {'name': 'lag 10'}": {"name": {"source": "lag 10", "target": "trk10"}}, "lags[2] {'name': 'lag 11'}": {"name"... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden b7cdfc7b>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "mgmt", "instance_type": "vrf", "route_dis... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → cisco_iosxe  (WARN 18/21)
@@ -1549,7 +1583,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "testuser", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'testuser', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_ki... |
 | lags | UNSUPPORTED (by design) | [{"name": "lag 1", "members": ["1/1/1"], "mode": "active", "balancing": "hash"}, {"name": "lag 10", "members": ["1/1/10"], "mode": "active", "balancing": "hash"}, {"name": "lag 11", "members": ["1/... | [] | all 16 lags dropped |
 | local_users | UNSUPPORTED (by design) | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden b7cdfc7b>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "mgmt", "instance_type": "vrf", "route_dis... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → cisco_iosxe_cli  (WARN 15/21)
@@ -1603,7 +1637,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 1", "lag 3", "lag 5", "lag 7", "lag 8", "lag 9", "lag 11", "lag 13", "lag 15", "lag 19", "lag 151"], "... | [] | all 9 vlans dropped |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "testuser", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'testuser', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_ki... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden b7cdfc7b>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "mgmt", "instance_type": "vrf", "route_dis... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → juniper_junos  (WARN 14/21)
@@ -1615,7 +1649,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "testuser", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'testuser', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_ki... |
 | lags | DRIFT | [{"name": "lag 1", "members": ["1/1/1"], "mode": "active", "balancing": "hash"}, {"name": "lag 10", "members": ["1/1/10"], "mode": "active", "balancing": "hash"}, {"name": "lag 11", "members": ["1/... | [{"name": "ae1", "members": ["1/1/1"], "mode": "active", "balancing": "hash"}, {"name": "ae10", "members": ["1/1/10"], "mode": "active", "balancing": "hash"}, {"name": "ae11", "members": ["1/1/11"]... | {"lags[0] {'name': 'lag 1'}": {"name": {"source": "lag 1", "target": "ae1"}}, "lags[1] {'name': 'lag 10'}": {"name": {"source": "lag 10", "target": "ae10"}}, "lags[2] {'name': 'lag 11'}": {"name": ... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden b7cdfc7b>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | DRIFT | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [{"name": "keepalive", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "virtu... | {"routing_instances[0] {'name': 'keepalive'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}, "routing_instances[1] {'name': 'test'}": {"instance_type": {"source": "vrf", "target... |
+| routing_instances | DRIFT | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "mgmt", "instance_type": "vrf", "route_dis... | [{"name": "keepalive", "instance_type": "virtual-router", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "mgmt", "instance_type": "virtu... | {"routing_instances[0] {'name': 'keepalive'}": {"instance_type": {"source": "vrf", "target": "virtual-router"}}, "routing_instances[1] {'name': 'mgmt'}": {"instance_type": {"source": "vrf", "target... |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → mikrotik_routeros  (WARN 16/21)
@@ -1626,7 +1660,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 1", "lag 3", "lag 5", "lag 7", "lag 8", "lag 9", "lag 11", "lag 13", "lag 15", "lag 19", "lag 151"], "... | [{"id": 1, "name": "vlan1", "description": "", "tagged_ports": [], "untagged_ports": [], "ipv4_addresses": []}, {"id": 10, "name": "vlan10", "description": "SUN", "tagged_ports": [], "untagged_port... | {"vlans[0] {'id': 1, 'name': ''}": {"ipv4_addresses": {"source": [{"ip": "10.1.0.2", "prefix_length": 16, "is_secondary": false, "virtual_gateway_address": "10.1.0.1", "virtual_gateway_mac": ""}], ... |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "testuser", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "... | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": []} | {"only_in_source": [], "only_in_target": [], "value_drift_keys": ["v3_users"]} |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden b7cdfc7b>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "mgmt", "instance_type": "vrf", "route_dis... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → opnsense  (WARN 16/21)
@@ -1637,7 +1671,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | vlans | DRIFT | [{"id": 1, "name": "", "description": "", "tagged_ports": ["lag 256"], "untagged_ports": ["lag 1", "lag 3", "lag 5", "lag 7", "lag 8", "lag 9", "lag 11", "lag 13", "lag 15", "lag 19", "lag 151"], "... | [] | all 9 vlans dropped |
 | snmp | DRIFT | {"communities": [], "location": "", "contact": "", "trap_hosts": [], "v3_users": [{"name": "testuser", "group": "", "group_access": "", "auth_protocol": "md5", "auth_passphrase": "", "auth_kind": "... |  | snmp: {'communities': [], 'location': '', 'contact': '', 'trap_hosts': [], 'v3_users': [{'name': 'testuser', 'group': '', 'group_access': '', 'auth_protocol': 'md5', 'auth_passphrase': '', 'auth_ki... |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden b7cdfc7b>", "role": "administrators", "remote_login": null, "allowed_from": [], "disabled": false}] | [] | all 1 local_users dropped |
-| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "test", "instance_type": "vrf", "route_dis... | [] | all 2 routing_instances dropped |
+| routing_instances | UNSUPPORTED (by design) | [{"name": "keepalive", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}, {"name": "mgmt", "instance_type": "vrf", "route_dis... | [] | all 3 routing_instances dropped |
 | anycast_gateway_mac | DRIFT | 12:00:00:00:6b:00 |  | anycast_gateway_mac: '12:00:00:00:6b:00' → '' |
 
 ### aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg → vyos  (WARN 15/21)
@@ -6712,7 +6746,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 01fd7d36>", "role": "super_admin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "admin-01", "privileg... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "192.168.20.20", "key": "<hidden 01fd7d36>", "auth_port": 1812, "acct_port": 1813}] | [{"host": "192.168.20.20", "key": "", "auth_port": 1812, "acct_port": 1813}] | {"radius_servers[0] {'host': '192.168.20.20'}": {"key": {"source": "<hidden 01fd7d36>", "target": ""}}} |
 
-### fortigate/user_contrib_fg100e_fos7213.conf → aruba_aoscx  (WARN 15/21)
+### fortigate/user_contrib_fg100e_fos7213.conf → aruba_aoscx  (WARN 14/21)
 
 | Field | Disposition | Source | Target | Drift |
 |---|---|---|---|---|
@@ -6722,6 +6756,7 @@ One section per non-OK real-capture cell (1156 total).  Sections are ordered by 
 | lags | DRIFT | [{"name": "fortilink", "members": [], "mode": "active", "balancing": "hash"}, {"name": "lacp trunk", "members": ["port1", "port2", "port3", "port4"], "mode": "active", "balancing": "hash"}] | [] | all 2 lags dropped |
 | local_users | DRIFT | [{"name": "admin", "privilege_level": 15, "hashed_password": "<hidden 01fd7d36>", "role": "super_admin", "remote_login": null, "allowed_from": [], "disabled": false}, {"name": "admin-01", "privileg... | [] | all 3 local_users dropped |
 | radius_servers | DRIFT | [{"host": "192.168.20.20", "key": "<hidden 01fd7d36>", "auth_port": 1812, "acct_port": 1813}] | [] | all 1 radius_servers dropped |
+| routing_instances | DRIFT | [] | [{"name": "mgmt", "instance_type": "vrf", "route_distinguisher": "", "rt_imports": [], "rt_exports": [], "description": "", "l3_vni": null}] | 1 routing_instances appeared in target (parser bug?) |
 
 ### fortigate/user_contrib_fg100e_fos7213.conf → aruba_aoss  (WARN 14/21)
 

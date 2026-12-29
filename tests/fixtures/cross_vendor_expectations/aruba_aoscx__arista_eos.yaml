@@ -308,14 +308,15 @@ per_field_expectation:
   static_routes:
     disposition: good
     note: >
-      Preserved on both cells that populate it.  Both matrices declare
+      Preserved on all 4 cells that populate it.  Both matrices declare
       `/routing/static-route` supported at the exact path, and destination /
-      next-hop survive intact.
+      next-hop survive intact.  On two of them the route is the management
+      port's `default-gateway`, written `ip route vrf mgmt ...`.
     references: [aoscx-arista-surface]
 
   "routing_instances[].name":
     disposition: good
-    note: "VRF names preserved on all 3 cells that populate them."
+    note: "VRF names preserved on all 7 cells that populate them."
     references: [aoscx-arista-surface]
 
   "routing_instances[].description":
