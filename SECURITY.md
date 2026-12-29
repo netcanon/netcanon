@@ -921,9 +921,8 @@ What the texts measured above do now:
   Made, the 10,000 are 362 MB of tree.  Under `standard` the 4,099th is
   refused, in half a second, at 159 MB; under `small` a config of such
   trunks is refused at the 257th.  So is what the same parsers make
-  beside it: the every-VLAN list a first `add` or `remove` starts from,
-  and the list of its own that each record of a stanza met again is
-  given.  Reading such trunks grows with their number and no faster, and
+  beside it: the every-VLAN list a first `add` or `remove` starts from.
+  (A stanza met again is the same record with the same list.)  Reading such trunks grows with their number and no faster, and
   so does writing them: a renderer that chooses a port for each VLAN
   asks what a trunk's list says once a port, not once a port for every
   VLAN.

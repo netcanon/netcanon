@@ -865,7 +865,8 @@ def _ipv6_clients_beside_an_address(
 ) -> dict[str, CanonicalInterface]:
     """The record that says it, for each interface that is an IPv6 client
     and has a static global address too, by its name in lower case.  An
-    interface whose stanza was met twice is two records, and the client
+    interface can be two records of the tree (a source whose parser makes
+    a record of each stanza, two ports a map gives one name), and the client
     can be on one and the address on the other: the first record that is
     a client says it, once."""
     static_v6 = static_ipv6_by_name(interfaces)

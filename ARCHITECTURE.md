@@ -1545,6 +1545,17 @@ name asks which instances are a VLAN's (`vlan_instances`).  Held by
 `tests/unit/migration/test_a_vrf_and_a_vlan_of_one_name.py`, which
 reads each block of the committed EOS configs from their text.
 
+**An interface opened twice is one interface**
+(`netcanon/migration/codecs/_one_interface.py`).  The CLI parsers that
+read interfaces through `scan_stanzas` give it `one_of`, what the header
+of a stanza names, and a header met again goes on with the record of the
+first; `place` names the parser's keys for a block that is open, which
+starts afresh with each stanza.  A renderer may still meet two records
+of one name (ports an operator's map gives one name; a FortiOS or AOS-S
+source, whose parsers make a record a stanza), and has its own rule for
+each value the two disagree on.  Held by
+`tests/unit/migration/test_a_stanza_met_again_goes_on.py`.
+
 **An entry stated twice is one entry**
 (`netcanon/migration/_stated_twice.py`).  A config merged by hand, or
 pasted with a stanza in it twice, states a route, an address or a

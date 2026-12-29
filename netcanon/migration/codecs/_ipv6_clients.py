@@ -92,7 +92,7 @@ class Ipv6Clients:
 
     def into(self, interfaces: Iterable[CanonicalInterface]) -> None:
         """Put each client on the record of its interface: on each of them,
-        where a stanza met twice made two, so that a renderer that has a
+        where the parser made more than one, so that a renderer that has a
         word for a client beside an address finds them on one record."""
         for iface in ticked(interfaces):
             if iface.name in self._stated:

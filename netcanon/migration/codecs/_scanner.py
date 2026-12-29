@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from typing import NamedTuple, TypeVar
+from typing import Any, NamedTuple, TypeVar
 
 from ..limits import ticked
 from .base import ParseError
@@ -64,6 +64,8 @@ def scan_stanzas(
     on_line: Callable[[str, _Scratch], None],
     build: Callable[[_Scratch], _Result],
     is_terminator: Callable[[str], bool] = _default_terminator,
+    one_of: Callable[[re.Match[str]], str] | None = None,
+    place: Sequence[str] = (),
 ) -> list[_Result]:
     """Drive the open/accumulate/close-on-terminator stanza loop.
 
@@ -80,21 +82,37 @@ def scan_stanzas(
     terminator.  ``build(scratch)`` turns each completed scratch into a
     result; results are returned in input (stanza) order — the scanner never
     sorts.
+
+    ``one_of`` names what a header opens.  A device that meets a header
+    again goes on with what it has: with ``one_of`` given, a later stanza
+    of the same name goes on with the scratch of the first, so that its
+    lines are applied in the order they stand, and each name is built once,
+    when the last line has been read, in the order of the first stanzas.
+    The keys of *place* say where in a stanza the reader is (a block that
+    is open, an indent) and start afresh with each.  Name all of them, the
+    ones that are read only while another says a block is open too: they
+    are one state, and a later reader need not know which key guards which.
     """
     results: list[_Result] = []
     current: _Scratch | None = None
+    held: dict[str, Any] = {}
 
     def _flush() -> None:
         nonlocal current
-        if current is not None:
+        if current is not None and one_of is None:
             results.append(build(current))
-            current = None
+        current = None
 
     for line in ticked(lines):
         match = is_header(line)
         if match is not None:
             _flush()
             current = open_scratch(match)
+            if one_of is not None and current is not None:
+                before = held.setdefault(one_of(match), current)
+                if before is not current:
+                    before.update({key: current[key] for key in place})
+                    current = before
             continue
         if current is None:
             continue
@@ -104,6 +122,8 @@ def scan_stanzas(
         on_line(line, current)
 
     _flush()
+    for scratch in ticked(held.values()):
+        results.append(build(scratch))
     return results
 
 

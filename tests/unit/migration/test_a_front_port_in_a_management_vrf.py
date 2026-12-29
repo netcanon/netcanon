@@ -433,12 +433,18 @@ def test_every_platform_with_such_a_vrf_is_asked_of_itself() -> None:
 
 
 def test_two_stanzas_of_one_port_are_one_line() -> None:
+    """One record of the tree; and one line where the tree has two records
+    of the name, as from a parser that makes a record of each stanza."""
     text = _iosxe("mgmt_junos", mgmt=False).replace("end\n", (
         "interface GigabitEthernet1/0/1\n vrf forwarding mgmt_junos\n"
         " ip address 203.0.113.1 255.255.255.0 secondary\n!\nend\n"
     ))
-    assert len([i for i in _tree("cisco_iosxe_cli", text).interfaces if i.vrf]) == 2
     assert len(_lines(_job("cisco_iosxe_cli", "juniper_junos", text))) == 1
+    tree = _tree("cisco_iosxe_cli", text)
+    (port,) = [iface for iface in tree.interfaces if iface.vrf]
+    tree.interfaces.append(port.model_copy(deep=True))
+    rendered = get_codec("juniper_junos").render(tree)
+    assert rendered.count("VRF mgmt_junos is the one Junos has for its management port") == 1
 
 
 def test_each_junos_line_names_its_interface() -> None:

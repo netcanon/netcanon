@@ -1663,10 +1663,10 @@ def _os10_ranges_beside_a_ports_stanzas(count: int) -> str:
         "hostname T",
         *(
             line
-            for _number in range(count)
+            for number in range(count)
             for line in (
                 "interface ethernet1/1/1", " description own", "!",
-                "interface range ethernet1/1/1", " description from-a-range", "!",
+                "interface range ethernet1/1/1", f" description from-range-{number}", "!",
             )
         ),
     )
@@ -1822,8 +1822,10 @@ class TestParseFitsTheNumberOfItsStanzas:
             "cisco_iosxe_cli: SNMPv3 users of a group whose view is long": lambda t: len(t.snmp.v3_users),
             "opnsense: laggs over many interfaces": lambda t: len(t.lags),
             "mikrotik_routeros: pools over many networks": lambda t: len(t.dhcp_servers),
+            # One port, whatever the count (the cost is in its many own
+            # stanzas): it has the description of the last range.
             "dell_os10: ranges beside a port's own stanzas": (
-                lambda t: [i.description for i in t.interfaces].count("from-a-range")
+                lambda t: 1 + int(t.interfaces[0].description.removeprefix("from-range-"))
             ),
             # The row counts the devices: "interfaces vxlan: <n> VXLAN
             # device(s) ... state no VNI".

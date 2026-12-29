@@ -862,14 +862,24 @@ translate it again from `show running-config` as the switch prints it.
   warning ([`TROUBLESHOOTING.md`](../TROUBLESHOOTING.md) § "A
   trunk's allowed list is not what I wrote").  The vendors'
   own sentences are in the [vendor reference](../vendor-references/cisco_iosxe_cli_to_juniper_junos/vlans.md#a-trunks-untagged-vlan-and-its-allowed-list-platform-by-platform).
+- **An interface opened in more than one stanza is one interface.**
+  Its lines are applied in the order they stand, and the output has one
+  stanza.  Up to 0.9.0 the output had it twice, and VyOS, FortiOS and
+  AOS-S kept the first and lost what the second states.  Of an
+  `interface vxlan 1` in two stanzas, the one with no `no shutdown` of
+  its own lost its VNIs on every target.  A `no
+  interface` or `default interface` after the stanza and a second VRF
+  each have a row and make the job `partial` ([`../CAPABILITIES.md`](../CAPABILITIES.md) § "Cross-paradigm
+  exceptions").
 - **An interface's VRF is ahead of its addresses.**  A config can state
   the addresses in one stanza of an interface and the VRF in a later one;
   `vrf attach` is in the first stanza that is not a switched port's, the
   order the switch prints.  No page read says what the line does to an
   address that is there already.  Up to 0.9.0 it stood where the source
   had it.
-  Where the stanzas do not agree on the VRF, no line is written, a
-  review line asks you to choose one, and the job is `partial`.
+  Where interfaces that a port map gives one name are in two VRFs, no
+  line is written, a review line asks you to choose one, and the job is
+  `partial`.
 - **Another interface in VRF `mgmt`.**  AOS-CX has its port `mgmt` in a
   VRF of that name.  An interface that another platform's config has in
   a VRF `mgmt` is written with `vrf attach mgmt` under a review line, and

@@ -27,10 +27,12 @@ kind (a VRF's is :mod:`._routing_instances`), and so is what stands
 between them: a record of a kind a later statement restates (an
 interface by its name, a route by its table, destination and next
 hop: :data:`WHICH`) is taken out only where the latest record of the
-same thing before it is equal to it.  Three stanzas of one port that
-say ``uplink``, ``spare`` and ``uplink`` are kept as they are:
-folded into the first, they would end on ``spare``, where the device
-ends on ``uplink``.
+same thing before it is equal to it.  Three statements of one route
+that say one distance, another and the first again are kept as they
+are: folded into the first, they would end on the second, where the
+device ends on the third.  (The stanzas of one interface were such
+records too, until the CLI parsers read them as one:
+:mod:`.codecs._one_interface`.)
 
 :func:`each_entry_once_said` applies it where every parse ends
 (``CodecBase.parse``, after the tree is counted against the limits:

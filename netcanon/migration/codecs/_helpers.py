@@ -972,13 +972,12 @@ def wants_no_untagged_vlan(
 def native_vlan_stated(interfaces: Iterable[CanonicalInterface]) -> frozenset[str]:
     """The names of *interfaces* that have a native VLAN in some record.
 
-    A config can hold the stanza of one interface more than once, and
-    a parser that makes a record a stanza gives the native VLAN to the
-    record whose stanza states it, and to no other
-    (:meth:`TrunksByName.native_line`).  The other records of that
-    interface have none, which says nothing of what the interface
-    carries untagged: none of them is written the form for "no VLAN
-    untagged" (:func:`wants_no_untagged_vlan`).
+    A tree can hold several records of one interface (a parser that
+    makes a record a stanza, a port map that gives several ports one
+    name), and the native VLAN is on the record that states it and on
+    no other.  The others have none, which says nothing of what the
+    interface carries untagged: none of them is written the form for
+    "no VLAN untagged" (:func:`wants_no_untagged_vlan`).
     """
     return frozenset(iface.name for iface in interfaces if iface.trunk_native_vlan is not None)
 
@@ -1591,8 +1590,8 @@ class UpOrDown:
     A device applies the lines of an interface to one interface, in the
     order it meets them, whichever stanza they are in: the ``shutdown`` or
     ``no shutdown`` stated last is the interface's, and a stanza that says
-    neither changes nothing.  A parser that makes a record a stanza gave
-    the second record the platform's default.  Up to 0.9.0 a port shut in
+    neither changes nothing.  Up to 0.9.0 the parsers made a record a
+    stanza, and the second had the platform's default: a port shut in
     one stanza and described in another was up in the output of any
     renderer that writes the state of each record, its ``no shutdown``
     after the ``shutdown``, in a job that said ``completed``.
@@ -2139,8 +2138,9 @@ class TrunksByName:
     list in another -- and the device applies every line under the
     name, in the order it meets them, to ONE interface.  Whether an
     interface states an allowed list, and whether it says it is a
-    trunk, are facts about the interface and not about a stanza.  Two
-    parsers keep one record a name; four make a record a stanza.
+    trunk, are facts about the interface and not about a stanza.  The
+    parsers that use this keep one record a name; up to 0.9.0 four of
+    them made a record a stanza, and it holds for such a one too.
     Resolved a stanza, a trunk of VLAN 10 whose stanza was met again
     with only its mode line came out with a second record of the
     platform's list -- every VLAN, or from OS10 none -- and ``allowed
@@ -2243,14 +2243,16 @@ class TrunksByName:
     VLAN ids (:func:`...limits.charge`).  The platform's list is
     4,094 ids for a trunk whose stanza is two lines
     (:func:`unstated_trunk_list`), and for the first ``add`` or
-    ``remove`` of an interface (:func:`merge_trunk_allowed`).  And a
-    stanza that is met again is a record of its own with a list of
-    its own: the interface's list copied for it (:meth:`settle`).  An
-    ``add`` or a ``remove`` in such a stanza makes a list as well,
-    while the list it started from stays with the record of the
-    earlier stanza (:meth:`allowed_line`): a record that turns out to
-    be no trunk keeps the list its own stanza left.  Both are made,
-    and both are counted.  A list a line states outright is
+    ``remove`` of an interface (:func:`merge_trunk_allowed`).  And
+    where a parser makes a record a stanza, a stanza that is met
+    again is a record with a list of its own: the interface's list
+    copied for it (:meth:`settle`).  An ``add`` or a ``remove`` in
+    such a stanza makes a list as well, while the list it started
+    from stays with the record of the earlier stanza
+    (:meth:`allowed_line`): a record that turns out to be no trunk
+    keeps the list its own stanza left.  Both are made, and both are
+    counted.  A parser that keeps one record a name makes neither.
+    A list a line states outright is
     counted where its ranges are read, and once: the ids of a line
     are read one time, whatever is made of them.
 
@@ -2342,7 +2344,7 @@ class TrunksByName:
         another (``switchport trunk native vlan N``; on AOS-CX
         ``vlan trunk native N``, with ``tag`` after it or without).
 
-        For a parser that makes a record a stanza: the record of
+        For a parser that makes a record a stanza, the record of
         another stanza of the interface does not hold the native
         VLAN, and is owed no default.  A parser that keeps one
         record a name has it on the record."""

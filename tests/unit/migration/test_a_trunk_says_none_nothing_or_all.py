@@ -1211,36 +1211,42 @@ def test_a_stanza_met_twice_on_each_target(source: str, title: str, target: str)
         )
 
 
-def test_a_stanza_that_is_no_trunk_has_none() -> None:
-    """What the interface states goes to the records that are TRUNKS.
-    A second stanza that states no mode and no list (a description
-    added later, say) is a record with no mode, and is given no list
-    in the tree: an access stanza of the same name would otherwise
-    come back with an allowed line its text never had.  (A stanza
-    that is no trunk keeps a list it states itself, as IOS-XE does:
-    `test_a_list_on_a_port_that_is_no_trunk`.)"""
-    for second, mode in (("description uplink", None), ("switchport mode access", "access")):
+def test_a_second_stanza_that_states_no_list() -> None:
+    """The stanzas of an interface are one record.  A second stanza
+    that states no mode and no list (a description added later, say)
+    leaves the trunk as it is; one that states another mode makes the
+    port that, and it keeps the list it has stated, as IOS-XE does
+    (`test_a_list_on_a_port_that_is_no_trunk`)."""
+    for second, mode in (("description uplink", "trunk"), ("switchport mode access", "access")):
         text = _met_again("cisco_iosxe_cli", _iosxe(f"{_ALLOWED} 10"), second)
         parsed = get_codec("cisco_iosxe_cli").parse(text)
         records = [iface for iface in parsed.interfaces if iface.name == "GigabitEthernet1/0/1"]
         assert [(iface.switchport_mode, iface.trunk_allowed_vlans) for iface in records] == [
-            ("trunk", [10]), (mode, []),
+            (mode, [10]),
         ], second
 
 
 def test_each_record_has_a_list_of_its_own() -> None:
     """Two records of one interface are not handed one list object: a
-    pass that edits one in place would edit both.  The second stanza
-    states a description as well, so the two records differ and both
-    are kept: two records equal in every field are one entry stated
-    twice, which the parse makes one (`_stated_twice`), and the hazard
-    is the records that stay two."""
+    pass that edits one in place would edit both.  A parser that keeps
+    one record a name makes none such; :class:`TrunksByName` holds to it
+    for one that does."""
+    trunks = TrunksByName("cisco_nxos")
+    trunks.says_trunk("a")
+    trunks.allowed_is("a", [10])
+    first, second = (
+        trunks.made("a", CanonicalInterface(name="a", switchport_mode="trunk")) for _ in range(2)
+    )
+    trunks.settle()
+    assert first.trunk_allowed_vlans == second.trunk_allowed_vlans == [10]
+    assert first.trunk_allowed_vlans is not second.trunk_allowed_vlans
+    # ... and the parser's one record has the list and what is stated
+    # beside the second mode line.
     first_lines, _second, _carried = TWICE[("cisco_nxos", "its list, then the mode line again")]
     text = _met_again("cisco_nxos", _WRITERS["cisco_nxos"](*first_lines), _MODE, "description again")
     parsed = get_codec("cisco_nxos").parse(text)
-    first, second = (iface for iface in parsed.interfaces if iface.switchport_mode == "trunk")
-    assert first.trunk_allowed_vlans == second.trunk_allowed_vlans == [10]
-    assert first.trunk_allowed_vlans is not second.trunk_allowed_vlans
+    (port,) = (iface for iface in parsed.interfaces if iface.switchport_mode == "trunk")
+    assert (port.trunk_allowed_vlans, port.description) == ([10], "again")
 
 
 #: Two port-channels written with a space before the number, as an
@@ -1414,10 +1420,8 @@ def test_the_mode_line_may_come_second(source: str) -> None:
 @pytest.mark.parametrize("source", _KEEPS_A_TRUNK_LINE)
 def test_the_mode_line_in_another_stanza(source: str) -> None:
     """The trunk line in one stanza and the mode line in the next is
-    one interface, which says it is a trunk.  IOS-XE and NX-OS make a
-    record a stanza, and the record of the stanza that states no mode
-    is that trunk as well: every record of the name is a trunk of the
-    platform's list."""
+    one interface, which says it is a trunk: every record of the name
+    is a trunk of the platform's list."""
     parsed = get_codec(source).parse(_met_again(source, _no_mode_line(source, _NATIVE), _MODE))
     records = _records(parsed, _the_port(source))
     assert records, source
@@ -1430,13 +1434,11 @@ def test_the_mode_line_in_another_stanza(source: str) -> None:
 def test_the_mode_stated_last_decides(source: str) -> None:
     """...where the mode stated LAST is trunk.  A trunk, then an `add`
     in a stanza of no mode, then `switchport mode access`: the device
-    has an access port at the end, and the record of the `add` is
-    made no trunk.  (The record of the first stanza is still a trunk,
-    by its own mode line: a record a stanza, as before.)"""
+    has an access port at the end, and so has the tree."""
     text = _met_again(source, _met_again(source, _WRITERS[source](f"{_ALLOWED} 10"), f"{_ALLOWED} add 100"),
                       "switchport mode access")
     records = _records(get_codec(source).parse(text), _the_port(source))
-    assert [iface.switchport_mode for iface in records] == ["trunk", None, "access"], source
+    assert [iface.switchport_mode for iface in records] == ["access"], source
 
 
 @pytest.mark.parametrize("source", ["arista_eos", "cisco_nxos"])

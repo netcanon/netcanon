@@ -664,6 +664,14 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   an IOS XR config whose interfaces hold a submode before their own
   lines with 0.7.7 or earlier, translate it again: its addresses, MTU,
   VRF and `shutdown` after the submode were not carried.
+- **An interface opened in more than one stanza is one interface.**
+  Its lines are applied in the order they stand, and the output has one
+  stanza.  Up to 0.9.0 the output had it twice, and VyOS, FortiOS and
+  AOS-S kept the first and lost what the second states.  A `no
+  interface` or `default interface` after the stanza, a short form of
+  the name beside the long one, and a second VRF each have a row and make
+  the job `partial` ([`../CAPABILITIES.md`](../CAPABILITIES.md) § "Cross-paradigm
+  exceptions").
 - **Up or shut.**  An interface is shut by `shutdown` and up without
   it.  Where its stanza is opened more than once the word stated last
   holds, `no shutdown` included, which a router does not print.  ⚠️ Up
@@ -724,8 +732,9 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   router refuses a change of VRF while an address is there; whether the
   order counts within one commit is not established.  Up to 0.9.0 the
   line stood where the source had it.
-  Where the stanzas do not agree on the VRF, no line is written, a
-  review line asks you to choose one, and the job is `partial`.
+  Where interfaces that a port map gives one name are in two VRFs, no
+  line is written, a review line asks you to choose one, and the job is
+  `partial`.
 - **An NTP or syslog server of a VRF other than `default` is left
   out.**  `server vrf <name> <address>` in the `ntp` block (or `ntp
   server vrf <name> <address>` on one line) and

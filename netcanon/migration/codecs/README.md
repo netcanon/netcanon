@@ -1918,6 +1918,23 @@ the policy locally:
   `not read` goes on the record (`_replication_unknown`), and `rows()`
   is the Tier-3 row for the lines with no reading.
 
+* **`netcanon/migration/codecs/_one_interface.py`** -- one interface,
+  however many stanzas a config opens it in.  Give `scan_stanzas`
+  `one_of=lambda m: one_interface(<the name the header gives>)`, and a
+  header met again goes on with the record of the first.  Name in
+  `place` every key of your scratch that says where in a stanza the
+  reader is (an open VRRP block, an indent): a stanza that ends inside
+  a block must not leave it open for the next one, and
+  `tests/unit/migration/test_a_stanza_met_again_goes_on.py` asks each
+  parser for that.  `rows_of_headers` makes the rows that hold the job
+  for what the headers say and no record holds: an interface a later
+  `no interface` or `default interface` takes back, and one that is
+  also written by a short form of its name.  A reader that walks the
+  headers itself does not go through `scan_stanzas`: keep what it reads
+  by `one_interface(<name>)` as well (the AOS-CX VTEP), and pass the
+  LAGs through `members_as_recorded`, so that a member has the name of
+  its record.  Used by IOS-XE CLI, NX-OS,
+  OS10, AOS-CX and IOS XR; the EOS parser finds its record by name.
 * **`netcanon/migration/codecs/_vlan_stanzas.py`** -- the `vlan`
   stanzas of a config where one header may open several (`vlan
   20-22,30`: EOS, IOS-XE CLI, NX-OS, AOS-CX).  `VLAN_LIST_RE` is such a

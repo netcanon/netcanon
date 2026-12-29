@@ -281,7 +281,20 @@ def test_nxos_has_the_vrf_ahead_of_every_address(first: str, second: str, writte
     assert not _rows(job) and not [said for said in job.warnings if "VRF" in said]
 
 
-@pytest.mark.parametrize("ahead", ["", f" description a\n{_SECOND}"])
+def _on_one_name(*stanzas: str):
+    """Each of *stanzas* is a port of its own, and a port map gives all of
+    them one name: an NX-OS output with several stanzas of that name."""
+    names = [f"GigabitEthernet1/0/{5 + at}" for at in range(len(stanzas))]
+    text = "hostname sw\n!\nvlan 20\n!\n" + "".join(
+        f"interface {name}\n{lines}!\n" for name, lines in zip(names, stanzas, strict=True)
+    ) + "end\n"
+    return run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec("cisco_nxos"), text,
+        port_rename_map=dict.fromkeys(names, "Ethernet1/0/5"),
+    )
+
+
+@pytest.mark.parametrize("ahead", [(), (" description a\n",)])
 @pytest.mark.parametrize("switched", [
     " switchport mode access\n switchport access vlan 20\n",
     " switchport mode trunk\n switchport trunk allowed vlan 20\n",
@@ -291,26 +304,25 @@ def test_nxos_has_the_vrf_ahead_of_every_address(first: str, second: str, writte
     (" ipv6 address dhcp\n", _NXOS_CLIENT),
     ("", ""),
 ])
-def test_nxos_has_no_vrf_on_a_switched_stanza(ahead: str, switched: str, lines: str, written: str) -> None:
+def test_nxos_has_no_vrf_on_a_switched_stanza(ahead: tuple[str, ...], switched: str, lines: str, written: str) -> None:
     """A switched port refuses ``vrf member``, and a port that is made one
     keeps no VRF: it is in the first stanza after that."""
-    job = _job("cisco_nxos", "GigabitEthernet1/0/5", ahead + switched + _SECOND + _VRF + lines)
+    job = _on_one_name(*ahead, switched, _VRF + lines)
     assert job.rendered.count("vrf member RED") == 1
+    assert job.rendered.count("interface Ethernet1/0/5\n") == len(ahead) + 2
     last = job.rendered.rindex("interface Ethernet1/0/5\n")
     assert f"  no switchport\n  vrf member RED\n{written}" in job.rendered[last:], job.rendered
 
 
 def test_nxos_has_the_vrf_ahead_of_the_addresses_after_a_switched_stanza() -> None:
-    lines = f" switchport mode access\n{_SECOND}{_ADDRESS}{_SECOND}{_VRF}"
-    job = _job("cisco_nxos", "GigabitEthernet1/0/5", lines)
+    job = _on_one_name(" switchport mode access\n", _ADDRESS, _VRF)
     assert job.rendered.count("vrf member RED") == 1
     assert "  no switchport\n  vrf member RED\n  ip address 198.51.100.1/24\n" in job.rendered
 
 
 def test_nxos_leaves_a_port_that_is_switched_in_every_stanza_as_it_was() -> None:
     switched = " switchport mode access\n switchport access vlan 20\n"
-    lines = f"{switched}{_SECOND}{switched}{_VRF} ipv6 address dhcp\n"
-    job = _job("cisco_nxos", "GigabitEthernet1/0/5", lines)
+    job = _on_one_name(switched, f"{switched}{_VRF} ipv6 address dhcp\n")
     assert job.rendered.count("vrf member RED") == 1
     assert job.rendered.count(_NXOS_CLIENT) == 1
 
@@ -318,8 +330,7 @@ def test_nxos_leaves_a_port_that_is_switched_in_every_stanza_as_it_was() -> None
 @pytest.mark.parametrize("client", ["", " ipv6 address dhcp\n"])
 def test_nxos_picks_none_of_two_vrfs(client: str) -> None:
     other = _VRF.replace("RED", "BLUE")
-    lines = f" no switchport\n{_VRF}{_ADDRESS}{_SECOND}{other}{client}"
-    job = _job("cisco_nxos", "GigabitEthernet1/0/5", lines)
+    job = _on_one_name(f" no switchport\n{_VRF}{_ADDRESS}", f"{other}{client}")
     assert "vrf member" not in job.rendered.replace("no `vrf member`", "")
     assert job.rendered.count("more than one VRF for this interface (RED, BLUE)") == 1
     assert "  ip address 198.51.100.1/24\n" in job.rendered
@@ -340,8 +351,8 @@ def test_nxos_has_no_client_on_another_kind_of_interface() -> None:
 def test_nxos_has_ten_ipv6_clients_beside_ten_ipv4_ones() -> None:
     def job_of(count: int):
         lines = " no switchport\n ip address dhcp\n ipv6 address dhcp\n"
-        return _job("cisco_nxos", "GigabitEthernet1/0/1", lines + "".join(
-            f"!\ninterface GigabitEthernet1/0/{n}\n{lines}" for n in range(2, count + 1)
+        return _job("cisco_nxos", "GigabitEthernet2/0/1", lines + "".join(
+            f"!\ninterface GigabitEthernet2/0/{n}\n{lines}" for n in range(2, count + 1)
         ))
 
     ten = job_of(10)
@@ -350,7 +361,7 @@ def test_nxos_has_ten_ipv6_clients_beside_ten_ipv4_ones() -> None:
     eleven = job_of(11)
     assert eleven.rendered.count(_NXOS_CLIENT) == 10
     assert eleven.rendered.count("takes at most 10 IPv6 DHCP clients") == 1
-    last = eleven.rendered.split("interface Ethernet1/0/11\n", 1)[1]
+    last = eleven.rendered.split("interface Ethernet2/0/11\n", 1)[1]
     assert "takes at most 10 IPv6 DHCP clients" in last and "ipv6 address dhcp\n" not in last
     assert eleven.status.value == "partial"
 

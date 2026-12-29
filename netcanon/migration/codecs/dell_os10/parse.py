@@ -197,6 +197,7 @@ from .._helpers import (
 )
 from .._hsrp import Unread, group_number
 from .._input_shape import detect_input_shape
+from .._one_interface import one_interface, rows_of_headers
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
@@ -1427,6 +1428,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.routing_instances = _parse_routing_instances(raw)
     intent.interfaces, vrrp_rows = _parse_interfaces(raw)
     vrrp_rows += _vrrp_version_held(raw, intent.interfaces)
+    intent.dropped_tier3_sections.extend(rows_of_headers(
+        raw, _IFACE_RE.match, _iface_name, intent.interfaces,
+    ))
     intent.static_routes, route_rows = _parse_static_routes(raw)
     intent.dropped_tier3_sections.extend(route_rows)
     intent.lags = _parse_lags(raw)
@@ -1877,6 +1881,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
         vm = _VRF_FORWARDING_RE.match(line)
         if vm:
             current["vrf"] = vm.group(1)
+            stated.vrf(current["name"], vm.group(1))
             return
 
         if trunks.layer_line(current["trunk_key"], line):
@@ -1932,6 +1937,8 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
         on_line=_on_line,
         build=_build,
         is_terminator=_column_zero_terminator,
+        one_of=lambda m: one_interface(_iface_name(m)),
+        place=("_vrrp_gid", "_vrrp_indent"),
     )
     # A trunk with no allowed line carries what the platform's trunk
     # carries by default: on OS10 its untagged (access) VLAN and no

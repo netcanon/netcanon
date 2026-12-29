@@ -1139,6 +1139,16 @@ translate it again from `show running-config` as the device prints it.
   takes its interface with it.  ⚠️ Up to 0.8.2 the CLI codec wrote
   some of these again under the old name, renamed or dropped.  See
   [`../CAPABILITIES.md`](../CAPABILITIES.md) § D1.
+- **An interface opened in more than one stanza is one interface.**
+  Its lines are applied in the order they stand, and the output has
+  one stanza.  Up to 0.9.0 the CLI codec made an interface of each
+  stanza: the output had it twice, and VyOS, FortiOS and AOS-S kept
+  the first and lost what the second states.  See
+  [`../CAPABILITIES.md`](../CAPABILITIES.md) § "Cross-paradigm exceptions"
+  for what is said
+  in a row and makes the job `partial` instead (a `no
+  interface` or `default interface` after the stanza, a short form of
+  the name beside the long one, a second VRF).
 - **A trunk's allowed list means what it says.**  A trunk with no
   `switchport trunk allowed vlan` line is read as a trunk of EVERY
   VLAN — the IOS-XE default — and reaches another vendor as that
@@ -1149,15 +1159,7 @@ translate it again from `show running-config` as the device prints it.
   an interface whose stanza is met twice has ONE list: `add 30` in a
   second stanza is added to the list the first one stated, and a
   second stanza that says `switchport mode trunk` and states no list
-  is a trunk of that same list.  The interface is still two records
-  in the tree, each with the whole list: IOS-XE writes its stanza
-  twice, AOS-S keeps the first, and the job warns that two source
-  ports map to one name (the one port, twice).  Merge the stanzas
-  before pasting for a clean output.  A stanza of trunk lines and no mode
-  line, of an interface whose mode stated last (in another stanza)
-  is trunk, is a record of that trunk; up to 0.8.2 it was a record
-  of no mode, and an `add` in it was not carried on NX-OS, OS10,
-  AOS-CX or AOS-S.  As a target:
+  is a trunk of that same list.  As a target:
   every VLAN is written as a trunk with no allowed line, which is
   what the device prints for its default (never the ids, which are
   one line of some 19,000 characters); no VLAN is `switchport trunk
@@ -1362,8 +1364,9 @@ translate it again from `show running-config` as the device prints it.
   the line is in the first stanza that is not a switched port's.  ⚠️ Up
   to 0.9.0 it stood where the source had it, and the device lost the
   addresses of the stanzas before.
-  Where the stanzas do not agree on the VRF, no line is written, a
-  review line asks you to choose one, and the job is `partial`.
+  Where interfaces that a port map gives one name are in two VRFs, no
+  line is written, a review line asks you to choose one, and the job is
+  `partial`.
 - **A route whose next hop is in another VRF is left out** (CLI
   codec).  `global` after a VRF route's next hop says the next hop
   is in the global table (Cisco, IOS IP Routing command reference,

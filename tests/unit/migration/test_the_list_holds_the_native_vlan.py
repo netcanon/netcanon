@@ -3180,14 +3180,14 @@ class TestTheCheckItself:
 
     def test_a_native_line_in_another_stanza(self) -> None:
         """An interface whose stanza is in the text twice states its
-        native VLAN once: the record of the other stanza is owed no
-        default, and the port carries what the interface states."""
+        native VLAN once: it is owed no default, and carries what it
+        states."""
         text = _iosxe("switchport trunk native vlan 30", "switchport trunk allowed vlan 1,20,30").replace(
             "end\n", "interface GigabitEthernet1/0/1\n description again\n!\nend\n",
         )
         tree = get_codec("cisco_iosxe_cli").parse(text)
         records = [iface for iface in tree.interfaces if iface.name == "GigabitEthernet1/0/1"]
-        assert [iface.trunk_native_vlan for iface in records] == [30, None]
+        assert [iface.trunk_native_vlan for iface in records] == [30]
         assert left_unfilled(tree, "cisco_iosxe_cli", text) == []
         for ports in (read_tree(tree, "cisco_iosxe_cli"), read_text(text, "cisco_iosxe_cli")):
             assert ports["GigabitEthernet1/0/1"].untagged == 30

@@ -183,8 +183,9 @@ def test_the_row_names_each_place_and_how_many_and_no_value() -> None:
     twice, _once = SOURCES["cisco_iosxe_cli"]
     (row,) = _said(get_codec("cisco_iosxe_cli").parse(twice))
     assert row == (
-        "stated twice: 5 entry(ies) equal in every field to one stated before "
-        "(dns_servers: 1, ntp_servers: 1, interfaces: 1, static_routes: 1, "
+        "stated twice: 6 entry(ies) equal in every field to one stated before "
+        "(dns_servers: 1, ntp_servers: 1, interfaces.ipv4_addresses: 1, "
+        "interfaces.vrrp_groups.virtual_ips: 1, static_routes: 1, "
         "radius_servers: 1): the device holds each once, and each is written once"
     )
     for value in ("192.0.2", "10.0.0.0", "198.51.100", "fakeRadiusKey", "GigabitEthernet1"):

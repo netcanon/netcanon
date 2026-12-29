@@ -28,6 +28,26 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An interface opened in more than one stanza is one interface.**  From
+  IOS-XE CLI, NX-OS, OS10, AOS-CX and IOS XR the lines of an interface
+  are applied in the order they stand, whichever of its stanzas they are
+  in, as EOS configs have been read.  Up to 0.9.0 each stanza was an
+  interface of its own: onto VyOS, FortiOS and AOS-S what only the second
+  one states was lost (an address, a description, an MTU, a VRF), in jobs
+  that said `completed`, and VyOS did not say so in the output either.
+  The other targets wrote the interface twice.  From AOS-CX a second
+  `interface vxlan 1` stanza with no `no shutdown` of its own lost its
+  VNIs onto every target; and a LAG whose name is written in two letter
+  cases was two LAGs from AOS-CX and IOS XR.  A device prints an interface
+  once; a config merged or typed by hand can hold it twice.  If you
+  translated such a config with 0.9.0 or earlier, translate it again.
+- **Three things about such an interface hold the job.**  A `no interface`
+  or `default interface` after its stanza is not read, so the output
+  still has what stands ahead of it; an interface that is also written by
+  a short form of its name (`Gi1/0/1` beside `GigabitEthernet1/0/1`) is
+  two stanzas in the output; and of two VRFs the output has the last,
+  with the addresses stated ahead of it, which some devices remove.  Each
+  now has a row that names the interface, and the job is `partial`.
 - **A port that is shut stays shut when its stanza is opened again.**  An
   interface is up or shut by the word it states last, in whichever of
   its stanzas.  Up to 0.9.0 a second stanza that said neither was read as

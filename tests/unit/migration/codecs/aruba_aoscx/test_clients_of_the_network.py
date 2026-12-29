@@ -28,12 +28,13 @@ _ROUTED = " no switchport\n"
 _DHCPV6_LINES = ["ipv6 address link-local", "ipv6 dhcp"]
 
 
-def _job(*stanzas: tuple[str, str], target: str = "aruba_aoscx"):
+def _job(*stanzas: tuple[str, str], target: str = "aruba_aoscx", port_map: dict[str, str | None] | None = None):
     text = "hostname sw\n!\nvlan 10,20,30\n!\n" + "".join(
         f"interface {name}\n{lines}!\n" for name, lines in stanzas
     )
     return run_plan_with_checked_names(
-        get_codec("cisco_iosxe_cli"), get_codec(target), text + "end\n", port_rename_map={},
+        get_codec("cisco_iosxe_cli"), get_codec(target), text + "end\n",
+        port_rename_map=port_map or {},
     )
 
 
@@ -222,8 +223,12 @@ def test_a_port_that_takes_no_address_has_no_client(extra: list[tuple[str, str]]
 
 
 def test_a_port_with_a_switched_stanza_first_has_the_client_in_the_other() -> None:
-    name = "GigabitEthernet1/0/5"
-    job = _job((name, " switchport mode access\n switchport access vlan 20\n"), (name, _AUTO))
+    """Two stanzas of one name in the output, as a port map makes them."""
+    names = ("GigabitEthernet1/0/5", "GigabitEthernet1/0/6")
+    job = _job(
+        (names[0], " switchport mode access\n switchport access vlan 20\n"), (names[1], _AUTO),
+        port_map=dict.fromkeys(names, "1/1/5"),
+    )
     switched, routed = _stanzas(job.rendered, "1/1/5")
     assert "no routing" in switched and not [line for line in switched if "autoconfig" in line]
     assert routed == ["no shutdown", "ipv6 address autoconfig"]

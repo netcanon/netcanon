@@ -627,14 +627,23 @@ distributed-anycast-gateway concept at all:
   are not acted on and not in the output, and a row names the port
   (`disabled: interface <name> switchport`).  ⚠️ Up to 0.9.0 they won,
   and the port was in the VLAN on the target.
-- **An interface whose stanzas state two VRFs is written in none.**
+- **An interface opened in more than one stanza is one interface.**
+  Its lines are applied in the order they stand, and the output has one
+  stanza.  Up to 0.9.0 the output had it twice, and VyOS, FortiOS and
+  AOS-S kept the first and lost what the second states.  A `no
+  interface` or `default interface` after the stanza, a short form of
+  the name beside the long one, and a second VRF each have a row and make
+  the job `partial` ([`../CAPABILITIES.md`](../CAPABILITIES.md) § "Cross-paradigm
+  exceptions").
+- **An interface's VRF is ahead of its addresses.**
   `ip vrf forwarding` is in the first stanza of an interface that is not a
   switched port's, ahead of every address, as in Dell's steps: OS10
   refuses to move an interface that has an address, by Dell's page on the
   management VRF (read as a search excerpt; no page read says it of
   another port).  Up to 0.9.0 the line stood where the source had it.
-  Where the stanzas do not agree on the VRF, no line is written, a
-  review line asks you to choose one, and the job is `partial`.
+  Where interfaces that a port map gives one name are in two VRFs, no
+  line is written, a review line asks you to choose one, and the job is
+  `partial`.
 - **Another interface in VRF `management`.**  By Dell's guide only
   management interfaces can be in it (read as a search excerpt).  An
   interface that another platform's config has in a VRF `management` is

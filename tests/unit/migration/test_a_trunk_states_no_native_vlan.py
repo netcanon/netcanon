@@ -38,7 +38,6 @@ from typing import Any
 import pytest
 
 from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalInterface
-from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs._helpers import (
     TrunksByName,
     every_native_vlan_tagged,
@@ -282,7 +281,7 @@ class TestAPortThatDoesNotSayItIsATrunk:
     trunk lines in another mode, or in none, is given nothing from
     it -- as it is given nothing of the platform's list."""
 
-    def test_iosxe_in_another_mode(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_iosxe_in_another_mode(self) -> None:
         """IOS-XE keeps trunk lines on a port in any mode.  The record
         has its list and NO native VLAN, and the port is on no VLAN's
         member list: it is no trunk."""
@@ -298,18 +297,12 @@ class TestAPortThatDoesNotSayItIsATrunk:
         ports, one, _tree = read(IOSXE, config(IOSXE, ("switchport mode dynamic auto",)))
         assert ports == [("dynamic auto", None, True)] and one is None
         # A second stanza of the name that says it is a trunk makes a
-        # trunk of the INTERFACE: the record of the stanza that states
-        # its list and no mode is that trunk too, and has the default.
-        # (Up to 0.8.2 it was no trunk, and had none.)  The two records
-        # then state the same, and the parse makes them one, as an
-        # entry stated twice (`_stated_twice`); without that, both.
+        # trunk of the INTERFACE, with the list the first one states,
+        # and it has the default.  (Up to 0.8.2 the record of the first
+        # stanza was no trunk, and had none.)
         twice = config(IOSXE, (allowed(IOSXE, "1,10,20"),), TRUNK[IOSXE], names=(port(IOSXE),) * 2)
         ports, one, _tree = read(IOSXE, twice)
         assert ports == [("trunk", 1, True)] and one == ([], [port(IOSXE)])
-        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
-        ports, one, _tree = read(IOSXE, twice)
-        assert ports == [("trunk", 1, True), ("trunk", 1, True)] and one == ([], [port(IOSXE)])
-        monkeypatch.undo()
         ports, _one, _tree = read(IOSXE, config(IOSXE, (native(IOSXE, 99),)))
         assert ports == [(None, 99, False)]
 
@@ -362,29 +355,27 @@ class TestAnInterfaceNotAStanza:
     @pytest.mark.parametrize("codec", [IOSXE, NXOS])
     def test_a_native_line_in_the_other_stanza(self, codec: str) -> None:
         """Two stanzas of one interface, each of which says it is a
-        trunk, so each record has the interface's list -- and one
-        states the native VLAN.  The record of the other is owed no
-        default: the interface has a native VLAN."""
+        trunk, and one states the native VLAN.  The interface has that
+        one, whichever stanza is first, and is owed no default."""
         first = (*TRUNK[codec], native(codec, 99), allowed(codec, "1,10,20"))
         for order in ((first, TRUNK[codec]), (TRUNK[codec], first)):
             text = config(codec, *order, names=(port(codec), port(codec)))
             tree = get_codec(codec).parse(text)
-            assert [iface.trunk_allowed_vlans for iface in tree.interfaces] == [[1, 10, 20], [1, 10, 20]], order
-            assert sorted(str(iface.trunk_native_vlan) for iface in tree.interfaces) == ["99", "None"], order
+            assert [iface.trunk_allowed_vlans for iface in tree.interfaces] == [[1, 10, 20]], order
+            assert [iface.trunk_native_vlan for iface in tree.interfaces] == [99], order
             assert [vlan.untagged_ports for vlan in tree.vlans if vlan.id == 1] == [[]], order
 
     def test_aoscx_a_native_line_in_the_other_stanza(self) -> None:
         """AOS-CX states a trunk by its ``vlan trunk`` lines, so a
         stanza that states only the native VLAN is a trunk's, and so
-        is one that states only the list.  The record of the second
-        is owed no default -- the interface has a native VLAN -- and
-        ONE ``vlan trunk native`` line comes back, the one stated."""
+        is one that states only the list.  The interface has a native
+        VLAN, and is owed no default: ONE ``vlan trunk native`` line comes back, the one stated."""
         listed, stated = (allowed(AOSCX, "1,10,20"),), (native(AOSCX, 20),)
         for order in ((listed, stated), (stated, listed)):
             text = config(AOSCX, *order, names=(port(AOSCX), port(AOSCX)))
             tree = get_codec(AOSCX).parse(text)
-            assert [iface.switchport_mode for iface in tree.interfaces] == ["trunk", "trunk"], order
-            assert sorted(str(iface.trunk_native_vlan) for iface in tree.interfaces) == ["20", "None"], order
+            assert [iface.switchport_mode for iface in tree.interfaces] == ["trunk"], order
+            assert [iface.trunk_native_vlan for iface in tree.interfaces] == [20], order
             assert [vlan.untagged_ports for vlan in tree.vlans if vlan.id == 1] == [[]], order
             written = [line for line in _lines(AOSCX, text) if line.startswith("vlan trunk native")]
             assert written == ["vlan trunk native 20"], order
@@ -393,34 +384,36 @@ class TestAnInterfaceNotAStanza:
     def test_no_form_in_the_other_stanza(self, target: str) -> None:
         """...and on the three ``switchport`` targets: one stanza
         states native VLAN 10, the other says trunk with a list that
-        holds VLAN 1 and 10.  The record of the second has no native
-        VLAN, and is written no form for "no VLAN untagged" -- no
-        ``tag`` on EOS, no review line on IOS-XE or NX-OS -- since the
-        interface has a native VLAN.  (EOS's parser keeps one record a
-        name, so the two records come from an IOS-XE text there.)
-        Read back, the interface's native VLAN is the one it states."""
+        holds VLAN 1 and 10.  The interface is written no form for "no
+        VLAN untagged" -- no ``tag`` on EOS, no review line on IOS-XE
+        or NX-OS -- since it has a native VLAN.  Nor is it where the
+        tree has a record of each stanza, as from a parser that keeps
+        them apart, and the second has no native VLAN.  Read back, the
+        interface's native VLAN is the one it states."""
         source = IOSXE if target == EOS else target
         stated = (*TRUNK[source], native(source, 10))
         listed = (*TRUNK[source], allowed(source, "1,10"))
         for order in ((stated, listed), (listed, stated)):
             tree = get_codec(source).parse(config(source, *order, names=(port(source), port(source))))
-            assert [iface.trunk_allowed_vlans for iface in tree.interfaces] == [[1, 10], [1, 10]], order
-            assert sorted(str(iface.trunk_native_vlan) for iface in tree.interfaces) == ["10", "None"], order
-            rendered = get_codec(target).render(tree)
-            out = [line.strip() for line in rendered.splitlines()]
-            assert "switchport trunk native vlan tag" not in out, (order, out)
-            assert "vlan dot1q tag native" not in out, (order, out)
-            assert not [line for line in out if line.startswith("! review")], (order, out)
-            back = get_codec(target).parse(rendered).interfaces
-            if target == EOS:
+            assert [iface.trunk_allowed_vlans for iface in tree.interfaces] == [[1, 10]], order
+            assert [iface.trunk_native_vlan for iface in tree.interfaces] == [10], order
+            apart = tree.model_copy(deep=True)
+            other = apart.interfaces[0].model_copy(deep=True)
+            other.trunk_native_vlan = None
+            apart.interfaces.insert(len(apart.interfaces) if order[0] is stated else 0, other)
+            for held in (tree, apart):
+                rendered = get_codec(target).render(held)
+                out = [line.strip() for line in rendered.splitlines()]
+                assert "switchport trunk native vlan tag" not in out, (order, out)
+                assert "vlan dot1q tag native" not in out, (order, out)
+                assert not [line for line in out if line.startswith("! review")], (order, out)
+                back = get_codec(target).parse(rendered).interfaces
                 assert [iface.trunk_native_vlan for iface in back] == [10], order
-            else:
-                assert sorted(str(iface.trunk_native_vlan) for iface in back) == ["10", "None"], order
 
     def test_the_words_in_the_other_stanza(self) -> None:
         lines = (*TRUNK[IOSXE], allowed(IOSXE, "1,10,20"))
         text = config(IOSXE, lines, ("switchport trunk native vlan tag",), names=(port(IOSXE), port(IOSXE)))
-        assert [iface.trunk_native_vlan for iface in get_codec(IOSXE).parse(text).interfaces] == [None, None]
+        assert [iface.trunk_native_vlan for iface in get_codec(IOSXE).parse(text).interfaces] == [None]
 
     def test_by_hand(self) -> None:
         """``TrunksByName`` itself: the default is given after the

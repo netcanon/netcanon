@@ -185,6 +185,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
+from .._one_interface import members_as_recorded, one_interface, rows_of_headers
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
@@ -1278,6 +1279,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     stated = _address_lines()
     intent.interfaces = _parse_interfaces(raw, unread_ends, stated)
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
+    intent.dropped_tier3_sections.extend(rows_of_headers(
+        raw, _IFACE_RE.match, _header_name, intent.interfaces,
+    ))
     intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
 
     # VRF declarations (top-level ``vrf <name>`` stanzas: description +
@@ -1295,7 +1299,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # Bundle-Ether LAGs + local users (Phase 2).
     hashed: dict[str, None] = {}
-    intent.lags = _parse_lags(raw, hashed)
+    intent.lags = members_as_recorded(_parse_lags(raw, hashed), intent.interfaces)
     if hashed:
         intent.dropped_tier3_sections.append(
             hash_not_read_row("interface bundle load-balancing hash", hashed),
@@ -1612,6 +1616,7 @@ def _parse_interfaces(
         vm = _INDENTED_VRF_RE.match(line)
         if vm:
             current["vrf"] = vm.group(1)
+            stated.vrf(current["name"], vm.group(1))
             return
         words = line.split()
         if (
@@ -1648,6 +1653,8 @@ def _parse_interfaces(
         open_scratch=lambda m: _new_iface_scratch(_header_name(m)),
         on_line=_on_line,
         build=_build_canonical_interface,
+        one_of=lambda m: one_interface(_header_name(m)),
+        place=("body_indent",),
     )
     states.settle(interfaces)
     return interfaces
@@ -2188,13 +2195,18 @@ def _parse_lags(
     mode_by_lag: dict[str, str] = {}
     declared: set[str] = set()
     current_iface: str | None = None
+    current_lag: str | None = None  # set when the current stanza is a bundle
     # The open stanza's depth, as :func:`_parse_interfaces` keeps it: a
     # ``bundle id`` under a submode is not the port's.
     depth: dict = {"body_indent": None}
 
     def _note_header(name: str) -> None:
-        if re.fullmatch(r"bundle-ether\d+", name, re.IGNORECASE):
-            declared.add(name)
+        nonlocal current_lag
+        m = re.fullmatch(r"bundle-ether(\d+)", name, re.IGNORECASE)
+        # The name a ``bundle id`` line gives it, in whichever letter case.
+        current_lag = f"Bundle-Ether{int(m.group(1))}" if m else None
+        if current_lag:
+            declared.add(current_lag)
 
     for line in ticked(raw.splitlines()):
         m = _IFACE_RE.match(line)
@@ -2217,10 +2229,10 @@ def _parse_lags(
             continue
         if (
             hashed is not None
-            and current_iface in declared
+            and current_lag is not None
             and _BUNDLE_HASH_RE.match(line)
         ):
-            hashed[current_iface] = None
+            hashed[current_lag] = None
             continue
         bm = _BUNDLE_ID_RE.match(line)
         if bm:

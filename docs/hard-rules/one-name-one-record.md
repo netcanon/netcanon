@@ -53,6 +53,31 @@ word; what a later change teaches about the rule is added here.
   `tests/unit/migration/test_an_entry_stated_twice.py`, which types
   each grammar's statements twice and once and holds the two to one
   tree and one output on every target.
+  **And an interface opened twice is one interface.**  Five CLI
+  parsers made a record of each stanza, and the targets did three
+  different things with two records of one name: most wrote two
+  stanzas, which the device reads as one; VyOS, FortiOS and AOS-S
+  wrote the first and lost what the second one states, VyOS without
+  a word, in jobs that said `completed`.  Whatever one stanza says
+  that the other does not had to be mended a value at a time (the
+  allowed list, the native VLAN, up or shut, the tag of a
+  sub-interface), and each mend came after a loss.  The parser now
+  goes on with the record of the first stanza, as the device does
+  (`one_of` of `scan_stanzas`,
+  `netcanon/migration/codecs/_one_interface.py`).  What it took.  A
+  block that is open where a stanza ends (VRRP, HSRP, an address
+  family) must not be open where the next begins.  A line that takes
+  the interface back between two stanzas is not read, so the merge
+  joins what the device has thrown away: it has a row that holds the
+  job.  And two records that disagreed were a sign a renderer could
+  see -- two VRFs on one interface held the job because the records
+  were two -- which one record does not give: the parser says it now.
+  When records are made one, ask what was read from their being two.
+  **The blind spot:** no committed config opens an interface twice, so
+  every comparison over the captures says nothing of it either way.
+  Guarded by
+  `tests/unit/migration/test_a_stanza_met_again_goes_on.py`, which
+  holds two stanzas to the tree and to every output of one.
 
 ---
 

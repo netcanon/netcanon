@@ -121,6 +121,7 @@ from .._helpers import (
 )
 from .._hsrp import Groups, Unread, group_number
 from .._input_shape import detect_input_shape
+from .._one_interface import members_as_recorded, one_interface, rows_of_headers
 from .._scanner import (
     Body,
     ends_anywhere,
@@ -1272,6 +1273,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(hsrp_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_read.rows())
     intent.dropped_tier3_sections.extend(modes.rows())
+    intent.dropped_tier3_sections.extend(rows_of_headers(
+        raw, _IFACE_RE.match, _iface_name, intent.interfaces,
+    ))
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_tunnel))
     intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
 
@@ -1299,7 +1303,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # LAGs (Phase 2) — both the ``interface port-channelN`` declaration
     # and per-member ``channel-group N mode M`` lines contribute.
-    intent.lags = _parse_lags(raw)
+    intent.lags = members_as_recorded(_parse_lags(raw), intent.interfaces)
 
     # SNMP (Phase 2b) — v2c communities + v3 USM users; a community an
     # ACL or another group restricts is a row.
@@ -1909,6 +1913,7 @@ def _parse_interfaces(  # noqa: C901
         vm = _VRF_MEMBER_RE.match(line)
         if vm:
             current["vrf"] = vm.group(1)
+            stated.vrf(current["name"], vm.group(1))
             return
 
         # ── Distributed Anycast Gateway per-SVI marker ──
@@ -2003,6 +2008,8 @@ def _parse_interfaces(  # noqa: C901
         on_line=_on_line,
         build=_build,
         is_terminator=lambda line: bool(line) and not line[0].isspace(),
+        one_of=lambda m: one_interface(_iface_name(m)),
+        place=("_hsrp_gid", "_hsrp_indent", "_vrrp_gid", "_vrrp_indent", "_vrrp_family"),
     )
     # A trunk with no allowed line carries what the platform's trunk
     # carries by default -- every VLAN on NX-OS -- and the list says

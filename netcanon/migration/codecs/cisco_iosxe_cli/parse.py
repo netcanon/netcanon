@@ -121,6 +121,7 @@ from .._helpers import (
 )
 from .._hsrp import GROUP_STATEMENTS, Groups, Unread, group_number, read_key
 from .._input_shape import detect_input_shape
+from .._one_interface import members_as_recorded, one_interface, rows_of_headers
 from .._scanner import (
     Body,
     ends_anywhere,
@@ -1227,6 +1228,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
         own_macs, stated,
     )
     intent.dropped_tier3_sections.extend(modes.rows())
+    intent.dropped_tier3_sections.extend(rows_of_headers(
+        raw, _IFACE_RE.match, _header_name, intent.interfaces,
+    ))
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, intent.interfaces, decremented),
     )
@@ -1305,7 +1309,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # LAGs (Tier 2) — both the `interface Port-channelN` declaration
     # and the per-member `channel-group N mode M` lines contribute.
     # See translator-plans.txt BUG 2.
-    intent.lags = _parse_lags(raw, intent)
+    intent.lags = members_as_recorded(_parse_lags(raw, intent), intent.interfaces)
 
     # Bug 3 transpose: mirror per-port switchport state into the
     # VLAN-centric tagged_ports / untagged_ports lists so VLAN-
@@ -2055,6 +2059,7 @@ def _parse_interfaces(  # noqa: C901
         if vfm:
             vrf_name = vfm.group(1)
             current["vrf"] = vrf_name
+            stated.vrf(current["name"], vrf_name)
             # A Catalyst's management port is ``GigabitEthernet0/0``, a
             # name that reads as a front port's (kind ``physical``), and
             # the management VRF it is in tells it apart, so the parser
@@ -2128,6 +2133,8 @@ def _parse_interfaces(  # noqa: C901
         on_line=_on_line,
         build=_build,
         is_terminator=lambda line: line.startswith("!") or (line and not line[0].isspace()),
+        one_of=lambda m: one_interface(_header_name(m)),
+        place=("body_indent", "vrrp_af"),
     )
     # A trunk with no allowed line carries what the platform's trunk
     # carries by default -- every VLAN on IOS-XE -- and the list says

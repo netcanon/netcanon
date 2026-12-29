@@ -965,14 +965,23 @@ translate it again from `show running-config` as the switch prints it.
   virtual gateway is not written.  Release 0.7.7 and earlier wrote
   nothing for such an address, and the job's validation report
   listed it as lossy.
-- **An interface whose stanzas state two VRFs is written in none.**
+- **An interface opened in more than one stanza is one interface.**
+  Its lines are applied in the order they stand, and the output has one
+  stanza.  Up to 0.9.0 the output had it twice, and VyOS, FortiOS and
+  AOS-S kept the first and lost what the second states.  A `no
+  interface` or `default interface` after the stanza, a short form of
+  the name beside the long one, and a second VRF each have a row and make
+  the job `partial` ([`../CAPABILITIES.md`](../CAPABILITIES.md) § "Cross-paradigm
+  exceptions").
+- **An interface's VRF is ahead of its addresses.**
   NX-OS clears the addresses of an interface when `vrf member` is
   entered, so the line is in the first stanza of an interface, ahead of
   every address (a stanza with a switchport mode, whose port refuses
   the line, is passed over; up to 0.9.0 it stood in the stanza the source had it
-  in, and the switch lost the addresses of the ones before).  Where the
-  stanzas do not agree on the VRF, no line is written, a review line
-  asks you to choose one, and the job is `partial`.
+  in, and the switch lost the addresses of the ones before).  Where
+  interfaces that a port map gives one name are in two VRFs, no line is
+  written, a review line asks you to choose one, and the job is
+  `partial`.
 - **A front port in VRF `management` is a front port.**  The management
   port is `mgmt0`, by its name; `Ethernet1/1` with `vrf member
   management` keeps a front port's name on every target.  ⚠️ Up to 0.9.0
@@ -1032,9 +1041,7 @@ translate it again from `show running-config` as the switch prints it.
   and its lines are written back under it when NX-OS is the target.
   Up to 0.8.2 the parser read such a port as a trunk where the trunk
   line came before any access line, and it was written as a trunk on
-  every target.  The stanza of an interface met twice that states
-  trunk lines and no mode is a record of that trunk where the mode
-  the interface states last is trunk.  On a port that is not a trunk
+  every target.  On a port that is not a trunk
   an `add` or a `remove` on its first allowed line is read from
   nothing, not from every VLAN (a known limitation).  A trunk keeps a
   `switchport access vlan` line the same way, without acting on it,

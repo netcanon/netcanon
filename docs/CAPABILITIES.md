@@ -1531,8 +1531,9 @@ matches one before it, so what goes is an entry the first one
 shadows and nothing moves.  A record of a thing a later statement
 restates (a port by its name, a route by its table, destination and
 next hop) is compared with the latest record of that thing alone:
-three stanzas of one port that say `uplink`, `spare` and `uplink` are
-all kept, and the output ends on `uplink`, as the device does.
+three statements of one route that say one distance, another and the
+first again are all kept, and the output ends on the last, as the
+device does.
 (Access lists and policies, whose
 entries carry sequence numbers, are Tier-3 and not in the tree.)  The
 banner gives the row a sentence of its own, and is headed "Entries
@@ -4729,17 +4730,23 @@ matter; the matrix is honest about both.
     member of a port-channel that states its mode carries the
     port-channel's list.)  Check `vlan members all`, OS10's
     `1-4094` and AOS-S tags on such a port.
-  * **A stanza met twice is one interface for its allowed list and
-    for whether it is up or shut only.**  The `shutdown` or `no
-    shutdown` stated last is the interface's, and is written in each
-    of its stanzas; up to 0.9.0 a stanza that said neither was
-    written with the platform's default, which could bring up a port
-    that is shut.  (A second stanza that has the name in a short form,
-    `Gi1/0/1`, is read as another interface.)  Its allowed lines are applied to one list, in order;
-    each stanza is still written, with the mode it states (a stanza
-    of trunk lines and no mode line, of an interface whose mode
-    stated last is trunk, is written as that trunk), and each trunk
-    stanza with the list the interface is left with.
+  * **A stanza met twice is one interface.**  From IOS-XE CLI, NX-OS,
+    OS10, AOS-CX, IOS XR and EOS the lines of an interface are applied
+    in the order they stand, whichever stanza they are in, and the
+    output has one stanza.  Up to 0.9.0 the first five wrote a stanza
+    for each, and a target that writes one stanza a name (FortiOS,
+    VyOS, AOS-S) lost what the second one states, in jobs that said
+    `completed`.  From those five, three things are not applied, and
+    each has a row and makes the job `partial`: a `no interface` or `default interface`
+    after the stanza (the output still has what stands ahead of it);
+    an interface that is also written by a short form of its name
+    (`Gi1/0/1` beside `GigabitEthernet1/0/1`: two stanzas in the
+    output); and a second VRF (the output has the last one, with the
+    addresses stated ahead of it, which some devices remove with the
+    change).  An `interface range` over a port that has a stanza too is
+    not applied to it (from OS10 it is).
+    FortiOS and AOS-S as sources still make a record of each `edit`
+    or stanza.
 * **A trunk's allowed list holds its native VLAN.**  The list is
   what the trunk carries, the native VLAN among them, and a native
   VLAN the list leaves out is stated and not carried.  The platforms

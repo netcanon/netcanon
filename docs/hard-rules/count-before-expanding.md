@@ -27,8 +27,9 @@ word; what a later change teaches about the rule is added here.
   token.  A trunk that states NO allowed list is the 4,094 ids on
   four platforms, from a stanza of two lines: it is charged as `all`
   is, where its list is made (`unstated_trunk_list`), and so are the
-  copy a first `add` or `remove` starts from and the list each
-  record of a stanza met again is given (`TrunksByName`).  When a
+  copy a first `add` or `remove` starts from and, where two records
+  are made of one interface, the list each is given
+  (`TrunksByName`).  When a
   value is given a meaning that is thousands of entries, look for
   every place that now MAKES them: the rule that reads the source
   finds a new `range(...)`, not a copy of a list that has grown.

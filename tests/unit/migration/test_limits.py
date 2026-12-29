@@ -59,6 +59,7 @@ from netcanon.migration.codecs import base as base_codec
 from netcanon.migration.codecs._helpers import (
     TRUNK_ALL,
     TRUNK_THAT_STATES_NO_LIST,
+    TrunksByName,
     _coalesce_vlan_ids,
     coalesced_ids_length,
     unstated_trunk_list,
@@ -836,7 +837,7 @@ class TestATrunkThatStatesNoList:
     stanza of two lines makes them.  It is counted as the word
     ``all`` is -- before the list is made -- wherever such a list is
     made: for the trunk itself, for the ``add`` or ``remove`` that
-    starts from it, and for the record of a stanza that is met again.
+    starts from it, and for each record more that one interface has.
     The count of the finished tree would refuse these texts too, when
     the memory was already spent."""
 
@@ -943,41 +944,70 @@ class TestATrunkThatStatesNoList:
             assert _charges("vlan_ids", lambda: get_codec("dell_os10").parse(os10)) == []
 
     @pytest.mark.parametrize(("again", "each", "said", "made"), [
-        (" switchport mode trunk\n", "a copy for the record of the stanza", "GigabitEthernet1/0/1", 5),
-        (" switchport trunk allowed vlan add 5\n", "the list the line starts from", "add 5", 9),
-        (" switchport mode trunk\n switchport trunk allowed vlan remove 7\n", "the list the line starts from",
-         "remove 7", 9),
+        (None, "a copy for the record of the stanza", "GigabitEthernet1/0/1", 5),
+        ("add 5", "the list the line starts from", "add 5", 9),
+        ("remove 7", "the list the line starts from", "remove 7", 9),
     ])
-    def test_a_stanza_met_again_is_counted_again(
-        self, again: str, each: str, said: str, made: int, monkeypatch,
+    def test_each_record_more_of_an_interface_is_counted(
+        self, again: str | None, each: str, said: str, made: int,
     ) -> None:
-        """A parser that makes a record a stanza gives each record a
-        list of its own.  The stanza of a trunk of every VLAN, met
-        again with two short lines, is 4,094 ids more each time -- and
-        where the stanza adds to the list or takes from it, 4,094 more:
-        the list the line makes, which the record of the stanza holds
-        until the config has been read, and the copy of the list the
-        interface is left with, which every record of a trunk is
-        given (the one interface the device has)."""
-        first = "interface GigabitEthernet1/0/1\n switchport mode trunk\n switchport trunk allowed vlan 1-4094\n!\n"
-        text = "hostname T\n" + first + ("interface GigabitEthernet1/0/1\n" + again + "!\n") * 4
-        # The records the parser makes are equal, and the parse makes
-        # them one once they are counted (`_stated_twice`).
-        with L.limits_scope(UNCOUNTED):
-            assert len(get_codec("cisco_iosxe_cli").parse(text).interfaces) == 1
-        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
-        with L.limits_scope(UNCOUNTED):
-            trees: list[CanonicalIntent] = []
-            charged = _charges("vlan_ids", lambda: trees.append(get_codec("cisco_iosxe_cli").parse(text)))
-        lists = [port.trunk_allowed_vlans for port in trees[0].interfaces]
+        """Where two records are made of one interface, each has a
+        list of its own.  A trunk of every VLAN, met again, is 4,094
+        ids more each time -- and where the stanza adds to the list or
+        takes from it, 4,094 more: the list the line makes, which the
+        record of the stanza holds until the config has been read, and
+        the copy of the list the interface is left with, which every
+        record of a trunk is given (the one interface the device has).
+        No parser of the table makes two records of a name (the next
+        test); the records here are made by hand."""
+        records: list[CanonicalInterface] = []
+
+        def read() -> None:
+            trunks = TrunksByName("cisco_iosxe_cli")
+            for line in ("1-4094", *[again] * 4):
+                record = CanonicalInterface(name="GigabitEthernet1/0/1", switchport_mode="trunk")
+                trunks.mode_line("a", "trunk")
+                if line is not None:
+                    record.trunk_allowed_vlans = trunks.allowed_line("a", line)
+                records.append(trunks.made("a", record))
+            trunks.settle()
+
+        with L.limits_scope(UNCOUNTED), L.metered("parse", "cisco_iosxe_cli"):
+            charged = _charges("vlan_ids", read)
+        lists = [port.trunk_allowed_vlans for port in records]
         assert len(lists) == 5 and len({id(ids) for ids in lists}) == 5, each
         assert sum(charged) >= sum(len(ids) for ids in lists) > 4 * 4000, each
         assert len(charged) == made and charged[0] == 4094
         # Every record holds what the interface's lines come to.
-        assert len({tuple(ids) for ids in (port.trunk_allowed_vlans for port in trees[0].interfaces)}) == 1
-        exc = _refused("cisco_iosxe_cli", text, TINY)
+        assert len({tuple(ids) for ids in lists}) == 1
+        with (
+            L.limits_scope(TINY), L.metered("parse", "cisco_iosxe_cli"),
+            pytest.raises(L.LimitExceeded) as caught,
+        ):
+            read()
+        exc = caught.value
         assert (exc.kind, exc.exact, exc.lists) == ("vlan_ids", False, 2)
         assert f"the last one read: the allowed list of a stanza that is met again: {said})" in str(exc)
+
+    @pytest.mark.parametrize("line", ["mode trunk", "trunk allowed vlan add 5", "trunk allowed vlan remove 7"])
+    def test_a_stanza_met_again_is_not_counted_again(self, line: str, monkeypatch) -> None:
+        """A stanza met again goes on with the record of the first: one
+        interface with one list, counted once.  Four stanzas more of it
+        are read under a limit the list alone fits, and the parse holds
+        no more than for one."""
+        first = "interface GigabitEthernet1/0/1\n switchport mode trunk\n switchport trunk allowed vlan 1-4094\n!\n"
+        again = f"interface GigabitEthernet1/0/1\n switchport {line}\n!\n"
+        monkeypatch.setattr(base_codec, "each_entry_once_said", lambda tree: 0)
+        trees: list[CanonicalIntent] = []
+        text = "hostname T\n" + first + again * 4
+        with L.limits_scope(TINY):
+            charged = _charges("vlan_ids", lambda: trees.append(get_codec("cisco_iosxe_cli").parse(text)))
+        assert charged == [4094]
+        assert [len(port.trunk_allowed_vlans) for port in trees[0].interfaces] == [4094 - ("remove" in line)]
+        held = [
+            _peak(lambda n=n: get_codec("cisco_iosxe_cli").parse("hostname T\n" + first + again * n)) for n in (4, 400)
+        ]
+        assert held[1] < 2 * held[0] + 1_000_000, held
 
     def test_one_record_a_name_copies_nothing(self) -> None:
         """EOS keeps one record a name: its stanza met again adds to

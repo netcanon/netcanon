@@ -244,8 +244,12 @@ class TestTheChecksCanFail:
 
     def test_a_range_beside_the_ports_own_stanza(self, monkeypatch: pytest.MonkeyPatch) -> None:
         # Read as no port's own stanza, a range's port is written out
-        # beside it: two records.
+        # beside it: two stanzas, which the reader of the interfaces
+        # makes one -- and two records where it does not either.
         monkeypatch.setattr(os10_parse, "_own_port", lambda header: None)
+        _check_a_port_of_a_range_and_its_own_stanza_is_one()
+        each = iter(range(10**6))
+        monkeypatch.setattr(os10_parse, "one_interface", lambda name: str(next(each)))
         with pytest.raises(AssertionError):
             _check_a_port_of_a_range_and_its_own_stanza_is_one()
 

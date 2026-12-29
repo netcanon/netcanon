@@ -57,7 +57,7 @@ word; what a later change teaches about the rule is added here.
   port is chosen for a VLAN a trunk that NAMES it is looked for before
   a trunk of every VLAN.  Three corollaries, each found after the
   rule was built.  (1) **What is stated is stated by the INTERFACE,
-  not by a stanza.**  Four parsers make a record a stanza, and
+  not by a stanza.**  Four parsers made a record a stanza, and
   resolved "no allowed line" a stanza: a trunk of VLAN 10 whose
   stanza was met again with only its mode line got a second record of
   the platform's default — every VLAN, or from OS10 none.  Keep what

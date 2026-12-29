@@ -52,6 +52,19 @@ def _job(target: str, name: str, *stanzas: str):
     )
 
 
+def _on_one_name(target: str, *stanzas: str, name: str = "GigabitEthernet1/0/{}", to: str | None = None):
+    """Each of *stanzas* is an interface of its own, and a port map gives
+    all of them one name: an output with several stanzas of that name."""
+    names = [name.format(5 + at) for at in range(len(stanzas))]
+    text = "hostname sw\n!\nvrf definition RED\n!\nvrf definition BLUE\n!\nvlan 20\n!\n" + "".join(
+        f"interface {own}\n{lines}!\n" for own, lines in zip(names, stanzas, strict=True)
+    ) + "end\n"
+    return run_plan_with_checked_names(
+        get_codec("cisco_iosxe_cli"), get_codec(target), text,
+        port_rename_map=dict.fromkeys(names, to or _FORMS[target].port),
+    )
+
+
 def _stanzas(rendered: str, name: str) -> list[list[str]]:
     """The lines of each stanza of *name*, in the order of the output."""
     found: list[list[str]] = []
@@ -84,15 +97,16 @@ def test_the_vrf_is_ahead_of_an_address_of_an_earlier_stanza(target: str, kind: 
 
 @pytest.mark.parametrize("target", [name for name in _FORMS if name != "cisco_iosxr"])
 def test_the_vrf_is_not_in_a_switched_stanza(target: str) -> None:
-    """A port that is made a switched one keeps nothing of a VRF or an
-    address: both are in the stanzas after it.  IOS XR has no such port."""
+    """Several stanzas under one name of the output: a port that is made a
+    switched one keeps nothing of a VRF or an address, and both are in the
+    stanzas after it.  IOS XR has no such port."""
     form = _FORMS[target]
     for stanzas in (
         (_SWITCHED, _ADDRESS, _VRF),
         (" description a\n", _SWITCHED, _ADDRESS, _VRF),
         (_ADDRESS, _SWITCHED, _ADDRESS, _VRF),
     ):
-        written = _stanzas(_job(target, "GigabitEthernet1/0/5", *stanzas).rendered, form.port)
+        written = _stanzas(_on_one_name(target, *stanzas).rendered, form.port)
         with_the_vrf = [lines for lines in written if f"{form.vrf} RED" in lines]
         assert len(with_the_vrf) == 1 and with_the_vrf[0] is written[len(stanzas) - 2], written
         (lines,) = with_the_vrf
@@ -109,7 +123,8 @@ def test_the_vrf_is_not_in_a_switched_stanza(target: str) -> None:
 ])
 def test_ios_xr_has_no_switched_stanza_to_pass_over(stanzas: tuple[str, ...]) -> None:
     """A port of IOS XR is a routed one, whatever mode the source's is in."""
-    rendered = _job("cisco_iosxr", "GigabitEthernet1/0/5", *stanzas).rendered
+    rendered = _on_one_name("cisco_iosxr", *stanzas).rendered
+    assert len(_stanzas(rendered, _FORMS["cisco_iosxr"].port)) == len(stanzas), rendered
     lines = [line for stanza in _stanzas(rendered, _FORMS["cisco_iosxr"].port) for line in stanza]
     assert lines.count(" vrf RED") == 1, rendered
     assert lines.index(" vrf RED") < lines.index(_FORMS["cisco_iosxr"].address), rendered
@@ -127,7 +142,8 @@ def test_the_port_is_routed_ahead_of_a_vrf_with_no_address(target: str, first: s
     an IOS-XE output has the line by rules of its own
     (``routed_ports.py``)."""
     form = _FORMS[target]
-    written = _stanzas(_job(target, "GigabitEthernet1/0/5", first, second).rendered, form.port)
+    written = _stanzas(_on_one_name(target, first, second).rendered, form.port)
+    assert len(written) == 2, written
     (lines,) = [lines for lines in written if f"{form.vrf} RED" in lines]
     said = [line.strip() for line in lines]
     assert said.index("no switchport") < said.index(f"{form.vrf} RED".strip()), written
@@ -146,7 +162,7 @@ def test_a_sub_interface_with_a_vrf_is_no_switched_port(target: str) -> None:
 @pytest.mark.parametrize("address", ["", _ADDRESS])
 def test_none_of_two_vrfs_is_written(target: str, address: str) -> None:
     form = _FORMS[target]
-    job = _job(target, "GigabitEthernet1/0/5", f" no switchport\n{_VRF}{address}", _BLUE)
+    job = _on_one_name(target, f" no switchport\n{_VRF}{address}", _BLUE)
     lines = [line for stanza in _stanzas(job.rendered, form.port) for line in stanza]
     assert not [line for line in lines if line.startswith(f"{form.vrf} ")], job.rendered
     assert bool(address) is (form.address in lines)
@@ -160,7 +176,7 @@ def test_none_of_two_vrfs_is_written(target: str, address: str) -> None:
 def test_a_name_with_nothing_but_two_vrfs_is_not_left_out() -> None:
     """EOS is written no stanza for an interface that states nothing and
     has a name of another platform."""
-    job = _job("arista_eos", "BDI30", _VRF, _BLUE)
+    job = _on_one_name("arista_eos", _VRF, _BLUE, name="BDI{}", to="BDI30")
     assert job.rendered.count("interface BDI30\n") == 1
     assert job.rendered.count("more than one VRF") == 1 and job.status.value == "partial"
 

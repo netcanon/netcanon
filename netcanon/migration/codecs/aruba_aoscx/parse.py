@@ -157,6 +157,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
+from .._one_interface import one_interface, rows_of_headers
 from .._scanner import Body, _lines, first_flat_stanza, scan_stanzas, without_text_bodies
 from .._snmp_reach import ANSWERED_IN_V3_ONLY
 from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
@@ -1302,6 +1303,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     stated = _address_lines()
     intent.interfaces = _parse_interfaces(raw, not_read, vrrp, stated)
     intent.dropped_tier3_sections.extend(_not_read_rows(not_read))
+    intent.dropped_tier3_sections.extend(rows_of_headers(
+        raw, _IFACE_RE.match, _iface_name, intent.interfaces,
+    ))
     intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
     intent.dropped_tier3_sections.extend(vrrp.rows())
     intent.dropped_tier3_sections.extend(
@@ -1586,6 +1590,10 @@ def _new_iface_scratch(name: str) -> dict:
         # ``active-gateway ipv6 <vip>``: on the first global IPv6
         # address that holds it (_build_canonical_interface).
         "active_gw_ip6": None,
+        # The indent of the ``vrrp`` line whose block is open, and the
+        # group and family of the block where it is read.
+        "vrrp_depth": None,
+        "vrrp_block": None,
     }
 
 
@@ -2018,6 +2026,7 @@ def _parse_interfaces(
         vm = _VRF_ATTACH_RE.match(line)
         if vm:
             current["vrf"] = vm.group(1)
+            stated.vrf(current["name"], vm.group(1))
             return
 
         # ``encapsulation dot1q <VLAN-ID>`` on a sub-interface: its
@@ -2104,6 +2113,8 @@ def _parse_interfaces(
         on_line=_first_what_no_reader_takes(_on_line, noted),
         build=_building(trunks, noted, vrrp),
         is_terminator=lambda line: bool(line) and not line[0].isspace(),
+        one_of=lambda m: one_interface(_iface_name(m)),
+        place=("vrrp_depth", "vrrp_block"),
     )
     # A trunk with no ``vlan trunk allowed`` line (``vlan trunk native
     # N`` alone) carries what the platform's trunk carries by default:
@@ -2375,8 +2386,9 @@ def _parse_lags(raw: str) -> list[CanonicalLAG]:
         nonlocal current_lag
         # ``lag 1`` is a LAG; ``lag 1.201`` is a sub-interface of one.
         if _A_LAG_NAME_RE.fullmatch(name):
-            declared.add(name)
-            current_lag = name
+            # The name a member's ``lag`` line gives it, in whichever case.
+            current_lag = name.lower()
+            declared.add(current_lag)
         else:
             current_lag = None
 
@@ -3019,10 +3031,10 @@ class _Vni:
 
 @dataclass
 class _Vtep:
-    """One ``interface vxlan <N>`` stanza, as read."""
+    """One ``interface vxlan <N>``, as read: every stanza of it."""
 
     name: str
-    #: The white space before the stanza's own lines.
+    #: The white space before the own lines of the stanza that is open.
     depth: str | None = None
     up: bool = False
     source: str = ""
@@ -3111,7 +3123,10 @@ def _parse_vxlan(
     ``vlan_id`` so the order is canonical (the real-capture round-trip compares ``vxlan_vnis`` by
     list equality, without re-sorting).
 
-    A VTEP is down unless the stanza says ``no shutdown`` at its own
+    The stanzas of one VTEP are read as one, as those of every other
+    interface are (:func:`.._one_interface.one_interface`).
+
+    A VTEP is down unless a stanza says ``no shutdown`` at its own
     depth (the last state line wins), as every port, LAG and
     ``interface mgmt`` is (:func:`_default_enabled`).  A VTEP that is
     down carries none of its VNIs: its records are left out, and
@@ -3130,7 +3145,7 @@ def _parse_vxlan(
         L3 VNI of each VRF that has one; and the ``interface vxlan:``
         rows, for the VTEPs that are up.
     """
-    vteps: list[_Vtep] = []
+    vteps: dict[str, _Vtep] = {}
     vtep: _Vtep | None = None
     current_vni: _Vni | None = None
 
@@ -3138,9 +3153,11 @@ def _parse_vxlan(
         im = _IFACE_RE.match(line)
         if im:
             name = _iface_name(im)
-            vtep = _Vtep(name) if name.lower().startswith("vxlan ") else None
-            if vtep is not None:
-                vteps.append(vtep)
+            vtep = None
+            if name.lower().startswith("vxlan "):
+                # A stanza met again goes on with the VTEP it opened.
+                vtep = vteps.setdefault(one_interface(name), _Vtep(name))
+                vtep.depth = None
             current_vni = None
             continue
         if line and not line[0].isspace():
@@ -3176,7 +3193,7 @@ def _parse_vxlan(
     l3_by_vrf: dict[str, int] = {}
     not_read: dict[str, int] = {}
     left_out: list[tuple[str, list[str]]] = []
-    for vtep in ticked(vteps):
+    for vtep in ticked(vteps.values()):
         if not vtep.up:
             left_out.append(("shutdown", ["interface", *vtep.name.split()]))
             continue
