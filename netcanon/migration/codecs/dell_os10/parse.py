@@ -177,6 +177,7 @@ from .._helpers import (
     Communities,
     TrunksByName,
     Uniques,
+    UpOrDown,
     _is_link_local_v6,
     _mask_to_prefix,
     a_tag,
@@ -1830,6 +1831,8 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
     # header writes: a stanza can be met twice, and the list is the
     # interface's.
     trunks = TrunksByName("dell_os10")
+    # Up or shut is the interface's too, whichever stanza says it.
+    states = UpOrDown()
 
     def _open(m: re.Match[str]) -> dict:
         scratch = _new_iface_scratch(_iface_name(m))
@@ -1853,10 +1856,10 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
             return
 
         if _NO_SHUTDOWN_RE.match(line):
-            current["enabled"] = True
+            states.line(current["name"], up=True)
             return
         if _SHUTDOWN_RE.match(line):
-            current["enabled"] = False
+            states.line(current["name"], up=False)
             return
 
         mm = _MTU_RE.match(line)
@@ -1936,6 +1939,7 @@ def _parse_interfaces(raw: str) -> tuple[list[CanonicalInterface], list[str]]:
     # trunk and states no list has none to keep.  Nor has a routed
     # port (``no switchport``), whose switchport lines are set aside
     # and said.
+    states.settle(interfaces)
     kept_lines = trunks.settle()
     # The allowed line names the tagged VLANs; the list of the tree
     # is what the trunk carries, so the access VLAN goes into it.

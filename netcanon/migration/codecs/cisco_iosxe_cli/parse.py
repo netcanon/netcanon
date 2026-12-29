@@ -91,6 +91,7 @@ from .._helpers import (
     Tags,
     TrunksByName,
     Uniques,
+    UpOrDown,
     _is_link_local_v6,
     _mask_to_prefix,
     _normalise_mac_to_colon_hex,
@@ -1824,6 +1825,8 @@ def _parse_interfaces(  # noqa: C901
     # trunk, ``switchport trunk native vlan tag`` for one -- and ``no
     # switchport trunk native vlan tag``, by which one leaves the first.
     trunks = TrunksByName("cisco_iosxe_cli")
+    # Up or shut is the interface's too, whichever stanza says it.
+    states = UpOrDown()
     if tags_every_native_vlan(raw):
         trunks.native_is_tagged()
 
@@ -1921,10 +1924,10 @@ def _parse_interfaces(  # noqa: C901
             current["description"] = dm.group(1).strip()
             return True
         if _SHUTDOWN_RE.match(line):
-            current["enabled"] = False
+            states.line(current["name"], up=False)
             return True
         if _NO_SHUTDOWN_RE.match(line):
-            current["enabled"] = True
+            states.line(current["name"], up=True)
             return True
         return False
 
@@ -2137,6 +2140,7 @@ def _parse_interfaces(  # noqa: C901
     # another mode is given none, whatever trunk lines it keeps.  Nor
     # is a routed port (``no switchport``), whose switchport lines are
     # set aside and said.
+    states.settle(interfaces)
     kept_lines = trunks.settle()
     if modes is not None:
         modes.routed(kept_lines)

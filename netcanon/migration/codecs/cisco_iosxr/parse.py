@@ -168,6 +168,7 @@ from .._address_lines import AddressLines
 from .._helpers import (
     Tags,
     Uniques,
+    UpOrDown,
     _is_link_local_v6,
     _mask_to_prefix,
     a_tag,
@@ -297,6 +298,8 @@ def _syslog_host(rest: str) -> str | None:
 _IFACE_RE = re.compile(r"^interface\s+(\S+)(?:\s+(\S+))?", re.IGNORECASE)
 _DESC_RE = re.compile(r"^\s+description\s+(.+)", re.IGNORECASE)
 _SHUTDOWN_RE = re.compile(r"^\s+shutdown\s*$", re.IGNORECASE)
+#: A router prints no such line; a config typed by hand can hold one.
+_NO_SHUTDOWN_RE = re.compile(r"^\s+no\s+shutdown\s*$", re.IGNORECASE)
 _MTU_RE = re.compile(r"^\s+mtu\s+(\d+)\s*$", re.IGNORECASE)
 #: ``ipv4 mtu 9000`` -- the largest IPv4 packet, its header included
 #: (Cisco: "MTU config and show commands, at L2 and L3, include the
@@ -1530,7 +1533,8 @@ def _parse_interfaces(
 ) -> list[CanonicalInterface]:
     """Extract ``interface <name>`` stanzas from IOS-XR config text.
 
-    Per interface: description, enabled (``shutdown``), mtu, IPv4 (dotted
+    Per interface: description, enabled (``shutdown``, ``no
+    shutdown``), mtu, IPv4 (dotted
     mask → prefix), IPv6 (CIDR + scope), VRF membership (bare ``vrf
     <name>``), Bundle-Ether membership (``bundle id <N> mode <m>`` →
     ``lag_member_of``), and a tunnel's mode and two ends
@@ -1558,6 +1562,8 @@ def _parse_interfaces(
     """
     if stated is None:
         stated = _address_lines()
+    # Up or shut is the interface's, whichever of its stanzas says it.
+    states = UpOrDown()
 
     def _on_line(line: str, current: dict) -> None:
         if _in_a_submode(line, current) or stated.line(current["name"], line):
@@ -1567,7 +1573,10 @@ def _parse_interfaces(
             current["description"] = dm.group(1).strip()
             return
         if _SHUTDOWN_RE.match(line):
-            current["enabled"] = False
+            states.line(current["name"], up=False)
+            return
+        if _NO_SHUTDOWN_RE.match(line):
+            states.line(current["name"], up=True)
             return
         mm = _MTU_RE.match(line)
         if mm:
@@ -1633,13 +1642,15 @@ def _parse_interfaces(
     # Loop skeleton (open on `interface`, close on a column-0 line, flush
     # at EOF) is the shared codecs/_scanner helper; the vendor regex
     # cascade above, and which lines are a submode's, stay here.
-    return scan_stanzas(
+    interfaces = scan_stanzas(
         raw.splitlines(),
         is_header=_IFACE_RE.match,
         open_scratch=lambda m: _new_iface_scratch(_header_name(m)),
         on_line=_on_line,
         build=_build_canonical_interface,
     )
+    states.settle(interfaces)
+    return interfaces
 
 
 def _payload(raw: dict) -> int | None:

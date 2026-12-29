@@ -23,6 +23,7 @@ import re
 from bisect import bisect_left
 from collections import Counter
 from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
+from dataclasses import dataclass
 from itertools import compress, islice
 from operator import eq, ne
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
@@ -1582,6 +1583,36 @@ def ipv6_client_by_name(interfaces: Iterable[CanonicalInterface]) -> dict[str, s
         if iface.dhcp_client_v6:
             found.setdefault(iface.name.lower(), iface.dhcp_client_v6)
     return found
+
+
+class UpOrDown:
+    """Whether each interface of ONE config is up or shut, by its name.
+
+    A device applies the lines of an interface to one interface, in the
+    order it meets them, whichever stanza they are in: the ``shutdown`` or
+    ``no shutdown`` stated last is the interface's, and a stanza that says
+    neither changes nothing.  A parser that makes a record a stanza gave
+    the second record the platform's default.  Up to 0.9.0 a port shut in
+    one stanza and described in another was up in the output of any
+    renderer that writes the state of each record, its ``no shutdown``
+    after the ``shutdown``, in a job that said ``completed``.
+
+    The parser says each line it reads (:meth:`line`) and hands over the
+    records when the config has been read (:meth:`settle`).
+    """
+
+    def __init__(self) -> None:
+        self._last: dict[str, bool] = {}
+
+    def line(self, name: str, up: bool) -> None:
+        """Interface *name* states that it is up, or that it is shut."""
+        self._last[name.lower()] = up
+
+    def settle(self, interfaces: Iterable[CanonicalInterface]) -> None:
+        """Give each record the state its interface states last.  One
+        that states none keeps what its parser gave it."""
+        for iface in interfaces:
+            iface.enabled = self._last.get(iface.name.lower(), iface.enabled)
 
 
 def _first_routed_records(
@@ -3641,16 +3672,59 @@ def _states_an_encapsulation(statement: str) -> bool:
     return statement.split(None, 1)[0].lower() == "encapsulation"
 
 
-def _a_sub_interface_needing_a_tag(
-    header: str, needs_a_tag: Callable[[str], bool] | None,
-) -> str:
-    """The name an ``interface`` *header* line opens, where
-    *needs_a_tag* says it passes no traffic without a tag; else ``""``."""
+@dataclass
+class _TagStanza:
+    """One ``interface`` stanza as :func:`without_unread_tags` sees it.
+
+    Attributes:
+        lines: Its lines, the header first; or lines of no stanza.
+        name: The interface the header opens; ``""`` for no stanza.
+        needs_a_tag: Whether that interface passes no traffic without one.
+        depth: The indent of its first body line.
+        unread: Its first tag statement that is not read whole.
+        stated: Whether it has an ``encapsulation`` line of its own.
+    """
+
+    lines: list[str]
+    name: str = ""
+    needs_a_tag: bool = False
+    depth: int | None = None
+    unread: str = ""
+    stated: bool = False
+
+
+def _tag_stanza(header: str, needs_a_tag: Callable[[str], bool] | None) -> _TagStanza:
+    """The stanza an ``interface`` *header* line opens."""
     words = header.split()
-    if needs_a_tag is None or len(words) < 2:
-        return ""
+    if len(words) < 2:
+        return _TagStanza([header])
     name = spaced_port_name(words[1], words[2] if len(words) > 2 else None)
-    return name if needs_a_tag(name) else ""
+    return _TagStanza([header], name, needs_a_tag is not None and needs_a_tag(name))
+
+
+def _on_a_line_of(
+    stanza: _TagStanza,
+    line: str,
+    is_tag_statement: Callable[[str], bool],
+    tags_of: Callable[[str], Tags | None],
+) -> None:
+    """Note what *line* of *stanza* says of its tags."""
+    statement = line.strip()
+    if stanza.unread or not statement:
+        return
+    width = len(line) - len(line.lstrip())
+    if stanza.depth is None:
+        stanza.depth = width
+    if width != stanza.depth:
+        return
+    if is_tag_statement(statement):
+        stanza.stated = True
+        if tags_of(statement) is None:
+            stanza.unread = statement
+    elif _states_an_encapsulation(statement):
+        stanza.stated = True
+        if stanza.needs_a_tag:
+            stanza.unread = statement
 
 
 def without_unread_tags(
@@ -3697,6 +3771,12 @@ def without_unread_tags(
     deeper is a submode's (an IOS-XE ``service instance`` has an
     ``encapsulation`` of its own) and is not the stanza's statement.
 
+    A device takes the lines of a sub-interface together, whichever
+    stanza they are in, so what is said of a stanza above is asked of
+    all the stanzas of its interface's name, in any order: one that says
+    ``shutdown`` alone is kept where another states the tag, and goes
+    with one whose statement is not read whole.
+
     Args:
         raw: The config text.
         is_tag_statement: Whether a line, white space at its ends apart,
@@ -3711,53 +3791,35 @@ def without_unread_tags(
         ``(text, rows)``: *raw* itself when no stanza is taken out; the
         left-out rows come first.
     """
+    parts: list[_TagStanza] = []
+    here: _TagStanza | None = None
+    stated: set[str] = set()
+    unread: set[str] = set()
+    for line in ticked(raw.splitlines(keepends=True)):
+        if here is not None and line[:1].isspace():
+            here.lines.append(line)
+            _on_a_line_of(here, line, is_tag_statement, tags_of)
+            if here.stated:
+                stated.add(here.name.lower())
+            if here.unread:
+                unread.add(here.name.lower())
+            continue
+        here = _tag_stanza(line, needs_a_tag) if _HEADER_WORD_RE.match(line) else None
+        parts.append(here or _TagStanza([line]))
+
     kept: list[str] = []
     rows: list[str] = []
     held: list[tuple[str, list[str]]] = []
-    stanza: list[str] = []
-    depth: int | None = None
-    unread = ""
-    untagged = ""
-    stated = False
-
-    def close() -> None:
-        if unread:
-            rows.append(unread_tags_row(stanza[0], unread))
-        elif untagged and not stated:
-            held.append((_UNTAGGED, ["interface", untagged]))
-        else:
-            kept.extend(stanza)
-
-    for line in ticked(raw.splitlines(keepends=True)):
-        if stanza and line[:1].isspace():
-            stanza.append(line)
-            statement = line.strip()
-            if unread or not statement:
-                continue
-            width = len(line) - len(line.lstrip())
-            if depth is None:
-                depth = width
-            if width != depth:
-                continue
-            if is_tag_statement(statement):
-                stated = True
-                if tags_of(statement) is None:
-                    unread = statement
-            elif _states_an_encapsulation(statement):
-                stated = True
-                if untagged:
-                    unread = statement
+    for part in ticked(parts):
+        name = part.name.lower()
+        if part.unread:
+            rows.append(unread_tags_row(part.lines[0], part.unread))
+        elif name and name in unread:
             continue
-        if stanza:
-            close()
-            stanza, depth, unread, untagged, stated = [], None, "", "", False
-        if _HEADER_WORD_RE.match(line):
-            stanza = [line]
-            untagged = _a_sub_interface_needing_a_tag(line, needs_a_tag)
+        elif part.needs_a_tag and name not in stated:
+            held.append((_UNTAGGED, ["interface", part.name]))
         else:
-            kept.append(line)
-    if stanza:
-        close()
+            kept.extend(part.lines)
     if not rows and not held:
         return raw, []
     return "".join(kept), [*left_out_rows(held, rest=_UNTAGGED), *rows]

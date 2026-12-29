@@ -4729,8 +4729,13 @@ matter; the matrix is honest about both.
     member of a port-channel that states its mode carries the
     port-channel's list.)  Check `vlan members all`, OS10's
     `1-4094` and AOS-S tags on such a port.
-  * **A stanza met twice is one interface for its allowed list
-    only.**  Its allowed lines are applied to one list, in order;
+  * **A stanza met twice is one interface for its allowed list and
+    for whether it is up or shut only.**  The `shutdown` or `no
+    shutdown` stated last is the interface's, and is written in each
+    of its stanzas; up to 0.9.0 a stanza that said neither was
+    written with the platform's default, which could bring up a port
+    that is shut.  (A second stanza that has the name in a short form,
+    `Gi1/0/1`, is read as another interface.)  Its allowed lines are applied to one list, in order;
     each stanza is still written, with the mode it states (a stanza
     of trunk lines and no mode line, of an interface whose mode
     stated last is trunk, is written as that trunk), and each trunk

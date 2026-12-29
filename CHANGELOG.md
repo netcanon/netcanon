@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A port that is shut stays shut when its stanza is opened again.**  An
+  interface is up or shut by the word it states last, in whichever of
+  its stanzas.  Up to 0.9.0 a second stanza that said neither was read as
+  the platform's default from IOS-XE, NX-OS, OS10 and IOS XR, and so was
+  a second `edit` of a FortiOS interface: onto AOS-CX, NX-OS, OS10 and
+  RouterOS (and in the NETCONF output) the port was shut and then
+  brought up again, in jobs that said `completed`.  From AOS-CX, whose
+  ports are down until they say `no shutdown`, a port that is up was
+  shut again.  If a config that opens an interface twice was translated
+  with 0.9.0 or earlier, translate it again, or check the last
+  `shutdown` / `no shutdown` of such a port.
+- **An EOS or IOS XR sub-interface whose stanza is opened again keeps
+  every line.**  Its tag was looked for in each stanza alone, so a second
+  stanza with no `encapsulation` line was left out: a `shutdown`, a
+  description or an address in it was lost, and the job had a row that
+  said the sub-interface has no tag.  Now one stanza that states the tag
+  is enough, in any order.
+- **`no shutdown` is read from an IOS XR config.**  A router does not
+  print it; a config typed by hand can hold it after a `shutdown`.
 - **An AOS-CX port whose address is not read holds the job.**  `ip dhcp`
   under a port, a LAG or a loopback, and an `ip static` that is not the
   management port's one address, are not translated.  Up to 0.9.0 a row

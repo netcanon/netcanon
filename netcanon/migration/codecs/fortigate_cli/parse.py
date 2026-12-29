@@ -729,6 +729,22 @@ def _ipv6_addresses(edit: _EditBlock) -> list[CanonicalIPv6Address]:
     return [address for address in found if address is not None]
 
 
+def _one_status_a_name(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> None:
+    """Give each record of an interface the ``set status`` its edits
+    state last.  An interface that is edited again is a second record,
+    and an edit that says nothing of the status changes nothing: up to
+    0.9.0 a port that is down in its first edit was up in the second."""
+    last: dict[str, bool] = {}
+    for block in ticked(blocks):
+        if block.config_path == "system interface":
+            for edit in ticked(block.edits):
+                status = edit.settings.get("status")
+                if status:
+                    last[edit.edit_id] = status[0].lower() == "up"
+    for iface in intent.interfaces:
+        iface.enabled = last.get(iface.name, iface.enabled)
+
+
 def _apply_system_interface(  # noqa: C901
     block: _ConfigBlock, intent: CanonicalIntent,
 ) -> None:
@@ -2570,6 +2586,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
             applier(block, intent)
         elif block.config_path not in _READ_ELSEWHERE:
             ignored += 1
+    _one_status_a_name(blocks, intent)
     _link_lag_members(intent)
     _hardware_switch_members(blocks, intent)
     intent.roles_defined = _profiles_defined(blocks)

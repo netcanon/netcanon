@@ -14,7 +14,10 @@ output defines nowhere, in jobs that said ``completed``.
 Each parser now leaves it out under a left-out row.  IOS XR's older tag
 statement, ``dot1q vlan``, is read as a tag; a stanza that states an
 encapsulation of another kind, or whose parent is no 802.1Q port, is
-read as before.  What an IOS-XE or NX-OS sub-interface with no tag does
+read as before.  And the tag is the sub-interface's, not a stanza's:
+one opened twice has the tag that either stanza states.  Up to 0.9.0 the
+stanza that stated none was left out alone, its ``shutdown`` with it,
+under a row that said the sub-interface had no tag.  What an IOS-XE or NX-OS sub-interface with no tag does
 is not established, and those parsers are not asked: the last test pins
 that, and the change that mends it empties it.
 """
@@ -191,6 +194,113 @@ def _problems(job: MigrationJob, name: str) -> list[str]:
     if _row(name) not in job.dropped_tier3_sections:
         problems.append(f"no row says {name} was left out")
     return problems
+
+
+#: Each source: the sub-interface with a tag, its tag line, its address
+#: line, and a tag statement that is not read whole.
+_TWICE = {
+    XR: (
+        "GigabitEthernet0/0/0/1.20", "encapsulation dot1q 20",
+        "ipv4 address 198.51.100.1 255.255.255.0", "encapsulation dot1q 20 second-dot1q any",
+    ),
+    EOS: (
+        "Ethernet1.20", "encapsulation dot1q vlan 20",
+        "ip address 198.51.100.1/24", "encapsulation dot1q vlan 20 inner 5-9",
+    ),
+    "cisco_iosxe_cli": (
+        "GigabitEthernet0/0/1.20", "encapsulation dot1Q 20",
+        "ip address 198.51.100.1 255.255.255.0", "encapsulation dot1Q 20 second-dot1q any",
+    ),
+}
+
+
+def _opened(name: str, *bodies: tuple[str, ...]) -> str:
+    return "hostname r1\n" + "".join(
+        f"interface {name}\n" + "".join(f"   {line}\n" for line in body) + "!\n"
+        for body in bodies
+    ) + "end\n"
+
+
+@pytest.mark.parametrize("source", [XR, EOS])
+class TestASubInterfaceOpenedTwice:
+    def test_the_tag_of_one_stanza_is_the_sub_interfaces(self, source: str) -> None:
+        name, tag, address, _unread = _TWICE[source]
+        for bodies in (
+            ((tag, address), ("shutdown", "description x")),
+            (("shutdown", "description x"), (tag, address)),
+            ((address,), (tag,), ("shutdown", "description x")),
+            (("description x",), (address, "shutdown"), (tag,)),
+            ((tag,), (), (address, "description x", "shutdown")),
+        ):
+            for text in (_opened(name, *bodies),
+                         _opened(name, *bodies).replace(name, name.lower(), 1)):
+                tree = _parse(source, text)
+                assert tree.dropped_tier3_sections == [], text
+                assert {i.name.lower() for i in tree.interfaces} == {name.lower()}, text
+                assert {i.dot1q_vlan for i in tree.interfaces} - {None} == {20}, text
+                assert {i.description for i in tree.interfaces} - {""} == {"x"}, text
+                assert _holders(tree, _TAGGED_IP), text
+        # One name for the state too, on both parsers.
+        tree = _parse(source, _opened(name, (tag, address), ("shutdown",)))
+        assert {i.enabled for i in tree.interfaces} == {False}
+        tree = _parse(source, _opened(name, ("shutdown",), (tag, address)))
+        assert {i.enabled for i in tree.interfaces} == {False}
+
+    def test_with_a_tag_in_none_it_is_left_out_whole(self, source: str) -> None:
+        name, tag, address, _unread = _TWICE[source]
+        other = name.replace(".20", ".30")
+        text = _opened(name, (address,), ("shutdown",)) + _opened(other, (tag,)).replace("hostname r1\n", "")
+        tree = _parse(source, text)
+        assert [i.name for i in tree.interfaces] == [other]
+        assert tree.dropped_tier3_sections == [_row(name)[:-1] + "; 2 statements)"]
+
+    @pytest.mark.parametrize("target", list_public_codecs())
+    def test_a_shut_one_is_shut_in_every_output(self, source: str, target: str) -> None:
+        name, tag, address, _unread = _TWICE[source]
+        for bodies in (((tag, address), ("shutdown",)), (("shutdown",), (tag, address))):
+            job = _job(source, target, _opened(name.split(".")[0], ("no shutdown",))
+                       + _opened(name, *bodies))
+            once = _job(source, target, _opened(name.split(".")[0], ("no shutdown",))
+                        + _opened(name, (tag, address, "shutdown")))
+            assert "untagged:" not in " ".join(job.dropped_tier3_sections)
+            assert job.status is once.status
+            shut = [_times_shut(target, j.rendered or "") for j in (once, job)]
+            if target == "opnsense":
+                # An interface that is up has an element for it: the port has
+                # one, and no record of the sub-interface has.
+                assert shut == [-1, -1]
+            else:
+                assert min(shut) >= 1, shut
+            if target != "fortigate_cli":  # it writes the first record alone
+                assert (_TAGGED_IP in job.rendered) is (_TAGGED_IP in once.rendered)
+
+
+def _times_shut(target: str, output: str) -> int:
+    """How often *output* says that an interface is shut; on OPNsense, how
+    often that one is up, below 0."""
+    if target == "opnsense":
+        return -output.count("<enable/>")
+    word = {
+        "aruba_aoss": "is disabled, and an AOS-S VLAN cannot be",
+        "cisco_iosxe": "<enabled>false</enabled>",
+        "fortigate_cli": "set status down",
+        "juniper_junos": " disable\n",
+        "mikrotik_routeros": "disabled=yes",
+        "vyos": " disable\n",
+    }.get(target, "\n shutdown\n")
+    return output.replace("  ", " ").replace("  ", " ").count(word)
+
+
+@pytest.mark.parametrize("source", sorted(_TWICE))
+def test_a_statement_not_read_whole_takes_every_stanza(source: str) -> None:
+    """Kept, the other stanza was a sub-interface of no tag."""
+    name, _tag, address, unread = _TWICE[source]
+    for bodies in (((unread,), (address, "shutdown")), ((address, "shutdown"), (unread,)),
+                   ((unread, "encapsulation dot1q 0"),)):
+        tree = _parse(source, _opened(name, *bodies))
+        assert tree.interfaces == []
+        [row] = tree.dropped_tier3_sections
+        assert row.startswith(f"interface {name}: {unread} -- not one 802.1Q tag")
 
 
 @pytest.mark.parametrize("target", list_public_codecs())

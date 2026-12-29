@@ -1734,7 +1734,8 @@ the policy locally:
   own depth: a submode's is not the stanza's) the parser's `tags_of`
   cannot read, and returns a row for each; the parser runs it before
   any reader, so that a sub-interface is never written with fewer
-  tags than it matches.
+  tags than it matches.  It asks by the interface's name, over all the
+  stanzas that open it.
 
 * **`netcanon/migration/codecs/_scanner.py::without_text_bodies`** --
   `without_text_bodies(raw, opens, unended, *, codec, command=...)`:

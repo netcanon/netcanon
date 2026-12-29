@@ -643,7 +643,9 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   Ethernet port or a port channel with no `encapsulation` line is not
   translated, and its row begins `untagged:`, a statement the switch
   held and did not run.  ⚠️ Up to 0.7.7 it was written with no tag on
-  every target.
+  every target.  One whose stanza is opened again has the tag either
+  stanza states: up to 0.9.0 a stanza with no tag line was left out, a
+  `shutdown` in it included.
 - **A routed port says `no switchport`.**  Ethernet ports and port
   channels are switched by default, a switched port ignores its IP
   configuration, and a sub-interface works only on a routed port that

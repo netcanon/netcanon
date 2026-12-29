@@ -568,7 +568,9 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   router held and did not run.  One of a serial line is read as
   before.  ⚠️ Up to 0.7.7 such a sub-interface was
   written with no tag on every target, and `dot1q vlan` was read as no
-  tag.
+  tag.  One whose stanza is opened again has the tag either stanza
+  states: up to 0.9.0 a stanza with no tag line was left out, a
+  `shutdown` in it included.
 - **An interface's `mtu` counts the Ethernet header.**  Cisco: the
   L2 MTU "includes 14 bytes for an Ethernet interface", and 4 bytes
   more for each tag of a sub-interface.  The tree's MTU is the
@@ -662,6 +664,11 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   an IOS XR config whose interfaces hold a submode before their own
   lines with 0.7.7 or earlier, translate it again: its addresses, MTU,
   VRF and `shutdown` after the submode were not carried.
+- **Up or shut.**  An interface is shut by `shutdown` and up without
+  it.  Where its stanza is opened more than once the word stated last
+  holds, `no shutdown` included, which a router does not print.  ⚠️ Up
+  to 0.9.0 `no shutdown` was not read, and a second stanza without
+  `shutdown` was read as up.
 - **4-segment port names.**  `GigabitEthernet0/0/0/3` is
   rack/slot/instance/port.  Same-vendor round-trip preserves all four;
   onto another vendor the rack is dropped, and the slot, instance and

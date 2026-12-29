@@ -93,6 +93,7 @@ from .._helpers import (
     ModesNotHeld,
     TrunksByName,
     Uniques,
+    UpOrDown,
     _is_link_local_v6,
     _normalise_mac_to_colon_hex,
     _parse_vlan_list,
@@ -1832,6 +1833,8 @@ def _parse_interfaces(  # noqa: C901
     # trunk, ``switchport trunk native vlan tag`` for one -- and ``no
     # switchport trunk native vlan tag``, by which one leaves the first.
     trunks = TrunksByName("cisco_nxos")
+    # Up or shut is the interface's too, whichever stanza says it.
+    states = UpOrDown()
     if tags_every_native_vlan(raw):
         trunks.native_is_tagged()
 
@@ -1871,10 +1874,10 @@ def _parse_interfaces(  # noqa: C901
             return
 
         if _SHUTDOWN_RE.match(line):
-            current["enabled"] = False
+            states.line(current["name"], up=False)
             return
         if _NO_SHUTDOWN_RE.match(line):
-            current["enabled"] = True
+            states.line(current["name"], up=True)
             return
 
         mm = _MTU_RE.match(line)
@@ -2012,6 +2015,7 @@ def _parse_interfaces(  # noqa: C901
     # lines and no ``switchport mode trunk`` is no trunk, and is given
     # neither.  Nor is a routed port (``no switchport``), whose
     # switchport lines are set aside and said.
+    states.settle(interfaces)
     kept_lines = trunks.settle()
     if modes is not None:
         modes.routed(kept_lines)

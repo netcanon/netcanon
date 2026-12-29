@@ -143,6 +143,7 @@ from .._helpers import (
     Communities,
     TrunksByName,
     Uniques,
+    UpOrDown,
     _is_link_local_v6,
     _normalise_mac_to_colon_hex,
     _parse_vlan_list,
@@ -1516,14 +1517,14 @@ def _tag_read(statement: str) -> tuple[int, None] | None:
     return None if vid is None else (vid, None)
 
 
-def _on_shutdown_line(current: dict, line: str) -> bool:
-    """Read *line* of the stanza *current* if it is ``shutdown`` or
-    ``no shutdown``, and say whether it was one."""
+def _on_shutdown_line(states: UpOrDown, name: str, line: str) -> bool:
+    """Read *line* of a stanza of the interface *name* into *states* if
+    it is ``shutdown`` or ``no shutdown``, and say whether it was one."""
     if _SHUTDOWN_RE.match(line):
-        current["enabled"] = False
+        states.line(name, up=False)
         return True
     if _NO_SHUTDOWN_RE.match(line):
-        current["enabled"] = True
+        states.line(name, up=True)
         return True
     return False
 
@@ -1969,6 +1970,8 @@ def _parse_interfaces(
     # interface's.  On AOS-CX a ``vlan trunk`` line is how a trunk is
     # stated.
     trunks = TrunksByName("aruba_aoscx")
+    # Up or shut is the interface's too, whichever stanza says it.
+    states = UpOrDown()
 
     def _open(m: re.Match) -> dict | None:
         """Return a fresh scratch for an interface header, or None for the
@@ -1990,7 +1993,7 @@ def _parse_interfaces(
             current["description"] = dm.group(1).strip()
             return
 
-        if _on_shutdown_line(current, line):
+        if _on_shutdown_line(states, current["name"], line):
             return
 
         mm = _MTU_RE.match(line)
@@ -2111,6 +2114,7 @@ def _parse_interfaces(
     # platform's, VLAN 1, where its list holds it: given after the
     # list, and before the ports are put on the VLANs' member lists.
     trunks.settle()
+    states.settle(interfaces)
     return interfaces
 
 
