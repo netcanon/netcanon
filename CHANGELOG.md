@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **NX-OS: a static route keeps its preference behind `name` and `tag`.**
+  `ip route 10.9.0.0/16 192.0.2.2 name BACKUP 200` is a backup route.  Up
+  to 0.9.0 the preference was read only right after the next hop, so on
+  every target the route was the equal of the one it stands behind, in a
+  job that could say `completed`.  It is read in each place Cisco gives
+  for it now, at the top level and in a VRF, for IPv4 and IPv6.  An
+  interface in two words (`vlan 10`, `null 0`) is one name, where it was
+  an interface `vlan` at preference 10.  If you migrated an NX-OS config
+  with named or tagged routes, compare their distances.
+- **IOS XR: a metric or a label is not a static route's distance.**  Up to
+  0.9.0 the number after `metric`, `vrflabel` or `tunnel-id` became the
+  distance, and the word itself could become the route's interface.  Each
+  is read as what it is now.
+- **NX-OS and IOS XR: a static route that is not read in full holds the
+  job.**  A route with no readable next hop or destination, one with a word
+  the parser does not know, and one with `track`, `metric`, `vrflabel` or
+  `tunnel-id`, which no output carries, is counted in a row that says what
+  is missing, and the job is `partial`.  Up to 0.9.0 most of these said
+  nothing.  A mask in four parts is read.
 - **A header that names several interfaces holds the job when it has lines
   under it.**  `interface range Gi1/0/1 - 4` with `shutdown` under it was a
   row of what was not translated, and up to 0.9.0 the job could say

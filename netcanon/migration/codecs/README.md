@@ -1977,6 +1977,16 @@ the policy locally:
   LAGs through `members_as_recorded`, so that a member has the name of
   its record.  Used by IOS-XE CLI, NX-OS,
   OS10, AOS-CX and IOS XR; the EOS parser finds its record by name.
+* **`netcanon/migration/codecs/_route_words.py`** -- a static route
+  line, a word at a time (NX-OS, IOS XR).  Each platform has a table in
+  its own `static_routes.py`: the words that may stand after the next
+  hop, how many values each takes, and what is lost with each one the
+  tree cannot carry.  `StaticRoutes(...).add(words, version, vrf)` reads
+  a line and `.rows()` says what is not in the output; the rows for a
+  route that is missing, or that lost what a word asks for, hold the
+  job.  Two rules: a word that is not in the table ends the reading,
+  and no number after it is taken for the distance; and an interface's
+  name needs a digit, so that no keyword becomes one.
 * **`netcanon/migration/codecs/_vlan_stanzas.py`** -- the `vlan`
   stanzas of a config where one header may open several (`vlan
   20-22,30`: EOS, IOS-XE CLI, NX-OS, AOS-CX).  `VLAN_LIST_RE` is such a

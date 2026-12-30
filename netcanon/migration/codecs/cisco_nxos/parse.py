@@ -31,8 +31,11 @@ Phase 1 surface (see ``docs/v0.2.0-planning/03-nxos-codec/``):
   ``ipv6 address X/N`` / ``ipv6 link-local X`` / ``vrf member <name>``.
 * top-level ``vlan <id-list>`` (comma + range form) and ``vlan N / name
   <text>`` → :class:`CanonicalVlan`, plus SVI synthesis.
-* top-level ``ip route <dest>/<prefix> <gw> [<pref>]`` (default VRF only)
-  → :class:`CanonicalStaticRoute`.
+* top-level ``ip route <dest>/<prefix> <next hop> [name <text>] [tag <n>]
+  [<pref>]`` and ``ipv6 route`` (default VRF only) →
+  :class:`CanonicalStaticRoute`.  The words of the line, here and in a
+  ``vrf context``, are read by :mod:`.static_routes`; a line that is not
+  read, or a word the tree has no place for (``track``), is a row.
 
 Phases 2-4 add: L2 switchport, LAGs, SNMP, local users, HSRP, VRF
 RD/RT + per-VRF static routes, VXLAN-EVPN (``vlan N / vn-segment``
@@ -81,7 +84,6 @@ from ...canonical.intent import (
     CanonicalSNMP,
     CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
-    CanonicalStaticRoute,
     CanonicalVlan,
     CanonicalVxlan,
 )
@@ -106,7 +108,6 @@ from .._helpers import (
     host_line_trap_host,
     is_a_host_name,
     keyword_stanza_rows,
-    next_hop_elsewhere_rows,
     server_elsewhere_rows,
     sole_vlan_id,
     spaced_port_name,
@@ -123,6 +124,7 @@ from .._hsrp import Groups, Unread, group_number
 from .._input_shape import detect_input_shape
 from .._management_vrf import give_the_port_its_vrf
 from .._one_interface import members_as_recorded, one_interface, rows_of_headers
+from .._route_words import StaticRoutes
 from .._scanner import (
     Body,
     ends_anywhere,
@@ -136,6 +138,7 @@ from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from .._vtep import Replication, Vtep
 from ..base import ParseError
 from . import vrrp as _vrrp
+from .static_routes import is_a_route, static_routes, take_a_route
 
 logger = logging.getLogger(__name__)
 
@@ -573,28 +576,6 @@ _VRF_RT_RE = re.compile(
 #: canonical state of its own (consumed / ignored, like IOS-XE's
 #: ``address-family`` / ``exit-address-family`` markers).
 _VRF_AF_RE = re.compile(r"^\s+address-family\s+\S+", re.IGNORECASE)
-#: Per-VRF static route nested inside ``vrf context X`` (indented).
-#: NX-OS form: ``  ip route <dest>/<prefix> <gw> [<pref>]``.  Harvested
-#: onto :attr:`CanonicalStaticRoute.vrf` — the instance already exists
-#: (the ``vrf context`` header created it), so the harvest can never
-#: conjure a phantom routing-instance (see the per-VRF harvest memory).
-_VRF_IP_ROUTE_RE = re.compile(
-    # Optional group 4 = two-token gateway (``ip route <dest> <iface> <gw>``);
-    # group 5 = admin distance.  ``(?=\s|$)`` boundary keeps the distance group
-    # from biting a partial digit run (HEAD-review L1-9).
-    r"^\s+ip\s+route\s+(\d+\.\d+\.\d+\.\d+)/(\d+)\s+(\S+)"
-    r"(?:\s+(\d+\.\d+\.\d+\.\d+))?(?:\s+(\d+))?(?=\s|$)",
-    re.IGNORECASE,
-)
-#: ``  ipv6 route <prefix>/<len> <nh> [<pref>]`` nested in a ``vrf context``
-#: block (does not overlap the v4 form; ``ipv6`` != ``ip``).
-_VRF_IPV6_ROUTE_RE = re.compile(
-    # Optional group 3 = two-token IPv6 gateway (must contain a colon so a
-    # bare distance integer in group 4 is not mistaken for it).
-    r"^\s+ipv6\s+route\s+([0-9A-Fa-f:]+/\d+)\s+(\S+)"
-    r"(?:\s+([0-9A-Fa-f]*:[0-9A-Fa-f:]*))?(?:\s+(\d+))?(?=\s|$)",
-    re.IGNORECASE,
-)
 # ── VXLAN-EVPN (Phase 4) ──
 #: ``vni <N>`` inside a ``vrf context`` block → the VRF's L3VNI (symmetric
 #: IRB).  Authoritative VRF↔L3VNI binding; the matching ``interface nve1 /
@@ -655,23 +636,6 @@ _NVE_PEER_IP_RE = re.compile(
 #: :data:`.._vlan_stanzas.VLAN_LIST_RE`, asked first, does not take.
 _VLAN_TOP_RE = re.compile(r"^vlan\s+([\d,\-]+)\s*$", re.IGNORECASE)
 _VLAN_NAME_RE = re.compile(r"^\s+name\s+(.+)", re.IGNORECASE)
-#: ``ip route 0.0.0.0/0 10.0.0.2 [<pref>]`` — top-level (default VRF)
-#: static route.  Per-VRF routes (indented inside ``vrf context``) do
-#: NOT match this top-level anchor and are deferred to Phase 3.
-_STATIC_ROUTE_RE = re.compile(
-    # Optional group 4 = two-token gateway (``ip route <dest> <iface> <gw>``);
-    # group 5 = admin distance.  ``(?=\s|$)`` boundary as in the per-VRF form.
-    r"^ip\s+route\s+(\d+\.\d+\.\d+\.\d+)/(\d+)\s+(\S+)"
-    r"(?:\s+(\d+\.\d+\.\d+\.\d+))?(?:\s+(\d+))?(?=\s|$)",
-    re.IGNORECASE,
-)
-#: ``ipv6 route <prefix>/<len> <nh> [<pref>]`` — top-level (default VRF)
-#: IPv6 static route (does not overlap the v4 anchor above).
-_STATIC_ROUTE_V6_RE = re.compile(
-    r"^ipv6\s+route\s+([0-9A-Fa-f:]+/\d+)\s+(\S+)"
-    r"(?:\s+([0-9A-Fa-f]*:[0-9A-Fa-f:]*))?(?:\s+(\d+))?(?=\s|$)",
-    re.IGNORECASE,
-)
 _SVI_NAME_RE = re.compile(r"^Vlan(\d+)$", re.IGNORECASE)
 
 #: Interface-name prefix → IANA ifType hint.  NX-OS uses a single
@@ -993,8 +957,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _name_servers_of,
     _NTP_SERVER_RE.match,
     _syslog_server_of,
-    _STATIC_ROUTE_RE.match,
-    _STATIC_ROUTE_V6_RE.match,
+    is_a_route,
     _SNMP_COMMUNITY_RE.match,
     _snmp_host_of,
     _SNMP_V3_USER_RE.match,
@@ -1258,13 +1221,12 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # VRF declarations (``vrf context <name>`` top-level stanzas).
     # Phase 3 harvests name + description + rd + route-target; the nested
-    # per-VRF ``ip route`` lines come back as the second tuple element and
-    # merge into static_routes below.  ``vni`` (L3VNI) stays Phase 4.
+    # per-VRF ``ip route`` lines go into ``routes`` and merge into
+    # static_routes below.  ``vni`` (L3VNI) stays Phase 4.
     # Per-interface ``vrf member`` membership is set by
     # :func:`_parse_interfaces`.
-    intent.routing_instances, _vrf_static_routes, _vrf_elsewhere = (
-        _parse_routing_instances(raw)
-    )
+    routes = static_routes()
+    intent.routing_instances = _parse_routing_instances(raw, routes)
 
     # An HSRP statement the tree does not hold is said, a row for each
     # kind (``hsrp timers``, ``hsrp authentication md5 key-string 7``).
@@ -1299,23 +1261,19 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # downstream codecs.
     _synthesize_vlans_from_svis(intent)
 
-    # Static routes — top-level scan harvests default-VRF routes; the
-    # per-VRF routes harvested from inside ``vrf context`` blocks (above)
-    # carry ``vrf=<name>`` and merge in here.  The two sets are disjoint
-    # by indentation (top-level ``^ip route`` vs nested ``  ip route``),
-    # so no de-dup is required.  A route whose next hop is in another
-    # VRF is left out of both, and a row says how many.
-    _top_routes, _top_elsewhere = _parse_static_routes(raw)
-    intent.static_routes = _top_routes + _vrf_static_routes
+    # Static routes: those of the global table ahead of those read in the
+    # ``vrf context`` blocks above.
+    _of_the_vrfs, routes.routes = routes.routes, []
+    for line in ticked(raw.splitlines()):
+        if not line[:1].isspace():
+            take_a_route(routes, line, "")
+    intent.static_routes = routes.routes + _of_the_vrfs
     # The management port is in VRF ``management`` with no line that says
     # so too (:data:`_MANAGEMENT_VRF`).
     for port in ticked(intent.interfaces):
         if port.name.lower() == _MANAGEMENT_PORT:
             give_the_port_its_vrf(intent, port, _MANAGEMENT_VRF)
-    intent.dropped_tier3_sections.extend(next_hop_elsewhere_rows(
-        "ip route", _top_elsewhere + _vrf_elsewhere,
-        "ip route <prefix> <next hop> vrf <name>",
-    ))
+    intent.dropped_tier3_sections.extend(routes.rows())
 
     # LAGs (Phase 2) — both the ``interface port-channelN`` declaration
     # and per-member ``channel-group N mode M`` lines contribute.
@@ -1459,8 +1417,8 @@ def _extract_version(raw: str) -> str:
 
 
 def _parse_routing_instances(
-    raw: str,
-) -> tuple[list[CanonicalRoutingInstance], list[CanonicalStaticRoute], int]:
+    raw: str, routes: StaticRoutes,
+) -> list[CanonicalRoutingInstance]:
     """Extract ``vrf context <name>`` blocks + their per-VRF static routes.
 
     A NX-OS VRF stanza looks like::
@@ -1475,14 +1433,12 @@ def _parse_routing_instances(
             route-target both auto evpn   ← Phase 3 (RT kept, evpn dropped)
           ip route 10.50.0.0/16 172.16.0.2  ← Phase 3 (per-VRF static)
 
-    Returns ``(instances, per_vrf_routes, elsewhere)``: *elsewhere*
-    counts the nested routes whose next hop is in another VRF, which
-    are left out (:func:`_without_next_hop_vrf`).  Phase 3 harvests
+    Returns the instances.  Phase 3 harvests
     ``name`` / ``description`` / ``rd`` (``auto`` preserved verbatim as a
     sentinel) / ``route-target`` (``both`` expands to import + export; a
     trailing ``evpn`` discriminator is dropped) onto the instance, and
-    each nested ``ip route`` onto a :class:`CanonicalStaticRoute` carrying
-    ``vrf=<name>``.  ``vni`` (L3VNI) and the ``address-family`` framing
+    each nested ``ip route`` goes into *routes* with its VRF
+    (:mod:`.static_routes`).  ``vni`` (L3VNI) and the ``address-family`` framing
     stay parse-and-ignore (L3VNI is Phase 4).
 
     The per-VRF route harvest never materialises an instance — the ``vrf
@@ -1492,11 +1448,8 @@ def _parse_routing_instances(
     the header regex, absorb indented sub-lines, close on the first
     non-indented line.
     """
-    per_vrf_routes: list[CanonicalStaticRoute] = []
-    elsewhere = 0
 
     def _on_line(line: str, current: CanonicalRoutingInstance) -> None:
-        nonlocal elsewhere
         dm = _VRF_DESCRIPTION_RE.match(line)
         if dm:
             current.description = dm.group(1).strip()
@@ -1514,25 +1467,7 @@ def _parse_routing_instances(
             if direction in ("export", "both"):
                 current.rt_exports.append(rt)
             return
-        if _VRF_IPV6_ROUTE_RE.match(line) or _VRF_IP_ROUTE_RE.match(line):
-            line, away = _without_next_hop_vrf(line, current.name)
-            if away:
-                elsewhere += 1
-                return
-        route6_m = _VRF_IPV6_ROUTE_RE.match(line)
-        if route6_m:
-            per_vrf_routes.append(_make_static_route_v6(
-                route6_m.group(1), route6_m.group(2), route6_m.group(4),
-                vrf=current.name, second_hop=route6_m.group(3),
-            ))
-            return
-        route_m = _VRF_IP_ROUTE_RE.match(line)
-        if route_m:
-            per_vrf_routes.append(_make_static_route(
-                route_m.group(1), route_m.group(2),
-                route_m.group(3), route_m.group(5),
-                vrf=current.name, second_hop=route_m.group(4),
-            ))
+        if take_a_route(routes, line, current.name):
             return
         vnim = _VRF_VNI_RE.match(line)
         if vnim:
@@ -1547,8 +1482,7 @@ def _parse_routing_instances(
 
     # Loop skeleton (open on `vrf context`, close on dedent, flush at EOF)
     # is the shared codecs/_scanner helper; the vendor regex cascade above
-    # stays here.  The nested ``ip route`` lines feed a side-channel
-    # ``per_vrf_routes`` list (closed over by ``_on_line``), and the scratch
+    # stays here.  The nested ``ip route`` lines go into ``routes``, and the scratch
     # IS the canonical record so ``build`` is the identity.  NX-OS does not
     # bracket VRF blocks with ``!``, so the terminator replicates the former
     # rule exactly: only a non-indented line closes a stanza.
@@ -1583,7 +1517,7 @@ def _parse_routing_instances(
         ri.rt_imports = list(dict.fromkeys(ri.rt_imports))
         ri.rt_exports = list(dict.fromkeys(ri.rt_exports))
 
-    return instances, per_vrf_routes, elsewhere
+    return instances
 
 
 def _new_iface_scratch(name: str) -> dict:
@@ -2351,171 +2285,6 @@ def _synthesize_vlans_from_svis(intent: CanonicalIntent) -> None:
             continue
         for addr in iface.ipv4_addresses:
             once.add(existing.ipv4_addresses, addr, address_key)
-
-
-def _make_static_route(
-    dest_ip: str,
-    prefix: str,
-    gw_or_iface: str,
-    metric_str: str | None,
-    vrf: str = "",
-    second_hop: str | None = None,
-) -> CanonicalStaticRoute:
-    """Build a :class:`CanonicalStaticRoute` from matched NX-OS tokens.
-
-    Shared by the default-VRF top-level scan (:func:`_parse_static_routes`)
-    and the per-VRF harvest inside ``vrf context`` blocks
-    (:func:`_parse_routing_instances`).  A next-hop that parses as an
-    IPv4 address becomes ``gateway``; otherwise it's an egress
-    ``interface`` (directly-attached next-hop).  In the two-token
-    ``ip route <dest> <iface> <gateway>`` form ``second_hop`` carries the
-    trailing dotted-quad gateway and ``gw_or_iface`` is the egress interface
-    (HEAD-review L1-9).  The trailing integer (if any) is the route
-    preference / administrative distance → ``metric``.
-    """
-    metric = int(metric_str) if metric_str else 0
-    gateway = ""
-    iface = ""
-    if second_hop:
-        iface = gw_or_iface
-        gateway = second_hop
-    else:
-        try:
-            ipaddress.IPv4Address(gw_or_iface)
-            gateway = gw_or_iface
-        except ipaddress.AddressValueError:
-            iface = gw_or_iface
-    return CanonicalStaticRoute(
-        destination=f"{dest_ip}/{prefix}",
-        gateway=gateway,
-        interface=iface,
-        metric=metric,
-        vrf=vrf,
-    )
-
-
-def _make_static_route_v6(
-    dest: str,
-    gw_or_iface: str,
-    metric_str: str | None,
-    vrf: str = "",
-    second_hop: str | None = None,
-) -> CanonicalStaticRoute:
-    """Build a :class:`CanonicalStaticRoute` from matched ``ipv6 route``
-    tokens.  ``dest`` is already ``<prefix>/<len>`` form; a next-hop that
-    parses as an IPv6 address becomes ``gateway``, otherwise an egress
-    ``interface`` (directly-attached next-hop).  In the two-token
-    ``ipv6 route <dest> <iface> <gateway>`` form ``second_hop`` carries the
-    trailing IPv6 gateway and ``gw_or_iface`` is the egress interface
-    (HEAD-review L1-9)."""
-    metric = int(metric_str) if metric_str else 0
-    gateway = ""
-    iface = ""
-    if second_hop:
-        iface = gw_or_iface
-        gateway = second_hop
-    else:
-        try:
-            ipaddress.IPv6Address(gw_or_iface)
-            gateway = gw_or_iface
-        except ipaddress.AddressValueError:
-            iface = gw_or_iface
-    return CanonicalStaticRoute(
-        destination=dest,
-        gateway=gateway,
-        interface=iface,
-        metric=metric,
-        vrf=vrf,
-    )
-
-
-#: The words of an NX-OS route line whose value follows them: a value
-#: spelled ``vrf`` is no VRF keyword.
-_ROUTE_WORDS_WITH_A_VALUE = frozenset({"name", "tag", "track"})
-
-
-def _without_next_hop_vrf(line: str, own: str) -> tuple[str, bool]:
-    """*line* without the ``vrf <name>`` of its next hop, and whether
-    that VRF is another than *own*.
-
-    NX-OS writes ``ip route <prefix> {<next hop> | <interface>
-    [<next hop>]} [name <n>] [tag <t>] [<preference>] [track <n>]
-    [vrf <name>]``, the VRF being "the VRF for the next hop, if it is
-    different from the present VRF" (Cisco, Nexus 9000 "Configuring
-    Static Routing"); the 9.3 command reference writes it right after
-    the next hop.  Read past, the words were lost and the route was
-    written as a route to a next hop of its own VRF, and a preference
-    after them was lost with them.  A route whose next hop is in
-    another VRF is one the tree has no form for; a ``vrf`` that names
-    the route's own VRF is taken out, and the line read without it.
-
-    Args:
-        line: An ``ip route`` or ``ipv6 route`` line, at the top level
-            or in a ``vrf context``.
-        own: The VRF the route is in (``default`` at the top level).
-
-    Returns:
-        ``(line, elsewhere)``: the line, without its next hop's VRF
-        where that is *own*; and whether the next hop is in another
-        VRF.
-    """
-    words = line.split()
-    at = 3
-    while at < len(words) - 1:
-        word = words[at].lower()
-        if word in _ROUTE_WORDS_WITH_A_VALUE:
-            at += 2
-        elif word == "vrf":
-            if words[at + 1] != own:
-                return line, True
-            indent = line[: len(line) - len(line.lstrip())]
-            return indent + " ".join(words[:at] + words[at + 2:]), False
-        else:
-            at += 1
-    return line, False
-
-
-def _parse_static_routes(raw: str) -> tuple[list[CanonicalStaticRoute], int]:
-    """Extract top-level ``ip route`` lines (default VRF) from NX-OS text.
-
-    NX-OS form: ``ip route <dest>/<prefix> <gw> [<pref>]``.  The trailing
-    integer (if present) is the route preference / administrative
-    distance and maps to :attr:`CanonicalStaticRoute.metric`.
-
-    Per-VRF static routes (indented inside a ``vrf context`` block) do
-    NOT match the top-level ``^ip route`` anchor — they are harvested by
-    :func:`_parse_routing_instances` (Phase 3) onto
-    ``CanonicalStaticRoute.vrf`` and merged into the route list by the
-    caller.
-
-    Returns:
-        ``(routes, elsewhere)``: the routes, and how many were left out
-        because their next hop is in another VRF
-        (:func:`_without_next_hop_vrf`).
-    """
-    routes: list[CanonicalStaticRoute] = []
-    elsewhere = 0
-    for line in ticked(raw.splitlines()):
-        if _STATIC_ROUTE_V6_RE.match(line) or _STATIC_ROUTE_RE.match(line):
-            line, away = _without_next_hop_vrf(line, "default")
-            if away:
-                elsewhere += 1
-                continue
-        m6 = _STATIC_ROUTE_V6_RE.match(line)
-        if m6:
-            routes.append(_make_static_route_v6(
-                m6.group(1), m6.group(2), m6.group(4),
-                second_hop=m6.group(3),
-            ))
-            continue
-        m = _STATIC_ROUTE_RE.match(line)
-        if not m:
-            continue
-        routes.append(_make_static_route(
-            m.group(1), m.group(2), m.group(3), m.group(5),
-            second_hop=m.group(4),
-        ))
-    return routes, elsewhere
 
 
 def _parse_vxlan(raw: str) -> tuple[list[CanonicalVxlan], list[str]]:

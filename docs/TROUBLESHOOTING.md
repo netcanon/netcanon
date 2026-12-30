@@ -202,7 +202,12 @@ read (the same), and
 ...` (IOS-XE, NX-OS, EOS) for routes whose next hop is resolved in
 another VRF's table (the same), and `ip route: <n> route(s) whose
 next hop is learned from DHCP ...` (IOS-XE) for `ip route ... dhcp`
-(write the target's own form by hand), and `ip route: <n> route
+(write the target's own form by hand), and `ip route: <n> route(s)
+in ... whose line is not read ...`, `... with words after the next hop
+that are not read ...` or `... with track: ...` (NX-OS, and as `router
+static:` on IOS XR) for a route that is missing or that lost what a word
+of its line asks for (compare the source's route lines with the output),
+and `ip route: <n> route
 line(s) whose next hop is not read ...` (OS10) for a route whose next
 hop is in none of the forms Dell gives (the same), and `ip name-server: <n> server(s)
 reached in a VRF other than the global table ...` (and its `ntp

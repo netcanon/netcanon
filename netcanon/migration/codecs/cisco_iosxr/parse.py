@@ -176,7 +176,6 @@ from .._helpers import (
     ipv6_mtu_read,
     keyword_stanza_rows,
     mtu_read,
-    next_hop_elsewhere_rows,
     second_dot1q_tags,
     server_elsewhere_rows,
     spaced_port_name,
@@ -186,11 +185,13 @@ from .._helpers import (
 )
 from .._input_shape import detect_input_shape
 from .._one_interface import members_as_recorded, one_interface, rows_of_headers
+from .._route_words import begins_a_destination
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from .._server_groups import rows_of_server_groups
 from ..base import ParseError
 from . import port_names as _port_names
 from . import snmp as _snmp
+from .static_routes import static_routes
 
 logger = logging.getLogger(__name__)
 
@@ -417,20 +418,6 @@ _AF_IPV6_UNICAST_RE = re.compile(
     r"^address-family\s+ipv6\s+unicast\b", re.IGNORECASE,
 )
 _STATIC_VRF_RE = re.compile(r"^vrf\s+(\S+)", re.IGNORECASE)
-#: A static-route leaf: ``<dest>/<prefix> <token>...`` (CIDR destination,
-#: IPv4 or IPv6).  The destination char class covers both dotted-decimal
-#: (``10.0.0.0/8``) and colon-hex (``2001:db8::/32``) prefixes; the address
-#: family is discriminated by the enclosing ``address-family`` block.
-_STATIC_LEAF_RE = re.compile(
-    r"^([0-9A-Fa-f:.]+/\d+)\s+(.+)$",
-)
-#: A static-route leaf whose next hop is in the VRF it names:
-#: ``<dest>/<prefix> vrf <name> <next-hop>`` (``vrf default`` is the
-#: global table).  Group 1 is the VRF.
-_NEXT_HOP_VRF_RE = re.compile(
-    r"^[0-9A-Fa-f:.]+/\d+[ \t]+vrf[ \t]+(\S+)", re.IGNORECASE,
-)
-
 # ── VRF top-level stanza + route-target blocks (Phase 2) ──
 #: ``vrf <name>`` at column 0 opens a top-level VRF stanza.  IOS-XR uses
 #: a bare ``vrf NAME`` (not IOS-XE's ``vrf definition`` / NX-OS's ``vrf
@@ -1985,87 +1972,6 @@ def _indent(line: str) -> int:
     return len(line) - len(line.lstrip())
 
 
-def _is_address(word: str) -> bool:
-    """Whether *word* is an IPv4 or IPv6 address."""
-    try:
-        ipaddress.ip_address(word)
-    except ValueError:
-        return False
-    return True
-
-
-def _parse_static_leaf(
-    text: str, vrf: str = "",
-) -> CanonicalStaticRoute | None:
-    """Parse one ``<CIDR> <next-hop>...`` static-route leaf line.
-
-    The next-hop tokens are a mix of an egress interface and/or a
-    gateway IP (``10.0.0.0/8 GigabitEthernet0/0/0/2 11.1.1.2`` carries
-    both; ``11.0.0.0/8 Null0`` carries only an interface;
-    ``0.0.0.0/0 1.2.3.4`` only a gateway).  An IPv4-parseable token is
-    the gateway; the first non-IP token is the egress interface.  *vrf*
-    tags the route's routing-table membership (empty = default VRF).
-
-    An interface in the first place may be a type and its number
-    written apart (``Bundle-Ether 10``): the two are one name
-    (``spaced_port_name``).  Read a word at a time, the interface was
-    ``Bundle-Ether`` and its number the route's distance, in every
-    target's output.  An address is no number: in ``Bundle-Ether
-    198.51.100.10`` the second word is the gateway.
-    """
-    m = _STATIC_LEAF_RE.match(text)
-    if not m:
-        return None
-    dest = m.group(1)
-    gateway = ""
-    iface = ""
-    metric = 0
-    tokens = m.group(2).split()
-    t = 0
-    while t < len(tokens):
-        tok = tokens[t]
-        low = tok.lower()
-        # Trailing route attributes carry no canonical home (``description`` is
-        # declared lossy; ``tag`` / ``track`` are dropped).  Consume the keyword
-        # AND its value so it never leaks into gateway / interface / metric.
-        # Pre-fix ``tag 100`` mis-filed 100 as the admin distance, and
-        # ``description CORP`` / ``bfd fast-detect`` mis-filed the keyword as
-        # the egress interface — re-rendering invalid CLI (HEAD-review L1-4).
-        if low in ("tag", "track") and t + 1 < len(tokens):
-            t += 2
-            continue
-        if low in ("description", "bfd"):
-            # Free-text ``description`` / multi-token ``bfd fast-detect ...``
-            # run to end of line — consume the remainder.
-            break
-        if low == "permanent":
-            t += 1
-            continue
-        try:
-            ipaddress.ip_address(tok)  # IPv4 or IPv6 next-hop
-            gateway = tok
-        except ValueError:
-            if tok.isdigit():
-                # A bare integer trailing the next-hop is the administrative
-                # distance (metric).  IOS-XR interface names are never bare
-                # digits, so this is unambiguous — without it the distance
-                # was mis-filed as the egress interface and re-rendered as
-                # ``<dest> <distance> <gw>`` (invalid CLI).
-                metric = int(tok)
-            elif not iface:
-                number = None
-                if t == 0 and t + 1 < len(tokens) and not _is_address(tokens[t + 1]):
-                    number = tokens[t + 1]
-                iface = spaced_port_name(tok, number)
-                if iface != tok:
-                    t += 1
-        t += 1
-    return CanonicalStaticRoute(
-        destination=dest, gateway=gateway, interface=iface,
-        metric=metric, vrf=vrf,
-    )
-
-
 def _parse_router_static(raw: str) -> tuple[list[CanonicalStaticRoute], list[str]]:
     """Extract routes from the ``router static`` block (default + per-VRF).
 
@@ -2095,16 +2001,16 @@ def _parse_router_static(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
     after it with nothing said.)
 
     Returns:
-        ``(routes, rows)``: the routes, and the row for
-        ``dropped_tier3_sections`` that counts the routes left out
-        (none when there are none).
+        ``(routes, rows)``: the routes, and the rows for
+        ``dropped_tier3_sections`` that count what is not in them, or
+        not whole (:mod:`.._route_words`).
     """
-    routes: list[CanonicalStaticRoute] = []
-    elsewhere = 0
+    routes = static_routes()
     in_block = False
     base_indent = 0
     current_vrf = ""
-    in_af = False
+    # 4 or 6 in a unicast ``address-family``, -1 in another, else 0.
+    in_af = 0
 
     for line in ticked(raw.splitlines()):
         # A header opens a block whether or not one is open: the line
@@ -2113,7 +2019,7 @@ def _parse_router_static(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
             in_block = True
             base_indent = _indent(line)
             current_vrf = ""
-            in_af = False
+            in_af = 0
             continue
         if not in_block:
             continue
@@ -2127,37 +2033,34 @@ def _parse_router_static(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
             in_block = False
             continue
 
-        if _AF_IPV4_UNICAST_RE.match(stripped) or _AF_IPV6_UNICAST_RE.match(stripped):
-            in_af = True
+        if _AF_IPV4_UNICAST_RE.match(stripped):
+            in_af = 4
+            continue
+        if _AF_IPV6_UNICAST_RE.match(stripped):
+            in_af = 6
+            continue
+        words = stripped.split()
+        if words[0] == "address-family":
+            in_af = -1
             continue
         vrfm = _STATIC_VRF_RE.match(stripped)
         if vrfm:
             current_vrf = vrfm.group(1)
-            in_af = False
+            in_af = 0
             continue
         if stripped == "!":
             # Close the innermost open scope: the address-family first,
             # then the enclosing vrf.
             if in_af:
-                in_af = False
+                in_af = 0
             elif current_vrf:
                 current_vrf = ""
             continue
-        if in_af:
-            hop = _NEXT_HOP_VRF_RE.match(stripped)
-            if hop:
-                if hop.group(1) != (current_vrf or "default"):
-                    elsewhere += 1
-                    continue
-                words = stripped.split()
-                stripped = " ".join([words[0], *words[3:]])
-            r = _parse_static_leaf(stripped, vrf=current_vrf)
-            if r:
-                routes.append(r)
-    rows = next_hop_elsewhere_rows(
-        "router static", elsewhere, "<prefix> vrf <name> <next hop>",
-    )
-    return routes, rows
+        if in_af > 0 and begins_a_destination(words[0]):
+            routes.add(words, in_af, current_vrf)
+        else:
+            routes.a_setting()
+    return routes.routes, routes.rows()
 
 
 # ---------------------------------------------------------------------------

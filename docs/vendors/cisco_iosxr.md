@@ -737,6 +737,18 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   Bundle-Ether1-2`; up to 0.9.0 it was the first of them).  A range or
   a list with lines under it holds the job `partial`, and its row gives
   their number: configure those ports on the target by hand.
+- **The distance of a static route is the number with no word before
+  it.**  `track`, `tunnel-id`, `vrflabel`, `metric`, `description` and
+  `tag` each take the value after them (Cisco, IOS XR static routing
+  commands; `metric` is in no form of that page and is read as a word
+  with a value).  Of these `track`, `tunnel-id`, `vrflabel` and `metric`
+  are not carried: a row for each says how many routes state it and
+  what the output does without it, and the job is `partial`.  It is
+  `partial` too for a word that is not known and for a route line that
+  is not read.  ⚠️ Up to 0.9.0 the number after `metric`, `vrflabel` or
+  `tunnel-id` was the route's distance and the word could be its
+  interface, in jobs that could say `completed`.  A mask in four parts
+  is read as a length; whether a router prints one is not established.
 - **An interface's VRF is ahead of its addresses.**  A config can state
   the addresses in one stanza of an interface and the VRF in a later one;
   `vrf <name>` is in the first stanza, the order of Cisco's steps.  The

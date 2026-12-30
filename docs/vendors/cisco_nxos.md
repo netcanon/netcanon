@@ -1047,6 +1047,19 @@ translate it again from `show running-config` as the switch prints it.
   after it is the route's.  ⚠️ Up to 0.7.7 the words were read past:
   the route was written into its own VRF, its next hop looked up
   where it is not, and a preference after them was lost.
+- **A route's preference may stand behind `name` and `tag`.**  Cisco
+  gives the order `[name <name>] [tag <value>] [<preference>] [track
+  <object>]` (Nexus 9000 command reference, `ip route`), and the
+  preference is read in that place and right after the next hop.  An
+  interface in two words (`vlan 10`, `ethernet 1/2`, `null 0`) is one
+  name.  A `track` is not carried, and a word that is not known ends
+  the reading of the line; each is counted in a row and the job is
+  `partial`, and so is a route line that is not read at all.
+  ⚠️ Up to 0.9.0 a preference behind `name` or `tag` was lost, so a
+  backup route became the equal of the route it stands behind, and
+  `vlan 10` was an interface `vlan` at preference 10, in jobs that
+  could say `completed`.  A mask in four parts is read as a length;
+  whether a switch prints one is not established.
 - **A DNS, NTP or syslog server of a VRF other than `default` is
   left out.**  `use-vrf <name>` at the end of `ip name-server`,
   `ntp server` and `logging server` names the VRF the server is

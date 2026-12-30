@@ -1894,15 +1894,26 @@ class TestAnIosXrRouteOutASpacedInterface:
             ("10.5.0.0/16 Bundle-Ether10 198.51.100.10 20", ("Bundle-Ether10", "198.51.100.10", 20)),
             ("10.5.0.0/16 Null0 10", ("Null0", "", 10)),
             ("10.5.0.0/16 198.51.100.10 20", ("", "198.51.100.10", 20)),
-            # An address is no number: it is the gateway.
-            ("10.5.0.0/16 Bundle-Ether 198.51.100.10 20", ("Bundle-Ether", "198.51.100.10", 20)),
-            ("2001:db8::/32 Bundle-Ether 2001:db8::1", ("Bundle-Ether", "2001:db8::1", 0)),
             # Only the word in the place of the next hop is joined.
             ("10.5.0.0/16 198.51.100.10 20 tag 7", ("", "198.51.100.10", 20)),
         ],
     )
     def test_how_the_leaf_is_read(self, leaf: str, read: tuple) -> None:
         assert _xr_route(leaf) == ([read], [])
+
+    @pytest.mark.parametrize("leaf", [
+        "10.5.0.0/16 Bundle-Ether 198.51.100.10 20", "2001:db8::/32 Bundle-Ether 2001:db8::1",
+    ])
+    def test_a_type_with_no_number_is_no_interface(self, leaf: str) -> None:
+        """An address is no number, so nothing is joined, and a type
+        alone names no interface: up to 0.9.0 the output had a route out
+        of one called ``Bundle-Ether``.  The line is counted, and the
+        job is held."""
+        routes, rows = _xr_route(leaf)
+        assert routes == []
+        [row] = rows
+        assert ": 1 route(s) in the global table whose line is not read" in row
+        assert row.endswith("; the job is partial for this")
 
     @pytest.mark.parametrize("target", PUBLIC)
     def test_no_output_names_the_type_alone(self, target: str) -> None:
