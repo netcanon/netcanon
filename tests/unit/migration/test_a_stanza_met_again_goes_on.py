@@ -413,6 +413,60 @@ def test_two_vrfs_hold_the_job(source: str, apart: bool) -> None:
     assert same.status.value == "completed" and not rows_of(same)
 
 
+def _eos(*stanzas: list[str]) -> str:
+    """An EOS config with one routed port, its lines in these stanzas."""
+    text = "hostname s1\n!\nvrf instance blue\n!\nvrf instance red\n!\n"
+    for lines in stanzas:
+        text += "interface Ethernet1\n" + "".join(f"   {line}\n" for line in lines) + "!\n"
+    return text
+
+
+@pytest.mark.parametrize("apart", [True, False])
+@pytest.mark.parametrize(("first", "last", "both"), [
+    ("vrf blue", "vrf red", "blue, red"),
+    ("vrf red", "vrf blue", "red, blue"),
+    ("vrf blue", "vrf forwarding red", "blue, red"),
+    ("vrf forwarding blue", "vrf red", "blue, red"),
+    ("vrf forwarding blue", "vrf forwarding red", "blue, red"),
+    ("vrf blue", "vrf blue", ""),
+    ("vrf blue", "vrf forwarding blue", ""),
+    ("vrf forwarding blue", "vrf blue", ""),
+])
+def test_two_vrfs_of_an_eos_port_hold_the_job(
+    first: str, last: str, both: str, apart: bool,
+) -> None:
+    """EOS had one record an interface before the five above did, and is
+    asked here.  It has two forms of the line, and they are one
+    statement.  The row names both VRFs in the order of the text and does
+    not say which of them is meant."""
+    lines = ["no switchport", first, "ip address 192.0.2.1/24"]
+    stanzas = [lines, [last]] if apart else [[*lines, last]]
+    job = _job("arista_eos", "arista_eos", _eos(*stanzas))
+    assert job.dropped_tier3_sections == ([
+        f"interface Ethernet1: states more than one VRF ({both}): the output has the last, "
+        "with the addresses that are stated ahead of it; the job is partial for this",
+    ] if both else [])
+    assert job.status.value == ("partial" if both else "completed")
+    # The port is in the last one, and has one VRF line.
+    port = job.rendered.split("interface Ethernet1\n")[1].split("!")[0]
+    assert re.findall(r"^ +vrf (.+)$", port, re.M) == [last.split()[-1]]
+    assert "192.0.2.1/24" in port
+
+
+@pytest.mark.parametrize(("line", "vrf"), [
+    ("vrf forwarding", "forwarding"),
+    ("vrf red trailing", "red"),
+    ("vrf forwarding red trailing", "red"),
+    ("vrf instance red", ""),
+    ("vrf definition red", ""),
+])
+def test_the_name_an_eos_vrf_line_gives(line: str, vrf: str) -> None:
+    """A VRF can be called ``forwarding``; ``vrf instance`` and ``vrf
+    definition`` declare one, and put no port in it."""
+    (port,) = get_codec("arista_eos").parse(_eos(["no switchport", line])).interfaces
+    assert port.vrf == vrf
+
+
 def test_the_rows_of_two_vrfs_are_bounded() -> None:
     text = "hostname s1\n!\n" + "".join(
         f"interface Loopback{n}\n vrf forwarding blue\n vrf forwarding red\n!\n"

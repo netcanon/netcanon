@@ -4842,7 +4842,9 @@ matter; the matrix is honest about both.
     (`Gi1/0/1` beside `GigabitEthernet1/0/1`: two stanzas in the
     output); and a second VRF (the output has the last one, with the
     addresses stated ahead of it, which some devices remove with the
-    change).  An `interface range` over a port that has a stanza too is
+    change).  An EOS port that states two VRFs has that row too, and
+    `vrf <name>` and `vrf forwarding <name>` with one name are one VRF.
+    An `interface range` over a port that has a stanza too is
     not applied to it (from OS10 it is).
     FortiOS and AOS-S as sources still make a record of each `edit`
     or stanza.

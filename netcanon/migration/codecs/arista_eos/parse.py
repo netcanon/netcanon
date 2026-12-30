@@ -1760,6 +1760,7 @@ def _parse_stanzas(raw: str, intent: CanonicalIntent) -> None:
             if (
                 stated.line(current_iface.name, stripped)
                 or _on_an_address_line(current_iface, stripped, stated)
+                or _on_a_vrf_line(current_iface, stripped, stated)
             ):
                 continue
             _apply_iface_subcommand(
@@ -2487,6 +2488,34 @@ def _on_an_address_line(
     return True
 
 
+def _on_a_vrf_line(
+    iface: CanonicalInterface, line: str, stated: AddressLines,
+) -> bool:
+    """Read *line* as the VRF *iface* is in, and give *stated* its name,
+    for the row of an interface that states two
+    (:meth:`.._address_lines.AddressLines.vrf`).
+
+    EOS puts an interface in a VRF with ``vrf <name>``, or in an older
+    form with ``vrf forwarding <name>``: one statement, so the two with
+    one name state one VRF.  ``vrf forwarding`` with nothing after it is
+    the newer form of a VRF called ``forwarding``.  "All forms of the vrf
+    command remove all IP addresses associated with the configuration
+    mode interface" (Arista, EOS User Manual, "IPv4", read as a search
+    excerpt), so an address stated between two such lines is gone on the
+    switch, and the record keeps it.
+
+    Returns:
+        Whether the line was one.
+    """
+    if not line.startswith("vrf ") or line.startswith(("vrf instance", "vrf definition")):
+        return False
+    words = line.split()
+    name = words[2] if len(words) >= 3 and words[1] == "forwarding" else words[1]
+    iface.vrf = name
+    stated.vrf(iface.name, name)
+    return True
+
+
 def _apply_iface_subcommand(  # noqa: C901
     iface: CanonicalInterface,
     line: str,
@@ -2502,7 +2531,8 @@ def _apply_iface_subcommand(  # noqa: C901
     modes: ModesNotHeld | None = None,
 ) -> None:
     """Apply one indented sub-command to *iface*, other than its
-    addresses (:func:`_on_an_address_line`).
+    addresses (:func:`_on_an_address_line`) and its VRF
+    (:func:`_on_a_vrf_line`).
 
     ``once`` appends a value to a list of one record unless the list
     has it (:class:`.._helpers.Uniques`); the stanza reader hands in
@@ -2712,25 +2742,6 @@ def _apply_iface_subcommand(  # noqa: C901
     if trunks is not None and trunks.layer_line(iface.name, line):
         # ``no switchport``: a routed port, noted on its record once the
         # config has been read.  ``switchport`` takes it back.
-        return
-    # GAP 6: ``vrf <name>`` on an Ethernet / Port-Channel / Loopback /
-    # Vlan interface sets per-interface VRF membership.
-    # NOT ``vrf definition`` (that's a top-level stanza already
-    # caught by _VRF_INSTANCE_RE); we just match bare ``vrf X``.
-    if line.startswith("vrf ") and not line.startswith((
-        "vrf instance", "vrf definition",
-    )):
-        parts = line.split()
-        # EOS interface VRF assignment has two syntaxes: modern ``vrf <name>``
-        # and legacy ``vrf forwarding <name>``.  Strip the optional
-        # ``forwarding`` keyword so the canonical VRF name is ``<name>`` (not
-        # ``forwarding <name>``) — otherwise every target renders a bogus
-        # space-bearing VRF name.  A bare ``vrf forwarding`` (no trailing
-        # token) is the modern form of a VRF literally named ``forwarding``.
-        if len(parts) >= 3 and parts[1] == "forwarding":
-            iface.vrf = parts[2]
-        elif len(parts) >= 2:
-            iface.vrf = parts[1]
         return
     # --- Classic VRRP (Wave B) -------------------------------------
     # Arista EOS multi-line VRRP grammar, both modern (``ipv4`` /

@@ -860,6 +860,14 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   Where interfaces that a port map gives one name are in two VRFs, no
   line is written, a review line asks you to choose one, and the job is
   `partial`.
+- **A port that states two VRFs has a row.**  `vrf blue` and then `vrf
+  red` on one interface (a config merged or typed by hand): the output
+  has the last, with the addresses stated ahead of it, which the switch
+  removes with the second line (the sentence above).  The row names the
+  interface and both VRFs, does not say which is meant, and makes the
+  job `partial`.  `vrf <name>` and the older `vrf forwarding <name>` are
+  one statement: with one name they state one VRF.  ⚠️ Up to 0.9.0 there
+  was no row, and the job could be `completed`.
 - **A route whose next hop is in another VRF is left out.**  `ip
   route [vrf <name>] <prefix> egress-vrf <name> <next hop>` resolves
   the next hop in the egress VRF (Arista, "Static Inter-VRF Route").

@@ -307,6 +307,14 @@ timestamp if your timezone matters for an audit.
   two stanzas in the output; and of two VRFs the output has the last,
   with the addresses stated ahead of it, which some devices remove.  Each
   now has a row that names the interface, and the job is `partial`.
+- **An EOS port that states two VRFs holds the job.**  `vrf blue` and
+  then `vrf red` on one interface: the output has the last, with the
+  addresses stated ahead of it, which by Arista's text the switch removes
+  with the second line.  Up to 0.9.0 nothing said so and the job could be
+  `completed`.  A row names the interface and both VRFs now, as from
+  IOS-XE CLI, NX-OS, OS10, AOS-CX and IOS XR, and the job is `partial`.
+  `vrf <name>` and the older `vrf forwarding <name>` with one name are one
+  VRF.
 - **A port that is shut stays shut when its stanza is opened again.**  An
   interface is up or shut by the word it states last, in whichever of
   its stanzas.  Up to 0.9.0 a second stanza that said neither was read as
