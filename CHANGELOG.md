@@ -28,6 +28,16 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **RouterOS 6: the default route is in the output.**  RouterOS 6 prints a
+  default route with no destination (`/ip route add distance=1
+  gateway=192.0.2.1`).  Up to 0.9.0 a route line with no `dst-address=` was
+  passed over and nothing said so: the output of every target had no
+  default route, in a job that could say `completed`.  It is read as a
+  route to `0.0.0.0/0` now, and as one to `::/0` under `/ipv6 route`.  A
+  line with no destination that is not a default route (no gateway, or a
+  setting that is not a route's own) is counted in a row.  If you migrated
+  a RouterOS 6 config with an earlier version, check the default route on
+  the new device.
 - **`vme`, the management interface of a Junos Virtual Chassis, is read as
   a management port.**  Up to 0.9.0 the port translator did not know the
   name, so every other platform's output had an interface called `vme`, and

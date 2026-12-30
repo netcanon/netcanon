@@ -1908,6 +1908,12 @@ and true of the same sentence — they are not in the output:
   are left out.  Write them on the target by hand, a VRF's routes in
   that VRF.  A `blackhole` route that names no gateway is the tree's
   route that discards, and is translated.
+* **`/ip route: <n> line(s) with no destination that are not read as a
+  default route ...`** (RouterOS) — an `add` line with no
+  `dst-address=` is the default route where it has a gateway or
+  discards, and holds the settings of a route only.  Any other such
+  line is not translated: look at it in the source, and write what it
+  does by hand.
 * **`/ip route: <n> route(s) with a word that is no key=value and not
   blackhole ...`** (RouterOS) — a route whose `add` line holds a flag
   the parser does not read (a bare `unreachable` or `prohibit`, which

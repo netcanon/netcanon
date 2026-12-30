@@ -671,6 +671,18 @@ can appear BEFORE `/interface vrrp` in the source.
   the global table with its addresses, connected to every other
   interface, on every target, under a row that said `/ip vrf` and no
   more, in a job that could say `completed`.
+- **A route with no `dst-address=` is the default route.**  RouterOS 6
+  prints a default route as `add distance=1 gateway=192.0.2.1`, with no
+  destination, and it is read as a route to `0.0.0.0/0` (`::/0` under
+  `/ipv6 route`, which is inferred).  A `disabled=yes` one and a
+  `type=blackhole` one are read as any other such route is.  A line with
+  no destination that has no gateway, an empty `dst-address=`, or a
+  setting that is not a route's own (`action=`, `table=`, `copy-from=`)
+  is no default route: a row counts those.  ⚠️ Up to 0.9.0 every line
+  with no `dst-address=` was passed over with no row, so the default
+  route of a RouterOS 6 config was missing from the output of every
+  target, in a job that could say `completed`.  Check the default route
+  of a device that was migrated from such a config.
 - **A route the tree cannot hold is left out, with a row.**  A route
   of another routing table (`routing-table=` on RouterOS 7,
   `routing-mark=` on 6), or one whose gateway is resolved in one

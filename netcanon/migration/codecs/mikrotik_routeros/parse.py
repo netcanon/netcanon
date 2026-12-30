@@ -3437,6 +3437,34 @@ _ROUTE_WORDS = frozenset({"add", _SILENT})
 #: RouterOS config was lost with nothing said.
 _ROUTE_SECTIONS = ("/ip route", "/ipv6 route")
 
+#: What a route that states no ``dst-address=`` is a route to.  A
+#: RouterOS 6 export prints a default route as ``add distance=1
+#: gateway=<address>``, the value left out because it is the default
+#: one (two exports of 6.38 and 6.49 on MikroTik's forum; the default
+#: itself is from an excerpt of MikroTik's table of route properties).
+#: That ``/ipv6 route`` does the same is inferred.
+_DEFAULT_ROUTE = {"/ip route": "0.0.0.0/0", "/ipv6 route": "::/0"}
+
+#: The settings of a route.  A line with no ``dst-address=`` is a
+#: default route only where it holds nothing else: a policy rule
+#: (``action=``, ``table=``, ``src-address=``) states no destination
+#: either, and ``copy-from=`` takes one from another route.  A setting
+#: missing here costs the route, which a row counts; it never makes a
+#: route nobody wrote.
+#: The RouterOS 7 names are MikroTik's, the same for both menus
+#: (https://manual.mikrotik.com/docs/7.25/cli-reference/ip/route/), with
+#: ``comment`` and ``disabled``, which any line can hold.  ``type`` is
+#: the RouterOS 6 form of ``blackhole`` (MikroTik, "Moving from ROSv6 to
+#: ROSv7").  NOT CONFIRMED, from memory: ``routing-mark``, ``route-tag``
+#: and the ``bgp-`` ones of RouterOS 6; no MikroTik page read lists them.
+_SETTINGS_OF_A_ROUTE = frozenset({
+    "bgp-as-path", "bgp-atomic-aggregate", "bgp-communities", "bgp-local-pref",
+    "bgp-med", "bgp-origin", "bgp-prepend", "blackhole", "check-gateway",
+    "comment", "disabled", "distance", "gateway", "pref-src", "route-tag",
+    "routing-mark", "routing-table", "scope", "suppress-hw-offload",
+    "target-scope", "type", "vrf-interface",
+})
+
 
 #: The menus a VRF is configured in, each with the key that names the
 #: VRF: ``/ip vrf add interfaces=ether2 name=red`` on RouterOS 7
@@ -3731,6 +3759,8 @@ class _RoutesLeftOut:
       ``blackhole`` (:data:`_ROUTE_WORDS`) -- a flag the parser does
       not read, which may change what the route does as ``blackhole``
       does.  One row counts them, and names no word.
+    * A line with no destination that is no default route
+      (:func:`_destination`).  One row counts them.
     """
 
     def __init__(self, section: str) -> None:
@@ -3743,6 +3773,7 @@ class _RoutesLeftOut:
         self.out_of_a_vrf = 0
         self.discarding = 0
         self.unread = 0
+        self.no_destination = 0
 
     def rows(self) -> list[str]:
         """The rows, in a bounded number: the disabled routes through
@@ -3774,7 +3805,26 @@ class _RoutesLeftOut:
                 "no key=value and not blackhole: a flag the parser does not "
                 "read; not translated"
             )
+        if self.no_destination:
+            rows.append(
+                f"{self.section}: {self.no_destination} line(s) with no "
+                "destination that are not read as a default route (no gateway, "
+                "an empty dst-address, or a setting that is not a route's own); "
+                "not translated"
+            )
         return rows
+
+
+def _destination(line: str, kv: dict[str, str], section: str) -> str:
+    """The destination of the ``add`` *line* of *section*: the one it
+    states, or the default route where it states none, is a route by
+    every setting it holds (:data:`_SETTINGS_OF_A_ROUTE`) and has a
+    gateway or discards.  ``""`` for any other line."""
+    if "dst-address" in kv:
+        return kv["dst-address"]
+    if kv.keys() <= _SETTINGS_OF_A_ROUTE and (kv.get("gateway") or _discards(line, kv)):
+        return _DEFAULT_ROUTE[section]
+    return ""
 
 
 def _parse_ip_route(
@@ -3782,7 +3832,9 @@ def _parse_ip_route(
     vrfs: _VRFMembers,
 ) -> None:
     """Parse ``add dst-address=... gateway=...`` static routes, of
-    ``/ip route`` or ``/ipv6 route`` (*left_out* says which).
+    ``/ip route`` or ``/ipv6 route`` (*left_out* says which).  A route
+    that states no ``dst-address=`` is the default route
+    (:func:`_destination`).
 
     A route the tree cannot hold as the router holds it is left out
     and said (:class:`_RoutesLeftOut`).  A gateway resolved in the main
@@ -3804,8 +3856,9 @@ def _parse_ip_route(
         if not line.startswith("add"):
             continue
         kv = _parse_kv(line)
-        dest = kv.get("dst-address")
+        dest = _destination(line, kv, left_out.section)
         if not dest:
+            left_out.no_destination += 1
             continue
         if kv.get("disabled", "").lower() in ("yes", "true"):
             left_out.disabled.append(("disabled-route", [*left_out.words, dest]))
