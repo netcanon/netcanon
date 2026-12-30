@@ -1831,8 +1831,10 @@ class TestAnAnswerNobodyReads:
     #: empty here.
     #: 9,508,300 since it has the three lists of the RADIUS-server pane,
     #: empty here.  9,508,382 since it has the three lists of the SNMP
-    #: trap-host pane, empty here.)
-    LENGTH = 9_508_382
+    #: trap-host pane, empty here.  9,508,541 since a row says on which of
+    #: the 100 trunks the output has its VLANs (``vlan parents: ...``): the
+    #: job was ``partial`` before, and nothing else in the answer changed.)
+    LENGTH = 9_508_541
 
     @staticmethod
     def _client_that_does_not_read(port: int) -> socket.socket:

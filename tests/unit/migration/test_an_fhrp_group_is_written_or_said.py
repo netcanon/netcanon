@@ -13,8 +13,9 @@ review line made through :func:`netcanon.migration._said.review`, which
 holds the job ``partial`` (``test_a_review_line_holds_the_job.py``).
 
 The guard puts one group on one interface, in each mode and with each
-shape of virtual addresses, on a routed port and on a VLAN interface,
-and sends it onto every public codec.  Beside each it sends the same
+shape of virtual addresses, on a routed port, on a VLAN interface and on
+one whose config states the port the VLAN is on, and sends it onto every
+public codec.  Beside each it sends the same
 tree with no group: a cell whose tree is not ``completed`` without the
 group cannot show that the group holds it, and such cells are pinned
 by name.  It reads the OUTPUT for each virtual address, by a reader of
@@ -66,9 +67,19 @@ pytestmark = pytest.mark.unit
 PUBLIC = list_public_codecs()
 COMPLETED = MigrationJobStatus.completed
 
-#: Where each kind of interface is, by its IOS-XE name, and whether
-#: the tree declares its VLAN.
-_KINDS = {"routed": ("GigabitEthernet1/0/1", False), "vlan": ("Vlan10", True)}
+_PORT = "GigabitEthernet1/0/1"
+
+#: Where each kind of interface is, by its IOS-XE name, whether the tree
+#: declares its VLAN, and the port the VLAN interface states as its
+#: parent.  Where none is stated and no port carries the VLAN, a target
+#: that makes a VLAN interface on a port has to choose the port, and
+#: OPNsense's and FortiOS's jobs are held for that choice: the third
+#: kind is the one on which their groups are watched.
+_KINDS = {
+    "routed": (_PORT, False, ""),
+    "vlan": ("Vlan10", True, ""),
+    "vlan on a port": ("Vlan10", True, _PORT),
+}
 
 #: A group's id in each mode.
 _MODES = {"vrrp": 10, "hsrp": 20, "carp": 30}
@@ -81,17 +92,22 @@ _V6 = ("2001:db8:1::1",)
 
 #: The cells whose tree is not ``completed`` WITHOUT the group, by
 #: target and kind, typed by hand: a VLAN interface IOS-XE over
-#: NETCONF, IOS XR, VyOS and FortiOS have no form for (a name left as
-#: it was, a VLAN with no parent).  The guard can read the output
-#: there, but not the status.  And a routed port onto AOS-S, which
+#: NETCONF, IOS XR and VyOS have no form for (a name left as it was),
+#: and one with no port of its VLAN onto FortiOS and OPNsense, which
+#: choose the port.  The guard can read the output there, but not the
+#: status.  And a routed port onto AOS-S, which
 #: holds no address on a port: the address is written under a review
 #: line, which holds the job.
 _HELD_WITHOUT_THE_GROUP = {
     ("aruba_aoss", "routed"),
     ("cisco_iosxe", "vlan"),
+    ("cisco_iosxe", "vlan on a port"),
     ("cisco_iosxr", "vlan"),
+    ("cisco_iosxr", "vlan on a port"),
     ("fortigate_cli", "vlan"),
+    ("opnsense", "vlan"),
     ("vyos", "vlan"),
+    ("vyos", "vlan on a port"),
 }
 
 #: What begins a comment line, in the grammars of the public codecs:
@@ -126,16 +142,19 @@ def _group(mode: str, shape: str) -> CanonicalVRRPGroup:
 
 def _tree(kind: str, group: CanonicalVRRPGroup | None) -> CanonicalIntent:
     """One interface of *kind* with an IPv4 and an IPv6 address, and
-    *group* on it.  No hostname: IOS-XE over NETCONF writes none, and a
-    tree with one is not ``completed`` there."""
-    name, declared = _KINDS[kind]
+    *group* on it, and the port its VLAN is on where the kind states
+    one.  No hostname: IOS-XE over NETCONF writes none, and a tree with
+    one is not ``completed`` there."""
+    name, declared, parent = _KINDS[kind]
+    port = [CanonicalInterface(name=parent)] if parent else []
     return CanonicalIntent(
         interfaces=[CanonicalInterface(
             name=name,
             ipv4_addresses=[CanonicalIPv4Address(ip="10.0.1.2", prefix_length=24)],
             ipv6_addresses=[CanonicalIPv6Address(ip="2001:db8:1::2", prefix_length=64)],
             vrrp_groups=[group] if group else [],
-        )],
+            vlan_parent=parent or None,
+        ), *port],
         vlans=[CanonicalVlan(id=10, name="users")] if declared else [],
     )
 
