@@ -1,6 +1,6 @@
 """
 The words of a static route line, for the parsers that read one a word at
-a time (NX-OS, IOS XR).
+a time (NX-OS, EOS, IOS XR).
 
 A line states a destination, a next hop -- an address, an interface, or
 both -- and then options: a word with its value (``tag 5``), a word alone
@@ -34,6 +34,12 @@ from ._helpers import (
 )
 from .base import ParseError
 
+#: The words that name the VRF the next hop is in, where it is not the
+#: route's own: ``vrf`` on Cisco's platforms, ``egress-vrf`` on EOS.
+_NAMES_A_VRF = frozenset({"vrf", "egress-vrf"})
+
+_FAMILIES = {"ip": 4, "ipv6": 6}
+
 
 @dataclass(frozen=True)
 class RouteWords:
@@ -53,6 +59,8 @@ class RouteWords:
         interface_after_address: What an interface looks like that is
             written after the address, or ``None`` where the platform
             writes none there.
+        no_form_for: The words that begin a next hop of a kind the tree has
+            no form for, in lower case, each with what it is.
     """
 
     takes: Mapping[str, int]
@@ -61,6 +69,7 @@ class RouteWords:
     free_text: frozenset[str] = frozenset()
     after_free_text: frozenset[str] = frozenset()
     interface_after_address: re.Pattern[str] | None = None
+    no_form_for: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -74,6 +83,8 @@ class RouteTail:
         options: The words of the table the line has, in lower case, each
             with its first value.
         unread: The words from the first one that is not known on.
+        no_form: The word of ``RouteWords.no_form_for`` the next hop begins
+            with, ``""`` where the tree can hold it.
     """
 
     gateway: str = ""
@@ -81,6 +92,7 @@ class RouteTail:
     distance: int = 0
     options: dict[str, str] = field(default_factory=dict)
     unread: Sequence[str] = ()
+    no_form: str = ""
 
 
 def _is_a_number(word: str) -> bool:
@@ -103,13 +115,14 @@ def _interface_at(
     A name begins with a letter and has a digit: a keyword of the platform
     that the table does not have (``dhcp``) is no interface.  A type and
     its number may stand apart (``vlan 10``, ``null 0``), as Cisco's own
-    examples have them.
+    examples have them.  An address of either family is no number: an
+    IPv6 route may have an IPv4 address behind a word (EOS ``vtep``).
     """
     first = words[at]
     if not first[:1].isalpha() or first.lower() in table.takes:
         return "", 0
     second = words[at + 1] if at + 1 < len(words) else None
-    if second and _is_address(second, version):
+    if second and (_is_address(second, 4) or _is_address(second, 6)):
         second = None
     name = spaced_port_name(first, second)
     if not any(map(str.isdigit, name)):
@@ -152,10 +165,13 @@ def read_route_tail(
         next hop.
     """
     tail = RouteTail()
-    if len(words) > 1 and words[0].lower() == "vrf":
-        # IOS XR writes the VRF of the next hop ahead of it.
+    if len(words) > 1 and words[0].lower() in _NAMES_A_VRF:
+        # IOS XR and EOS write the VRF of the next hop ahead of it.
         tail.options["vrf"] = words[1]
         words = words[2:]
+    if words and words[0].lower() in table.no_form_for:
+        tail.no_form = words[0].lower()
+        return tail
     tail.gateway, tail.interface, at = _next_hop(words, version, table)
     if not at:
         return None
@@ -178,6 +194,17 @@ def read_route_tail(
         if word in table.free_text and words[at:] and words[at].lower() not in table.after_free_text:
             break
     return tail
+
+
+def ip_route_line(line: str) -> tuple[list[str], int] | None:
+    """The words of *line* behind ``ip route`` or ``ipv6 route``, one at
+    least, and 4 or 6; ``None`` for any other line."""
+    if line.lstrip()[:2].lower() != "ip":
+        return None
+    words = line.split()
+    if len(words) < 3 or words[0].lower() not in _FAMILIES or words[1].lower() != "route":
+        return None
+    return words[2:], _FAMILIES[words[0].lower()]
 
 
 def begins_a_destination(word: str) -> bool:
@@ -230,6 +257,7 @@ class StaticRoutes:
     _elsewhere: int = 0
     _settings: int = 0
     _without: dict[str, int] = field(default_factory=dict)
+    _no_form: dict[str, int] = field(default_factory=dict)
     _in_part: int = 0
     _unread: int = 0
     #: The VRFs of the lines counted in ``_unread``, in the config's order.
@@ -251,8 +279,11 @@ class StaticRoutes:
             return
         own = vrf or "default"
         away = tail.options.get("vrf", own) != own
-        if away or "vrf" in map(str.lower, tail.unread):
+        if away or not _NAMES_A_VRF.isdisjoint(map(str.lower, tail.unread)):
             self._elsewhere += 1
+            return
+        if tail.no_form:
+            self._no_form[tail.no_form] = self._no_form.get(tail.no_form, 0) + 1
             return
         self._in_part += bool(tail.unread)
         for word in tail.options:
@@ -284,6 +315,12 @@ class StaticRoutes:
                 f"{self.head}: {self._unread} route(s) in {where} whose line is not read, for its "
                 "destination or its next hop: not in the output"
             ))
+        for word, what in self.table.no_form_for.items():
+            if word in self._no_form:
+                rows.append(row_that_holds_the_job(
+                    f"{self.head}: {self._no_form[word]} route(s) to {what}: the tree has no form "
+                    "for one, so they are not in the output"
+                ))
         for word, without in self.table.not_carried.items():
             if word in self._without:
                 rows.append(row_that_holds_the_job(

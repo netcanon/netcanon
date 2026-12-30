@@ -1965,18 +1965,23 @@ and true of the same sentence — they are not in the output:
   source keeps apart.  One that names the route's own VRF is read as
   the route it is.
 * **`ip route: <n> route(s) in <the global table or VRF names> whose
-  line is not read, for its destination or its next hop ...`** (NX-OS;
-  IOS XR says `router static:`) -- a line with no next hop, with a word
+  line is not read, for its destination or its next hop ...`** (NX-OS,
+  EOS; IOS XR says `router static:`) -- a line with no next hop, with a word
   where the next hop goes, or with a destination that is none.  The
   route is not in the output and the job is `partial`.  The row quotes
   no address: find the lines in the source by the VRF it names.
-* **`ip route: <n> route(s) with track: ...`** (NX-OS, IOS XR), and
+* **`ip route: <n> route(s) to a next-hop group: ...`** (EOS) -- the
+  source sends each to a `Nexthop-Group`, and the canonical model has no
+  such next hop.  The routes are not in the output and the job is
+  `partial`: write them by hand on the target.
+* **`ip route: <n> route(s) with track: ...`** (NX-OS, EOS, IOS XR),
+  **`ip route: <n> route(s) with label: ...`** (EOS), and
   **`router static: <n> route(s) with tunnel-id: ...`**, **`... with
   vrflabel: ...`** and **`... with metric: ...`** (IOS XR) -- the route
   is in the output without what the word asks for, and the row says
   what that is.  The job is `partial`.
 * **`ip route: <n> route(s) with words after the next hop that are not
-  read ...`** (NX-OS; IOS XR says `router static:`) -- the parser knows
+  read ...`** (NX-OS, EOS; IOS XR says `router static:`) -- the parser knows
   a fixed list of words there.  From the first word it does not know
   the rest of the line is left alone, a number in it included, since
   that number may belong to the word.  The job is `partial`.

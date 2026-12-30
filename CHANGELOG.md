@@ -47,6 +47,15 @@ timestamp if your timezone matters for an audit.
   `tunnel-id`, which no output carries, is counted in a row that says what
   is missing, and the job is `partial`.  Up to 0.9.0 most of these said
   nothing.  A mask in four parts is read.
+- **EOS: a labelled static route keeps its distance, and a next-hop group is
+  no interface.**  In `ip route 10.9.0.0/16 192.0.2.1 label 17 33` the
+  distance was lost up to 0.9.0, and so was one behind a name or a tag, in
+  jobs that could say `completed`.  `ip route ... Nexthop-Group NHG1` was a
+  route out of an interface called `Nexthop-Group`, and that word stood in
+  the output; EOS onto EOS lost the group's name in a `completed` job.  A
+  route to a group, or one whose next hop is not read (`vtep ...`), is left
+  out now.  Each is counted in a row, as are routes with `label`, `track`
+  or a word that is not known, and the job is `partial`.
 - **A header that names several interfaces holds the job when it has lines
   under it.**  `interface range Gi1/0/1 - 4` with `shutdown` under it was a
   row of what was not translated, and up to 0.9.0 the job could say

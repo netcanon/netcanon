@@ -164,7 +164,16 @@ FORMS: list[tuple[str, str, Callable[[Any], object], object, list[str]]] = [
     ("arista_eos", "snmp-server location\nzzword more\n", _snmp, None, ["snmp-server location"]),
     ("arista_eos", "snmp-server contact\nzzword more\n", _snmp, None, ["snmp-server contact"]),
     ("arista_eos", "snmp-server host\n192.0.2.9 version 2c zzword\n", _snmp, None, ["snmp-server host"]),
-    ("arista_eos", "ip route 10.0.0.0/8\n192.0.2.1\n", _routes, [], ["ip route"]),
+    (
+        "arista_eos",
+        "ip route 10.0.0.0/8\n192.0.2.1\n",
+        _routes,
+        [],
+        [
+            "ip route: 1 route(s) in the global table whose line is not read, for its destination or "
+            "its next hop: not in the output; the job is partial for this",
+        ],
+    ),
     (
         "arista_eos",
         "ip route 10.0.0.0/8 Ethernet1\n192.0.2.1\n",

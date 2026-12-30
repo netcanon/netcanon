@@ -878,6 +878,21 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   read as the route.  ⚠️ Up to 0.7.7 the keyword was read as the
   route's interface: a route of its own VRF out an interface called
   `egress-vrf`.
+- **A static route is read a word at a time.**  The distance is the
+  number with no word before it.  `name`, `tag`, `label` and `track`
+  each take the value after them, so in `<next hop> label 17 33` the
+  label is 17 and the distance 33 (inferred: Ansible's module for EOS
+  static routes prints that line and gives it those two values in its
+  structured form).  An interface in two words (`Ethernet 5`) is one
+  name.  A route to a `Nexthop-Group` has no form in the canonical
+  model and is left out, as is one whose next hop is not read (`vtep
+  ...`).  A `label` or a `track` is not carried, and a word that is not
+  known (`metric`) ends the reading of the line.  Each is counted in an
+  `ip route: ...` row and the job is `partial`.  ⚠️ Up to 0.9.0 a
+  distance behind a label, a name or a tag was lost, and
+  `Nexthop-Group` and `vtep` were read as interfaces.  Whether a switch
+  prints a distance behind a name or a tag, or a mask in four parts, is
+  not established; both are read.
 - **A DNS, NTP or syslog server of a VRF other than `default` is
   left out.**  `ip name-server vrf <name> <address>`, `ntp server
   vrf <name> <host>` and `logging vrf <name> host <address>` reach

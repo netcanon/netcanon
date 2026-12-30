@@ -2032,8 +2032,10 @@ class TestATranslationItTimes:
     makes, which its own parser may never make."""
 
     #: Static routes, in the source's grammar: the search writes the
-    #: route again with a counter (in its last number, the next hop's).
-    TEXTS = [("sample", "hostname sw\nip route 10.1.0.0/16 192.0.2.1\n")]
+    #: route again with a counter in its last number, the interface's.
+    #: (As the last number of an address it leaves no address past 255,
+    #: and the parser reads no such route.)
+    TEXTS = [("sample", "hostname sw\nip route 10.1.0.0/16 Ethernet1\n")]
 
     @staticmethod
     def _looks_through_the_routes(tree: object, work: list[int]) -> str:

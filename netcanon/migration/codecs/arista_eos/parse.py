@@ -78,7 +78,6 @@ from ...canonical.intent import (
     CanonicalSNMPCommunity,
     CanonicalSNMPTrapHost,
     CanonicalSNMPv3User,
-    CanonicalStaticRoute,
     CanonicalVRRPGroup,
     CanonicalVxlan,
 )
@@ -100,7 +99,6 @@ from .._helpers import (
     host_line_trap_host,
     keyword_stanza_rows,
     merge_trunk_allowed,
-    next_hop_elsewhere_rows,
     one_interface_named,
     server_elsewhere_rows,
     spaced_port_name,
@@ -128,6 +126,7 @@ from .._vlan_stanzas import VLAN_LIST_RE, VlanStanzas
 from ..base import ParseError
 from . import port_names as _port_names
 from .dhcp_pools import IP_DHCP_POOL_RE, SERVER_HEADER_RE, pools_of, read_dhcp
+from .static_routes import is_a_route, static_routes, take_a_route
 
 logger = logging.getLogger(__name__)
 
@@ -205,41 +204,6 @@ def _syslog_server_of(line: str) -> str:
     return _first_address(m.group(1)) if m else ""
 
 
-_IP_ROUTE_RE = re.compile(
-    # ``ip route 0.0.0.0/0 10.0.0.1`` or ``ip route 10.0.0.0/8 Null0``,
-    # plus the per-VRF form ``ip route vrf MGMT 0.0.0.0/0 192.168.2.1``.
-    # The optional ``vrf <name>`` infix (group 1) lands on
-    # ``CanonicalStaticRoute.vrf`` and round-trips through render
-    # (mirrors the cisco_iosxe_cli graduation, PR #24).
-    # Next-hop group 4 is an IP literal (gateway) OR an egress interface.  The
-    # two-token ``ip route <prefix> <iface> <gateway>`` form adds an optional
-    # dotted-quad gateway (group 5) after the interface; without it EOS's
-    # ``ip route <agg> Null0 10.1.1.1`` lost the gateway (its leading octet was
-    # mis-harvested as the admin distance — HEAD-review L1-1).  A trailing
-    # integer (group 6) is the administrative distance (1-255) → ``metric``.
-    # The ``(?=[^\S\n]|$)`` boundary stops the distance group from biting a partial
-    # digit run off a following token; every optional group keeps the plain
-    # ``ip route <prefix> <next-hop>`` form byte-identical.
-    # ``egress-vrf <name>`` after the destination (group 4) names the VRF
-    # the next hop is in; the next hop then shifts to group 5.
-    r"^ip route[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?(\d+\.\d+\.\d+\.\d+)/(\d+)[^\S\n]+"
-    r"(?:egress-vrf[ \t]+(\S+)[ \t]+)?(\S+)"
-    r"(?:[^\S\n]+(\d+\.\d+\.\d+\.\d+))?(?:[^\S\n]+(\d+))?(?=[^\S\n]|$)",
-    re.MULTILINE,
-)
-_IPV6_ROUTE_RE = re.compile(
-    # ``ipv6 route 2001:db8::/48 2001:db8::1`` — v6 uses the ``ipv6 route``
-    # keyword with the prefix form (does not overlap ``^ip route``).
-    # The optional ``vrf <name>`` infix mirrors the v4 form above.  Group 4 is
-    # the optional two-token gateway (``ipv6 route <prefix> <iface> <v6-gw>``);
-    # it must contain a colon so a bare admin-distance integer (group 5) is not
-    # mistaken for a gateway.  ``(?=[^\S\n]|$)`` boundary as in the v4 form.
-    # ``egress-vrf <name>`` as in the v4 form (group 3).
-    r"^ipv6 route[^\S\n]+(?:vrf[^\S\n]+(\S+)[^\S\n]+)?([0-9A-Fa-f:]+/\d+)[^\S\n]+"
-    r"(?:egress-vrf[ \t]+(\S+)[ \t]+)?(\S+)"
-    r"(?:[^\S\n]+([0-9A-Fa-f]*:[0-9A-Fa-f:]*))?(?:[^\S\n]+(\d+))?(?=[^\S\n]|$)",
-    re.MULTILINE,
-)
 _SNMP_COMMUNITY_RE = re.compile(
     # ``snmp-server community <name> [view <v>] [ro | rw] [ipv6 <acl>]
     # [<acl>]``: the string and the rest of its line.
@@ -901,8 +865,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _DNS_DOMAIN_RE.match,
     _NTP_SERVER_RE.match,
     _syslog_server_of,
-    _IP_ROUTE_RE.match,
-    _IPV6_ROUTE_RE.match,
+    is_a_route,
     _GLOBAL_VARP_MAC_RE.match,
     _SNMP_COMMUNITY_RE.match,
     _SNMP_LOCATION_RE.match,
@@ -1287,76 +1250,13 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             "logging vrf <name> host <address>",
         ),
     ])
-    # A route whose next hop is in another VRF (``egress-vrf``: Arista,
-    # "Static Inter-VRF Route") is one the tree has no form for: read
-    # with the keyword for its interface it was a route of its own VRF
-    # out an interface called ``egress-vrf``.  It is left out, and a row
-    # says how many; one that names its own VRF is read.
-    elsewhere = 0
-    for route_m in _IP_ROUTE_RE.finditer(raw):
-        vrf, ip, prefix, egress, next_hop, gw2, distance = route_m.groups()
-        if egress is not None and egress != (vrf or "default"):
-            elsewhere += 1
-            continue
-        # A next hop is either an IP literal (gateway) or an interface name
-        # (``Null0``, ``Ethernet1`` — an interface/connected route, ubiquitous
-        # as a BGP aggregate anchor ``ip route <agg> Null0``).  Route it to the
-        # right canonical field instead of dropping the interface form (donor:
-        # the identical cisco_iosxe_cli branch).
-        gateway = ""
-        interface = ""
-        if gw2:
-            # Two-token ``<iface> <gateway>``: next_hop is the egress
-            # interface, gw2 the forwarding address (HEAD-review L1-1).
-            interface = next_hop
-            gateway = gw2
-        else:
-            try:
-                ipaddress.IPv4Address(next_hop)
-                gateway = next_hop
-            except ipaddress.AddressValueError:
-                interface = next_hop
-        # The optional ``vrf <name>`` infix lands on ``route.vrf`` — NOT a
-        # routing-instance.  Harvesting a per-VRF route must never conjure a
-        # phantom ``CanonicalRoutingInstance`` (that surface comes only from
-        # ``vrf instance|definition`` stanzas); the empty-string default keeps
-        # global-table routes byte-identical.
-        intent.static_routes.append(CanonicalStaticRoute(
-            destination=f"{ip}/{prefix}",
-            gateway=gateway,
-            interface=interface,
-            metric=int(distance) if distance else 0,
-            vrf=vrf or "",
-        ))
-    for route_m in _IPV6_ROUTE_RE.finditer(raw):
-        vrf, dest, egress, next_hop, gw2, distance = route_m.groups()
-        if egress is not None and egress != (vrf or "default"):
-            elsewhere += 1
-            continue
-        # Same gateway-or-interface split as the v4 branch.
-        gateway = ""
-        interface = ""
-        if gw2:
-            # Two-token ``<iface> <v6-gateway>`` (HEAD-review L1-1).
-            interface = next_hop
-            gateway = gw2
-        else:
-            try:
-                ipaddress.IPv6Address(next_hop)
-                gateway = next_hop
-            except ipaddress.AddressValueError:
-                interface = next_hop
-        intent.static_routes.append(CanonicalStaticRoute(
-            destination=dest,
-            gateway=gateway,
-            interface=interface,
-            metric=int(distance) if distance else 0,
-            vrf=vrf or "",
-        ))
-    intent.dropped_tier3_sections.extend(next_hop_elsewhere_rows(
-        "ip route", elsewhere,
-        "ip route [vrf <name>] <prefix> egress-vrf <name> <next hop>",
-    ))
+    # A route's ``vrf <name>`` lands on ``route.vrf`` and makes no routing
+    # instance: that comes only from a ``vrf instance`` stanza.
+    routes = static_routes()
+    for line in ticked(raw.split("\n")):
+        take_a_route(routes, line)
+    intent.static_routes.extend(routes.routes)
+    intent.dropped_tier3_sections.extend(routes.rows())
 
     # --- VARP system-wide MAC (Wave C) -------------------------------
     # ``ip virtual-router mac-address 00:1c:73:00:dc:01`` — top-level

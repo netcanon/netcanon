@@ -1,11 +1,12 @@
 """
-What stands behind the next hop of a static route line, on NX-OS and IOS XR.
+What stands behind the next hop of a static route line, on NX-OS, EOS and IOS XR.
 
 Up to 0.9.0 an NX-OS preference behind ``name`` or ``tag`` was lost, so a
 backup route became the equal of the route it stands behind, and on IOS XR
 the number after ``metric`` or ``vrflabel`` was the distance and the word
-itself could be the route's interface.  All of it in jobs that said
-``completed``.
+itself could be the route's interface.  On EOS the distance behind ``label
+<n>`` was lost, and ``Nexthop-Group`` was an interface.  All of it in jobs
+that could say ``completed``.
 
 The first test builds each line from fields it chose itself, in an order the
 vendor's page allows, and asks the parser for those fields back: it has no
@@ -36,6 +37,20 @@ def _nxos(lines: list[str], vrf: str = "") -> str:
     )
 
 
+def _eos(lines: list[str], vrf: str = "") -> str:
+    """An EOS config with *lines*, each from the destination on, as the
+    routes of the global table or of *vrf*."""
+    where = f"vrf {vrf} " if vrf else ""
+    routes = "".join(
+        f"{'ipv6' if ':' in line.split()[0] else 'ip'} route {where}{line}\n" for line in lines
+    )
+    declared = f"vrf instance {vrf}\n!\n" if vrf else ""
+    return (
+        f"hostname e1\n!\n{declared}interface Ethernet2\n   no switchport\n   ip address 192.0.2.3/24\n!\n"
+        f"{routes}!\nip routing\n!\nend\n"
+    )
+
+
 def _iosxr(lines: list[str], vrf: str = "", family: str = "ipv4") -> str:
     """An IOS XR config with *lines* below ``router static``."""
     pad = " " if vrf else ""
@@ -56,7 +71,7 @@ def _job(source: str, text: str, target: str = "arista_eos") -> MigrationJob:
 
 def _rows(source: str, text: str) -> list[str]:
     """The rows of static routing, of the parse alone."""
-    head = {"cisco_nxos": "ip route: ", "cisco_iosxr": "router static: "}[source]
+    head = "router static: " if source == "cisco_iosxr" else "ip route: "
     return [r for r in get_codec(source).parse(text).dropped_tier3_sections if r.startswith(head)]
 
 
@@ -66,6 +81,7 @@ def _rows(source: str, text: str) -> list[str]:
 
 _INTERFACES = {
     "cisco_nxos": ["Ethernet1/2", "ethernet 2/1", "Vlan10", "vlan 20", "port-channel 7", "null 0"],
+    "arista_eos": ["Ethernet5", "Ethernet 5", "Ethernet5/1.100", "Vlan10", "Port-Channel 7", "Null0", "Management1"],
     "cisco_iosxr": ["GigabitEthernet0/0/0/1", "Bundle-Ether 10", "BVI5", "Null 0", "tunnel-ip7"],
 }
 
@@ -98,23 +114,30 @@ def _made(source: str, family: int, rng: random.Random, n: int) -> tuple[str, tu
         # Its command reference has the preference ahead of them as well.
         words += [*before, *stated] if rng.random() < 0.7 else [*stated, *before]
         words += maybe("track", number())
+    elif source == "arista_eos":
+        words += maybe("label", number())
+        before = [*maybe("tag", number()), *maybe("name", text())]
+        words += [*stated, *before] if rng.random() < 0.7 else [*before, *stated]
+        words += maybe("track", rng.choice(["bfd", number()]))
     else:
         words += [*maybe("track", text()), *maybe("tunnel-id", number()), *maybe("vrflabel", number())]
         words += [*stated, *maybe("metric", number())]
         words += [*maybe("description", text()), *maybe("tag", number()), *maybe("permanent", "")]
-    said = {"track", "tunnel-id", "vrflabel", "metric"} & set(used)
+    said = {"track", "tunnel-id", "vrflabel", "metric", "label"} & set(used)
     return " ".join(words), ((prefix, gateway, interface.replace(" ", ""), distance), said)
 
 
 @pytest.mark.parametrize("vrf", ["", "R"])
 @pytest.mark.parametrize("family", [4, 6])
-@pytest.mark.parametrize("source", ["cisco_nxos", "cisco_iosxr"])
+@pytest.mark.parametrize("source", ["cisco_nxos", "cisco_iosxr", "arista_eos"])
 def test_a_line_gives_back_what_it_was_made_of(source: str, family: int, vrf: str) -> None:
     rng = random.Random(f"{source} {family} {vrf}")
     made = [_made(source, family, rng, n) for n in range(1500)]
     if source == "cisco_nxos":
         head = "ip route" if family == 4 else "ipv6 route"
         text = _nxos([f"{head} {line}" for line, _ in made], vrf)
+    elif source == "arista_eos":
+        text = _eos([line for line, _ in made], vrf)
     else:
         text = _iosxr([line for line, _ in made], vrf, f"ipv{family}")
     read = get_codec(source).parse(text).static_routes
@@ -122,7 +145,7 @@ def test_a_line_gives_back_what_it_was_made_of(source: str, family: int, vrf: st
         (*fields, vrf) for _, (fields, _) in made
     ]
     rows = _rows(source, text)
-    for word in ("track", "tunnel-id", "vrflabel", "metric"):
+    for word in ("track", "tunnel-id", "vrflabel", "metric", "label"):
         count = sum(word in said for _, (_, said) in made)
         assert [r for r in rows if f"route(s) with {word}: " in r] == [
             r for r in rows if f": {count} route(s) with {word}: " in r
@@ -257,6 +280,35 @@ def test_a_route_line_that_is_not_read_is_counted(source: str, line: str, vrf: s
     assert _job(source, text).status.value == "partial"
 
 
+@pytest.mark.parametrize("behind", ["", " vni 5", " 40"])
+@pytest.mark.parametrize("dest,address", [
+    ("2001:db8:5::/48", "192.0.2.77"),
+    ("198.51.100.0/24", "2001:db8::77"),
+    ("2001:db8:5::/48", "2001:db8::77"),
+    ("198.51.100.0/24", "192.0.2.77"),
+])
+@pytest.mark.parametrize("word", ["vtep", "foo"])
+@pytest.mark.parametrize("source", ["arista_eos", "cisco_nxos", "cisco_iosxr"])
+def test_an_address_behind_a_word_is_no_interface_number(
+    source: str, word: str, dest: str, address: str, behind: str,
+) -> None:
+    """An address of the other family was taken for the number of an
+    interface called after the word (``vtep192.0.2.77``), and the route
+    went out of it in a job that said nothing."""
+    line = f"{dest} {word} {address}{behind}"
+    if source == "arista_eos":
+        text = _eos([line])
+    elif source == "cisco_nxos":
+        text = _nxos([f"{'ipv6' if ':' in dest else 'ip'} route {line}"])
+    else:
+        text = _iosxr([line], family="ipv6" if ":" in dest else "ipv4")
+    routes = get_codec(source).parse(text).static_routes
+    assert [r.interface for r in routes if r.interface] == []
+    assert not [r for r in routes if r.gateway != address]
+    (row,) = _rows(source, text)
+    assert row.endswith(_HOLDS)
+
+
 def test_the_row_names_a_few_vrfs_and_counts_the_rest() -> None:
     stanzas = "".join(f"vrf context V{n}\n  ip route 10.9.0.0/16\n" for n in range(9))
     [row] = _rows("cisco_nxos", f"hostname n1\n{stanzas}")
@@ -363,3 +415,151 @@ def test_the_same_route_without_the_word_is_completed(word: str) -> None:
     line = "ip route 10.9.0.0/16 192.0.2.1"
     assert _job("cisco_nxos", _nxos([line])).status.value == "completed"
     assert _job("cisco_nxos", _nxos([f"{line} {word}"])).status.value == "partial"
+
+
+# ---------------------------------------------------------------------------
+# EOS: next hops of other kinds, and what stands behind one
+# ---------------------------------------------------------------------------
+
+_EOS_NEXT_HOPS = (
+    # (the words of the next hop, (gateway, interface) or None, the row)
+    ("192.0.2.1", ("192.0.2.1", ""), None),
+    ("Ethernet5", ("", "Ethernet5"), None),
+    ("Ethernet 5 192.0.2.1", ("192.0.2.1", "Ethernet5"), None),
+    ("Nexthop-Group NHG1", None, "group"),
+    ("nexthop-group 7", None, "group"),
+    ("vtep 192.0.2.7 vni 5", None, "unread"),
+)
+_EOS_ROWS = {
+    "group": " route(s) to a next-hop group: ",
+    "unread": " whose line is not read, ",
+    "elsewhere": " route(s) whose next hop is in another VRF ",
+}
+
+
+@pytest.mark.parametrize("vrf", ["", "R"])
+@pytest.mark.parametrize("family", [4, 6])
+def test_an_eos_next_hop_of_any_kind_is_read_or_counted(family: int, vrf: str) -> None:
+    """Lines of every kind in one config, drawn: what is read is what was
+    written, and each of the others is in the count of its own row."""
+    rng = random.Random(f"eos {family} {vrf}")
+    lines: list[str] = []
+    expected: list[tuple] = []
+    counts = dict.fromkeys(_EOS_ROWS, 0)
+    for n in range(1200):
+        prefix = f"2001:db8:{n:x}::/48" if family == 6 else f"10.{n // 256}.{n % 256}.0/24"
+        words, read, row = rng.choice(_EOS_NEXT_HOPS)
+        if family == 6:
+            # A link-local next hop, with the interface it is on.
+            words = words.replace("192.0.2.", "fe80::")
+            read = read and (read[0].replace("192.0.2.", "fe80::"), read[1])
+        ahead = rng.choice(["", "", f"egress-vrf {vrf or 'default'} ", "egress-vrf B "])
+        distance = rng.choice([0, 1, 200])
+        lines.append(f"{prefix} {ahead}{words}" + (f" {distance}" if distance else ""))
+        if ahead == "egress-vrf B " and row != "unread":
+            counts["elsewhere"] += 1
+        elif row:
+            counts[row] += 1
+        else:
+            expected.append((prefix, *read, distance, vrf))
+    text = _eos(lines, vrf)
+    routes = get_codec("arista_eos").parse(text).static_routes
+    assert [(r.destination, r.gateway, r.interface, r.metric, r.vrf) for r in routes] == expected
+    rows = _rows("arista_eos", text)
+    assert all(counts.values()) and len(rows) == len(counts), rows
+    for kind, words in _EOS_ROWS.items():
+        [row] = [r for r in rows if words in r]
+        assert row.startswith(f"ip route: {counts[kind]} route(s)"), (kind, row)
+        assert row.endswith(_HOLDS) is (kind != "elsewhere")
+        assert "NHG1" not in row and "192.0.2" not in row and "fe80" not in row
+
+
+@pytest.mark.parametrize("vrf", ["", "R"])
+@pytest.mark.parametrize(("words", "distance", "row"), [
+    ("200", 200, None), ("200 name B", 200, None), ("name B 200", 200, None), ("tag 5 200", 200, None),
+    ("tag 5", 0, None), ("name 7", 0, None),
+    ("label 17 33", 33, "label"), ("label 17", 0, "label"), ("33 label 17", 33, "label"),
+    ("track bfd", 0, "track"), ("200 track 5", 200, "track"),
+    ("metric 5", 0, "words after the next hop"), ("200 metric 5", 200, "words after the next hop"),
+    ("track 5 200", 0, "words after the next hop"),
+])
+def test_an_eos_distance_is_the_number_with_no_word(
+    words: str, distance: int, row: str | None, vrf: str,
+) -> None:
+    for line in (f"10.9.0.0/16 192.0.2.1 {words}", f"2001:db8:9::/48 Ethernet2 fe80::1 {words}"):
+        text = _eos([line], vrf)
+        [route] = get_codec("arista_eos").parse(text).static_routes
+        assert (route.metric, route.vrf) == (distance, vrf), line
+        rows = _rows("arista_eos", text)
+        assert bool(rows) is bool(row), rows
+        assert not row or (row in rows[-1] and all(r.endswith(_HOLDS) for r in rows))
+
+
+@pytest.mark.parametrize("target", [
+    "arista_eos", "aruba_aoscx", "cisco_iosxe_cli", "cisco_iosxr", "cisco_nxos", "dell_os10",
+    "fortigate_cli", "juniper_junos", "mikrotik_routeros", "vyos",
+])
+@pytest.mark.parametrize(("words", "distance", "gone"), [
+    ("192.0.2.1 label 17 33", 33, "label"), ("Nexthop-Group NHG1", None, "nexthop"),
+    ("vtep 192.0.2.7 vni 5", None, "vtep"),
+])
+def test_an_eos_route_the_tree_cannot_hold_whole_holds_the_job(
+    words: str, distance: int | None, gone: str, target: str,
+) -> None:
+    """Onto each target a plain route is `completed` on: the job is
+    `partial`, the word is nowhere in the output, and the route has its
+    distance or is not there."""
+    assert _job("arista_eos", _eos(["10.9.0.0/16 192.0.2.1"]), target).status.value == "completed"
+    job = _job("arista_eos", _eos([f"10.9.0.0/16 {words}"]), target)
+    assert job.status.value == "partial"
+    assert gone not in job.rendered.lower()
+    again = get_codec(target).parse(job.rendered).static_routes
+    assert [r.metric for r in again if r.destination == "10.9.0.0/16"] == (
+        [] if distance is None else [distance]
+    )
+
+
+@pytest.mark.parametrize("vrf", ["", "R"])
+@pytest.mark.parametrize("line", [
+    "10.9.0.0/16", "10.9.0.0/16 dhcp", "10.9.0.0/16 vtep vxlan 5", "10.9.0.0/33 192.0.2.1",
+    "10.9.0.0 255.0.255.0 192.0.2.1", "10.9.0.0/16 2001:db8::1", "2001:db8::/48 192.0.2.1",
+])
+def test_an_eos_route_that_is_not_read_is_counted(line: str, vrf: str) -> None:
+    text = _eos([line], vrf)
+    assert get_codec("arista_eos").parse(text).static_routes == []
+    [row] = _rows("arista_eos", text)
+    where = f"VRF {vrf}" if vrf else "the global table"
+    assert f": 1 route(s) in {where} whose line is not read" in row and row.endswith(_HOLDS)
+    assert _job("arista_eos", text).status.value == "partial"
+
+
+def test_an_eos_line_that_is_no_route_is_a_line_nobody_reads() -> None:
+    """A setting, a VRF with nothing behind it, and a line inside a
+    stanza make no route and no row of routes."""
+    for line in ("ip route static bfd Ethernet2 192.0.2.1", "ip route vrf R", "ip route vrf", "ip route"):
+        tree = get_codec("arista_eos").parse(_eos([]).replace("ip routing\n", f"{line}\n!\nip routing\n"))
+        assert tree.static_routes == []
+        [row] = [r for r in tree.dropped_tier3_sections if "ip route" in r]
+        assert not row.startswith("ip route: ") and not row.endswith(_HOLDS), line
+    inside = _eos([]).replace("   no switchport\n", "   no switchport\n   ip route 10.9.0.0/16 192.0.2.1\n")
+    assert get_codec("arista_eos").parse(inside).static_routes == []
+
+
+@pytest.mark.parametrize("vrf", ["", "R"])
+def test_an_eos_route_that_is_read_is_no_line_nobody_reads(vrf: str) -> None:
+    """Nor is a line of another command one of routes: ``ip name-server``
+    has an address where a route has its destination."""
+    text = _eos(["10.9.0.0/16 192.0.2.1", "2001:db8:9::/48 2001:db8::1"], vrf).replace(
+        "ip routing\n", "ip name-server 192.0.2.53\n!\nip routing\n",
+    )
+    tree = get_codec("arista_eos").parse(text)
+    assert [r.destination for r in tree.static_routes] == ["10.9.0.0/16", "2001:db8:9::/48"]
+    assert tree.dns_servers == ["192.0.2.53"]
+    assert not [r for r in tree.dropped_tier3_sections if " route" in r]
+
+
+def test_an_eos_dotted_mask_is_a_length() -> None:
+    text = _eos(["10.9.0.0 255.255.0.0 192.0.2.1 200"])
+    [route] = get_codec("arista_eos").parse(text).static_routes
+    assert (route.destination, route.gateway, route.metric) == ("10.9.0.0/16", "192.0.2.1", 200)
+    assert _rows("arista_eos", text) == []

@@ -1978,7 +1978,7 @@ the policy locally:
   its record.  Used by IOS-XE CLI, NX-OS,
   OS10, AOS-CX and IOS XR; the EOS parser finds its record by name.
 * **`netcanon/migration/codecs/_route_words.py`** -- a static route
-  line, a word at a time (NX-OS, IOS XR).  Each platform has a table in
+  line, a word at a time (NX-OS, EOS, IOS XR).  Each platform has a table in
   its own `static_routes.py`: the words that may stand after the next
   hop, how many values each takes, and what is lost with each one the
   tree cannot carry.  `StaticRoutes(...).add(words, version, vrf)` reads

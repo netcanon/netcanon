@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from .._route_words import RouteWords, StaticRoutes, begins_a_destination
+from .._route_words import RouteWords, StaticRoutes, begins_a_destination, ip_route_line
 
 _WORDS = RouteWords(
     takes={"name": 1, "tag": 1, "track": 1, "vrf": 1},
@@ -32,30 +32,17 @@ _WORDS = RouteWords(
     ),
 )
 
-_VERSIONS = {"ip": 4, "ipv6": 6}
-
 
 def static_routes() -> StaticRoutes:
     """An empty record of a config's routes."""
     return StaticRoutes("ip route", _WORDS, "ip route <prefix> <next hop> vrf <name>")
 
 
-def _words_of(line: str) -> list[str] | None:
-    """The words of *line* where it begins ``ip route`` or ``ipv6 route``
-    and goes on, else ``None``."""
-    if line.lstrip()[:2].lower() != "ip":
-        return None
-    words = line.split()
-    if len(words) < 3 or words[0].lower() not in _VERSIONS or words[1].lower() != "route":
-        return None
-    return words
-
-
 def is_a_route(line: str) -> bool:
     """Whether *line*, at the top level, is a route: one that is read, or
     one a row of its own counts."""
-    words = None if line[:1].isspace() else _words_of(line)
-    return bool(words) and begins_a_destination(words[2])
+    found = None if line[:1].isspace() else ip_route_line(line)
+    return found is not None and begins_a_destination(found[0][0])
 
 
 def take_a_route(routes: StaticRoutes, line: str, vrf: str) -> bool:
@@ -69,11 +56,12 @@ def take_a_route(routes: StaticRoutes, line: str, vrf: str) -> bool:
     Returns:
         Whether the line was taken.
     """
-    words = _words_of(line)
-    if not words:
+    found = ip_route_line(line)
+    if found is None:
         return False
-    if begins_a_destination(words[2]):
-        routes.add(words[2:], _VERSIONS[words[0].lower()], vrf)
+    words, version = found
+    if begins_a_destination(words[0]):
+        routes.add(words, version, vrf)
         return True
     if vrf:
         # At the top level the rows for lines nobody reads say it.

@@ -177,8 +177,8 @@ class TestParseScalars:
     def test_per_vrf_static_route_parsed(self):
         """``ip route vrf MGMT ...`` harvests the VRF onto ``route.vrf``.
 
-        Pre-fix the ``vrf`` infix broke ``_IP_ROUTE_RE`` (the next token
-        after ``ip route`` was ``vrf``, not a digit), so the whole route
+        Pre-fix the ``vrf`` infix broke the pattern routes were read by (the
+        next token after ``ip route`` was ``vrf``, not a digit), so the route
         was silently dropped — a real management-default-route loss present
         in 2 of the committed EOS fixtures.
         """

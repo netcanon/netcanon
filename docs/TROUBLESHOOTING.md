@@ -204,8 +204,9 @@ another VRF's table (the same), and `ip route: <n> route(s) whose
 next hop is learned from DHCP ...` (IOS-XE) for `ip route ... dhcp`
 (write the target's own form by hand), and `ip route: <n> route(s)
 in ... whose line is not read ...`, `... with words after the next hop
-that are not read ...` or `... with track: ...` (NX-OS, and as `router
-static:` on IOS XR) for a route that is missing or that lost what a word
+that are not read ...`, `... to a next-hop group: ...`, `... with label:
+...` or `... with track: ...` (NX-OS and EOS, and as `router static:` on
+IOS XR) for a route that is missing or that lost what a word
 of its line asks for (compare the source's route lines with the output),
 and `ip route: <n> route
 line(s) whose next hop is not read ...` (OS10) for a route whose next
