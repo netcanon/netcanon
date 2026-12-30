@@ -138,8 +138,8 @@ per_field_expectation:
       fortigate_cli renderer writes each resolver in a slot of its
       address family (since 2026-11-12): `set primary` and `set
       secondary` for IPv4, `set ip6-primary` and `set ip6-secondary` for
-      IPv6, read back by its parser.  Measured over 6 cells: drifted on
-      0, preserved on 4, both sides empty on 2.
+      IPv6, read back by its parser.  Measured over 7 cells: drifted on
+      0, preserved on 4, both sides empty on 3.
     references: [system_services]
 
   ntp_servers:
@@ -161,8 +161,8 @@ per_field_expectation:
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the fortigate_cli renderer writes it in
       `config system global` / `set timezone`, read back by its parser.
-      Measured over 6 cells: drifted on 0, preserved on 4, both sides
-      empty on 2.
+      Measured over 7 cells: drifted on 0, preserved on 4, both sides
+      empty on 3.
     references: [system_services]
 
   syslog_servers:

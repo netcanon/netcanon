@@ -81,7 +81,7 @@ per_field_expectation:
   hostname:
     disposition: lossy
     reason: >
-      Drifts on 2 of 6 cells, by two distinct mechanisms — worth separating
+      Drifts on 2 of 7 cells, by two distinct mechanisms — worth separating
       because only one is a loss in the ordinary sense.  MATERIALISATION on 1
       cell: the source hostname is empty (that export sets no
       `/system identity`) and the IOS-XR render emits a default
@@ -101,7 +101,7 @@ per_field_expectation:
       Source-side gap: mikrotik_routeros declares `/system/domain` unsupported,
       so the source intent never carries a domain for this pair to migrate.
       cisco_iosxr has no declaration for it either, so re-authoring on the
-      target is not a documented path back.  Trivially empty on all 6 cells.
+      target is not a documented path back.  Trivially empty on all 7 cells.
     references: [mikrotik-iosxr-surface]
 
   dns_servers:
@@ -127,7 +127,7 @@ per_field_expectation:
       `/system clock` `time-zone-name=`, as a name of the tz database
       (since 2026-11-20), and the cisco_iosxr renderer writes it in `clock
       timezone`, a label and the name, read back by its parser.  Measured
-      over 6 cells: drifted on 0, preserved on 4, both sides empty on 2.
+      over 7 cells: drifted on 0, preserved on 4, both sides empty on 3.
     references: [mikrotik-iosxr-surface]
 
   syslog_servers:
@@ -216,7 +216,7 @@ per_field_expectation:
   "interfaces[].ipv4_addresses":
     disposition: good
     note: >
-      Routed-port addressing round-trips.  Preserved on 5 of 6 cells.  On 1
+      Routed-port addressing round-trips.  Preserved on 6 of 7 cells.  On 1
       further cell the whole `interfaces` list drifted at once, and each
       record kept on both sides keeps its addresses.  Same caveat as the
       IPv6 case: IOS-XR
@@ -228,7 +228,7 @@ per_field_expectation:
   "interfaces[].interface_type":
     disposition: lossy
     reason: >
-      Drifts on all 6 cells and on every record that comes back under its own
+      Drifts on all 7 cells and on every record that comes back under its own
       name — a total, clean loss, and both matrices already declare
       `/interfaces/interface/config/type` lossy. The mechanism is in the
       target's own declared reason: the IOS-XR CLI parser infers type from the
@@ -250,7 +250,7 @@ per_field_expectation:
   "interfaces[].lag_member_of":
     disposition: lossy
     reason: >
-      Drifts on 2 of 6 cells. On `user_contrib_crs310_ros7.rsc` the whole
+      Drifts on 2 of 7 cells. On `user_contrib_crs310_ros7.rsc` the whole
       `interfaces` list drifts (the target holds fewer interfaces; see
       `interfaces[].name`). On `kitchen_sink.rsc` the drift is over 4 records,
       and it is a rename rather than a dropped association: `bond1` ->
@@ -268,8 +268,8 @@ per_field_expectation:
     reason: >
       A target-side drop, and a declaration-based call rather than an observed
       one: no committed RouterOS cell carries a VRRP group, so the round-trip
-      cannot demonstrate it. Measured over 6 cells: drifted on 1, preserved on
-      0, both sides empty on 5; the drift is the whole `interfaces` list (the
+      cannot demonstrate it. Measured over 7 cells: drifted on 1, preserved on
+      0, both sides empty on 6; the drift is the whole `interfaces` list (the
       target holds fewer interfaces; see `interfaces[].name`). The
       declarations are unambiguous.  mikrotik_routeros declares only LOSSY
       paths under `/interfaces/interface/vrrp-groups/group` — the group
@@ -506,7 +506,7 @@ per_field_expectation:
       plainly wrong here even though it is the right call for this field on
       several other pairs.  cisco_iosxr declares `/lags/lag` supported with no
       lossy or unsupported child paths, which matches what was measured.
-      Drifts on 1 of 6 cells; the other 5 carry no LAG.  Re-map bundle numbers
+      Drifts on 1 of 7 cells; the other 5 carry no LAG.  Re-map bundle numbers
       to any local naming convention after cutover.
     references: [mikrotik-iosxr-surface]
 
@@ -585,7 +585,7 @@ per_field_expectation:
   "vxlan_vnis[].vni":
     disposition: unsupported
     reason: >
-      A symmetric gap, and a declaration-based call: trivially empty on all 6
+      A symmetric gap, and a declaration-based call: trivially empty on all 7
       cells, so there is no round-trip observation behind it.  BOTH matrices
       declare `/vxlan-vnis/vni`, `/vxlan-vnis/source-interface` and
       `/vxlan-vnis/udp-port` unsupported.  The IOS-XR reason is scope rather
@@ -601,7 +601,7 @@ per_field_expectation:
       Drops with the VXLAN record — see `vxlan_vnis[].vni`.  Neither matrix
       declares a path for the VNI-to-VLAN binding specifically; the operative
       declaration is the record-level `/vxlan-vnis/vni` anchor, unsupported on
-      both sides.  Trivially empty on all 6 cells, so this rests on the
+      both sides.  Trivially empty on all 7 cells, so this rests on the
       declarations rather than on an observed round-trip.  Compounding it,
       IOS-XR drops the VLAN table entirely on this pair (`vlans[].id`), so
       there would be no VLAN for a binding to reference.
@@ -613,7 +613,7 @@ per_field_expectation:
       Drops with the VXLAN record — see `vxlan_vnis[].vni`.  As with
       `vlan_id`, no matrix declares a path for the multicast replication group
       specifically; the record-level anchor is unsupported on both sides and
-      the field is trivially empty on all 6 cells, so this rests on the
+      the field is trivially empty on all 7 cells, so this rests on the
       declarations rather than on an observed round-trip.  RouterOS in this
       corpus is an edge router and carries no VXLAN at all.
     references: [mikrotik-iosxr-surface]
@@ -623,7 +623,7 @@ per_field_expectation:
     note: >
       Structurally absent on the source: a RouterOS edge router is not an EVPN
       border-leaf and mikrotik_routeros has no declaration for the field, so
-      the canonical list stays empty on all 6 cells.  Recorded
+      the canonical list stays empty on all 7 cells.  Recorded
       `not_applicable` rather than `unsupported` because the gap is
       source-side — but do not read that as "re-author it on the target":
       cisco_iosxr also declares `/evpn-type5-routes/route` unsupported, since
@@ -682,7 +682,7 @@ per_field_expectation:
   anycast_gateway_mac:
     disposition: unsupported
     reason: >
-      A symmetric gap, declaration-based: trivially empty on all 6 cells, and
+      A symmetric gap, declaration-based: trivially empty on all 7 cells, and
       BOTH matrices declare `/anycast-gateway-mac` unsupported.  The IOS-XR
       reason is categorical — IOS-XR has no VARP / distributed-anycast-gateway
       grammar, so the chassis-wide anycast MAC is dropped on render, and the
