@@ -5001,8 +5001,8 @@ matter; the matrix is honest about both.
     `mikrotik_routeros` every VLAN device of an output from a vendor
     other than RouterOS or FortiOS is on the config's one port with
     an address or an allowed list where that port's list has the
-    VLAN, and on `bridge1` where it has not or there is not exactly
-    one such port.  (From RouterOS or FortiOS, a VLAN device is
+    VLAN and no other trunk or LAG carries it, and on `bridge1`
+    otherwise, or where there is not exactly one such port.  (From RouterOS or FortiOS, a VLAN device is
     written on the parent its config states.)
   * **A Junos output is ELS grammar** (`interface-mode trunk`,
     `native-vlan-id` on the physical interface, the native VLAN among

@@ -87,7 +87,7 @@ from ...canonical.intent import (
     CanonicalLocalUser,
     CanonicalVRRPGroup,
 )
-from ...canonical.transforms import is_every_vlan, with_vlan_interfaces
+from ...canonical.transforms import with_vlan_interfaces
 from .._helpers import (
     ONE_TRAP_COMMUNITY_ROUTEROS,
     TRAP_ONLY_ROUTEROS,
@@ -1537,19 +1537,17 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
       2. From the rest, picking interfaces that look like an L3
          port (non-empty ``ipv4_addresses`` / ``ipv6_addresses``)
          OR an L2 trunk (non-empty ``trunk_allowed_vlans``).  A
-         trunk that NAMES its VLANs is looked for before a trunk of
-         EVERY VLAN: one of those is a candidate only when no trunk
-         names a VLAN.  (A trunk that states no allowed list is a
-         trunk of every VLAN on four platforms.  Counted beside the
-         one port that lists the VLANs, a vPC peer link makes two
-         candidates of a switch that has one anchor.)
+         member of a LAG is not one: IOS-XE and NX-OS print the
+         LAG's list on its members as well, and a member is a slave
+         port of the bond.
       3. Returning the unique candidate's ``name`` if and only if
          exactly ONE candidate exists.  A port that has an address
          and names no VLAN is the parent of none, for it carries
          none: it is the one routed port of a switch (an uplink, a
          management port), and the VLANs written on it were tagged
          on a wire the source sends no tag on.  They go on
-         ``bridge1``, as with several candidates.
+         ``bridge1``, as with several candidates.  So does a VLAN
+         of the one port that anything else carries too.
 
     The narrow "exactly one" rule avoids over-engineering for the
     multi-parent case (some VLANs on port A, some on port B) —
@@ -1565,11 +1563,10 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
     required at the call site.
     """
     candidates: list[str] = []
-    # Trunks of every VLAN that have no address: candidates only if
-    # no trunk names a VLAN.
-    of_every_vlan: list[str] = []
-    a_trunk_names_a_vlan = False
+    members = {name for lag in tree.lags for name in lag.members}
     for iface in tree.interfaces:
+        if iface.lag_member_of or iface.name in members:
+            continue
         # A routed sub-interface is a VLAN interface, whatever its name.
         if _looks_like_vlan_iface(iface.name) or iface.dot1q_vlan is not None:
             continue
@@ -1590,27 +1587,26 @@ def _identify_vlan_parent(tree: CanonicalIntent) -> str | None:
         # too.  Mirrors the loopback branch in port_names.classify.
         if re.match(r"^(lo|loopback)\d*$", iface.name, re.IGNORECASE):
             continue
-        has_l3 = bool(iface.ipv4_addresses) or bool(iface.ipv6_addresses)
-        has_trunk = bool(iface.trunk_allowed_vlans)
-        every = has_trunk and is_every_vlan(iface.trunk_allowed_vlans)
-        if has_trunk and not every:
-            a_trunk_names_a_vlan = True
-        if every and not has_l3:
-            of_every_vlan.append(iface.name)
-        elif has_l3 or has_trunk:
+        if iface.ipv4_addresses or iface.ipv6_addresses or iface.trunk_allowed_vlans:
             candidates.append(iface.name)
-    if not a_trunk_names_a_vlan:
-        candidates.extend(of_every_vlan)
     if len(candidates) != 1:
         return None
     return candidates[0]
 
 
 def _vlans_carried_by(tree: CanonicalIntent, port: str | None) -> set[int]:
-    """The VLANs of the switch that *port* carries, none for no port: its
-    trunk list, without a tag the output has on the port already.
+    """The VLANs of the switch that *port* alone carries, none for no port:
+    its trunk list, without a VLAN that something else has on a trunk and
+    without a tag the output has on the port already.
 
-    That is the tag of a routed sub-interface, which is local to its port
+    Something else is another port or a LAG, a member's list counting for
+    its LAG; :func:`_identify_vlan_parent` finds a port with a LAG beside
+    it.  A trunk of EVERY VLAN carries the VLAN as one that names it does,
+    a vPC peer link too.  On the port, the VLAN's interface would be cut
+    off from what is behind the other trunk; ``bridge1`` is where it goes
+    when two ports carry it.
+
+    The tag is that of a routed sub-interface, which is local to its port
     and no VLAN of the switch, or of a VLAN interface that states the port
     as its parent.  RouterOS takes one VLAN interface of a tag on a port
     ("each with a unique VLAN ID, per interface", MikroTik, "VLAN")."""
@@ -1618,16 +1614,18 @@ def _vlans_carried_by(tree: CanonicalIntent, port: str | None) -> set[int]:
     if port is None:
         return carried
     ids = vlan_ids_by_name(tree.vlans)
-    taken: set[int | None] = set()
+    elsewhere: set[int | None] = set()
     for iface in tree.interfaces:
         if iface.name == port:
             carried.update(iface.trunk_allowed_vlans)
-        elif iface.dot1q_vlan is not None:
+            continue
+        elsewhere.update(iface.trunk_allowed_vlans)
+        if iface.dot1q_vlan is not None:
             if port == (iface.vlan_parent or _port_of_unit(iface.name)):
-                taken.add(iface.dot1q_vlan)
+                elsewhere.add(iface.dot1q_vlan)
         elif iface.vlan_parent == port:
-            taken.add(_vlan_id_for(iface, ids))
-    return carried - taken
+            elsewhere.add(_vlan_id_for(iface, ids))
+    return carried - elsewhere
 
 
 #: Canonical interface_type values that mean "this is a loopback".

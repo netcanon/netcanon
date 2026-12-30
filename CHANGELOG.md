@@ -55,6 +55,13 @@ timestamp if your timezone matters for an audit.
   where the port's allowed list has it, and on `bridge1` otherwise.
   `bridge1` is defined wherever a VLAN is written on it, also beside a
   bridge of the source's own.
+- **RouterOS: a VLAN that a LAG carries as well is on `bridge1`.**  Up to
+  0.9.0 a config with one trunk port and its LAGs had the VLANs of that
+  port on it, also those a LAG carries: their interfaces did not reach what
+  is behind the LAG, and no row said so.  A VLAN is on the port now only
+  where no other trunk and no LAG carries it, one of every VLAN included.
+  A LAG with one member could have its VLANs on that member, a slave port
+  of the bond: a member is not chosen any more.
 - **A login server that is not in the output holds the job.**  A RADIUS,
   TACACS+ or LDAP server decides who can log in to a device.  Up to 0.9.0
   one that no output has was a plain row at most, in a job that could be

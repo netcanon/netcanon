@@ -12,11 +12,12 @@ platforms, and its list now says so.  Such a trunk is in the list of
 every VLAN there is: found first, a vPC peer link is the parent of
 each VLAN its switch has, ahead of the port-channel that lists them.
 So a trunk that NAMES the VLAN is looked for before a trunk of EVERY
-VLAN, on all three.
+VLAN, on OPNsense and FortiOS: they give each VLAN the port that carries
+it, by one rule (``vlan_carriers`` in ``codecs/_helpers.py``).
 
-OPNsense and FortiOS give each VLAN the port that carries it, by one
-rule (``vlan_carriers`` in ``codecs/_helpers.py``); RouterOS hangs
-every VLAN on one anchor.
+RouterOS has a bridge to put a VLAN on, so it need not choose: a VLAN
+is on a port only where nothing else carries it, a trunk of every VLAN
+included.
 
 One IOS-XE config with a trunk of each kind, written in both orders,
 onto each target; the OUTPUT is read as text for the parent it gives.
@@ -136,7 +137,11 @@ BOTH_ORDERS = {
 }
 
 
-@pytest.mark.parametrize("target", TARGETS)
+#: The targets that give each VLAN a parent of its own.
+PER_VLAN = ("fortigate_cli", "opnsense")
+
+
+@pytest.mark.parametrize("target", PER_VLAN)
 @pytest.mark.parametrize("order", sorted(BOTH_ORDERS))
 def test_the_trunk_that_names_it_is_parent(order: str, target: str) -> None:
     first, second = BOTH_ORDERS[order]
@@ -145,10 +150,6 @@ def test_the_trunk_that_names_it_is_parent(order: str, target: str) -> None:
     assert parents[100] == names_it, (
         f"{target}, {order}: VLAN 100 is on {parents[100]}; the trunk that names it is {names_it}"
     )
-
-
-#: The targets that give each VLAN a parent of its own.
-PER_VLAN = ("fortigate_cli", "opnsense")
 
 
 @pytest.mark.parametrize("target", PER_VLAN)
@@ -189,13 +190,12 @@ def test_no_default_trunk_no_vlan_one() -> None:
 
 
 @pytest.mark.parametrize("order", sorted(BOTH_ORDERS))
-def test_routeros_has_one_parent(order: str) -> None:
-    """RouterOS chooses one port, the trunk that names a VLAN, for the
-    VLANs it carries: 100.  It does not carry VLAN 1 and VLAN 999."""
+def test_routeros_puts_what_two_trunks_carry_on_the_bridge(order: str) -> None:
+    """VLAN 100 is on both trunks: on the one that names it, its
+    interface would be cut off from what is behind the other."""
     first, second = BOTH_ORDERS[order]
-    parents, renamed = _parents("mikrotik_routeros", _iosxe((_port(1), first), (_port(2), second)))
-    names_it = renamed[_port(1) if first is NAMES_100 else _port(2)]
-    assert parents == {1: "bridge1", 100: names_it, 999: "bridge1"}, (order, parents)
+    parents, _renamed = _parents("mikrotik_routeros", _iosxe((_port(1), first), (_port(2), second)))
+    assert parents == {1: "bridge1", 100: "bridge1", 999: "bridge1"}, (order, parents)
 
 
 # ---------------------------------------------------------------------------
@@ -254,8 +254,10 @@ def test_opnsense_no_vlan_is_no_parent() -> None:
     (((1, EVERY_VLAN),), 1),
     # Two of every VLAN: no single anchor.
     (((1, EVERY_VLAN), (2, EVERY_VLAN)), None),
-    # One that names a VLAN among trunks of every VLAN: that one.
-    (((1, EVERY_VLAN), (2, NAMES_100), (3, EVERY_VLAN)), 2),
+    # One that names a VLAN, alone: it is the anchor of that VLAN.
+    (((1, NAMES_100),), 1),
+    # The same among trunks of every VLAN, which carry it as well.
+    (((1, EVERY_VLAN), (2, NAMES_100), (3, EVERY_VLAN)), None),
     # Two that name a VLAN: no single anchor, with a trunk of every VLAN or without.
     (((1, NAMES_100), (2, NAMES_100), (3, EVERY_VLAN)), None),
     (((1, NAMES_100), (2, NAMES_100)), None),
@@ -284,16 +286,13 @@ def test_routeros_a_routed_port_still_counts() -> None:
 
 
 def test_routeros_a_port_that_is_both_counts() -> None:
-    """A port can have an address AND be a trunk of every VLAN.  Its
-    address makes it a candidate, as a routed port always was: it is
-    not set aside with the trunks of every VLAN that have none."""
+    """A port can have an address AND be a trunk of every VLAN."""
     both = ("switchport mode trunk", "ip address 192.0.2.1 255.255.255.0")
     # By itself it is the anchor.
     parents, renamed = _parents("mikrotik_routeros", _iosxe((_port(1), both)))
     assert set(parents.values()) == {renamed[_port(1)]}, parents
     # Beside a trunk that names a VLAN there are two candidates: no
-    # single anchor.  (Set aside, it would leave the other trunk as
-    # the one candidate.)
+    # single anchor.
     for order in (((_port(1), both), (_port(2), NAMES_100)), ((_port(1), NAMES_100), (_port(2), both))):
         parents, _renamed = _parents("mikrotik_routeros", _iosxe(*order))
         assert set(parents.values()) == {"bridge1"}, (order, parents)

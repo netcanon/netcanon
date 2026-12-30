@@ -1078,15 +1078,19 @@ Spans RouterOS 6.48.1, 6.48.6, and 7.18.2 — three OS versions.
   device comes with its own.  Onto any other vendor it is not — no other codec writes a VLAN interface on a
   parent the config names — and nothing reports it.  From any other
   vendor the renderer chooses one port: the config's one port with an
-  address or an allowed list.  It is the parent of the VLANs on its
-  allowed list (a trunk with no list, or of every VLAN, carries them
-  all).  Every other VLAN is on a `bridge1` the output adds, and so are
-  all of them where there is not exactly one such port.  The tag of a
+  address or an allowed list that is in no LAG.  It is the parent of the
+  VLANs on its allowed list that nothing else carries.  A LAG with the
+  VLAN on its list carries it, and so does one of every VLAN, a peer link
+  or an uplink: on the port, the VLAN's interface would not reach what is
+  behind the LAG.  Every other VLAN is on a `bridge1` the output adds, and
+  so are all of them where there is not exactly one such port.  The tag of a
   sub-interface is local to its port and brings no VLAN of the switch
   there; RouterOS takes a tag on a port once.
   ⚠️ Up to 0.9.0 every VLAN was written on that port, whether it
-  carried it or not, in a job that could be `completed`: translate a
-  config with one routed port or one trunk of some VLANs again.
+  carried it or not and whatever else did, in a job that could be
+  `completed`, and the VLANs of a LAG with one member could be on that
+  member: translate a config with one routed port, or with one trunk
+  port beside LAGs, again.
 - **A VLAN's `comment=` is its label.**  RouterOS names a VLAN after
   its `/interface vlan` (`vlan10`, `clustervlan100`), and the parser
   reads the `comment=` as the description of the VLAN and of the
