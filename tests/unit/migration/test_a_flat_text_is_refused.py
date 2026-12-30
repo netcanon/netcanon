@@ -830,7 +830,8 @@ def test_the_range_check_fails_when_the_keyword_stanzas_go_first(monkeypatch: py
     that pass leaves would not see a range whose body is at the margin."""
     real = ios_parse._refuse_a_flat_text
     monkeypatch.setattr(
-        ios_parse, "_refuse_a_flat_text", lambda raw: real(ios_parse.without_keyword_stanzas(raw)[0]),
+        ios_parse, "_refuse_a_flat_text",
+        lambda raw: real(ios_parse.without_keyword_or_range_stanzas(raw)[0]),
     )
     with pytest.raises(_FAILS):
         _check_flat_pair("cisco_iosxe_cli", "interface range")

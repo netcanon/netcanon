@@ -115,7 +115,8 @@ def test_each_list_form(header: str) -> None:
 
 
 #: A header and a body this reading does not write out port by port,
-#: and why.  Each stays a row, and no port of it has a record.
+#: and why.  Each stays a row, which holds the job for the lines under
+#: the header, and no port of it has a record.
 NOT_WRITTEN_OUT = {
     "port channels: OS10 makes no interface by a range": (
         "interface range port-channel 5-8", " description d\n",
@@ -137,7 +138,11 @@ def test_what_is_not_written_out_stays_a_row(why: str) -> None:
     tree = OS10.parse(f"hostname s1\n{header}\n{body}!\n")
     assert [iface.name for iface in tree.interfaces if iface.description == "d"] == []
     assert not [iface for iface in tree.interfaces if iface.ipv4_addresses], why
-    assert header in tree.dropped_tier3_sections, tree.dropped_tier3_sections
+    lines = body.count("\n")
+    assert (
+        f"{header}: names more than one interface; {lines} line(s) under it are not in the "
+        "output; the job is partial for this"
+    ) in tree.dropped_tier3_sections, tree.dropped_tier3_sections
 
 
 def test_an_indented_header_and_a_last_stanza_with_no_line_break() -> None:

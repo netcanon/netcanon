@@ -846,8 +846,10 @@ translate it again from `show running-config` as the switch prints it.
   the config has (`ethernet2/1`).  A header that names a range or a
   list configures each interface it names and is not translated: no
   interface is made of it, nothing in its stanza is read, and the
-  job lists the header among its sections.  So is `interface
-  breakout module <n> port <ports> map <mapping>`.  Configure the
+  job lists the header with the number of lines under it, and is
+  `partial` for them (up to 0.9.0 the row held no job).  `interface
+  breakout module <n> port <ports> map <mapping>` is listed too, and
+  holds none.  Configure the
   ports a range covers on the target by hand.  ⚠️ Up to 0.7.7 the
   parser took the first word of a header for the name: `interface
   ethernet 1/1` was an interface called `ethernet`, two such stanzas

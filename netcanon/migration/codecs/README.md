@@ -1667,25 +1667,30 @@ the policy locally:
   Callers: `grep -rn "ip_mtu_read\|ip_mtu_written\|one_mtu_written\|ipv6_mtu_read" netcanon/migration`.
 
 * **`netcanon/migration/codecs/_helpers.py::spaced_port_name`** and
-  **`without_keyword_stanzas`** — two readings of a Cisco header
-  line that the IOS-XE CLI and IOS XR parsers share.
+  **`without_keyword_or_range_stanzas`** — two readings of a header
+  line that the IOS-XE CLI and IOS XR parsers share (AOS-CX has the
+  second).
   `spaced_port_name(first, second)` is the interface name two words
   spell: IOS reads `interface ethernet 1/11` and `ip route 0.0.0.0
   0.0.0.0 loopback 66` as one name, so a type on its own followed
   by a number is joined to it, in the letters the config has.  A
   parser that takes the first word for the name makes an interface
-  called `ethernet`.  `without_keyword_stanzas(raw)` takes out every
-  stanza whose header begins with a word that is no type
-  (`NOT_AN_INTERFACE_TYPE`: `preconfigure`, `range`, `breakout`) and
-  returns their header lines; the parser runs it before any reader,
+  called `ethernet`.  `without_keyword_or_range_stanzas(raw)` takes out
+  every stanza whose header begins with a word that is no type
+  (`NOT_AN_INTERFACE_TYPE`: `preconfigure`, `range`, `breakout`) or has
+  a range or a list for a name, and returns their header lines, each
+  with the number of lines under it that state something (none blank,
+  no comment, no `exit`); the parser runs it before any reader,
   so that nothing in such a stanza binds anything.
   `keyword_stanza_rows(headers)` makes the rows of
   `dropped_tier3_sections` from them, and the keywords are two
   kinds of row: a `preconfigure` stanza is a statement the device
   holds and does not run (a left-out row, as for a Junos `inactive:`
-  statement), a `range` stanza or a `breakout` line is in force and
-  not translated (its header, a section).  A row holds no job, but
-  for one a parser makes with
+  statement), a range or a `breakout` line is in force and
+  not translated (its header, a section).  A header of several
+  interfaces with lines under it holds the job: those lines are of
+  ports the output may have, and it has them without the lines.  Any
+  other row holds no job, but for one a parser makes with
   **`row_that_holds_the_job(row)`** (`netcanon/migration/
   _tier3_detection.py`): use it where the output does not hold an
   interface's addresses as the source has them -- they were left out,
@@ -1705,8 +1710,9 @@ the policy locally:
   null interface's stanza as well (**`names_the_null_interface`**:
   `interface Null0`, OS10 `interface null 0`), which is where a
   route that discards goes and no port; its header is a section row
-  only where its body sets something.  (`aruba_aoscx` and
-  `dell_os10` read their headers themselves.)
+  only where its body sets something.  (`dell_os10` writes a range of
+  Ethernet ports out port by port, and passes what is left to
+  `keyword_stanza_rows` itself.)
 
 * **`netcanon/migration/codecs/_helpers.py::with_profiles_written_out`**
   -- a profile an interface takes by one line of its own (NX-OS

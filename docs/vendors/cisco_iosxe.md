@@ -1324,14 +1324,25 @@ translate it again from `show running-config` as the device prints it.
   after a type word (`Dialer 10.0.0.1`) is the route's gateway, not
   the type's number.  `show running-config` prints the two
   together, so this is about typed and documentation-shaped text.
-  An `interface range ...` stanza names no interface, and neither
-  does an `interface breakout <port> map <profile>` line (OS10's,
-  in a text read as IOS-XE): it is not translated, and its header
-  is on the migrate banner, counted as a section.  ⚠️ Up to 0.7.7
+  An `interface range ...` stanza names no one interface, and neither
+  does a header with a range or a list for a name (`interface
+  GigabitEthernet1/0/1 - 2`, `interface vlan 10,12`): it is not
+  translated, its header is on the migrate banner with the number of
+  lines under it, and the job is `partial` for them.  Configure those
+  ports on the target by hand.  An `interface breakout <port> map
+  <profile>` line (OS10's, in a text read as IOS-XE) is listed as a
+  section.  ⚠️ Up to 0.9.0 the range's row held no job, and a range
+  where a name goes was its first port.  ⚠️ Up to 0.7.7
   the name was the first word alone: two `interface ethernet 1/N`
   stanzas were one interface called `ethernet`, the route went out
   `loopback` at distance 66, and a range or a breakout line was an
   interface called `range` or `breakout`.
+- **A `shutdown` inside a submode is not the port's** (CLI codec).
+  One in a `service instance` shuts that instance, and the row for the
+  instance's lines names it.  Whether the port is up is read from the
+  lines at the port's own depth.  ⚠️ Up to 0.9.0 the last `shutdown` or
+  `no shutdown` of the stanza was taken at any depth, so a port could be
+  shut, or up, on the target where the source has it otherwise.
 - **A route of administrative distance 255 is left out** (CLI
   codec).  IOS does not install such a route (Cisco, "Understand
   Administrative Distance").  It is a statement the router holds

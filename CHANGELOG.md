@@ -28,6 +28,21 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A header that names several interfaces holds the job when it has lines
+  under it.**  `interface range Gi1/0/1 - 4` with `shutdown` under it was a
+  row of what was not translated, and up to 0.9.0 the job could say
+  `completed`: a port with a stanza of its own as well was in the output
+  without the lines of the range, up where the source has it shut.  The
+  row gives the number of those lines now, and the job is `partial`, from
+  IOS-XE, IOS XR, NX-OS, EOS, AOS-CX and Dell OS10 (whose ranges of
+  Ethernet ports are read, and stay so).  Three parsers also took a range
+  where a name goes for its first interface: `interface
+  GigabitEthernet1/0/1 - 2` on IOS-XE and IOS XR, `interface lag 1-2` and
+  `interface vlan 10,12` on AOS-CX.  No interface is made of such a header.
+  A header with nothing under it holds nothing.
+- **IOS-XE: a `shutdown` inside a submode of a port is not the port's.**
+  Up to 0.9.0 one in a `service instance` shut the port on the target, and
+  a `no shutdown` there brought up a port that is shut.
 - **FortiOS and OPNsense: a VLAN on a port the source does not tag it on
   holds the job.**  Both hang each VLAN on one port, and another
   platform's config states no such port, so the renderer takes one.  Up to

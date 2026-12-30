@@ -78,7 +78,7 @@ from netcanon.migration.codecs._helpers import (
     NOT_AN_INTERFACE_TYPE,
     keyword_stanza_rows,
     spaced_port_name,
-    without_keyword_stanzas,
+    without_keyword_or_range_stanzas,
 )
 from netcanon.migration.codecs.aruba_aoscx import parse as aoscx_parse
 from netcanon.migration.codecs.cisco_iosxe_cli import parse as ios_parse
@@ -499,7 +499,11 @@ interface GigabitEthernet1/0/4
 end
 """
 
-_RANGE_ROW = "interface range GigabitEthernet1/0/2 - 3"
+_RANGE_HEADER = "interface range GigabitEthernet1/0/2 - 3"
+_RANGE_ROW = (
+    f"{_RANGE_HEADER}: names more than one interface; 2 line(s) under it are not "
+    "in the output; the job is partial for this"
+)
 
 #: OS10's line for splitting a port into lanes, in a text the IOS-XE
 #: parser is handed: two of them, and an interface after them.
@@ -538,8 +542,8 @@ _ODD_BODY = (
 
 class TestAKeywordWhereATypeWouldBe:
     def test_the_stanzas_are_taken_out_whole(self) -> None:
-        text, headers = without_keyword_stanzas(_XE_RANGE)
-        assert headers == [_RANGE_ROW]
+        text, headers = without_keyword_or_range_stanzas(_XE_RANGE)
+        assert headers == {_RANGE_HEADER: 2}
         assert "range" not in text and "held-as-a-range" not in text and "mode active\n!\nend" in text
         assert "interface GigabitEthernet1/0/4\n channel-group 4 mode active\n" in text
 
@@ -547,8 +551,8 @@ class TestAKeywordWhereATypeWouldBe:
         """A stanza ends at the next line that is not indented: a line
         that begins with a tab is of the body, and so is what follows
         an empty line."""
-        text, headers = without_keyword_stanzas(_ODD_BODY)
-        assert headers == ["interface preconfigure TenGigE0/0/0/12"]
+        text, headers = without_keyword_or_range_stanzas(_ODD_BODY)
+        assert headers == {"interface preconfigure TenGigE0/0/0/12": 3}
         assert text == (
             "hostname xr1\n"
             "!\n"
@@ -566,28 +570,29 @@ class TestAKeywordWhereATypeWouldBe:
         """Not a copy of it: the text is whatever was pasted, and most
         of what is pasted has no such stanza."""
         text = "hostname r1\ninterface Loopback0\n ip address 10.0.0.1 255.255.255.255\n!\n"
-        assert without_keyword_stanzas(text) == (text, [])
-        assert without_keyword_stanzas(text)[0] is text
+        assert without_keyword_or_range_stanzas(text) == (text, {})
+        assert without_keyword_or_range_stanzas(text)[0] is text
 
     def test_line_endings_are_kept(self) -> None:
-        text, headers = without_keyword_stanzas(_XE_RANGE.replace("\n", "\r\n"))
-        assert headers == [_RANGE_ROW]
+        text, headers = without_keyword_or_range_stanzas(_XE_RANGE.replace("\n", "\r\n"))
+        assert headers == {_RANGE_HEADER: 2}
         assert "\n" not in text.replace("\r\n", "")
 
     def test_a_header_met_twice_is_one_row(self) -> None:
         stanza = "interface  preconfigure   TenGigE0/0/0/1\n shutdown\n!\n"
-        _text, headers = without_keyword_stanzas("hostname r\n" + stanza + stanza)
-        assert headers == ["interface preconfigure TenGigE0/0/0/1"]
+        _text, headers = without_keyword_or_range_stanzas("hostname r\n" + stanza + stanza)
+        assert headers == {"interface preconfigure TenGigE0/0/0/1": 2}
 
     def test_two_keywords_two_kinds_of_row(self) -> None:
         """A stanza held for hardware that is absent is a statement the
         device does not run: a left-out row.  A range or a breakout
         line is in force where it was typed and is not translated: a
-        section, the header as written."""
-        rows = keyword_stanza_rows([
-            _RANGE_ROW, "Interface PRECONFIGURE TenGigE0/0/0/1", "interface preconfigure Bundle-Ether 9",
-            _BREAKOUT_ROWS[0],
-        ])
+        section that begins with the header as written.  Of the four
+        the range alone holds the job, whatever stands under them."""
+        rows = keyword_stanza_rows({
+            _RANGE_HEADER: 2, "Interface PRECONFIGURE TenGigE0/0/0/1": 1,
+            "interface preconfigure Bundle-Ether 9": 0, _BREAKOUT_ROWS[0]: 1,
+        })
         assert rows == [
             _held("TenGigE0/0/0/1"), _held("Bundle-Ether 9"), _RANGE_ROW, _BREAKOUT_ROWS[0],
         ]
@@ -646,7 +651,9 @@ class TestAKeywordWhereATypeWouldBe:
         tree = get_codec("cisco_iosxr").parse(text)
         assert [iface.name for iface in tree.interfaces] == ["GigabitEthernet0/0/0/1"]
         assert tree.dropped_tier3_sections == [
-            "interface breakout 0/0/0/4 map 10g-4x", "interface range GigabitEthernet0/0/0/2 - 3",
+            "interface breakout 0/0/0/4 map 10g-4x",
+            "interface range GigabitEthernet0/0/0/2 - 3: names more than one interface; 1 line(s) "
+            "under it are not in the output; the job is partial for this",
         ]
 
 

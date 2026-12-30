@@ -316,7 +316,10 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
     assert rows == CONFIG_ROWS
     tree = get_codec("dell_os10").parse(CONFIG)
     assert tree.dropped_tier3_sections == [
-        "router bgp 65001", "interface range vlan 2-4", *CONFIG_ROWS,
+        "router bgp 65001",
+        "interface range vlan 2-4: names more than one interface; 1 line(s) under it are not in the "
+        "output; the job is partial for this",
+        *CONFIG_ROWS,
     ]
     _check_every_unread_line_is_said(CONFIG)
 

@@ -22,14 +22,14 @@ import ipaddress
 import re
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Callable, Collection, Hashable, Iterable, Sequence
+from collections.abc import Callable, Collection, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import compress, islice
 from operator import eq, ne
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from .._said import review, review_line
-from .._tier3_detection import left_out_rows
+from .._tier3_detection import left_out_rows, row_that_holds_the_job
 from ..canonical.intent import is_discard_hop
 from ..canonical.transforms import is_every_vlan, its_list_is_a_trunks
 from ..canonical.transforms import trunk_untagged_vlan as trunk_untagged_vlan
@@ -2784,7 +2784,7 @@ def _coalesce_vlan_ids(ids: list[int]) -> str:
 #: * ``interface range ...`` configures several interfaces at once.
 #:   IOS does not print it in ``show running-config``; a text written
 #:   by hand, or one from another system, can hold it.  Its body is
-#:   in no output, and its row says so.
+#:   in no output, and its row says so and holds the job.
 #: * ``interface breakout 1/1/49 map 100g-1x`` splits a port into
 #:   lanes.  It is OS10's grammar, in a text these parsers can be
 #:   handed, and it states nothing on any interface.
@@ -3017,48 +3017,63 @@ def names_the_null_interface(header: str) -> bool:
 
 def _without_stanzas(
     raw: str, takes_out: Callable[[str], bool],
-) -> tuple[str, list[str]]:
+) -> tuple[str, dict[str, int]]:
     """*raw* without each ``interface`` stanza whose header line
     *takes_out* names, or that opens the null interface
     (:func:`names_the_null_interface`), and the header of each, white
-    space apart, in the order met and once each.  The header of a null
-    interface's stanza is given only where a line of its body states
-    something (not an empty line, a ``!`` or an ``exit``): an empty
-    one says nothing that the output lacks.  A stanza ends where the
-    interface readers end one, at the next line that is not indented:
-    a line that begins with a space or a tab is of the body, and so is
-    an empty line."""
+    space apart, in the order met and once each, with the number of
+    lines under it that state something (:func:`_states_something`),
+    whether a parser knows them or not.  The header of a null
+    interface's stanza is given only where that number is not 0: an
+    empty one says nothing that the output lacks.  A stanza ends where
+    the interface readers end one, at the next line that is not
+    indented: a line that begins with a space or a tab is of the body,
+    and so is an empty line."""
     lines = raw.splitlines(keepends=True)
     kept: list[str] | None = None
-    headers: dict[str, None] = {}
-    inside = False
-    unsaid: str | None = None
+    headers: dict[str, int] = {}
+    inside: str | None = None
     for at, line in enumerate(ticked(lines)):
-        if inside and line[:1].isspace():
-            if unsaid is not None and line.strip() not in _NOTHING_STATED:
-                headers[unsaid] = None
-                unsaid = None
+        if inside is not None and line[:1].isspace():
+            if _states_something(line):
+                headers[inside] = headers.get(inside, 0) + 1
             continue
-        inside, unsaid = False, None
+        inside = None
         if _HEADER_WORD_RE.match(line) and (takes_out(line) or names_the_null_interface(line)):
             if kept is None:
                 kept = lines[:at]
-            header = " ".join(line.split())
-            if names_the_null_interface(line):
-                unsaid = None if header in headers else header
-            else:
-                headers[header] = None
-            inside = True
+            inside = " ".join(line.split())
+            if not names_the_null_interface(line):
+                headers.setdefault(inside, 0)
             continue
         if kept is not None:
             kept.append(line)
     if kept is None:
-        return raw, []
-    return "".join(kept), list(headers)
+        return raw, {}
+    return "".join(kept), headers
 
 
-#: A line of a stanza's body that states nothing.
-_NOTHING_STATED = frozenset({"", "!", "exit"})
+def _states_something(line: str) -> bool:
+    """Whether a *line* of a stanza's body is more than an empty line,
+    a comment (``!``) or the ``exit`` that closes the stanza."""
+    words = line.strip()
+    return bool(words) and not words.startswith("!") and words.lower() != "exit"
+
+
+def _names_several(header: str) -> bool:
+    """Whether the ``interface`` *header* line names more than one
+    interface: ``interface range ...``, or a range or a list where a
+    name goes (:data:`_NAMES_SEVERAL_RE`).  The ports of an ``interface
+    breakout`` line and the interface of an ``interface preconfigure``
+    line are not asked after, and nor is a comment after the name."""
+    word = _HEADER_WORD_RE.match(header)
+    if word is None:
+        return False
+    keyword = word.group(1).lower()
+    if keyword in NOT_AN_INTERFACE_TYPE:
+        return keyword == "range"
+    name = header[word.start(1):].partition("!")[0]
+    return _NAMES_SEVERAL_RE.search(name) is not None
 
 
 def _opens_with_a_keyword(header: str) -> bool:
@@ -3068,7 +3083,7 @@ def _opens_with_a_keyword(header: str) -> bool:
     return bool(word) and word.group(1).lower() in NOT_AN_INTERFACE_TYPE
 
 
-def without_stanzas_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
+def without_stanzas_of_no_one_interface(raw: str) -> tuple[str, dict[str, int]]:
     """*raw* without each ``interface`` stanza whose header names no
     ONE interface (:func:`one_interface_named`), and the header line of
     each -- NX-OS and EOS, where a range or a list goes where a name
@@ -3085,15 +3100,16 @@ def without_stanzas_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
     (:func:`names_the_null_interface`).
 
     Returns:
-        ``(text, headers)`` as :func:`without_keyword_stanzas` returns
-        them.
+        ``(text, headers)`` as :func:`without_keyword_or_range_stanzas`
+        returns them.
     """
     return _without_stanzas(raw, lambda line: not one_interface_named(line))
 
 
-def without_keyword_stanzas(raw: str) -> tuple[str, list[str]]:
-    """*raw* without the ``interface`` stanzas a keyword opens, and
-    the header line of each.
+def without_keyword_or_range_stanzas(raw: str) -> tuple[str, dict[str, int]]:
+    """*raw* without the ``interface`` stanzas a keyword opens or whose
+    header names more than one interface, and the header line of each
+    -- IOS-XE CLI, IOS XR and AOS-CX.
 
     A header whose first word is one of :data:`NOT_AN_INTERFACE_TYPE`
     names no interface a record can be made for.  Read as a name, the
@@ -3111,17 +3127,30 @@ def without_keyword_stanzas(raw: str) -> tuple[str, list[str]]:
     out the same way (:func:`names_the_null_interface`); its header is
     returned only where its body states something.
 
+    So is a stanza whose header has a range or a list where a name goes
+    (:func:`_names_several`).  Read for one name, ``interface
+    GigabitEthernet1/0/1 - 2`` was port 1 alone with every line of the
+    two, AOS-CX ``interface lag 1-2`` LAG 1, and ``interface vlan
+    10-12`` VLAN 10 or an interface of that name.  Whether each platform
+    takes such a header is not established; the text names several.
+    :func:`one_interface_named` is not asked here: a header of these
+    platforms has words after the name (``point-to-point``,
+    ``l2transport``, ``multi-chassis``).
+
     Returns:
         ``(text, headers)``: *raw* itself when it has no such stanza;
         the header lines as written, white space apart, in the order
-        met and once each.
+        met and once each, and for each the number of lines under it
+        that state something.
     """
-    return _without_stanzas(raw, _opens_with_a_keyword)
+    return _without_stanzas(
+        raw, lambda line: _opens_with_a_keyword(line) or _names_several(line),
+    )
 
 
-def keyword_stanza_rows(headers: Iterable[str]) -> list[str]:
+def keyword_stanza_rows(headers: Mapping[str, int]) -> list[str]:
     """The rows of ``dropped_tier3_sections`` for the stanzas
-    :func:`without_keyword_stanzas` or
+    :func:`without_keyword_or_range_stanzas` or
     :func:`without_stanzas_of_no_one_interface` took out.
 
     The keywords are two different things to say.  ``interface
@@ -3139,19 +3168,33 @@ def keyword_stanza_rows(headers: Iterable[str]) -> list[str]:
     header of a null interface's stanza that states something
     (``interface Null0`` with ``no ip unreachables`` under it).
 
+    A header that names more than one interface (:func:`_names_several`)
+    with lines under it that state something holds the job
+    (``row_that_holds_the_job``): the ports it names may have stanzas of
+    their own, and are then in the output without those lines -- a port
+    shut through a range came up on the target, in a job that said
+    ``completed``.  The row says how many lines there are, and none of
+    their text, which can be a key.  A range with nothing under it
+    leaves the output short of nothing, and its row is the header line.
+
     Args:
-        headers: The header lines, as :func:`without_keyword_stanzas`
-            returns them.
+        headers: The header lines and the number of lines under each,
+            as :func:`without_keyword_or_range_stanzas` returns them.
 
     Returns:
         The left-out rows, then the header lines that are sections.
     """
     held: list[tuple[str, list[str]]] = []
     sections: list[str] = []
-    for header in headers:
+    for header, stated in headers.items():
         words = header.split()
         if words[1].lower() == _HELD_KEYWORD:
             held.append((_HELD_KEYWORD, [words[0].lower(), *words[2:]]))
+        elif stated and _names_several(header):
+            sections.append(row_that_holds_the_job(
+                f"{header}: names more than one interface; {stated} line(s) under "
+                "it are not in the output"
+            ))
         else:
             sections.append(header)
     return [*left_out_rows(held, rest=_HELD_KEYWORD), *sections]
@@ -3775,7 +3818,7 @@ def without_unread_tags(
     on every target, and a target that names a sub-interface by its tag
     (VyOS ``vif``) wrote its number as the tag.
 
-    A stanza ends where :func:`without_keyword_stanzas` ends one.  Its
+    A stanza ends where :func:`without_keyword_or_range_stanzas` ends one.  Its
     own lines are at the indent of its first body line; a line indented
     deeper is a submode's (an IOS-XE ``service instance`` has an
     ``encapsulation`` of its own) and is not the stanza's statement.

@@ -723,6 +723,16 @@ translate it again from `show running-config` as the switch prints it.
   ⚠️ Up to 0.7.7 such a port was written `0/1/<n>` or `<m>/1/0`, and
   such a LAG `lag 0`, in a job that said `completed`.  Look for them
   in an old output.
+- **A header names one interface, or none.**  A header with a range or a
+  list (`interface 1/1/1-1/1/4`, `interface lag 1-2`, `interface vlan
+  10,12`) names several.  No interface is made of it and nothing under
+  it is read; the job lists the header with the number of lines under
+  it, and is `partial` for them.  Configure those interfaces on the
+  target by hand.  (Whether the switch takes each of these forms is not
+  established.)  ⚠️ Up to 0.9.0 `interface lag 1-2` was LAG 1 and
+  `interface vlan 10,12` VLAN 10, with the lines of the range, and a
+  range of ports was in no output and no row.  Translate such a config
+  again.
 - **A word after an interface's address is named, not translated.**
   `ipv6 address` with `tag <n>`, and an `ip address` with one if a
   config has it.  The address is translated; the tag has no form in the

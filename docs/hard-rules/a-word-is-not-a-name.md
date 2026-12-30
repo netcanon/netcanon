@@ -30,7 +30,11 @@ word; what a later change teaches about the rule is added here.
   and a text that is all such stanzas is not `completed`), while an
   `interface range` or `interface breakout` header or an OPNsense
   pool whose zone has no device is in force and not in the output, a
-  section.  And joining two words is itself a reading that can be
+  section.  A header that names several interfaces and has lines under
+  it holds the job as well: a port of the range with a stanza of its
+  own is in the output WITHOUT those lines, up where the source has it
+  shut, and up to 0.9.0 such a job could say `completed`.
+  And joining two words is itself a reading that can be
   wrong: a second word is joined to a type only where it can be the
   type's number, so a keyword is no type, and an address after a
   type word (`ip route ... Dialer 10.0.0.1`) is the route's gateway.

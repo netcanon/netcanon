@@ -2180,7 +2180,8 @@ class TestDroppedTier3SectionsWireThrough:
             "cisco_iosxe_cli", "arista_eos",
             "hostname r1\n!\ninterface GigabitEthernet0/0\n ip address 10.0.0.1 255.255.255.0\n!\n"
             "interface range GigabitEthernet0/1 - 2\n description typed-as-a-range\n!\nend\n",
-            "interface range GigabitEthernet0/1 - 2", "typed-as-a-range",
+            "interface range GigabitEthernet0/1 - 2: names more than one interface; 1 line(s) under it "
+            "are not in the output; the job is partial for this", "typed-as-a-range",
         ),
         (
             "arista_eos", "cisco_iosxe_cli",

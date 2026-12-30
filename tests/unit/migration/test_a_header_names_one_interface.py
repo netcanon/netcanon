@@ -189,9 +189,27 @@ _RANGES = (
     "  description kept-too\n"
 )
 
+#: Each header of the text above that names no one interface, and how
+#: many lines under it state something, over both stanzas of the first.
+_RANGE_HEADERS = {
+    "interface Ethernet1/5-8": 3,
+    "interface Ethernet1/9, Ethernet1/11": 1,
+    "interface breakout module 1 port 49-52 map 10g-4x": 0,
+}
+
+
+def _lost(header: str, lines: int) -> str:
+    """The row of a header that names several interfaces and has *lines*
+    under it, as the job lists it."""
+    return (
+        f"{header}: names more than one interface; {lines} line(s) under it "
+        "are not in the output; the job is partial for this"
+    )
+
+
 _RANGE_ROWS = [
-    "interface Ethernet1/5-8",
-    "interface Ethernet1/9, Ethernet1/11",
+    _lost("interface Ethernet1/5-8", 3),
+    _lost("interface Ethernet1/9, Ethernet1/11", 1),
     "interface breakout module 1 port 49-52 map 10g-4x",
 ]
 
@@ -200,9 +218,10 @@ class TestTheStanzasTakenOut:
     def test_each_stanza_is_taken_out_whole(self) -> None:
         """A stanza ends at the next line that is not indented: a line
         that begins with a tab is of the body, and so is what follows
-        an empty line.  A header met twice is one row."""
+        an empty line.  A header met twice is one row, of the lines of
+        both."""
         text, headers = without_stanzas_of_no_one_interface(_RANGES)
-        assert headers == _RANGE_ROWS
+        assert headers == _RANGE_HEADERS and list(headers) == list(_RANGE_HEADERS)
         assert text == (
             "hostname sw1\n"
             "interface Ethernet1/1\n"
@@ -214,18 +233,18 @@ class TestTheStanzasTakenOut:
     def test_a_text_with_none_comes_back_itself(self) -> None:
         text = "hostname sw1\ninterface ethernet 1/1\n  description d\n"
         assert without_stanzas_of_no_one_interface(text)[0] is text
-        assert without_stanzas_of_no_one_interface(text)[1] == []
+        assert without_stanzas_of_no_one_interface(text)[1] == {}
 
     def test_line_endings_are_kept(self) -> None:
         text, headers = without_stanzas_of_no_one_interface(_RANGES.replace("\n", "\r\n"))
-        assert headers == _RANGE_ROWS
+        assert headers == _RANGE_HEADERS
         assert "\n" not in text.replace("\r\n", "")
 
     def test_each_row_is_a_section(self) -> None:
         """A range, a list or a breakout line is in force where it was
-        typed and is not translated: its row is the header as written,
-        not a left-out row."""
-        rows = keyword_stanza_rows(_RANGE_ROWS)
+        typed and is not translated: its row begins with the header as
+        written, and is not a left-out row."""
+        rows = keyword_stanza_rows(_RANGE_HEADERS)
         assert rows == _RANGE_ROWS
         assert not [row for row in rows if is_left_out_row(row)]
 
@@ -388,16 +407,16 @@ _WITH_RANGES = {
 
 _WITH_RANGES_ROWS = {
     "cisco_nxos": [
-        "interface Ethernet1/5-8", "interface Ethernet1/9,Ethernet1/11",
+        _lost("interface Ethernet1/5-8", 2), _lost("interface Ethernet1/9,Ethernet1/11", 2),
         "interface breakout module 1 port 49-52 map 10g-4x",
     ],
-    "arista_eos": ["interface Ethernet5-8", "interface Ethernet9,11"],
+    "arista_eos": [_lost("interface Ethernet5-8", 2), _lost("interface Ethernet9,11", 3)],
     # The Tier-3 detector's one row for every breakout line first.
     "dell_os10": [
         "interface breakout",
-        "interface range port-channel 5-8",
-        "interface range vlan 30, 40-41",
-        "interface ethernet1/1/9-1/1/12",
+        _lost("interface range port-channel 5-8", 2),
+        _lost("interface range vlan 30, 40-41", 2),
+        _lost("interface ethernet1/1/9-1/1/12", 3),
     ],
 }
 
@@ -689,7 +708,7 @@ def test_the_check_sees_a_header_read_a_word_at_a_time(
 @pytest.mark.parametrize("source", SOURCES)
 def test_the_check_sees_a_range_read_as_a_name(source: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        _MODULES[source], "without_stanzas_of_no_one_interface", lambda raw: (raw, []),
+        _MODULES[source], "without_stanzas_of_no_one_interface", lambda raw: (raw, {}),
     )
     with pytest.raises(AssertionError):
         _check_a_range_is_no_interface(source)

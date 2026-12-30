@@ -181,7 +181,7 @@ from .._helpers import (
     server_elsewhere_rows,
     spaced_port_name,
     vrf_named,
-    without_keyword_stanzas,
+    without_keyword_or_range_stanzas,
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
@@ -1235,9 +1235,11 @@ def parse_intent(raw: str) -> CanonicalIntent:
     # statement a device holds and does not run, so that a text with
     # nothing else in it is not taken for a config that was read.
     # (A header that begins with another word that is no type,
-    # ``range`` or ``breakout``, is taken out the same way; its row
-    # is the header line, a section.)
-    raw, headers = without_keyword_stanzas(raw)
+    # ``range`` or ``breakout``, is taken out the same way, and so is
+    # one with a range or a list where a name goes; its row is the
+    # header line, a section, which holds the job where lines of a
+    # range are lost.)
+    raw, headers = without_keyword_or_range_stanzas(raw)
     # So is a sub-interface whose tag statement is not read whole: a
     # range, a list or ``any``, ``exact``, ``dot1ad``.  Written with its
     # first tag alone it was another sub-interface on every target.

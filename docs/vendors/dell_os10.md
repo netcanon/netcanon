@@ -320,8 +320,10 @@ stanza of its own configures as well is one interface, with the
 lines of both in the order the text has them.  A range header
 printed with a space in front of it is read as one in column 0.
 
-Not read, and listed among the sections the job did not translate
-(configure the ports they cover on the target by hand):
+Not read, and listed among the sections the job did not translate,
+with the number of lines under the header, for which the job is
+`partial` (configure the ports they cover on the target by hand; up to
+0.9.0 the row held no job):
 
 * a range of port channels or VLANs (`interface range port-channel
   5-8`, `interface range vlan 30, 40-41`): OS10 makes no interface

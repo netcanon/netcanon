@@ -174,13 +174,15 @@ the detection is not.  **Action:** set the zone on the target by
 hand, by its name in the tz database.
 
 Some rows are sections the parser itself took out, and are in no
-output: an `interface range ...` header in a text read as IOS-XE or
-IOS XR (configure the ports it covers by hand), an OS10 `interface
+output: an `interface range ...` header in a text read as IOS-XE,
+IOS XR or AOS-CX (configure the ports it covers by hand), an OS10 `interface
 range` of port channels or VLANs, or of Ethernet ports whose list or
 lines are not read port by port (the same; the vendor page says
 which are), a header that names
-a range or a list of interfaces in a text read as NX-OS or EOS
-(`interface ethernet 2/29-30`, `interface ethernet 1 - 4`; the same),
+a range or a list of interfaces where a name goes
+(`interface ethernet 2/29-30`, `interface ethernet 1 - 4`; the same;
+each of these rows ends `the job is partial for this` where the header
+has lines under it),
 an `interface breakout <port> map <profile>` line in the same, or
 NX-OS's `interface breakout module ...` (split the port on the
 target by hand, if it is to be split there), and
@@ -1077,7 +1079,11 @@ bridges apart.  And a Junos `interface-range` whose
 ports the config does not spell out (`member "ge-0/0/*"`, a
 `member-range` over several slots) is not given to all the ports it
 means: configure the others by hand, and shut them where the row says
-that the range switches its ports off.  No entry of a map settles
+that the range switches its ports off.  And a header that names
+several interfaces at once (`interface range Gi1/0/1 - 4`) gives
+nothing under it to any of them (an OS10 range of Ethernet ports
+that can be written out port by port is read): its row shows the header and how many lines stood
+under it, so configure those ports by hand.  No entry of a map settles
 it: put the interface in its VRF on the target, and compare its
 addresses with the source.  If it says **"The source sets a port up both
 as a switched and as a routed port"**, the rows name each port that

@@ -1003,7 +1003,8 @@ def _without_headers_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
     Each such stanza is taken out before any reader sees it, its
     body with it (:func:`.._helpers.without_stanzas_of_no_one_interface`),
     as on NX-OS and EOS.  It is in force where it was typed and is not
-    translated, so its header line is a section row
+    translated, so its header line is a section row, which holds the
+    job where lines of a range are lost
     (:func:`.._helpers.keyword_stanza_rows`), except that every
     ``interface breakout`` line is one row between them
     (:data:`_BREAKOUT_ROW`).
@@ -1016,7 +1017,9 @@ def _without_headers_of_no_one_interface(raw: str) -> tuple[str, list[str]]:
         _ranges_written_out(_range_header_at_column_0(raw))
     )
     breakout = [header for header in headers if header.split()[1].lower() == "breakout"]
-    rows = keyword_stanza_rows(header for header in headers if header not in breakout)
+    rows = keyword_stanza_rows({
+        header: stated for header, stated in headers.items() if header not in breakout
+    })
     if breakout:
         rows.append(_BREAKOUT_ROW)
     return raw, rows

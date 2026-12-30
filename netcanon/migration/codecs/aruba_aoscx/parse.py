@@ -155,8 +155,10 @@ from .._helpers import (
     address_key,
     held_by,
     ip_mtu_read,
+    keyword_stanza_rows,
     vlan_id_run,
     vtep_source_by_its_address,
+    without_keyword_or_range_stanzas,
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
@@ -1272,15 +1274,21 @@ def parse_intent(raw: str) -> CanonicalIntent:
         source_vendor="aruba_aoscx",
         source_format="cli-aoscx",
     )
+    # A header that names more than one interface (``interface
+    # 1/1/1-1/1/4``, ``interface lag 1-2``, ``interface vlan 10,12``)
+    # has its stanza taken out, and its header line is a row, which
+    # holds the job where lines under it are lost: read for one name it
+    # was an interface called for the range, or the first LAG or VLAN
+    # with every line of them all.
+    raw, headers = without_keyword_or_range_stanzas(raw)
     # A sub-interface whose tag statement is not one VLAN id
     # (``encapsulation dot1q 0``, a number above 4094, a second word)
     # is taken out before any reader sees it, and a row says the
     # statement: read for its first number it was a tag no VLAN has,
     # or another tag than the one stated.  The codec's ``parse()``
     # keeps the row beside the Tier-3 rows.
-    raw, intent.dropped_tier3_sections = without_unread_tags(
-        raw, _is_tag_statement, _tag_read,
-    )
+    raw, unread = without_unread_tags(raw, _is_tag_statement, _tag_read)
+    intent.dropped_tier3_sections = [*keyword_stanza_rows(headers), *unread]
 
     intent.hostname = _extract_hostname(raw)
     # The names of the roles this config defines, each once: an account

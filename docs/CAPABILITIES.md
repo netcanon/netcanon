@@ -1542,10 +1542,16 @@ the source states more than once" when it holds nothing else.
 Rows a parser adds itself are sections, counted with the others
 and true of the same sentence — they are not in the output:
 
-* **`interface range ...`** (IOS-XE, IOS XR, OS10) — the header of
-  a stanza that configures several ports at once.  It names no
-  interface, so no interface is made of it and nothing in it is
-  read.  Configure the ports it covers on the target by hand.  An
+* **`interface range ...`** (IOS-XE, IOS XR, OS10, AOS-CX) — the
+  header of a stanza that configures several ports at once.  It names
+  no interface, so no interface is made of it and nothing in it is
+  read.  Where it has lines under it, the row gives their number and
+  the job is `partial`: `interface range Gi1/0/1 - 4: names more than
+  one interface; 2 line(s) under it are not in the output; the job is
+  partial for this`.  Configure the ports it covers on the target by
+  hand.  Up to 0.9.0 the row was the header alone, in a job that could
+  say `completed`.  A header with nothing under it is still such a row,
+  and holds nothing.  An
   OS10 range header printed with a space in front of it is read
   as one in column 0.  An OS10 range of Ethernet ports is read, and
   is no row: each port it names is read with every line of the
@@ -1562,13 +1568,17 @@ and true of the same sentence — they are not in the output:
   `interface breakout module <n> port <ports> map <mapping>`, is a
   row the same way.  From OS10 itself, every such line is one row
   between them, `interface breakout`.
-* **`interface <a range or a list>`** (NX-OS, EOS, OS10) — a header
+* **`interface <a range or a list>`** (every source above, and NX-OS
+  and EOS) — a header
   that names several interfaces where a name goes (`interface
   ethernet 2/29-30`, `interface ethernet 2/29, ethernet 2/33`,
   `interface ethernet 1 - 4`, `interface ethernet1/1/9-1/1/12`), or
   words that are no one name.  No interface is made of it and
-  nothing in it is read, as for `interface range`.  Configure the
-  ports it covers on the target by hand.  A type and its number
+  nothing in it is read, and with lines under it the job is
+  `partial`, as for `interface range`.  Configure the
+  ports it covers on the target by hand.  Up to 0.9.0 IOS-XE and IOS
+  XR text with `interface GigabitEthernet1/0/1 - 2` was port 1 alone,
+  and AOS-CX `interface lag 1-2` LAG 1.  A type and its number
   written apart (`interface ethernet 1/2`; on OS10 `interface
   ethernet 1/1/14`, as Dell types it) is one name, and is read as
   the name the switch prints (`ethernet1/2`, `ethernet1/1/14`).

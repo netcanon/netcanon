@@ -413,7 +413,8 @@ def test_each_kind_of_line_nothing_reads_is_a_row() -> None:
     tree = get_codec("arista_eos").parse(CONFIG)
     assert tree.dropped_tier3_sections == [
         "ip access-list standard MGMT", "route-map RM", "mlag configuration",
-        "interface Ethernet2-4",
+        "interface Ethernet2-4: names more than one interface; 1 line(s) under it are not in the "
+        "output; the job is partial for this",
         *server_elsewhere_rows("ip name-server", 1, "ip name-server vrf <name> <address>"),
         *CONFIG_ROWS,
     ]

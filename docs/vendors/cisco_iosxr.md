@@ -730,9 +730,13 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   another VRF ...` row on the migrate banner counts such routes
   (up to 0.7.7 it was a route out an interface called `vrf`).  A
   header that begins `interface range` or `interface breakout`
-  names no interface: it is not translated, and is listed on the
+  names no one interface: it is not translated, and is listed on the
   migrate banner as a section (up to 0.7.7 it was an interface
-  called `range` or `breakout`).
+  called `range` or `breakout`).  So is a range or a list where a name
+  goes (`interface GigabitEthernet0/0/0/1 - 2`, `interface
+  Bundle-Ether1-2`; up to 0.9.0 it was the first of them).  A range or
+  a list with lines under it holds the job `partial`, and its row gives
+  their number: configure those ports on the target by hand.
 - **An interface's VRF is ahead of its addresses.**  A config can state
   the addresses in one stanza of an interface and the VRF in a later one;
   `vrf <name>` is in the first stanza, the order of Cisco's steps.  The

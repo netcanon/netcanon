@@ -116,7 +116,7 @@ from .._helpers import (
     vrf_named,
     vtep_source_by_its_interface,
     with_profiles_written_out,
-    without_keyword_stanzas,
+    without_keyword_or_range_stanzas,
     without_unread_tags,
 )
 from .._hsrp import GROUP_STATEMENTS, Groups, Unread, group_number, read_key
@@ -1185,11 +1185,14 @@ def parse_intent(raw: str) -> CanonicalIntent:
 
     # A stanza whose header begins with a keyword (``interface range
     # ...``, ``interface breakout ...``) names no interface: read as
-    # one it was an interface called ``range`` or ``breakout``.  It is
-    # taken out of the text every reader below is given and is not
+    # one it was an interface called ``range`` or ``breakout``.  Nor
+    # does a header with a range or a list where a name goes
+    # (``interface GigabitEthernet1/0/1 - 2``) name ONE.  Such a stanza
+    # is taken out of the text every reader below is given and is not
     # translated, and its header line is a row of
-    # ``dropped_tier3_sections``.
-    raw, headers = without_keyword_stanzas(raw)
+    # ``dropped_tier3_sections``, which holds the job where lines of a
+    # range are lost.
+    raw, headers = without_keyword_or_range_stanzas(raw)
     # So is a sub-interface whose tag statement is not read whole
     # (``second-dot1q any``, a range or a list): written with its first
     # tag alone it was another sub-interface on every target.  Its row
@@ -1951,16 +1954,18 @@ def _parse_interfaces(  # noqa: C901
 
     def _state_line(line: str, current: dict[str, Any]) -> bool:
         """The interface's ``description``, ``shutdown`` or ``no
-        shutdown``.  ``True`` if *line* was one."""
+        shutdown``.  ``True`` if *line* was one.  A ``shutdown`` or a
+        ``no shutdown`` that stands deeper than the stanza's first line
+        is a submode's (a ``service instance``, a VRRPv3 group) and
+        says nothing of the port."""
         dm = _DESC_RE.match(line)
         if dm:
             current["description"] = dm.group(1).strip()
             return True
-        if _SHUTDOWN_RE.match(line):
-            states.line(current["name"], up=False)
-            return True
-        if _NO_SHUTDOWN_RE.match(line):
-            states.line(current["name"], up=True)
+        up = _NO_SHUTDOWN_RE.match(line) is not None
+        if up or _SHUTDOWN_RE.match(line):
+            if len(line) - len(line.lstrip()) <= current["body_indent"]:
+                states.line(current["name"], up=up)
             return True
         return False
 
