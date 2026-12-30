@@ -1568,6 +1568,18 @@ and true of the same sentence — they are not in the output:
   `interface breakout module <n> port <ports> map <mapping>`, is a
   row the same way.  From OS10 itself, every such line is one row
   between them, `interface breakout`.
+* **`service instance: ...`, `xconnect: ...`** (IOS-XE CLI) and
+  **`l2transport: ...`** (IOS XR) — ports in a layer 2 service.  Such a
+  port forwards frames and does not route, and the tree has no place for
+  a service, a bridge domain or a pseudowire.  One row for each word
+  counts them: `service instance: 9 on 4 interface(s)
+  (GigabitEthernet1/0/1, GigabitEthernet1/0/2, GigabitEthernet1/0/3 and
+  1 more), 2 of them shut: the tags each takes and the bridge domain it
+  joins are not in the output; the job is partial for this`.  The port
+  itself is in the output as its other lines state it, and an IOS XR
+  `l2transport` interface stands there as a ROUTED one: take it out, or
+  build the service on it, by hand.  Up to 0.9.0 there was no row, in a
+  job that could say `completed`.
 * **`interface <a range or a list>`** (every source above, and NX-OS
   and EOS) — a header
   that names several interfaces where a name goes (`interface

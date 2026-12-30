@@ -1433,7 +1433,10 @@ BEFORE: dict[str, str] = {
     # was "5c31657f5445".
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "0003eada8c7b".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "97d039ae4f78",
+    # And again, by its rows for a port's `service instance` and
+    # `xconnect` and nothing else
+    # (test_a_port_in_a_layer_two_service.py): was "97d039ae4f78".
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "7f062e809091",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
@@ -1746,7 +1749,7 @@ def _mark_the_leafs_front_port(tree: CanonicalIntent) -> None:
 #: By input that has an ``unnumbered`` line: its codec, how many of its
 #: ports have one, and its pin before each was a row.
 BEFORE_THE_BORROWED_ADDRESS_ROWS = {
-    "real/cisco_iosxe/batfish_cisco_interface.txt": ("cisco_iosxe_cli", 1, "fadcd7f11aca"),
+    "real/cisco_iosxe/batfish_cisco_interface.txt": ("cisco_iosxe_cli", 1, "7f488ea1f71d"),
     "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt": ("cisco_iosxe_cli", 3, "bb8fdbca3777"),
     "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": ("cisco_iosxe_cli", 1, "2816206ebeea"),
     "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": ("cisco_nxos", 2, "a456a2250071"),

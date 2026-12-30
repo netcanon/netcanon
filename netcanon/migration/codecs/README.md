@@ -2034,6 +2034,14 @@ the policy locally:
   an address keeps the instance.  Call it where the renderer starts, so
   that every reader of `iface.vrf` after it sees the same.
 
+* **`netcanon/migration/codecs/_layer_two_services.py`** -- a port in a
+  layer 2 service the tree has no place for.  A parser states its
+  platform's words in a `LayerTwoWords` (on a line of the port's own body,
+  or behind its name on the header) and what the output has instead, and
+  puts the rows of `layer_two_rows(raw, header, name, table)` into
+  `dropped_tier3_sections`: one row for a word, however many ports have
+  it, which holds the job.  The port's record is left as it is.
+
 * **`netcanon/migration/codecs/_management_vrf.py`** -- an interface
   that is not the management port, in the VRF a platform has for that
   port (NX-OS and OS10 `management`, AOS-CX `mgmt`, IOS-XE `Mgmt-vrf` and

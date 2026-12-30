@@ -97,5 +97,5 @@ field round-trips losslessly through the mesh.
   unit-number maps to the dot1Q tag by convention.
 * **Cisco service-instance.** `service instance 100 ethernet`
   inside an interface stanza is Cisco-EVC syntax with no clean
-  Junos analogue.  parse-and-ignore on the canonical layer; raw
-  text drops on cross-vendor render.
+  Junos analogue.  It is not in the output; a row counts the
+  instances and names the ports, and the job is `partial`.

@@ -184,6 +184,7 @@ from .._helpers import (
     without_unread_tags,
 )
 from .._input_shape import detect_input_shape
+from .._layer_two_services import LayerTwoWords, layer_two_rows
 from .._one_interface import members_as_recorded, one_interface, rows_of_headers
 from .._route_words import begins_a_destination
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
@@ -299,6 +300,18 @@ def _syslog_host(rest: str) -> str | None:
 #: name: its number, when the type and the number are written apart
 #: (:func:`_header_name`).
 _IFACE_RE = re.compile(r"^interface\s+(\S+)(?:\s+(\S+))?", re.IGNORECASE)
+#: What makes a port or a sub-interface one that forwards frames and is
+#: not routed: ``l2transport`` behind its name, or a line of its own.
+_LAYER_TWO = LayerTwoWords(
+    on_the_port={("l2transport",): 0},
+    on_the_header=frozenset({"l2transport"}),
+    without={
+        "l2transport": (
+            "the source forwards the frames of each and does not route them, and in the output "
+            "each stands as a routed interface"
+        ),
+    },
+)
 _DESC_RE = re.compile(r"^\s+description\s+(.+)", re.IGNORECASE)
 _SHUTDOWN_RE = re.compile(r"^\s+shutdown\s*$", re.IGNORECASE)
 #: A router prints no such line; a config typed by hand can hold one.
@@ -1271,6 +1284,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_unread_tunnel_rows(unread_ends))
     intent.dropped_tier3_sections.extend(rows_of_headers(
         raw, _IFACE_RE.match, _header_name, intent.interfaces,
+    ))
+    intent.dropped_tier3_sections.extend(layer_two_rows(
+        raw, _IFACE_RE.match, _header_name, _LAYER_TWO,
     ))
     intent.dropped_tier3_sections.extend(stated.finish(intent.interfaces))
 

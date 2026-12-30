@@ -46,7 +46,7 @@ LEFT_OUT = {
         "listed there by the device itself has not been read"
     ),
     "cisco_iosxe": "the parser reads no switchport mode or VLAN of a port",
-    "cisco_iosxr": "the platform has no switchport lines; `l2transport` is not read",
+    "cisco_iosxr": "the platform has no switchport lines; a port that is `l2transport` has a row of its own",
     "fortigate_cli": "a member of a switch has no mode or VLAN in the tree, and a VLAN is an interface",
     "mikrotik_routeros": "a bridge port has no mode or VLAN in the tree; the bridge has a row of its own",
     "opnsense": "a member of a bridge has no mode or VLAN in the tree, and a VLAN is an interface",

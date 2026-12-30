@@ -1337,9 +1337,20 @@ translate it again from `show running-config` as the device prints it.
   stanzas were one interface called `ethernet`, the route went out
   `loopback` at distance 66, and a range or a breakout line was an
   interface called `range` or `breakout`.
+- **A `service instance` and an `xconnect` are not translated, and the
+  job is `partial`** (CLI codec).  The first puts the frames of some
+  tags of a port into a bridge domain, the second makes the port one end
+  of a pseudowire, and the tree has no place for either.  A row for each
+  of the two words counts them, names the first three ports, and says how
+  many instances are shut (`service instance trunk <id> ethernet` is
+  counted with the others, and so is an instance of a `Port-channel`).
+  An `xconnect` inside an instance is the instance's.  The port is in the
+  output with what its other lines state: build the service on the target
+  by hand.  ⚠️ Up to 0.9.0 nothing said so, and the job could say
+  `completed`, onto IOS-XE itself too.
 - **A `shutdown` inside a submode is not the port's** (CLI codec).
   One in a `service instance` shuts that instance, and the row for the
-  instance's lines names it.  Whether the port is up is read from the
+  instances counts it.  Whether the port is up is read from the
   lines at the port's own depth.  ⚠️ Up to 0.9.0 the last `shutdown` or
   `no shutdown` of the stanza was taken at any depth, so a port could be
   shut, or up, on the target where the source has it otherwise.

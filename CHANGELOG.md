@@ -59,6 +59,15 @@ timestamp if your timezone matters for an audit.
   GigabitEthernet1/0/1 - 2` on IOS-XE and IOS XR, `interface lag 1-2` and
   `interface vlan 10,12` on AOS-CX.  No interface is made of such a header.
   A header with nothing under it holds nothing.
+- **A port in a layer 2 service holds the job, and a row says so.**  A port
+  with a `service instance` or an `xconnect` (IOS-XE), or one that is
+  `l2transport` (IOS XR), forwards frames and does not route.  None of the
+  three is translated, and up to 0.9.0 nothing said so: an IOS XR
+  attachment circuit came out as a routed sub-interface, and an IOS-XE port
+  without its bridge domain or its pseudowire, in jobs that could say
+  `completed`, onto the same platform too.  One row for each of the words
+  gives the number of services and of ports, the names of the first three
+  ports and how many of the services are shut, and the job is `partial`.
 - **IOS-XE: a `shutdown` inside a submode of a port is not the port's.**
   Up to 0.9.0 one in a `service instance` shut the port on the target, and
   a `no shutdown` there brought up a port that is shut.

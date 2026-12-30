@@ -558,6 +558,16 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   bundle (`bundle id <N> mode on`), and the job carries a warning; the
   output has no review line for it.  Configure the ports it faces as a
   static aggregate too, or re-design the bond.
+- **An `l2transport` interface is in the output as a routed one, and
+  the job is `partial`.**  A port or a sub-interface with `l2transport`,
+  behind its name or on a line of its own, is an attachment circuit: the
+  router forwards its frames, in a bridge domain or a pseudowire of
+  `l2vpn`, and does not route them.  The tree has no place for that, so
+  what is written is the interface its other lines state, which routes.
+  A row counts such interfaces, names the first three, and says how many
+  are shut.  Take each out of the output, or build the service on it by
+  hand.  The `l2vpn` stanza has a row of its own.  ⚠️ Up to 0.9.0 nothing
+  said so, and the job could say `completed`.
 - **An encapsulation that is no 802.1Q tag is left out.**
   `encapsulation untagged` maps "untagged frames on an interface", and
   `encapsulation default` "any tagged or untagged traffic that has not

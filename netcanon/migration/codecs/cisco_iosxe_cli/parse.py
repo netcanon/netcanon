@@ -121,6 +121,7 @@ from .._helpers import (
 )
 from .._hsrp import GROUP_STATEMENTS, Groups, Unread, group_number, read_key
 from .._input_shape import detect_input_shape
+from .._layer_two_services import LayerTwoWords, layer_two_rows
 from .._one_interface import members_as_recorded, one_interface, rows_of_headers
 from .._scanner import (
     Body,
@@ -148,6 +149,19 @@ logger = logging.getLogger(__name__)
 #: name: its number, when the type and the number are written apart
 #: (:func:`_header_name`).
 _IFACE_RE = re.compile(r"^interface\s+(\S+)(?:\s+(\S+))?", re.IGNORECASE)
+#: What puts a port into a layer 2 service: ``service instance 10
+#: ethernet`` or ``service instance trunk 1 ethernet``, a block with the
+#: tags it takes and the bridge domain it joins, and ``xconnect <peer>
+#: <id>``, one end of a pseudowire.
+_LAYER_TWO = LayerTwoWords(
+    on_the_port={("service", "instance"): 1, ("xconnect",): 0},
+    without={
+        "service instance": (
+            "the tags each takes and the bridge domain it joins are not in the output"
+        ),
+        "xconnect": "the pseudowire each is an end of is not in the output",
+    },
+)
 _DESC_RE = re.compile(r"^\s+description\s+(.+)", re.IGNORECASE)
 _IP_RE = re.compile(
     r"^\s+ip\s+address\s+(\d+\.\d+\.\d+\.\d+)\s+(\d+\.\d+\.\d+\.\d+)(?!\S)",
@@ -1259,6 +1273,9 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(
         _tracked_objects_resolved(raw, intent.interfaces, decremented),
     )
+    intent.dropped_tier3_sections.extend(layer_two_rows(
+        raw, _IFACE_RE.match, _header_name, _LAYER_TWO,
+    ))
     intent.dropped_tier3_sections.extend(_one_native_per_port(intent.interfaces))
     intent.dropped_tier3_sections.extend(standby_unread.rows())
     intent.dropped_tier3_sections.extend(vrrp_unread.rows())

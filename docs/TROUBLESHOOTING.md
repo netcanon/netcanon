@@ -1088,7 +1088,11 @@ that the range switches its ports off.  And a header that names
 several interfaces at once (`interface range Gi1/0/1 - 4`) gives
 nothing under it to any of them (an OS10 range of Ethernet ports
 that can be written out port by port is read): its row shows the header and how many lines stood
-under it, so configure those ports by hand.  No entry of a map settles
+under it, so configure those ports by hand.  And a port in a layer 2
+service (`service instance` or `xconnect` on IOS-XE, `l2transport` on IOS
+XR) is in the output without that service, and from IOS XR as a routed
+interface: the row names the first ports and counts the rest, so build the
+service on the target by hand.  No entry of a map settles
 it: put the interface in its VRF on the target, and compare its
 addresses with the source.  If it says **"The source sets a port up both
 as a switched and as a routed port"**, the rows name each port that
