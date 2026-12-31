@@ -2871,6 +2871,12 @@ that have shipped:
   trap host, every range of a DHCP pool and the version of a VRRP
   group.  Its section of [`CHANGELOG.md`](CHANGELOG.md) opens with what
   to check on devices migrated earlier, and with the known limits.
+- **v0.9.1 — a job that lost something says so** — a packet filter in
+  force, a login server, a static route or an address that is not in the
+  output makes the job `partial`.  Management ports go by the VRF each
+  platform keeps for them, and an interface that a config opens twice is
+  one interface.  Its section of [`CHANGELOG.md`](CHANGELOG.md) opens
+  with what to check on devices migrated earlier.
 
 What's queued:
 - Opportunistic grammar-diversity fixtures (FortiGate multi-VDOM,

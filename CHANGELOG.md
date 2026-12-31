@@ -26,6 +26,74 @@ timestamp if your timezone matters for an audit.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-31
+
+A release of fixes.  Up to 0.9.0 a job could say `completed` over an
+output that had lost a route, an address or a login server.  Many of
+those are translated now, and most of the others are named and make the
+job `partial`.
+
+**If you loaded a config that 0.9.0 or earlier translated,** translate
+the source again with 0.9.1, compare the two outputs, and look at these
+first:
+
+- **The default route.**  From RouterOS 6 it could be missing, and from
+  an OPNsense source that marks no gateway as upstream.  An OPNsense
+  output could have one the source does not have.
+- **Static routes** of an NX-OS, IOS XR or EOS source with a name, a
+  tag, a label or a metric: the distance of each.
+- **The management port**, onto NX-OS, AOS-CX or Dell OS10: its VRF, and
+  the default route it needs.
+- **Front ports in a VRF called `management` or `mgmt`**, from NX-OS or
+  IOS-XE: that none became the target's management port.
+- **VLANs on FortiOS, OPNsense and RouterOS outputs:** the port each VLAN
+  interface is on.
+- **VLANs that share a name**, onto Junos, and a `vlan` line that names
+  several VLANs, from EOS, AOS-CX, IOS-XE or NX-OS.
+- **An interface that stands in the config twice:** its addresses, its
+  VRF, and whether it is up or shut.
+- **Addresses the device gets or makes itself** (DHCP, PPPoE, IPv6 from
+  a router or a prefix): that the target's interface has one.
+- **RADIUS, TACACS+ and LDAP servers:** that each is there, and in the
+  right VRF.
+- **DHCP pools** of a Junos source or output: the interface of each.
+
+**When you upgrade:**
+
+- A script that reads a job's `status` meets `partial` much more often.
+  Every config with a packet filter in force that Netcanon reads is
+  `partial` now (one exception is under Known limits), and so is one
+  that loses a login server or a static route.  `job.error` and the list
+  of sections not translated say why.
+- The API has no new field, and no shipped field changed its shape.
+
+**Known limits.**  In each of these the job can still say `completed`:
+
+- A management port in the global table, with a default route in its own
+  subnet, onto NX-OS or AOS-CX.  The switch keeps that port in a VRF of
+  its own and the route is written outside it: the switch then can't be
+  reached from other networks.  Move the route by hand before you load
+  the config.
+- An interface that states two IPv4 addresses with no `secondary`, or an
+  address and then `no ip address`, in a config merged or typed by hand:
+  every address is in the output.  So is one stated ahead of the
+  interface's VRF line, which some devices remove.
+- An IOS-XE static route with a word Netcanon does not know: a number
+  behind that word is taken for the distance.
+- The second and third server of a FortiOS RADIUS entry are not
+  translated and not named.  An AOS-S server reached by the management
+  port (`oobm`) is written in the target's global table.
+- Packet filters of an IOS-XE NETCONF document have a row that does not
+  hold the job.
+- An OPNsense source whose learned gateway is disabled or marked as
+  down: check the default route by hand.
+- A VyOS OpenVPN interface: its address is not translated, and only the
+  kind of the interface is named.
+
+Not translated from any platform: packet filters, NAT, and which ports a
+bridge connects.  The job names each; one that loses NAT alone can still
+say `completed`.  There is no Windows installer of this release.
+
 ### Fixed
 
 - **An interface that takes its address by PPPoE, or in another way
