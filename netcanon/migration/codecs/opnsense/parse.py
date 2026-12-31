@@ -129,6 +129,7 @@ from ..._tier3_detection import (
     left_out_rows,
     opnsense_detector_tag,
     opnsense_element_row,
+    row_that_holds_the_job,
     unread_element_rows,
 )
 from ..._time_zones import unread_zone_row, zone_name
@@ -1011,6 +1012,11 @@ _RADIUS_TAKES: frozenset[str] = frozenset({
 #: A ``<gateway_item>`` (:func:`_parse_static_routes`).
 _GATEWAY_TAKES: frozenset[str] = frozenset({"name", "gateway", "disabled", "defaultgw"})
 
+#: The default gateway that is a dynamic one: whether its interface is a
+#: DHCP client of its family decides whether a row says it is lost
+#: (:func:`_say_the_gateways`).
+_DYNAMIC_DEFAULT_TAKES: frozenset[str] = _GATEWAY_TAKES | {"interface", "ipprotocol"}
+
 #: OPNsense's built-in gateways of a route that discards
 #: (``Routing/Gateways.php``; ``system.inc``: ``-blackhole``).
 _NULL_GATEWAYS: frozenset[str] = frozenset({"Null4", "Null6"})
@@ -1311,6 +1317,63 @@ def _path_text(path: Path) -> str:
 _DYNAMIC = frozenset({"", "dynamic"})
 
 
+def _zones_with_a_gateway_of_their_own(intent: CanonicalIntent) -> tuple[frozenset[str], frozenset[str]]:
+    """The zones whose dynamic gateway is learned on every target too,
+    for IPv4 and for IPv6: the interface is a DHCP client of that
+    family, or it is off and learns none."""
+    zones: tuple[set[str], set[str]] = (set(), set())
+    for iface in intent.interfaces:
+        for of_family, client in zip(zones, (iface.dhcp_client, iface.dhcp_client_v6), strict=True):
+            if iface.zone_key and (client or not iface.enabled):
+                of_family.add(iface.zone_key)
+    return frozenset(zones[0]), frozenset(zones[1])
+
+
+def _off(element: ET.Element) -> bool:
+    """Whether the gateway *element* is disabled: a boolean field."""
+    return (element.findtext("disabled") or "").strip() == "1"
+
+
+def _say_the_gateways(
+    gateways: list[tuple[Path, ET.Element]], through: set[str], intent: CanonicalIntent,
+    read: list[tuple[Path, ET.Element, frozenset[str]]],
+    left_out: list[tuple[str, Path]],
+) -> None:
+    """Put each of *gateways* into *read* or *left_out*, or say in a row
+    that it is not translated.  *through* holds the gateways a static
+    route goes through, by name or address.  A default gateway that no
+    output has holds the job (:func:`_parse_static_routes`)."""
+    own_v4, own_v6 = _zones_with_a_gateway_of_their_own(intent)
+    for path, item in ticked(gateways):
+        if not _holds_something(item):
+            continue
+        if _off(item):
+            left_out.append(("disabled-gateway", path))
+            continue
+        gw = (item.findtext("gateway") or "").strip()
+        name = (item.findtext("name") or "").strip()
+        default = (item.findtext("defaultgw") or "").strip() == "1"
+        if gw.lower() in _DYNAMIC:
+            of_ipv6 = (item.findtext("ipprotocol") or "").strip() == "inet6"
+            zone = (item.findtext("interface") or "").strip()
+            if default and zone not in (own_v6 if of_ipv6 else own_v4):
+                intent.dropped_tier3_sections.append(row_that_holds_the_job(
+                    f"{_path_text(path)}: a default gateway that an interface learns "
+                    f"other than by DHCP, not translated"
+                ))
+            read.append((path, item, _DYNAMIC_DEFAULT_TAKES if default else _GATEWAY_TAKES))
+        elif not _is_ip(gw):
+            row = f"{_path_text(path)}: a gateway whose <gateway> is not an address, not translated"
+            intent.dropped_tier3_sections.append(row_that_holds_the_job(row) if default else row)
+        elif default or name in through or gw in through:
+            read.append((path, item, _GATEWAY_TAKES))
+        else:
+            intent.dropped_tier3_sections.append(
+                f"{_path_text(path)}: a gateway that is not the default and that "
+                f"no static route here goes through, not translated"
+            )
+
+
 def _parse_static_routes(
     root: ET.Element, intent: CanonicalIntent,
     read: list[tuple[Path, ET.Element, frozenset[str]]],
@@ -1339,7 +1402,12 @@ def _parse_static_routes(
     ``<network>`` or no ``<gateway>``, and a gateway with an address
     that is not the default and that no route here goes through.  A
     dynamic gateway is read: the interface that learns it is a DHCP
-    client on every target (``dhcp_client``).  The gateways and routes
+    client on every target (``dhcp_client``).  A default one whose
+    interface is no such client (PPPoE, say) is a row.
+
+    A row for a route in force that is in no output, a default gateway
+    with no address among them, holds the job; the row for a gateway
+    no route goes through does not.  The gateways and routes
     that are read go into *read* with the children their readers take
     (:func:`_what_readers_skip`), and so do the elements that hold
     them, so that what else those hold is said.
@@ -1365,15 +1433,11 @@ def _parse_static_routes(
         elif _tag_is(element, "staticroutes"):
             read.append((path, element, _STATICROUTES_TAKES))
 
-    def off(element: ET.Element) -> bool:
-        """Whether the gateway *element* is disabled: a boolean field."""
-        return (element.findtext("disabled") or "").strip() == "1"
-
     name_to_ip: dict[str, str] = {}
     for _, item in gateways:
         name = (item.findtext("name") or "").strip()
         gw = (item.findtext("gateway") or "").strip()
-        if not off(item) and name and _is_ip(gw):
+        if not _off(item) and name and _is_ip(gw):
             name_to_ip[name] = gw
 
     seen: set[tuple[str, str]] = set()
@@ -1392,7 +1456,7 @@ def _parse_static_routes(
 
     # Default route(s): one per enabled defaultgw gateway_item with a real IP.
     for _, item in gateways:
-        if off(item) or (item.findtext("defaultgw") or "").strip() != "1":
+        if _off(item) or (item.findtext("defaultgw") or "").strip() != "1":
             continue
         gw = (item.findtext("gateway") or "").strip()
         if not _is_ip(gw):
@@ -1413,10 +1477,10 @@ def _parse_static_routes(
         network = (route_el.findtext("network") or "").strip()
         gw_raw = (route_el.findtext("gateway") or "").strip()
         if not network or not gw_raw:
-            intent.dropped_tier3_sections.append(
+            intent.dropped_tier3_sections.append(row_that_holds_the_job(
                 f"{_path_text(path)}: a static route with no <network> or no "
                 f"<gateway>, not translated"
-            )
+            ))
             continue
         if gw_raw in _NULL_GATEWAYS and gw_raw not in name_to_ip:
             _add(network, "", (route_el.findtext("descr") or "").strip(), DISCARD_HOP)
@@ -1426,42 +1490,17 @@ def _parse_static_routes(
         if not _is_ip(next_hop):
             # An unresolvable name, or a dynamic gateway: the tree has
             # no route but through an address.
-            intent.dropped_tier3_sections.append(
+            intent.dropped_tier3_sections.append(row_that_holds_the_job(
                 f"{_path_text(path)}: a static route through a gateway with no "
                 f"address (a dynamic one, a disabled one, or one this config "
                 f"does not have), not translated"
-            )
+            ))
             continue
         through.add(gw_raw)
         _add(network, next_hop, (route_el.findtext("descr") or "").strip())
         read.append((path, route_el, _ROUTE_TAKES))
 
-    for path, item in ticked(gateways):
-        if not _holds_something(item):
-            continue
-        if off(item):
-            left_out.append(("disabled-gateway", path))
-            continue
-        gw = (item.findtext("gateway") or "").strip()
-        name = (item.findtext("name") or "").strip()
-        if gw.lower() in _DYNAMIC or (
-            _is_ip(gw)
-            and (
-                (item.findtext("defaultgw") or "").strip() == "1"
-                or name in through or gw in through
-            )
-        ):
-            read.append((path, item, _GATEWAY_TAKES))
-        elif _is_ip(gw):
-            intent.dropped_tier3_sections.append(
-                f"{_path_text(path)}: a gateway that is not the default and that "
-                f"no static route here goes through, not translated"
-            )
-        else:
-            intent.dropped_tier3_sections.append(
-                f"{_path_text(path)}: a gateway whose <gateway> is not an "
-                f"address, not translated"
-            )
+    _say_the_gateways(gateways, through, intent, read, left_out)
 
 
 # ---------------------------------------------------------------------------

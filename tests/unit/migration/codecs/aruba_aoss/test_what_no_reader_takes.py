@@ -577,7 +577,8 @@ CONFIG_OTHER_ROWS = [
     'ip access-list extended "ACL1"',
     "oobm",
     "stacking",
-    "ip route 10.8.0.0/16 reject (a static route in a form this parser does not read; not translated)",
+    "ip route 10.8.0.0/16 reject (a static route in a form this parser does not read; not translated)"
+    "; the job is partial for this",
     # A switch that states `ip routing` does not use its default gateway.
     "disabled: ip default-gateway (a default gateway, which a switch that routes "
     "(`ip routing`) does not use; not translated)",

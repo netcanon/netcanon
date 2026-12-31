@@ -678,7 +678,9 @@ can appear BEFORE `/interface vrrp` in the source.
   `type=blackhole` one are read as any other such route is.  A line with
   no destination that has no gateway, an empty `dst-address=`, or a
   setting that is not a route's own (`action=`, `table=`, `copy-from=`)
-  is no default route: a row counts those.  ⚠️ Up to 0.9.0 every line
+  is no default route: a row counts those.  A route WITH a
+  `dst-address=` that states no `gateway=` and does not discard is left
+  out under a row of its own, and the job is `partial`.  ⚠️ Up to 0.9.0 every line
   with no `dst-address=` was passed over with no row, so the default
   route of a RouterOS 6 config was missing from the output of every
   target, in a job that could say `completed`.  Check the default route
@@ -696,7 +698,8 @@ can appear BEFORE `/interface vrrp` in the source.
   left out too, and a third row counts those: RouterOS 7 has no
   `type=`, and a bare `unreachable` or `prohibit` is not a form
   MikroTik's manual gives for it (a MikroTik forum reply says
-  RouterOS 7 has blackhole routes only).  ⚠️ Up to 0.8.2 such a word
+  RouterOS 7 has blackhole routes only).  Each of these rows makes the
+  job `partial` (up to 0.9.0 it could say `completed`).  ⚠️ Up to 0.8.2 such a word
   was not looked at: with no gateway the route was one with no next
   hop, and with one a route that forwards, with no row.  A
   `blackhole` route that names no gateway (RouterOS 7's bare word,

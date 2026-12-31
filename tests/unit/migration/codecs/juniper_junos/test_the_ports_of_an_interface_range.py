@@ -151,8 +151,8 @@ def test_a_job_is_partial_for_ports_the_output_does_not_have(line: str) -> None:
         held = job(f"{_A}{line}\n{_A}mtu 9000\n", codec)
         assert held.status.value == "partial"
         assert held.error is not None and held.error.startswith(
-            "The output does not hold every interface, or every interface's addresses, as the source has "
-            "them; 1 row(s) of what was not translated say which interfaces, and why."
+            "The output does not hold every interface, every interface's addresses or every static route "
+            "as the source has them; 1 row(s) of what was not translated say what is missing, and why."
         )
         # A range that states nothing loses nothing.
         assert _rows(source.parse(f"{_HEAD}{_A}{line}\n")) == []

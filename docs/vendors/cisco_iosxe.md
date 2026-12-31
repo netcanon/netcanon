@@ -41,6 +41,16 @@ Two codecs ship for the IOS-XE family:
   > document states (`<vlan><config><vlan-id>`).  If you translated a
   > NETCONF document before, re-run it and read the rows.
 
+  > ⚠️ **The NETCONF parser reads no static route, and up to 0.9.0 the
+  > job could say `completed`.**  Each place of the document that states
+  > one (`<native><ip><route>`, a VRF's `<route><vrf>` below it, any
+  > `<static-routes>`: OpenConfig's and the IETF's) is a row that holds
+  > the job `partial` now, by its path and with no address.  A container
+  > with no route in it has no such row.  The names below
+  > `<native><ipv6><route>` were not found in a Cisco page, so any value
+  > there counts, a mere setting too.  Write the routes on the target
+  > by hand, or translate the output of `show running-config`.
+
   > ⚠️ **Up to 0.8.2 the NETCONF renderer wrote a sub-interface as an
   > interface of its own name, with no tag, and wrote no MTU.**  A
   > routed sub-interface from any source (`GigabitEthernet2.10`, a
@@ -1416,7 +1426,10 @@ translate it again from `show running-config` as the device prints it.
   names the VRF it is in (`default` for the global table).  The tree
   has no form for such a route: it is not translated, and one `ip
   route: <n> route(s) whose next hop is in another VRF ...` row on
-  the migrate banner counts such routes.  A `nexthop-vrf` that names
+  the migrate banner counts such routes, and the job is `partial`.  So
+  is a job with a route line the parser does not take (no next hop, a
+  destination written `<address>/<length>`, a `topology`) or with a
+  route whose next hop DHCP gives.  A `nexthop-vrf` that names
   the route's own table is read as the route.  ⚠️ Up to 0.7.7 the
   words were read past: a VRF's default route to the Internet was
   written as a route to a next hop of the VRF itself.

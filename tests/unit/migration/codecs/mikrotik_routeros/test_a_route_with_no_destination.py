@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pytest
 
+from netcanon.migration._tier3_detection import holds_the_job
 from netcanon.migration.canonical.intent import DISCARD_HOP
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -41,6 +42,12 @@ _NOT_A_ROUTE = {
     "the values of another route": "/ip route\nadd copy-from=0 gateway=192.0.2.1",
     "a rule below the menu": "/ip route\nrule\nadd action=lookup table=main",
     "a rule with a source": "/ip route\nrule\nadd src-address=192.0.2.0/24 gateway=192.0.2.1",
+}
+
+#: Of those, the ones that name a gateway: each may be a route, so the
+#: job is held.
+_MAY_BE_A_ROUTE = {
+    "an empty destination", "the values of another route", "a rule with a source",
 }
 
 _RULES = {
@@ -161,6 +168,17 @@ class TestWhatIsNoDefaultRoute:
         (row,) = [r for r in tree.dropped_tier3_sections if "no destination" in r]
         assert row.startswith("/ip route: 1 line(s) with no destination")
         assert "192.0.2" not in row
+
+    @pytest.mark.parametrize("what", _NOT_A_ROUTE)
+    def test_one_that_may_be_a_route_holds_the_job(self, what: str) -> None:
+        tree = _tree(_NOT_A_ROUTE[what])
+        (row,) = [r for r in tree.dropped_tier3_sections if "no destination" in r]
+        assert holds_the_job(row) == (what in _MAY_BE_A_ROUTE)
+
+    def test_a_disabled_one_does_not(self) -> None:
+        tree = _tree('/ip route\nadd disabled=yes dst-address="" gateway=192.0.2.1')
+        (row,) = [r for r in tree.dropped_tier3_sections if "no destination" in r]
+        assert not holds_the_job(row)
 
     @pytest.mark.parametrize("lines", _RULES.values(), ids=_RULES)
     def test_a_rule_is_no_route(self, lines: str) -> None:

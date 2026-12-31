@@ -1042,7 +1042,8 @@ translate it again from `show running-config` as the switch prints it.
   9000 "Configuring Static Routing").  The tree has no form for such
   a route: it is not translated, and one `ip route: <n> route(s)
   whose next hop is in another VRF ...` row on the migrate banner
-  counts such routes.  A `vrf` that names the route's own VRF (`vrf
+  counts such routes, and the job is `partial`.  A `vrf` that names the
+  route's own VRF (`vrf
   default` at the top level) is read past, and a preference written
   after it is the route's.  ⚠️ Up to 0.7.7 the words were read past:
   the route was written into its own VRF, its next hop looked up

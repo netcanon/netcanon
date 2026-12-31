@@ -24,7 +24,7 @@ import functools
 
 import pytest
 
-from netcanon.migration._tier3_detection import is_left_out_row
+from netcanon.migration._tier3_detection import holds_the_job, is_left_out_row
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -98,6 +98,7 @@ class TestTheParser:
         ]
         others = [row for row in rows if not is_left_out_row(row)]
         assert [row.split(":", 1)[0] for row in others] == ["/ipv6 route", "/ipv6 route"]
+        assert [holds_the_job(row) for row in rows] == [is_left_out_row(row) is False for row in rows]
         assert "1 route(s) in a routing table other than main" in others[0]
         assert "1 unreachable or prohibit route(s), or blackhole route(s) that name a gateway" in (
             others[1]

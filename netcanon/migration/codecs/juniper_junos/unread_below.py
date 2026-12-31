@@ -133,6 +133,8 @@ _A_ROUTE = {
     "preference": _ONE, "discard": _END,
     # In a row of their own.
     "next-table": _ALL, "reject": _ALL, "receive": _ALL,
+    "lsp-next-hop": _ALL, "static-lsp-next-hop": _ALL,
+    "p2mp-lsp-next-hop": _ALL, "spring-te-lsp-next-hop": _ALL,
 }
 _STATIC = {"route": {_ADDRESS: _A_ROUTE}, "defaults": {"preference": _ONE}}
 _ROUTING_OPTIONS = {"static": _STATIC, "rib": {_NAME: {"static": _STATIC}}}

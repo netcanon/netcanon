@@ -125,8 +125,8 @@ tree has no form for: a ``reject`` route (it discards with an ICMP
 error to the sender, which the tree's one discard does not say), a
 route through the gateway DHCP gives an interface
 (``dhcp-interface``), a route of another routing table (``table
-<N>``, which policy routing uses) and a route through SRv6
-``segments``.  Up to 0.7.7 each of them was dropped with nothing
+<N>``, which policy routing uses), a route through SRv6
+``segments``, and a route that states no next hop at all.  Up to 0.7.7 each of them was dropped with nothing
 said, and so was every interface route and ``blackhole``.
 
 An SNMP agent bound to a VRF (``service snmp vrf <name>``, other than
@@ -151,6 +151,7 @@ from ..._filters_in_use import VYOS_USE_DEPTH, FiltersInUse, vyos_filter_in_use
 from ..._tier3_detection import (
     VYOS_SECTION_DEPTH,
     left_out_rows,
+    row_that_holds_the_job,
     unread_node_rows,
     vyos_section_row,
     vyos_section_rows,
@@ -934,6 +935,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     routes_not_held: dict[str, dict[tuple[str, str], None]] = {
         kind: {} for kind in _ROUTES_NOT_HELD
     }
+    # Every route a block states, by VRF and destination: one that no
+    # next hop follows is counted once the text is read.
+    stated_routes: dict[tuple[str, str], None] = {}
     # ── Phase 2 scratch ──
     # name -> {"hash": str, "level": str, "operator": bool, "disabled": bool}
     users: dict[str, dict] = {}
@@ -1476,7 +1480,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 opened = _open_route(stack, static_routes)
                 if opened is not None:
                     cur_route, route_depth = opened, len(stack)
-            # A route of another table, and a ``reject`` route.
+            # A route; a route of another table, and a ``reject`` route.
+            _note_a_route(stack, stated_routes)
             if _table_route(stack) is not None:
                 routes_not_held["table"][_table_route(stack)] = None
             elif node[0] == "reject" and _route_frame(stack[:-1]) is not None:
@@ -1968,6 +1973,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         for r in static_routes
         if not r["disabled"] and not r["elsewhere"] and not r["srv6"]
     ]
+    _count_routes_with_no_next_hop(stated_routes, static_routes, routes_not_held)
     # A next hop held disabled is a statement the source does not
     # run, so its row is a left-out row; a route whose next hop is
     # in another VRF is in force there, so its row is a section.
@@ -2275,6 +2281,10 @@ _ROUTES_NOT_HELD: dict[str, str] = {
         "<id>, which policy routing sends traffic to): the tree has no "
         "form for such a table"
     ),
+    "no-next-hop": (
+        "route(s) that state no next hop: the tree has no form for a "
+        "route with none"
+    ),
 }
 
 
@@ -2472,24 +2482,49 @@ def _no_vlan_left_rows(names: list[str]) -> list[str]:
     ]
 
 
+def _note_a_route(
+    stack: list[tuple[str, str]], stated: dict[tuple[str, str], None],
+) -> None:
+    """Keep on *stated* the static route whose block has just opened, if
+    the last frame of *stack* is one (:func:`_route_frame`)."""
+    where = _route_frame(stack)
+    if where is not None:
+        stated[where] = None
+
+
+def _count_routes_with_no_next_hop(
+    stated: dict[tuple[str, str], None], routes: list[dict],
+    not_held: dict[str, dict[tuple[str, str], None]],
+) -> None:
+    """Count on *not_held* the routes of *stated* with none of the next
+    hops :func:`_open_route` made a scratch of, a disabled one
+    included (it has a row of its own), and in no other kind."""
+    with_one = {(route["vrf"], route["destination"]) for route in routes}
+    for kind in ("reject", "dhcp-interface"):
+        with_one.update(not_held[kind])
+    not_held["no-next-hop"].update(
+        (where, None) for where in stated if where not in with_one
+    )
+
+
 def _routes_not_held_rows(
     not_held: dict[str, dict[tuple[str, str], None]], srv6: int,
 ) -> list[str]:
     """One row for each kind of static route the tree has no form for,
     with how many.  A row names no destination, VRF or table: each
     route is in force on the router, so the row is a section, not a
-    statement left out."""
+    statement left out, and it holds the job."""
     rows = [
-        f"protocols static: {len(not_held[kind])} {says}; not translated"
+        row_that_holds_the_job(f"protocols static: {len(not_held[kind])} {says}; not translated")
         for kind, says in _ROUTES_NOT_HELD.items()
         if not_held[kind]
     ]
     if srv6:
-        rows.append(
+        rows.append(row_that_holds_the_job(
             f"protocols static: {srv6} route(s) through SRv6 segments "
             "(next-hop <address> segments <list>): the tree has no form "
             "for a segment list; not translated"
-        )
+        ))
     return rows
 
 

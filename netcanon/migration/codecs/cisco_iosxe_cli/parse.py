@@ -62,6 +62,7 @@ from ..._radius_secrets import IOSXE_ENVELOPE
 from ..._tier3_detection import (
     is_an_iosxe_cli_section_line,
     left_out_rows,
+    row_that_holds_the_job,
     unread_top_level_rows,
 )
 from ..._time_zones import clock_offset_zone
@@ -123,6 +124,7 @@ from .._hsrp import GROUP_STATEMENTS, Groups, Unread, group_number, read_key
 from .._input_shape import detect_input_shape
 from .._layer_two_services import LayerTwoWords, layer_two_rows
 from .._one_interface import members_as_recorded, one_interface, rows_of_headers
+from .._route_words import states_a_route, unread_routes_row, vrf_of_a_route
 from .._scanner import (
     Body,
     ends_anywhere,
@@ -3325,7 +3327,8 @@ def _from_dhcp_rows(counts: dict[str, int]) -> list[str]:
     [<interface>] dhcp``), one for each family that has any.
 
     Such a route is in force on the source, so a row is a section, not
-    a statement left out.  It counts, and quotes nothing of a line.
+    a statement left out, and it holds the job.  It counts, and quotes
+    nothing of a line.
 
     Args:
         counts: How many routes of each family (``ip``, ``ipv6``) were
@@ -3335,9 +3338,11 @@ def _from_dhcp_rows(counts: dict[str, int]) -> list[str]:
         A row for each family whose count is not 0.
     """
     return [
-        f"{family} route: {count} route(s) whose next hop is learned from "
-        f"DHCP ({family} route ... dhcp): the tree has no form for one; "
-        "not translated"
+        row_that_holds_the_job(
+            f"{family} route: {count} route(s) whose next hop is learned from "
+            f"DHCP ({family} route ... dhcp): the tree has no form for one; "
+            "not translated"
+        )
         for family, count in counts.items() if count
     ]
 
@@ -3356,7 +3361,10 @@ def _parse_static_routes(
     :func:`_route_after_destination`.  A route whose next hop is in
     another VRF (``global``, ``nexthop-vrf``) is left out, and a row
     says how many (:func:`next_hop_elsewhere_rows`); so is a route
-    whose next hop comes from DHCP (``dhcp``, :func:`_from_dhcp_rows`).
+    whose next hop comes from DHCP (``dhcp``, :func:`_from_dhcp_rows`),
+    and a line that states a route and that neither pattern takes (no
+    next hop, a destination with ``/<length>``, a ``topology``):
+    :func:`unread_routes_row`.
 
     A route of administrative distance 255 is one the router does not
     install: Cisco gives 255 as the distance of a source the router
@@ -3376,12 +3384,13 @@ def _parse_static_routes(
         device does not use, for
         :func:`netcanon.migration._tier3_detection.left_out_rows`; and
         the rows for the routes whose next hop is in another VRF or
-        comes from DHCP.
+        comes from DHCP, and for the route lines not read.
     """
     routes: list[CanonicalStaticRoute] = []
     left_out: list[tuple[str, list[str]]] = []
     elsewhere = 0
     from_dhcp = {"ip": 0, "ipv6": 0}
+    not_read: list[str] = []
     gateways: list[CanonicalStaticRoute] = []
     routing: bool | None = None
     platform_routes: bool | None = None
@@ -3461,6 +3470,10 @@ def _parse_static_routes(
                 gateway=m.group(1),
             ))
             routes.append(gateways[-1])
+            continue
+        in_vrf = vrf_of_a_route(line)
+        if in_vrf is not None:
+            not_read.append(in_vrf)
     routes, defaults_left_out = _one_default(
         routes, gateways, routing if routing is not None else platform_routes,
     )
@@ -3469,7 +3482,10 @@ def _parse_static_routes(
         "ip route", elsewhere,
         "ip route vrf <name> ... <next hop> global, ipv6 route ... nexthop-vrf <name>",
     )
-    return routes, left_out, [*rows, *_from_dhcp_rows(from_dhcp)]
+    rows.extend(_from_dhcp_rows(from_dhcp))
+    if not_read:
+        rows.append(unread_routes_row("ip route", len(not_read), dict.fromkeys(not_read)))
+    return routes, left_out, rows
 
 
 def _one_default(
@@ -4047,8 +4063,8 @@ def _template_sourced(line: str) -> str | None:
 #: (``with_profiles_written_out``); a ``vlan``, ``vlan configuration``, ``vrf definition``,
 #: ``ip dhcp pool`` or ``radius server`` line is the header of a stanza
 #: whose lines are read; an ``ip route`` line is a route, or counted in
-#: the row for routes the router does not install or whose next hop is
-#: in another VRF or comes from DHCP; ``ip dhcp excluded-address`` is read or counted in a
+#: the row for routes the router does not install, whose next hop is
+#: in another VRF or comes from DHCP, or whose line is not read; ``ip dhcp excluded-address`` is read or counted in a
 #: row of its own; a ``logging`` line is a syslog host where it names
 #: one's address.  The readers that read one line of a kind are
 #: :data:`_READ_ONCE`, and the local users are read one line a name
@@ -4067,6 +4083,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _a_syslog_line,
     _STATIC_ROUTE_RE.match,
     _STATIC_ROUTE_V6_RE.match,
+    states_a_route,
     _DEFAULT_GATEWAY_RE.match,
     _SNMP_COMMUNITY_RE.match,
     _snmp_host_of,

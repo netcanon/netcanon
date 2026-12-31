@@ -2629,7 +2629,12 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # interface capture's jobs onto AOS-CX and NX-OS and the racc CSR1
     # capture's onto IOS-XR are `partial` before a name is checked.
     # Their names are listed as before (-3 several).
-    "cisco_iosxe_cli": (6, 0, 0, 0, 12, 1, 0),
+    # And from (6, 0, 0, 0, 12, 1, 0): a static route that is left out
+    # is a row that holds the job, so the jobs of the batfish route
+    # capture and of the racc CSR1 capture are `partial` before a name
+    # is checked.  Their names are listed as before (-8 left as the
+    # source has it).
+    "cisco_iosxe_cli": (6, 0, 0, 0, 4, 1, 0),
     # From (4, 0, 13, 0, 1, 2): batfish_ibgp_rr has two loopbacks in
     # the global table; onto Junos `Loopback123` was `lo123` (+1).
     # And onto RouterOS a sub-interface is a VLAN interface on its
@@ -3110,8 +3115,10 @@ class TestEveryCommittedCapture:
         # And from [40, 1, 31, 2, 23, 10, 0] and 107: -1 at index 2 and -2
         # at index 5, three jobs onto FortiOS and OPNsense held for a VLAN
         # on a port the source does not tag it on.
-        assert by_reason == [40, 1, 30, 2, 23, 8, 0]
-        assert sum(by_reason) == 104
+        # And from [40, 1, 30, 2, 23, 8, 0] and 104: -8 at index 4, eight
+        # IOS-XE CLI jobs held for static routes that are left out.
+        assert by_reason == [40, 1, 30, 2, 15, 8, 0]
+        assert sum(by_reason) == 96
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))

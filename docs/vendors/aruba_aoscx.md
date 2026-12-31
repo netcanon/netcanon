@@ -978,7 +978,8 @@ translate it again from `show running-config` as the switch prints it.
   route 10.8.0.0/16 distance 5` states none) and a route line the
   parser does not read (a mask written as an address); one `ip
   route:` row a kind counts them, and names no destination.  Write
-  them on the target by hand.  ⚠️ Up to 0.7.7 the word was read as
+  them on the target by hand: the job is `partial` (up to 0.9.0 it could
+  say `completed`).  ⚠️ Up to 0.7.7 the word was read as
   the route's interface, and the route was written onto IOS-XE and
   EOS as a route out an interface called `nullroute`, in a job that
   said `completed`; from 0.8.0 to 0.8.2 a `nullroute` route was left

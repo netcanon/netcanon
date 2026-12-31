@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from .._tier3_detection import row_that_holds_the_job
@@ -207,6 +207,56 @@ def ip_route_line(line: str) -> tuple[list[str], int] | None:
     return words[2:], _FAMILIES[words[0].lower()]
 
 
+def vrf_of_a_route(line: str) -> str | None:
+    """The VRF of a line that states a static route, ``""`` for the
+    global table; ``None`` for any other line.
+
+    For the parsers that read a route line by a pattern: a line that
+    begins as a route -- ``ip route``, ``ipv6 route`` or OS10's
+    ``management route`` in column 0, then a destination, a ``vrf
+    <name>`` or a ``topology <name>`` between them -- and that no
+    pattern takes is a route in force that is not in the output.  A
+    line with a keyword where the destination goes (``ip route static
+    bfd``) is a setting, and no route.
+    """
+    words = line.split()
+    if line[:1].isspace() or len(words) < 3 or words[1].lower() != "route":
+        return None
+    kind = words[0].lower()
+    if kind not in _FAMILIES and kind != "management":
+        return None
+    vrf, at = "management" if kind == "management" else "", 2
+    if words[at].lower() in ("vrf", "topology") and len(words) > at + 2:
+        vrf, at = words[at + 1] if words[at].lower() == "vrf" else "", at + 2
+    return vrf if begins_a_destination(words[at]) else None
+
+
+def states_a_route(line: str) -> bool:
+    """Whether *line* states a static route (:func:`vrf_of_a_route`)."""
+    return vrf_of_a_route(line) is not None
+
+
+def unread_routes_row(
+    head: str, count: int, vrfs: Iterable[str],
+    why: str = "its destination or its next hop",
+) -> str:
+    """The row that says *count* route lines are not read, and holds
+    the job.
+
+    Args:
+        head: Where the routes are, as the row begins (``ip route``).
+        count: How many lines.
+        vrfs: Their VRFs, ``""`` for the global table, each once.
+        why: What of such a line is not read.
+    """
+    where = a_few_named([
+        f"VRF {shown_name(vrf)}" if vrf else "the global table" for vrf in vrfs
+    ])
+    return row_that_holds_the_job(
+        f"{head}: {count} route(s) in {where} whose line is not read, for {why}: not in the output"
+    )
+
+
 def begins_a_destination(word: str) -> bool:
     """Whether *word* is where a route's destination would be, and not a
     keyword (``ip route static bfd ...``, ``maximum path ipv4 4``)."""
@@ -307,14 +357,7 @@ class StaticRoutes:
         nothing.  No row shows an address."""
         rows = next_hop_elsewhere_rows(self.head, self._elsewhere, self.elsewhere_form)
         if self._unread:
-            where = a_few_named([
-                f"VRF {shown_name(vrf)}" if vrf else "the global table"
-                for vrf in self._unread_in
-            ])
-            rows.append(row_that_holds_the_job(
-                f"{self.head}: {self._unread} route(s) in {where} whose line is not read, for its "
-                "destination or its next hop: not in the output"
-            ))
+            rows.append(unread_routes_row(self.head, self._unread, self._unread_in))
         for word, what in self.table.no_form_for.items():
             if word in self._no_form:
                 rows.append(row_that_holds_the_job(

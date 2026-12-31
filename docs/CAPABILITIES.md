@@ -803,7 +803,8 @@ A static route is read from `routing-options static` and from
 `routing-options rib inet.0` / `rib inet6.0` (`rib
 <instance>.inet.0` / `<instance>.inet6.0` in a routing instance),
 and an IPv6 route is written under `rib inet6.0`, where Junos holds
-one; a static route of any other table is left out, with a row.
+one; a static route of any other table is left out, with a row, and
+the job is `partial`.
 ⚠️ Up to 0.7.7 no `rib` line was read -- such a route was lost on
 every target, with nothing said -- and an IPv6 route was written
 under `routing-options static`.
@@ -1882,7 +1883,8 @@ and true of the same sentence — they are not in the output:
   a row of this kind too, after these and bounded with them: a zone's
   `<interfaces><lan><blockpriv>`, a DHCP zone's
   `<dhcpd><lan><staticmap>`, a user's `<system><user><descr>`, a
-  gateway's `<gateways><gateway_item><interface>`, a setting of
+  gateway's `<gateways><gateway_item><interface>` (but for a default
+  gateway an interface learns, where it is read), a setting of
   `<snmpd>` or the os-net-snmp plugin other than those it reads.  A
   virtual IP that is not
   CARP or VRRP, and an `<authserver>` that is not RADIUS, is a row of
@@ -1928,28 +1930,45 @@ and true of the same sentence — they are not in the output:
   answer with an ICMP error, and a `blackhole` route that names a
   gateway as well.  The tree has a form for none of them, and they
   are left out.  Write them on the target by hand, a VRF's routes in
-  that VRF.  A `blackhole` route that names no gateway is the tree's
-  route that discards, and is translated.
+  that VRF.  The job is `partial`.  A `blackhole` route that names no
+  gateway is the tree's route that discards, and is translated.
 * **`/ip route: <n> line(s) with no destination that are not read as a
   default route ...`** (RouterOS) — an `add` line with no
   `dst-address=` is the default route where it has a gateway or
   discards, and holds the settings of a route only.  Any other such
   line is not translated: look at it in the source, and write what it
-  does by hand.
+  does by hand.  Where one states a gateway or discards, and is not
+  disabled, it may be a default route, and the job is `partial`.
 * **`/ip route: <n> route(s) with a word that is no key=value and not
   blackhole ...`** (RouterOS) — a route whose `add` line holds a flag
   the parser does not read (a bare `unreachable` or `prohibit`, which
   RouterOS 7 does not give as a form; any other bare word).  Such a
   flag may change what the route does, as `blackhole` does, so the
-  route is left out whole; the row names no word.  Read the source
-  line and write the route on the target by hand.
-* **`ip route: <n> route line(s) whose next hop is not read; not
-  translated`** (OS10) — a route whose next hop is in none of the
+  route is left out whole, and the job is `partial`; the row names no
+  word.  Read the source line and write the route on the target by hand.
+* **`/ip route: <n> route(s) that state no gateway ...`** (RouterOS) —
+  an `add` line with a `dst-address=` and neither a `gateway=` nor
+  `blackhole`.  The tree has no form for a route with no next hop, so
+  the route is left out, and the job is `partial`.
+* **`ip route: <n> route(s) in <the global table or VRF names> whose
+  line is not read, for its destination, its next hop or a word after
+  it ...`** (OS10) — a route with no destination or next hop the
+  parser reads, `ip route`, `ipv6 route` and `management route` alike:
+  the next hop is in none of the
   forms Dell gives (an address, `interface` and the interface's type
   and number, or both, then a distance): `interface` with no number,
   a bare word after an address, a null interface beside an address, a
   word after the distance.  The route is left out whole rather than
-  read in part.  Write it on the target by hand.
+  read in part, and the job is `partial`.  Write it on the target by
+  hand.  The row quotes no address: find the lines by the VRF it names
+  (`management` for a `management route`).
+* **`ip route: <n> route(s) in <the global table or VRF names> whose
+  line is not read ...`** (IOS-XE) — a line that begins as a route and
+  that the parser does not take: one with no next hop, a destination
+  written `<address>/<length>`, a route of a `topology`, an `ipv6 route`
+  with a space before the length.  The route is not in the output and
+  the job is `partial`.  A setting (`ip route static bfd`) is no route,
+  and has the row of any line the parser does not read.
 * **`router static: <n> route(s) whose next hop is in another VRF
   ...`** (IOS XR), **`ip route: <n> route(s) whose next hop is in
   another VRF ...`** (IOS-XE, NX-OS, EOS) and **`protocols static:
@@ -1962,8 +1981,8 @@ and true of the same sentence — they are not in the output:
   `interface <name> vrf <name>`.
   The tree has no form for it, and the route is left out:
   written into the route's own table it would carry traffic the
-  source keeps apart.  One that names the route's own VRF is read as
-  the route it is.
+  source keeps apart.  The job is `partial`.  One that names the route's
+  own VRF is read as the route it is.
 * **`ip route: <n> route(s) in <the global table or VRF names> whose
   line is not read, for its destination or its next hop ...`** (NX-OS,
   EOS; IOS XR says `router static:`) -- a line with no next hop, with a word
@@ -1996,7 +2015,7 @@ and true of the same sentence — they are not in the output:
   out, onto IOS-XE as well: up to 0.8.2 the keyword was written onto
   other platforms as a route out an interface called `dhcp`.  Write
   the target's own form by hand (on many platforms the DHCP client
-  on the interface installs the route).
+  on the interface installs the route).  The job is `partial`.
 * **`vrf default: the <what> of the default VRF (<where>): that VRF is
   the global table, for which the tree has none; not translated`** (EOS,
   AOS-CX, NX-OS) — a route distinguisher, route targets or a VNI
@@ -2103,8 +2122,8 @@ and true of the same sentence — they are not in the output:
   is looked up in another table, and a route that answers with an
   ICMP error (`reject`) or goes to the Routing Engine (`receive`).
   The tree has a form for neither, and they are left out.  Write
-  them on the target by hand.  A `discard` route is the tree's route
-  that discards, and is translated.
+  them on the target by hand; the job is `partial`.  A `discard` route
+  is the tree's route that discards, and is translated.
 * **`routing-options static: <n> next hop(s) at a preference the
   tree does not hold ...`** and **`routing-options static: <n>
   qualified next hop(s) with a metric of their own ...`** (Junos)
@@ -2113,16 +2132,29 @@ and true of the same sentence — they are not in the output:
   does not install), and a `qualified-next-hop` that states a
   `metric` at the preference of another next hop of the route: the
   tree holds no such metric, and no Juniper page says whether it
-  decides which of them is used.  Each is left out.  Every other
+  decides which of them is used.  Each is left out, and the job is
+  `partial`, also where the route's other next hops are in the output:
+  the row counts next hops, not routes.  Every other
   preference is read as the next hop's distance, so a floating
   route stays the backup on every target that holds static routes.
+* **`routing-options static: <n> route(s) with no next hop that is an
+  address (none stated, or a label-switched path alone, lsp-next-hop
+  <name>) ...`** and **`routing-options static: <n> next hop(s) that are
+  a label-switched path (lsp-next-hop <name>) of a route with another
+  next hop ...`** (Junos) — a route no line gives a next hop, a route
+  through a label-switched path (`lsp-next-hop`, `static-lsp-next-hop`,
+  `p2mp-lsp-next-hop`, `spring-te-lsp-next-hop`), and such a path beside
+  a next hop that is an address.  The tree holds a next hop by its
+  address: the first kind of route is in no output, the second is in the
+  output without that path, and the job is `partial` for both.
 * **`routing-options rib: <n> static route(s) of a routing table
   other than inet.0 and inet6.0 ...`** (Junos) — a static route of
   a table the tree holds no route of (`inet.3`, `inet.2`, a table
   of another routing instance; in a routing instance, any table
   but its own `<instance>.inet.0` and `<instance>.inet6.0`).  It
   is in force on the device; read as a route of the main table, it
-  would carry traffic the source does not, so it is left out.
+  would carry traffic the source does not, so it is left out, and the
+  job is `partial`.
   Write it on the target by hand where the target has such a table.
 * **`router static: <n> route(s) of a VRF other than 0 ...`**,
   **`router static: <n> blackhole route(s) (set blackhole enable)
@@ -2141,7 +2173,8 @@ and true of the same sentence — they are not in the output:
   prefix.  The tree has a form for none of them, and they are left
   out: in the global table of the output a route of a VRF would
   carry traffic the source keeps apart.  Write them on the target by
-  hand.  A blackhole route that names neither is the tree's route
+  hand; the job is `partial`.  A blackhole route that names neither is
+  the tree's route
   that discards, and is translated.  A route printed with no `set
   dst` is a default route, FortiOS's `show` leaving out a setting at
   its default.
@@ -2155,22 +2188,54 @@ and true of the same sentence — they are not in the output:
   route does and that the parser does not read (a mask written as an
   address).  The tree has a form for none of them, and they are left
   out: each is in force on the switch, and the row says so.  Write
-  them on the target by hand.  A route of `nullroute` is the tree's
-  route that discards, and is translated.
+  them on the target by hand; the job is `partial`.  A route of
+  `nullroute` is the tree's route that discards, and is translated.
 * **`protocols static: <n> reject route(s) ...`**, **`protocols
   static: <n> route(s) through the gateway DHCP gives an interface
   ...`**, **`protocols static: <n> route(s) of a routing table
-  other than the main one ...`** and **`protocols static: <n>
+  other than the main one ...`**, **`protocols static: <n> route(s)
+  that state no next hop ...`** and **`protocols static: <n>
   route(s) through SRv6 segments ...`** (VyOS) — a route that
   discards with an ICMP error to the sender (`reject`, "Emit an
   ICMP unreachable when matched", vyos-1x), a route whose gateway
   is what DHCP gives an interface (`dhcp-interface <name>`), a
   route of `protocols static table <id>`, a table only policy
-  routing sends traffic to, and an IPv6 next hop steered over SRv6
+  routing sends traffic to, a `route` or `route6` block with no next
+  hop in it, and an IPv6 next hop steered over SRv6
   (`segments`).  The tree has a form for none of them, and they are
   left out.  The one discard the tree holds is the route that
   discards and answers nothing, which is what a `blackhole` route is
-  read as.  Write them on the target by hand.
+  read as.  Write them on the target by hand; the job is `partial`.
+* **`<line> (a static route in a form this parser does not read; not
+  translated)`** (AOS-S) — an `ip route` or `ipv6 route` line with
+  `reject`, a `metric`, `tag-value` or `logging` option, or any other
+  form the parser does not know.  The route is not in the output and
+  the job is `partial`.
+* **`<path>: static routes, which this parser does not read; not
+  translated`** and **`<path>: static route settings, which this parser
+  does not read; not translated`** (IOS-XE over NETCONF) — the document states static
+  routes there: in the native `<ip><route>` or `<ipv6><route>`, or in a
+  `<static-routes>` of OpenConfig or of the IETF's routing model.  This
+  parser reads none of them, and the job is `partial`; the path is the
+  place's tags, and a device that answers in several models has a row
+  for each.  A container with no route in it has none.  What stands
+  below the native `<ipv6><route>` is not established, so any value
+  there has the second row, a mere setting too.  Use the CLI source where the routes are
+  to be translated.
+* **`<staticroutes><route>: a static route through a gateway with no
+  address ...`**, **`<staticroutes><route>: a static route with no
+  <network> or no <gateway> ...`**, **`<gateways><gateway_item>: a
+  default gateway that an interface learns other than by DHCP ...`** and
+  **`<gateways><gateway_item>: a gateway whose <gateway> is not an
+  address ...`** (OPNsense) — a route through a dynamic or a disabled
+  gateway, or one the config does not have; a route that lacks one of
+  its two halves; and a default route whose gateway PPPoE or the like
+  gives, or that names none.  The tree holds no route but through an
+  address, and the job is `partial`.  Write the route on the target by
+  hand, or let its client learn it.  A gateway that is not the default
+  and that no route goes through has a row and holds no job: nothing
+  was routed by it.  Nor has the default gateway of a DHCP client a
+  row: the client learns it on the target too.
 
 Per-vendor detection patterns
 ([`netcanon/migration/_tier3_detection.py`](../netcanon/migration/_tier3_detection.py)):

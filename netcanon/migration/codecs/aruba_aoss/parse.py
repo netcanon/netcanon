@@ -102,7 +102,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from ..._radius_secrets import AOSS_ENVELOPE
-from ..._tier3_detection import is_an_aoss_section_line, left_out_rows, unread_top_level_rows
+from ..._tier3_detection import (
+    is_an_aoss_section_line,
+    left_out_rows,
+    row_that_holds_the_job,
+    unread_top_level_rows,
+)
 from ..._user_secrets import AOSS_ENCRYPTED
 from ...canonical.intent import (
     DISCARD_HOP,
@@ -452,7 +457,8 @@ _IPV6_ROUTE_NAMED_RE = re.compile(
 )
 #: Any other static route line -- ``reject``, a ``metric``,
 #: ``tag-value`` or ``logging`` option, a next hop of no form above -- is left out and
-#: said in a row, never passed in silence.
+#: said in a row, never passed in silence.  The route is in force on
+#: the switch, so the row holds the job.
 _ANY_ROUTE_RE = re.compile(r"^ip(?:v6)?[ \t]+route\b", re.IGNORECASE)
 
 _VLAN_HEADER_RE = re.compile(r"^vlan\s+(\d+)\s*$", re.IGNORECASE)
@@ -2491,7 +2497,10 @@ class _Memberships:
         self._untagged_out: dict[int, tuple[CanonicalVlan, dict[str, int]]] = {}
         self._tagged_out: dict[int, tuple[CanonicalVlan, dict[str, int]]] = {}
         self._left_out: dict[str, int] = {}
+        #: Those of the rows that hold the job.
+        self._holding: set[str] = set()
         self._not_listed = 0
+        self._not_listed_holds = False
         #: The ports :meth:`one_participation` took out of a VLAN's
         #: two lists: named by the config, and given a record all the
         #: same (:func:`_a_record_for_every_port_named`).
@@ -2566,16 +2575,21 @@ class _Memberships:
             f"declared by no vlan stanza above the line; not translated)"
         )
 
-    def say(self, row: str) -> None:
+    def say(self, row: str, *, holds: bool = False) -> None:
         """Keep *row*, which ends in a closing bracket, for a line that
         was left out: one row for the lines that read alike, and no
-        more than :data:`_ROWS_SHOWN` rows."""
+        more than :data:`_ROWS_SHOWN` rows.  *holds* says that the row
+        holds the job, and so does the last row where it counts such a
+        line."""
         if row in self._left_out:
             self._left_out[row] += 1
         elif len(self._left_out) < _ROWS_SHOWN:
             self._left_out[row] = 1
+            if holds:
+                self._holding.add(row)
         else:
             self._not_listed += 1
+            self._not_listed_holds |= holds
 
     def finish(self) -> None:
         """Take out of each VLAN's lists what later lines took out."""
@@ -2621,15 +2635,16 @@ class _Memberships:
         a VLAN no stanza declared, what a context for several ports
         set): lines that read alike share one, and past
         :data:`_ROWS_SHOWN` one last row counts the rest."""
-        rows = [
-            row if count == 1 else f"{row[:-1]}; {count} lines)"
-            for row, count in self._left_out.items()
-        ]
+        rows = []
+        for row, count in self._left_out.items():
+            said = row if count == 1 else f"{row[:-1]}; {count} lines)"
+            rows.append(row_that_holds_the_job(said) if row in self._holding else said)
         if self._not_listed:
-            rows.append(
+            said = (
                 f"{self._not_listed} more lines left out as the rows above say "
                 f"(not translated; not listed)"
             )
+            rows.append(row_that_holds_the_job(said) if self._not_listed_holds else said)
         return rows
 
 
@@ -3363,7 +3378,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         if _ANY_ROUTE_RE.match(stripped_line):
             memberships.say(
                 f"{_shown(stripped_line)} (a static route in a form this parser "
-                f"does not read; not translated)"
+                f"does not read; not translated)",
+                holds=True,
             )
             i += 1
             continue

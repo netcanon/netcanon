@@ -118,7 +118,8 @@ class TestTheOutput:
     def test_the_job_is_partial_and_says_why(self, target: str) -> None:
         job = _job(_WITH_THE_FORMS, target)
         assert job.status.value == "partial"
-        assert "does not hold every interface, or every interface's addresses, as the source" in (job.error or "")
+        said = "does not hold every interface, every interface's addresses or every static route as the source"
+        assert said in (job.error or "")
         assert "does not hold every" not in (_job(_WITHOUT_THEM, target).error or "")
 
     def test_the_reading_can_fail(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -385,13 +386,14 @@ class TestTheRows:
         assert not [row for row in rows if is_left_out_row(row)]
         assert "/ip vrf" not in rows
         assert [row for row in rows if holds_the_job(row)] == [
+            "/ip route: 2 route(s) whose gateway is an interface in a VRF, and no VRF of a "
+            "RouterOS config is read; not translated; the job is partial for this",
             "/ip vrf ether2 (red), vlan50 (red), ether3 (blue): an interface in a VRF, "
             "and no VRF of a RouterOS config is read; its addresses, DHCP client, DHCP "
             "pools and VRRP groups, and the routes out of it, are not translated; the "
             "job is partial for this",
         ]
         assert [row for row in rows if "dhcp1: interface= an interface in a VRF" in row]
-        assert [row for row in rows if row.startswith("/ip route: 2 route(s) whose gateway")]
 
     def test_a_config_with_no_vrf_has_none(self) -> None:
         assert _held(_WITHOUT_THEM) == []

@@ -37,7 +37,7 @@ import functools
 
 import pytest
 
-from netcanon.migration._tier3_detection import is_left_out_row
+from netcanon.migration._tier3_detection import is_left_out_row, row_that_holds_the_job
 from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalStaticRoute
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob
@@ -57,7 +57,7 @@ _RED = "set routing-instances RED routing-options static route 10.0.0.0/8"
 
 
 def _qualified_row(count: int) -> str:
-    return (
+    return row_that_holds_the_job(
         f"routing-options static: {count} qualified next hop(s) with a metric "
         "of their own at the preference of another next hop of the route "
         "(qualified-next-hop <address> metric <n>): the tree holds no such "
@@ -67,7 +67,7 @@ def _qualified_row(count: int) -> str:
 
 
 def _preference_row(count: int) -> str:
-    return (
+    return row_that_holds_the_job(
         f"routing-options static: {count} next hop(s) at a preference the tree "
         "does not hold (preference 0, or 255 and above): the tree holds a "
         "distance of 1 to 254; not translated"

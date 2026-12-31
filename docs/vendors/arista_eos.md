@@ -873,7 +873,8 @@ Spans 6 distinct EOS majors (4.20 + 4.21 + 4.22 + 4.23 + 4.26 + 4.32).
   the next hop in the egress VRF (Arista, "Static Inter-VRF Route").
   The tree has no form for such a route: it is not translated, and
   one `ip route: <n> route(s) whose next hop is in another VRF ...`
-  row on the migrate banner counts such routes.  An `egress-vrf` that
+  row on the migrate banner counts such routes, and the job is
+  `partial`.  An `egress-vrf` that
   names the route's own VRF (`default` for a route with no `vrf`) is
   read as the route.  ⚠️ Up to 0.7.7 the keyword was read as the
   route's interface: a route of its own VRF out an interface called

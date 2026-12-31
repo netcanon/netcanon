@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import pytest
 
-from netcanon.migration._tier3_detection import LEFT_OUT_ROWS_SHOWN, is_left_out_row
+from netcanon.migration._tier3_detection import LEFT_OUT_ROWS_SHOWN, holds_the_job, is_left_out_row
 from netcanon.migration.codecs.mikrotik_routeros import parse as ros_parse
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJobStatus
@@ -138,8 +138,8 @@ class TestTheOutput:
         assert _rendered(_WITH_THE_FORMS, "cisco_iosxe_cli") != _rendered(
             _WITHOUT_THEM, "cisco_iosxe_cli",
         )
-        assert [r.destination for r in _routes(_text([_LEFT_OUT["unreachable"]]))] == [
-            "10.218.0.0/16",
+        assert [r.destination for r in _routes(_text([_LEFT_OUT["a flag not read"]]))] == [
+            "10.223.0.0/16",
         ]
 
     def test_the_reading_reads_a_route(self) -> None:
@@ -211,6 +211,7 @@ class TestTheRows:
             "so it installs nothing; not translated)",
         ]
         assert [row.split(":", 2)[1].split()[0] for row in others] == ["4", "3", "3"]
+        assert [holds_the_job(row) for row in others] == [True] * 3 and not holds_the_job(disabled[0])
         assert "routing table other than main" in others[0]
         assert "unreachable or prohibit route(s), or blackhole route(s) that name a gateway" in others[1]
         assert "a word that is no key=value and not blackhole" in others[2]

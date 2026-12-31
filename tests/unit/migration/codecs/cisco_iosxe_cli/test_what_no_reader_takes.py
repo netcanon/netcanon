@@ -446,7 +446,7 @@ COMMITTED_ROWS = {
     "enable secret",
     "iox",
     "ip access-list", "ip audit", "ip cef", "ip forward-protocol", "ip http",
-    "ip multicast-routing", "ip pim", "ip route", "ip scp", "ip sla", "ip ssh",
+    "ip multicast-routing", "ip pim", "ip scp", "ip sla", "ip ssh",
     "ip tcp",
     "ipv6 ioam",
     "l2vpn evpn",
@@ -605,6 +605,29 @@ def _check_the_communities(text: str) -> None:
         assert rows == []
 
 
+def _a_route_not_read(words: list[str]) -> bool:
+    """Whether *words* are a static route, by the address its
+    destination begins with, in a form the parser does not read
+    (:func:`_read_by_hand`; ``ip route <prefix>/<length> ...``)."""
+    if words[1:2] != ["route"] or words[0] not in ("ip", "ipv6"):
+        return False
+    rest = words[4:] if words[2:3] == ["vrf"] else words[2:]
+    return bool(rest) and re.match(r"[0-9]|[0-9a-f]*:", rest[0]) is not None and not _read_by_hand(words)
+
+
+def _check_the_routes(text: str, unread: list[tuple[int, list[str]]]) -> list[tuple[int, list[str]]]:
+    """The rows that count static routes whose line is not read count
+    each of *unread* that is one; what is left of *unread*."""
+    routes = [entry for entry in unread if _a_route_not_read(entry[1])]
+    counted = sum(
+        int(found[1])
+        for row in get_codec("cisco_iosxe_cli").parse(text).dropped_tier3_sections
+        if (found := re.match(r"ip route: ([0-9]+) route\(s\) in .* whose line is not read", row))
+    )
+    assert counted >= len(routes), routes
+    return [entry for entry in unread if entry not in routes]
+
+
 def _rows_of_this_kind(tree_rows: list[str], text: str) -> list[str]:
     """The rows of *tree_rows* that the walk of the top level could
     have made: not a detector's, not a header's (``interface ...``),
@@ -624,12 +647,13 @@ def _rows_of_this_kind(tree_rows: list[str], text: str) -> list[str]:
 def _check_every_unread_line_is_said(text: str) -> None:
     """Each line nothing translates is said by a row of its kind or
     counted in the row for lines with no known command, and each such
-    row says a line nothing translates."""
+    row says a line nothing translates.  A static route that is not
+    read is counted in a row of the routes' own."""
     tree = get_codec("cisco_iosxe_cli").parse(text)
     _check_the_communities(text)
     rows = _rows_of_this_kind(tree.dropped_tier3_sections, text)
     named = [row for row in rows if not _COUNTS_UNKNOWN.search(row)]
-    unread = _unread_lines(text)
+    unread = _check_the_routes(text, _unread_lines(text))
     uncounted = [(n, words) for n, words in unread if not any(_says(r, words) for r in named)]
     for row in named:
         assert any(_says(row, words) for _, words in unread), row

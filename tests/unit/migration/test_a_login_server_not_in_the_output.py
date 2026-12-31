@@ -214,7 +214,7 @@ def test_a_server_in_no_output_holds_the_job(row: str, source: str, statement: s
         f"(`{named}`); set them up by hand"
     )]
     assert "asks login servers (RADIUS, TACACS+ or LDAP)" in (job.error or "")
-    assert "row(s) of what was not translated say which" not in (job.error or "")
+    assert "row(s) of what was not translated say what is missing" not in (job.error or "")
     assert _ONE not in (job.rendered or "")
 
 
@@ -339,7 +339,7 @@ class TestOneRowAJob:
         ))
         [said] = _said(job)
         assert "(`tacacs-server host`)" in said
-        assert "row(s) of what was not translated say which" in (job.error or "")
+        assert "row(s) of what was not translated say what is missing" in (job.error or "")
         assert "asks login servers (RADIUS, TACACS+ or LDAP)" in (job.error or "")
 
     def test_one_server_is_written_and_the_others_are_not(self) -> None:

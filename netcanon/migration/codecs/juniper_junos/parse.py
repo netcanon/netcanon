@@ -77,7 +77,11 @@ no next hop (``discard``, ``reject``, ``receive``), a next hop at
 a preference the tree does not hold, and a qualified next hop
 with a metric of its own at the preference of another next hop
 of the route -- is left out, and one row a kind counts them
-(:func:`_static_routes_not_held_rows`).  A route's preference
+(:func:`_static_routes_not_held_rows`).  So is a route with no next
+hop of an address and no other of these forms: one that states none,
+or a label-switched path alone (``lsp-next-hop <name>``); beside a
+next hop that is read, such a path is counted by itself
+(:func:`_count_routes_with_no_next_hop`).  A route's preference
 is its distance: a ``qualified-next-hop`` is a next hop at a
 preference of its own, and a ``preference`` of the route, or of
 the block's ``defaults``, is the preference of the rest
@@ -123,7 +127,7 @@ Internal helpers (``_split_words``, ``_tokenise_set``, ``_dispatch_set``,
 ``_apply_routing_instances``, ``_apply_routing_options``,
 ``_apply_static_route``, ``_apply_rib_static_route``,
 ``_apply_static_defaults``, ``_preference``,
-``_resolve_static_preferences``,
+``_resolve_static_preferences``, ``_count_routes_with_no_next_hop``,
 ``_static_routes_not_held_rows``, ``_routes_of_other_tables_row``,
 ``_apply_snmp``, ``_apply_snmp_v3``, ``_get_or_create_v3_user``,
 ``drop_session_lines``, ``_looks_like_blockform``,
@@ -883,6 +887,7 @@ def read_intent(raw: str) -> tuple[CanonicalIntent, str]:  # noqa: C901
     # order, a group's among them: it is resolved once every line
     # has been read.
     _resolve_static_preferences(intent, found)
+    _count_routes_with_no_next_hop(intent, found)
 
     # GAP 9b: preserve both the apply-groups STATEMENT and the
     # GROUP CONTENT so render can re-emit `set groups <G> ...`
@@ -3037,9 +3042,14 @@ class _Found:
         self.routes_not_held: dict[str, set[tuple[str, str, str]]] = {
             kind: set() for kind in (
                 *_STATIC_ROUTE_KINDS_NOT_HELD.values(),
-                "qualified-next-hop", "preference",
+                "qualified-next-hop", "preference", "no-hop-read", "path-beside",
             )
         }
+        # Every static route a line states, by VRF and destination, and
+        # each next hop of one that is a label-switched path, by its
+        # name as well (:func:`_count_routes_with_no_next_hop`).
+        self.stated_routes: set[tuple[str, str]] = set()
+        self.path_hops: set[tuple[str, str, str]] = set()
         # What the lines state of a route's preference: the route's
         # own, by VRF and destination; a static block's
         # ``defaults``, by VRF and family; and each qualified next
@@ -5823,7 +5833,7 @@ def _apply_routing_instances(
     # ``<name>.inet6.0`` (:func:`_apply_rib_static_route`).
     if head == "routing-options" and (
         (
-            len(rest) >= 5
+            len(rest) >= 4
             and rest[1] == "static"
             and rest[2] == "route"
             and _apply_static_route(rest[3:], ri_name, intent, found)
@@ -5949,7 +5959,7 @@ def _apply_routing_options(
     (:func:`_apply_static_route`), and the same under ``rib inet.0``
     or ``rib inet6.0`` (:func:`_apply_rib_static_route`); ``static
     defaults preference <n>`` (:func:`_apply_static_defaults`)."""
-    if len(tokens) >= 4 and tokens[0] == "static" and tokens[1] == "route":
+    if len(tokens) >= 3 and tokens[0] == "static" and tokens[1] == "route":
         _apply_static_route(tokens[2:], "", intent, found)
     elif tokens[:2] == ["static", "defaults"]:
         _apply_static_defaults(tokens[2:], "", "inet", found)
@@ -6015,6 +6025,11 @@ _STATIC_ROUTE_KINDS_NOT_HELD: dict[str, str] = {
 }
 #: The word of the route that discards (above).
 _DISCARD = "discard"
+#: How the word of a next hop that is a label-switched path ends:
+#: ``lsp-next-hop``, ``static-lsp-next-hop``, ``p2mp-lsp-next-hop``,
+#: ``spring-te-lsp-next-hop``.  (``next-hop`` and
+#: ``qualified-next-hop``, which name an address, are asked first.)
+_A_PATH = "-next-hop"
 
 #: The preference of a static route that states none (Juniper,
 #: "preference (Routing Options)": "Default: 5 (for static
@@ -6053,13 +6068,20 @@ def _apply_static_route(
     route of a form the tree has no form for
     (:data:`_STATIC_ROUTE_KINDS_NOT_HELD`) is counted on *found*,
     once by VRF and destination, and is left out.  Any other line of
-    a route (``tag``, ``metric``, ``no-readvertise``) is not read.
+    a route (``tag``, ``metric``, ``no-readvertise``) is not read, and
+    states the route all the same: one no line gives a next hop is
+    counted once every line is read
+    (:func:`_count_routes_with_no_next_hop`).
 
     Returns:
         Whether the line was a line of a route the tree holds.
     """
     dest = words[0]
-    if "/" not in dest or len(words) < 2:
+    if "/" not in dest:
+        return False
+    if found is not None:
+        found.stated_routes.add((vrf, dest))
+    if len(words) < 2:
         return False
     form = words[1]
     if form == "preference":
@@ -6099,9 +6121,36 @@ def _apply_static_route(
             ))
         return True
     kind = _STATIC_ROUTE_KINDS_NOT_HELD.get(form)
-    if kind is not None and found is not None:
+    if found is None:
+        return False
+    if kind is not None:
         found.routes_not_held[kind].add((vrf, dest, ""))
+    elif form.endswith(_A_PATH):
+        found.path_hops.add((vrf, dest, " ".join(words[1:3])))
     return False
+
+
+def _count_routes_with_no_next_hop(intent: CanonicalIntent, found: _Found) -> None:
+    """Count on *found* the static routes a line states and no line
+    gives a next hop the tree holds.
+
+    Asked once every line is read and the preferences are resolved: a
+    route's lines come in any order.  A route that is in the tree, or
+    that another kind of row counts, is not one of them.  A
+    label-switched path beside a next hop that IS in the tree is
+    counted by itself: the route is in the output, one of its paths is
+    not.
+    """
+    in_the_tree = {(route.vrf, route.destination) for route in ticked(intent.static_routes)}
+    counted = {
+        (vrf, dest)
+        for routes in found.routes_not_held.values() for vrf, dest, _ in ticked(routes)
+    }
+    for vrf, dest in ticked(found.stated_routes - in_the_tree - counted):
+        found.routes_not_held["no-hop-read"].add((vrf, dest, ""))
+    for vrf, dest, path in ticked(found.path_hops):
+        if (vrf, dest) in in_the_tree:
+            found.routes_not_held["path-beside"].add((vrf, dest, path))
 
 
 def _apply_static_defaults(
@@ -6274,15 +6323,16 @@ def _routes_of_other_tables_row(routes: set[tuple[str, str, str]]) -> list[str]:
     """The row of ``dropped_tier3_sections`` for the static routes of
     a table other than the main ones (:func:`_apply_rib_static_route`):
     counted, never a table or a destination.  Each is in force on the
-    device, so the row is a section, not a statement left out."""
+    device, so the row is a section, not a statement left out, and it
+    holds the job."""
     if not routes:
         return []
-    return [
+    return [row_that_holds_the_job(
         f"routing-options rib: {len(routes)} static route(s) of a "
         "routing table other than inet.0 and inet6.0 (<instance>.inet.0 "
         "and <instance>.inet6.0 in a routing instance): the tree holds "
         "the routes of those tables alone; not translated"
-    ]
+    )]
 
 
 def _static_routes_not_held_rows(
@@ -6291,33 +6341,49 @@ def _static_routes_not_held_rows(
     """The rows of ``dropped_tier3_sections`` for the static routes
     the tree has no form for (:func:`_apply_static_route`): one a
     kind, counted, never a destination.  Each route is in force on
-    the device, so each row is a section, not a statement left out."""
+    the device, so each row is a section, not a statement left out,
+    and holds the job -- also where the route's other next hops are in
+    the output."""
     head = "routing-options static"
     rows = next_hop_elsewhere_rows(
         head, len(routes_not_held["next-table"]), "next-table <table>",
     )
     if routes_not_held["no-next-hop"]:
-        rows.append(
+        rows.append(row_that_holds_the_job(
             f"{head}: {len(routes_not_held['no-next-hop'])} reject or "
             "receive route(s): the tree's route that discards answers "
             "nothing and goes to no Routing Engine; not translated"
-        )
+        ))
     if routes_not_held["qualified-next-hop"]:
-        rows.append(
+        rows.append(row_that_holds_the_job(
             f"{head}: {len(routes_not_held['qualified-next-hop'])} "
             "qualified next hop(s) with a metric of their own at the "
             "preference of another next hop of the route "
             "(qualified-next-hop <address> metric <n>): the tree holds "
             "no such metric, and whether it decides which of them Junos "
             "uses is not established; not translated"
-        )
+        ))
     if routes_not_held["preference"]:
-        rows.append(
+        rows.append(row_that_holds_the_job(
             f"{head}: {len(routes_not_held['preference'])} next hop(s) "
             "at a preference the tree does not hold (preference 0, or "
             "255 and above): the tree holds a distance of 1 to 254; "
             "not translated"
-        )
+        ))
+    if routes_not_held["no-hop-read"]:
+        rows.append(row_that_holds_the_job(
+            f"{head}: {len(routes_not_held['no-hop-read'])} route(s) with "
+            "no next hop that is an address (none stated, or a "
+            "label-switched path alone, lsp-next-hop <name>): the tree has "
+            "no form for one; not translated"
+        ))
+    if routes_not_held["path-beside"]:
+        rows.append(row_that_holds_the_job(
+            f"{head}: {len(routes_not_held['path-beside'])} next hop(s) "
+            "that are a label-switched path (lsp-next-hop <name>) of a "
+            "route with another next hop: the route is in the output "
+            "without them; not translated"
+        ))
     return rows
 
 

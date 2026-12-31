@@ -1875,10 +1875,11 @@ class _RoutesNotHeld:
 
     def rows(self) -> list[str]:
         """The rows, in a bounded number: the disabled routes through
-        :func:`left_out_rows`, the others one row a kind."""
+        :func:`left_out_rows`, the others one row a kind.  Those are in
+        force on the firewall, so their rows hold the job."""
         rows = left_out_rows(self.disabled, rest="disabled-route")
         rows.extend(
-            f"{self.head}: {count} {_ROUTES_NOT_HELD[kind]}"
+            row_that_holds_the_job(f"{self.head}: {count} {_ROUTES_NOT_HELD[kind]}")
             for kind, count in self.counts.items() if count
         )
         return rows

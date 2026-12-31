@@ -200,6 +200,7 @@ from .._helpers import (
 from .._hsrp import Unread, group_number
 from .._input_shape import detect_input_shape
 from .._one_interface import one_interface, rows_of_headers
+from .._route_words import states_a_route, unread_routes_row, vrf_of_a_route
 from .._scanner import Body, first_flat_stanza, scan_stanzas, without_text_bodies
 from ..base import ParseError
 from . import port_names as _port_names
@@ -414,11 +415,6 @@ _MANAGEMENT_VRF = "management"
 #: range is 1 to 255, and a longer run (or a digit of another script)
 #: is no distance of the switch's.
 _ROUTE_DISTANCE_RE = re.compile(r"[0-9]{1,10}")
-
-#: The row for the route lines :func:`_parse_static_routes` leaves out,
-#: counted, never a destination, a VRF or a line.  Each is in force on
-#: the switch, so the row is a section, not a statement left out.
-_ROUTES_NOT_READ_ROW = "ip route: {count} route line(s) whose next hop is not read; not translated"
 
 # ---------------------------------------------------------------------------
 # Local users + SNMP (Phase 3a)
@@ -1174,6 +1170,7 @@ _TOP_LEVEL_READERS: tuple[Callable[[str], object], ...] = (
     _IP_ROUTE_RE.match,
     _IPV6_ROUTE_RE.match,
     _MGMT_ROUTE_RE.match,
+    states_a_route,
     _USERNAME_RE.match,
     _SNMP_COMMUNITY_RE.match,
     _SNMP_LOCATION_RE.match,
@@ -2236,7 +2233,7 @@ def _split_nexthop(rest: str) -> tuple[str, str, int] | None:
     Returns:
         The next hop, or ``None`` for a tail that is no next hop the
         parser reads: no address and no interface, an ``interface``
-        keyword with no number after it, a null interface beside an
+        keyword or a word that is no address with no number to it, a null interface beside an
         address, a distance that is no number of the switch's, or a
         word after the distance.  Such a route is left out and counted
         in a row (:func:`_parse_static_routes`), never read in part.
@@ -2264,7 +2261,11 @@ def _split_nexthop(rest: str) -> tuple[str, str, int] | None:
         else:
             second = None
         interface = _interface_name(first, second)
-    if keyword and not any(c.isdigit() for c in interface):
+    # A word with no number in it is no interface's name, but for the
+    # management route's own.
+    if (keyword or interface.lower() not in ("", "managementethernet")) and not any(
+        c.isdigit() for c in interface
+    ):
         return None
     if interface and not gateway and words and _is_address(words[0]):
         gateway = words.pop(0)
@@ -2287,13 +2288,15 @@ def _parse_static_routes(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
     synthetic unit test instead.
 
     Returns:
-        The routes, and the row for the route lines whose next hop
-        :func:`_split_nexthop` does not read (:data:`_ROUTES_NOT_READ_ROW`;
-        none where every line is read).  Such a line is left out whole:
-        read in part, its words were an interface's name.
+        The routes, and the row for the route lines that are not read
+        (:func:`unread_routes_row`; none where every line is): no
+        pattern takes the line, or :func:`_split_nexthop` does not read
+        what follows the destination.  Such a line is left out whole:
+        read in part, its words were an interface's name.  The route is
+        in force on the switch, so the row holds the job.
     """
     routes: list[CanonicalStaticRoute] = []
-    not_read: set[str] = set()
+    not_read: dict[str, str] = {}
     for line in ticked(raw.splitlines()):
         m6 = _IPV6_ROUTE_RE.match(line)
         mm = None if m6 else _MGMT_ROUTE_RE.match(line)
@@ -2312,10 +2315,13 @@ def _parse_static_routes(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
             destination = f"{m4.group('dest')}/{int(plen)}"
             vrf, rest = m4.group("vrf") or "", m4.group("rest")
         else:
+            in_vrf = vrf_of_a_route(line)
+            if in_vrf is not None:
+                not_read[line.strip()] = in_vrf
             continue
         next_hop = _split_nexthop(rest)
         if next_hop is None:
-            not_read.add(line.strip())
+            not_read[line.strip()] = vrf
             continue
         gateway, iface, metric = next_hop
         routes.append(CanonicalStaticRoute(
@@ -2325,8 +2331,12 @@ def _parse_static_routes(raw: str) -> tuple[list[CanonicalStaticRoute], list[str
             metric=metric,
             vrf=vrf,
         ))
-    rows = [_ROUTES_NOT_READ_ROW.format(count=len(not_read))] if not_read else []
-    return routes, rows
+    if not not_read:
+        return routes, []
+    return routes, [unread_routes_row(
+        "ip route", len(not_read), dict.fromkeys(not_read.values()),
+        "its destination, its next hop or a word after it",
+    )]
 
 
 def _parse_local_users(raw: str) -> list[CanonicalLocalUser]:

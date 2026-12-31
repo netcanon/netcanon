@@ -3040,9 +3040,10 @@ def _routes_not_held_rows(not_held: dict[str, set[str]]) -> list[str]:
     """The rows of ``dropped_tier3_sections`` for the routes
     :func:`_parse_static_routes` left out: one a kind, counted, never
     a destination, a VRF or a line.  Each is in force on the switch, so
-    the row is a section, not a statement left out."""
+    the row is a section, not a statement left out, and it holds the
+    job."""
     return [
-        f"ip route: {len(not_held[kind])} {text}"
+        row_that_holds_the_job(f"ip route: {len(not_held[kind])} {text}")
         for kind, text in _ROUTES_NOT_HELD.items()
         if not_held.get(kind)
     ]

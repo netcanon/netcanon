@@ -208,9 +208,8 @@ that are not read ...`, `... to a next-hop group: ...`, `... with label:
 ...` or `... with track: ...` (NX-OS and EOS, and as `router static:` on
 IOS XR) for a route that is missing or that lost what a word
 of its line asks for (compare the source's route lines with the output),
-and `ip route: <n> route
-line(s) whose next hop is not read ...` (OS10) for a route whose next
-hop is in none of the forms Dell gives (the same), and `ip name-server: <n> server(s)
+and the same `ip route: <n>
+route(s) in ... whose line is not read ...` on IOS-XE and OS10 (the same), and `ip name-server: <n> server(s)
 reached in a VRF other than the global table ...` (and its `ntp
 server:`, `logging host:` and like rows on IOS-XE, EOS, NX-OS, IOS XR
 and Junos, `/ip dns:` and `/system ntp client:` on RouterOS, and
@@ -1062,10 +1061,14 @@ does not have"**, the row that begins `login servers:` names the
 statements: set the servers up on the target by hand, with their keys,
 before you rely on them to log in, and keep a local account that works.
 No map settles it.  If it says
-**"The output does not hold every interface, or every interface's
-addresses, as the source has them"**, the rows of the "Detected in source but not
-translated" banner that end `the job is partial for this` name the
-interfaces and say why: a FortiOS or RouterOS interface in a VRF is
+**"The output does not hold every interface, every interface's
+addresses or every static route as the source has them"**, the rows of the "Detected in source but not
+translated" banner that end `the job is partial for this` say what is
+missing and why.  A row about static routes counts routes that are in
+force on the source and not in the output (a next hop in another VRF or
+learned from DHCP, `reject`, a line that is not read): write them on
+the target by hand.  A route the source has disabled is no such row.  Of
+interfaces: a FortiOS or RouterOS interface in a VRF is
 written without its addresses, since no VRF of those two is read, or
 in the global table where the row says so; and the interfaces of a
 Junos logical system or tenant are left out, or written without their

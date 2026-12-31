@@ -931,7 +931,9 @@ the policy locally:
   `cisco_iosxe/not_read.py`, which says of each kind of element which
   children its reader takes (all, the first or the last of a name); a
   reader that starts to take an element adds it there in the same
-  change.)  A
+  change.  A place that states a static route has a row of its own that
+  holds the job, by `cisco_iosxe/static_routes.py`, which a reader of
+  static routes would replace.)  A
   row shows a path
   and never a value: a detector's
   whole-line label is cut after a word that names a secret
@@ -1986,7 +1988,14 @@ the policy locally:
   route that is missing, or that lost what a word asks for, hold the
   job.  Two rules: a word that is not in the table ends the reading,
   and no number after it is taken for the distance; and an interface's
-  name needs a digit, so that no keyword becomes one.
+  name needs a digit, so that no keyword becomes one.  A parser that
+  reads a route line by a pattern (IOS-XE CLI, OS10) asks
+  `vrf_of_a_route(line)` of the lines no pattern takes, and says those in
+  `unread_routes_row`: a line that states a route and is not read is a
+  route in force that is not in the output.  **Every row for a static
+  route in force that a parser leaves out, or for one of its next hops,
+  goes through `row_that_holds_the_job`**; only a route the source has
+  disabled, or does not install, is said without it.
 * **`netcanon/migration/codecs/_vlan_stanzas.py`** -- the `vlan`
   stanzas of a config where one header may open several (`vlan
   20-22,30`: EOS, IOS-XE CLI, NX-OS, AOS-CX).  `VLAN_LIST_RE` is such a

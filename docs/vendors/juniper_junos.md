@@ -1069,16 +1069,21 @@ scenario-distinct EVPN-Type-5 and MPLS L3VPN snapshots).
   (`next-table <table>`, "the next routing table to the
   destination", Juniper, "static (Routing Options)"), a route
   that answers with an ICMP error or goes to the Routing Engine
-  (`reject`, `receive`),
+  (`reject`, `receive`), a route that no line gives a next hop or
+  that has a label-switched path alone (`lsp-next-hop <name>`),
   a next hop at a preference the tree does not hold (0, or 255
   and above) and a `qualified-next-hop` with a `metric` of its
   own at the preference of another next hop of the route are not
-  translated;
+  translated, nor is a label-switched path beside a next hop that is an
+  address (the route is in the output without it), and the job is
+  `partial` (up to 0.9.0 it could say
+  `completed`);
   one row of the Tier-3 banner a kind says how many, in the
   global table and in a routing instance.  Write them on the
   target by hand.  A static route of a table that is not `inet.0`
   or `inet6.0` (the instance's own two, in a routing instance) is
-  left out as well, and one row counts them.  ⚠️ Up to 0.7.7 they
+  left out as well, and one row counts them, with the job `partial`.
+  ⚠️ Up to 0.7.7 they
   were left out and nothing said so.
 - **A route of `discard` is the route that discards.**  It drops
   what it matches and answers nothing, and it is written onto each

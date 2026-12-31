@@ -344,8 +344,8 @@ def test_a_job_with_both_kinds_of_row_says_both_with_its_own_count() -> None:
     )
     job = _job("cisco_iosxe_cli", "arista_eos", _text("cisco_iosxe_cli", *_CLI["cisco_iosxe_cli"]) + borrows)
     assert len([row for row in job.dropped_tier3_sections if holds_the_job(row)]) == 3
-    assert "The output does not hold every interface, or every interface's addresses" in job.error
-    assert "; 2 row(s) of what was not translated say which interfaces, and why." in job.error
+    assert "The output does not hold every interface, every interface's addresses" in job.error
+    assert "; 2 row(s) of what was not translated say what is missing, and why." in job.error
     assert "; 1 row(s) of what was not translated name each." in job.error
 
 

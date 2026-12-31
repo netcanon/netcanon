@@ -1010,7 +1010,10 @@ _NO_ROUTE_OUT_THE_VLAN = {
 
 #: The row for a route line whose next hop the OS10 parser does not
 #: read, written out here.
-_OS10_ROUTE_NOT_READ = "ip route: {count} route line(s) whose next hop is not read; not translated"
+_OS10_ROUTE_NOT_READ = (
+    "ip route: {count} route(s) in {where} whose line is not read, for its destination, its "
+    "next hop or a word after it: not in the output; the job is partial for this"
+)
 
 
 def _os10_route_words(line: str) -> list[tuple]:
@@ -1139,9 +1142,11 @@ class TestAnOs10RouteOutAnInterface:
         codec, and no route to the destination is in its output."""
         tree = get_codec("dell_os10").parse(f"{line}\n{line}\nip route 203.0.113.0/24 10.1.0.2\n")
         assert [r.destination for r in tree.static_routes] == ["203.0.113.0/24"]
-        assert tree.dropped_tier3_sections == [_OS10_ROUTE_NOT_READ.format(count=1)]
+        said = _OS10_ROUTE_NOT_READ.format(count=1, where="the global table")
+        assert tree.dropped_tier3_sections == [said]
         job = _job("dell_os10", f"hostname os1\n{line}\nip route 203.0.113.0/24 10.1.0.2\n", "cisco_nxos")
-        assert _OS10_ROUTE_NOT_READ.format(count=1) in job.dropped_tier3_sections
+        assert said in job.dropped_tier3_sections
+        assert job.status == MigrationJobStatus.partial
         assert _lines_with(job.rendered, "198.51.100.0/24") == []
 
     @pytest.mark.parametrize(
@@ -1218,6 +1223,7 @@ def _dhcp_row(family: str, count: int) -> str:
     return (
         f"{family} route: {count} route(s) whose next hop is learned from DHCP "
         f"({family} route ... dhcp): the tree has no form for one; not translated"
+        "; the job is partial for this"
     )
 
 
@@ -1856,7 +1862,7 @@ def _elsewhere(count: int) -> str:
     return (
         f"router static: {count} route(s) whose next hop is in another VRF "
         "(<prefix> vrf <name> <next hop>): the tree has no form for a next "
-        "hop outside the route's own VRF; not translated"
+        "hop outside the route's own VRF; not translated; the job is partial for this"
     )
 
 

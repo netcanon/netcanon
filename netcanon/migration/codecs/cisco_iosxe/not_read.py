@@ -18,6 +18,10 @@ below it is stood for by its row.  A ``<state>`` container is the
 device's operational state, not its configuration, and has no row.
 Where a reader takes the first (or the last) of several elements of
 one name, each of the others is not read, and has the row.
+
+None of these rows holds the job.  A static route is in one of them by
+an element above it alone, so :mod:`.static_routes` has a row for it
+that does.
 """
 
 from __future__ import annotations

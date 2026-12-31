@@ -76,7 +76,7 @@ from types import ModuleType
 
 import pytest
 
-from netcanon.migration._tier3_detection import left_out_rows
+from netcanon.migration._tier3_detection import left_out_rows, row_that_holds_the_job
 from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalStaticRoute
 from netcanon.migration.codecs import _scanner
 from netcanon.migration.codecs.arista_eos import parse as eos_parse
@@ -1440,8 +1440,11 @@ BEFORE: dict[str, str] = {
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
-    # was "ab1f0cce8811".
-    "real/cisco_iosxe/batfish_cisco_ip_route.txt": "8c473f531317",
+    # was "ab1f0cce8811".  And again, by its rows for routes and nothing
+    # else (test_a_static_route_left_out_holds_the_job.py): the route line
+    # with no next hop is counted, not shown as `ip route`, and both rows
+    # hold the job: was "8c473f531317".
+    "real/cisco_iosxe/batfish_cisco_ip_route.txt": "c83001347365",
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
     "real/cisco_iosxe/batfish_cisco_snmp.txt": "13c974a989d2",
     # Moved on purpose, by its one VRRP group's version and nothing
@@ -1474,7 +1477,10 @@ BEFORE: dict[str, str] = {
     # "0052ea1b1707".
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "0ba06243e652".
-    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "01422cca7726",
+    # And again, by the end of one row and nothing else: its routes
+    # learned from DHCP hold the job
+    # (test_a_static_route_left_out_holds_the_job.py): was "01422cca7726".
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "a393f3c495f3",
     # Moved on purpose, by a row and nothing else: `switch 1 provision
     # c9300-24ux` is listed among the sections not translated
     # (TestCatalystStack): was "7192fbc5fd5e".
@@ -1735,6 +1741,16 @@ def _take_out_borrowed_address_rows(tree: CanonicalIntent) -> int:
     return len(rows) - len(tree.dropped_tier3_sections)
 
 
+def _let_the_route_rows_hold_nothing(tree: CanonicalIntent) -> None:
+    """Take from each row about static routes the words that hold the
+    job, as the rows read up to 0.9.0."""
+    holds = row_that_holds_the_job("")
+    tree.dropped_tier3_sections = [
+        row.removesuffix(holds) if row.startswith("ip route: ") else row
+        for row in tree.dropped_tier3_sections
+    ]
+
+
 LEAF = "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt"
 
 
@@ -1761,6 +1777,7 @@ def test_an_input_moved_by_its_borrowed_address_rows_alone(path: str) -> None:
     codec, ports, pinned = BEFORE_THE_BORROWED_ADDRESS_ROWS[path]
     tree = _parse(codec, _read(path))
     assert _take_out_borrowed_address_rows(tree) == ports
+    _let_the_route_rows_hold_nothing(tree)
     if path == LEAF:
         _mark_the_leafs_front_port(tree)
     before = tree.model_dump(mode="json", exclude_defaults=True)

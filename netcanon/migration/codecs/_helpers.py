@@ -2921,7 +2921,7 @@ def next_hop_elsewhere_rows(head: str, count: int, form: str) -> list[str]:
     that said nothing.  The parser leaves it out, and one row says how
     many and in what form, for the operator to find each line.  The
     route is in force on the source, so the row is a section, not a
-    statement left out.
+    statement left out, and it holds the job.
 
     Args:
         head: Where the routes are, as the row begins (``ip route``,
@@ -2934,11 +2934,11 @@ def next_hop_elsewhere_rows(head: str, count: int, form: str) -> list[str]:
     """
     if not count:
         return []
-    return [
+    return [row_that_holds_the_job(
         f"{head}: {count} route(s) whose next hop is in another VRF "
         f"({form}): the tree has no form for a next hop outside the "
         "route's own VRF; not translated"
-    ]
+    )]
 
 
 def vrf_named(words: Sequence[str], keywords: frozenset[str]) -> str | None:

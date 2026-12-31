@@ -456,7 +456,8 @@ XML element mapping:
   `<interfaces><lan><blockpriv>`, `<interfaces><wan><spoofmac/>`,
   `<dhcpd><lan><staticmap>`, `<system><user><descr>`,
   `<system><user><authorizedkeys>`,
-  `<gateways><gateway_item><interface>`, `<gateways><gateway_item><weight>`,
+  `<gateways><gateway_item><interface>` (but for a default gateway an
+  interface learns, where it says which), `<gateways><gateway_item><weight>`,
   a setting of `<snmpd>` or of the os-net-snmp plugin other than
   those it reads (`<OPNsense><netsnmp><user>`).  A child several
   elements hold is one row.  Until the same day nothing a reader
@@ -564,6 +565,14 @@ Provenance in
   a locked account was written onto every target as one anybody with
   its password could log in with, and a DHCP zone with no `<enable>`
   was written as a server: translate such a config again.
+- **A static route in force that is in no output makes the job
+  `partial`** (after 0.9.0).  A row says so for a route with no
+  `<network>` or no `<gateway>`, for one through a gateway with no
+  address (a disabled gateway among them), and for a default gateway
+  whose address is not an address or is learned by an interface other
+  than by DHCP (PPPoE, say).  A gateway that is not the default and that
+  no route goes through has a row too, and holds nothing.  Up to 0.9.0
+  such a job could say `completed`.
 - **A user whose password cannot be carried is left out** as a target,
   with an XML comment in its place.  Up to 0.7.7 the `<user>` element
   stayed, with no `<password>`.  A password the source holds as typed

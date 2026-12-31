@@ -470,7 +470,7 @@ def test_an_eos_next_hop_of_any_kind_is_read_or_counted(family: int, vrf: str) -
     for kind, words in _EOS_ROWS.items():
         [row] = [r for r in rows if words in r]
         assert row.startswith(f"ip route: {counts[kind]} route(s)"), (kind, row)
-        assert row.endswith(_HOLDS) is (kind != "elsewhere")
+        assert row.endswith(_HOLDS), kind
         assert "NHG1" not in row and "192.0.2" not in row and "fe80" not in row
 
 

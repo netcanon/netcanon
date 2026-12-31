@@ -1061,6 +1061,13 @@ Recorded here because they change how you should read a migration report:
    management VRF only.  In the reference corpus it outnumbers `ip
    route` 8:2, so treating it as a normal static route would put a
    management-only default into the global RIB.
+3. **A route line that is not read holds the job.**  `ip route`, `ipv6
+   route` and `management route` lines with no next hop, with a word
+   that is neither an address nor an interface in its place, with a
+   destination that is no prefix or with a word the parser does not know
+   after the distance are counted in one row that names their VRF.  Up to
+   0.9.0 a line with no next hop was not in it, and the job could say
+   `completed`.
 
 ## See also
 

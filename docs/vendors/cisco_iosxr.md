@@ -737,8 +737,8 @@ a VRF, in jobs that said `completed`.  Detection still reads the text as it came
   warning.  A route whose next hop is in another VRF (`<prefix> vrf
   <name> <next hop>`) is not translated: the tree has no form for
   it, and one `router static: <n> route(s) whose next hop is in
-  another VRF ...` row on the migrate banner counts such routes
-  (up to 0.7.7 it was a route out an interface called `vrf`).  A
+  another VRF ...` row on the migrate banner counts such routes, and
+  the job is `partial` (up to 0.7.7 it was a route out an interface called `vrf`).  A
   header that begins `interface range` or `interface breakout`
   names no one interface: it is not translated, and is listed on the
   migrate banner as a section (up to 0.7.7 it was an interface

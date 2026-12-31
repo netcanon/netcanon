@@ -201,16 +201,18 @@ _ROWS = [
     "disabled, so it installs nothing; not translated)",
     "protocols static: 1 route(s) whose next hop is in another VRF (next-hop <address> vrf "
     "<name>, or interface <name> vrf <name>): the tree has no form for a next hop outside the "
-    "route's own VRF; not translated",
+    "route's own VRF; not translated; the job is partial for this",
     "protocols static: 1 reject route(s): a reject route discards with an ICMP error to the "
-    "sender, which the tree's one discard (a route to Null0) does not say; not translated",
+    "sender, which the tree's one discard (a route to Null0) does not say; not translated"
+    "; the job is partial for this",
     "protocols static: 1 route(s) through the gateway DHCP gives an interface (dhcp-interface "
-    "<name>): the tree has no form for a gateway learned by DHCP; not translated",
+    "<name>): the tree has no form for a gateway learned by DHCP; not translated"
+    "; the job is partial for this",
     "protocols static: 1 route(s) of a routing table other than the main one (table <id>, "
     "which policy routing sends traffic to): the tree has no form for such a table; not "
-    "translated",
+    "translated; the job is partial for this",
     "protocols static: 1 route(s) through SRv6 segments (next-hop <address> segments <list>): "
-    "the tree has no form for a segment list; not translated",
+    "the tree has no form for a segment list; not translated; the job is partial for this",
 ]
 
 

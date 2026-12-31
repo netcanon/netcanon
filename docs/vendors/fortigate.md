@@ -297,7 +297,8 @@ firewall translation is your primary need, see
   or a device, a route to an address object or an Internet service
   (`set dstaddr`, `set internet-service`), one whose gateway is
   learned from DHCP or PPP (`set dynamic-gateway enable`), and an
-  SD-WAN route with neither a gateway nor a device.  A blackhole
+  SD-WAN route with neither a gateway nor a device.  Such a row makes
+  the job `partial` (up to 0.9.0 it could say `completed`).  A blackhole
   route (`set blackhole enable`, no gateway and no device) is the
   tree's route that discards, and is written onto each target in its
   own form at its distance (`Null0` on IOS-XE, NX-OS, EOS and IOS

@@ -140,10 +140,10 @@ class TestTheParser:
     def test_one_row_a_kind_counts_them(self) -> None:
         assert _rows(_ALL) == [
             "ip route: 3 route(s) that discard and answer with an ICMP error (reject): the tree's "
-            "route that discards answers nothing; not translated",
+            "route that discards answers nothing; not translated; the job is partial for this",
             "ip route: 3 route(s) that state no next hop (a keyword where the next hop goes); "
-            "not translated",
-            "ip route: 1 route line(s) not read; not translated",
+            "not translated; the job is partial for this",
+            "ip route: 1 route line(s) not read; not translated; the job is partial for this",
         ]
 
     def test_a_row_names_no_destination_vrf_or_line(self) -> None:

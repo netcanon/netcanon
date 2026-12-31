@@ -123,6 +123,7 @@ from ..registry import register
 from .clock import read_timezone
 from .not_read import not_read_rows
 from .snmp import put_native, read_snmp
+from .static_routes import static_route_rows
 
 if TYPE_CHECKING:
     from ...canonical.intent import CanonicalIntent, CanonicalInterface
@@ -1154,6 +1155,7 @@ class CiscoIOSXECodec(CodecBase):
         intent.dropped_tier3_sections = (
             detect_tier3_sections_iosxe_xml(raw)
             + not_read_rows(root, interfaces_el)
+            + static_route_rows(root)
             + snmp_rows
             + zone_rows
         )

@@ -685,14 +685,14 @@ def run_plan(
             map(len, (left_in_service, in_both_layers, login_servers))
         ) - (guessed := sum(map(holds_the_job, parents_taken)))
         if held:
-            # Ports or addresses a parser left out, or addresses that are
+            # Ports, addresses or routes a parser left out, or addresses that are
             # written where the source does not have them: the tree has
             # nothing the validation report could list, and a row is not a status.
             _hold(job, (
-                "The output does not hold every interface, or every "
-                "interface's addresses, as the source has them; "
-                f"{held} row(s) of what was not translated say which "
-                "interfaces, and why."
+                "The output does not hold every interface, every interface's "
+                "addresses or every static route as the source has them; "
+                f"{held} row(s) of what was not translated say what is "
+                "missing, and why."
             ))
         if left_in_service:
             _hold(job, (

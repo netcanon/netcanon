@@ -25,7 +25,7 @@ import functools
 
 import pytest
 
-from netcanon.migration._tier3_detection import is_left_out_row
+from netcanon.migration._tier3_detection import holds_the_job, is_left_out_row
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -148,7 +148,7 @@ class TestTheParser:
         rows = [row for row in tree.dropped_tier3_sections if row.startswith("routing-options rib")]
         assert len(rows) == 1
         assert rows[0].startswith("routing-options rib: 6 static route(s) of a routing table other")
-        assert not is_left_out_row(rows[0])
+        assert holds_the_job(rows[0]) and not is_left_out_row(rows[0])
         # The row names neither a table nor a destination.
         assert not any(word in rows[0] for word in ("inet.3", "inet6.3", "blue", "2001:db8", "10.77"))
 

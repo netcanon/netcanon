@@ -2418,9 +2418,15 @@ class TestTokensThatAreNotPorts:
         job = run_plan_with_models(ios, ios, _IOS_ROUTES_TO_NOWHERE, same, same)
         assert job.source_ports == ["GigabitEthernet1/0/1", "GigabitEthernet1/0/2"]
         assert job.port_mapping_plan.off_inventory == []
-        assert job.status == MigrationJobStatus.completed
         plain = run_plan_with_overrides(ios, ios, _IOS_ROUTES_TO_NOWHERE, port_rename_map={})
         assert plain.source_ports == job.source_ports
+        # The default route from DHCP is not in the output, which holds
+        # the job; with that line taken out nothing else does.
+        assert job.status == MigrationJobStatus.partial
+        without = _IOS_ROUTES_TO_NOWHERE.replace("ip route 0.0.0.0 0.0.0.0 dhcp\n", "")
+        assert without != _IOS_ROUTES_TO_NOWHERE
+        job = run_plan_with_models(ios, ios, without, same, same)
+        assert job.status == MigrationJobStatus.completed
 
     def test_a_vtep_source_address(self) -> None:
         aoscx = get_codec("aruba_aoscx")

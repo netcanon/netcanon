@@ -3761,6 +3761,9 @@ class _RoutesLeftOut:
       does.  One row counts them, and names no word.
     * A line with no destination that is no default route
       (:func:`_destination`).  One row counts them.
+    * A route that states no gateway and does not discard.  The tree
+      has no form for a route to nowhere in particular, and no target
+      writes one.  One row counts them.
     """
 
     def __init__(self, section: str) -> None:
@@ -3774,44 +3777,57 @@ class _RoutesLeftOut:
         self.discarding = 0
         self.unread = 0
         self.no_destination = 0
+        self.no_gateway = 0
+        #: Whether one of those states a gateway, or discards, and is
+        #: not disabled: it may be a default route in force.
+        self.may_be_a_default = False
 
     def rows(self) -> list[str]:
         """The rows, in a bounded number: the disabled routes through
-        :func:`left_out_rows`, the others one row a kind."""
+        :func:`left_out_rows`, the others one row a kind.  Those are in
+        force on the router, so their rows hold the job; a line with no
+        destination does where it states a gateway or discards."""
         rows = left_out_rows(self.disabled, rest="disabled-route")
         if self.elsewhere:
-            rows.append(
+            rows.append(row_that_holds_the_job(
                 f"{self.section}: {self.elsewhere} route(s) in a routing table "
                 "other than main, or with a gateway resolved in one "
                 "(gateway=<address>@<table>): the routes of a VRF, and no "
                 "VRF of a RouterOS config is read; not translated"
-            )
+            ))
         if self.out_of_a_vrf:
-            rows.append(
+            rows.append(row_that_holds_the_job(
                 f"{self.section}: {self.out_of_a_vrf} route(s) whose gateway "
                 "is an interface in a VRF, and no VRF of a RouterOS config is "
                 "read; not translated"
-            )
+            ))
         if self.discarding:
-            rows.append(
+            rows.append(row_that_holds_the_job(
                 f"{self.section}: {self.discarding} unreachable or prohibit "
                 "route(s), or blackhole route(s) that name a gateway: the "
                 "tree's route that discards answers nothing and names no "
                 "gateway; not translated"
-            )
+            ))
         if self.unread:
-            rows.append(
+            rows.append(row_that_holds_the_job(
                 f"{self.section}: {self.unread} route(s) with a word that is "
                 "no key=value and not blackhole: a flag the parser does not "
                 "read; not translated"
-            )
+            ))
+        if self.no_gateway:
+            rows.append(row_that_holds_the_job(
+                f"{self.section}: {self.no_gateway} route(s) that state no "
+                "gateway: the tree has no form for a route with no next hop; "
+                "not translated"
+            ))
         if self.no_destination:
-            rows.append(
+            row = (
                 f"{self.section}: {self.no_destination} line(s) with no "
                 "destination that are not read as a default route (no gateway, "
                 "an empty dst-address, or a setting that is not a route's own); "
                 "not translated"
             )
+            rows.append(row_that_holds_the_job(row) if self.may_be_a_default else row)
         return rows
 
 
@@ -3857,10 +3873,12 @@ def _parse_ip_route(
             continue
         kv = _parse_kv(line)
         dest = _destination(line, kv, left_out.section)
+        off = kv.get("disabled", "").lower() in ("yes", "true")
         if not dest:
             left_out.no_destination += 1
+            left_out.may_be_a_default |= not off and bool(kv.get("gateway") or _discards(line, kv))
             continue
-        if kv.get("disabled", "").lower() in ("yes", "true"):
+        if off:
             left_out.disabled.append(("disabled-route", [*left_out.words, dest]))
             continue
         table = kv.get("routing-table") or kv.get("routing-mark") or _MAIN_TABLE
@@ -3890,6 +3908,9 @@ def _parse_ip_route(
         gateways = _gateways(kv.get("gateway", ""))
         if gateways is None:
             left_out.elsewhere += 1
+            continue
+        if not gateways:
+            left_out.no_gateway += 1
             continue
         if any(vrfs.holds(gateway.rpartition("%")[2]) for gateway in gateways):
             left_out.out_of_a_vrf += 1
@@ -3924,11 +3945,9 @@ def _gateways(gateway_raw: str) -> list[str] | None:
     the ``@main`` a gateway resolved in the main table may carry; or
     ``None`` where one is resolved in another table.
 
-    An empty value is one gateway, empty: a route with no next hop, as
-    before.  An empty place in a list (``a,,b``) names no gateway.
+    An empty place in a list (``a,,b``) names no gateway, and neither
+    does an empty value: the list is empty for a route that names none.
     """
-    if not gateway_raw:
-        return [""]
     gateways: list[str] = []
     seen: set[str] = set()
     for written in gateway_raw.split(","):
@@ -3938,7 +3957,7 @@ def _gateways(gateway_raw: str) -> list[str] | None:
         if gateway and gateway not in seen:
             seen.add(gateway)
             gateways.append(gateway)
-    return gateways or [""]
+    return gateways
 
 
 def _the_route(

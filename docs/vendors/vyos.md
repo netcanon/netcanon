@@ -562,18 +562,19 @@ real set-form) capture are welcomed via
   installs nothing, and is left out with a `disabled:` row that names
   it, as is `interface <name> disable`.
 - **A route that rejects, takes its gateway from DHCP, is of a
-  policy-routing table, or goes over SRv6 segments is left out and
-  said.**  `reject` ("Emit an ICMP unreachable when matched",
+  policy-routing table, goes over SRv6 segments, or states no next hop
+  is left out and said.**  `reject` ("Emit an ICMP unreachable when matched",
   vyos-1x) answers the sender, which the tree's one discard — a
   route to `Null0`, which `blackhole` ("Silently discard pkts when
   matched") is read as — does not say; `dhcp-interface <name>`
   ("DHCP interface supplying next-hop IP address") has a gateway
   the config does not state; a route under `protocols static table
   <id>` ("Policy route table number") is in a table only policy
-  routing sends traffic to; and an IPv6 next hop's `segments` steer
-  it over SRv6.  The tree has a form for none of them: each is left
+  routing sends traffic to; an IPv6 next hop's `segments` steer
+  it over SRv6; and a `route <prefix>` block may hold no next hop.  The tree has a form for none of them: each is left
   out, and one `protocols static:` row of the Tier-3 banner counts
-  each kind.  Write them on the target by hand.  ⚠️ Up to 0.7.7 each
+  each kind, and the job is `partial` (up to 0.9.0 it could say
+  `completed`).  Write them on the target by hand.  ⚠️ Up to 0.7.7 each
   was dropped with nothing said, and a route with `segments` was
   read and written without them.
 - **A user or community whose NAME holds white space is left out as

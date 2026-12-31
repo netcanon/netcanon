@@ -56,7 +56,8 @@ see [`../../BUG_REPORTING.md`](../../BUG_REPORTING.md)).
   such a route made the job `partial`, as a route out an interface
   still does.  `reject` discards with an ICMP
   error the canonical tree cannot say, so it is not read; it is listed
-  with every other route line the parser does not read.  A route out
+  with every other route line the parser does not read, and such a line
+  makes the job `partial` (up to 0.9.0 it could say `completed`).  A route out
   another interface (a routed port, a LAG, a tunnel) or in a VRF --
   AOS-S has none -- is left out of the output under a `; review:`
   line, and the job is `partial`.  `ip default-gateway` is read as a

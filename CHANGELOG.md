@@ -56,6 +56,24 @@ timestamp if your timezone matters for an audit.
   route to a group, or one whose next hop is not read (`vtep ...`), is left
   out now.  Each is counted in a row, as are routes with `label`, `track`
   or a word that is not known, and the job is `partial`.
+- **A static route that is left out holds the job, from every source.**  A
+  route in force that the output does not have was a row of what was not
+  translated, and up to 0.9.0 the job could say `completed`: one whose
+  next hop is in another VRF or learned from DHCP, one that answers with an
+  ICMP error (`reject`), one of another routing table, a Junos next hop at a
+  preference no output can hold, a FortiOS route to an address object, an
+  OPNsense route through a gateway with no address.  The job is `partial`
+  now.  IOS-XE and Dell OS10 lines that begin as a route and are not read
+  (no next hop, `10.9.0.0/16` where IOS-XE has a mask) are counted in a
+  row that names their VRF, and hold it too; so is an OS10 line with a
+  word as its next hop, which was taken for an interface.  A NETCONF
+  document's static routes, which no reader takes, are a row for each
+  place that states one.  An OPNsense default gateway
+  that an interface learns other than by DHCP had no row at all, nor had
+  a route with no next hop from RouterOS and VyOS.  A Junos route through
+  a label-switched path (`lsp-next-hop`) is counted, also where the route is
+  in the output by its other next hop.  A route
+  the source has disabled is still a row that holds nothing.
 - **A header that names several interfaces holds the job when it has lines
   under it.**  `interface range Gi1/0/1 - 4` with `shutdown` under it was a
   row of what was not translated, and up to 0.9.0 the job could say

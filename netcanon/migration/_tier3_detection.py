@@ -1580,7 +1580,12 @@ def row_that_holds_the_job(row: str) -> str:
     the source configures ports the output does not have, because the
     config does not say which they are (a Junos ``interface-range`` of
     ``ge-0/0/*``), or connects ports the output does not connect (a
-    bridge, :mod:`.codecs._bridges`).  Nothing else says it
+    bridge, :mod:`.codecs._bridges`).  And for one that says a static
+    route in force on the source, or one of its next hops, is not in
+    the output: a route that is stated and not disabled, whether the
+    tree has no form for it or its line is not read.  What decides is
+    the place the route is dropped, never the words of the row.
+    Nothing else says it
     where a program looks: the tree the parser made has no such address
     for the validation report to list, or has one it takes for the
     global table's.  Up to 0.8.2 a FortiOS interface of ``set vrf 5``

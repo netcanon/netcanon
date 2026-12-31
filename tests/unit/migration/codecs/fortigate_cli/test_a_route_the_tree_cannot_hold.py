@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import pytest
 
-from netcanon.migration._tier3_detection import LEFT_OUT_ROWS_SHOWN, is_left_out_row
+from netcanon.migration._tier3_detection import LEFT_OUT_ROWS_SHOWN, holds_the_job, is_left_out_row
 from netcanon.migration.codecs.fortigate_cli import parse as fgt_parse
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJobStatus
@@ -226,6 +226,7 @@ class TestTheRows:
             ("router static", "1"), ("router static", "1"), ("router static", "1"),
             ("router static6", "1"),
         ]
+        assert [holds_the_job(row) for row in rows] == [False] + [True] * 7
         assert "VRF other than 0" in others[0]
         assert "blackhole route(s)" in others[1] and "name a gateway or a device" in others[1]
         assert "address object" in others[2]

@@ -27,7 +27,7 @@ import re
 
 import pytest
 
-from netcanon.migration._tier3_detection import is_left_out_row
+from netcanon.migration._tier3_detection import holds_the_job, is_left_out_row
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.models.migration import MigrationJob, MigrationJobStatus
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -139,7 +139,7 @@ class TestTheParser:
         assert len(rows) == 1
         assert rows[0].startswith("protocols static: 2 route(s) ")
         assert "next-hop <address> vrf <name>" in rows[0]
-        assert not is_left_out_row(rows[0])
+        assert holds_the_job(rows[0]) and not is_left_out_row(rows[0])
 
     @pytest.mark.parametrize("text", [_SET, _BRACE], ids=["set", "brace"])
     def test_a_disabled_next_hop_is_left_out_and_said(self, text) -> None:

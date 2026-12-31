@@ -304,7 +304,7 @@ CONFIG_ROWS = [
 DISCARD_ROW = (
     "ip route: 1 route(s) that discard and answer with an ICMP error "
     "(reject): the tree's route that discards answers nothing; not "
-    "translated"
+    "translated; the job is partial for this"
 )
 
 #: Every row the committed AOS-CX inputs give, together: typed by hand.

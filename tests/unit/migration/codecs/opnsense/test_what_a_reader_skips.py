@@ -37,7 +37,7 @@ from xml.etree import ElementTree as ET
 import pytest
 from defusedxml import ElementTree as DET
 
-from netcanon.migration._tier3_detection import LEFT_OUT_ROWS_SHOWN
+from netcanon.migration._tier3_detection import LEFT_OUT_ROWS_SHOWN, holds_the_job
 from netcanon.migration.codecs.opnsense import parse as pp
 from netcanon.migration.codecs.registry import get_codec
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -76,6 +76,9 @@ TAKES: dict[str, frozenset[str]] = {
         "type", "host", "radius_secret", "radius_auth_port", "radius_acct_port",
     }),
     "_GATEWAY_TAKES": frozenset({"name", "gateway", "disabled", "defaultgw"}),
+    "_DYNAMIC_DEFAULT_TAKES": frozenset({
+        "name", "gateway", "disabled", "defaultgw", "interface", "ipprotocol",
+    }),
     "_ROUTE_TAKES": frozenset({"network", "gateway", "disabled", "descr"}),
     "_VIRTUALIP_TAKES": frozenset({"vip"}),
     "_VLANS_TAKES": frozenset({"vlan"}),
@@ -109,6 +112,11 @@ NO_EFFECT: dict[tuple[str, str], str] = {
         "tells a NAT rule a single address from a network; the address is "
         "written the same either way"
     ),
+    ("_DYNAMIC_DEFAULT_TAKES", "name"): (
+        "a route through a gateway with no address is not translated, "
+        "whatever the gateway is called"
+    ),
+    ("_DYNAMIC_DEFAULT_TAKES", "gateway"): "a gateway that states no address is a dynamic one too",
 }
 
 _A_TAG = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}")
@@ -208,9 +216,31 @@ PLUGIN = "\n".join((
 #: PLUGIN's rows.
 PLUGIN_ROWS = ["<OPNsense><netsnmp><user>", "<OPNsense><netsnmp><general><l3visibility>"]
 
+#: Default gateways an interface learns: by DHCP, by DHCPv6 on an
+#: interface with an IPv4 address of its own, one that is off, and one no
+#: client of the config learns, at a path of its own, since one path has
+#: one row.
+DYNAMIC = (
+    "<opnsense><interfaces><wan><if>igb0</if><enable>1</enable><ipaddr>dhcp</ipaddr></wan>"
+    "<opt1><if>igb1</if><enable>1</enable><ipaddr>192.0.2.1</ipaddr><subnet>24</subnet>"
+    "<ipaddrv6>dhcp6</ipaddrv6></opt1></interfaces><gateways>"
+    "<gateway_item><name>A</name><gateway>dynamic</gateway><defaultgw>1</defaultgw>"
+    "<interface>wan</interface><ipprotocol>inet</ipprotocol></gateway_item>"
+    "<gateway_item><name>B</name><gateway>dynamic</gateway><defaultgw>1</defaultgw>"
+    "<interface>opt1</interface><ipprotocol>inet6</ipprotocol></gateway_item>"
+    "<gateway_item><name>C</name><gateway>dynamic</gateway><defaultgw>1</defaultgw>"
+    "<interface>opt9</interface><disabled>1</disabled></gateway_item>"
+    "</gateways><OPNsense><Gateways>"
+    "<gateway_item><name>D</name><gateway>dynamic</gateway><defaultgw>1</defaultgw>"
+    "<interface>opt9</interface></gateway_item>"
+    "</Gateways></OPNsense></opnsense>"
+)
+
 #: The document each table's children are taken out of: HAND, but for
-#: the plugin's two.
-DOCUMENTS = {"_NETSNMP_TAKES": PLUGIN, "_NETSNMP_GENERAL_TAKES": PLUGIN}
+#: the plugin's two and the dynamic gateway's.
+DOCUMENTS = {
+    "_NETSNMP_TAKES": PLUGIN, "_NETSNMP_GENERAL_TAKES": PLUGIN, "_DYNAMIC_DEFAULT_TAKES": DYNAMIC,
+}
 
 #: HAND's rows, worked out by hand: the readers' own, in the order they
 #: read; then what is turned off, in the same order; then each child a
@@ -231,7 +261,8 @@ HAND_ROWS = [
     "<vlans><vlan> vlan0.20: an 802.1ad (QinQ) tag -- not one 802.1Q tag, so the "
     "VLAN device is not translated",
     "<staticroutes><route>: a static route through a gateway with no address (a "
-    "dynamic one, a disabled one, or one this config does not have), not translated",
+    "dynamic one, a disabled one, or one this config does not have), not translated"
+    "; the job is partial for this",
     "disabled: dhcpd opt1 (the source's DHCP server is not enabled, so it serves "
     "nothing; not translated)",
     "disabled: staticroutes route (a route the source holds disabled, so it "
@@ -271,13 +302,19 @@ def _steps(row: str) -> tuple[str, ...]:
     return tuple(re.findall(r"<([^<>/]+)/?>", row))
 
 
-def _table_of(path: tuple[str, ...]) -> str | None:
+def _is_a_dynamic_default(gateway: ET.Element) -> bool:
+    return gateway.findtext("gateway") == "dynamic" and gateway.findtext("defaultgw") == "1"
+
+
+def _table_of(path: tuple[str, ...], element: ET.Element | None = None) -> str | None:
     """The table of the reader that reads the element at *path*, by the
     lists typed here: the route reader's wherever they are, in any letter
-    case, and the others at their places."""
+    case, and the others at their places.  Which of the two for a gateway
+    is told by *element*."""
     low = tuple(step.lower() for step in path)
     if low[-1:] == ("gateway_item",):
-        return "_GATEWAY_TAKES"
+        dynamic = element is not None and _is_a_dynamic_default(element)
+        return "_DYNAMIC_DEFAULT_TAKES" if dynamic else "_GATEWAY_TAKES"
     if low[-2:] == ("staticroutes", "route"):
         return "_ROUTE_TAKES"
     if low[-1:] == ("gateways",):
@@ -290,17 +327,19 @@ def _table_of(path: tuple[str, ...]) -> str | None:
     return None
 
 
-def _without(text: str, gone: Callable[[tuple[str, ...], ET.Element], bool]) -> tuple[str, str]:
+def _without(
+    text: str, gone: Callable[[tuple[str, ...], ET.Element, ET.Element], bool],
+) -> tuple[str, str]:
     """*text*'s document written again, whole and with each child that
-    *gone* names (given the path of its parent and the child) taken out,
-    wherever it is."""
+    *gone* names (given its parent's path, its parent and the child) taken
+    out, wherever it is."""
     def rewrite(cut: bool) -> str:
         root = DET.fromstring(_the_document(text))
         stack: list[tuple[tuple[str, ...], ET.Element]] = [((), root)]
         while stack:
             path, element = stack.pop()
             for child in list(element):
-                if cut and path and gone(path, child):
+                if cut and path and gone(path, element, child):
                     element.remove(child)
                     continue
                 stack.append(((*path, _shown(child.tag)), child))
@@ -348,7 +387,12 @@ def _check_the_rows_name_nothing_read(text: str) -> list[str]:
     rows = _rows(text)
     skipped = _skipped(rows)
     named = {_steps(row) for row in skipped}
-    whole, cut = _without(text, lambda path, child: (*path, _shown(child.tag)) in named)
+    whole, cut = _without(
+        text,
+        # A path the row of one gateway names is read in another.
+        lambda path, element, child: (*path, _shown(child.tag)) in named
+        and not (_is_a_dynamic_default(element) and child.tag in TAKES["_DYNAMIC_DEFAULT_TAKES"]),
+    )
     assert (cut != whole) == bool(skipped)
     assert _tree(cut) == _tree(whole)
     assert [row for row in _rows(cut) if not _of_a_locked_account(row)] == [
@@ -362,7 +406,7 @@ def _check_the_child_moves(table: str, tag: str) -> None:
     the table's document, the tree or the readers' own rows move."""
     whole, cut = _without(
         DOCUMENTS.get(table, HAND),
-        lambda path, child: _table_of(path) == table and child.tag == tag,
+        lambda path, element, child: _table_of(path, element) == table and child.tag == tag,
     )
     assert cut != whole, (table, tag)
     assert _outcome(cut) != _outcome(whole), (table, tag)
@@ -394,7 +438,8 @@ def test_each_child_a_reader_takes_moves_the_tree(table: str, tag: str) -> None:
     effect."""
     if (table, tag) in NO_EFFECT:
         whole, cut = _without(
-            HAND, lambda path, child: _table_of(path) == table and child.tag == tag,
+            DOCUMENTS.get(table, HAND),
+            lambda path, element, child: _table_of(path, element) == table and child.tag == tag,
         )
         assert cut != whole
         assert _outcome(cut) == _outcome(whole), NO_EFFECT[(table, tag)]
@@ -657,11 +702,12 @@ def test_a_server_that_is_not_radius_names_its_type_only(kind: str, row: str) ->
          "<laggs><lagg>: a LAGG with no <laggif>, not translated"),
         ("<staticroutes><route><network>203.0.113.0/24</network></route></staticroutes>",
          "<staticroutes><route>: a static route with no <network> or no <gateway>, "
-         "not translated"),
+         "not translated; the job is partial for this"),
         ("<staticroutes><route><network>203.0.113.0/24</network><gateway>GW9</gateway>"
          "</route></staticroutes>",
          "<staticroutes><route>: a static route through a gateway with no address (a "
-         "dynamic one, a disabled one, or one this config does not have), not translated"),
+         "dynamic one, a disabled one, or one this config does not have), not translated"
+         "; the job is partial for this"),
         ("<gateways><gateway_item><name>GW</name><gateway>192.0.2.254</gateway>"
          "</gateway_item></gateways>",
          "<gateways><gateway_item>: a gateway that is not the default and that no "
@@ -670,6 +716,14 @@ def test_a_server_that_is_not_radius_names_its_type_only(kind: str, row: str) ->
          "</gateway_item></Gateways></OPNsense>",
          "<OPNsense><Gateways><gateway_item>: a gateway whose <gateway> is not an "
          "address, not translated"),
+        ("<gateways><gateway_item><name>GW</name><gateway>fakeName</gateway>"
+         "<defaultgw>1</defaultgw></gateway_item></gateways>",
+         "<gateways><gateway_item>: a gateway whose <gateway> is not an address, "
+         "not translated; the job is partial for this"),
+        ("<gateways><gateway_item><name>GW</name><gateway>dynamic</gateway>"
+         "<defaultgw>1</defaultgw></gateway_item></gateways>",
+         "<gateways><gateway_item>: a default gateway that an interface learns other "
+         "than by DHCP, not translated; the job is partial for this"),
     ],
 )
 def test_an_element_a_reader_cannot_read_is_said(body: str, row: str) -> None:
@@ -685,11 +739,17 @@ def test_a_dynamic_gateway_is_read() -> None:
     """A gateway learned by DHCP is read: the interface that learns it
     is a DHCP client.  What else it holds is a row."""
     text = (
-        "<opnsense><gateways><gateway_item><name>WAN_DHCP</name><gateway>dynamic</gateway>"
-        "<defaultgw>1</defaultgw><monitor_disable>1</monitor_disable></gateway_item>"
-        "</gateways></opnsense>"
+        "<opnsense><interfaces><wan><enable/><if>igb0</if><ipaddr>{ipaddr}</ipaddr></wan>"
+        "</interfaces><gateways><gateway_item><name>WAN_GW</name><gateway>dynamic</gateway>"
+        "<interface>wan</interface><defaultgw>1</defaultgw>"
+        "<monitor_disable>1</monitor_disable></gateway_item></gateways></opnsense>"
     )
-    assert _rows(text) == ["<gateways><gateway_item><monitor_disable>"]
+    setting = "<gateways><gateway_item><monitor_disable>"
+    assert [row for row in _rows(text.format(ipaddr="dhcp")) if "gateway" in row] == [setting]
+    # Learned by PPPoE, no output has the client that would learn it.
+    rows = [row for row in _rows(text.format(ipaddr="pppoe")) if "gateway" in row]
+    assert setting in rows
+    assert [holds_the_job(row) for row in rows if row != setting] == [True]
 
 
 def test_every_dns_server_of_a_dhcp_zone_is_read() -> None:

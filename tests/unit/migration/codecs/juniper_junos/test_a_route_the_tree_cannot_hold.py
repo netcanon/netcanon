@@ -58,7 +58,7 @@ def _no_next_hop_row(count: int) -> str:
     return (
         f"routing-options static: {count} reject or receive route(s): "
         "the tree's route that discards answers nothing and goes to no "
-        "Routing Engine; not translated"
+        "Routing Engine; not translated; the job is partial for this"
     )
 
 
@@ -66,7 +66,7 @@ def _preference_row(count: int) -> str:
     return (
         f"routing-options static: {count} next hop(s) at a preference "
         "the tree does not hold (preference 0, or 255 and above): the "
-        "tree holds a distance of 1 to 254; not translated"
+        "tree holds a distance of 1 to 254; not translated; the job is partial for this"
     )
 
 
