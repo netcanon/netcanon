@@ -252,6 +252,7 @@ CONFIG_ROWS = [
     "set firewall filter PROTECT-RE",
     "set security zones",
     "set policy-options prefix-list LOCAL-NETS",
+    "filter in use: security-zone trust, on interface ge-0/0/1.0; the job is partial for this",
 ]
 
 #: CONFIG as ``show configuration`` prints it, typed by hand.
@@ -595,6 +596,8 @@ def _is_a_filter_in_use(words: list[str]) -> bool:
         return len(rest) > 2 and rest[0] in ("filter", "simple-filter") and rest[1] in (
             "input", "output", "input-list", "output-list",
         )
+    if words[:1] == ["forwarding-options"]:
+        return len(words) == 6 and words[1] == "family" and words[3] in ("filter", "flood")
     return (
         len(words) == 6 and words[0] == "vlans" and words[2:4] == ["forwarding-options", "filter"]
         and words[4] in ("input", "output")

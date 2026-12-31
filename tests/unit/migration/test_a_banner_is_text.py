@@ -1436,7 +1436,9 @@ BEFORE: dict[str, str] = {
     # And again, by its rows for a port's `service instance` and
     # `xconnect` and nothing else
     # (test_a_port_in_a_layer_two_service.py): was "97d039ae4f78".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "135cb8b1eae9",
+    # And again, by its row for a port in a security zone and nothing
+    # else (test_a_filter_in_force_holds_the_job.py): was "135cb8b1eae9".
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "28535b6edfcd",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
@@ -1753,11 +1755,13 @@ def _let_the_route_rows_hold_nothing(tree: CanonicalIntent) -> None:
 
 def _let_the_filter_rows_hold_nothing(tree: CanonicalIntent) -> None:
     """Take from each row about a filter in use the words that hold the
-    job, as the rows read up to 0.9.0."""
+    job, as the rows read up to 0.9.0, which had none for a port in a
+    security zone."""
     holds = row_that_holds_the_job("")
     tree.dropped_tier3_sections = [
         row.removesuffix(holds) if row.startswith("filter in use: ") else row
         for row in tree.dropped_tier3_sections
+        if not row.startswith("filter in use: zone-member security ")
     ]
 
 

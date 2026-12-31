@@ -39,14 +39,25 @@ OPNsense, RouterOS) and a base chain of VyOS 1.4, which filters without
 being applied, state no use apart from the rules.  Such a table has one
 row (:func:`rules_in_force`) with the number of its rules that are in
 force, those that allow included: behind an allow rule stands the drop of
-what no rule takes, which is lost with it.  It shows no rule.
+what no rule takes, which is lost with it.  It shows no rule.  The
+security policies of a Junos SRX are such tables
+(:class:`_JunosPolicies`), one for the zone pairs and one that is global.
+
+A security zone with a port in it is a filter in use as well, with no
+rule and no zone pair stated: ``filter in use: zone-member security
+OUT, on interface Gi1/0/1`` (IOS-XE), ``filter in use: security-zone
+untrust, on interface ge-0/0/0.0`` (a Junos SRX).  A packet from one
+zone to another that no policy takes is dropped (Cisco's guide to its
+zone-based firewall; Juniper's on security policies), and what may
+reach an SRX itself through a port is stated on the port's zone.
 
 Every row holds the job ``partial``: no output holds a filter, whatever
 the target (:func:`._tier3_detection.filter_rows` marks them, where a
 parser takes them).  A filter that is defined and used nowhere has its
 own row only, and holds nothing.
 
-Not read, here or by any row: a filter a QoS policy holds
+Not read, here or by any row: what a Junos logical system or tenant
+holds (``logical-systems``, ``tenants``), a filter a QoS policy holds
 (``service-policy`` on a control plane), the list of IOS XR's HTTP
 server and of IOS-XE's ``snmp-server file-transfer``, VyOS's ``firewall
 global-options state-policy``, RouterOS's ``/interface ethernet switch
@@ -96,11 +107,15 @@ _MORE = " more filters in use; not listed)"
 _HEADERS = (
     "interface", "line", "vlan", "management", "control-plane",
     "system control-plane", "template", "port-profile", "group", "ntp",
+    "zone-pair security",
 )
 
 #: The kinds of place that carry traffic through the device; every other
 #: one guards the device itself.
-_THROUGH = frozenset({"", "interface", "vlan", "template", "port-profile", "group", "zone"})
+_THROUGH = frozenset({
+    "", "interface", "vlan", "template", "port-profile", "group", "zone",
+    "zone-pair security", "forwarding-options", "routing-instance",
+})
 
 #: What the name of a port that leads to the device itself begins with.
 _PORTS_OF_THE_BOX = ("lo0", "mgmt", "management", "fxp0", "em0", "me0", "vme")
@@ -134,7 +149,18 @@ _CLI_USES: tuple[re.Pattern[str], ...] = (
         r"apply access-list (?:ip|ipv6|mac) (?:\"[^\"]*\"|\S+)"
         r"(?: (?:in|out|routed-in|routed-out))?(?!\S)"
     ),
+    # IOS-XE's zone-based firewall: a port in a zone, and the policy of a
+    # zone pair.  A pair with no policy filters nothing of its own.
+    re.compile(r"zone-member security \S+(?!\S)"),
+    re.compile(r"service-policy type inspect \S+(?!\S)"),
+    # The firewall before it, on a port.  UNVERIFIED but for an excerpt of
+    # Cisco's command reference; `ipv6 inspect` is by analogy.  The rules
+    # themselves are `ip inspect name <name> <protocol>`.
+    re.compile(r"(?:ip|ipv6) inspect (?!name )\S+ (?:in|out)(?!\S)"),
 )
+
+#: A word each line of :data:`_CLI_USES` holds.
+_IN_A_CLI_USE = ("access-", "traffic-filter", "inspect ", "zone-member ")
 
 #: A VLAN access map applied (IOS-XE, NX-OS), up to its list of VLANs.
 _VLAN_FILTER = re.compile(r"(vlan filter (?:\S+ ){1,2})vlan-list (?=\S)")
@@ -171,19 +197,43 @@ _SERVER_USES: tuple[re.Pattern[str], ...] = (
 #: What follows an AOS-CX list that is applied to the control plane.
 _CONTROL_PLANE = re.compile(r" control-plane( vrf \S+)?(?!\S)")
 
-#: A Junos filter in use on a unit, on an interface or in a VLAN, in the
-#: set form, its words one space apart.
+#: A Junos filter in use on a unit, on an interface, in a VLAN or on a
+#: forwarding table, in the set form, its words one space apart.
 _JUNOS_USE = re.compile(
     r"set (?:groups (?P<group>\S+) )?"
     r"(?:interfaces (?P<port>(?:interface-range )?\S+)(?: unit (?P<unit>\S+))?"
-    r"|(?:vlans|bridge-domains) (?P<vlan>\S+)(?: forwarding-options)?)"
-    r"(?P<family> family \S+)? (?P<word>filter|simple-filter)"
+    r"|(?:routing-instances (?P<instance>\S+) )?"
+    r"(?:(?:vlans|bridge-domains) (?P<vlan>\S+)(?: forwarding-options)?|forwarding-options))"
+    r"(?P<family> family \S+)? (?P<word>filter|simple-filter|flood)"
     r" (?P<way>input-list|output-list|input|output) (?P<names>.+)"
 )
+
+#: A word each line has that :func:`filters_in_use_junos` looks at.
+_IN_A_JUNOS_USE = ("filter ", "flood ", "apply-groups ", "security zones ", "security policies ")
 
 #: A name in what follows a Junos ``input-list``: a quoted one whole, and
 #: no bracket.
 _JUNOS_NAME = re.compile(r"\"[^\"]*\"|[^\s\[\]\"]+")
+
+#: A port in a security zone of an SRX.
+_JUNOS_ZONE = re.compile(
+    r"set (?:groups (?P<group>\S+) )?security zones "
+    r"(?P<zone>security-zone \S+|functional-zone management) interfaces (?P<port>\S+)"
+)
+
+#: A security policy of an SRX, between two zones or global, or the pair
+#: of zones alone.
+_JUNOS_POLICY = re.compile(
+    r"set (?:groups (?P<group>\S+) )?security policies "
+    r"(?:(?P<all>global)|from-zone (?P<source>\S+) to-zone (?P<to>\S+))"
+    r"(?: policy (?P<name>\S+))?"
+)
+
+#: What an SRX does with a packet no policy takes, where the config
+#: states it.
+_JUNOS_DEFAULT_POLICY = re.compile(
+    r"set (?:groups (?P<group>\S+) )?security policies default-policy (?P<what>\S+)"
+)
 
 #: The groups of a chassis cluster's nodes, which ``${node}`` applies.
 _NODE_GROUPS = frozenset({"node0", "node1"})
@@ -292,9 +342,8 @@ def _cli_use(line: str) -> tuple[str, str, str, bool] | None:
         if match is None:
             return None
         return match[1].rstrip(), "vlan", words[match.end():].replace(", ", ","), False
-    if (
-        "access-" not in line and "traffic-filter" not in line
-        and not line.startswith("snmp-server group ")
+    if not line.startswith("snmp-server group ") and not any(
+        word in line for word in _IN_A_CLI_USE
     ):
         return None
     words = " ".join(line.split())
@@ -360,7 +409,9 @@ def filters_in_use_cli(raw: str, *, flat: bool = False) -> list[str]:
             elif at_the_top and (of_a_server or not flat):
                 uses.add(statement, box=of_a_server)
             elif not (kind == "interface" and name.startswith("preconfigure ")):
-                uses.add(statement, kind, name)
+                # A zone pair with `self` is of the router's own traffic.
+                of_the_box = kind == "zone-pair security" and "self" in name.split()
+                uses.add(statement, kind, name, box=of_the_box)
         elif at_the_top:
             opened = _place(line)
             if opened[0] or not flat:
@@ -373,16 +424,96 @@ def filters_in_use_cli(raw: str, *, flat: bool = False) -> list[str]:
 def is_a_junos_filter_in_use(tokens: Sequence[str]) -> bool:
     """Whether the Junos statement *tokens* (the words after ``set``)
     puts a filter in use where :func:`filters_in_use_junos` looks."""
-    if "filter" not in tokens and "simple-filter" not in tokens:
+    if not {"filter", "simple-filter", "flood"}.intersection(tokens):
         return False
     return _JUNOS_USE.match("set " + " ".join(tokens)) is not None
 
 
+class _JunosPolicies:
+    """The security policies of an SRX: how many are in force between
+    zones and how many are global, and whether it states that it drops
+    what no policy takes.
+
+    A policy is its pair of zones and its name, on however many lines it
+    is.  A group's statement with a wildcard (``<*>``) goes to what is
+    there already: one for the policies of any name makes none, and a
+    named policy for any pair of zones is counted once, where the config
+    has a pair of zones.
+    """
+
+    def __init__(self) -> None:
+        self._between: set[tuple[str, str, str]] = set()
+        self._of_any_pair: set[tuple[str, str, str]] = set()
+        self._global: set[str] = set()
+        self._has_a_pair = False
+        # Whether a group states it, to the last statement.
+        self._default: dict[bool, str] = {}
+
+    def note(self, match: re.Match[str]) -> None:
+        """Note the policy or the pair of zones of :data:`_JUNOS_POLICY`."""
+        name = match["name"] or ""
+        named = bool(name) and "<" not in name
+        if match["all"]:
+            if named:
+                self._global.add(name)
+            return
+        pair = (match["source"], match["to"])
+        any_pair = "<" in "".join(pair)
+        self._has_a_pair |= not any_pair
+        if named:
+            (self._of_any_pair if any_pair else self._between).add((*pair, name))
+
+    def note_the_default(self, match: re.Match[str]) -> None:
+        """Note the statement of :data:`_JUNOS_DEFAULT_POLICY`; one of the
+        config itself stands before a group's."""
+        self._default[match["group"] is not None] = match["what"]
+
+    def rows(self) -> list[str]:
+        """A row for the policies between zones and one for the global."""
+        between = len(self._between) + (len(self._of_any_pair) if self._has_a_pair else 0)
+        default = self._default.get(False) or self._default.get(True, "")
+        also = f"default-policy {default}" if default in ("deny-all", "reject-all") else ""
+        rows = []
+        if between or also:
+            rows.append(rules_in_force("security policies", between, also=also))
+        if self._global:
+            rows.append(rules_in_force("security policies global", len(self._global)))
+        return rows
+
+
+def _junos_groups_applied(lines: Sequence[str]) -> set[str]:
+    """The groups an ``apply-groups`` of *lines* applies, at any level."""
+    applied: set[str] = set()
+    for line in ticked(lines):
+        words = line.replace("[", " ").replace("]", " ").replace('"', "").split()
+        if "apply-groups" in words:
+            applied.update(words[words.index("apply-groups") + 1:])
+    if "${node}" in applied:
+        applied |= _NODE_GROUPS
+    return applied
+
+
+def _junos_place(match: re.Match[str]) -> tuple[str, str, str]:
+    """Where the use *match* of :data:`_JUNOS_USE` is: the kind and the
+    name of the place, and what its statement begins with."""
+    instance = match["instance"]
+    if match["port"] is not None:
+        unit = match["unit"]
+        return "interface", match["port"] if unit is None else f"{match['port']}.{unit}", ""
+    if match["vlan"] is not None:
+        return "vlan", match["vlan"] + (f" (routing-instance {instance})" if instance else ""), ""
+    if instance:
+        return "routing-instance", instance, "forwarding-options"
+    return "forwarding-options", "", ""
+
+
 def filters_in_use_junos(as_read: str) -> list[str]:
     """The rows for the filters in use in a Junos config: on a unit or
-    an interface, for a family or for every one, and in a VLAN.  A list
-    (``input-list``) has a row for each filter, in the order the list
-    has them, which is the order Junos asks them in.
+    an interface, for a family or for every one, in a VLAN, and on a
+    forwarding table; each security zone of an SRX with its ports; and
+    its security policies, counted.  A list (``input-list``) has a row
+    for each filter, in the order the list has them, which is the order
+    Junos asks them in.
 
     A group's statement is in use where the group is applied, and its
     row names the group; one of a group nothing applies has no row.
@@ -393,37 +524,39 @@ def filters_in_use_junos(as_read: str) -> list[str]:
     """
     lines = [
         line for line in ticked(as_read.splitlines())
-        if "filter " in line or "apply-groups " in line
+        if any(word in line for word in _IN_A_JUNOS_USE)
     ]
-    applied: set[str] = set()
-    for line in ticked(lines):
-        words = line.replace("[", " ").replace("]", " ").replace('"', "").split()
-        if "apply-groups" in words:
-            applied.update(words[words.index("apply-groups") + 1:])
-    if "${node}" in applied:
-        applied |= _NODE_GROUPS
+    applied = _junos_groups_applied(lines)
     uses = FiltersInUse()
+    policies = _JunosPolicies()
     for line in ticked(lines):
-        match = _JUNOS_USE.match(" ".join(line.split()))
-        if match is None:
+        words = " ".join(line.split())
+        for pattern in (_JUNOS_USE, _JUNOS_ZONE, _JUNOS_POLICY, _JUNOS_DEFAULT_POLICY):
+            match = pattern.match(words)
+            if match is not None:
+                break
+        else:
             continue
         group = match["group"]
         if group is not None and group.strip('"') not in applied:
             continue
-        if match["port"] is None:
-            kind, name = "vlan", match["vlan"]
+        of_a_group = f" (group {group})" if group is not None else ""
+        if pattern is _JUNOS_POLICY:
+            policies.note(match)
+        elif pattern is _JUNOS_DEFAULT_POLICY:
+            policies.note_the_default(match)
+        elif pattern is _JUNOS_ZONE:
+            # A wildcard puts no port in a zone.
+            if "<" not in match["zone"] + match["port"]:
+                uses.add(match["zone"], "interface", match["port"] + of_a_group)
         else:
-            kind, name = "interface", match["port"]
-            if match["unit"] is not None:
-                name = f"{name}.{match['unit']}"
-        if group is not None:
-            name = f"{name} (group {group})"
-        way = f"{match['family'] or ''} {match['word']} {match['way']}".strip()
-        names = _JUNOS_NAME.findall(match["names"])
-        # `input <name> precedence <n>` names one; a list, each word.
-        for filter_name in names if way.endswith("-list") else names[:1]:
-            uses.add(f"{way} {filter_name}", kind, name)
-    return uses.rows()
+            kind, name, ahead = _junos_place(match)
+            way = f"{ahead}{match['family'] or ''} {match['word']} {match['way']}".strip()
+            names = _JUNOS_NAME.findall(match["names"])
+            # `input <name> precedence <n>` names one; a list, each word.
+            for filter_name in names if way.endswith("-list") else names[:1]:
+                uses.add(f"{way} {filter_name}", kind, f"{name}{of_a_group}".strip())
+    return [*uses.rows(), *policies.rows()]
 
 
 def vyos_filter_in_use(

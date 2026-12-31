@@ -669,11 +669,15 @@ Every lossy path is severity `warn`.
 - **Firewall filters** — `set firewall family inet filter ...`.  A
   filter applied to an interface, a unit or a VLAN makes the job
   `partial`, onto every target, and a row says where.  Up to 0.9.0 it
-  did not.  A filter under `forwarding-options` is not read as one in
-  use: its line is a plain row, which holds no job
-- **Security policies of an SRX** — `set security policies ...`, between
-  zones and `global`.  They have a plain row, and the job can say
-  `completed` without them: write them on the target by hand
+  did not.  So does a filter on a forwarding table
+  (`forwarding-options family inet filter`, in a routing instance too)
+- **Zones and security policies of an SRX** — `set security policies
+  ...`, between zones and `global`, and each `security-zone` with a port
+  in it make the job `partial`, onto every target.  The policies in
+  force are counted (not a deactivated one, nor one of a group that is
+  not applied) and a zone is named with its ports; up to 0.9.0 both were
+  plain rows.  Write them on the target by hand: its ports let through
+  what the zones held back.  What a logical system or a tenant holds is not read
 - **NAT** — `set security nat source rule-set ...`
 - **IPsec VPN** — `set security ipsec ...`
 - **QoS / CoS** — `set class-of-service ...`

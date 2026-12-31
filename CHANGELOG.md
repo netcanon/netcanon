@@ -38,14 +38,25 @@ timestamp if your timezone matters for an audit.
   rules included: `filter in use: config firewall policy, 12 rule(s) in
   force (allow rules included)`.  Also named now: `vlan filter` on NX-OS
   and IOS-XE, and a VyOS zone's default and intra-zone rule-sets.  **Not
-  read, so the job can still say `completed`:** the security policies of a
-  Junos SRX and a Junos filter under `forwarding-options`, IOS-XE's
-  zone-based firewall and `ip inspect`, every filter of an IOS-XE NETCONF
-  source, and the smaller forms `docs/CAPABILITIES.md` lists.  NAT,
+  read, so the job can still say `completed`:** every filter of an IOS-XE
+  NETCONF source, what a Junos logical system or tenant holds, and the
+  smaller forms `docs/CAPABILITIES.md` lists.  NAT,
   and a filter that is defined and used nowhere, hold no job.  **If a
   script takes `completed` for "nothing to do", expect `partial` for
   these configs**; the output itself is the same.  `netcanon demo --pair
   fortigate__mikrotik` is `partial` on purpose and says why.
+- **The zones and policies of a Junos SRX and of IOS-XE's zone-based
+  firewall make the job `partial`.**  They were plain rows, and a job that
+  lost them could say `completed`.  Now an SRX's security policies are
+  counted, between zones and global (`filter in use: security policies,
+  12 rule(s) in force (allow rules included)`), and each security zone
+  with a port in it is named with its ports: a packet between two zones
+  that no policy takes is dropped, also where no policy is stated.  On
+  IOS-XE a port's `zone-member security`, a zone pair's inspection policy
+  and the older `ip inspect` on a port, which had no row at all, are named
+  the same way.  So is a Junos filter on a forwarding table.  A
+  deactivated policy, a group that is not applied, a zone with no port
+  and a zone pair with no policy hold no job.
 - **NX-OS: a static route keeps its preference behind `name` and `tag`.**
   `ip route 10.9.0.0/16 192.0.2.2 name BACKUP 200` is a backup route.  Up
   to 0.9.0 the preference was read only right after the next hop, so on

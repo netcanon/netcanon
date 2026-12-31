@@ -91,11 +91,15 @@ def test_a_captures_units_are_written_under_their_device(capture: str) -> None:
     raw = (REAL / capture).read_text(encoding="utf-8")
     job = run_plan(_junos(), _junos(), raw)
     # The one with `set access radius-server` lines is held for those
-    # servers and for the filter on its management port, neither of
-    # which any output has, and for nothing else.
+    # servers, for the filter on its management port, for each security
+    # zone with a port and for its policies, none of which any output
+    # has, and for nothing else.
     held = [row.partition(": ")[0] for row in job.dropped_tier3_sections if holds_the_job(row)]
     assert held == [
         *(["filter in use"] if " family inet filter input " in raw else []),
+        *(["filter in use"] * len(set(re.findall(r"security-zone (\S+) interfaces ", raw)))),
+        *(["filter in use"] if "set security policies from-zone " in raw else []),
+        *(["filter in use"] if "set security policies global " in raw else []),
         *(["login servers"] if "set access radius-server" in raw else []),
     ]
     assert job.status.value == ("partial" if held else "completed"), job.error

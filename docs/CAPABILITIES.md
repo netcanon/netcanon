@@ -1615,11 +1615,20 @@ and true of the same sentence — they are not in the output:
   put on a port, the row counts them: `filter in use: config firewall
   policy, 12 rule(s) in force (allow rules included)`.  A disabled rule
   is not counted, and a table with none in force has no such row.  No
-  row shows a rule's name, text or address.  Read: `ip access-group`,
+  row shows a rule's name, text or address.  A port in a security zone
+  is a filter in use too, also where no policy is stated: a packet
+  between two zones that no policy takes is dropped, and an SRX says on
+  the zone what may reach it.  A zone with no port, or an IOS-XE zone
+  pair with no policy, has its plain row only.  Read: `ip access-group`,
   `ipv4 access-group`, `ipv6 access-group`, `mac access-group`, `ipv6
   traffic-filter`, `access-class` and `vlan filter`; AOS-CX `apply
   access-list`; a Junos `filter` on an interface, a unit or a VLAN (each
-  filter of a list in its order, and one an applied group gives); on
+  filter of a list in its order, and one an applied group gives) and on a
+  forwarding table (`forwarding-options family <family> filter`, in a
+  routing instance too); a Junos SRX's `security policies` between zones
+  and `global`, counted, and each `security-zone <zone> interfaces`;
+  IOS-XE's `zone-member security` on a port, the `service-policy type
+  inspect` of a zone pair, and the older `ip inspect` on a port; on
   VyOS `firewall in name` and the like, the later `firewall interface`
   form, a zone's `from <zone> firewall`, `default-firewall` and
   `intra-zone-filtering`, and a base chain (`firewall ipv4 input
@@ -1632,11 +1641,8 @@ and true of the same sentence — they are not in the output:
   `local-in-policy` and `local-in-policy6`; RouterOS `/ip firewall
   filter`, `/ip firewall raw`, `/ipv6 firewall filter`, `/ipv6 firewall
   raw` and `/interface bridge filter`; OPNsense `<filter>` and
-  `<OPNsense><Firewall><Filter>`.  Not read: the policies of a Junos
-  SRX (`security policies`, between zones and global) and a Junos
-  `forwarding-options family inet filter`; IOS-XE's zone-based firewall
-  (`zone-pair security`) and its older `ip inspect` on a port, which has
-  no row at all; a filter inside a
+  `<OPNsense><Firewall><Filter>`.  Not read: what Junos
+  `logical-systems` and `tenants` hold; a filter inside a
   `service-policy` on a control plane, the list of IOS XR's `http
   server` and of IOS-XE's `snmp-server file-transfer`, VyOS
   `global-options state-policy`, RouterOS `/interface ethernet switch

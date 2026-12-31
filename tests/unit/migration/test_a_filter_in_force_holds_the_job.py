@@ -207,6 +207,38 @@ _FORMS: list[tuple[str, str, str, str, str]] = [
     ("firewall ipv4 input filter", "vyos", "end",
      "set firewall ipv4 output raw rule 5 action drop\n",
      f"firewall ipv4 output raw, {_COUNTED.format(1)}"),
+    ("security policies", "juniper_junos", "end",
+     "set security policies from-zone A to-zone B policy P match source-address any\n"
+     "set security policies from-zone A to-zone B policy P then deny\n"
+     "set security policies from-zone B to-zone A policy P then permit\n",
+     f"security policies, {_COUNTED.format(2)}"),
+    ("security policies", "juniper_junos", "end",
+     "set security policies default-policy deny-all\n",
+     "security policies, default-policy deny-all"),
+    ("global", "juniper_junos", "end",
+     "set security policies global policy P match from-zone A\n"
+     "set security policies global policy P then deny\n",
+     f"security policies global, {_COUNTED.format(1)}"),
+    ("security-zone <zone> interfaces", "juniper_junos", "end",
+     "set security zones security-zone A interfaces ge-0/0/1.0 host-inbound-traffic "
+     "system-services ssh\nset security zones security-zone A interfaces ge-0/0/2.0\n",
+     "security-zone A, on interface ge-0/0/1.0, ge-0/0/2.0"),
+    ("security-zone <zone> interfaces", "juniper_junos", "end",
+     "set security zones security-zone A interfaces all\n",
+     "security-zone A, on interface all"),
+    ("forwarding-options family <family> filter", "juniper_junos", "end",
+     "set forwarding-options family inet filter input F\n",
+     "family inet filter input F, on forwarding-options"),
+    ("forwarding-options family <family> filter", "juniper_junos", "end",
+     "set routing-instances R forwarding-options family inet6 filter output F\n",
+     "forwarding-options family inet6 filter output F, on routing-instance R"),
+    ("zone-member security", "cisco_iosxe_cli", "port", " zone-member security A\n",
+     "zone-member security A, on interface GigabitEthernet1/0/1"),
+    ("service-policy type inspect", "cisco_iosxe_cli", "end",
+     "zone-pair security ZP source A destination B\n service-policy type inspect PM\n!\n",
+     "service-policy type inspect PM, on zone-pair security ZP source A destination B"),
+    ("ip inspect", "cisco_iosxe_cli", "port", " ip inspect FW in\n",
+     "ip inspect FW in, on interface GigabitEthernet1/0/1"),
 ]
 
 #: A definition nothing uses, or a table with no rule in force: the source,
@@ -253,6 +285,28 @@ _NOT_IN_FORCE: dict[str, tuple[str, str, str]] = {
         "vyos", "end", "set firewall ipv4 input filter rule 1 action drop\n"
         "set firewall ipv4 input filter rule 1 disable\n",
     ),
+    "srx zone with no port": (
+        "juniper_junos", "end",
+        "set security zones security-zone A host-inbound-traffic system-services ssh\n",
+    ),
+    "srx that lets through what no policy takes": (
+        "juniper_junos", "end", "set security policies default-policy permit-all\n",
+    ),
+    "srx policy that is deactivated": (
+        "juniper_junos", "end",
+        "set security policies from-zone A to-zone B policy P then deny\n"
+        "deactivate security policies from-zone A to-zone B policy P\n",
+    ),
+    "srx group not applied": (
+        "juniper_junos", "end",
+        "set groups G security policies global policy P then deny\n"
+        "set groups G security zones security-zone A interfaces ge-0/0/1.0\n",
+    ),
+    "ios-xe zone pair with no policy": (
+        "cisco_iosxe_cli", "end",
+        "zone security A\nzone-pair security ZP source A destination self\n!\n",
+    ),
+    "ios-xe inspection rules": ("cisco_iosxe_cli", "top", "ip inspect name FW tcp\n"),
 }
 
 #: What the document says is not read: the words it names it by, the
@@ -268,17 +322,12 @@ _NOT_READ: list[tuple[str, str, str]] = [
      "/interface ethernet switch rule\nadd ports=ether1 switch=switch1\n"),
     ("interface-policy", "fortigate_cli",
      _fortios("interface-policy", _FOS_RULE.format(1, "deny", ""))),
-    ("security policies", "juniper_junos",
-     "set security policies from-zone A to-zone B policy P match source-address any\n"
-     "set security policies from-zone A to-zone B policy P then deny\n"
-     "set security policies global policy P then deny\n"),
-    ("forwarding-options family inet filter", "juniper_junos",
-     "set forwarding-options family inet filter input F\n"
-     "set routing-instances R forwarding-options family inet filter input F\n"),
-    ("zone-pair security", "cisco_iosxe_cli",
-     "zone-pair security ZP source A destination B\n service-policy type inspect PM\n!\n"),
-    ("ip inspect", "cisco_iosxe_cli",
-     "interface GigabitEthernet1/0/9\n ip inspect FW in\n!\n"),
+    ("logical-systems", "juniper_junos",
+     "set logical-systems L security policies from-zone A to-zone B policy P then deny\n"
+     "set logical-systems L interfaces ge-0/0/9 unit 0 family inet filter input F\n"),
+    ("tenants", "juniper_junos",
+     "set tenants T security policies from-zone A to-zone B policy P then deny\n"
+     "set tenants T security zones security-zone A interfaces ge-0/0/9.0\n"),
 ]
 
 
@@ -412,6 +461,122 @@ def test_a_vyos_chain_reads_the_same_in_braces() -> None:
     assert _filters(_job(braces, "vyos", "arista_eos")) == [row_that_holds_the_job(
         f"{_ROW}firewall ipv4 input filter, {_COUNTED.format(1)}, default-action drop",
     )]
+
+
+def _srx(text: str) -> list[str]:
+    """The rows for a Junos config, as the row reads ahead of the words
+    that hold the job."""
+    rows = _filters(_job(text, "juniper_junos", "arista_eos"))
+    assert all(map(holds_the_job, rows))
+    return [row.removesuffix(row_that_holds_the_job("")).removeprefix(_ROW) for row in rows]
+
+
+_BETWEEN = "set security policies from-zone A to-zone B policy "
+
+
+@pytest.mark.parametrize(("text", "says"), [
+    # A policy is its zones and its name, on however many lines.
+    (f"{_BETWEEN}P match source-address any\n{_BETWEEN}P match application any\n"
+     f"{_BETWEEN}P then deny\n{_BETWEEN}P then log session-init\n",
+     [f"security policies, {_COUNTED.format(1)}"]),
+    (f"{_BETWEEN}P then deny\n{_BETWEEN}Q then permit\n"
+     "deactivate security policies from-zone A to-zone B policy P\n",
+     [f"security policies, {_COUNTED.format(1)}"]),
+    # What it lets through by default does not undo a policy that denies.
+    (f"{_BETWEEN}P then deny\nset security policies default-policy permit-all\n",
+     [f"security policies, {_COUNTED.format(1)}"]),
+    (f"{_BETWEEN}P then permit\nset security policies default-policy deny-all\n",
+     [f"security policies, {_COUNTED.format(1)}, default-policy deny-all"]),
+    # The config's own default stands before a group's.
+    ("set groups G security policies default-policy deny-all\nset apply-groups G\n"
+     "set security policies default-policy permit-all\n", []),
+    # A group counts where it is applied; a wildcard goes to what is there.
+    (f"{_BETWEEN}P then permit\nset apply-groups G\n"
+     "set groups G security policies from-zone <*> to-zone <*> policy LAST then deny\n"
+     "set groups G security policies from-zone <*> to-zone <*> policy <*> then log session-init\n"
+     "set groups H security policies from-zone A to-zone B policy R then deny\n",
+     [f"security policies, {_COUNTED.format(2)}"]),
+    ("set groups G security policies from-zone <*> to-zone <*> policy LAST then deny\n"
+     "set apply-groups G\n", []),
+    ("set groups G security zones security-zone A interfaces ge-0/0/1.0\n"
+     "set groups G security zones security-zone <*> interfaces <*> host-inbound-traffic "
+     "system-services ping\nset apply-groups G\n",
+     ["security-zone A, on interface ge-0/0/1.0 (group G)"]),
+    ("set security zones functional-zone management interfaces ge-0/0/1.0\n",
+     ["functional-zone management, on interface ge-0/0/1.0"]),
+    ("set forwarding-options family vpls flood input F\n",
+     ["family vpls flood input F, on forwarding-options"]),
+])
+def test_the_policies_and_zones_of_an_srx(text: str, says: list[str]) -> None:
+    assert _srx(_text("juniper_junos", "end", text)) == says
+
+
+def test_the_policies_of_a_committed_srx_are_counted() -> None:
+    """The counts are typed from the text: four between zones, two global."""
+    text = (
+        Path(__file__).resolve().parents[2]
+        / "fixtures/real/junos/jnprautomate_mnha_vsrx_a_junos.set"
+    ).read_text(encoding="utf-8")
+    rows = _srx(text)
+    assert rows[-2:] == [
+        f"security policies, {_COUNTED.format(4)}, default-policy deny-all",
+        f"security policies global, {_COUNTED.format(2)}",
+    ]
+    assert sum(row.startswith("security-zone ") for row in rows) == 8
+
+
+def test_an_srx_reads_the_same_in_braces() -> None:
+    sets = (
+        "set system host-name a\n"
+        "set interfaces ge-0/0/1 unit 0 family inet address 192.0.2.5/24\n"
+        "set security policies from-zone A to-zone B policy P match source-address any\n"
+        "set security policies from-zone A to-zone B policy P then deny\n"
+        "set security policies from-zone A to-zone B policy Q then permit\n"
+        "deactivate security policies from-zone A to-zone B policy Q\n"
+        "set security policies global policy G then deny\n"
+        "set security policies default-policy deny-all\n"
+        "set security zones security-zone A interfaces ge-0/0/1.0\n"
+        "set forwarding-options family inet filter input F\n"
+    )
+    braces = (
+        "system {\n    host-name a;\n}\n"
+        "interfaces {\n    ge-0/0/1 {\n        unit 0 {\n            family inet {\n"
+        "                address 192.0.2.5/24;\n            }\n        }\n    }\n}\n"
+        "security {\n    policies {\n        from-zone A to-zone B {\n"
+        "            policy P {\n                match {\n                    source-address any;\n"
+        "                }\n                then {\n                    deny;\n                }\n"
+        "            }\n"
+        "            inactive: policy Q {\n                then {\n                    permit;\n"
+        "                }\n            }\n        }\n"
+        "        global {\n            policy G {\n                then {\n                    deny;\n"
+        "                }\n            }\n        }\n"
+        "        default-policy {\n            deny-all;\n        }\n    }\n"
+        "    zones {\n        security-zone A {\n            interfaces {\n"
+        "                ge-0/0/1.0;\n            }\n        }\n    }\n}\n"
+        "forwarding-options {\n    family inet {\n        filter {\n            input F;\n"
+        "        }\n    }\n}\n"
+    )
+    says = [
+        "family inet filter input F, on forwarding-options",
+        "security-zone A, on interface ge-0/0/1.0",
+        f"security policies, {_COUNTED.format(1)}, default-policy deny-all",
+        f"security policies global, {_COUNTED.format(1)}",
+    ]
+    assert sorted(_srx(sets)) == sorted(says)
+    assert _srx(braces) == _srx(sets)
+
+
+def test_a_zone_pair_with_the_router_itself_comes_first() -> None:
+    text = _text(
+        "cisco_iosxe_cli", "port", " zone-member security A\n ip access-group F in\n",
+    ).replace("end\n", (
+        "zone-pair security ZP source A destination self\n service-policy type inspect PM\n!\n"
+        "end\n"
+    ))
+    rows = _filters(_job(text, "cisco_iosxe_cli", "arista_eos"))
+    assert [row.removeprefix(_ROW).split(" ")[0] for row in rows] == [
+        "service-policy", "zone-member", "ip",
+    ]
 
 
 def test_a_table_s_row_shows_no_rule() -> None:

@@ -809,9 +809,9 @@ Deliberately deferred to [Tier
 - **Firewall ACLs** — zone-based firewall, CBAC, reflexive ACLs.  An
   access list in use in a CLI config (on a port, a VLAN, a line or a
   server of the switch) makes the job `partial`, onto every target, and
-  a row says where; up to 0.9.0 it did not.  A zone-based firewall
-  (`zone-pair security`) has plain rows and `ip inspect` on a port has
-  none: neither holds the job.  Of a NETCONF source no
+  a row says where; up to 0.9.0 it did not.  So do a port in a security
+  zone (`zone-member security`), the inspection policy of a `zone-pair`
+  and `ip inspect` on a port.  Of a NETCONF source no
   filter is read: its elements are plain rows, which hold no job
 - **NAT rules** — `ip nat inside source list` etc.
 - **IPsec VPN** — crypto maps, IKEv2 profiles, tunnel-protection.
