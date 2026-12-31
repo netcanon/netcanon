@@ -50,9 +50,8 @@ env:
 jobs:
   zizmor:
     name: zizmor scan
-    # zizmor-action runs zizmor in a container, so the job needs a runner
-    # that exposes Docker: see "The runner each job asks for" in ci.yml.
-    runs-on: ${{ fromJSON(vars.NETCANON_DOCKER_RUNS_ON || '"ubuntu-latest"') }}
+    # One of the short jobs: see "The runner each job asks for" in ci.yml.
+    runs-on: ${{ fromJSON(vars.NETCANON_LIGHT_RUNS_ON || vars.NETCANON_RUNS_ON || '"ubuntu-latest"') }}
     permissions:
       contents: read
       security-events: write   # SARIF upload to Code Scanning
@@ -62,12 +61,19 @@ jobs:
         with:
           persist-credentials: false
 
+      # zizmor-action takes zizmor's wheel with `python3 -m pip download`
+      # (at v0.6.4 it ran a container), and a runner's own Python need
+      # not have pip.
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+
       - name: Run zizmor
         # zizmor-action does not publish a `v0` major-version alias —
         # only specific `v0.x.y` tags.  Pin to a concrete tag; bump
         # manually, or take Renovate's (it proposes it with the other
         # actions).
-        uses: zizmorcore/zizmor-action@cc914d7f3750a2d13d75c7f184a1060aa0e9d482  # v0.6.4
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1  # v0.9.2
         with:
           # `medium` is the conservative starting baseline.  Loosen to
           # `low` once the initial finding wave is triaged to surface
@@ -87,6 +93,10 @@ jobs:
           # to upload to.  So both follow a repository variable, `true` when
           # unset, as on GitHub, and such a forge sets them to `false`:
           # zizmor then runs offline and writes its findings to the job's
-          # log.  Guarded by tests/unit/test_ci_zizmor_inputs.py.
+          # log.  The action hands its `token` to zizmor whether or not the
+          # online audits run, and its default is the job's own; off
+          # github.com zizmor is given a word that is no token.  Guarded by
+          # tests/unit/test_ci_zizmor_inputs.py.
+          token: ${{ github.server_url == 'https://github.com' && github.token || 'none' }}
           online-audits: ${{ vars.NETCANON_ZIZMOR_ONLINE || 'true' }}
           advanced-security: ${{ vars.NETCANON_ZIZMOR_ADVANCED_SECURITY || 'true' }}

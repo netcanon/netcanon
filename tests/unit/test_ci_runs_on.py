@@ -38,7 +38,7 @@ _LIGHT = (
     """ || '"ubuntu-latest"') }}"""
 )
 # The short jobs: lint, the sdist and wheel build, the check whether a
-# push's commit was already tested, the PII scan.  The test
+# push's commit was already tested, the PII scan, the workflow scan.  The test
 # matrix, E2E and the desktop tests (which install Qt) stay on the general
 # variable.
 _LIGHT_JOBS = {
@@ -46,9 +46,11 @@ _LIGHT_JOBS = {
     ("ci.yml", "already-tested"),
     ("ci.yml", "build-distribution"),
     ("pii-guard.yml", "scan-tracked-files"),
+    ("zizmor.yml", "zizmor"),
 }
-# Actions that start a container of their own on the runner's Docker.
-_RUNS_DOCKER = {"zizmorcore/zizmor-action"}
+# Actions that start a container of their own on the runner's Docker.  None
+# does today; zizmor-action did at v0.6.4.
+_RUNS_DOCKER: set[str] = set()
 _DOCKER_COMMAND = re.compile(r"\bdocker (?:build|buildx|run|image|compose|load|save)\b")
 
 
@@ -108,12 +110,11 @@ def test_the_jobs_that_run_docker_are_found() -> None:
     }
     assert found == {
         ("ci.yml", "docker-build-smoke"),
-        ("zizmor.yml", "zizmor"),
         ("secret-scan.yml", "trufflehog"),
     }
 
 
-def test_the_check_fails_on_each_defect() -> None:
+def test_the_check_fails_on_each_defect(monkeypatch: pytest.MonkeyPatch) -> None:
     plain = {"runs-on": _GENERAL, "steps": [{"run": "pytest"}]}
     docker = {"runs-on": _DOCKER, "steps": [{"run": "docker build -t x ."}]}
     good = {"jobs": {"a": plain, "d": docker}}
@@ -133,7 +134,9 @@ def test_the_check_fails_on_each_defect() -> None:
     assert jobs_off_their_runner(changed("d", _GENERAL)) == [
         f"d: runs-on {_GENERAL!r}, not NETCANON_DOCKER_RUNS_ON"]
     action = {"jobs": {"z": {"runs-on": _GENERAL,
-                             "steps": [{"uses": "zizmorcore/zizmor-action@abc"}]}}}
+                             "steps": [{"uses": "example/runs-a-container@abc"}]}}}
+    assert jobs_off_their_runner(action) == []
+    monkeypatch.setitem(globals(), "_RUNS_DOCKER", {"example/runs-a-container"})
     assert jobs_off_their_runner(action) == [
         f"z: runs-on {_GENERAL!r}, not NETCANON_DOCKER_RUNS_ON"]
 

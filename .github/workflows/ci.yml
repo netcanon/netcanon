@@ -34,7 +34,7 @@ permissions:
 # for a job that runs Docker, which needs a runner that exposes it; and
 # NETCANON_LIGHT_RUNS_ON for the short jobs that fit a small runner (lint,
 # the sdist and wheel build, the check whether a push's commit was already
-# tested, and pii-guard.yml's scan), so that they do not
+# tested, pii-guard.yml's scan and zizmor.yml's), so that they do not
 # wait behind the test matrix on the fast one -- unset, they ask for
 # NETCANON_RUNS_ON, as before.  The desktop tests install Qt and stay on the
 # general variable until a small runner's time for them is known.
@@ -83,7 +83,7 @@ jobs:
       - name: Set up Python
         if: github.event_name == 'push'
         continue-on-error: true
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
 
@@ -108,7 +108,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
           cache: "pip"
@@ -181,7 +181,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
@@ -231,7 +231,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: "pip"
@@ -265,7 +265,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
           cache: "pip"
@@ -318,7 +318,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
           cache: "pip"
@@ -370,7 +370,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7.0.0
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
           cache: "pip"
@@ -510,7 +510,7 @@ jobs:
       # so such a forge sets it to `false`.  Guarded by
       # tests/unit/test_ci_trivy_setup.py.
       - name: Install Trivy
-        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514  # v0.2.6
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567  # v0.3.1
         with:
           version: v0.70.0
           cache: ${{ vars.NETCANON_TRIVY_CACHE || 'true' }}
