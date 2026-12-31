@@ -1763,7 +1763,8 @@ hardening.
   code scanning and whose job token github.com refuses, sets
   `vars.NETCANON_ZIZMOR_ONLINE` and
   `vars.NETCANON_ZIZMOR_ADVANCED_SECURITY` to `false`, and zizmor runs
-  there offline with its findings in the job's log; both are unset,
+  there offline, with no request to github.com, and its findings in the
+  job's log; both are unset,
   so `true`, on GitHub.  The job's token is given to zizmor on
   github.com only.  Site config at
   `.github/zizmor.yml` implements the hybrid action-pinning policy

@@ -56,6 +56,12 @@ jobs:
       contents: read
       security-events: write   # SARIF upload to Code Scanning
       actions: read            # zizmor reads workflow files via the API
+    env:
+      # `online-audits: false` below skips zizmor's online audits and no
+      # more: with a token in its environment it still asks github.com for
+      # the commit of each action pinned by tag.  This is its switch for no
+      # request at all, on where the online audits are off.
+      ZIZMOR_OFFLINE: ${{ vars.NETCANON_ZIZMOR_ONLINE == 'false' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -92,7 +98,8 @@ jobs:
           # forge's, which github.com refuses, and there is no code scanning
           # to upload to.  So both follow a repository variable, `true` when
           # unset, as on GitHub, and such a forge sets them to `false`:
-          # zizmor then runs offline and writes its findings to the job's
+          # zizmor then runs offline (ZIZMOR_OFFLINE above turns off every
+          # request, not the audits alone) and writes its findings to the job's
           # log.  The action hands its `token` to zizmor whether or not the
           # online audits run, and its default is the job's own; off
           # github.com zizmor is given a word that is no token.  Guarded by
