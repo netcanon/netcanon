@@ -40,7 +40,8 @@ from itertools import groupby, islice
 from typing import Any, ClassVar, NamedTuple
 
 from ..._bonds import hash_not_read_row
-from ..._tier3_detection import left_out_rows, row_that_holds_the_job, unread_menu_rows
+from ..._filters_in_use import rules_in_force
+from ..._tier3_detection import filter_rows, left_out_rows, row_that_holds_the_job, unread_menu_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     DISCARD_HOP,
@@ -369,6 +370,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     intent.dropped_tier3_sections.extend(_a_vlan_on_a_vlan_is_two_tags(
         vlan_ifaces, service_tagged, no_id, iface_by_name, intent,
     ))
+    intent.dropped_tier3_sections.extend(_rules_in_force_rows(sections))
     intent.dropped_tier3_sections.extend(unread_menu_rows(
         unread, in_no_menu=menus.in_no_menu, first_in_no_menu=menus.first_in_no_menu,
     ))
@@ -598,6 +600,29 @@ def _commands_of(line: str) -> list[str]:
             depth -= 1
     commands.append(line[start:].strip())
     return [command for command in commands if command]
+
+
+#: The menus whose lines are rules that filter by being there.
+_RULE_MENUS = (
+    "/ip firewall filter", "/ip firewall raw",
+    "/ipv6 firewall filter", "/ipv6 firewall raw",
+    "/interface bridge filter",
+)
+
+
+def _rules_in_force_rows(sections: list[tuple[str, list[str]]]) -> list[str]:
+    """The rows that say how many rules of each of :data:`_RULE_MENUS`
+    are in force, beside the row the menu has for being read by nothing.
+    A rule added with ``disabled=yes`` is not in force; a later ``set``
+    does not say which rule it changes, and none is counted out for it."""
+    counts = dict.fromkeys(_RULE_MENUS, 0)
+    for menu, lines in ticked(sections):
+        if menu in counts:
+            counts[menu] += sum(
+                line.split(None, 1)[:1] == ["add"] and _parse_kv(line).get("disabled") != "yes"
+                for line in ticked(lines)
+            )
+    return filter_rows(rules_in_force(menu, count) for menu, count in counts.items() if count)
 
 
 class _Menus(NamedTuple):

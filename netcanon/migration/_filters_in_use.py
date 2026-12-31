@@ -34,15 +34,30 @@ list of one SNMP community or user is not one, since its line holds the
 community or the user's name: the row that counts those names the list
 (:func:`netcanon.migration.codecs._helpers.held_by`).
 
+A firewall whose rules name their interfaces themselves (FortiOS,
+OPNsense, RouterOS) and a base chain of VyOS 1.4, which filters without
+being applied, state no use apart from the rules.  Such a table has one
+row (:func:`rules_in_force`) with the number of its rules that are in
+force, those that allow included: behind an allow rule stands the drop of
+what no rule takes, which is lost with it.  It shows no rule.
+
+Every row holds the job ``partial``: no output holds a filter, whatever
+the target (:func:`._tier3_detection.filter_rows` marks them, where a
+parser takes them).  A filter that is defined and used nowhere has its
+own row only, and holds nothing.
+
 Not read, here or by any row: a filter a QoS policy holds
-(``service-policy`` on a control plane), a VLAN access map (``vlan
-filter``), the list of IOS XR's HTTP server and of IOS-XE's ``snmp-server
-file-transfer``, VyOS 1.4's base chains (``firewall ipv4 input filter``), and the firewall policies
-of FortiOS, OPNsense and RouterOS, whose rules name their interfaces
-themselves.
+(``service-policy`` on a control plane), the list of IOS XR's HTTP
+server and of IOS-XE's ``snmp-server file-transfer``, VyOS's ``firewall
+global-options state-policy``, RouterOS's ``/interface ethernet switch
+rule``, FortiOS's other policy tables (``firewall interface-policy``,
+``multicast-policy``, ``DoS-policy`` and their like), and every filter of
+an IOS-XE NETCONF document.
 
 Public functions:
     * :class:`FiltersInUse` -- the uses met, and their rows.
+    * :func:`rules_in_force` -- the row of a table of rules that needs no
+      use, and :func:`is_a_filter_row`, whether a row is one of either.
     * :func:`filters_in_use_cli` -- the rows of a config of the IOS
       family's shape (IOS-XE, EOS, AOS-S, AOS-CX, NX-OS, OS10, IOS XR).
     * :func:`filters_in_use_junos` -- the rows of a Junos set form.
@@ -51,6 +66,7 @@ Public functions:
       row, which a parser asks of a line no reader of it takes.
     * :func:`vyos_filter_in_use` -- the use a VyOS setting states, by its
       place in the tree.
+    * :class:`VyosBaseChains` -- the base chains of VyOS 1.4 and later.
 """
 
 from __future__ import annotations
@@ -70,6 +86,9 @@ PLACES_SHOWN = 50
 
 #: The first words of a row.
 _ROW = "filter in use: "
+
+#: How the row that counts the uses past :data:`USES_SHOWN` ends.
+_MORE = " more filters in use; not listed)"
 
 #: The places a line of the IOS family's shape opens, by its first
 #: words.  Under any other header (a class map) no statement is a use,
@@ -116,6 +135,9 @@ _CLI_USES: tuple[re.Pattern[str], ...] = (
         r"(?: (?:in|out|routed-in|routed-out))?(?!\S)"
     ),
 )
+
+#: A VLAN access map applied (IOS-XE, NX-OS), up to its list of VLANs.
+_VLAN_FILTER = re.compile(r"(vlan filter (?:\S+ ){1,2})vlan-list (?=\S)")
 
 #: A list a server's own line names, which holds who may ask the device
 #: itself; the words one space apart.  Each form is from the vendor's
@@ -169,6 +191,10 @@ _NODE_GROUPS = frozenset({"node0", "node1"})
 #: The directions of a VyOS interface's firewall.
 _VYOS_WAYS = frozenset({"in", "out", "local"})
 
+#: What a VyOS base chain is of, and the hooks it is on.
+_VYOS_FAMILIES = frozenset({"ipv4", "ipv6", "bridge"})
+_VYOS_HOOKS = frozenset({"forward", "input", "output", "prerouting"})
+
 #: The most nodes a VyOS setting that is a use is in (a zone's, in the
 #: set form, where each word is a node).
 VYOS_USE_DEPTH = 6
@@ -207,7 +233,7 @@ class FiltersInUse:
         keys = sorted(self._places, key=lambda key: key not in self._of_the_box)
         rows = [self._row(key) for key in keys[:USES_SHOWN]]
         if len(keys) > USES_SHOWN:
-            rows.append(f"({len(keys) - USES_SHOWN} more filters in use; not listed)")
+            rows.append(f"({len(keys) - USES_SHOWN}{_MORE}")
         return rows
 
     def _row(self, key: tuple[str, str]) -> str:
@@ -222,11 +248,50 @@ class FiltersInUse:
         return f"{_ROW}{statement}, on {kind} {shown}".rstrip()
 
 
+def filters_lost(rows: int) -> str:
+    """What a job says that *rows* rows on filters in force hold."""
+    return (
+        "The source has packet filters in force that the output does not: traffic "
+        "they held back may pass, and traffic they allowed may stop.  "
+        f"{rows} row(s) of what was not translated say where, and count the "
+        "rules in force, allow rules included; set them up by hand."
+    )
+
+
+def is_a_filter_row(row: str) -> bool:
+    """Whether *row* says a filter in use: a row of
+    :class:`FiltersInUse` or of :func:`rules_in_force`, marked or not."""
+    return row.startswith(_ROW) or (row.startswith("(") and _MORE in row)
+
+
+def rules_in_force(where: str, count: int, *, also: str = "") -> str:
+    """The row of a table of rules that filters without being applied
+    anywhere: *where* it is, as the source writes it, and how many of its
+    rules are in force, the allow rules among them.
+
+    Args:
+        where: The table (``config firewall policy``).
+        count: Its rules that are not disabled; 0 where *also* is what
+            it does.
+        also: What the table does with a packet no rule takes, where the
+            source states it.
+    """
+    said = [f"{count} rule(s) in force (allow rules included)"] if count else []
+    return ", ".join([f"{_ROW}{where}", *said, *([also] if also else [])])
+
+
 def _cli_use(line: str) -> tuple[str, str, str, bool] | None:
     """What *line* puts in use: the statement, the kind and name of the
     place where the line itself says it (an AOS-CX list applied to the
-    control plane), and whether it is a server's own list, which guards
-    the device; None for a line that is no use."""
+    control plane, a VLAN access map with its VLANs), and whether it is a
+    server's own list, which guards the device; None for a line that is
+    no use."""
+    if line.startswith("vlan filter "):
+        words = " ".join(line.split())
+        match = _VLAN_FILTER.match(words)
+        if match is None:
+            return None
+        return match[1].rstrip(), "vlan", words[match.end():].replace(", ", ","), False
     if (
         "access-" not in line and "traffic-filter" not in line
         and not line.startswith("snmp-server group ")
@@ -369,7 +434,9 @@ def vyos_filter_in_use(
 
     ``interfaces ethernet eth0 vif 10 firewall in name <f>`` (up to
     1.3), ``firewall interface eth0 in name <f>`` (the first 1.4
-    releases), and a zone's ``from <zone> firewall name <f>``.
+    releases), a zone's ``from <zone> firewall name <f>``, and a zone's
+    own ``default-firewall name <f>`` and ``intra-zone-filtering
+    firewall name <f>``.
 
     Args:
         path: The words of the nodes the setting is in, from the top.
@@ -392,4 +459,48 @@ def vyos_filter_in_use(
         and path[1] == "zone" and path[3] == "from" and way == "firewall"
     ):
         return f"from {path[4]} firewall {key} {value}", "zone", path[2], False
+    if path[0] in ("firewall", "zone-policy") and path[1] == "zone" and (
+        list(path[3:]) in (["default-firewall"], ["intra-zone-filtering", "firewall"])
+    ):
+        return f"{' '.join(path[3:])} {key} {value}", "zone", path[2], False
     return None
+
+
+class VyosBaseChains:
+    """The base chains of VyOS 1.4 and later (``firewall ipv4 input
+    filter``): each filters what it sees with no use stated.  One is in
+    force that has a rule that is not disabled, or that drops what no
+    rule takes; one with neither lets everything through."""
+
+    def __init__(self) -> None:
+        # A chain's words, to its rules and whether each is in force.
+        self._rules: dict[str, dict[str, bool]] = {}
+        self._drops: set[str] = set()
+
+    def note(self, words: Sequence[str]) -> None:
+        """Note the setting or the node *words*, the words from the top
+        of the tree down to its value."""
+        if (
+            len(words) < 6 or words[0] != "firewall" or words[1] not in _VYOS_FAMILIES
+            or words[2] not in _VYOS_HOOKS or words[3] not in ("filter", "raw")
+        ):
+            return
+        chain = " ".join(words[:4])
+        rules = self._rules.setdefault(chain, {})
+        if words[4] == "rule":
+            rules.setdefault(words[5], True)
+            if list(words[6:]) == ["disable"]:
+                rules[words[5]] = False
+        elif list(words[4:]) == ["default-action", "drop"]:
+            self._drops.add(chain)
+
+    def rows(self) -> list[str]:
+        """A row for each chain in force, in the order met."""
+        return [
+            rules_in_force(
+                chain, sum(rules.values()),
+                also="default-action drop" if chain in self._drops else "",
+            )
+            for chain, rules in self._rules.items()
+            if chain in self._drops or any(rules.values())
+        ]

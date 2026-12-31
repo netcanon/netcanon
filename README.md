@@ -346,7 +346,7 @@ the actual translation.
 | Walkthrough | Demo scenario | Frame |
 |---|---|---|
 | [Cisco IOS-XE → Juniper Junos](docs/walkthroughs/cisco_iosxe_to_junos.md) | `cisco__junos` | DC leaf migration: VLANs + interfaces + routes |
-| [FortiGate → MikroTik RouterOS](docs/walkthroughs/fortigate_to_mikrotik.md) | `fortigate__mikrotik` | Branch-firewall consolidation: DNS + interfaces + DHCP pools |
+| [FortiGate → MikroTik RouterOS](docs/walkthroughs/fortigate_to_mikrotik.md) | `fortigate__mikrotik` | Branch-firewall consolidation: DNS + interfaces + DHCP pools; `partial` on purpose, for the firewall policy it leaves out |
 | [Aruba AOS-S → Arista EOS](docs/walkthroughs/aruba_to_arista.md) | `aruba__arista` | Switch refresh: VLAN-centric → port-centric grammar |
 | [Cisco NX-OS → Dell OS10](docs/walkthroughs/cisco_nxos_to_dell_os10.md) | `nxos__os10` | Data-centre leaf refresh: LACP trunk, routed uplink, vPC left for VLT |
 

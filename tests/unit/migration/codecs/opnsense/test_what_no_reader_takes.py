@@ -134,6 +134,8 @@ CONFIG = "\n".join((
 CONFIG_ROWS = [
     "<shaper>",
     "<dhcpd><opt9>: no <opt9> in <interfaces>, so its DHCP pool has no interface",
+    "filter in use: <filter>, 1 rule(s) in force (allow rules included); "
+    "the job is partial for this",
     "<trigger_initial_wizard/>",
     "<system><ipv6allow/>",
     "<system><ssh>",

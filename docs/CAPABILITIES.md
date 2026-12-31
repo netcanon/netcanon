@@ -1595,37 +1595,59 @@ and true of the same sentence — they are not in the output:
   written apart (`interface ethernet 1/2`; on OS10 `interface
   ethernet 1/1/14`, as Dell types it) is one name, and is read as
   the name the switch prints (`ethernet1/2`, `ethernet1/1/14`).
-* **`filter in use: <statement>, on <place>`** (every CLI source but
-  FortiOS and RouterOS) — a packet filter the source has in use, and
+* **`filter in use: <statement>, on <place>`** (every source but
+  IOS-XE NETCONF) — a packet filter the source has in force, and
   where: `filter in use: ip access-group BLOCK in, on interface
   Gi1/0/1, Gi1/0/2`, `filter in use: access-class 10 in, on line vty 0
   4`, `filter in use: family inet filter input ADMINS, on interface
-  lo0.0`.  No output holds a filter, so the port, the VLAN or the way
-  into the device it guarded is open on the target until you put one
-  there.  The statement is as the source writes it and the place has
-  the source's name.  A filter in one direction on several ports is one
-  row with its ports, up to 50; past 200 rows one counts the rest.
+  lo0.0`.  No output holds a filter, so what it held back may pass on
+  the target, and what it allowed may stop where the target refuses by
+  default.  **Each such row makes the job `partial`**, onto every
+  target and onto the source's own platform, until you have set the
+  filter up by hand; no map settles it.  Up to 0.9.0 such a row changed
+  no status.  The statement is as the source writes it and the place
+  has the source's name.  A filter in one direction on several ports is
+  one row with its ports, up to 50; past 200 rows one counts the rest.
   What guards the device itself (a line, the control plane, a
-  management service or port, a Junos `lo0`) comes first.  Read: `ip`,
-  `ipv6` and `mac access-group`, `ipv6 traffic-filter`, `access-class`,
-  AOS-CX `apply access-list`, a Junos `filter` on an interface, a unit
-  or a VLAN (each filter of an `input-list` in its order, and one an
-  applied group gives), a VyOS `firewall in name` and the like, its
-  later `firewall interface` form and a zone's.  So is the list a
-  server's own line names, which says who may ask the device's server
-  and has no place of its own: `ip http access-class` (IOS-XE), `ntp
-  access-group` (IOS-XE, NX-OS, and in the `ntp` block of IOS XR), `ssh
-  server ... access-list` (IOS XR), `snmp-server ipv4 access-list`
-  (EOS) and an SNMPv3 group's `access` (IOS-XE).  The list of an SNMP
-  community, and an NX-OS SNMPv3 user's, is named in the row that counts
-  the ones left out, which shows no community string and no user.  Not
-  read: a filter inside a QoS policy on a control plane, a `vlan
-  filter`, the list of IOS XR's HTTP server and of IOS-XE's
-  `snmp-server file-transfer`, and VyOS 1.4's base chains
-  (`firewall ipv4 input filter`); FortiOS, OPNsense and RouterOS name
-  the interfaces in the firewall policy itself, which has its own row.
-  Such a row changes no status.  Up to 0.8.2 most of these had no row,
-  and the others did not say where.
+  management service or port, a Junos `lo0`) comes first.  A use on a
+  port that is shut, or of a list the config does not define, has its
+  row as well.  Where the rules are in one table and apply without being
+  put on a port, the row counts them: `filter in use: config firewall
+  policy, 12 rule(s) in force (allow rules included)`.  A disabled rule
+  is not counted, and a table with none in force has no such row.  No
+  row shows a rule's name, text or address.  Read: `ip access-group`,
+  `ipv4 access-group`, `ipv6 access-group`, `mac access-group`, `ipv6
+  traffic-filter`, `access-class` and `vlan filter`; AOS-CX `apply
+  access-list`; a Junos `filter` on an interface, a unit or a VLAN (each
+  filter of a list in its order, and one an applied group gives); on
+  VyOS `firewall in name` and the like, the later `firewall interface`
+  form, a zone's `from <zone> firewall`, `default-firewall` and
+  `intra-zone-filtering`, and a base chain (`firewall ipv4 input
+  filter`) with its rules or its default of drop; the list a server's
+  own line names, which says who may ask the device's server: `ip http
+  access-class` (IOS-XE), `ntp access-group` (IOS-XE, NX-OS, and in the
+  NTP block of IOS XR), `ssh server ... access-list` (IOS XR),
+  `snmp-server ipv4 access-list` (EOS) and an SNMPv3 group's `access`
+  (IOS-XE); FortiOS `config firewall policy`, `policy6`,
+  `local-in-policy` and `local-in-policy6`; RouterOS `/ip firewall
+  filter`, `/ip firewall raw`, `/ipv6 firewall filter`, `/ipv6 firewall
+  raw` and `/interface bridge filter`; OPNsense `<filter>` and
+  `<OPNsense><Firewall><Filter>`.  Not read: the policies of a Junos
+  SRX (`security policies`, between zones and global) and a Junos
+  `forwarding-options family inet filter`; IOS-XE's zone-based firewall
+  (`zone-pair security`) and its older `ip inspect` on a port, which has
+  no row at all; a filter inside a
+  `service-policy` on a control plane, the list of IOS XR's `http
+  server` and of IOS-XE's `snmp-server file-transfer`, VyOS
+  `global-options state-policy`, RouterOS `/interface ethernet switch
+  rule`, FortiOS `interface-policy` and its other policy tables, and
+  the filters of an IOS-XE NETCONF source, whose elements are plain rows.
+  The list of an SNMP community, and an NX-OS SNMPv3 user's, is named in
+  the row that counts the ones left out, which shows no community string
+  and no user.  A filter that is defined and used nowhere, NAT, a
+  FortiOS VIP, RouterOS mangle rules, address lists and shapers keep
+  their plain rows, which hold no job.  Up to 0.8.2 most of the uses had
+  no row, and the others did not say where.
 * **A command's words** (OS10, Arista EOS, Cisco NX-OS, Aruba AOS-CX,
   Cisco IOS XR, Aruba AOS-S, Cisco IOS-XE CLI) — each kind of line in
   column 0 that no reader of the parser takes and no pattern of the

@@ -745,7 +745,9 @@ can appear BEFORE `/interface vrrp` in the source.
 [Tier 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
 - **Firewall** — `/ip firewall filter`, `/ip firewall mangle`,
-  `/ip firewall raw`
+  `/ip firewall raw`.  Rules in force in `filter` and `raw`, IPv4 or
+  IPv6, and in `/interface bridge filter` make the job `partial`, onto
+  every target, and a row counts them.  Up to 0.9.0 they did not
 - **NAT** — `/ip firewall nat`
 - **VPN** — `/ip ipsec`, `/interface ovpn-server`,
   `/interface l2tp-server`, `/interface sstp-server`,

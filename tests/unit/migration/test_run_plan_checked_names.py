@@ -2472,6 +2472,17 @@ def without_bridge_ports(text: str) -> str:
     return "".join(kept)
 
 
+def without_filter_rules(text: str) -> str:
+    """*text*, an OPNsense config, without its ``<filter>``.
+
+    A rule in force holds the job on every target
+    (``test_a_filter_in_force_holds_the_job.py``), and each OPNsense
+    input one of whose jobs is otherwise ``completed`` has one.  Read
+    whole, no output of an OPNsense config would be read back here.
+    """
+    return re.sub(r"<filter>.*?</filter>", "", text, flags=re.DOTALL)
+
+
 #: Jobs that were ``completed`` and are ``partial``, with an empty port
 #: map, by source codec and by reason.  The columns, in order: a name
 #: of the output shared by source names one of which is a hardware
@@ -2733,7 +2744,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # now.  AOS-S is not written it, and the row that says so holds those
     # jobs onto AOS-S before a name is checked (-5 a hardware port
     # dropped).
-    "dell_os10": (0, 0, 9, 0, 0, 0, 0),
+    # And from (0, 0, 9, 0, 0, 0, 0): the job of an input with an ACL on
+    # two VLANs is `partial` for the filters it loses before a name is
+    # checked (-1).
+    "dell_os10": (0, 0, 8, 0, 0, 0, 0),
     # From (0, 0, 0, 0, 0, 11): AOS-S writes a DHCP pool, and
     # `/dhcp-servers/pool` is supported there.  Onto AOS-S the job of
     # a capture with one pool had been `partial` for that path alone;
@@ -2909,7 +2923,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # VLANs are on a port its config does not tag them on, and the two
     # jobs are `partial` for the row that names it before a name is
     # checked (-2 several).
-    "mikrotik_routeros": (0, 0, 0, 0, 5, 5, 0),
+    # And from (0, 0, 0, 0, 5, 5, 0): two exports have rules in `/ip
+    # firewall filter`, and their jobs are `partial` for the filters they
+    # lose before a name is checked (-5 left as the source has it).
+    "mikrotik_routeros": (0, 0, 0, 0, 0, 5, 0),
     # From (4, 0, 0, 0, 23, 1): a VLAN device on a port is a
     # sub-interface of it, so the supergate capture's five devices on
     # `ixl0` are `TenGigE0/0/0/0.10` and the like onto IOS-XR, and
@@ -2955,6 +2972,7 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # the job before a name is checked (-3).
     # And from (1, 0, 0, 0, 0, 0, 0): OS10 is written that client, so
     # onto it the job is held for its names again (+1).
+    # Each input is read without its `<filter>` (`without_filter_rules`).
     "opnsense": (2, 0, 0, 0, 0, 0, 0),
     # From (17, 0, 0, 0, 0, 0): EOS counts a port from 1, and `eth0`
     # is written `Ethernet1` there, as `eth1` is: two ports on one name
@@ -2990,7 +3008,10 @@ _MOVES: dict[str, tuple[int, int, int, int, int, int, int]] = {
     # And from (15, 0, 0, 0, 0, 0): OS10 reads and writes the time zone
     # now, and onto it the same job passes the validation report and
     # lists its names (+1 a name shared with a hardware port).
-    "vyos": (16, 0, 0, 0, 0, 0, 0),
+    # And from (16, 0, 0, 0, 0, 0, 0): one input has rules in `firewall
+    # ipv4 forward filter`, and its jobs are `partial` for the filters
+    # they lose before a name is checked (-2).
+    "vyos": (14, 0, 0, 0, 0, 0, 0),
 }
 
 #: Names the translator left as the source config has them that a
@@ -3117,8 +3138,11 @@ class TestEveryCommittedCapture:
         # on a port the source does not tag it on.
         # And from [40, 1, 30, 2, 23, 8, 0] and 104: -8 at index 4, eight
         # IOS-XE CLI jobs held for static routes that are left out.
-        assert by_reason == [40, 1, 30, 2, 15, 8, 0]
-        assert sum(by_reason) == 96
+        # And from [40, 1, 30, 2, 15, 8, 0] and 96: -2 at index 0, -1 at
+        # index 2 and -5 at index 4, eight jobs of VyOS, OS10 and RouterOS
+        # inputs held for a filter in force.
+        assert by_reason == [38, 1, 29, 2, 10, 8, 0]
+        assert sum(by_reason) == 88
         assert sum(sum(row.values()) for row in _STANDS.values()) == 23
 
     @pytest.mark.parametrize("codec_name", sorted(_MOVES))
@@ -3133,6 +3157,8 @@ class TestEveryCommittedCapture:
             text = path.read_text(encoding="utf-8", errors="replace")
             if codec_name == "mikrotik_routeros":
                 text = without_bridge_ports(text)
+            if codec_name == "opnsense":
+                text = without_filter_rules(text)
             tree = source.parse(text)
             every = collect_port_names(tree)
             hardware = collect_hardware_port_names(tree, classify=source.classify_port_name)

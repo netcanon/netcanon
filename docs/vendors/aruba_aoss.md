@@ -875,7 +875,9 @@ gateway's MAC) is declared `unsupported` with its record.
 [Tier 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
 - **Aruba-specific firewall** features (`access-list extended`
-  beyond simple ACL parse-tolerance)
+  beyond simple ACL parse-tolerance).  An ACL in use on a port or a
+  VLAN makes the job `partial`, onto every target, and a row says
+  where.  Up to 0.9.0 it did not
 - **NAT**
 - **IPsec VPN**
 - **QoS** policies

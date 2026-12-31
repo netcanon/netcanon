@@ -778,7 +778,9 @@ These are the FortiGate flagship surfaces deliberately deferred to
 - **Firewall policy table** — `config firewall policy` (the
   zone-pair / interface-pair stateful policy table is FortiGate's
   primary semantic; cross-vendor translation doesn't preserve
-  meaning)
+  meaning).  A policy table with rules in force (`policy`, `policy6`,
+  `local-in-policy`, `local-in-policy6`) makes the job `partial`, onto
+  every target, and its row counts them.  Up to 0.9.0 it did not
 - **NAT** — VIPs, IP pools, central-NAT, SNAT, DNAT
   (`config firewall vip` etc.)
 - **IPsec VPN** — `config vpn ipsec phase1-interface` /

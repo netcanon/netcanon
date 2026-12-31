@@ -686,7 +686,10 @@ Deliberately deferred to [Tier
   `isis` stanzas (surfaced on the `dropped_tier3_sections` banner;
   not auto-rendered)
 - **ACLs** — standard / extended / IPv6 (auto-translating ACL
-  semantics across vendors risks shipping subtly-permissive rules)
+  semantics across vendors risks shipping subtly-permissive rules).
+  One in use on a port, a VLAN (`vlan filter`) or a line makes the job
+  `partial`, onto every target, and a row says where.  Up to 0.9.0 it
+  did not
 - **Firewall / NAT** — NX-OS does not host a stateful firewall or
   typical edge NAT
 - **QoS** — `class-map type qos` / `policy-map type qos` /

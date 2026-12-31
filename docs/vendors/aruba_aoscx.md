@@ -540,7 +540,9 @@ Deliberately deferred to [Tier
 - **Routing protocols** — `router bgp` (incl. the EVPN
   address-family) / `router ospf` (surfaced on the
   `dropped_tier3_sections` banner; not auto-rendered)
-- **ACLs** — standard / extended
+- **ACLs** — standard / extended.  One in use (`apply access-list`)
+  makes the job `partial`, onto every target, and a row says where.  Up
+  to 0.9.0 it did not
 - **QoS** — `class` / `policy` / `apply qos`
 - **VSF** — a CX 6100's, 6200's or 6300's stack lines (`vsf member` with
   its `type` and `link` lines, `vsf secondary-member`, `vsf

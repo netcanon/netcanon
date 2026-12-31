@@ -91,9 +91,13 @@ def test_a_captures_units_are_written_under_their_device(capture: str) -> None:
     raw = (REAL / capture).read_text(encoding="utf-8")
     job = run_plan(_junos(), _junos(), raw)
     # The one with `set access radius-server` lines is held for those
-    # servers, which no output has, and for nothing else.
+    # servers and for the filter on its management port, neither of
+    # which any output has, and for nothing else.
     held = [row.partition(": ")[0] for row in job.dropped_tier3_sections if holds_the_job(row)]
-    assert held == (["login servers"] if "set access radius-server" in raw else [])
+    assert held == [
+        *(["filter in use"] if " family inet filter input " in raw else []),
+        *(["login servers"] if "set access radius-server" in raw else []),
+    ]
     assert job.status.value == ("partial" if held else "completed"), job.error
     out = job.rendered or ""
     assert _DOTTED.findall(out) == []

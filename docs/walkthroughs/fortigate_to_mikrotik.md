@@ -55,6 +55,13 @@ translated: the demo output ends by listing it under "Tier-3 sections
 detected but NOT translated", so you see the refusal working before
 you ever feed it a real config.
 
+**The job is `partial`, on purpose.**  The policy is in force on the
+FortiGate and in no output, so what it held back may pass on the
+MikroTik.  The demo prints the job's own sentence for it at the end, and
+the API and the migrate page give the same status.  A FortiGate with a
+policy is `partial` onto every target, until you have written the rules
+there.  (Up to 0.9.0 the job said `completed`.)
+
 ## Tier-3 boundary in this scenario
 
 Most of a FortiGate config is Tier-3.  A real-world FortiGate backup
@@ -71,7 +78,8 @@ operator sees explicitly what didn't translate, with a count and the
 section names, rather than getting silently-truncated output.
 
 The embedded demo scenario now exercises exactly this split: its
-`config firewall policy` stanza is detected and listed, while the
+`config firewall policy` stanza is detected, listed and counted, and
+holds the job, while the
 system/interface/DHCP surfaces translate — the same behaviour you
 will see on a real backup, at miniature scale.
 

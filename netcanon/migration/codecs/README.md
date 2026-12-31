@@ -857,11 +857,17 @@ the policy locally:
 
 * **`netcanon/migration/_filters_in_use.py`** — the rows that say which
   packet filter a source has in use, and where
-  (`filters_in_use_cli`, `filters_in_use_junos`, `vyos_filter_in_use`).
-  The detectors below call it.  A new codec whose platform binds a
-  filter to a port, a line or the control plane gives its statement
-  there, and a config with its rows in
-  `tests/unit/migration/test_a_filter_in_use_is_named.py`.
+  (`filters_in_use_cli`, `filters_in_use_junos`, `vyos_filter_in_use`,
+  `VyosBaseChains`), and `rules_in_force`, the row of a table of rules
+  that applies without being put anywhere.  The detectors below call it
+  and mark each row through `filter_rows`: a filter in force that is in
+  no output holds the job.  A new codec whose platform binds a filter to
+  a port, a line or the control plane gives its statement there; one
+  whose rules stand in a table counts those in force in its parser.
+  Either way a config with its rows goes in
+  `tests/unit/migration/test_a_filter_in_use_is_named.py`, and the form
+  in `test_a_filter_in_force_holds_the_job.py`, which holds
+  `docs/CAPABILITIES.md` to the forms that are read.
 
 * **`netcanon/migration/_tier3_detection.py`** — Tier-3 stanza-header
   detection.  One `detect_tier3_sections_<vendor>(raw)` per source codec
@@ -1692,7 +1698,8 @@ the policy locally:
   not translated (its header, a section).  A header of several
   interfaces with lines under it holds the job: those lines are of
   ports the output may have, and it has them without the lines.  Any
-  other row holds no job, but for one a parser makes with
+  other row holds no job, but for one on a filter in force and one a
+  parser makes with
   **`row_that_holds_the_job(row)`** (`netcanon/migration/
   _tier3_detection.py`): use it where the output does not hold an
   interface's addresses as the source has them -- they were left out,

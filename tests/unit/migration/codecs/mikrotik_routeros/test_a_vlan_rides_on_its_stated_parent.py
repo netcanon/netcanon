@@ -86,10 +86,12 @@ def test_the_parser_keeps_the_parent_the_config_states(capture: str) -> None:
 def test_a_round_trip_writes_each_vlan_on_its_own_parent(capture: str) -> None:
     codec = MikroTikRouterOSCodec()
     job = run_plan(codec, codec, _text(capture))
-    # ``partial`` for its bridges' ports alone, which no output connects.
+    # ``partial`` for its bridges' ports, which no output connects, and
+    # for its filter rules, and for nothing else.
     assert job.status == "partial"
     assert [row.partition(":")[0] for row in job.dropped_tier3_sections if holds_the_job(row)] == [
-        f"/interface bridge port {name}" for name in BRIDGES[capture]
+        *(f"/interface bridge port {name}" for name in BRIDGES[capture]),
+        *(["filter in use"] if "/ip firewall filter" in _text(capture) else []),
     ]
     assert job.error.startswith("The output does not hold every interface")
     assert _vlan_lines(job.rendered) == STATED[capture]

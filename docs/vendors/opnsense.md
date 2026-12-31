@@ -415,7 +415,9 @@ XML element mapping:
 [Tier 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
 - **Firewall rules** — `<filter>` / `<rule>` policy table
-  (OPNsense's primary semantic; doesn't translate cross-vendor)
+  (OPNsense's primary semantic; doesn't translate cross-vendor).  Rules
+  in force make the job `partial`, onto every target, and a row counts
+  them.  Up to 0.9.0 they did not
 - **NAT** — `<nat>` block (port forwards, outbound NAT, 1:1 NAT)
 - **IPsec VPN** — `<ipsec>` configuration
 - **WireGuard** — `<wireguard>` config (parse-tolerant)

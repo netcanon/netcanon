@@ -165,6 +165,7 @@ from typing import Any
 
 from ..logging_config import keep_exception_messages_out
 from ..migration._disabled_accounts import without_disabled_accounts
+from ..migration._filters_in_use import filters_lost, is_a_filter_row
 from ..migration._login_servers import login_servers_row
 from ..migration._one_line import (
     one_line_each,
@@ -683,7 +684,9 @@ def run_plan(
             _hold(job, message)
         held = sum(map(holds_the_job, job.dropped_tier3_sections)) - sum(
             map(len, (left_in_service, in_both_layers, login_servers))
-        ) - (guessed := sum(map(holds_the_job, parents_taken)))
+        ) - (guessed := sum(map(holds_the_job, parents_taken))) - (
+            filters := sum(map(is_a_filter_row, filter(holds_the_job, job.dropped_tier3_sections)))
+        )
         if held:
             # Ports, addresses or routes a parser left out, or addresses that are
             # written where the source does not have them: the tree has
@@ -694,6 +697,8 @@ def run_plan(
                 f"{held} row(s) of what was not translated say what is "
                 "missing, and why."
             ))
+        if filters:
+            _hold(job, filters_lost(filters))
         if left_in_service:
             _hold(job, (
                 "The source has VLANs out of service that the output does not; "

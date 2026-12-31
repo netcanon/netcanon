@@ -396,7 +396,9 @@ printed.
   The `nve` and `virtual-network` blocks are a row each.
 - **BGP / OSPF / IS-IS**, ACLs, QoS/DCB, NAT and firewall surfaces —
   [Tier 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered),
-  captured for the dropped-Tier-3 banner and never auto-rendered.
+  captured for the dropped-Tier-3 banner and never auto-rendered.  An
+  ACL in use on a port, a VLAN or a line makes the job `partial`, onto
+  every target, and a row says where.  Up to 0.9.0 it did not.
 - **VLT** (Dell's MLAG) — detected for the Tier-3 banner, not modelled.
   Both halves are reported: the column-0 `vlt-domain` block *and* the
   per-bundle `vlt-port-channel <N>` marker, the latter carrying its

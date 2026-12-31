@@ -36,9 +36,12 @@ not read and left as the source config has it — and calls such a job
 The demo does not: it prints the output, and lists such a name under
 its advisories.  The two scenarios on the landing page
 (``cisco__junos``, ``aruba__arista``) have none, nor have
-``fortigate__mikrotik`` and ``nxos__os10``, and the API calls all four
-``completed``.  ``tests/unit/tools/test_demo.py`` pins what it calls
-each.
+``fortigate__mikrotik`` and ``nxos__os10``.  The API calls three of the
+four ``completed``.  ``fortigate__mikrotik`` is ``partial`` on purpose:
+its firewall policy is in no output, which is what it is there to show.
+The demo prints it whole, with the reason, and takes a scenario that is
+``partial`` for any other reason, or not at all, as failed.
+``tests/unit/tools/test_demo.py`` pins what the API calls each.
 """
 
 from __future__ import annotations
@@ -47,8 +50,10 @@ import argparse
 import sys
 from dataclasses import dataclass
 
+from ..migration._filters_in_use import filters_lost
+from ..migration._tier3_detection import holds_the_job, row_that_holds_the_job
 from ..migration.codecs.registry import get_codec
-from ..models.migration import MigrationJobStatus
+from ..models.migration import MigrationJob, MigrationJobStatus
 from ..services.migration_pipeline import run_plan_with_rename
 
 # ---------------------------------------------------------------------------
@@ -63,6 +68,9 @@ class Scenario:
     target_codec: str
     description: str
     source_text: str
+    #: The filters whose loss makes this scenario ``partial`` on purpose,
+    #: each as its row reads.
+    lost_filters: tuple[str, ...] = ()
 
 
 _CISCO_IOSXE = """\
@@ -251,9 +259,15 @@ SCENARIOS: dict[str, Scenario] = {
             "dhcp server) into RouterOS's `/path` slash-prefixed form. "
             "The source also carries a firewall policy, which is detected "
             "and deliberately NOT translated (the Tier-3 boundary) - "
-            "stateful policy does not move between vendors by find-replace."
+            "stateful policy does not move between vendors by find-replace. "
+            "So the job is `partial`, on purpose, and says why"
         ),
         source_text=_FORTIGATE,
+        lost_filters=(
+            row_that_holds_the_job(
+                "filter in use: config firewall policy, 1 rule(s) in force (allow rules included)"
+            ),
+        ),
     ),
     "aruba__arista": Scenario(
         name="Aruba AOS-S -> Arista EOS",
@@ -317,6 +331,19 @@ def _list_scenarios() -> None:
         print()
 
 
+def _is_as_meant(scenario: Scenario, job: MigrationJob) -> bool:
+    """Whether *job* ended as *scenario* is meant to end: ``completed``,
+    or ``partial`` for the filters it names and for nothing else."""
+    if not scenario.lost_filters:
+        return job.status == MigrationJobStatus.completed
+    return (
+        job.status == MigrationJobStatus.partial
+        and job.error == filters_lost(len(scenario.lost_filters))
+        and tuple(filter(holds_the_job, job.dropped_tier3_sections)) == scenario.lost_filters
+        and (job.validation is None or job.validation.severity != "block")
+    )
+
+
 def _run_scenario(scenario: Scenario) -> int:
     _print_section(f"SCENARIO: {scenario.name}")
     print(scenario.description)
@@ -337,8 +364,11 @@ def _run_scenario(scenario: Scenario) -> int:
     # ``str(job.status).endswith("failed")`` matched only `failed` and let a
     # `partial` job (a block-severity validation, or a wrong-codec empty tree)
     # print the full success flow and exit 0.
-    if job.status != MigrationJobStatus.completed:
-        label = "FAILED" if job.status == MigrationJobStatus.failed else "PARTIAL"
+    if not _is_as_meant(scenario, job):
+        label = {
+            MigrationJobStatus.failed: "FAILED",
+            MigrationJobStatus.partial: "PARTIAL",
+        }.get(job.status, "NOT AS THIS SCENARIO IS MEANT TO END")
         _print_section(label)
         if job.error:
             print(f"Error: {job.error}")
@@ -348,6 +378,10 @@ def _run_scenario(scenario: Scenario) -> int:
                 "unrecognised input); output is NOT deploy-safe. See the "
                 "validation report."
             )
+        if scenario.lost_filters:
+            print("This scenario is meant to be partial for these rows and nothing else:")
+            for entry in scenario.lost_filters:
+                print(f"  - {entry}")
         return 1
 
     _print_section(
@@ -385,6 +419,11 @@ def _run_scenario(scenario: Scenario) -> int:
     else:
         _print_section("Tier-3 sections detected")
         print("  (none -- input was Tier-1/2 only)")
+        print()
+
+    if scenario.lost_filters:
+        _print_section("This job is `partial`, on purpose")
+        print(job.error)
         print()
 
     _print_section("Done")

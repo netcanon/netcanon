@@ -299,7 +299,10 @@ Deliberately deferred to [Tier
   `evpn` + `bridge group` stanzas, grammatically distant from the
   IOS-XE / Arista / NX-OS model; no canonical mapping in v1
 - **ACLs / firewall / NAT** — `ipv4 access-list` / stateful firewall
-  / `nat64` / `cgnat`
+  / `nat64` / `cgnat`.  An access list in use (`ipv4 access-group` on an
+  interface, `access-class` on a line, a list for SSH or NTP) makes the
+  job `partial`, onto every target, and a row says where.  Up to 0.9.0
+  it did not
 
 Every line in column 0 that no reader of the parser takes and no
 Tier-3 pattern names is a row of the job's Tier-3 list: its command

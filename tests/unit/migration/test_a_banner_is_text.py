@@ -1374,7 +1374,7 @@ BEFORE: dict[str, str] = {
     # And again, by its management port's VRF and gateway and nothing
     # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
     # "f6725d7b622c".
-    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "d9fadee5cdbe",
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": "2eeb30c2c895",
     # Its `admin` secret is read by its `ciphertext` keyword, not by its
     # shape (test_a_typed_password_is_not_a_hash.py): was "48321a06dd41".
     # And again, by one row and nothing else: its `snmp-server vrf
@@ -1386,7 +1386,7 @@ BEFORE: dict[str, str] = {
     # And again, by its management port's VRF and gateway and nothing
     # else (codecs/aruba_aoscx/test_the_management_vrf.py): was
     # "e00a103a5d4f".
-    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "5cbfbd5de6d1",
+    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": "734373a4e3c5",
     "synthetic/aruba_aoscx/kitchen_sink.cfg": "788b562a1a59",
     "real/aruba_aoss/aruba_central_5memberstack_rendered.cfg": "b4aba345d4cb",
     # Moved on purpose: `snmp-server contact "IT" location "1OG"` is read
@@ -1436,7 +1436,7 @@ BEFORE: dict[str, str] = {
     # And again, by its rows for a port's `service instance` and
     # `xconnect` and nothing else
     # (test_a_port_in_a_layer_two_service.py): was "97d039ae4f78".
-    "real/cisco_iosxe/batfish_cisco_interface.txt": "7f062e809091",
+    "real/cisco_iosxe/batfish_cisco_interface.txt": "135cb8b1eae9",
     # Moved on purpose, by its two VRF routes and a row and nothing
     # else: the next hop of each is in the global table (`global`), so
     # it is left out and counted (test_a_next_hop_in_another_vrf.py):
@@ -1446,7 +1446,7 @@ BEFORE: dict[str, str] = {
     # hold the job: was "8c473f531317".
     "real/cisco_iosxe/batfish_cisco_ip_route.txt": "c83001347365",
     "real/cisco_iosxe/batfish_cisco_logging.txt": "98513693bd56",
-    "real/cisco_iosxe/batfish_cisco_snmp.txt": "13c974a989d2",
+    "real/cisco_iosxe/batfish_cisco_snmp.txt": "9caf2a1088da",
     # Moved on purpose, by its one VRRP group's version and nothing
     # else: a group of the classic form, in a config with no `fhrp
     # version vrrp v3`, is IOS-XE's version 2
@@ -1462,7 +1462,7 @@ BEFORE: dict[str, str] = {
     "real/cisco_iosxe/cml_saumur_iosxe1712_pvrstp.txt": "33de03286694",
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "806b463dfba1".
-    "real/cisco_iosxe/ntc_carrier_interfaces.txt": "a99bea8ebd2f",
+    "real/cisco_iosxe/ntc_carrier_interfaces.txt": "9fc2dd261636",
     "real/cisco_iosxe/racc_cat8000v_iosxe179_netconf.txt": "6a7bb5d63800",
     "real/cisco_iosxe/racc_csr1000v_iosxe169_bgp_ospf.txt": "4342112a3c23",
     # Moved on purpose, by its tunnels' ends and nothing else
@@ -1480,7 +1480,7 @@ BEFORE: dict[str, str] = {
     # And again, by the end of one row and nothing else: its routes
     # learned from DHCP hold the job
     # (test_a_static_route_left_out_holds_the_job.py): was "01422cca7726".
-    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "a393f3c495f3",
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": "9dd71f170017",
     # Moved on purpose, by a row and nothing else: `switch 1 provision
     # c9300-24ux` is listed among the sections not translated
     # (TestCatalystStack): was "7192fbc5fd5e".
@@ -1521,7 +1521,7 @@ BEFORE: dict[str, str] = {
     # And again, by its `hsrp version 2` and nothing else: the version
     # is kept on the group, and its row is gone (test_hsrp_is_read.py):
     # was "1f4ef3b24b35".
-    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "84f5a2d1eedf",
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": "1101c7eb0c9a",
     "real/cisco_nxos/nautobot_gc_nxos_snmp_spine01_nxos933.txt": "aeee05bb7bc6",
     "real/cisco_nxos/networklessons_clab_dag_symmetric_irb_leaf1_nxos1027.cfg": "40407e7c1d55",
     "real/cisco_nxos/networklessons_clab_vxlan_mcast_leaf2_nxos.cfg": "37f3d591b64b",
@@ -1544,7 +1544,7 @@ BEFORE: dict[str, str] = {
     # out (test_a_v3_user_in_a_restricted_group.py): was "de70f2c5198c".
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "9f3878f32c38".
-    "real/dell_os10/azlocal_tor1.txt": "c9c14ef3414e",
+    "real/dell_os10/azlocal_tor1.txt": "7a6875e45502",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "88bb0da08716".  And
@@ -1555,7 +1555,7 @@ BEFORE: dict[str, str] = {
     # (the same): was "8bf245be6356".
     # And again, by its rows for the filters in use and nothing else
     # (test_a_filter_in_use_is_named.py): was "b1236fe9110d".
-    "real/dell_os10/azlocal_tor2.txt": "53c2e002bd72",
+    "real/dell_os10/azlocal_tor2.txt": "9b6c7b1d6fba",
     "real/dell_os10/azsupport_TOR1_Sample.cfg": "3a2218642e70",
     "real/dell_os10/azsupport_TOR2_Sample.cfg": "aba515878b67",
     # And again, by its rows for the filters in use and nothing else
@@ -1563,7 +1563,7 @@ BEFORE: dict[str, str] = {
     # And again, by the IPv6 address its management port takes from a
     # router's advertisements and nothing else
     # (test_an_ipv6_client_is_read.py): was "19f0382e5a58".
-    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "f51e9f919098",
+    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": "71db115ada94",
     # Moved on purpose, by its `interface range` rows and nothing else: each
     # such stanza is listed among the sections not translated
     # (test_a_header_names_one_interface.py): was "34857fa6db7b".  And
@@ -1751,6 +1751,16 @@ def _let_the_route_rows_hold_nothing(tree: CanonicalIntent) -> None:
     ]
 
 
+def _let_the_filter_rows_hold_nothing(tree: CanonicalIntent) -> None:
+    """Take from each row about a filter in use the words that hold the
+    job, as the rows read up to 0.9.0."""
+    holds = row_that_holds_the_job("")
+    tree.dropped_tier3_sections = [
+        row.removesuffix(holds) if row.startswith("filter in use: ") else row
+        for row in tree.dropped_tier3_sections
+    ]
+
+
 LEAF = "real/cisco_iosxe/ciscolive_brkops1104_evpn_leaf_iosxe1715.txt"
 
 
@@ -1778,8 +1788,35 @@ def test_an_input_moved_by_its_borrowed_address_rows_alone(path: str) -> None:
     tree = _parse(codec, _read(path))
     assert _take_out_borrowed_address_rows(tree) == ports
     _let_the_route_rows_hold_nothing(tree)
+    _let_the_filter_rows_hold_nothing(tree)
     if path == LEAF:
         _mark_the_leafs_front_port(tree)
+    before = tree.model_dump(mode="json", exclude_defaults=True)
+    digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+    assert digest == pinned
+
+
+#: By input with a filter in use: its codec, and its pin before the row
+#: that names the filter held the job.
+BEFORE_ITS_FILTERS_HELD = {
+    "real/aruba_aoscx/canu_csm17_spine001_ipv6_vrf.cfg": ("aruba_aoscx", "d9fadee5cdbe"),
+    "real/aruba_aoscx/netutils_aoscx_snmpv3_glcx1009.cfg": ("aruba_aoscx", "5cbfbd5de6d1"),
+    "real/cisco_iosxe/batfish_cisco_interface.txt": ("cisco_iosxe_cli", "7f062e809091"),
+    "real/cisco_iosxe/batfish_cisco_snmp.txt": ("cisco_iosxe_cli", "13c974a989d2"),
+    "real/cisco_iosxe/ntc_carrier_interfaces.txt": ("cisco_iosxe_cli", "a99bea8ebd2f"),
+    "real/cisco_iosxe/racc_csr1_iosxe173_umbrella_sig.txt": ("cisco_iosxe_cli", "a393f3c495f3"),
+    "real/cisco_nxos/busterswt_spine_leaf_xk32_1_nxos9312.txt": ("cisco_nxos", "84f5a2d1eedf"),
+    "real/dell_os10/azlocal_tor1.txt": ("dell_os10", "c9c14ef3414e"),
+    "real/dell_os10/azlocal_tor2.txt": ("dell_os10", "53c2e002bd72"),
+    "real/dell_os10/canu_sw-leaf-bmc-001.cfg": ("dell_os10", "f51e9f919098"),
+}
+
+
+@pytest.mark.parametrize("path", sorted(BEFORE_ITS_FILTERS_HELD))
+def test_an_input_moved_by_the_end_of_its_filter_rows_alone(path: str) -> None:
+    codec, pinned = BEFORE_ITS_FILTERS_HELD[path]
+    tree = _parse(codec, _read(path))
+    _let_the_filter_rows_hold_nothing(tree)
     before = tree.model_dump(mode="json", exclude_defaults=True)
     digest = hashlib.sha256(json.dumps(before, sort_keys=True).encode("utf-8")).hexdigest()[:12]
     assert digest == pinned

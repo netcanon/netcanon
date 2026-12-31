@@ -498,7 +498,9 @@ Canonical mapping:
 
 [Tier 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
-- **Firewall ACLs**
+- **Firewall ACLs** — one in use on a port, a line, the control plane
+  or a management service makes the job `partial`, onto every target, and
+  a row says where.  Up to 0.9.0 it did not
 - **NAT**
 - **IPsec VPN**
 - **QoS**

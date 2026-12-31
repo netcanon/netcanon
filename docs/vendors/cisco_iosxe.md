@@ -806,7 +806,13 @@ interface Vlan100
 Deliberately deferred to [Tier
 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
-- **Firewall ACLs** — zone-based firewall, CBAC, reflexive ACLs
+- **Firewall ACLs** — zone-based firewall, CBAC, reflexive ACLs.  An
+  access list in use in a CLI config (on a port, a VLAN, a line or a
+  server of the switch) makes the job `partial`, onto every target, and
+  a row says where; up to 0.9.0 it did not.  A zone-based firewall
+  (`zone-pair security`) has plain rows and `ip inspect` on a port has
+  none: neither holds the job.  Of a NETCONF source no
+  filter is read: its elements are plain rows, which hold no job
 - **NAT rules** — `ip nat inside source list` etc.
 - **IPsec VPN** — crypto maps, IKEv2 profiles, tunnel-protection.
   Each `crypto isakmp|ipsec|map|pki` line is a row of the sections

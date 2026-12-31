@@ -8,7 +8,9 @@ nobody that a port, or the way into the device, was no longer held to a
 list.  ``netcanon/migration/_filters_in_use.py`` reads each platform's
 own statement of a use.
 
-Every row below is typed by hand from the config beside it.  What this
+Every row below is typed by hand from the config beside it, without the
+words that say it holds the job, which every row a parser gives ends with
+(``test_a_filter_in_force_holds_the_job.py``).  What this
 module does not see: a use in a grammar that is not written here.
 
 UNVERIFIED: NX-OS ``ip port access-group``, ``mac port access-group``
@@ -28,6 +30,7 @@ from netcanon.migration._filters_in_use import (
     filters_in_use_cli,
     filters_in_use_junos,
 )
+from netcanon.migration._tier3_detection import holds_the_job, row_that_holds_the_job
 from netcanon.migration.codecs._helpers import held_by
 from netcanon.migration.codecs.registry import get_codec, list_public_codecs
 from netcanon.services.migration_pipeline import run_plan_with_checked_names
@@ -407,7 +410,11 @@ OF_A_SERVER: dict[str, tuple[str, str, list[str]]] = {
 
 
 def _uses(rows: list[str]) -> list[str]:
-    return [row.removeprefix(_ROW) for row in rows if row.startswith(_ROW)]
+    """The uses a parser's or a job's *rows* say, each of which holds the
+    job."""
+    uses = [row for row in rows if row.startswith(_ROW)]
+    assert all(map(holds_the_job, uses)), uses
+    return [row.removeprefix(_ROW).removesuffix(row_that_holds_the_job("")) for row in uses]
 
 
 @pytest.mark.parametrize("which", USES)
@@ -637,7 +644,7 @@ def test_a_group_applied_below_the_top_is_in_use_and_a_node_s_group_is() -> None
         "set interfaces ge-0/0/1 apply-groups-except NOT\n"
         "set groups NOT interfaces ge-0/0/1 unit 0 family inet filter input H\n"
     )
-    assert _uses(filters_in_use_junos(config)) == [
-        "family inet filter input G, on interface fxp0.0 (group node0)",
-        "family inet filter input F, on interface <ge-*>.<*> (group HERE)",
+    assert filters_in_use_junos(config) == [
+        f"{_ROW}family inet filter input G, on interface fxp0.0 (group node0)",
+        f"{_ROW}family inet filter input F, on interface <ge-*>.<*> (group HERE)",
     ]

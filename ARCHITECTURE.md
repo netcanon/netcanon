@@ -1451,7 +1451,12 @@ this module names each place it is in use, in one form for every source
 statement of the use.  The detectors of the section below add its rows,
 and the VyOS parser asks it of each setting as it walks the tree.  What
 guards the device itself comes first, so that the bound on the list
-never cuts it.
+never cuts it.  Where a platform's rules apply without being put on a
+port (FortiOS, OPNsense, RouterOS, a VyOS base chain), the parser counts
+the rules in force and `rules_in_force` words the row.  Every one of
+these rows holds the job, and `run_plan` says so in a sentence of its
+own (`filters_lost`): a filter lost is lost on every target, so no
+target is asked.
 
 **Tier-3 drop detection** (`netcanon/migration/_tier3_detection.py`).
 Tier-3 stanzas (firewall / NAT / VPN / routing-protocols) have no
@@ -1471,8 +1476,9 @@ not enabled, `disabled: ...`, one the server discards,
 `incomplete: ...`, and a time server the switch does not poll and
 an SNMPv3 user of a switch that does not run SNMPv3, `disabled:
 ...`; and the IOS-XE CLI, NX-OS, EOS and OS10 codecs the switchport
-lines left on a routed port, `disabled: ...`.)  A row changes no status, but for one a parser makes with
-`row_that_holds_the_job`: it names interfaces that the output does
+lines left on a routed port, `disabled: ...`.)  A row changes no status, but for one made with
+`row_that_holds_the_job`: it names a filter in force that no output holds,
+or interfaces that the output does
 not hold, or whose addresses it does not hold, as the source has them, and `run_plan` makes the
 job `partial` for it.  A row shows a statement's path and never a
 value: a left-out row is cut after a word with a secret's name in

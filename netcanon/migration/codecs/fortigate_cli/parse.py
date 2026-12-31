@@ -81,8 +81,9 @@ from collections.abc import Collection, Iterator
 from typing import ClassVar, Literal, NamedTuple
 
 from ..._bonds import ACTIVE_BACKUP, hash_not_read_row
+from ..._filters_in_use import rules_in_force
 from ..._radius_secrets import FORTIOS_ENVELOPE
-from ..._tier3_detection import left_out_rows, row_that_holds_the_job, unread_block_rows
+from ..._tier3_detection import filter_rows, left_out_rows, row_that_holds_the_job, unread_block_rows
 from ..._time_zones import unread_zone_row, zone_name
 from ...canonical.intent import (
     DISCARD_HOP,
@@ -2515,6 +2516,34 @@ def _path_words(path: str) -> list[str]:
     return words
 
 
+#: The blocks at the top whose entries are rules that filter by being
+#: there: between interfaces, and into the FortiGate itself.
+_RULE_TABLES = (
+    "firewall policy", "firewall policy6",
+    "firewall local-in-policy", "firewall local-in-policy6",
+)
+
+
+def _rules_in_force_rows(blocks: list[_ConfigBlock]) -> list[str]:
+    """The rows that say how many rules of each of :data:`_RULE_TABLES`
+    are in force, beside the row each block has for being read by
+    nothing.  An entry of ``set status disable`` is not in force; one
+    met again goes on, so its last status decides."""
+    rules: dict[str, dict[str, bool]] = {path: {} for path in _RULE_TABLES}
+    for block in ticked(blocks):
+        table = rules.get(" ".join(_path_words(block.config_path)))
+        if table is None:
+            continue
+        for entry in ticked(block.edits):
+            table.setdefault(entry.edit_id, True)
+            if "status" in entry.settings:
+                table[entry.edit_id] = entry.settings["status"][:1] != ["disable"]
+    return filter_rows(
+        rules_in_force(f"config {path}", sum(table.values()))
+        for path, table in rules.items() if any(table.values())
+    )
+
+
 def _unread_block_rows(read: _Blocks) -> list[str]:
     """The rows of ``dropped_tier3_sections`` for what no reader of the
     parser takes at the top of a text (``unread_block_rows``): each
@@ -2625,6 +2654,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend(_where_snmp_is_answered(blocks, intent))
     intent.dropped_tier3_sections.extend(_admin_settings_row(blocks))
     intent.dropped_tier3_sections.extend(switch_rows(blocks))
+    intent.dropped_tier3_sections.extend(_rules_in_force_rows(blocks))
     intent.dropped_tier3_sections.extend(_unread_block_rows(read))
 
     logger.debug(

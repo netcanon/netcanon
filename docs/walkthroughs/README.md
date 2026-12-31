@@ -26,7 +26,7 @@ other block an excerpt of one section, with `...` for lines left out.
 | Walkthrough | Demo scenario | Frame |
 |---|---|---|
 | [Cisco IOS-XE → Juniper Junos](cisco_iosxe_to_junos.md) | `cisco__junos` | Data-center leaf migration: VLANs + interfaces + static routes |
-| [FortiGate → MikroTik RouterOS](fortigate_to_mikrotik.md) | `fortigate__mikrotik` | Branch-firewall consolidation: DNS + interfaces + DHCP pools |
+| [FortiGate → MikroTik RouterOS](fortigate_to_mikrotik.md) | `fortigate__mikrotik` | Branch-firewall consolidation: DNS + interfaces + DHCP pools; `partial` on purpose, for the firewall policy it leaves out |
 | [Aruba AOS-S → Arista EOS](aruba_to_arista.md) | `aruba__arista` | Switch refresh: VLAN-centric → port-centric grammar |
 | [Cisco NX-OS → Dell OS10](cisco_nxos_to_dell_os10.md) | `nxos__os10` | Data-centre leaf refresh: LACP trunk, routed uplink, vPC left for VLT |
 

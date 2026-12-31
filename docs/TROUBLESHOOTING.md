@@ -1061,6 +1061,13 @@ does not have"**, the row that begins `login servers:` names the
 statements: set the servers up on the target by hand, with their keys,
 before you rely on them to log in, and keep a local account that works.
 No map settles it.  If it says
+**"The source has packet filters in force that the output does not"**,
+the rows that begin `filter in use:` name each filter and where it is, or
+the table of rules and how many of them are in force.  No target is
+given a filter, so this is so onto every one, the source's own platform
+included: write the filters on the target by hand before you connect it,
+the allow rules too where the target refuses by default.  No map
+settles this either.  If it says
 **"The output does not hold every interface, every interface's
 addresses or every static route as the source has them"**, the rows of the "Detected in source but not
 translated" banner that end `the job is partial for this` say what is

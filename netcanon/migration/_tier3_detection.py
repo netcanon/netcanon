@@ -490,7 +490,7 @@ def detect_tier3_sections_iosxe_cli(raw: str) -> list[str]:
         Ordered list of unique stanza headers found.  Empty list when
         the input contains no Tier-3 stanzas.
     """
-    return [*_detect_regex(raw, _IOSXE_TIER3_HEADERS), *filters_in_use_cli(raw)]
+    return [*_detect_regex(raw, _IOSXE_TIER3_HEADERS), *filter_rows(filters_in_use_cli(raw))]
 
 
 def detect_tier3_sections_aoss(raw: str) -> list[str]:
@@ -499,7 +499,7 @@ def detect_tier3_sections_aoss(raw: str) -> list[str]:
     (``stacking``, ``vsf``, ``oobm``), each by its word."""
     return [
         *_detect_regex(raw, _IOSXE_TIER3_HEADERS + _AOSS_TIER3_HEADERS),
-        *filters_in_use_cli(raw, flat=True),
+        *filter_rows(filters_in_use_cli(raw, flat=True)),
     ]
 
 
@@ -517,7 +517,7 @@ def detect_tier3_sections_junos(raw: str) -> list[str]:
     hierarchical text itself this found nothing, and a firewall's
     filters, NAT and policies were dropped with no row to say so.
     """
-    return [*_detect_regex(raw, _JUNOS_TIER3_HEADERS), *filters_in_use_junos(raw)]
+    return [*_detect_regex(raw, _JUNOS_TIER3_HEADERS), *filter_rows(filters_in_use_junos(raw))]
 
 
 def junos_section_row(line: str) -> str:
@@ -567,22 +567,22 @@ def unread_level_rows(
 
 def detect_tier3_sections_nxos(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Cisco NX-OS CLI text."""
-    return [*_detect_regex(raw, _NXOS_TIER3_HEADERS), *filters_in_use_cli(raw)]
+    return [*_detect_regex(raw, _NXOS_TIER3_HEADERS), *filter_rows(filters_in_use_cli(raw))]
 
 
 def detect_tier3_sections_iosxr(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Cisco IOS-XR CLI text."""
-    return [*_detect_regex(raw, _IOSXR_TIER3_HEADERS), *filters_in_use_cli(raw)]
+    return [*_detect_regex(raw, _IOSXR_TIER3_HEADERS), *filter_rows(filters_in_use_cli(raw))]
 
 
 def detect_tier3_sections_aoscx(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Aruba AOS-CX CLI text."""
-    return [*_detect_regex(raw, _AOSCX_TIER3_HEADERS), *filters_in_use_cli(raw)]
+    return [*_detect_regex(raw, _AOSCX_TIER3_HEADERS), *filter_rows(filters_in_use_cli(raw))]
 
 
 def detect_tier3_sections_dellos10(raw: str) -> list[str]:
     """Detect Tier-3 stanza headers in Dell SmartFabric OS10 CLI text."""
-    return [*_detect_regex(raw, _DELLOS10_TIER3_HEADERS), *filters_in_use_cli(raw)]
+    return [*_detect_regex(raw, _DELLOS10_TIER3_HEADERS), *filter_rows(filters_in_use_cli(raw))]
 
 
 def no_command_row(count: int, first: int) -> str:
@@ -1590,12 +1590,22 @@ def row_that_holds_the_job(row: str) -> str:
     for the validation report to list, or has one it takes for the
     global table's.  Up to 0.8.2 a FortiOS interface of ``set vrf 5``
     was written without its addresses, with a row, in a job that said
-    ``completed``.  A row that names a section nobody translates (a
-    firewall policy, a queue) holds no job, as before.
+    ``completed``.  And for one that says a filter is in use
+    (:func:`filter_rows`), which no output holds.  A row that names a
+    section nobody translates (a filter's own rules, a queue) holds no
+    job, as before.
 
     The words end the row, so that nothing the row quotes from a config
     comes after them, and they tell its reader what it did."""
     return f"{row}{_HOLDS_THE_JOB}"
+
+
+def filter_rows(rows: Iterable[str]) -> list[str]:
+    """*rows* of :mod:`._filters_in_use`, each as one that holds the
+    job: a filter the source has in force is in no output, so traffic it
+    held back may pass and traffic it allowed may stop.  It holds the job
+    whatever the target, one of the source's own platform among them."""
+    return [row_that_holds_the_job(row) for row in rows]
 
 
 def holds_the_job(label: str) -> bool:

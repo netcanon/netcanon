@@ -22,6 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from netcanon.definitions import LIBRARY_DIR
+from netcanon.migration._filters_in_use import filters_lost
 from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalInterface
 from netcanon.migration.canonical.port_names import (
     HARDWARE_PORT_KINDS,
@@ -2145,7 +2146,9 @@ class TestNamesThePlanDoesNotDecide:
         job = run_plan_with_models(opnsense, opnsense, raw, device, device)
         assert job.source_ports == ["igc0", "ixl0"]
         assert job.port_mapping_plan.off_inventory == []
-        assert job.status == MigrationJobStatus.completed
+        # ``partial`` for its filter rules, and for no port.
+        assert job.status == MigrationJobStatus.partial
+        assert job.error == filters_lost(1)
 
     def test_a_lag_left_without_ports_is_named(self) -> None:
         """Both members of the trunk are uplinks; the target has none.

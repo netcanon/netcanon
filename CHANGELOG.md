@@ -28,6 +28,24 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **A packet filter that is lost makes the job `partial`, where the
+  parser reads it.**  No output holds a filter, and up to 0.9.0 a job
+  that lost one could say `completed`.  An access list or a
+  firewall filter in use on a port, a VLAN, a line or a server of the
+  device holds the job now, onto every target and onto its own platform,
+  and `job.error` says so.  FortiOS, OPNsense and RouterOS rule tables,
+  and VyOS base chains, have a row that counts the rules in force, allow
+  rules included: `filter in use: config firewall policy, 12 rule(s) in
+  force (allow rules included)`.  Also named now: `vlan filter` on NX-OS
+  and IOS-XE, and a VyOS zone's default and intra-zone rule-sets.  **Not
+  read, so the job can still say `completed`:** the security policies of a
+  Junos SRX and a Junos filter under `forwarding-options`, IOS-XE's
+  zone-based firewall and `ip inspect`, every filter of an IOS-XE NETCONF
+  source, and the smaller forms `docs/CAPABILITIES.md` lists.  NAT,
+  and a filter that is defined and used nowhere, hold no job.  **If a
+  script takes `completed` for "nothing to do", expect `partial` for
+  these configs**; the output itself is the same.  `netcanon demo --pair
+  fortigate__mikrotik` is `partial` on purpose and says why.
 - **NX-OS: a static route keeps its preference behind `name` and `tag`.**
   `ip route 10.9.0.0/16 192.0.2.2 name BACKUP 200` is a backup route.  Up
   to 0.9.0 the preference was read only right after the next hop, so on

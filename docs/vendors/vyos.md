@@ -451,7 +451,10 @@ Deliberately deferred to [Tier
   named as a setting of another (`redistribute bgp` under `protocols
   ospf`) is no section of its own
 - **Firewall** — `firewall` rule-sets (auto-translating firewall
-  policy across vendors risks subtly-permissive rules)
+  policy across vendors risks subtly-permissive rules).  A rule-set in
+  use on an interface or between zones, and a base chain with rules in
+  force or a default of drop, make the job `partial`, onto every target,
+  and a row says where.  Up to 0.9.0 they did not
 - **NAT** — `nat source` / `nat destination`, and `nat66`
 - **VPN** — the `vpn` node (IPsec and the like)
 - **Policy** — `policy` route-maps / prefix-lists, the node at the

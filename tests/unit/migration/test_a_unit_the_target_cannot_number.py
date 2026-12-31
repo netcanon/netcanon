@@ -32,6 +32,8 @@ from types import SimpleNamespace
 import pytest
 
 from netcanon.definitions import LIBRARY_DIR
+from netcanon.migration._filters_in_use import filters_lost
+from netcanon.migration._tier3_detection import holds_the_job
 from netcanon.migration.canonical import port_names
 from netcanon.migration.canonical.intent import CanonicalIntent, CanonicalInterface
 from netcanon.migration.canonical.port_names import (
@@ -430,7 +432,11 @@ def test_a_carriers_units_are_named_by_their_inner_tag() -> None:
         if i.dot1q_inner_vlan is not None
     } == _CARRIER_UNITS
     job = _ios_job(text)
-    assert job.status == MigrationJobStatus.completed, job.error
+    # ``partial`` for its access lists, and for nothing else.
+    held = [row for row in job.dropped_tier3_sections if holds_the_job(row)]
+    assert job.error == filters_lost(len(held)), job.error
+    assert all(row.startswith("filter in use: ") for row in held)
+    assert job.status == MigrationJobStatus.partial
     assert {name: job.port_renames[name] for name in _CARRIER_UNITS} == {
         name: f"ge-2/0/4.{inner}" for name, (_outer, inner) in _CARRIER_UNITS.items()
     }

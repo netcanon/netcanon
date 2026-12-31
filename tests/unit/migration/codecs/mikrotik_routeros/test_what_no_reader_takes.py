@@ -149,6 +149,8 @@ CONFIG = (
 CONFIG_ROWS = [
     "/interface bridge port bridge1: it connects ether2, which is not translated: "
     "connect them on the target by hand, as the source does; the job is partial for this",
+    "filter in use: /ip firewall filter, 1 rule(s) in force (allow rules included); "
+    "the job is partial for this",
     "/interface wireless security-profiles",
     "/interface bridge port",
     "/ip firewall filter",

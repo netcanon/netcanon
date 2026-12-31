@@ -666,7 +666,14 @@ Every lossy path is severity `warn`.
 
 [Tier 3](../CAPABILITIES.md#tier-3--opaque-carry--not-auto-rendered):
 
-- **Firewall filters** — `set firewall family inet filter ...`
+- **Firewall filters** — `set firewall family inet filter ...`.  A
+  filter applied to an interface, a unit or a VLAN makes the job
+  `partial`, onto every target, and a row says where.  Up to 0.9.0 it
+  did not.  A filter under `forwarding-options` is not read as one in
+  use: its line is a plain row, which holds no job
+- **Security policies of an SRX** — `set security policies ...`, between
+  zones and `global`.  They have a plain row, and the job can say
+  `completed` without them: write them on the target by hand
 - **NAT** — `set security nat source rule-set ...`
 - **IPsec VPN** — `set security ipsec ...`
 - **QoS / CoS** — `set class-of-service ...`

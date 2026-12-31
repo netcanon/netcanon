@@ -124,8 +124,8 @@ class TestIOSXECLI:
         result = detect_tier3_sections_iosxe_cli(raw)
         # ... and it says which interface.
         assert result == [
-            "filter in use: ip access-group BLOCK in, on interface GigabitEthernet0/2",
-            "filter in use: ipv6 access-group V6OUT out, on interface GigabitEthernet0/2",
+            "filter in use: ip access-group BLOCK in, on interface GigabitEthernet0/2; the job is partial for this",
+            "filter in use: ipv6 access-group V6OUT out, on interface GigabitEthernet0/2; the job is partial for this",
         ]
 
     def test_interface_acl_binding_off_box_def_still_surfaces(self) -> None:
@@ -134,7 +134,7 @@ class TestIOSXECLI:
         # binding alone must still surface.
         raw = "interface Gi0/2\n ip access-group BLOCK in\n!\n"
         assert detect_tier3_sections_iosxe_cli(raw) == [
-            "filter in use: ip access-group BLOCK in, on interface Gi0/2",
+            "filter in use: ip access-group BLOCK in, on interface Gi0/2; the job is partial for this",
         ]
 
     def test_igmp_access_group_not_flagged(self) -> None:
@@ -426,7 +426,7 @@ class TestCodecWiring:
         )
         intent = CiscoIOSXECLICodec().parse(raw)
         assert intent.dropped_tier3_sections == [
-            "filter in use: ip access-group BLOCK in, on interface GigabitEthernet0/2",
+            "filter in use: ip access-group BLOCK in, on interface GigabitEthernet0/2; the job is partial for this",
         ]
 
     def test_cisco_iosxe_netconf_populates_field_as_empty(self) -> None:

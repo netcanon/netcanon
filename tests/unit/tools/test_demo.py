@@ -57,7 +57,10 @@ class TestDemoModule:
     #: it left unsettled.
     _SERVED = {
         "cisco__junos": ("completed", [], []),
-        "fortigate__mikrotik": ("completed", [], []),
+        # Its firewall policy is in no output, and is there to show that:
+        # ``partial`` for it, and for nothing else.  (``completed`` up to
+        # 0.9.0, when a lost filter held no job.)
+        "fortigate__mikrotik": ("partial", [], []),
         # An AOS-S VLAN's address is carried on an interface its
         # parser names ``VlanN``, which its classifier reads as the
         # VLAN's interface: EOS writes its own name for it, ``VlanN``,
@@ -81,10 +84,10 @@ class TestDemoModule:
         the translator left under its advisories and goes on, the
         endpoints hold the job until an entry of the port map
         decides each that is a foreign name there.  No scenario has
-        two names on one name or a name dropped.  Every scenario
-        is ``completed`` on both."""
+        two names on one name or a name dropped.  A scenario is
+        ``completed`` on both, or ``partial`` on both for the filters
+        it says it loses."""
         from netcanon.migration.codecs.registry import get_codec
-        from netcanon.models.migration import MigrationJobStatus
         from netcanon.services.migration_pipeline import (
             run_plan_with_checked_names,
             run_plan_with_rename,
@@ -98,12 +101,12 @@ class TestDemoModule:
         served = run_plan_with_checked_names(
             source, target, scenario.source_text, port_rename_map={},
         )
-        assert shown.status == MigrationJobStatus.completed
+        assert shown.status.value == ("partial" if scenario.lost_filters else "completed")
         assert served.rendered == shown.rendered
         assert (served.fused_ports, served.unresolved_ports) == ({}, [])
         assert served.untranslated_ports == listed
         assert served.status.value == status
-        assert (status == "partial") is bool(listed)
+        assert (status == "partial") is bool(listed or scenario.lost_filters)
         # What the translator left -- all the endpoints can hold a
         # job for -- the demo prints.
         assert demo_main(["--pair", pair]) == 0
@@ -115,7 +118,7 @@ class TestDemoModule:
             source, target, scenario.source_text,
             port_rename_map={name: name for name in listed},
         )
-        assert kept.status == MigrationJobStatus.completed
+        assert kept.status == shown.status
         assert kept.rendered == shown.rendered
 
     def test_partial_job_exits_nonzero(self, capsys, monkeypatch):
@@ -140,6 +143,69 @@ class TestDemoModule:
         assert rc == 1
         assert "PARTIAL" in out
         assert "OUTPUT" not in out
+
+    def test_a_scenario_partial_on_purpose_is_printed_with_its_reason(self, capsys):
+        """The output, the row and the job's own sentence, and success."""
+        assert demo_main(["--pair", "fortigate__mikrotik"]) == 0
+        out = capsys.readouterr().out
+        for text in (
+            "OUTPUT (mikrotik_routeros)", "set name=branch-fw-01", "  - config firewall policy\n",
+            *SCENARIOS["fortigate__mikrotik"].lost_filters, "This job is `partial`, on purpose",
+            "The source has packet filters in force that the output does not",
+        ):
+            assert text in out, text
+
+    def _ends(self, monkeypatch, capsys, text: str, **changes: object) -> tuple[int, str]:
+        """The FortiGate scenario with *text* for its config."""
+        from dataclasses import replace
+
+        import netcanon.tools.demo as demo_mod
+
+        scenario = replace(SCENARIOS["fortigate__mikrotik"], source_text=text, **changes)
+        monkeypatch.setitem(demo_mod.SCENARIOS, "fortigate__mikrotik", scenario)
+        return demo_main(["--pair", "fortigate__mikrotik"]), capsys.readouterr().out
+
+    def test_a_scenario_partial_on_purpose_that_completes_has_failed(self, capsys, monkeypatch):
+        text = SCENARIOS["fortigate__mikrotik"].source_text
+        rc, out = self._ends(monkeypatch, capsys, text[:text.index("config firewall policy")])
+        assert rc == 1
+        assert "NOT AS THIS SCENARIO IS MEANT TO END" in out and "OUTPUT" not in out
+
+    @pytest.mark.parametrize("more", [
+        # A filter it does not name; an interface's addresses left out; and
+        # a loss only the validation report says.
+        "config firewall local-in-policy\n    edit 1\n        set action deny\n    next\nend\n",
+        'config router static\n    edit 1\n        set dst 198.51.100.0 255.255.255.0\n'
+        '        set sdwan-zone "Z"\n    next\nend\n',
+        'config system interface\n    edit "lag1"\n        set vrf 5\n'
+        "        set ip 192.0.2.1 255.255.255.0\n    next\nend\n",
+    ])
+    def test_a_second_reason_is_not_the_one_it_is_meant_for(self, more, capsys, monkeypatch):
+        rc, out = self._ends(monkeypatch, capsys, SCENARIOS["fortigate__mikrotik"].source_text + more)
+        assert rc == 1
+        assert "PARTIAL" in out and "OUTPUT" not in out
+        assert "meant to be partial for these rows and nothing else" in out
+
+    def test_another_filter_than_the_one_it_names_is_another_reason(self, capsys, monkeypatch):
+        text = SCENARIOS["fortigate__mikrotik"].source_text
+        rc, out = self._ends(monkeypatch, capsys, text.replace("firewall policy", "firewall policy6"))
+        assert rc == 1 and "PARTIAL" in out
+
+    def test_a_loss_only_the_validation_report_says_is_another_reason(self, monkeypatch):
+        """A job that has the scenario's rows and sentence and a report
+        that blocks is not the one it is meant to be."""
+        import netcanon.tools.demo as demo_mod
+        from netcanon.migration.codecs.registry import get_codec
+        from netcanon.services.migration_pipeline import run_plan_with_rename
+
+        scenario = SCENARIOS["fortigate__mikrotik"]
+        job = run_plan_with_rename(
+            get_codec(scenario.source_codec), get_codec(scenario.target_codec),
+            scenario.source_text, port_rename_map={},
+        )
+        assert demo_mod._is_as_meant(scenario, job)
+        job.validation.severity = "block"
+        assert not demo_mod._is_as_meant(scenario, job)
 
 
 class TestDemoViaCLI:

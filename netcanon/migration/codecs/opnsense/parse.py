@@ -124,8 +124,10 @@ from xml.etree import ElementTree as ET
 
 from defusedxml.common import DefusedXmlException
 
+from ..._filters_in_use import rules_in_force
 from ..._tier3_detection import (
     detect_tier3_sections_opnsense,
+    filter_rows,
     left_out_rows,
     opnsense_detector_tag,
     opnsense_element_row,
@@ -761,6 +763,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             if opnsense_detector_tag(row) not in met
         ),
         *intent.dropped_tier3_sections,
+        *_rules_in_force_rows(root),
         *left_out_rows(left_out, rest="disabled"),
         *left_out_rows(parts, rest="disabled-user-part"),
         *unread_element_rows([*labels, *_what_readers_skip(read)]),
@@ -1332,6 +1335,21 @@ def _zones_with_a_gateway_of_their_own(intent: CanonicalIntent) -> tuple[frozens
 def _off(element: ET.Element) -> bool:
     """Whether the gateway *element* is disabled: a boolean field."""
     return (element.findtext("disabled") or "").strip() == "1"
+
+
+def _rules_in_force_rows(root: ET.Element) -> list[str]:
+    """The rows that say how many firewall rules are in force, beside
+    the row the element has for being read by nothing: those of
+    ``<filter>``, and those the automation pages keep under
+    ``<OPNsense>``, where a rule says that it is on."""
+    counts = {
+        "<filter>": sum(not _off(rule) for rule in ticked(root.findall("filter/rule"))),
+        "<OPNsense><Firewall><Filter>": sum(
+            (rule.findtext("enabled") or "1").strip() != "0"
+            for rule in ticked(root.findall("OPNsense/Firewall/Filter/rules/rule"))
+        ),
+    }
+    return filter_rows(rules_in_force(path, count) for path, count in counts.items() if count)
 
 
 def _say_the_gateways(

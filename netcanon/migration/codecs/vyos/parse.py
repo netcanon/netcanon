@@ -147,9 +147,10 @@ import re
 from bisect import bisect_left
 
 from ..._bonds import hash_not_read_row
-from ..._filters_in_use import VYOS_USE_DEPTH, FiltersInUse, vyos_filter_in_use
+from ..._filters_in_use import VYOS_USE_DEPTH, FiltersInUse, VyosBaseChains, vyos_filter_in_use
 from ..._tier3_detection import (
     VYOS_SECTION_DEPTH,
+    filter_rows,
     left_out_rows,
     row_that_holds_the_job,
     unread_node_rows,
@@ -1162,6 +1163,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         return row
 
     uses = FiltersInUse()
+    chains = VyosBaseChains()
     bridges = VyosBridges()
     login_servers = LoginServers()
     made = MadeAddresses()
@@ -1175,6 +1177,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             use = vyos_filter_in_use(path, key, _unquote(value))
             if use is not None:
                 uses.add(*use[:3], box=use[3])
+            chains.note([word for word in (*path, _unquote(key), _unquote(value)) if word])
 
     def _note(word: str) -> None:
         """Note *word*, a node or a setting of the node open at the top,
@@ -2174,7 +2177,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # read (a set form converted), then the parser's own, each kept once.
     intent.dropped_tier3_sections = list(dict.fromkeys([
         *vyos_section_rows(sections),
-        *uses.rows(),
+        *filter_rows([*uses.rows(), *chains.rows()]),
         *bridges.rows(),
         *made.rows(),
         *vif_s_rows,
