@@ -200,7 +200,7 @@ _CONTROL_PLANE = re.compile(r" control-plane( vrf \S+)?(?!\S)")
 #: A Junos filter in use on a unit, on an interface, in a VLAN or on a
 #: forwarding table, in the set form, its words one space apart.
 _JUNOS_USE = re.compile(
-    r"set (?:groups (?P<group>\S+) )?"
+    r"set (?:groups (?P<group>\"[^\"]*\"|\S+) )?"
     r"(?:interfaces (?P<port>(?:interface-range )?\S+)(?: unit (?P<unit>\S+))?"
     r"|(?:routing-instances (?P<instance>\S+) )?"
     r"(?:(?:vlans|bridge-domains) (?P<vlan>\S+)(?: forwarding-options)?|forwarding-options))"
@@ -211,20 +211,20 @@ _JUNOS_USE = re.compile(
 #: A word each line has that :func:`filters_in_use_junos` looks at.
 _IN_A_JUNOS_USE = ("filter ", "flood ", "apply-groups ", "security zones ", "security policies ")
 
-#: A name in what follows a Junos ``input-list``: a quoted one whole, and
-#: no bracket.
+#: A name in what follows a Junos ``input-list`` or ``apply-groups``: a
+#: quoted one whole, and no bracket.
 _JUNOS_NAME = re.compile(r"\"[^\"]*\"|[^\s\[\]\"]+")
 
 #: A port in a security zone of an SRX.
 _JUNOS_ZONE = re.compile(
-    r"set (?:groups (?P<group>\S+) )?security zones "
+    r"set (?:groups (?P<group>\"[^\"]*\"|\S+) )?security zones "
     r"(?P<zone>security-zone \S+|functional-zone management) interfaces (?P<port>\S+)"
 )
 
 #: A security policy of an SRX, between two zones or global, or the pair
 #: of zones alone.
 _JUNOS_POLICY = re.compile(
-    r"set (?:groups (?P<group>\S+) )?security policies "
+    r"set (?:groups (?P<group>\"[^\"]*\"|\S+) )?security policies "
     r"(?:(?P<all>global)|from-zone (?P<source>\S+) to-zone (?P<to>\S+))"
     r"(?: policy (?P<name>\S+))?"
 )
@@ -232,7 +232,7 @@ _JUNOS_POLICY = re.compile(
 #: What an SRX does with a packet no policy takes, where the config
 #: states it.
 _JUNOS_DEFAULT_POLICY = re.compile(
-    r"set (?:groups (?P<group>\S+) )?security policies default-policy (?P<what>\S+)"
+    r"set (?:groups (?P<group>\"[^\"]*\"|\S+) )?security policies default-policy (?P<what>\S+)"
 )
 
 #: The groups of a chassis cluster's nodes, which ``${node}`` applies.
@@ -485,9 +485,8 @@ def _junos_groups_applied(lines: Sequence[str]) -> set[str]:
     """The groups an ``apply-groups`` of *lines* applies, at any level."""
     applied: set[str] = set()
     for line in ticked(lines):
-        words = line.replace("[", " ").replace("]", " ").replace('"', "").split()
-        if "apply-groups" in words:
-            applied.update(words[words.index("apply-groups") + 1:])
+        _, _, names = " ".join(line.split()).partition(" apply-groups ")
+        applied.update(name.strip('"') for name in _JUNOS_NAME.findall(names))
     if "${node}" in applied:
         applied |= _NODE_GROUPS
     return applied

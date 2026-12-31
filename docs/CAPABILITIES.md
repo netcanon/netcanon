@@ -1063,7 +1063,7 @@ comment and a warning of the job (see
 | `/anycast-gateway-mac` | Unsupported | No chassis-wide anycast MAC concept. |
 | `/system/ntp-server` | Supported | `<system><timeservers>`, its servers joined by one space (OPNsense `services_ntpd.php`, `ntpd.inc`), is read and written; ntpd runs where it is set.  A server `<ntpd><noselect>` names is polled and takes no time, and is left out; `prefer`, and a pool (named in `<ntpd><ispool>`, or a name under `pool.ntp.org`), are not kept; each is counted in a row, and so is a word that is no address or host name; the service's own settings under `<ntpd>` are a row naming their elements.  As a target a server that is no address or host name is a `<!-- review: -->` comment and the job is `partial`.  ⚠️ Up to 0.7.7 no time server was read or written (see [`vendors/opnsense.md`](vendors/opnsense.md)). |
 | `/system/timezone` | Supported | `<system><timezone>`, a name of the tz database; UTC is written `Etc/UTC`, OPNsense's default.  A value of another shape is a row and no zone. |
-| `/routing/static-route` (and `gateway` / `description` / `discard`) | Supported | A route is written as OPNsense routes: a `<gateways><gateway_item>` for its next hop on the zone the route names, or the zone whose written address holds it, and a `<staticroutes><route>` that names the gateway; a default route is the gateway's `<defaultgw>`, and a route that discards goes through the built-in `Null4` / `Null6`.  A next hop no zone of the output holds is a gateway with no interface, under a `review:` comment.  OPNsense installs one route a destination (it deletes the destination before it adds each route), so of several routes to one destination the lowest distance is written and each other is left out under a `review:` comment, which holds the job.  The parser reads routes from `<gateways>` + `<staticroutes>` (a route whose `<disabled>` is set, and a gateway whose `<disabled>` is `1`, are not in force there, and are left out and listed as `disabled:` rows).  Up to 0.8.2 the renderer wrote no route. |
+| `/routing/static-route` (and `gateway` / `description` / `discard`) | Supported | A route is written as OPNsense routes: a `<gateways><gateway_item>` for its next hop on the zone the route names, or the zone whose written address holds it, and a `<staticroutes><route>` that names the gateway; a default route is the gateway's `<defaultgw>`, where there is none of a family its gateways are marked as down (`<force_down>`, under a comment that says why) so that OPNsense uses none of them as one, and a route that discards goes through the built-in `Null4` / `Null6`.  A next hop no zone of the output holds is a gateway with no interface, under a `review:` comment.  OPNsense installs one route a destination (it deletes the destination before it adds each route), so of several routes to one destination the lowest distance is written and each other is left out under a `review:` comment, which holds the job.  The parser reads routes from `<gateways>` + `<staticroutes>` (a route whose `<disabled>` is set, and a gateway whose `<disabled>` is `1`, are not in force there, and are left out and listed as `disabled:` rows).  Up to 0.8.2 the renderer wrote no route. |
 | `/routing/static-route/metric` | Lossy | An OPNsense static route has no distance (a gateway's priority chooses among default gateways only), so a route is written without it. |
 | `/routing/static-route/interface` | Unsupported | A gateway has an address: a route out of an interface alone is not written, under a `review:` comment.  A route with a next hop goes through a gateway on the interface it names, which the parser does not read back as the route's interface. |
 | `/routing/static-route/discard/beside-a-next-hop` | Unsupported | With no distance, a route that discards cannot be put under a next hop of its destination: it is left out under a `review:` comment, and the next hop is written. |
@@ -2253,14 +2253,23 @@ and true of the same sentence — they are not in the output:
 * **`<staticroutes><route>: a static route through a gateway with no
   address ...`**, **`<staticroutes><route>: a static route with no
   <network> or no <gateway> ...`**, **`<gateways><gateway_item>: a
-  default gateway that an interface learns other than by DHCP ...`** and
+  default gateway that an interface learns other than by DHCP ...`**,
   **`<gateways><gateway_item>: a gateway whose <gateway> is not an
-  address ...`** (OPNsense) — a route through a dynamic or a disabled
+  address ...`** and **`<gateways><gateway_item>: a gateway that may be
+  the default one ...`** (OPNsense) — a route through a dynamic or a disabled
   gateway, or one the config does not have; a route that lacks one of
   its two halves; and a default route whose gateway PPPoE or the like
   gives, or that names none.  The tree holds no route but through an
   address, and the job is `partial`.  Write the route on the target by
-  hand, or let its client learn it.  A gateway that is not the default
+  hand, or let its client learn it.  Where no gateway is marked as
+  upstream and no static route states the default, OPNsense uses one all
+  the same: the one with the lowest priority number, and of two level
+  ones the later, is the default route of the output.  The last of the
+  rows above is for a config where that depends on what an interface
+  learns: one that learns its gateway other than by DHCP and is ahead,
+  or a DHCP client that is behind, whose target would use the learned
+  one.  A gateway marked as down (`<force_down>`) or on an interface that
+  is off is no default route.  A gateway that is not the default
   and that no route goes through has a row and holds no job: nothing
   was routed by it.  Nor has the default gateway of a DHCP client a
   row: the client learns it on the target too.

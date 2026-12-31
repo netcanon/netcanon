@@ -324,6 +324,11 @@ _CASES = [
          "opnsense", _gateway("<gateway>dynamic</gateway>"), ""),
     Case("<gateways><gateway_item>: a gateway whose <gateway> is not an address ...", "opnsense",
          _gateway("<gateway>fakeName</gateway>"), "fakeName"),
+    Case("<gateways><gateway_item>: a gateway that may be the default one ...", "opnsense",
+         "<gateways>"
+         "<gateway_item><interface>lan</interface><gateway>192.0.2.1</gateway></gateway_item>"
+         "<gateway_item><interface>lan</interface><gateway>dynamic</gateway></gateway_item>"
+         "</gateways>", ""),
 ]
 
 #: The entry of the list that is no route in force: a setting, or a

@@ -387,7 +387,17 @@ XML element mapping:
   and a `<staticroutes><route>` that names the gateway; a default
   route sets the gateway's `<defaultgw>`; a route that discards goes
   through the built-in `Null4` / `Null6`, and the parser reads such a
-  route back as one that discards.  What does not cross, each under a
+  route back as one that discards.  **Where the source has no default
+  route of a family, each gateway of it is marked as down**
+  (`<force_down>`, "Mark Gateway as Down" in the GUI): with none marked
+  as upstream OPNsense would use one of them as the default route by
+  itself, and it passes over one that is down.  Static routes go through
+  it all the same (`getDefaultGW` and `system_routing_configure`, read in
+  OPNsense 26.7.11; older releases not checked).  The GUI shows such a
+  gateway as down: untick the setting before a firewall rule or a gateway
+  group uses it.  A comment in the output says this, and nothing holds
+  the job.  Up to 0.9.0 such an output had a default route the source
+  did not.  What does not cross, each under a
   `review:` comment that holds the job `partial`:
   - a route of a VRF (OPNsense has no VRF);
   - a route out of an interface alone: a gateway has an address
@@ -459,7 +469,8 @@ XML element mapping:
   `<dhcpd><lan><staticmap>`, `<system><user><descr>`,
   `<system><user><authorizedkeys>`,
   `<gateways><gateway_item><interface>` (but for a default gateway an
-  interface learns, where it says which), `<gateways><gateway_item><weight>`,
+  interface learns and for a config that marks none, where it says
+  which), `<gateways><gateway_item><weight>`,
   a setting of `<snmpd>` or of the os-net-snmp plugin other than
   those it reads (`<OPNsense><netsnmp><user>`).  A child several
   elements hold is one row.  Until the same day nothing a reader
@@ -572,7 +583,21 @@ Provenance in
   `<network>` or no `<gateway>`, for one through a gateway with no
   address (a disabled gateway among them), and for a default gateway
   whose address is not an address or is learned by an interface other
-  than by DHCP (PPPoE, say).  A gateway that is not the default and that
+  than by DHCP (PPPoE, say).  **A config that marks no gateway as
+  upstream has a default route all the same:** OPNsense uses one of the
+  others, and the parser follows its order (`Routing/Gateways.php` and
+  `system.inc` of OPNsense 26.7.11; older releases not checked): the
+  lowest priority number, where none stated counts as 255, and of two
+  level ones the later in the config.  What an interface learns comes
+  after those at a level, with the number of its own gateway item, or
+  254, or 255 for a tunnel.  So behind a DHCP client a gateway of the LAN
+  is not the default; ahead of one, or behind PPPoE and the like, no
+  default is written and a row that says so holds the job.  A gateway
+  that is marked as down is passed over.  One on an interface that is off
+  is not, and is refused when it is chosen, so there is no default route
+  then.  Where a static route states the default, that route is the one
+  in the output, beside a gateway that is marked as upstream too: static
+  routes are set last.  A gateway that is not the default and that
   no route goes through has a row too, and holds nothing.  Up to 0.9.0
   such a job could say `completed`.
 - **A user whose password cannot be carried is left out** as a target,

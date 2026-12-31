@@ -157,6 +157,12 @@ from .._bridges import Bridges
 from .._helpers import Uniques
 from .._xml_read import read_xml
 from ..base import ParseError
+from .default_gateways import (
+    IS_LEARNED,
+    IS_THE_DEFAULT,
+    NOT_CERTAIN,
+    default_gateways,
+)
 from .dhcp_pools import OPNSENSE_DEFAULT_LEASE, OPNSENSE_LONGEST_LEASE
 from .port_names import classify_port_name
 from .time_servers import read_time_servers
@@ -1013,12 +1019,18 @@ _RADIUS_TAKES: frozenset[str] = frozenset({
 })
 
 #: A ``<gateway_item>`` (:func:`_parse_static_routes`).
-_GATEWAY_TAKES: frozenset[str] = frozenset({"name", "gateway", "disabled", "defaultgw"})
+_GATEWAY_TAKES: frozenset[str] = frozenset({
+    "name", "gateway", "disabled", "defaultgw", "force_down",
+})
 
 #: The default gateway that is a dynamic one: whether its interface is a
 #: DHCP client of its family decides whether a row says it is lost
 #: (:func:`_say_the_gateways`).
 _DYNAMIC_DEFAULT_TAKES: frozenset[str] = _GATEWAY_TAKES | {"interface", "ipprotocol"}
+
+#: A gateway of a config that marks none: its interface and its priority
+#: decide whether it is the default (:mod:`.default_gateways`).
+_UNMARKED_TAKES: frozenset[str] = _DYNAMIC_DEFAULT_TAKES | {"priority"}
 
 #: OPNsense's built-in gateways of a route that discards
 #: (``Routing/Gateways.php``; ``system.inc``: ``-blackhole``).
@@ -1354,15 +1366,18 @@ def _rules_in_force_rows(root: ET.Element) -> list[str]:
 
 def _say_the_gateways(
     gateways: list[tuple[Path, ET.Element]], through: set[str], intent: CanonicalIntent,
+    of_the_default: dict[int, str],
     read: list[tuple[Path, ET.Element, frozenset[str]]],
     left_out: list[tuple[str, Path]],
 ) -> None:
     """Put each of *gateways* into *read* or *left_out*, or say in a row
     that it is not translated.  *through* holds the gateways a static
-    route goes through, by name or address.  A default gateway that no
-    output has holds the job (:func:`_parse_static_routes`)."""
+    route goes through, by name or address, and *of_the_default* what each
+    is to the default route (:func:`.default_gateways`).  A
+    default gateway that no output has holds the job
+    (:func:`_parse_static_routes`)."""
     own_v4, own_v6 = _zones_with_a_gateway_of_their_own(intent)
-    for path, item in ticked(gateways):
+    for index, (path, item) in ticked(enumerate(gateways)):
         if not _holds_something(item):
             continue
         if _off(item):
@@ -1370,8 +1385,19 @@ def _say_the_gateways(
             continue
         gw = (item.findtext("gateway") or "").strip()
         name = (item.findtext("name") or "").strip()
-        default = (item.findtext("defaultgw") or "").strip() == "1"
-        if gw.lower() in _DYNAMIC:
+        said = of_the_default.get(index, "")
+        default = said in (IS_LEARNED, IS_THE_DEFAULT)
+        marked = (item.findtext("defaultgw") or "").strip() == "1"
+        takes = _UNMARKED_TAKES if said and not marked else _GATEWAY_TAKES
+        if said == NOT_CERTAIN:
+            intent.dropped_tier3_sections.append(row_that_holds_the_job(
+                f"{_path_text(path)}: a gateway that may be the default one, since no "
+                f"gateway here is marked as upstream; the output has no default route "
+                f"through it"
+            ))
+            if name in through or gw in through:
+                read.append((path, item, takes))
+        elif gw.lower() in _DYNAMIC:
             of_ipv6 = (item.findtext("ipprotocol") or "").strip() == "inet6"
             zone = (item.findtext("interface") or "").strip()
             if default and zone not in (own_v6 if of_ipv6 else own_v4):
@@ -1384,7 +1410,7 @@ def _say_the_gateways(
             row = f"{_path_text(path)}: a gateway whose <gateway> is not an address, not translated"
             intent.dropped_tier3_sections.append(row_that_holds_the_job(row) if default else row)
         elif default or name in through or gw in through:
-            read.append((path, item, _GATEWAY_TAKES))
+            read.append((path, item, takes))
         else:
             intent.dropped_tier3_sections.append(
                 f"{_path_text(path)}: a gateway that is not the default and that "
@@ -1404,7 +1430,10 @@ def _parse_static_routes(
 
       * ``<gateway_item defaultgw=1>`` synthesises the default route
         (``0.0.0.0/0`` / ``::/0`` keyed off the gateway's address family),
-        which lives nowhere in the parsed tree today.
+        which lives nowhere in the parsed tree today.  Where no gateway
+        of the family is marked OPNsense uses one all the same, and where
+        a static route states the default it uses that route alone:
+        :mod:`.default_gateways` says which gateway is the default.
       * ``<staticroutes><route>`` carries a ``<network>`` destination and a
         ``<gateway>`` that is EITHER a literal IP OR a gateway_item name.
         ``Null4`` and ``Null6``, where no gateway of the config has the
@@ -1458,6 +1487,16 @@ def _parse_static_routes(
         if not _off(item) and name and _is_ip(gw):
             name_to_ip[name] = gw
 
+    zones = root.find("interfaces")
+    of_the_default = default_gateways(
+        [item for _, item in gateways], [] if zones is None else list(zones),
+        _zones_with_a_gateway_of_their_own(intent),
+        [
+            (route_el.findtext("network") or "").strip()
+            for _, route_el in ticked(routes) if not _set(route_el.find("disabled"))
+        ],
+    )
+
     seen: set[tuple[str, str]] = set()
 
     def _add(
@@ -1472,9 +1511,9 @@ def _parse_static_routes(
             interface=interface,
         ))
 
-    # Default route(s): one per enabled defaultgw gateway_item with a real IP.
-    for _, item in gateways:
-        if _off(item) or (item.findtext("defaultgw") or "").strip() != "1":
+    # Default route(s): one for each gateway that is one and has a real IP.
+    for index, (_, item) in enumerate(gateways):
+        if of_the_default.get(index) != IS_THE_DEFAULT:
             continue
         gw = (item.findtext("gateway") or "").strip()
         if not _is_ip(gw):
@@ -1518,7 +1557,7 @@ def _parse_static_routes(
         _add(network, next_hop, (route_el.findtext("descr") or "").strip())
         read.append((path, route_el, _ROUTE_TAKES))
 
-    _say_the_gateways(gateways, through, intent, read, left_out)
+    _say_the_gateways(gateways, through, intent, of_the_default, read, left_out)
 
 
 # ---------------------------------------------------------------------------

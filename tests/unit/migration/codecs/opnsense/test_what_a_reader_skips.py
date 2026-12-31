@@ -75,9 +75,13 @@ TAKES: dict[str, frozenset[str]] = {
     "_RADIUS_TAKES": frozenset({
         "type", "host", "radius_secret", "radius_auth_port", "radius_acct_port",
     }),
-    "_GATEWAY_TAKES": frozenset({"name", "gateway", "disabled", "defaultgw"}),
+    "_GATEWAY_TAKES": frozenset({"name", "gateway", "disabled", "defaultgw", "force_down"}),
     "_DYNAMIC_DEFAULT_TAKES": frozenset({
-        "name", "gateway", "disabled", "defaultgw", "interface", "ipprotocol",
+        "name", "gateway", "disabled", "defaultgw", "force_down", "interface", "ipprotocol",
+    }),
+    "_UNMARKED_TAKES": frozenset({
+        "name", "gateway", "disabled", "defaultgw", "force_down", "interface", "ipprotocol",
+        "priority",
     }),
     "_ROUTE_TAKES": frozenset({"network", "gateway", "disabled", "descr"}),
     "_VIRTUALIP_TAKES": frozenset({"vip"}),
@@ -117,6 +121,9 @@ NO_EFFECT: dict[tuple[str, str], str] = {
         "whatever the gateway is called"
     ),
     ("_DYNAMIC_DEFAULT_TAKES", "gateway"): "a gateway that states no address is a dynamic one too",
+    ("_DYNAMIC_DEFAULT_TAKES", "force_down"): "an item that states 0 is not down, as one that states none",
+    ("_UNMARKED_TAKES", "force_down"): "an item that states 0 is not down, as one that states none",
+    ("_UNMARKED_TAKES", "defaultgw"): "an item that states 0 is not marked, nor is one that states none",
 }
 
 _A_TAG = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,63}")
@@ -184,7 +191,8 @@ HAND = "\n".join((
     "  <gateways>",
     "    <gateway_item><name>GW</name><gateway>192.0.2.254</gateway>"
     "<defaultgw>1</defaultgw><interface>lan</interface><weight>1</weight></gateway_item>",
-    "    <gateway_item><name>GW2</name><gateway>192.0.2.252</gateway></gateway_item>",
+    "    <gateway_item><name>GW2</name><gateway>192.0.2.252</gateway>"
+    "<defaultgw>1</defaultgw><force_down>1</force_down></gateway_item>",
     "    <gateway_item><name>GW3</name><gateway>192.0.2.251</gateway>"
     "<disabled>1</disabled></gateway_item>",
     "  </gateways>",
@@ -225,6 +233,7 @@ DYNAMIC = (
     "<opt1><if>igb1</if><enable>1</enable><ipaddr>192.0.2.1</ipaddr><subnet>24</subnet>"
     "<ipaddrv6>dhcp6</ipaddrv6></opt1></interfaces><gateways>"
     "<gateway_item><name>A</name><gateway>dynamic</gateway><defaultgw>1</defaultgw>"
+    "<force_down>0</force_down>"
     "<interface>wan</interface><ipprotocol>inet</ipprotocol></gateway_item>"
     "<gateway_item><name>B</name><gateway>dynamic</gateway><defaultgw>1</defaultgw>"
     "<interface>opt1</interface><ipprotocol>inet6</ipprotocol></gateway_item>"
@@ -236,10 +245,33 @@ DYNAMIC = (
     "</Gateways></OPNsense></opnsense>"
 )
 
+#: A document with gateways of which none is marked: two with an address,
+#: the priority says which is the default; one that is off, and ahead of
+#: both; and one an interface learns for IPv6, other than by DHCP.  A
+#: static route goes through one of them by its name.
+UNMARKED = (
+    "<opnsense><interfaces><wan><if>igb0</if><enable>1</enable><ipaddr>192.0.2.5</ipaddr>"
+    "<subnet>24</subnet></wan><opt1><if>igb1</if><enable>1</enable>"
+    "<ipaddr>198.51.100.1</ipaddr><subnet>24</subnet></opt1></interfaces><gateways>"
+    "<gateway_item><name>A</name><gateway>192.0.2.1</gateway><defaultgw>0</defaultgw>"
+    "<force_down>0</force_down>"
+    "<interface>wan</interface><priority>20</priority></gateway_item>"
+    "<gateway_item><name>B</name><gateway>198.51.100.9</gateway>"
+    "<interface>opt1</interface><priority>30</priority></gateway_item>"
+    "<gateway_item><name>C</name><gateway>198.51.100.7</gateway><disabled>1</disabled>"
+    "<interface>opt1</interface><priority>10</priority></gateway_item>"
+    "<gateway_item><name>D</name><gateway>dynamic</gateway><ipprotocol>inet6</ipprotocol>"
+    "<interface>opt1</interface></gateway_item></gateways>"
+    "<staticroutes><route><network>203.0.113.0/24</network><gateway>B</gateway></route>"
+    "</staticroutes></opnsense>"
+)
+
 #: The document each table's children are taken out of: HAND, but for
-#: the plugin's two and the dynamic gateway's.
+#: the plugin's two, the dynamic gateway's and that of a config that
+#: marks none.
 DOCUMENTS = {
     "_NETSNMP_TAKES": PLUGIN, "_NETSNMP_GENERAL_TAKES": PLUGIN, "_DYNAMIC_DEFAULT_TAKES": DYNAMIC,
+    "_UNMARKED_TAKES": UNMARKED,
 }
 
 #: HAND's rows, worked out by hand: the readers' own, in the order they
@@ -306,6 +338,11 @@ def _is_a_dynamic_default(gateway: ET.Element) -> bool:
     return gateway.findtext("gateway") == "dynamic" and gateway.findtext("defaultgw") == "1"
 
 
+def _is_of_the_unmarked(gateway: ET.Element) -> bool:
+    """Whether it is an item of UNMARKED, whose names are its own."""
+    return gateway.findtext("name") in ("A", "B", "C", "D") and gateway.findtext("defaultgw") != "1"
+
+
 def _table_of(path: tuple[str, ...], element: ET.Element | None = None) -> str | None:
     """The table of the reader that reads the element at *path*, by the
     lists typed here: the route reader's wherever they are, in any letter
@@ -314,6 +351,8 @@ def _table_of(path: tuple[str, ...], element: ET.Element | None = None) -> str |
     low = tuple(step.lower() for step in path)
     if low[-1:] == ("gateway_item",):
         dynamic = element is not None and _is_a_dynamic_default(element)
+        if element is not None and _is_of_the_unmarked(element):
+            return "_UNMARKED_TAKES"
         return "_DYNAMIC_DEFAULT_TAKES" if dynamic else "_GATEWAY_TAKES"
     if low[-2:] == ("staticroutes", "route"):
         return "_ROUTE_TAKES"

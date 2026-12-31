@@ -28,6 +28,25 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An OPNsense config that marks no gateway as upstream keeps its
+  default route.**  OPNsense uses one of the other gateways then, and up
+  to 0.9.0 it was a plain row: the output had no default route and the
+  job said `completed`.  The gateway OPNsense would choose is the
+  default route now: the one with the lowest priority number, and of two
+  level ones the later.  Where that depends on what an interface learns,
+  no default is written and a row holds the job.  A gateway marked as
+  down is not the default, and a static route that states the default is
+  the only one, beside a gateway marked as upstream too.
+- **An OPNsense output has a default route only where the source has
+  one.**  Up to 0.9.0 a config with a static route and no default route,
+  written for OPNsense, had a gateway that OPNsense uses as the default
+  route by itself, and the job could say `completed`.  Such a gateway is
+  marked as down (`<force_down>`) now: static routes go through it all
+  the same.  The GUI shows it as down, and a comment in the output says
+  when to untick it.  **If you have loaded such an output, check
+  System > Gateways for a default route you did not ask for.**
+- **A filter of a Junos group whose name has a space is named.**  Such a
+  name is in quotes, and up to 0.9.0 the filter had no row.
 - **A packet filter that is lost makes the job `partial`, where the
   parser reads it.**  No output holds a filter, and up to 0.9.0 a job
   that lost one could say `completed`.  An access list or a

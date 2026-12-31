@@ -888,7 +888,12 @@ DOCUMENTED: dict[str, dict[str, str]] = {
             interface gre > add > comment=
         """,
     },
-    "opnsense": {},
+    "opnsense": {
+        "OPNsense 26.7.11, `getDefaultGW` in `Routing/Gateways.php`; the manual, Gateways, "
+        "`Mark Gateway as Down`": """
+            opnsense > gateways > gateway_item > force_down
+        """,
+    },
     "vyos": {
         "VyOS documentation, Ethernet and bonding interfaces": """
             set interfaces bonding <v> mode round-robin

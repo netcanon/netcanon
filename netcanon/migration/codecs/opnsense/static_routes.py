@@ -26,6 +26,16 @@ interface, under a ``review:`` comment: OPNsense uses no gateway
 without one (``Routing/Gateways.php``, ``gatewaysIndexedByName``), so
 the route is in the output for the operator to finish, not lost.
 
+**No default route the source does not have.**  Where no gateway of a
+family is marked as an upstream one, OPNsense uses another of them as the
+default route all the same (:mod:`.default_gateways`).  So where the
+output has no default route of a family, each of its gateways is marked
+as down (``<force_down>``, "Mark Gateway as Down" in the GUI):
+``getDefaultGW`` (``Routing/Gateways.php``) passes over such a gateway,
+and ``system_routing_configure`` still installs the routes through it,
+which it does not for a disabled one (both read in OPNsense 26.7.11;
+other releases UNVERIFIED).  A comment in the first one says so.
+
 **One route a destination.**  An OPNsense route has no distance, and
 ``system_routing_configure`` deletes each route's destination before it
 adds the route, so of two routes to one destination the last one
@@ -71,12 +81,21 @@ NULL_GATEWAYS: Mapping[int, str] = {4: "Null4", 6: "Null6"}
 #: ``^[a-zA-Z0-9_\-]{1,32}$``).
 _NAME_MAX = 32
 
+#: What is written once a family beside ``<force_down>``.
+_WHY_DOWN = (
+    "force_down: this output has no IPv{} default route, and OPNsense would "
+    "use a gateway of its own choice as one unless each is marked as down. "
+    "Static routes go through it all the same. The GUI shows it as down: "
+    "untick Mark Gateway as Down before a firewall rule or a gateway group "
+    "uses it."
+)
+
 _Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 _Address = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 
-def _comment(text: str) -> ET.Comment:
-    return ET.Comment(f" {comment_text('review: ' + text, 'xml')} ")
+def _comment(text: str, opening: str = "review: ") -> ET.Comment:
+    return ET.Comment(f" {comment_text(opening + text, 'xml')} ")
 
 
 def _is_address(text: str) -> bool:
@@ -111,6 +130,24 @@ class _Zones:
                 ).setdefault(network, tag)
         self._lengths = sorted(self._by_length, key=lambda key: -key[1])
 
+    def reached_from(
+        self, route: CanonicalStaticRoute, address: _Address,
+    ) -> tuple[str | None, bool]:
+        """The zone the gateway *address* of *route* is on, and whether
+        it is outside that zone's subnet."""
+        named = self.by_name.get(route.interface) if route.interface else None
+        if named is None:
+            return self.holding(address), False
+        zone, networks = named
+        return zone, not address.is_link_local and not any(
+            address in network for network in networks
+            if network.version == address.version
+        )
+
+    def is_too_far(self, route: CanonicalStaticRoute, address: _Address) -> bool:
+        """Whether OPNsense takes no such gateway: a far one of IPv6."""
+        return address.version == 6 and self.reached_from(route, address)[1]
+
     def holding(self, address: _Address) -> str | None:
         """The zone whose written address holds *address*, by the
         longest prefix that does."""
@@ -127,12 +164,19 @@ class _Zones:
 class _Gateways:
     """The ``<gateway_item>`` elements, one an address.  *defaults* are
     the addresses a default route goes to, whose elements (``default_of``)
-    are told so when the route is met; any other is whole when made."""
+    are told so when the route is met; any other is whole when made.
+    *families* are those the output has a default route of: a gateway of
+    another is marked as down."""
 
-    def __init__(self, defaults: Set[_Address] = frozenset()) -> None:
+    def __init__(
+        self, defaults: Set[_Address] = frozenset(),
+        families: Set[int] = frozenset({4, 6}),
+    ) -> None:
         self.items: list[ET.Element] = []
         self.default_of: dict[_Address, ET.Element] = {}
         self._defaults = defaults
+        self._families = families
+        self._told: set[int] = set()
         self._by_address: dict[_Address, str] = {}
         self._names: set[str] = set()
         # The number each base was last given: each before it is taken.
@@ -172,6 +216,11 @@ class _Gateways:
         )
         if far:
             ET.SubElement(item, "fargw").text = "1"
+        if address.version not in self._families:
+            if address.version not in self._told:
+                self._told.add(address.version)
+                item.append(_comment(_WHY_DOWN.format(address.version), opening=""))
+            ET.SubElement(item, "force_down").text = "1"
         if address in self._defaults:
             self.default_of[address] = item
         count_ahead(item, 2, last=address not in self._defaults)
@@ -262,6 +311,34 @@ def _why_not_chosen(
     )
 
 
+def _defaults_written(
+    routes: Sequence[CanonicalStaticRoute], chosen: Mapping[str, int], found: _Zones,
+) -> tuple[set[_Address], set[int]]:
+    """The addresses the default routes of the output go to, and the
+    families it has a default route of, one that discards among them.
+    *chosen* is the place in *routes* of the route of each destination."""
+    addresses: set[_Address] = set()
+    families: set[int] = set()
+    for version, key in ((4, "0.0.0.0/0"), (6, "::/0")):
+        at = chosen.get(key)
+        if at is None:
+            continue
+        if not routes[at].discards:
+            address = ipaddress.ip_address(routes[at].gateway)
+            # One too far is left out, unless a route ahead of it wrote
+            # the gateway.
+            if found.is_too_far(routes[at], address) and not any(
+                other < at and _is_address(routes[other].gateway)
+                and ipaddress.ip_address(routes[other].gateway) == address
+                and not found.is_too_far(routes[other], address)
+                for other in ticked(chosen.values())
+            ):
+                continue
+            addresses.add(address)
+        families.add(version)
+    return addresses, families
+
+
 def render_routes(
     root: ET.Element,
     routes: Sequence[CanonicalStaticRoute],
@@ -293,11 +370,7 @@ def render_routes(
             chosen[key] = at
 
     found = _Zones(zones)
-    gateways = _Gateways({
-        ipaddress.ip_address(routes[at].gateway)
-        for key, at in chosen.items()
-        if key.endswith("/0") and not routes[at].discards
-    })
+    gateways = _Gateways(*_defaults_written(routes, chosen, found))
     entries: list[ET.Element] = []
 
     def left_out(route: CanonicalStaticRoute, why: str) -> None:
@@ -322,23 +395,14 @@ def render_routes(
         address = ipaddress.ip_address(route.gateway)
         gateway = gateways.known(address)
         if gateway is None:
-            named = found.by_name.get(route.interface) if route.interface else None
-            if named is not None:
-                zone, networks = named
-                far = not address.is_link_local and not any(
-                    address in network for network in networks
-                    if network.version == address.version
+            if found.is_too_far(route, address):
+                left_out(
+                    route,
+                    f"a gateway outside the subnet of {route.interface}, "
+                    f"and OPNsense takes a far gateway for IPv4 only",
                 )
-                if far and address.version == 6:
-                    left_out(
-                        route,
-                        f"a gateway outside the subnet of {route.interface}, "
-                        f"and OPNsense takes a far gateway for IPv4 only",
-                    )
-                    continue
-            else:
-                zone, far = found.holding(address), False
-            gateway = gateways.add(address, zone, far)
+                continue
+            gateway = gateways.add(address, *found.reached_from(route, address))
         if key.endswith("/0"):
             item = gateways.default_of[address]
             ET.SubElement(item, "defaultgw").text = "1"

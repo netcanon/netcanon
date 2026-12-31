@@ -502,6 +502,15 @@ _BETWEEN = "set security policies from-zone A to-zone B policy "
      "set groups G security zones security-zone <*> interfaces <*> host-inbound-traffic "
      "system-services ping\nset apply-groups G\n",
      ["security-zone A, on interface ge-0/0/1.0 (group G)"]),
+    # A group's name in quotes is one name, with the spaces it has.
+    ("set groups \"G 1\" security policies global policy P then deny\n"
+     "set apply-groups [ H \"G 1\" ]\n",
+     [f"security policies global, {_COUNTED.format(1)}"]),
+    ("set groups \"G 1\" security policies global policy P then deny\n"
+     "set apply-groups [ G 1 ]\n", []),
+    ("set groups \"G 1\" interfaces ge-0/0/1 unit 0 family inet filter input F\n"
+     "set apply-groups \"G 1\"\n",
+     ['family inet filter input F, on interface ge-0/0/1.0 (group "G 1")']),
     ("set security zones functional-zone management interfaces ge-0/0/1.0\n",
      ["functional-zone management, on interface ge-0/0/1.0"]),
     ("set forwarding-options family vpls flood input F\n",
