@@ -2044,6 +2044,18 @@ and true of the same sentence — they are not in the output:
   other platforms as a route out an interface called `dhcp`.  Write
   the target's own form by hand (on many platforms the DHCP client
   on the interface installs the route).  The job is `partial`.
+* **`<interface>: takes its <family> address by PPPoE; no output has it
+  ...`** (OPNsense, FortiOS, VyOS, RouterOS) — the interface gets its
+  address in a way the tree has no form for: by PPPoE, PPP, PPTP or
+  L2TP, from the server a RouterOS or SSTP client calls, from a mobile
+  network, or from the prefix another interface is given (OPNsense
+  Identity Association, FortiOS `ip6-mode delegated`).  A word the parser
+  does not know is said as `in a way that is not read`, and the word
+  itself is not shown.  OPNsense has the row too for an address with no
+  prefix length, and VyOS for an address on a kind of interface that is
+  not translated (`wwan`, `pseudo-ethernet`).  Set the interface up on the
+  target by hand; the job is `partial`.  Where the interface is off in
+  the source the row says so and holds nothing.
 * **`vrf default: the <what> of the default VRF (<where>): that VRF is
   the global table, for which the tree has none; not translated`** (EOS,
   AOS-CX, NX-OS) — a route distinguisher, route targets or a VNI

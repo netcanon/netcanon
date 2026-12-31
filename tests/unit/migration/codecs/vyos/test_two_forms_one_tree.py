@@ -142,6 +142,51 @@ class TestEveryCommittedInput:
         assert all(held.values()), held
 
 
+#: Every kind of interface VyOS's guide has a page for.
+_KINDS = (
+    "bonding", "bridge", "dummy", "ethernet", "geneve", "input", "l2tpv3", "loopback",
+    "macsec", "openvpn", "pppoe", "pseudo-ethernet", "sstpc", "tunnel", "virtual-ethernet",
+    "vti", "vxlan", "wireguard", "wireless", "wwan",
+)
+
+#: What an interface of any kind may state.
+_STATEMENTS = (
+    "",
+    "address 198.51.100.9/24",
+    "address dhcp",
+    "address dhcpv6",
+    "disable",
+    "address dhcp\ndisable",
+    "description uplink",
+    "ipv6 {\naddress {\nautoconf\n}\n}",
+    "ipv6 {\naddress {\neui64 2001:db8::/64\n}\n}",
+    "ipv6 {\naddress {\nno-default-link-local\n}\n}",
+    "vif 10 {\naddress 198.51.100.9/24\n}",
+    "vif 10 {\naddress dhcp\ndisable\n}",
+    "vif-s 10 {\nvif-c 20 {\naddress dhcp\n}\n}",
+    "vif 10 {\npppoe 0 {\nuser-id u\n}\n}",
+    "peer a {\naddress 198.51.100.9\n}",
+)
+
+
+class TestEveryKindOfInterface:
+    """The committed inputs have six kinds or so.  A kind the parser
+    had no word for was read in the set form with its name as a node
+    of its own, so a row that names the interface was there for one
+    form and not for the other."""
+
+    @pytest.mark.parametrize("printed", [True, False], ids=["as-printed", "bare"])
+    @pytest.mark.parametrize("kind", _KINDS)
+    def test_two_of_a_kind_are_the_same_tree(self, kind: str, printed: bool) -> None:
+        for statement in _STATEMENTS:
+            brace = (
+                "interfaces {\nethernet eth9 {\naddress 192.0.2.1/24\n}\n"
+                f"{kind} one1 {{\n{statement}\n}}\n{kind} two2 {{\naddress 203.0.113.9/24\n}}\n}}\n"
+                "system {\nhost-name v1\n}\n"
+            )
+            assert _tree(_set_form(brace, printed=printed)) == _tree(brace), statement
+
+
 _HEAD = "set system host-name 'v1'\nset interfaces ethernet eth0 address '192.0.2.1/24'\n"
 
 #: Each form and what the tree holds for it, typed by hand.

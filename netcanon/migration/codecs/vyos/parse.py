@@ -195,6 +195,7 @@ from .._snmp_reach import answered_in_part
 from ..base import ParseError
 from .bridges import VyosBridges
 from .login_servers import LoginServers
+from .other_interfaces import OtherInterfaces
 from .snmp_targets import ROW as _V3_TARGET_ROW
 from .snmp_targets import V3TrapTargets
 from .tunnels import Tunnels
@@ -741,6 +742,11 @@ def _chunk_setline(tokens: list[str]) -> tuple[list[str], str | None]:
     directly under ``protocols static``, where ``table <N>`` holds the
     routes of another routing table.
 
+    The word after ``interfaces`` is a kind of interface, whatever it
+    is, and the next one its name.  Read with the table alone, the
+    name of a kind that is not in it (``wwan wwan0``) was a node of
+    its own, and what the interface states stood one node too deep.
+
     Under ``service snmp v3``, ``group <g>`` and ``view <v>`` are nodes
     (``group`` is a leaf under a ``user``), a view's ``oid <o>`` is a
     node, and what follows a group or an OID is a leaf (``mode ro``,
@@ -790,7 +796,7 @@ def _chunk_setline(tokens: list[str]) -> tuple[list[str], str | None]:
             continue
         if tok in _SETFORM_LEAVES:
             return headers, " ".join(tokens[i:])
-        if tok in _SETFORM_TAG_NODES and i + 1 < n:
+        if (tok in _SETFORM_TAG_NODES or headers == ["interfaces"]) and i + 1 < n:
             headers.append(f"{tok} {tokens[i + 1]}")
             i += 2
             continue
@@ -1167,6 +1173,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     bridges = VyosBridges()
     login_servers = LoginServers()
     made = MadeAddresses()
+    others = OtherInterfaces((*_IFACE_BLOCK_TYPES, "bonding", "bridge", "vxlan"))
 
     def _use(key: str, value: str) -> None:
         """Note the firewall name that the setting *key* *value* of the
@@ -1238,6 +1245,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             _section(node[0])
             _use(node[0], node[1])
             bridges.node(stack, node[0], _unquote(node[1]))
+            others.node(stack, node[0], node[1])
             stack.append(node)
             # A node at the top says what the nodes under it are; one
             # under a node the parser knows is a path, unless it is read
@@ -1505,6 +1513,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         _section(key)
         _use(key, value)
         bridges.node(stack, key, value)
+        others.node(stack, key, value)
         if not stack or root_kind == _UNKNOWN:
             in_no_node += 1
             first_in_no_node = first_in_no_node or number
@@ -2180,6 +2189,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         *filter_rows([*uses.rows(), *chains.rows()]),
         *bridges.rows(),
         *made.rows(),
+        *others.rows(),
         *vif_s_rows,
         *login_servers.rows(),
         *left_out_rows(routes_left_out, rest="disabled-route"),

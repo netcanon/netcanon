@@ -108,9 +108,12 @@ from .._helpers import (
     _mask_to_prefix,
     a_few_named,
     a_tag,
+    shown_name,
 )
 from .._helpers import _prefix_to_mask as _shared_prefix_to_mask
 from .._input_shape import detect_input_shape
+from .._lost_addresses import LostAddresses
+from .._made_addresses import stay_routed
 from .._scanner import Body, without_text_bodies
 from .._snmp_reach import agent_off, answered_in_part, says_nothing
 from ..base import ParseError
@@ -811,7 +814,8 @@ def _apply_system_interface(  # noqa: C901
         # ``set mode {static | dhcp | pppoe}``: with ``dhcp`` the
         # interface takes its IPv4 address from a DHCP server -- the line
         # the renderer writes for ``dhcp_client``, read back.  ``static``
-        # is the default; ``pppoe`` is not modelled.
+        # is the default; the tree has no form for ``pppoe``
+        # (:func:`_addresses_learned_another_way`).
         mode_tokens = edit.settings.get("mode")
         if mode_tokens and mode_tokens[0].lower().strip('"') == "dhcp":
             iface.dhcp_client = True
@@ -845,7 +849,7 @@ def _apply_system_interface(  # noqa: C901
         # router's advertisements (``disable`` is the default).  A DHCPv6
         # client is one whatever ``autoconf`` says.  ``delegated`` (a
         # prefix another interface was given, RFC 3633) and ``pppoe`` have
-        # no form in the tree and are left out.
+        # no form in the tree (:func:`_addresses_learned_another_way`).
         ip6_mode = (_ipv6_setting(edit, "ip6-mode") or [""])[0].lower()
         autoconf = (_ipv6_setting(edit, "autoconf") or [""])[0].lower()
         if ip6_mode == "dhcp":
@@ -1226,6 +1230,48 @@ def _alias_beside_a_description(blocks: list[_ConfigBlock], intent: CanonicalInt
         "set description: the description is translated, and the alias is "
         "written onto a FortiOS target only"
     ] if names else []
+
+
+#: How an interface gets its address, by the word of ``set mode`` and
+#: ``set ip6-mode``, where the tree has no form for it.  Another word is a
+#: way that is not read.
+_BY_A_WAY_NOT_HELD: dict[str, str] = {
+    "pppoe": "by PPPoE",
+    "delegated": "from the prefix another interface is given",
+}
+
+
+def _addresses_learned_another_way(
+    blocks: list[_ConfigBlock], intent: CanonicalIntent,
+) -> list[str]:
+    """The rows for the interfaces that get an address in a way the tree
+    has no form for (``set mode pppoe``, ``set ip6-mode delegated``).  The
+    last word an interface states is the one in force.  An address beside
+    it (``set ip``) is translated as before: Fortinet's CLI reference does
+    not say whether it is in use then."""
+    modes: dict[tuple[str, str], str] = {}
+    for block in ticked(blocks):
+        if block.config_path != "system interface":
+            continue
+        for edit in ticked(block.edits):
+            for family, stated in (
+                ("IPv4", edit.settings.get("mode")), ("IPv6", _ipv6_setting(edit, "ip6-mode")),
+            ):
+                if stated and stated[0]:
+                    modes[edit.edit_id, family] = stated[0].lower().strip('"')
+    is_on = {iface.name: iface.enabled for iface in intent.interfaces}
+    lost = LostAddresses()
+    lose_theirs: set[str] = set()
+    for (name, family), mode in ticked(modes.items()):
+        if mode not in ("static", "dhcp"):
+            way = _BY_A_WAY_NOT_HELD.get(mode, "in a way that is not read")
+            lost.add(
+                f"config system interface edit {shown_name(name)}",
+                f"takes its {family} address {way}", on=is_on.get(name, True),
+            )
+            lose_theirs.add(name)
+    stay_routed(intent.interfaces, lose_theirs)
+    return lost.rows()
 
 
 def _tags_with_no_form(blocks: list[_ConfigBlock], intent: CanonicalIntent) -> list[str]:
@@ -2647,6 +2693,7 @@ def parse_intent(raw: str) -> CanonicalIntent:
     intent.dropped_tier3_sections.extend([
         *pool_rows, *left_out_rows(pools_left_out, rest="disabled"),
     ])
+    intent.dropped_tier3_sections.extend(_addresses_learned_another_way(blocks, intent))
     intent.dropped_tier3_sections.extend(_tags_with_no_form(blocks, intent))
     intent.dropped_tier3_sections.extend(_alias_beside_a_description(blocks, intent))
     intent.dropped_tier3_sections.extend(_out_of_their_vrf(intent, in_a_vrf))

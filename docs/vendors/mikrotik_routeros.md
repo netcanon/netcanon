@@ -347,6 +347,17 @@ export's hostname and users were in no output.
   the menu was neither read nor written: a router's WAN port came out
   with no address, and a client of another vendor was lost, which the
   job's report said as a warning
+- An interface that takes its address from what it calls — `/interface
+  pppoe-client`, `l2tp-client`, `ovpn-client`, `pptp-client`,
+  `sstp-client`, `ppp-client` and `lte` — is not translated.  A row names
+  each that is on, and the job is `partial`.  ⚠️ Up to 0.9.0 the menu had
+  a row and the job could say `completed`.  A client counts as on where
+  its line says `disabled=no`; one with no `disabled=` keeps the row of
+  its menu alone.  MikroTik's manual says that a new client is disabled
+  for PPTP only; for the other clients its examples, which all write
+  `disabled=no`, are what speaks for it (UNVERIFIED).  An `lte` interface
+  is on unless its line says `disabled=yes`.  That a `ppp-client` takes
+  its address from the server is INFERRED from PPP itself
 - DHCP server pools — `/ip dhcp-server` + `/ip pool` + `/ip
   dhcp-server network`.  A pool of the tree is an enabled server that
   serves clients of its own (no `relay=`, or `relay=0.0.0.0`): its

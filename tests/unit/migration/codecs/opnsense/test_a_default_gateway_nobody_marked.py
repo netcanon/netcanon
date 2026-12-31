@@ -86,6 +86,19 @@ def _said(job: MigrationJob) -> list[str]:
     return [row for row in job.dropped_tier3_sections if ": a " in row]
 
 
+def _check_nothing_else_holds(job: MigrationJob, zones: str) -> None:
+    """No gateway holds the job; an interface that is on and takes its
+    address another way than by DHCP does, by its own row."""
+    holding = [row for row in job.dropped_tier3_sections if holds_the_job(row)]
+    another_way = [
+        f"<enable>1</enable><ipaddr>{way}</ipaddr>" in zones for way in ("pppoe", "l2tp")
+    ]
+    assert [row.partition(">: takes its IPv4 address by ")[0] for row in holding] == [
+        "<interfaces><opt1" if _PPPOE in zones else "<interfaces><wan",
+    ] * any(another_way)
+    assert job.status.value == ("partial" if any(another_way) else "completed")
+
+
 @pytest.mark.parametrize(("zones", "gateways", "defaults", "says"), [
     (_STATIC + _LAN, _UP, ["192.0.2.1"], []),
     # The lowest number is the most important.
@@ -163,7 +176,7 @@ def test_the_default_route_is_the_one_opnsense_uses(
     job = _job(zones, gateways)
     assert _defaults(job) == defaults
     assert _said(job) == says
-    assert job.status.value == "completed"
+    _check_nothing_else_holds(job, zones)
 
 
 @pytest.mark.parametrize(("zones", "gateways", "says"), [
@@ -257,7 +270,7 @@ def test_a_static_route_that_states_the_default_is_the_only_one(
     job = _job(zones, gateways, route)
     assert _defaults(job) == defaults
     assert _said(job) == says
-    assert job.status.value == "completed"
+    _check_nothing_else_holds(job, zones)
 
 
 def test_such_a_route_that_is_not_carried_makes_no_other_the_default() -> None:

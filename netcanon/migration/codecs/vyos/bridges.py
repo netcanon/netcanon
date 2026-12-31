@@ -53,7 +53,7 @@ class VyosBridges:
         under = stack[3:] if len(stack) > 2 and stack[2][0] == "vif" else stack[2:]
         if not under and key == "disable":
             self._bridges.off(_interface_of(stack))
-        elif _states_an_address([word for word, _name in under], key, value):
+        elif states_an_address([word for word, _name in under], key, value):
             self._bridges.address(bridge, _interface_of(stack))
 
     def rows(self) -> list[str]:
@@ -61,7 +61,7 @@ class VyosBridges:
         return self._bridges.rows()
 
 
-def _states_an_address(under: list[str], key: str, value: str) -> bool:
+def states_an_address(under: list[str], key: str, value: str) -> bool:
     """Whether *key* *value*, in the nodes *under* an interface, gives it
     an address: ``address``, or ``ipv6 address`` with ``autoconf`` or
     ``eui64 <prefix>``.  ``no-default-link-local`` gives none.

@@ -28,6 +28,19 @@ timestamp if your timezone matters for an audit.
 
 ### Fixed
 
+- **An interface that takes its address by PPPoE, or in another way
+  Netcanon has no form for, is named, and the job is `partial`.**  Up to
+  0.9.0 such a WAN port came out with no address and the job could say
+  `completed`: OPNsense and FortiOS sources had no row for it, VyOS and
+  RouterOS ones a row that held nothing.  It covers the PPP, PPTP and
+  L2TP types of OPNsense and a prefix another interface is given,
+  FortiOS `set mode pppoe` and `set ip6-mode`, VyOS PPPoE, SSTP and
+  modem interfaces, and the RouterOS PPP clients and `lte`.  An
+  interface that is off in the source does not hold the job.
+- **An OPNsense `<ipaddr>` that holds a word is never written as an
+  address.**  With a `<subnet>` beside it, `pppoe` came out as the
+  address `pppoe/32` up to 0.9.0.  An address with no prefix length,
+  which was left out in silence, has a row.
 - **An OPNsense config that marks no gateway as upstream keeps its
   default route.**  OPNsense uses one of the other gateways then, and up
   to 0.9.0 it was a plain row: the output had no default route and the

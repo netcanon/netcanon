@@ -282,7 +282,12 @@ firewall translation is your primary need, see
 - A DHCP client (`set mode dhcp` on the interface) — ⚠️ written and
   not read up to 0.7.7, so a FortiOS interface that takes its address
   by DHCP was an interface with no address on every target.  `set
-  mode pppoe` is not read.  Onto FortiOS an interface has one mode:
+  mode pppoe`, `set ip6-mode pppoe` and `set ip6-mode delegated` have no
+  form in the tree: a row names the interface, which has no such address
+  on any target, and the job is `partial` (of `set status down` the row
+  holds nothing).  ⚠️ Up to 0.9.0 nothing said so.  Fortinet's CLI
+  reference does not say whether a `set ip` beside `mode pppoe` is in
+  use; it is translated.  Onto FortiOS an interface has one mode:
   beside a static address the client is a `# review:` line, and the
   job is `partial`.  ⚠️ Up to 0.8.2 it was left out with no word.
 - Static routes (`config router static`, `config router static6`):

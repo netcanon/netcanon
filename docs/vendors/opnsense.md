@@ -600,6 +600,15 @@ Provenance in
   routes are set last.  A gateway that is not the default and that
   no route goes through has a row too, and holds nothing.  Up to 0.9.0
   such a job could say `completed`.
+- **An interface that gets its address by PPPoE, PPP, PPTP or L2TP, or
+  from the prefix another interface is given** (Identity Association),
+  is an interface with no address on every target: the tree has no form
+  for it.  A row names the interface, both families in it, and the job is
+  `partial`; an interface with no `<enable>` has the row and holds
+  nothing.  An address with no `<subnet>` is said the same way.  ⚠️ Up to
+  0.9.0 there was no row and the job could say `completed`, and
+  `<ipaddr>pppoe</ipaddr>` with a `<subnet>` beside it was written as
+  the address `pppoe/32`.
 - **A user whose password cannot be carried is left out** as a target,
   with an XML comment in its place.  Up to 0.7.7 the `<user>` element
   stayed, with no `<password>`.  A password the source holds as typed

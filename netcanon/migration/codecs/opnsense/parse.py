@@ -155,6 +155,8 @@ from ...canonical.intent import (
 from ...limits import ticked
 from .._bridges import Bridges
 from .._helpers import Uniques
+from .._lost_addresses import LostAddresses
+from .._made_addresses import stay_routed
 from .._xml_read import read_xml
 from ..base import ParseError
 from .default_gateways import (
@@ -525,6 +527,9 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The subnet of each zone's own address (<ipaddr>/<subnet>), which
     # is the subnet the zone's DHCP server hands addresses out of.
     zone_networks: dict[str, str] = {}
+    # The zones whose address the tree has no form for, and their devices.
+    lost = LostAddresses()
+    lose_theirs: set[str] = set()
     if iface_parent is not None:
         for zone_el in ticked(iface_parent):
             iface = _parse_interface_zone_canonical(zone_el)
@@ -539,10 +544,15 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
                 iface_alias_to_canonical[zone_el.tag] = iface.name
                 if not iface.enabled:
                     zones_off.add(zone_el.tag)
+                for stated in _addresses_not_read(zone_el):
+                    lost.add(f"<interfaces><{_shown_tag(zone_el)}>", stated, on=iface.enabled)
+                    lose_theirs.add(iface.name)
                 network = _zone_network(iface)
                 if network:
                     zone_networks[zone_el.tag] = network
 
+    intent.dropped_tier3_sections += lost.rows()
+    stay_routed(intent.interfaces, lose_theirs)
     intent.dropped_tier3_sections += _bridge_rows(root, iface_alias_to_canonical, zones_off)
 
     # ----- <virtualip> block — CARP / VRRP groups and IP aliases -----
@@ -1565,6 +1575,56 @@ def _parse_static_routes(
 # ---------------------------------------------------------------------------
 
 
+#: How a zone gets its address, by the word in its ``<ipaddr>`` or
+#: ``<ipaddrv6>``, where the tree has no form for it.  The words are from
+#: memory of OPNsense's own configs, but for ``idassoc6``, which a
+#: committed one has; its manual ("Interfaces", "IPv6") names the ways and
+#: not the words.  Another word is a way that is not read.
+_BY_A_WAY_NOT_HELD: dict[str, str] = {
+    "ppp": "by PPP",
+    "pppoe": "by PPPoE",
+    "pptp": "by PPTP",
+    "l2tp": "by L2TP",
+    "pppoev6": "by PPPoE",
+    "idassoc6": "from the prefix another interface is given",
+}
+
+#: The words that say a zone's client the tree holds.
+_IPV6_CLIENTS = ("dhcp6", "slaac", "track6", "6rd", "6to4")
+
+
+def _is_an_ipv4_address(text: str) -> bool:
+    """Whether *text* is an IPv4 address, and not a word for the way the
+    zone gets one."""
+    try:
+        ipaddress.IPv4Address(text)
+    except ValueError:
+        return False
+    return True
+
+
+def _addresses_not_read(el: ET.Element) -> list[str]:
+    """What the zone *el* states of an address that
+    :func:`_parse_interface_zone_canonical` does not put in the tree: the
+    way it gets one, or an address with no prefix length.  Nothing of the
+    element's text is in the words."""
+    said: list[str] = []
+    for family, tag, mask_tag, clients in (
+        ("IPv4", "ipaddr", "subnet", ("dhcp",)),
+        ("IPv6", "ipaddrv6", "subnetv6", _IPV6_CLIENTS),
+    ):
+        text = (el.findtext(tag) or "").strip().lower()
+        if not text or text in clients:
+            continue
+        is_address = ":" in text if family == "IPv6" else _is_an_ipv4_address(text)
+        if not is_address:
+            way = _BY_A_WAY_NOT_HELD.get(text, "in a way that is not read")
+            said.append(f"takes its {family} address {way}")
+        elif not (el.findtext(mask_tag) or "").strip():
+            said.append(f"states an {family} address with no prefix length")
+    return said
+
+
 def _parse_interface_zone_canonical(el: ET.Element) -> CanonicalInterface | None:
     """Parse one ``<wan>``/``<lan>``/``<optN>`` element into a
     :class:`CanonicalInterface`.
@@ -1624,7 +1684,14 @@ def _parse_interface_zone_canonical(el: ET.Element) -> CanonicalInterface | None
     # (Configure - IPv4 Configuration Type - DHCP).
     if ipaddr_el is not None and ipaddr_el.text and ipaddr_el.text.strip().lower() == "dhcp":
         iface.dhcp_client = True
-    elif ipaddr_el is not None and ipaddr_el.text and subnet_el is not None and subnet_el.text:
+    elif (
+        ipaddr_el is not None and ipaddr_el.text
+        # A word (``pppoe``) is the way the zone gets its address, and with
+        # a <subnet> beside it was written as the address ``pppoe/32``
+        # (:func:`_addresses_not_read` says it).
+        and _is_an_ipv4_address(ipaddr_el.text.strip())
+        and subnet_el is not None and subnet_el.text and subnet_el.text.strip()
+    ):
         try:
             iface.ipv4_addresses.append(CanonicalIPv4Address(
                 ip=ipaddr_el.text.strip(),
@@ -1649,7 +1716,7 @@ def _parse_interface_zone_canonical(el: ET.Element) -> CanonicalInterface | None
     subnetv6_el = el.find("subnetv6")
     if ipaddrv6_el is not None and ipaddrv6_el.text:
         v6_text = ipaddrv6_el.text.strip().lower()
-        if v6_text in ("dhcp6", "slaac", "track6", "6rd", "6to4"):
+        if v6_text in _IPV6_CLIENTS:
             iface.dhcp_client_v6 = v6_text
     if (
         ipaddrv6_el is not None
@@ -1657,6 +1724,7 @@ def _parse_interface_zone_canonical(el: ET.Element) -> CanonicalInterface | None
         and ":" in ipaddrv6_el.text  # filter dhcp6 / track6 / slaac
         and subnetv6_el is not None
         and subnetv6_el.text
+        and subnetv6_el.text.strip()
     ):
         try:
             ip_v6 = ipaddrv6_el.text.strip()

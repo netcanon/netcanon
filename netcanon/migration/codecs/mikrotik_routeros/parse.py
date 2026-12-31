@@ -73,6 +73,7 @@ from .._helpers import (
     server_elsewhere_rows,
 )
 from .._input_shape import detect_input_shape
+from .._lost_addresses import LostAddresses
 from .._made_addresses import MadeAddresses, stay_routed
 from .._snmp_reach import (
     ANSWERED_IN_ANOTHER_VRF,
@@ -83,6 +84,8 @@ from .._snmp_reach import (
 )
 from ..base import ParseError
 from .bridge_ports import bridge_rows
+from .dialled_interfaces import MENUS as DIALLED_MENUS
+from .dialled_interfaces import note_a_client
 from .later_lines import Unsettled, begins_a_command, settle, stated
 from .later_ports import may_be_shut_row, says_state_only, shut_by_later_lines
 from .port_names import classify_port_name, is_factory_port_name
@@ -192,6 +195,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
     # The IPv6 addresses the router makes itself (``eui-64=yes``) or
     # takes the prefix of from a pool (``from-pool=``).
     made = MadeAddresses()
+    # The interfaces that take their address from what they call.
+    lost = LostAddresses()
     servers = _Servers()
     routes_left_out = {section: _RoutesLeftOut(section) for section in _ROUTE_SECTIONS}
     # The v1/v2c communities, each with what its lines say
@@ -291,6 +296,8 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
             unread.append(section)
             if section == "/user group":
                 group_lines.extend(lines)
+            elif section in DIALLED_MENUS:
+                note_a_client(section, map(_parse_kv, lines), lost)
 
     may_shut = shut_by_later_lines(sections, iface_by_name, vrrp_scratch, _parse_kv)
     if may_shut:
@@ -349,6 +356,7 @@ def parse_intent(raw: str) -> CanonicalIntent:  # noqa: C901
         rest="disabled-address",
     ))
     intent.dropped_tier3_sections.extend(made.rows())
+    intent.dropped_tier3_sections.extend(lost.rows())
     stay_routed(iface_by_name.values(), made.ports())
     intent.dropped_tier3_sections.extend(_vrrp_script_rows(vrrp_scratch))
     intent.dropped_tier3_sections.extend(_tunnel_rows(tunnel_unread))

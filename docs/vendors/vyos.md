@@ -553,6 +553,14 @@ real set-form) capture are welcomed via
   it is for a next hop.  `system name-server` has no VRF on VyOS, and
   is read as before.  ⚠️ Up to 0.7.7 the VRF was not read, and the
   servers were written in the target's global table.
+- **PPPoE, SSTP client and modem interfaces have their address nowhere.**
+  `interfaces pppoe`, `sstpc` and `wwan` are not translated, nor is any
+  other kind that states an `address` (`pseudo-ethernet`).  A row names
+  each and the job is `partial`; one that is `disable`d has the row and
+  holds nothing.  PPPoE under its port (`ethernet eth0 pppoe 0`), as
+  releases up to 1.2 are remembered to write it, is said too
+  (UNVERIFIED: VyOS's page says the form changed after 1.2 and does not
+  print the older one).  ⚠️ Up to 0.9.0 the job could say `completed`.
 - **A next hop in another VRF, or held `disable`, is left out and
   said.**  `next-hop <address> vrf <name>` (and `interface <name>
   vrf <name>`) looks the next hop up in

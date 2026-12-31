@@ -1915,6 +1915,15 @@ the policy locally:
   (`CodecBase.clients_left_out`), and the pipeline makes one row an
   interface, which holds the job, after every map.
 
+* **`netcanon/migration/codecs/_lost_addresses.py`** -- an interface
+  that gets its address in a way the tree has no form for (PPPoE, a
+  tunnel client's server, a mobile network, the prefix another interface
+  is given).  The parser gives `LostAddresses.add(place, stated, on=)`
+  each, in words of its own and never the config's, and puts `.rows()`
+  with the others: one row an interface, which holds the job unless the
+  interface is off in the source.  The OPNsense, FortiOS, VyOS and
+  RouterOS parsers use it.
+
 * **`netcanon/migration/codecs/_both_layers.py`** -- a port that states
   a switchport mode or a VLAN, and an address or a VRF as well.  The
   pipeline makes one row a port, which holds the job, after every map.
